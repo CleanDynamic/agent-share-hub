@@ -44,6 +44,7 @@ Each prompt runs after the one before it has merged, one at a time, in number or
 | MS-07 | Shaping tools in the editor | no |
 | MS-07b | Fewer controls, heights from contents, one layout on screen, containers that never repeat | no |
 | MS-08 | Moving boxes and tiles: they can only settle in allowed places | no |
+| MS-08b | Lines: hidden while their box moves, quieter during drags, tidier after; style and labels | no |
 | MS-09 | Sessions and parts: frames, opened frames, outlines, never more than two nested | no |
 | MS-10 | Inside a box: layout, reorder, indent, Show, titles, explanations, notes | no |
 | MS-11 | Lines and two-way arrows in the editor | no |
@@ -109,14 +110,17 @@ These settle what `MODEL.md` leaves open. Every prompt follows them.
      root: MapNode;
      /** Sessions or parts drawn with an outline: their keys. */
      outlines: string[];
-     twoWay: { a: MapEnd; b: MapEnd }[];
+     twoWay: { a: MapEnd; b: MapEnd; style?: MapLineStyle }[];
      /** Pairs of session keys whose suggested two-way arrow the maker dismissed, as "keyA|keyB" sorted. */
      twoWayDismissed: string[];
      /** Links the maker hid, by link id (`${from}>${to}:${verb}`, as `tileLinksOf` keys them). */
      hiddenLinks: string[];
      /** A link's middle segment moved to another gutter: link id to gutter index. */
      linkGutters: Record<string, number>;
+     /** The maker's style and label for a build link's line, by link id (MS-08b). */
+     lineStyles: Record<string, MapLineStyle>;
    }
+   interface MapLineStyle { label?: string; color?: "ink" | "grey" | "green" | "amber" | "blue" | "violet"; width?: 1 | 1.3 | 2 | 3 }
    type MapEnd = { tile: string } | { box: string };
    type MapNode = MapSplit | MapRegion | MapBox;
    interface MapSplit {
@@ -172,6 +176,7 @@ These settle what `MODEL.md` leaves open. Every prompt follows them.
 15. **Heights come from contents.** A box is as tall as its contents; boxes side by side share their top and bottom edges; the canvas is as tall as its rows. Makers never set a height. The one stored height is "Add space below" (24 px steps, 0 to 240), in the box's ··· menu. No handle, key, Even out or Match changes a height (MS-07b).
 16. **One way to do each thing.** A width changes by the gutter drag or the left and right handles (pointer), or Ctrl or Cmd with → and ← (add Shift for the left edge). The floating bar shows only what's useful for the selection (MS-07b's table); everything else goes in its ··· menu, and a control that can't act isn't shown on the bar. Where a later prompt says "the floating bar gets" a control, put it in the ··· menu instead, except the Show checkboxes on a selected tile (MS-10), which stay on the tile's bar. Moves can only settle in allowed places; reasons appear when someone rests on a blocked place, not after a drop (MS-08). Only one layout is ever drawn: a preview replaces the stored layout while it shows.
 17. **Containers never repeat.** A session region holding one box draws no frame (the box head stands for it). Two nested regions enclosing the same boxes draw one frame with both names on its tab ("Part B · S3 Draft and send"). No name appears twice in one nest, and no more than two frames (part, then session) are ever nested on screen. The stored tree keeps its regions; only the drawing follows this rule (MS-07b, MS-09).
+18. **Lines carry the maker's style.** Any build link's line, and any two-way arrow, can have a label (up to 40 characters), a colour from six (Ink, Grey, Green, Amber, Blue, Violet, each checked to 3:1 on every background) and a thickness (1, 1.3, 2 or 3 px), stored in `lineStyles` by link id and in each two-way entry's `style` (Decision 3). Style never adds or removes a line, and never changes a dash: dashed means `tests`, always and only. A line is never drawn unless both its ends are drawn. While something moves, its lines are hidden and the others are quiet (MS-08b). `mapLayoutOf` drops a style whose link no longer exists, and `mapLayoutRefusal` refuses a label over 40 characters.
 
 ## Vocabulary
 
