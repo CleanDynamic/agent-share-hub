@@ -45,6 +45,8 @@ export const MAP_MOVING_COPY = {
   nowhere: (what: string) => `${what} can't go anywhere else on the map.`,
   at: (place: string) => `${capital(place)}. Enter drops it here.`,
   noMore: "No more places that way.",
+  skipped: (count: number) => (count === 1 ? "Skipped 1 place." : `Skipped ${count} places.`),
+  notMoved: "Not moved.",
   putBack: (what: string) => `${what} put back.`,
 };
 

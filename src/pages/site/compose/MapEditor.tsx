@@ -417,7 +417,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     editor.apply({ ok: true, layout: { ...layout, numbers }, changed: [] }, MAP_EDITOR_UI_COPY.numbered(label));
   };
 
-  const sources = <MapSources build={build} names={names} editor={editor} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} />;
+  const sources = <MapSources build={build} names={names} editor={editor} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} onSourceKey={moving.onSourceKey} />;
   const problems = editor.problems;
 
   return (
@@ -762,6 +762,7 @@ function MapSources({
   onTakeOff,
   onReveal,
   onPressSource,
+  onSourceKey,
 }: {
   build: MapBuild;
   names: Names;
@@ -771,6 +772,8 @@ function MapSources({
   onReveal: (boxId: string) => void;
   /** MS-08: a press on an unplaced tile's row, which may become a drag onto the canvas. */
   onPressSource: (tile: string, event: ReactPointerEvent<HTMLElement>) => void;
+  /** MS-08: a key on an unplaced tile's row: M picks it up to move by key. True when it was used. */
+  onSourceKey: (event: KeyboardEvent<HTMLElement>, tile: string) => boolean;
 }) {
   const { steps, groups, files, making, results = NO_RESULTS } = build;
   const { layout } = editor;
@@ -839,6 +842,7 @@ function MapSources({
                 onPlace={() => onPlace(row.key)}
                 onRemove={() => onTakeOff(row.key)}
                 onPress={row.kind === "tile" && !placed.has(row.key) ? (event) => onPressSource(row.key, event) : undefined}
+                onKey={row.kind === "tile" && !placed.has(row.key) ? (event) => onSourceKey(event, row.key) : undefined}
               />
             )}
           </li>
@@ -882,6 +886,7 @@ function TileRow({
   onPlace,
   onRemove,
   onPress,
+  onKey,
 }: {
   row: SourceRow;
   placed: boolean;
@@ -891,6 +896,8 @@ function TileRow({
   onRemove: () => void;
   /** MS-08: an unplaced tile's row can be dragged onto the canvas. */
   onPress?: (event: ReactPointerEvent<HTMLElement>) => void;
+  /** MS-08: M on an unplaced tile's row picks it up; the arrows, Enter and Escape then move it. True when used. */
+  onKey?: (event: KeyboardEvent<HTMLElement>) => boolean;
 }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const removed = row.kind === "removed";
@@ -901,11 +908,17 @@ function TileRow({
         type="button"
         aria-pressed={placed && !removed ? selected : undefined}
         data-testid="map-source-row"
+        aria-keyshortcuts={onKey ? "M" : undefined}
         onClick={onSelect}
         {...handlers}
         onPointerDown={(event) => {
           handlers.onPointerDown(event);
           onPress?.(event);
+        }}
+        onKeyDown={(event) => {
+          if (!onKey?.(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
         }}
         style={{ ...ROW, ...(state.hovered && placed ? { background: hoverFill() } : null), ...(selected ? { background: t.control } : null), ...ring(state.focusVisible), flex: "1 1 0", cursor: placed ? "pointer" : onPress ? "grab" : "default" }}
       >

@@ -233,24 +233,37 @@ describe("dragging a box", () => {
     release();
     expect(map.layout).toBe(map.start);
     expect(map.editor.canUndo).toBe(false);
-    // Never as a message after the drop.
+    // Never as a message after the drop: the drop says only that nothing moved.
     expect(refusal()).toBeNull();
+    await waitFor(() => expect(announced()).toBe("Not moved."));
   });
 
-  it("a blocked place keeps the last allowed target; off the canvas there is none and the box goes back", () => {
+  it("what is drawn is what a drop would do: from an allowed place onto a blocked one, the map is drawn unchanged and a drop there is not moved", async () => {
     const map = draw();
     const s1 = map.rect(S1);
     dragBox(map, S2, { x: s1.x + 6, y: s1.y + s1.height / 2 });
-    const target = map.editor.preview;
-    expect(target).not.toBeNull();
-    const s3 = map.rect(S3);
-    // S3's middle: the swap is refused, so the drawn result stays.
-    moveTo(middle(s3));
-    expect(map.editor.preview).toBe(target);
+    expect(map.editor.preview).not.toBeNull();
+    // S3's middle: the swap is refused. The last allowed place doesn't carry over.
+    moveTo(middle(map.rect(S3)));
+    expect(map.editor.preview).toBeNull();
+    expect(screen.getByTestId("map-drop-blocked").dataset.place).toBe(`swap:${S3}:`);
+    expect(screen.queryAllByTestId("map-drop-bar").some((bar) => bar.dataset.target)).toBe(false);
+    map.oneLayout();
+    release();
+    expect(map.layout).toBe(map.start);
+    expect(map.editor.canUndo).toBe(false);
+    await waitFor(() => expect(announced()).toBe("Not moved."));
+  });
+
+  it("off the canvas there is no place: the map is drawn unchanged and a drop is not moved", async () => {
+    const map = draw();
+    const s1 = map.rect(S1);
+    dragBox(map, S2, { x: s1.x + 6, y: s1.y + s1.height / 2 });
     moveTo({ x: -50, y: -50 });
     expect(map.editor.preview).toBeNull();
     release();
     expect(map.layout).toBe(map.start);
+    await waitFor(() => expect(announced()).toBe("Not moved."));
   });
 
   it("Escape puts it back", () => {
@@ -372,20 +385,26 @@ describe("by key", () => {
   const column = () => screen.getByTestId("map-canvas-column");
   const key = (name: string) => fireEvent.keyDown(column(), { key: name });
 
-  it("M picks up, the arrows move through allowed places, a skipped blocked place is said once, Enter drops, one undo", async () => {
+  it("M picks up; each press says how many places it skipped and the first reason not yet said, then where it landed; Enter drops, one undo", async () => {
     const map = draw();
     fireEvent.click(boxEl(S2));
     expect(map.editor.selected).toEqual([S2]);
     key("m");
     await waitFor(() => expect(announced()).toMatch(/^Refund rules picked up\. 4 places it can go/));
-    // Back from the end: the Result's, S3's and S1's lower places are blocked and skipped, each reason said once.
+    // Back from the end: the Result's five places, S3's five and S1's bottom edge are blocked. One announcement: the count
+    // and the first reason, then where it landed.
     key("ArrowLeft");
-    await waitFor(() => expect(announced()).toBe("Prompt 3 uses Prompt 4, so it can't come before it. The result comes from Agent 7, so it can't come before it. Agent 7 uses Prompt 3, so it can't come before it. To the right of Classify. Enter drops it here."));
+    await waitFor(() => expect(announced()).toBe("Skipped 11 places. Prompt 3 uses Prompt 4, so it can't come before it. To the right of Classify. Enter drops it here."));
     expect(map.editor.preview).not.toBeNull();
     map.oneLayout();
-    // Forward again: the same blocked places, not said a second time.
+    // Forward over the same places: a reason already said isn't repeated, so the first one not yet said is.
     key("ArrowRight");
-    await waitFor(() => expect(announced()).toBe("No more places that way."));
+    await waitFor(() => expect(announced()).toBe("Skipped 11 places. Agent 7 uses Prompt 3, so it can't come before it. No more places that way."));
+    key("ArrowRight");
+    await waitFor(() => expect(announced()).toBe("Skipped 11 places. The result comes from Agent 7, so it can't come before it. No more places that way."));
+    key("ArrowRight");
+    await waitFor(() => expect(announced()).toBe("Skipped 11 places. No more places that way."));
+    // A press that skips nothing says only where it landed.
     key("ArrowLeft");
     await waitFor(() => expect(announced()).toBe("In Classify's place, swapping the two. Enter drops it here."));
     expect(map.layout).toBe(map.start);
@@ -411,6 +430,56 @@ describe("by key", () => {
     await waitFor(() => expect(announced()).toBe("Refund rules put back."));
     // The selection stays: Escape put the box back, it didn't leave it.
     expect(map.editor.selected).toEqual([S2]);
+  });
+
+  it("an unplaced tile's row: M picks it up, the arrows move through a drag's places drawing each result, Enter drops, one undo", async () => {
+    const map = draw();
+    act(() => {
+      map.editor.apply(unplaceTile(map.layout, "c5"), "Code 5 taken off the map.");
+    });
+    const before = map.layout;
+    const row = document.querySelector<HTMLElement>('[data-testid="map-source-tile"][data-key="c5"] [data-testid="map-source-row"]') as HTMLElement;
+    expect(row).toHaveAttribute("aria-keyshortcuts", "M");
+    act(() => row.focus());
+    fireEvent.keyDown(row, { key: "m" });
+    await waitFor(() => expect(announced()).toMatch(/^Code 5 picked up\. \d+ places it can go/));
+    const seen: string[] = [];
+    // Through every allowed place: into S2, its right quarter, and edges; each draws its result with Code 5 on the map.
+    for (let press = 0; press < 12; press += 1) {
+      fireEvent.keyDown(row, { key: "ArrowRight" });
+      if (!map.editor.preview) break;
+      expect(boxOfTile(map.editor.preview, "c5")).not.toBeNull();
+      map.oneLayout();
+      seen.push(boxOfTile(map.editor.preview, "c5")?.id as string);
+    }
+    expect(seen).toContain(S2);
+    expect(seen.some((id) => id !== S2)).toBe(true);
+    // Back to the move into S2, and drop it there.
+    for (let press = 0; press < 12 && boxOfTile(map.editor.preview as MapLayout, "c5")?.id !== S2; press += 1) fireEvent.keyDown(row, { key: "ArrowLeft" });
+    await waitFor(() => expect(announced()).toBe("Into Refund rules. Enter drops it here."));
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect((nodeById(map.layout, S2) as { tiles: string[] }).tiles).toEqual(["p4", "c5", "k6"]);
+    expect(map.editor.preview).toBeNull();
+    map.sound();
+    await waitFor(() => expect(announced()).toBe("Code 5 placed into Refund rules."));
+    act(() => map.editor.undo());
+    expect(map.layout).toEqual(before);
+  });
+
+  it("Escape on the row cancels: nothing is placed", async () => {
+    const map = draw();
+    act(() => {
+      map.editor.apply(unplaceTile(map.layout, "c5"), "Code 5 taken off the map.");
+    });
+    const before = map.layout;
+    const row = document.querySelector<HTMLElement>('[data-testid="map-source-tile"][data-key="c5"] [data-testid="map-source-row"]') as HTMLElement;
+    fireEvent.keyDown(row, { key: "m" });
+    fireEvent.keyDown(row, { key: "ArrowRight" });
+    expect(map.editor.preview).not.toBeNull();
+    fireEvent.keyDown(row, { key: "Escape" });
+    expect(map.editor.preview).toBeNull();
+    expect(map.layout).toBe(before);
+    await waitFor(() => expect(announced()).toBe("Code 5 put back."));
   });
 
   it("M on the last tile of a box says to remove the box instead", () => {

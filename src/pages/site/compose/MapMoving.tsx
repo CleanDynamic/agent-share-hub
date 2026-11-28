@@ -8,14 +8,16 @@
    editor's preview: one layout on screen). Places are found on the canvas as it was when the thing lifted (`spotAt` on the
    stored layout's geometry), so a place is where it was whatever the result drawn moves: the target depends only on where
    the pointer is, never on the way it came. What marks them is drawn on the boxes where they are drawn now: allowed edges
-   near the pointer as 4 px `t.evidence` bars, the target box of a swap or a move in with a dashed outline. A blocked place under the pointer is dimmed and
-   leaves the target as it was; resting on it `MOVE.rest` ms shows its reason by the pointer, once; moving on clears it.
-   Release applies the target as one step with its sentence; with no target (never reached a place, or off the canvas)
-   nothing changes. Escape puts it back.
+   near the pointer as 4 px `t.evidence` bars, the target box of a swap or a move in with a dashed outline. What is drawn is
+   always what a drop would do: over a blocked place there is no target, the stored layout is drawn, the place is dimmed, and
+   resting on it `MOVE.rest` ms shows its reason by the pointer, once; moving on clears it. Release applies the target as one
+   step with its sentence; with no target (a blocked place, no place, off the canvas) nothing changes: "Not moved." Escape
+   puts it back.
 
-   BY KEY. With a box or tile selected, M picks it up. The arrow keys move through the allowed places in reading order
-   (`keyOrder`), drawing each one's result and saying where it is; a blocked place skipped says its reason the first time.
-   Enter drops (one step), Escape puts it back.
+   BY KEY. With a box or tile selected, or an unplaced tile's row in "On the map" focused, M picks it up. The arrow keys move
+   through the allowed places in reading order (`keyOrder`; for a row, the same places a drag from it offers), drawing each
+   one's result. Each press says one thing: how many blocked places it skipped and the first reason not yet said in this
+   pick-up ("Skipped 3 places. …"), then where it landed. Enter drops (one step), Escape puts it back.
 
    The last tile of a box doesn't lift: it says "Remove the box instead." */
 
@@ -61,6 +63,8 @@ export interface Moving {
   onPressSource: (tile: string, event: ReactPointerEvent<HTMLElement>) => void;
   /** The keys: M, and while carrying the arrows, Enter and Escape. True when one was used. */
   onKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, selected: string | null) => boolean;
+  /** The keys on an unplaced tile's row in "On the map": M picks the tile up, then the arrows, Enter and Escape. */
+  onSourceKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, tile: string) => boolean;
   /** Something is lifted or picked up. */
   carrying: boolean;
   /** A box or tile lifted and not yet anywhere: the canvas draws nothing where it was. */
@@ -163,13 +167,18 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
     (focus: boolean) => {
       const now = latest.current.carry;
       const { editor: state } = latest.current;
-      if (!now?.target?.result) return putBack(now?.via === "keys");
+      if (!now?.target?.result) {
+        state.setPreview(null);
+        state.clearRefusal();
+        if (now) latest.current.announce(MAP_MOVING_COPY.notMoved);
+        return end();
+      }
       state.clearRefusal();
       const applied = state.apply({ ok: true, layout: now.target.result, changed: [] }, sentenceOf(now.moving, now.target));
       end();
       if (applied && focus && "box" in now.moving) focusBox(now.moving.box);
     },
-    [end, putBack, sentenceOf, focusBox],
+    [end, sentenceOf, focusBox],
   );
 
   /* ── by pointer ── */
@@ -183,14 +192,9 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       const pointer = to(clientX, clientY);
       if (!geometry) return { ...now, pointer };
       const spot = spotAt(pointer, now.places, geometry);
-      let { target, over } = now;
-      if (spot === "out") {
-        target = null;
-        over = null;
-      } else if (spot && spot.allowed) {
-        target = spot;
-        over = null;
-      } else over = spot;
+      // Only an allowed place under the pointer is a target: a blocked place, or none, draws the stored layout.
+      const target = spot && spot !== "out" && spot.allowed ? spot : null;
+      const over = spot && spot !== "out" && !spot.allowed ? spot : null;
       if (target !== now.target) state.setPreview(target?.result ?? null);
       if ((over && placeKey(over)) !== (now.over && placeKey(now.over))) {
         clearRest();
@@ -318,13 +322,10 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
 
   /* ── by key ── */
 
-  const pickUp = (id: string): boolean => {
+  const pickUp = (moving: MovingThing): boolean => {
     const { layout, geometry, measure } = editor;
     if (!geometry || !measure) return false;
-    const node = nodeById(layout, id);
-    const moving: MovingThing | null = node?.kind === "box" ? { box: id } : boxOfTile(layout, id) ? { tile: id } : null;
-    if (!moving) return false;
-    if ("tile" in moving && (boxOfTile(layout, id)?.tiles.length ?? 0) <= 1) {
+    if ("tile" in moving && (boxOfTile(layout, moving.tile)?.tiles.length ?? 0) <= 1) {
       editor.refuse(MAP_LAYOUT_COPY.lastTile);
       return true;
     }
@@ -342,26 +343,33 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
     return true;
   };
   const step = (now: Carry, by: 1 | -1) => {
-    const said: string[] = [];
     const told = new Set(now.told);
+    let skipped = 0;
+    let reason: string | null = null;
     let at = now.at === -1 && by === -1 ? now.order.length : now.at;
+    /** One announcement a press: the count skipped and the first reason not yet said, then where it landed. */
+    const say = (landed: string) => {
+      const head = skipped ? [MAP_MOVING_COPY.skipped(skipped), ...(reason ? [reason] : [])] : [];
+      announce([...head, landed].join(" "));
+    };
     for (;;) {
       at += by;
       const place = now.order[at];
       if (!place) {
-        announce([...said, MAP_MOVING_COPY.noMore].join(" "));
+        say(MAP_MOVING_COPY.noMore);
         return setCarry({ ...now, told });
       }
       if (place.allowed) break;
-      if (place.reason && !told.has(place.reason)) {
+      skipped += 1;
+      if (!reason && place.reason && !told.has(place.reason)) {
+        reason = place.reason;
         told.add(place.reason);
-        said.push(place.reason);
       }
     }
     const target = now.order[at];
     editor.setPreview(target.result ?? null);
     setCarry({ ...now, at, target, told });
-    announce([...said, MAP_MOVING_COPY.at(MAP_MOVING_COPY.place(target, boxName(target.target)))].join(" "));
+    say(MAP_MOVING_COPY.at(MAP_MOVING_COPY.place(target, boxName(target.target))));
   };
   const onKey: Moving["onKey"] = (event, selected) => {
     const now = carry;
@@ -374,8 +382,16 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
     }
     if (now) return false;
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-    if (plain && event.key.toLowerCase() === "m" && selected) return pickUp(selected);
-    return false;
+    if (!plain || event.key.toLowerCase() !== "m" || !selected) return false;
+    const moving: MovingThing | null = nodeById(editor.layout, selected)?.kind === "box" ? { box: selected } : boxOfTile(editor.layout, selected) ? { tile: selected } : null;
+    return moving ? pickUp(moving) : false;
+  };
+  /** An unplaced tile's row: M picks the tile up; while it is carried, the same keys as on the canvas. */
+  const onSourceKey: Moving["onSourceKey"] = (event, tile) => {
+    if (carry?.via === "keys") return "source" in carry.moving && carry.moving.source === tile ? onKey(event, null) : false;
+    if (carry) return false;
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+    return plain && event.key.toLowerCase() === "m" ? pickUp({ source: tile }) : false;
   };
 
   /* ── drawing ── */
@@ -410,7 +426,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       </div>
     ) : null;
 
-  return { onPress, onPressSource, onKey, carrying: carry !== null, lifted, layer, copy: shown && copy && client ? <LiftedCopy copy={copy} client={client} background={background} /> : null };
+  return { onPress, onPressSource, onKey, onSourceKey, carrying: carry !== null, lifted, layer, copy: shown && copy && client ? <LiftedCopy copy={copy} client={client} background={background} /> : null };
 }
 
 function swallow(event: MouseEvent) {
