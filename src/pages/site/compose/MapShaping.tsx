@@ -126,6 +126,8 @@ export interface MoreItem {
   /** Hover or focus: its result drawn in place. */
   onPreview?: (on: boolean) => void;
   previewing?: boolean;
+  /** MS-10: one of a set of choices (a box's layout, its notes side): drawn as a radio item, this one chosen or not. */
+  checked?: boolean;
 }
 
 export interface Shaping {

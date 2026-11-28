@@ -115,6 +115,8 @@ export const MAP_LAYOUT_COPY = {
   alreadyPlaced: "That tile is already on the map.",
   notRectangle: "These boxes don't form a rectangle yet.",
   notARegion: "That frame is no longer on the map.",
+  // MS-10: inside a box.
+  notATile: "That tile isn't in this box.",
 };
 
 /** A new node's id: `m-` and a uuid, made the way `newWorkstreamKey` makes a part's. */
@@ -641,7 +643,9 @@ function withoutTiles(box: MapBox, tiles: readonly string[]): MapBox {
 function withTiles(box: MapBox, tiles: readonly string[], dress: Pick<MapBox, "indent" | "show" | "notes">, buildOrder?: (tile: string) => number): MapBox {
   const all = [...box.tiles, ...tiles.filter((tile) => !box.tiles.includes(tile))];
   if (buildOrder) all.sort((a, b) => buildOrder(a) - buildOrder(b));
-  return { ...box, tiles: all, indent: { ...box.indent, ...dress.indent }, show: { ...box.show, ...dress.show }, notes: { ...box.notes, ...dress.notes } };
+  const joined: MapBox = { ...box, tiles: all, indent: { ...box.indent, ...dress.indent }, show: { ...box.show, ...dress.show }, notes: { ...box.notes, ...dress.notes } };
+  // MS-10: a note moves with its tile. A box with its notes column off takes the right side, so the note is still drawn.
+  return Object.keys(dress.notes).length && !box.notesSide ? { ...joined, notesSide: "right" } : joined;
 }
 
 /** Why `tile` can't join `box` (it holds another session), or null. A text box takes any session. */
@@ -1177,6 +1181,46 @@ export function setExplanation(layout: MapLayout, id: string, text: string, opti
     return (text ? { ...rest, explanation: text } : rest) as MapNode;
   };
   return finish({ ...layout, root: replaceNode(layout.root, id, next) }, [id], options);
+}
+
+/**
+ * MS-10: a box's or a frame's own title, up to `MAP_LIMITS.title` characters. Empty takes it away, and the session's own
+ * title is drawn again.
+ */
+export function setTitle(layout: MapLayout, id: string, text: string, options: TreeOptions = {}): TreeResult {
+  const node = nodeById(layout, id);
+  if (!node || node.kind === "split") return no(MAP_LAYOUT_COPY.noNode);
+  if (text.length > MAP_LIMITS.title) return no(MAP_LAYOUT_COPY.title);
+  const next = (each: MapNode): MapNode => {
+    const { title: _was, ...rest } = each as MapBox | MapRegion;
+    return (text ? { ...rest, title: text } : rest) as MapNode;
+  };
+  return finish({ ...layout, root: replaceNode(layout.root, id, next) }, [id], options);
+}
+
+/** MS-10: one box changed by `change`, which never adds or removes tiles from the map. The tools inside a box go through it. */
+export function updateBox(layout: MapLayout, boxId: string, change: (box: MapBox) => MapBox, options: TreeOptions = {}): TreeResult {
+  const node = nodeById(layout, boxId);
+  if (!node) return no(MAP_LAYOUT_COPY.noNode);
+  if (node.kind !== "box") return no(MAP_LAYOUT_COPY.notABox);
+  return finish({ ...layout, root: replaceNode(layout.root, boxId, (each) => change(each as MapBox)) }, [boxId], options);
+}
+
+/**
+ * MS-10: a text box (no tiles, a title and an explanation only), split from the top of `aboveId` at its width, or across the
+ * top of the whole canvas when `aboveId` is null. Its id comes first in `changed`.
+ */
+export function addTextBox(layout: MapLayout, aboveId: string | null, options: TreeOptions = {}): TreeResult {
+  const fresh = blankBox(freshId(options));
+  if (aboveId === null) {
+    const root = layout.root;
+    const top: MapNode = root.kind === "split" && root.dir === "down" ? { ...root, children: [fresh, ...root.children], sizes: [0, ...root.sizes] } : { kind: "split", id: freshId(options), dir: "down", sizes: [0, 0], children: [fresh, root] };
+    return finish({ ...layout, root: top }, [fresh.id], options);
+  }
+  // Above the frames that hold only that node, so a text box never turns a session's lone box into a framed pair.
+  const unit = unitOf(layout.root, aboveId)?.unit;
+  if (!unit) return no(MAP_LAYOUT_COPY.noNode);
+  return finish({ ...layout, root: beside(layout.root, fresh, unit.id, "top", options) }, [fresh.id, aboveId], options);
 }
 
 /** Take a frame away: its boxes stay in exactly the same places. */

@@ -72,6 +72,7 @@ import { DangerButton, SmallWindow } from "./removePieces";
 import { overlayOpen, takesKeys } from "./useBuildSelection";
 import { useMapEditor, type MapEditor as MapEditorState } from "./useMapEditor";
 import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
+import { useInside } from "./MapInside";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -111,6 +112,9 @@ export const MAP_EDITOR_UI_COPY = {
   problems: (first: string, more: number) => (more === 0 ? `The build changed: ${first}` : `The build changed: ${first} And ${more} more.`),
   fix: "Fix",
   moveKeys: "M picks it up to move it.",
+  // MS-10.
+  text: "Text",
+  textKeys: "E edits its title.",
 };
 
 /* ── the editor's state, made where it outlives the tab ── */
@@ -302,6 +306,27 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     focusBox: setFocusing,
   });
 
+  /* ── MS-10: inside a box ── */
+  const [focusingTile, setFocusingTile] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusingTile) return;
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-testid="map-tile"][data-tile-id="${focusingTile}"]`);
+    if (!el) return;
+    el.focus();
+    setFocusingTile(null);
+  }, [focusingTile, layout]);
+  const stepById = useMemo(() => new Map(steps.map((step) => [step.id, step])), [steps]);
+  const inside = useInside({
+    editor,
+    facts,
+    stepOf: (id) => stepById.get(id),
+    boxName: (id) => boxTitle(layout, id, names),
+    tileName: (id) => MAP_EDITOR_UI_COPY.tileName(names.tileNumber(id)),
+    focusTile: setFocusingTile,
+    focusBox: setFocusing,
+    announce,
+  });
+
   /* ── MS-08: moving boxes and tiles ── */
   const moving = useMoving({
     editor,
@@ -317,6 +342,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     zoom,
     background: layout.background,
     focusBox: setFocusing,
+    within: inside.within,
   });
 
   /* ── MS-09: opening, framing and outlining sessions and parts ── */
@@ -380,6 +406,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
     if (shaping.onKey(event, inBar || tileEl ? null : oneBox, inBar || tileEl ? null : regions.region)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
+    // MS-10: Alt and the arrows reorder a tile, Tab and Shift Tab indent it; E edits a box's title.
+    if (!inBar && inside.onKey(event, { tile: tileEl?.dataset.tileId ?? null, box: !tileEl && box && target === box && oneBox === box.dataset.boxId ? oneBox : null })) return done();
     const tilesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="map-tile"]')];
     const focusTile = (el: HTMLElement | undefined) => {
       if (!el) return;
@@ -456,6 +484,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
             <ToolbarButton testId="map-tool-select" pressed onClick={() => editor.setPreview(null)}>
               {MAP_EDITOR_UI_COPY.select}
             </ToolbarButton>
+            <ToolbarButton testId="map-tool-text" onClick={inside.addText}>
+              {MAP_EDITOR_UI_COPY.text}
+            </ToolbarButton>
           </div>
           <div style={TOOLBAR_GROUP} data-toolbar-group="view">
             <span aria-hidden="true" style={{ ...text(textStep.meta, 400, t.text2), marginRight: 4 }}>
@@ -512,15 +543,20 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onSelect={editor.select}
                 onGeometry={editor.setGeometry}
                 emptyHints={shaping.hints}
-                boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys}`}
+                boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys} ${MAP_EDITOR_UI_COPY.textKeys}`}
                 onPress={moving.onPress}
                 lifted={moving.lifted}
                 explaining={regions.explaining}
                 onExplain={regions.explain}
+                editingText={inside.editingText}
+                onStartText={inside.onStartText}
+                onText={inside.onText}
+                onNote={inside.onNote}
               />
               <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
                 {shaping.layer}
                 {moving.layer}
+                {inside.layer}
               </div>
             </div>
             {selectedRect ? (
@@ -530,14 +566,15 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 width={drawnWidth * zoom}
                 name={selectionName(layout, selected, names)}
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
-                note={shaping.previewNote}
+                note={shaping.previewNote ?? inside.note}
                 tools={
                   <>
+                    {inside.bar}
                     {shaping.bar}
                     {regions.bar}
                   </>
                 }
-                more={[...shaping.more, ...regions.more]}
+                more={[...inside.more, ...shaping.more, ...regions.more]}
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
@@ -719,6 +756,7 @@ function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; 
                 key={item.key}
                 data-testid={item.testId}
                 data-previewing={item.previewing || undefined}
+                {...(item.checked === undefined ? null : { role: "menuitemradio", "aria-checked": item.checked })}
                 aria-disabled={item.reason ? true : undefined}
                 aria-describedby={item.reason ? about : undefined}
                 onSelect={(event) => {
@@ -729,7 +767,7 @@ function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; 
                 onPointerLeave={() => item.onPreview?.(false)}
                 onFocus={() => item.onPreview?.(true)}
                 onBlur={() => item.onPreview?.(false)}
-                style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
+                style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), ...(item.checked ? { background: t.control } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
               >
                 <span style={{ flex: "1 1 auto" }}>{item.label}</span>
                 {item.value ? <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum }}>{item.value}</span> : null}

@@ -9,7 +9,7 @@
 
 import type { CSSProperties } from "react";
 
-import { MAP_GRID } from "@/lib/build/mapGeometry";
+import { INDENT_STEP, MAP_GRID } from "@/lib/build/mapGeometry";
 import type { MapFill, MapStyle } from "@/lib/build/mapLayout";
 import { luminance, over } from "@/lib/theme/luminance";
 import { resolveToken, type ThemeKey } from "@/lib/theme/resolve";
@@ -107,6 +107,16 @@ export function boxStyle(style: MapStyle | undefined, background: string): CSSPr
     borderRadius: style?.corners ?? BOX.radius,
   };
 }
+
+/** MS-10: the line under an empty explanation that only the maker sees ("Add an explanation"). Never drawn for readers. */
+export const BOX_PLACEHOLDER: CSSProperties = { ...BOX_EXPLANATION, color: t.text2, cursor: "text" };
+/** MS-10: the thin bracket from the tile above to an indented tile: 1 px of the canvas ink, half an indent step left of the tile. */
+export const INDENT_BRACKET = { width: 1, inset: INDENT_STEP / 2 } as const;
+/** MS-10: where a tile dragged inside its box lands: a 2 px line in the gap before it. */
+export const REORDER_LINE: CSSProperties = { position: "absolute", pointerEvents: "none", background: t.evidence, borderRadius: 1 };
+export const REORDER = { line: 2 } as const;
+/** MS-10: a Show checkbox's 14 px square on the floating bar. */
+export const SHOW_BOX = { size: 14, radius: 3 } as const;
 
 /** A tile the build no longer has, for the maker: a muted slot. */
 export const REMOVED_SLOT: CSSProperties = { boxSizing: "border-box", border: `1px dashed ${t.label}`, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FIGTREE, fontSize: textStep.meta, color: t.text };
