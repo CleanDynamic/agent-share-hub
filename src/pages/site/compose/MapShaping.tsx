@@ -130,7 +130,7 @@ export interface MoreItem {
 
 export interface Shaping {
   /** The keys the tools take, before the editor's own; true when one was used. */
-  onKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, oneBox: string | null) => boolean;
+  onKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, oneBox: string | null, region?: string | null) => boolean;
   splitting: boolean;
   splitMenu: boolean;
   setSplitMenu: (open: boolean) => void;
@@ -249,7 +249,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     [geometry, layout, editor, nameOf],
   );
 
-  const onKey: Shaping["onKey"] = (event, oneBox) => {
+  const onKey: Shaping["onKey"] = (event, oneBox, region = null) => {
     if (splitting) {
       if (event.key === "Enter") return confirmSplit(), true;
       if (event.key === "Escape") return cancelSplit(), true;
@@ -259,14 +259,16 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
       }
       return false;
     }
-    if (!oneBox) return false;
+    // MS-09: a frame resizes by key like a box, by its outer edges; only a box splits.
+    const node = oneBox ?? region;
+    if (!node) return false;
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
-    if (plain && !event.shiftKey && event.key.toLowerCase() === "s") {
+    if (oneBox && plain && !event.shiftKey && event.key.toLowerCase() === "s") {
       setSplitMenu(true);
       return true;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-      resizeByKey(oneBox, event.shiftKey ? "left" : "right", event.key === "ArrowRight");
+      resizeByKey(node, event.shiftKey ? "left" : "right", event.key === "ArrowRight");
       return true;
     }
     return false;
@@ -336,13 +338,15 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
 
   /* ── the selected box's handles: its left and right edges, where they can move ── */
   const oneBox = oneBoxOf(layout, selected);
+  // MS-09: a frame, drawn or not, has the same handles on its own outer edges.
+  const oneNode = oneBox ?? (selected.length === 1 && nodeById(layout, selected[0])?.kind === "region" ? selected[0] : null);
   const handles = useMemo(() => {
-    if (!geometry || !oneBox) return [];
+    if (!geometry || !oneNode) return [];
     return (["left", "right"] as const).flatMap((side) => {
-      const edge = sideEdge(layout, geometry, oneBox, side);
+      const edge = sideEdge(layout, geometry, oneNode, side);
       return edge ? [{ side, edge }] : [];
     });
-  }, [geometry, layout, oneBox]);
+  }, [geometry, layout, oneNode]);
   /** Where a handle is drawn: on the box as the canvas draws it, the drag's result while one is under way. */
   const handleAt = (side: BoxSide) => {
     const rect = (dragging && previewGeometry?.nodes[selected[0]]) || geometry?.nodes[selected[0]] || { x: 0, y: 0, width: 0, height: 0 };

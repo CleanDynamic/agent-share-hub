@@ -120,6 +120,8 @@ export const REMOVED_HEIGHT = 56;
  * `01-finished-map.png` draws them. Dashes mean a `tests` line or an outline, never a frame.
  */
 export const FRAME = { part: 1.5, session: 1, radius: 14, tabInset: 12 } as const;
+/** MS-09: the line under a frame's tab, its explanation: one line, cut with an ellipsis. */
+export const FRAME_EXPLANATION: CSSProperties = { position: "absolute", top: 10, fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, lineHeight: "18px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 export const FRAME_TAB: CSSProperties = { position: "absolute", top: 0, transform: "translateY(-50%)", fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 500, lineHeight: "18px", padding: "0 6px", borderRadius: 4, whiteSpace: "nowrap" };
 
 /* ── lines ── */

@@ -1071,16 +1071,19 @@ function frameTarget(root: MapNode, ids: ReadonlySet<string>): { node: MapNode }
   return { split: node, from, to };
 }
 
-export type FrameResult = TreeResult | { ok: false; reason: string; proposal: MapLayout | null };
+/** `moved`: how many boxes the proposal moves (MS-09: "Frame Session 2 by moving 1 box?"). */
+export type FrameResult = TreeResult | { ok: false; reason: string; proposal: MapLayout | null; moved: number };
 
-/** The smallest set of `insertNode` moves that makes `ids` one rectangle, keeping every other box in place, or null. */
-function frameProposal(layout: MapLayout, ids: ReadonlySet<string>, options: TreeOptions): MapLayout | null {
+/** The smallest set of `insertNode` moves that makes `ids` one rectangle, keeping every other box in place, and how many moves that is, or null. */
+function frameProposal(layout: MapLayout, ids: ReadonlySet<string>, options: TreeOptions): { layout: MapLayout; moves: number } | null {
   const ordered = boxes(layout).map((box) => box.id).filter((id) => ids.has(id));
-  let best: MapLayout | null = null;
+  let best: { layout: MapLayout; moves: number } | null = null;
   let fewest = Number.POSITIVE_INFINITY;
   const consider = (candidate: MapLayout | null, moves: number) => {
-    if (candidate && moves < fewest && frameTarget(candidate.root, ids)) {
-      best = candidate;
+    // The boxes keep their order in the tree: a proposal that swaps two of them would only be refused by the order check.
+    const kept = candidate ? boxes(candidate).map((each) => each.id).filter((id) => ids.has(id)) : [];
+    if (candidate && moves < fewest && kept.every((id, at) => id === ordered[at]) && frameTarget(candidate.root, ids)) {
+      best = { layout: candidate, moves };
       fewest = moves;
     }
   };
@@ -1136,7 +1139,10 @@ export function frameRegion(layout: MapLayout, of: MapRegion["of"], boxIds: read
     if (node.kind !== "box") return no(MAP_LAYOUT_COPY.notABox);
   }
   const target = frameTarget(layout.root, ids);
-  if (!target) return { ok: false, reason: MAP_LAYOUT_COPY.notRectangle, proposal: frameProposal(layout, ids, options) };
+  if (!target) {
+    const found = frameProposal(layout, ids, options);
+    return { ok: false, reason: MAP_LAYOUT_COPY.notRectangle, proposal: found?.layout ?? null, moved: found?.moves ?? 0 };
+  }
   const id = freshId(options);
   let root: MapNode;
   if ("node" in target) root = replaceNode(layout.root, target.node.id, (node) => ({ kind: "region", id, of: { ...of }, child: node }));
@@ -1156,6 +1162,21 @@ export function frameRegion(layout: MapLayout, of: MapRegion["of"], boxIds: read
   const why = mapLayoutRefusal(normalise(next));
   if (why) return no(why);
   return finish(next, [id], options);
+}
+
+/**
+ * MS-09: a frame's or a box's explanation, up to `MAP_LIMITS.explanation` characters. Empty takes it away. The one operation
+ * the shared explanation field (`ExplanationField`) applies, for a frame's line and, in MS-10, a box's.
+ */
+export function setExplanation(layout: MapLayout, id: string, text: string, options: TreeOptions = {}): TreeResult {
+  const node = nodeById(layout, id);
+  if (!node || node.kind === "split") return no(MAP_LAYOUT_COPY.noNode);
+  if (text.length > MAP_LIMITS.explanation) return no(MAP_LAYOUT_COPY.explanation);
+  const next = (each: MapNode): MapNode => {
+    const { explanation: _was, ...rest } = each as MapBox | MapRegion;
+    return (text ? { ...rest, explanation: text } : rest) as MapNode;
+  };
+  return finish({ ...layout, root: replaceNode(layout.root, id, next) }, [id], options);
 }
 
 /** Take a frame away: its boxes stay in exactly the same places. */

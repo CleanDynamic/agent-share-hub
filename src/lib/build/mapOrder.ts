@@ -11,6 +11,7 @@ import {
   boxOfTile,
   boxes,
   insertNode,
+  mapLayoutRefusal,
   moveTile,
   nodeById,
   pathTo,
@@ -365,6 +366,19 @@ function freshIds(layout: MapLayout, prefix: string): () => string {
   };
 }
 
+/** Which part each framed session sits in now, from the frames themselves: what the tree can say about parts without the build. */
+function partsIn(layout: MapLayout): (session: string) => string | undefined {
+  const found = new Map<string, string>();
+  const go = (node: MapNode, part: string | null) => {
+    if (node.kind === "split") return node.children.forEach((kid) => go(kid, part));
+    if (node.kind !== "region") return;
+    if ("session" in node.of && part) found.set(node.of.session, part);
+    go(node.child, "part" in node.of ? node.of.part : part);
+  };
+  go(layout.root, null);
+  return (session) => found.get(session);
+}
+
 /** A candidate judged: refused with the operation's reason, or the order check's, or allowed with its result. */
 const judgeWith =
   (measure: Measure, facts: OrderFacts) =>
@@ -381,10 +395,18 @@ export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFa
   const all = boxes(layout);
   const out: Drop[] = [];
   if ("box" in moving) {
+    // MS-09: `box` may be a frame's id: the whole region moves, and its own boxes are no place for it. A result that nests a
+    // frame in a frame of its kind, or takes a session out of its part's frame, is refused with the tree's reason.
+    const whole = nodeById(layout, moving.box)?.kind === "region";
+    const partOf = whole ? partsIn(layout) : undefined;
+    const sound = (drop: Drop): Drop => {
+      const why = whole && drop.allowed && drop.result ? mapLayoutRefusal(drop.result, partOf) : null;
+      return why ? { target: drop.target, kind: drop.kind, ...(drop.side ? { side: drop.side } : {}), allowed: false, reason: why } : drop;
+    };
     for (const target of all) {
-      if (target.id === moving.box) continue;
-      for (const side of SIDES) out.push(judge(target.id, "insert", side, insertNode(layout, moving.box, target.id, side, options)));
-      out.push(judge(target.id, "swap", undefined, swapNodes(layout, moving.box, target.id, options)));
+      if (target.id === moving.box || pathTo(layout, target.id).some((above) => above.id === moving.box)) continue;
+      for (const side of SIDES) out.push(sound(judge(target.id, "insert", side, insertNode(layout, moving.box, target.id, side, options))));
+      out.push(sound(judge(target.id, "swap", undefined, swapNodes(layout, moving.box, target.id, options))));
     }
     return out;
   }
