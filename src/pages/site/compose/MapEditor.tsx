@@ -30,8 +30,8 @@ import { groupKey, groupOfStep, stepTitle, type SessionGroup, type Step } from "
 import { sessionsMetaOf } from "@/lib/build/making";
 import { fitsOf } from "@/lib/build/mapGeometry";
 import type { RegionFacts } from "@/lib/build/mapRegions";
-import { boxes, boxOfTile, nodeById, placedTiles, placeTile, removeBox, unplaceTile, type MapBox, type MapLayout, type MapSide } from "@/lib/build/mapLayout";
-import { orderFacts, tileOptionsOf } from "@/lib/build/mapOrder";
+import { boxes, boxOfTile, nodeById, placedTiles, placeTile, removeBox, unplaceTile, type MapBox, type MapEnd, type MapLayout, type MapSide } from "@/lib/build/mapLayout";
+import { orderFacts, sessionOfEnd, tileOptionsOf } from "@/lib/build/mapOrder";
 import { forStorage, fromStorage, startFromBuild } from "@/lib/build/mapStart";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { shortcutOf } from "@/lib/build/shortcuts";
@@ -73,6 +73,7 @@ import { overlayOpen, takesKeys } from "./useBuildSelection";
 import { useMapEditor, type MapEditor as MapEditorState } from "./useMapEditor";
 import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
 import { useInside } from "./MapInside";
+import { useLines } from "./MapLineTools";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -110,6 +111,8 @@ export const MAP_EDITOR_UI_COPY = {
   zoomIn: "Zoom in",
   fit: "Fit",
   problems: (first: string, more: number) => (more === 0 ? `The build changed: ${first}` : `The build changed: ${first} And ${more} more.`),
+  /** MS-11: a two-way arrow moved out of level by the maker: the build didn't change. */
+  twoWayProblems: (first: string, more: number) => (more === 0 ? first : `${first} And ${more} more.`),
   fix: "Fix",
   moveKeys: "M picks it up to move it.",
   // MS-10.
@@ -359,6 +362,40 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   }, [groups, steps, files, making, names, facts]);
   const regions = useRegions({ editor, facts: regionFacts, nameOf: (id) => selectionName(layout, [id], names), announce, focusCanvas: () => column.current?.focus() });
 
+  /* ── MS-11: lines and two-way arrows ── */
+  const sideBySide = useMemo(() => {
+    // Sessions of one part in one stage ran side by side, as `startFromBuild` sets them beside each other.
+    const model = sessionMapFor({ groups, steps, files, making });
+    const out: [string, string][] = [];
+    for (const part of model.parts) {
+      const keys = part.sessions.filter((key) => model.stages.stageOf[key] !== undefined);
+      keys.forEach((one, at) => keys.slice(at + 1).forEach((other) => model.stages.stageOf[one] === model.stages.stageOf[other] && out.push([one, other])));
+    }
+    return out;
+  }, [groups, steps, files, making]);
+  const endName = (end: MapEnd) => {
+    if ("tile" in end) return facts.nameOf.get(end.tile) ?? names.tileTitle(end.tile);
+    const key = sessionOfEnd(layout, facts, end);
+    return (key && facts.sessionName.get(key)) || boxTitle(layout, end.box, names);
+  };
+  const lines = useLines({
+    editor,
+    facts,
+    steps,
+    files,
+    results,
+    sideBySide,
+    endName,
+    tileName: (id) => MAP_EDITOR_UI_COPY.tileName(names.tileNumber(id)),
+    toCanvas: (clientX, clientY) => {
+      const rect = scroller.current?.querySelector('[data-testid="map-canvas"]')?.getBoundingClientRect();
+      return { x: (clientX - (rect?.left ?? 0)) / zoom, y: (clientY - (rect?.top ?? 0)) / zoom };
+    },
+    pointerAt: (x, y) => ({ x: x * zoom, y: (y + CANVAS_TOP) * zoom }),
+    focusCanvas: () => column.current?.focus(),
+    announce,
+  });
+
   /**
    * "Place on map": a new box beside the last box of its session (to the right, else below), or at the end of its part. The
    * first place that keeps the build's order wins; when none does, the last refusal is shown.
@@ -404,6 +441,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     // MS-08: M picks up the selection; while it is carried, the arrows, Enter and Escape are the move's.
     if ((moving.carrying || !inBar) && moving.onKey(event, selected.length === 1 ? selected[0] : null)) return done();
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
+    // MS-11: L and Enter from a tile, A with Two-way on, the arrows on a selected line, Escape out of the line tools.
+    const lineBox = target.closest<HTMLElement>("[data-box-id]");
+    if (lines.onKey(event, { tile: tileEl?.dataset.tileId ?? null, box: !tileEl && lineBox && target === lineBox ? (lineBox.dataset.boxId ?? null) : null, inBar })) return done();
     if (shaping.onKey(event, inBar || tileEl ? null : oneBox, inBar || tileEl ? null : regions.region)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
     // MS-10: Alt and the arrows reorder a tile, Tab and Shift Tab indent it; E edits a box's title.
@@ -481,12 +521,20 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 {MAP_EDITOR_UI_COPY.heading}
               </ToolbarButton>
             )}
-            <ToolbarButton testId="map-tool-select" pressed onClick={() => editor.setPreview(null)}>
+            <ToolbarButton
+              testId="map-tool-select"
+              pressed={lines.tool === null}
+              onClick={() => {
+                editor.setPreview(null);
+                if (lines.tool) lines.setTool(null);
+              }}
+            >
               {MAP_EDITOR_UI_COPY.select}
             </ToolbarButton>
             <ToolbarButton testId="map-tool-text" onClick={inside.addText}>
               {MAP_EDITOR_UI_COPY.text}
             </ToolbarButton>
+            {lines.toolbar}
           </div>
           <div style={TOOLBAR_GROUP} data-toolbar-group="view">
             <span aria-hidden="true" style={{ ...text(textStep.meta, 400, t.text2), marginRight: 4 }}>
@@ -522,12 +570,13 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
         {regions.banner}
         {problems.length > 0 ? (
           <div data-testid="map-problems" style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-            <p style={{ ...text(textStep.meta, 400, t.text), ...ellipsis, margin: 0, flex: "1 1 0" }}>{MAP_EDITOR_UI_COPY.problems(problems[0].sentence, problems.length - 1)}</p>
+            <p style={{ ...text(textStep.meta, 400, t.text), ...ellipsis, margin: 0, flex: "1 1 0" }}>{(problems[0].kind === "twoWay" ? MAP_EDITOR_UI_COPY.twoWayProblems : MAP_EDITOR_UI_COPY.problems)(problems[0].sentence, problems.length - 1)}</p>
             <RecipeButton small data-testid="map-fix" onClick={editor.fix}>
               {MAP_EDITOR_UI_COPY.fix}
             </RecipeButton>
           </div>
         ) : null}
+        {lines.suggestion}
         <div ref={scroller} data-testid="map-scroll" style={EDITOR_SCROLL}>
           <div style={{ position: "relative", width: drawnWidth * zoom, height: drawnHeight === undefined ? undefined : drawnHeight * zoom }}>
             <div style={{ position: "relative", width: drawnWidth, transform: zoom === 1 ? undefined : `scale(${zoom})`, transformOrigin: "0 0" }}>
@@ -540,7 +589,10 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 results={results}
                 mode="maker"
                 selected={selected}
-                onSelect={editor.select}
+                onSelect={(id, add) => {
+                  lines.clear();
+                  editor.select(id, add);
+                }}
                 onGeometry={editor.setGeometry}
                 emptyHints={shaping.hints}
                 boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys} ${MAP_EDITOR_UI_COPY.textKeys}`}
@@ -552,11 +604,15 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onStartText={inside.onStartText}
                 onText={inside.onText}
                 onNote={inside.onNote}
+                selectedLine={lines.selected}
+                markedLine={lines.marked}
+                onSelectLine={lines.select}
               />
               <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
                 {shaping.layer}
                 {moving.layer}
                 {inside.layer}
+                {lines.layer}
               </div>
             </div>
             {selectedRect ? (
@@ -566,9 +622,10 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 width={drawnWidth * zoom}
                 name={selectionName(layout, selected, names)}
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
-                note={shaping.previewNote ?? inside.note}
+                note={lines.offer?.note ?? shaping.previewNote ?? inside.note}
                 tools={
                   <>
+                    {lines.offer?.tools}
                     {inside.bar}
                     {shaping.bar}
                     {regions.bar}
@@ -578,8 +635,17 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
+            ) : lines.bar ? (
+              <FloatingBar
+                rect={lines.bar.rect}
+                zoom={zoom}
+                width={drawnWidth * zoom}
+                name={lines.bar.name}
+                refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
+                tools={lines.bar.tools}
+              />
             ) : null}
-            {editor.refusal && (editor.refusal.at !== "selection" || !selectedRect) ? (
+            {editor.refusal && (editor.refusal.at !== "selection" || (!selectedRect && !lines.bar)) ? (
               <p
                 role="presentation"
                 data-testid="map-refusal"

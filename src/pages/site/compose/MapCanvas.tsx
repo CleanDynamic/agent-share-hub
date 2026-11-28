@@ -25,10 +25,10 @@ import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useStat
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
 import { boxes, drawnFrames, MAP_LIMITS, nodeById, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
-import { hiddenCount, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
+import { hiddenCount, MAP_LINES_COPY, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { sessionsMetaOf } from "@/lib/build/making";
-import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
+import { sessionMapFor, tileName, type MapPieceLike } from "@/lib/build/sessionMap";
 import { workstreamMark } from "@/lib/build/workstreams";
 
 import type { ListResult } from "./buildListModel";
@@ -43,7 +43,9 @@ import {
   FRAME,
   FRAME_EXPLANATION,
   FRAME_TAB,
+  HIDDEN_COUNTER,
   INDENT_BRACKET,
+  LINE_EDIT,
   LINES,
   REMOVED_HEIGHT,
   REMOVED_SLOT,
@@ -70,7 +72,8 @@ export const MAP_CANVAS_COPY = {
   explanationOf: (name: string) => `Explanation for ${name}`,
   titleOf: (name: string) => `Title for ${name}`,
   noteOf: (name: string) => `Note on ${name}`,
-  hidden: (count: number) => (count === 1 ? "1 link is hidden on this map." : `${count} links are hidden on this map.`),
+  /** MS-11: said on both ends of a two-way arrow. */
+  sameTime: (other: string) => `Happens at the same time as ${other}`,
 };
 
 export interface MapCanvasProps {
@@ -109,7 +112,16 @@ export interface MapCanvasProps {
   onText?: (id: string, field: BoxText, text: string | null) => void;
   /** MS-10: a click on a tile's note, to edit it. */
   onNote?: (tile: string) => void;
+  /** MS-11: the line or two-way arrow selected (`MapLine.id`, or `twoWayId(index)`), drawn in `t.evidence`. */
+  selectedLine?: string | null;
+  /** MS-11: the line L points at, drawn as a selected one is. */
+  markedLine?: string | null;
+  /** MS-11: a click on a line or two-way arrow selects it. */
+  onSelectLine?: (id: string) => void;
 }
+
+/** MS-11: how a two-way arrow is selected: by its place in `layout.twoWay`. */
+export const twoWayId = (index: number) => `two-way:${index}`;
 
 /** MS-10: what a box's head lets the maker write. */
 export type BoxText = "title" | "explanation";
@@ -186,6 +198,9 @@ export function MapCanvas({
   onStartText,
   onText,
   onNote,
+  selectedLine = null,
+  markedLine = null,
+  onSelectLine,
 }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
@@ -359,13 +374,41 @@ export function MapCanvas({
   /* ── lines ── */
   const lines = useMemo<MapLine[]>(() => mapLinks(steps, files, layout, results), [steps, files, layout, results]);
   const routes = useMemo<MapRoute[]>(() => routeLines(geometry, lines, layout), [geometry, lines, layout]);
+  /** MS-11: what an end of a two-way arrow is called: "Prompt 4", or a box's name ("Classify, Session 1"). */
+  const endName = useCallback(
+    (end: MapEnd) => {
+      if ("tile" in end) {
+        const step = stepById.get(end.tile);
+        return step ? tileName(step) : (resultById.get(end.tile)?.title ?? MAP_CANVAS_COPY.removed);
+      }
+      const node = nodeById(layout, end.box);
+      return node?.kind === "box" ? headOf(node).name : MAP_CANVAS_COPY.textBox;
+    },
+    [stepById, resultById, layout, headOf],
+  );
   const describe = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const line of lines) {
       for (const end of [line.from, line.to]) out.set(end, [...(out.get(end) ?? []), ...line.sentences]);
     }
+    // MS-11: a two-way arrow is said on both its ends, tiles here and boxes in `sameTimeOf`.
+    for (const { a, b } of layout.twoWay) {
+      if (!("tile" in a) || !("tile" in b)) continue;
+      out.set(a.tile, [...(out.get(a.tile) ?? []), MAP_CANVAS_COPY.sameTime(endName(b))]);
+      out.set(b.tile, [...(out.get(b.tile) ?? []), MAP_CANVAS_COPY.sameTime(endName(a))]);
+    }
     return out;
-  }, [lines]);
+  }, [lines, layout.twoWay, endName]);
+  /** MS-11: what a box's two-way arrows say on it. */
+  const sameTimeOf = useMemo(() => {
+    const out = new Map<string, string[]>();
+    for (const { a, b } of layout.twoWay) {
+      if (!("box" in a) || !("box" in b)) continue;
+      out.set(a.box, [...(out.get(a.box) ?? []), MAP_CANVAS_COPY.sameTime(endName(b))]);
+      out.set(b.box, [...(out.get(b.box) ?? []), MAP_CANVAS_COPY.sameTime(endName(a))]);
+    }
+    return out;
+  }, [layout.twoWay, endName]);
 
   /* ── reading order ── */
   const order = useMemo(() => readingOrder(geometry), [geometry]);
@@ -464,12 +507,18 @@ export function MapCanvas({
               onStartText={editing ? onStartText : undefined}
               onText={editing ? onText : undefined}
               onNote={editing ? onNote : undefined}
+              sameTime={sameTimeOf.get(box.id)}
             />
           ))}
         </ul>
-        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} />
-        {reader && hidden > 0 ? <p style={VISUALLY_HIDDEN}>{MAP_CANVAS_COPY.hidden(hidden)}</p> : null}
+        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />
       </div>
+      {/* MS-11: a reader is never misled: the hidden links are counted under the map, as the editor's toolbar counts them. */}
+      {reader && hidden > 0 ? (
+        <p data-testid="map-hidden-counter" style={HIDDEN_COUNTER}>
+          {MAP_LINES_COPY.hiddenCounter(hidden)}
+        </p>
+      ) : null}
       <MeasuringLayer layerRef={layer} tiles={measured.tiles} heads={measured.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} />
     </div>
   );
@@ -617,6 +666,7 @@ function BoxItem({
   onStartText,
   onText,
   onNote,
+  sameTime,
 }: {
   box: MapBox;
   head: BoxHead;
@@ -648,6 +698,8 @@ function BoxItem({
   onStartText?: (id: string, field: BoxText) => void;
   onText?: (id: string, field: BoxText, text: string | null) => void;
   onNote?: (tile: string) => void;
+  /** MS-11: "Happens at the same time as Session 2", for each two-way arrow this box is an end of. */
+  sameTime?: readonly string[];
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
@@ -721,7 +773,7 @@ function BoxItem({
         ...(lifted === box.id ? { visibility: "hidden" } : null),
       }}
     >
-      <section role="group" aria-label={head.name}>
+      <section role="group" aria-label={head.name} aria-describedby={sameTime?.length ? `map-box-same-time-${box.id}` : undefined}>
         <HeadText
           head={head}
           onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined}
@@ -839,6 +891,11 @@ function BoxItem({
       {description ? (
         <span id={`map-box-about-${box.id}`} style={VISUALLY_HIDDEN}>
           {description}
+        </span>
+      ) : null}
+      {sameTime?.length ? (
+        <span id={`map-box-same-time-${box.id}`} data-testid="map-box-same-time" style={VISUALLY_HIDDEN}>
+          {sameTime.join(". ")}.
         </span>
       ) : null}
     </li>
@@ -1024,53 +1081,98 @@ function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, 
 
 /* ── lines and two-way arrows ── */
 
-function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeometry; layout: MapLayout; routes: MapRoute[]; ink: ReturnType<typeof inkFor>; markerId: string }) {
+function Lines({
+  geometry,
+  layout,
+  routes,
+  ink,
+  markerId,
+  chosen,
+  onSelectLine,
+}: {
+  geometry: MapGeometry;
+  layout: MapLayout;
+  routes: MapRoute[];
+  ink: ReturnType<typeof inkFor>;
+  markerId: string;
+  /** MS-11: the line or two-way arrow selected, or the one L points at. */
+  chosen: string | null;
+  /** MS-11: editing: a click on a line's 9 px hit stroke selects it. */
+  onSelectLine?: (id: string) => void;
+}) {
   const rectOf = (end: MapEnd) => ("tile" in end ? geometry.tiles[end.tile] : geometry.nodes[end.box]);
   const arrow = LINES.arrow;
+  const pick = (id: string) =>
+    onSelectLine
+      ? {
+          onClick: (event: ReactMouseEvent) => {
+            // The canvas's own click would clear the selection.
+            event.stopPropagation();
+            onSelectLine(id);
+          },
+          // A press here is never the start of a box's drag.
+          onPointerDown: (event: ReactPointerEvent) => event.stopPropagation(),
+        }
+      : null;
+  const twoWays = layout.twoWay.flatMap((pair, at) => {
+    const a = rectOf(pair.a);
+    const b = rectOf(pair.b);
+    if (!a || !b || !isLevel(geometry, pair.a, pair.b)) return [];
+    const [left, right] = a.x <= b.x ? [a, b] : [b, a];
+    const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
+    return [{ id: twoWayId(at), x1: left.x + left.width, x2: right.x, y }];
+  });
   return (
     <svg aria-hidden="true" width={geometry.width} height={geometry.height} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
       <defs>
         <marker id={`${markerId}-head`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={ink.line} />
         </marker>
+        <marker id={`${markerId}-chosen`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+          <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={t.evidence} />
+        </marker>
         <marker id={`${markerId}-two`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={LINES.twoWayColour} />
         </marker>
       </defs>
-      {routes.map((route) => (
-        <polyline
-          key={route.id}
-          data-testid="map-line"
-          data-line-id={route.id}
-          points={route.points.map((point) => `${point.x},${point.y}`).join(" ")}
-          fill="none"
-          stroke={ink.line}
-          strokeWidth={LINES.width}
-          strokeDasharray={route.dashed ? LINES.dash : undefined}
-          markerEnd={`url(#${markerId}-head)`}
-        />
-      ))}
-      {layout.twoWay.map((pair, at) => {
-        const a = rectOf(pair.a);
-        const b = rectOf(pair.b);
-        if (!a || !b || !isLevel(geometry, pair.a, pair.b)) return null;
-        const [left, right] = a.x <= b.x ? [a, b] : [b, a];
-        const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
+      {routes.map((route) => {
+        const points = route.points.map((point) => `${point.x},${point.y}`).join(" ");
+        const on = chosen === route.id;
         return (
+          <Fragment key={route.id}>
+            <polyline
+              data-testid="map-line"
+              data-line-id={route.id}
+              data-selected={on || undefined}
+              points={points}
+              fill="none"
+              stroke={on ? t.evidence : ink.line}
+              strokeWidth={on ? LINE_EDIT.selected : LINES.width}
+              strokeDasharray={route.dashed ? LINES.dash : undefined}
+              markerEnd={`url(#${markerId}-${on ? "chosen" : "head"})`}
+            />
+            {onSelectLine ? <polyline data-testid="map-line-hit" data-line-id={route.id} points={points} fill="none" stroke="transparent" strokeWidth={LINE_EDIT.hit} style={{ pointerEvents: "stroke", cursor: "pointer" }} {...pick(route.id)} /> : null}
+          </Fragment>
+        );
+      })}
+      {twoWays.map(({ id, x1, x2, y }) => (
+        <Fragment key={id}>
           <line
-            key={at}
             data-testid="map-two-way"
-            x1={left.x + left.width}
+            data-line-id={id}
+            data-selected={chosen === id || undefined}
+            x1={x1}
             y1={y}
-            x2={right.x}
+            x2={x2}
             y2={y}
             stroke={LINES.twoWayColour}
-            strokeWidth={LINES.twoWay}
+            strokeWidth={chosen === id ? LINE_EDIT.selected : LINES.twoWay}
             markerStart={`url(#${markerId}-two)`}
             markerEnd={`url(#${markerId}-two)`}
           />
-        );
-      })}
+          {onSelectLine ? <line data-testid="map-line-hit" data-line-id={id} x1={x1} y1={y} x2={x2} y2={y} stroke="transparent" strokeWidth={LINE_EDIT.hit} style={{ pointerEvents: "stroke", cursor: "pointer" }} {...pick(id)} /> : null}
+        </Fragment>
+      ))}
       {/* MS-10: the thin bracket from the tile above down to an indented tile, level with its badge. */}
       {boxes(layout).flatMap((box) =>
         box.tiles.map((tile, at) => {

@@ -4,7 +4,7 @@ import { mapSandboxFixture } from "@/dev/fixtures/mapSandbox";
 
 import { MAP_GRID, geometryOf, type MapGeometry, type Rect } from "./mapGeometry";
 import type { MapLayout } from "./mapLayout";
-import { LANE_SPACING, hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute, type Point } from "./mapLines";
+import { LANE_SPACING, MAP_LINES_COPY, gutterChoices, hiddenCount, hideLine, mapLinks, middleSegment, routeLines, setLinkGutter, showAllLines, showLine, type MapLine, type MapRoute, type Point } from "./mapLines";
 import { INBOX, box, fiftyLayout, inbox, inboxBare, layout, measureFor, split } from "./mapSandboxTestSupport";
 
 const fixture = mapSandboxFixture("supportInbox");
@@ -238,5 +238,78 @@ describe("the 50-tile build", () => {
     // eslint-disable-next-line no-console -- the prompt asks for the number in the report
     console.info(`MS-04 routeLines, 50 tiles, ${lines.length} lines: ${each.toFixed(2)} ms per run over ${runs} runs`);
     expect(each).toBeLessThan(30);
+  });
+});
+
+/* ── MS-11: hiding and moving lines ── */
+
+describe("MS-11 hiding lines", () => {
+  const map = inbox();
+  const four = lineOf(linesOf(map), "p4>p3:uses");
+
+  it("hides every link of a line, shows it again, and shows all", () => {
+    const hidden = hideLine(map, four);
+    if (!hidden.ok) throw new Error("not hidden");
+    expect(hidden.layout.hiddenLinks).toEqual(four.linkIds);
+    const lines = linesOf(hidden.layout);
+    expect(lineOf(lines, four.id).hidden).toBe(true);
+    expect(hiddenCount(lines)).toBe(1);
+    expect(hideLine(hidden.layout, four)).toEqual({ ok: false, reason: MAP_LINES_COPY.alreadyHidden });
+    const shown = showLine(hidden.layout, four);
+    expect(shown.ok && shown.layout.hiddenLinks).toEqual([]);
+    expect(showLine(map, four)).toEqual({ ok: false, reason: MAP_LINES_COPY.notHidden });
+    const two = inbox({ hiddenLinks: ["p4>p3:uses", "c5>k6:tests"] });
+    const all = showAllLines(two);
+    expect(all.ok && all.layout.hiddenLinks).toEqual([]);
+    expect(showAllLines(map)).toEqual({ ok: false, reason: MAP_LINES_COPY.noneHidden });
+  });
+
+  it("counts in words", () => {
+    expect(MAP_LINES_COPY.hiddenCounter(1)).toBe("1 link hidden");
+    expect(MAP_LINES_COPY.hiddenCounter(2)).toBe("2 links hidden");
+  });
+});
+
+describe("MS-11 moving a middle segment", () => {
+  it("finds the middle of a route between its stubs", () => {
+    const at = (x: number, y: number) => ({ x, y });
+    expect(middleSegment([at(0, 0), at(10, 0), at(10, 20), at(30, 20)])).toMatchObject({ index: 1, vertical: true });
+    expect(middleSegment([at(0, 0), at(10, 0), at(10, 20), at(20, 20), at(20, 40), at(30, 40)])).toMatchObject({ index: 2, vertical: false });
+    expect(middleSegment([at(0, 0), at(10, 0)])).toMatchObject({ index: 0, vertical: false });
+    expect(middleSegment([at(0, 0)])).toBeNull();
+  });
+
+  it("stores the gutter, re-routes along its centre with right angles, and Reset removes the key", () => {
+    // 3 to 7 runs through the gutter between the parts; the gutter under Session 3 can carry it too.
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const eight = lineOf(linesOf(map), "p3>a7:uses");
+    const choices = gutterChoices(geometry, eight, map);
+    expect(choices.length).toBeGreaterThan(0);
+    const gutter = choices[0];
+    const moved = setLinkGutter(map, geometry, eight, gutter);
+    if (!moved.ok) throw new Error("not moved");
+    expect(moved.layout.linkGutters).toEqual({ [eight.id]: gutter });
+    const route = routeOf(routeLines(geometry, [eight], moved.layout), eight.id);
+    expectRightAngles([route]);
+    expectClearOfBoxes(geometry, [route]);
+    const rect = geometry.gutters[gutter];
+    const centre = rect.dir === "vertical" ? rect.x + rect.width / 2 : rect.y + rect.height / 2;
+    expect(segments(route.points).some(([a, b]) => (rect.dir === "vertical" ? Math.abs(a.x - centre) < EPSILON && Math.abs(b.x - centre) < EPSILON : Math.abs(a.y - centre) < EPSILON && Math.abs(b.y - centre) < EPSILON))).toBe(true);
+    expect(setLinkGutter(moved.layout, geometry, eight, gutter)).toEqual({ ok: false, reason: MAP_LINES_COPY.sameGutter });
+    const reset = setLinkGutter(moved.layout, geometry, eight, null);
+    expect(reset.ok && reset.layout.linkGutters).toEqual({});
+    expect(setLinkGutter(map, geometry, eight, null)).toEqual({ ok: false, reason: MAP_LINES_COPY.notMoved });
+    expect(setLinkGutter(map, geometry, eight, 999)).toEqual({ ok: false, reason: MAP_LINES_COPY.noGutter });
+  });
+
+  it("offers no gutter for a line inside one box, and refuses one the line can't run through", () => {
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const inner = linesOf(map).find((one) => one.inner) as MapLine;
+    expect(gutterChoices(geometry, inner, map)).toEqual([]);
+    const four = lineOf(linesOf(map), "p4>p3:uses");
+    const wrongWay = geometry.gutters.findIndex((gutter, at) => !gutterChoices(geometry, four, map).includes(at));
+    if (wrongWay >= 0) expect(setLinkGutter(map, geometry, four, wrongWay)).toEqual({ ok: false, reason: MAP_LINES_COPY.noRoute });
   });
 });

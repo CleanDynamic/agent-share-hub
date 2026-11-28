@@ -139,6 +139,21 @@ export const FRAME_TAB: CSSProperties = { position: "absolute", top: 0, transfor
 /** Build lines 1.3 wide with 7px arrowheads; two-way arrows 1.6 wide in `t.evidence`. */
 export const LINES = { width: 1.3, arrow: 7, dash: "4 3", twoWay: 1.6, twoWayColour: t.evidence } as const;
 
+/**
+ * MS-11: a line in the editor. `hit`: the invisible stroke over a line that takes a click. `selected`: a selected line (or
+ * the one L points at) drawn this wide in `t.evidence`. `grab`: how thick the handle over a selected line's middle segment
+ * is. `reach`: how far outside a gutter a drop still lands on it.
+ */
+export const LINE_EDIT = { hit: 9, selected: 2.4, grab: 12, reach: 8 } as const;
+/** A gutter a line's middle segment can move to: a dashed `t.evidence` outline; the one under the pointer, tinted. */
+export const GUTTER_CHOICE: CSSProperties = { position: "absolute", pointerEvents: "none", boxSizing: "border-box", border: `1px dashed ${t.evidence}`, borderRadius: 4 };
+export const GUTTER_CHOICE_ON: CSSProperties = { background: `color-mix(in srgb, ${t.evidence} 30%, transparent)`, border: `1px solid ${t.evidence}` };
+/** The hidden-links counter under a reader's map ("2 links hidden"), in the page's own paint. */
+export const HIDDEN_COUNTER: CSSProperties = { margin: "8px 0 0", fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, lineHeight: "18px", color: t.text2 };
+/** While a two-way arrow is drawn: an end it may join, outlined; an end it may not, dimmed (as a blocked move place). */
+export const TWO_WAY_END: CSSProperties = { position: "absolute", boxSizing: "border-box", border: `2px solid ${t.evidence}`, borderRadius: 12 };
+export const TWO_WAY_END_REFUSED: CSSProperties = { position: "absolute", background: `color-mix(in srgb, ${t.lit} 18%, transparent)`, borderRadius: 12 };
+
 /* ── the canvas ── */
 
 /** The dot grid, as the app draws it. */
