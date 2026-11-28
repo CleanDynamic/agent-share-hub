@@ -14,6 +14,7 @@ import {
   moveTile,
   nodeById,
   pathTo,
+  placeTile,
   splitBox,
   swapNodes,
   type MapBox,
@@ -317,7 +318,8 @@ export function orderRefusal(layout: MapLayout, geometry: MapGeometry, facts: Or
 
 export interface Drop {
   target: string;
-  kind: "insert" | "swap" | "into";
+  /** MS-08: "split" is a tile from Sources dropped on the right (`side: "right"`) or bottom quarter of a box of its session. */
+  kind: "insert" | "swap" | "into" | "split";
   side?: MapSide;
   allowed: boolean;
   reason?: string;
@@ -342,14 +344,40 @@ export function tileOptionsOf(facts: OrderFacts): TileOptions {
  * show the unavailable places while the drag runs. A box: every box edge (`insertNode`) and every other box (`swapNodes`). A
  * tile: every box of its session (`moveTile`) and every box edge (the tile split into a box of its own, put there).
  */
-export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFacts, moving: { box: string } | { tile: string }): Drop[] {
-  const options = tileOptionsOf(facts);
-  const judge = (target: string, kind: Drop["kind"], side: MapSide | undefined, result: TreeResult): Drop => {
+/**
+ * Ids for the nodes a candidate makes: `prefix-1`, `prefix-2`… skipping any the layout already has (MS-08: a tile moved out
+ * of its box twice would otherwise make a box with the id of the one it made the first time).
+ */
+function freshIds(layout: MapLayout, prefix: string): () => string {
+  const taken = new Set<string>();
+  const walk = (node: MapNode) => {
+    taken.add(node.id);
+    if (node.kind === "split") node.children.forEach(walk);
+    else if (node.kind === "region") walk(node.child);
+  };
+  walk(layout.root);
+  let made = 0;
+  return () => {
+    let id = "";
+    do id = `${prefix}-${(made += 1)}`;
+    while (taken.has(id));
+    return id;
+  };
+}
+
+/** A candidate judged: refused with the operation's reason, or the order check's, or allowed with its result. */
+const judgeWith =
+  (measure: Measure, facts: OrderFacts) =>
+  (target: string, kind: Drop["kind"], side: MapSide | undefined, result: TreeResult): Drop => {
     const where = side ? { side } : {};
     if (!result.ok) return { target, kind, ...where, allowed: false, reason: result.reason };
     const reason = orderRefusal(result.layout, geometryOf(result.layout, measure), facts);
     return reason ? { target, kind, ...where, allowed: false, reason } : { target, kind, ...where, allowed: true, result: result.layout };
   };
+
+export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFacts, moving: { box: string } | { tile: string }): Drop[] {
+  const options = tileOptionsOf(facts);
+  const judge = judgeWith(measure, facts);
   const all = boxes(layout);
   const out: Drop[] = [];
   if ("box" in moving) {
@@ -369,8 +397,7 @@ export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFa
     out.push(judge(target.id, "into", undefined, moveTile(layout, moving.tile, target.id, options)));
   }
   if (from.tiles.length > 1) {
-    let made = 0;
-    const newId = () => `m-drop-${moving.tile}-${(made += 1)}`;
+    const newId = freshIds(layout, `m-drop-${moving.tile}`);
     const alone = splitBox(layout, from.id, "down", 0.5, [moving.tile], { ...options, newId });
     const own = alone.ok ? boxOfTile(alone.layout, moving.tile) : null;
     for (const target of all) {
@@ -379,6 +406,31 @@ export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFa
         out.push(judge(target.id, "insert", side, result));
       }
     }
+  }
+  return out;
+}
+
+/**
+ * MS-08: every place an unplaced tile (dragged in from Sources) could be dropped. Every box of its session (`placeTile` into
+ * it, in build order); the right and bottom quarter of each of those, which split the box there with the tile in the new
+ * half in one step (`splitBox` with `newTiles`, as `MODEL.md`'s Split says); and every box edge, a new box split in there
+ * for the tile (`placeTile` beside it). Empty for a tile already placed.
+ */
+export function sourceDrops(layout: MapLayout, measure: Measure, facts: OrderFacts, tile: string): Drop[] {
+  if (boxOfTile(layout, tile)) return [];
+  const options = tileOptionsOf(facts);
+  const judge = judgeWith(measure, facts);
+  const session = facts.sessionOf.get(tile);
+  const newId = freshIds(layout, `m-drop-${tile}`);
+  const out: Drop[] = [];
+  for (const target of boxes(layout)) {
+    if (target.tiles.every((one) => facts.sessionOf.get(one) === session)) {
+      out.push(judge(target.id, "into", undefined, placeTile(layout, tile, target.id, options)));
+      for (const [side, dir] of [["right", "across"], ["bottom", "down"]] as const) {
+        out.push(judge(target.id, "split", side, splitBox(layout, target.id, dir, 0.5, [tile], { ...options, newId })));
+      }
+    }
+    for (const side of SIDES) out.push(judge(target.id, "insert", side, placeTile(layout, tile, null, { ...options, newId, beside: { id: target.id, side } })));
   }
   return out;
 }

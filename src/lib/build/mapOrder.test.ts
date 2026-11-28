@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mapSandboxFixture } from "@/dev/fixtures/mapSandbox";
 
 import { geometryOf, type MapGeometry } from "./mapGeometry";
-import { insertNode, splitBox, swapNodes, boxOfTile, type MapLayout } from "./mapLayout";
+import { insertNode, splitBox, swapNodes, boxOfTile, boxes, mapLayoutRefusal, unplaceTile, type MapLayout } from "./mapLayout";
 import {
   MAP_ORDER_COPY,
   allowedDrops,
@@ -15,6 +15,7 @@ import {
   orderFacts,
   orderProblems,
   orderRefusal,
+  sourceDrops,
   phoneOrder,
   readingOrder,
   shareBand,
@@ -204,6 +205,39 @@ describe("allowedDrops", () => {
     const twoBoxes = layout(split("m-root", "down", [box("m-x", ["p4", "c5"]), box("m-y", ["k6"])]));
     expect(allowedDrops(twoBoxes, INBOX, FACTS, { tile: "c5" }).find((drop) => drop.kind === "into")).toMatchObject({ target: "m-y", allowed: true });
     expect(allowedDrops(finished(), INBOX, FACTS, { tile: "nope" })).toEqual([]);
+  });
+
+  it("MS-08: a tile from Sources goes into its session's boxes, splits their right or bottom quarter, or any edge", () => {
+    const out = unplaceTile(finished(), "c5");
+    if (!out.ok) throw new Error(out.reason);
+    const drops = sourceDrops(out.layout, INBOX, FACTS, "c5");
+    const into = drops.find((drop) => drop.kind === "into" && drop.target === "m-s2");
+    expect(boxes(into?.result as MapLayout).find((one) => one.id === "m-s2")?.tiles).toEqual(["p4", "c5", "k6"]);
+    const split = drops.find((drop) => drop.kind === "split" && drop.target === "m-s2" && drop.side === "right");
+    expect(split?.allowed).toBe(true);
+    const made = boxOfTile(split?.result as MapLayout, "c5");
+    expect(made?.id).not.toBe("m-s2");
+    expect(made?.tiles).toEqual(["c5"]);
+    expect(boxes(split?.result as MapLayout).find((one) => one.id === "m-s2")?.tiles).toEqual(["p4", "k6"]);
+    expect(orderRefusal(split?.result as MapLayout, geo(split?.result as MapLayout), FACTS)).toBeNull();
+    // Below S2, Code 5 would read after Check 6.
+    expect(drops.find((drop) => drop.kind === "split" && drop.target === "m-s2" && drop.side === "bottom")).toMatchObject({ allowed: false, reason: "Check 6 tests Code 5, so it can't come before it." });
+    // Other sessions' boxes are never split for it, and the order still refuses what it must.
+    expect(drops.some((drop) => drop.kind === "split" && drop.target === "m-s1")).toBe(false);
+    expect(drops.find((drop) => drop.kind === "insert" && drop.target === "m-s2" && drop.side === "top")).toMatchObject({ allowed: false });
+    expect(drops.every((drop) => drop.allowed === Boolean(drop.result))).toBe(true);
+    expect(sourceDrops(finished(), INBOX, FACTS, "c5")).toEqual([]);
+  });
+
+  it("MS-08: a tile moved out twice gets new ids that no box already has", () => {
+    const first = allowedDrops(finished(), INBOX, FACTS, { tile: "c5" }).find((drop) => drop.allowed && drop.kind === "insert" && drop.target === "m-s2" && drop.side === "right");
+    const made = boxOfTile(first?.result as MapLayout, "c5")?.id as string;
+    const joined = allowedDrops(first?.result as MapLayout, INBOX, FACTS, { tile: "k6" }).find((drop) => drop.kind === "into" && drop.target === made);
+    expect(joined?.allowed).toBe(true);
+    const again = allowedDrops(joined?.result as MapLayout, INBOX, FACTS, { tile: "c5" });
+    // The box that holds Check 6 now is a place like any other, and no result holds two nodes with one id.
+    expect(again.filter((drop) => drop.target === made).map((drop) => drop.reason)).not.toContain("Choose two different boxes.");
+    for (const drop of again) if (drop.result) expect(mapLayoutRefusal(drop.result)).toBeNull();
   });
 
   it("works out every drop for one box of the 50-tile build in under 50 ms", () => {
