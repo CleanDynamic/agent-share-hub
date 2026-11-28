@@ -331,7 +331,7 @@ describe("Shared edge", () => {
     expect(screen.getByTestId("map-edge-line").style.width).toBe("2px");
     fireEvent.pointerLeave(el);
     expect(screen.queryByTestId("map-edge-line")).toBeNull();
-    expect(boxEl(S1)).toHaveAccessibleDescription(MAP_SHAPING_COPY.resizeKeys);
+    expect(boxEl(S1)).toHaveAccessibleDescription(expect.stringContaining(MAP_SHAPING_COPY.resizeKeys));
   });
 
   it("only widths have edges: no gutter between rows can be dragged", () => {

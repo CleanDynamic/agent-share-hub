@@ -188,3 +188,27 @@ export const GUIDE: CSSProperties = { position: "absolute", pointerEvents: "none
 export const READOUT: CSSProperties = { position: "absolute", zIndex: 2, pointerEvents: "none", fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.evidence, background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: 6, padding: "1px 6px", whiteSpace: "nowrap" };
 /** A new empty half's line for the maker ("Drop tiles from Session 2 here"): dashed `t.evidence` round its words. */
 export const EMPTY_HINT: CSSProperties = { boxSizing: "border-box", border: `1px dashed ${t.evidence}`, borderRadius: 8, padding: "8px 10px", fontFamily: FIGTREE, fontSize: textStep.meta, lineHeight: "18px", color: t.evidence, margin: 0 };
+
+/* ── MS-08: moving boxes and tiles ── */
+
+/**
+ * `start`: px a press moves before it lifts. `bar`: an allowed edge's bar. `reach`: px from the pointer within which edge bars
+ * show and an edge can be the target. `zone`: px inside a box's edge that mean that edge (at most a quarter of the box).
+ * `rest`: ms the pointer rests on a blocked place before its reason shows.
+ */
+export const MOVE = { start: 4, bar: 4, reach: 120, zone: 32, rest: 600 } as const;
+/** An allowed edge: a 4 px `t.evidence` bar along it. */
+export const MOVE_BAR: CSSProperties = { position: "absolute", pointerEvents: "none", background: t.evidence, borderRadius: 2 };
+/** A box an allowed swap or move lands on: a dashed `t.evidence` outline. */
+export const MOVE_OUTLINE: CSSProperties = { position: "absolute", pointerEvents: "none", boxSizing: "border-box", border: `2px dashed ${t.evidence}`, borderRadius: BOX.radius };
+/** A blocked place under the pointer, dimmed: an edge as a dashed `t.lit` line, a box under a tint of it. */
+export const moveBlockedEdge = (across: boolean): CSSProperties => ({
+  position: "absolute",
+  pointerEvents: "none",
+  boxSizing: "border-box",
+  borderStyle: "dashed",
+  borderColor: t.lit,
+  borderWidth: 0,
+  ...(across ? { borderTopWidth: MOVE.bar } : { borderLeftWidth: MOVE.bar }),
+});
+export const MOVE_BLOCKED_BOX: CSSProperties = { position: "absolute", pointerEvents: "none", background: `color-mix(in srgb, ${t.lit} 18%, transparent)`, borderRadius: BOX.radius };

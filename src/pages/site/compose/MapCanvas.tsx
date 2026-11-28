@@ -20,7 +20,7 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
@@ -87,6 +87,10 @@ export interface MapCanvasProps {
   emptyHints?: Readonly<Record<string, string>>;
   /** MS-07: said once in every box's description while editing ("Ctrl and arrows resize."). */
   boxDescription?: string;
+  /** MS-08: a press on a box's head or on a tile, which may become a drag (`useMoving`). */
+  onPress?: (what: { box: string } | { tile: string }, event: ReactPointerEvent<HTMLElement>) => void;
+  /** MS-08: a box or tile lifted and not yet anywhere: nothing is drawn where it was. */
+  lifted?: string | null;
 }
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
@@ -127,7 +131,7 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 const NONE: readonly string[] = [];
 
-export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription }: MapCanvasProps) {
+export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
@@ -367,6 +371,8 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
               onClick={click}
               onSelectBox={editing ? onSelect : undefined}
               description={editing ? boxDescription : undefined}
+              onPress={editing ? onPress : undefined}
+              lifted={lifted}
             />
           ))}
         </ul>
@@ -426,9 +432,9 @@ function MeasuringLayer({
 /* ── boxes ── */
 
 /** A box's head. `onBadge`: the S badge selects the session region the box stands for (MS-07b), for the pointer. */
-function HeadText({ head, onBadge, measuring = false }: { head: BoxHead; onBadge?: () => void; measuring?: boolean }) {
+function HeadText({ head, onBadge, grab = false, measuring = false }: { head: BoxHead; onBadge?: () => void; grab?: boolean; measuring?: boolean }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0 }}>
+    <div data-testid={measuring ? undefined : "map-box-head"} style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0, ...(grab ? { cursor: "grab", touchAction: "none" } : null) }}>
       <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", flexWrap: "wrap" }}>
         {head.tab ? (
           <span
@@ -478,6 +484,8 @@ function BoxItem({
   onClick,
   onSelectBox,
   description,
+  onPress,
+  lifted,
 }: {
   box: MapBox;
   head: BoxHead;
@@ -500,6 +508,10 @@ function BoxItem({
   /** MS-07: the line an empty box shows the maker. */
   /** MS-07: the box's description, said after its name. */
   description?: string;
+  /** MS-08: a press on the head or a tile, which may become a drag. */
+  onPress?: MapCanvasProps["onPress"];
+  /** MS-08: the box or tile lifted: kept in place, drawn as nothing. */
+  lifted: string | null;
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
@@ -526,7 +538,18 @@ function BoxItem({
       }
       aria-label={onSelectBox ? head.name : undefined}
       aria-describedby={description ? `map-box-about-${box.id}` : undefined}
-      onPointerDown={onSelectBox ? () => (pointer.current = true) : undefined}
+      onPointerDown={
+        onSelectBox
+          ? (event) => {
+              pointer.current = true;
+              // MS-08: the head's band (the padding above the head, the head, down to the first tile) lifts the box.
+              const el = event.currentTarget;
+              const band = (tiles.length ? Math.min(...tiles.map((id) => geometry.tiles[id].y)) : rect.y + rect.height) - rect.y;
+              const scale = el.offsetHeight > 0 ? el.getBoundingClientRect().height / el.offsetHeight : 1;
+              if (onPress && !(event.target as HTMLElement).closest('[data-testid="map-tile"]') && event.clientY - el.getBoundingClientRect().top < band * scale) onPress({ box: box.id }, event);
+            }
+          : undefined
+      }
       onFocus={
         onSelectBox
           ? (event) => {
@@ -559,10 +582,11 @@ function BoxItem({
         // outside its edge, which the containment would clip.
         contentVisibility: chosen || standsFor ? undefined : "auto",
         containIntrinsicSize: `${rect.width}px ${rect.height}px`,
+        ...(lifted === box.id ? { visibility: "hidden" } : null),
       }}
     >
       <section role="group" aria-label={head.name}>
-        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} />
+        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} grab={Boolean(onPress)} />
         {tiles.length ? (
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {tiles.map((id) => {
@@ -580,6 +604,7 @@ function BoxItem({
                   data-selected={selected.includes(id) || undefined}
                   role="listitem"
                   tabIndex={onSelectBox ? -1 : undefined}
+                  onPointerDown={onPress && exists(id) ? (event) => onPress({ tile: id }, event) : undefined}
                   onClick={onSelectBox && !step && !result ? () => onClick(id) : undefined}
                   onKeyDown={
                     onSelectBox && !step && !result
@@ -590,7 +615,7 @@ function BoxItem({
                         }
                       : undefined
                   }
-                  style={{ position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null) }}
+                  style={{ position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
                   {step ? (
                     <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} selected={selected.includes(id)} onSelect={onClick} />

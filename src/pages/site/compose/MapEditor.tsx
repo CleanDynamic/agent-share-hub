@@ -18,7 +18,7 @@
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { flashOutline } from "@/components/post/RefLinks";
 import { Button } from "@/components/brand/Button";
@@ -61,6 +61,7 @@ import {
 import { MenuContent } from "./ComposeMenu";
 import { MemberLabel } from "./groupLabels";
 import { CANVAS_TOP, MapCanvas } from "./MapCanvas";
+import { useMoving } from "./MapMoving";
 import { useShaping, type MoreItem } from "./MapShaping";
 import { MAP_SHAPING_COPY } from "./mapShaping";
 import { iconButtonSide, RecipeButton } from "./modalRecipes";
@@ -85,6 +86,8 @@ export const MAP_EDITOR_UI_COPY = {
   sessionTab: (number: number) => `S${number}`,
   box: "Box",
   boxName: (session: number | null) => (session === null ? "Box" : `Box · S${session}`),
+  textBox: "Text box",
+  result: "Result",
   boxes: (count: number) => `${count} boxes`,
   tileName: (number: string | null) => (number ? `Tile ${number}` : "Result"),
   bar: (name: string) => `${name} tools`,
@@ -105,6 +108,7 @@ export const MAP_EDITOR_UI_COPY = {
   fit: "Fit",
   problems: (first: string, more: number) => (more === 0 ? `The build changed: ${first}` : `The build changed: ${first} And ${more} more.`),
   fix: "Fix",
+  moveKeys: "M picks it up to move it.",
 };
 
 /* ── the editor's state, made where it outlives the tab ── */
@@ -159,11 +163,15 @@ interface Names {
   tileTitle: (tile: string) => string;
   /** MS-07b: a part's label by its key ("Part B"). */
   partLabel: (key: string) => string | null;
+  /** MS-08: a session's title by its key ("Classify"), else "Session 2". */
+  sessionTitle: (key: string) => string | null;
 }
 
 function useNames({ steps, groups, files, making, results = NO_RESULTS }: MapBuild): Names {
   return useMemo(() => {
-    const parts = sessionMapFor({ groups, steps, files, making }).parts;
+    const model = sessionMapFor({ groups, steps, files, making });
+    const parts = model.parts;
+    const meta = sessionsMetaOf(making);
     const step = new Map(steps.map((each) => [each.id, each]));
     const result = new Map(results.map((each) => [each.id, each]));
     const session = new Map<string, string>();
@@ -187,6 +195,10 @@ function useNames({ steps, groups, files, making, results = NO_RESULTS }: MapBui
         return found ? stepTitle(found) : (result.get(tile)?.title ?? MAP_EDITOR_UI_COPY.removed);
       },
       partLabel: (key) => parts.find((part) => part.key === key)?.label ?? null,
+      sessionTitle: (key) => {
+        const session = model.sessions.find((each) => each.key === key);
+        return session ? (session.title ?? (meta[key]?.title || MAP_EDITOR_UI_COPY.session(session.number))) : null;
+      },
     };
   }, [steps, groups, files, making, results]);
 }
@@ -206,6 +218,16 @@ function selectionName(layout: MapLayout, selected: readonly string[], names: Na
     return node.title || (number === null ? MAP_EDITOR_UI_COPY.box : MAP_EDITOR_UI_COPY.session(number));
   }
   return MAP_EDITOR_UI_COPY.tileName(names.tileNumber(id));
+}
+
+/** MS-08: what a sentence calls a box: its own title, its session's, "Result" or "Text box" ("Refund rules moved to the right of Classify."). */
+function boxTitle(layout: MapLayout, id: string, names: Names): string {
+  const node = nodeById(layout, id);
+  if (node?.kind !== "box") return MAP_EDITOR_UI_COPY.box;
+  if (node.title) return node.title;
+  const key = node.tiles.map(names.sessionOf).find(Boolean);
+  if (node.tiles.length && node.tiles.every((tile) => !names.tileNumber(tile) && names.exists(tile))) return MAP_EDITOR_UI_COPY.result;
+  return (key && names.sessionTitle(key)) || MAP_EDITOR_UI_COPY.textBox;
 }
 
 /* ── the editor ── */
@@ -276,6 +298,23 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     focusBox: setFocusing,
   });
 
+  /* ── MS-08: moving boxes and tiles ── */
+  const moving = useMoving({
+    editor,
+    facts,
+    announce,
+    boxName: (id) => boxTitle(layout, id, names),
+    tileName: (id) => facts.nameOf.get(id) ?? names.tileTitle(id),
+    toCanvas: (clientX, clientY) => {
+      const rect = scroller.current?.querySelector('[data-testid="map-canvas"]')?.getBoundingClientRect();
+      return { x: (clientX - (rect?.left ?? 0)) / zoom, y: (clientY - (rect?.top ?? 0)) / zoom };
+    },
+    pointerAt: (x, y) => ({ x: x * zoom, y: (y + CANVAS_TOP) * zoom }),
+    zoom,
+    background: layout.background,
+    focusBox: setFocusing,
+  });
+
   /**
    * "Place on map": a new box beside the last box of its session (to the right, else below), or at the end of its part. The
    * first place that keeps the build's order wins; when none does, the last refusal is shown.
@@ -318,6 +357,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     if (which === "undo") return done(), editor.undo();
     if (which === "redo") return done(), editor.redo();
     const inBar = Boolean(target.closest('[role="toolbar"], [role="radiogroup"], [role="menu"]'));
+    // MS-08: M picks up the selection; while it is carried, the arrows, Enter and Escape are the move's.
+    if ((moving.carrying || !inBar) && moving.onKey(event, selected.length === 1 ? selected[0] : null)) return done();
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
     if (shaping.onKey(event, inBar || tileEl ? null : oneBox)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
@@ -376,7 +417,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     editor.apply({ ok: true, layout: { ...layout, numbers }, changed: [] }, MAP_EDITOR_UI_COPY.numbered(label));
   };
 
-  const sources = <MapSources build={build} names={names} editor={editor} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} />;
+  const sources = <MapSources build={build} names={names} editor={editor} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} onSourceKey={moving.onSourceKey} />;
   const problems = editor.problems;
 
   return (
@@ -452,9 +493,14 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onSelect={editor.select}
                 onGeometry={editor.setGeometry}
                 emptyHints={shaping.hints}
-                boxDescription={MAP_SHAPING_COPY.resizeKeys}
+                boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys}`}
+                onPress={moving.onPress}
+                lifted={moving.lifted}
               />
-              <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>{shaping.layer}</div>
+              <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
+                {shaping.layer}
+                {moving.layer}
+              </div>
             </div>
             {selectedRect ? (
               <FloatingBar
@@ -489,6 +535,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           </div>
         </BottomSheet>
       )}
+      {moving.copy}
       <RemoveBoxWindow
         name={confirming ? selectionName(layout, [confirming], names) : ""}
         tiles={confirming ? ((nodeById(layout, confirming) as MapBox | null)?.tiles.length ?? 0) : 0}
@@ -707,7 +754,27 @@ interface SourceRow {
   sessionNumber?: number;
 }
 
-function MapSources({ build, names, editor, onPlace, onTakeOff, onReveal }: { build: MapBuild; names: Names; editor: MapEditorState; onPlace: (tile: string) => void; onTakeOff: (tile: string) => void; onReveal: (boxId: string) => void }) {
+function MapSources({
+  build,
+  names,
+  editor,
+  onPlace,
+  onTakeOff,
+  onReveal,
+  onPressSource,
+  onSourceKey,
+}: {
+  build: MapBuild;
+  names: Names;
+  editor: MapEditorState;
+  onPlace: (tile: string) => void;
+  onTakeOff: (tile: string) => void;
+  onReveal: (boxId: string) => void;
+  /** MS-08: a press on an unplaced tile's row, which may become a drag onto the canvas. */
+  onPressSource: (tile: string, event: ReactPointerEvent<HTMLElement>) => void;
+  /** MS-08: a key on an unplaced tile's row: M picks it up to move by key. True when it was used. */
+  onSourceKey: (event: KeyboardEvent<HTMLElement>, tile: string) => boolean;
+}) {
   const { steps, groups, files, making, results = NO_RESULTS } = build;
   const { layout } = editor;
   const placed = useMemo(() => new Set(placedTiles(layout)), [layout]);
@@ -774,6 +841,8 @@ function MapSources({ build, names, editor, onPlace, onTakeOff, onReveal }: { bu
                 }}
                 onPlace={() => onPlace(row.key)}
                 onRemove={() => onTakeOff(row.key)}
+                onPress={row.kind === "tile" && !placed.has(row.key) ? (event) => onPressSource(row.key, event) : undefined}
+                onKey={row.kind === "tile" && !placed.has(row.key) ? (event) => onSourceKey(event, row.key) : undefined}
               />
             )}
           </li>
@@ -809,7 +878,27 @@ function GroupRow({ row, onClick }: { row: SourceRow; onClick: () => void }) {
   );
 }
 
-function TileRow({ row, placed, selected, onSelect, onPlace, onRemove }: { row: SourceRow; placed: boolean; selected: boolean; onSelect: () => void; onPlace: () => void; onRemove: () => void }) {
+function TileRow({
+  row,
+  placed,
+  selected,
+  onSelect,
+  onPlace,
+  onRemove,
+  onPress,
+  onKey,
+}: {
+  row: SourceRow;
+  placed: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onPlace: () => void;
+  onRemove: () => void;
+  /** MS-08: an unplaced tile's row can be dragged onto the canvas. */
+  onPress?: (event: ReactPointerEvent<HTMLElement>) => void;
+  /** MS-08: M on an unplaced tile's row picks it up; the arrows, Enter and Escape then move it. True when used. */
+  onKey?: (event: KeyboardEvent<HTMLElement>) => boolean;
+}) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const removed = row.kind === "removed";
   const name = row.number ? `${row.number} ${row.label}` : row.label;
@@ -818,9 +907,20 @@ function TileRow({ row, placed, selected, onSelect, onPlace, onRemove }: { row: 
       <button
         type="button"
         aria-pressed={placed && !removed ? selected : undefined}
+        data-testid="map-source-row"
+        aria-keyshortcuts={onKey ? "M" : undefined}
         onClick={onSelect}
         {...handlers}
-        style={{ ...ROW, ...(state.hovered && placed ? { background: hoverFill() } : null), ...(selected ? { background: t.control } : null), ...ring(state.focusVisible), flex: "1 1 0", cursor: placed ? "pointer" : "default" }}
+        onPointerDown={(event) => {
+          handlers.onPointerDown(event);
+          onPress?.(event);
+        }}
+        onKeyDown={(event) => {
+          if (!onKey?.(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        style={{ ...ROW, ...(state.hovered && placed ? { background: hoverFill() } : null), ...(selected ? { background: t.control } : null), ...ring(state.focusVisible), flex: "1 1 0", cursor: placed ? "pointer" : onPress ? "grab" : "default" }}
       >
         <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum, width: 20, flexShrink: 0 }}>{row.number ?? ""}</span>
         <span style={{ ...text(textStep.body, 400, removed ? t.text2 : t.text), ...ellipsis, flex: "1 1 0" }}>{row.label}</span>
