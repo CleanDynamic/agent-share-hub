@@ -20,12 +20,12 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxes, drawnFrames, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
-import { hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
+import { boxes, drawnFrames, nodeById, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
+import { hiddenCount, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
@@ -40,6 +40,7 @@ import {
   BOX_TITLE_SIDE,
   EMPTY_HINT,
   FRAME,
+  FRAME_EXPLANATION,
   FRAME_TAB,
   LINES,
   REMOVED_HEIGHT,
@@ -53,6 +54,7 @@ import {
   inkFor,
 } from "./canvasRecipes";
 import { t } from "@/lib/theme/tokens";
+import { ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
 
 /** Every string the canvas says. */
@@ -63,6 +65,7 @@ export const MAP_CANVAS_COPY = {
   sessionTab: (number: number) => `S${number}`,
   textBox: "Text",
   result: "Result",
+  explanationOf: (name: string) => `Explanation for ${name}`,
   hidden: (count: number) => (count === 1 ? "1 link is hidden on this map." : `${count} links are hidden on this map.`),
 };
 
@@ -89,8 +92,12 @@ export interface MapCanvasProps {
   boxDescription?: string;
   /** MS-08: a press on a box's head or on a tile, which may become a drag (`useMoving`). */
   onPress?: (what: { box: string } | { tile: string }, event: ReactPointerEvent<HTMLElement>) => void;
-  /** MS-08: a box or tile lifted and not yet anywhere: nothing is drawn where it was. */
+  /** MS-08: a box, frame or tile lifted and not yet anywhere: nothing is drawn where it was. */
   lifted?: string | null;
+  /** MS-09: the frame whose explanation is being edited: its line is a field. */
+  explaining?: string | null;
+  /** MS-09: a frame's explanation edited (`text`), or left alone (null). */
+  onExplain?: (id: string, text: string | null) => void;
 }
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
@@ -98,6 +105,8 @@ const ESTIMATE = { tile: 120, title: 20, explanation: 18, hint: 40 } as const;
 const NOTE_WIDTH = 200;
 /** A drawn frame's name tab reaches this far below the frame's top edge, and as far above it. */
 const FRAME_HEAD = 8;
+/** MS-09: the line under a frame's tab (its explanation) adds this much to the frame's head. */
+const FRAME_LINE = 22;
 const FRAME_TAB_ROOM = 10;
 /** MS-06: how far below the canvas wrap's top the canvas starts (the room left for a frame's tab). */
 export const CANVAS_TOP = FRAME_TAB_ROOM;
@@ -131,7 +140,7 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 const NONE: readonly string[] = [];
 
-export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null }: MapCanvasProps) {
+export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null, explaining = null, onExplain }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
@@ -187,6 +196,9 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
   /* ── MS-07b: which regions draw a frame ── */
   const drawn = useMemo(() => drawnFrames(layout), [layout]);
   const tabbed = useMemo(() => new Set(drawn.frames.map((frame) => frame.id)), [drawn]);
+  /** MS-09: the frames whose head holds a line under the tab: an explanation, or the field that edits one. */
+  const lined = useMemo(() => new Set(drawn.frames.filter((frame) => frame.regions.some((region) => region.explanation || region.id === explaining)).map((frame) => frame.id)), [drawn, explaining]);
+  const frameHead = useCallback((id: string) => (tabbed.has(id) ? FRAME_HEAD + (lined.has(id) ? FRAME_LINE : 0) : 0), [tabbed, lined]);
 
   const headOf = useCallback(
     (box: MapBox): BoxHead => {
@@ -222,7 +234,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
         return { height: height ?? ESTIMATE.tile, minWidth: MAP_GRID.minBoxPx };
       },
       chrome: (node, width) => {
-        if (node.kind === "region") return { head: tabbed.has(node.id) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH };
+        if (node.kind === "region") return { head: frameHead(node.id), noteWidth: NOTE_WIDTH };
         const key = headKey(node.id, width, headOf(node).hint);
         heads.push({ key, box: node, width });
         const height = headSizes.get(key);
@@ -233,7 +245,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
     const geometry = geometryOf(layout, measure);
     const unique = <T extends Request>(list: T[]) => [...new Map(list.map((item) => [item.key, item])).values()];
     return { geometry, tiles: unique(tiles), heads: unique(heads), missing };
-  }, [layout, exists, tileSizes, headSizes, tabbed, headOf]);
+  }, [layout, exists, tileSizes, headSizes, frameHead, headOf]);
   const { geometry } = measured;
   /** The sizes measured so far, estimates for the rest: what the editor checks a step's result with. */
   const known = useMemo<Measure>(
@@ -241,10 +253,10 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       tile: (id, width, parts) => ({ height: exists(id) ? (tileSizes.get(tileKey(id, width, parts)) ?? ESTIMATE.tile) : REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx }),
       chrome: (node, width) =>
         node.kind === "region"
-          ? { head: tabbed.has(node.id) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH }
+          ? { head: frameHead(node.id), noteWidth: NOTE_WIDTH }
           : { head: headSizes.get(headKey(node.id, width, headOf(node).hint)) ?? headEstimate(node, headOf(node).hint), noteWidth: NOTE_WIDTH },
     }),
-    [exists, tileSizes, headSizes, tabbed, headOf],
+    [exists, tileSizes, headSizes, frameHead, headOf],
   );
   useLayoutEffect(() => {
     if (!measured.missing) onGeometry?.(stored, geometry, known);
@@ -318,6 +330,20 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       .sort((a, b) => first(a) - first(b) || rect(a).y - rect(b).y || rect(a).x - rect(b).x);
   }, [allBoxes, order, geometry]);
 
+  /** MS-09: everything inside what is lifted (a box, a frame and all its boxes, or a tile): drawn as nothing while it travels. */
+  const liftedIds = useMemo(() => {
+    const out = new Set<string>();
+    const node = lifted ? nodeById(layout, lifted) : null;
+    const walk = (each: MapNode) => {
+      out.add(each.id);
+      if (each.kind === "split") each.children.forEach(walk);
+      else if (each.kind === "region") walk(each.child);
+    };
+    if (node) walk(node);
+    else if (lifted) out.add(lifted);
+    return out;
+  }, [lifted, layout]);
+
   const ink = inkFor(layout.background);
   const scope = useMemo(() => canvasScope(layout.background), [layout.background]);
   const click = useCallback((id: string) => (reader ? onOpenTile?.(id) : onSelect?.(id)), [reader, onOpenTile, onSelect]);
@@ -349,7 +375,20 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
           visibility: measured.missing ? "hidden" : undefined,
         }}
       >
-        <Frames layout={layout} frames={drawn.frames} geometry={geometry} model={model} ink={ink} selected={selected} onSelect={editing ? onSelect : undefined} />
+        <Frames
+          layout={layout}
+          frames={drawn.frames}
+          geometry={geometry}
+          model={model}
+          ink={ink}
+          selected={selected}
+          onSelect={editing ? onSelect : undefined}
+          onPress={editing ? onPress : undefined}
+          lifted={liftedIds}
+          explaining={editing ? explaining : null}
+          onExplain={editing ? onExplain : undefined}
+          sessionOfTile={sessionOfTile}
+        />
         <ul aria-label={MAP_CANVAS_COPY.canvas} style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {boxOrder.map((box) => (
             <BoxItem
@@ -372,7 +411,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
               onSelectBox={editing ? onSelect : undefined}
               description={editing ? boxDescription : undefined}
               onPress={editing ? onPress : undefined}
-              lifted={lifted}
+              lifted={liftedIds.has(box.id) ? box.id : lifted}
             />
           ))}
         </ul>
@@ -665,6 +704,11 @@ function Frames({
   ink,
   selected,
   onSelect,
+  onPress,
+  lifted,
+  explaining,
+  onExplain,
+  sessionOfTile,
 }: {
   layout: MapLayout;
   frames: DrawnFrame[];
@@ -672,23 +716,35 @@ function Frames({
   model: ReturnType<typeof sessionMapFor>;
   ink: ReturnType<typeof inkFor>;
   selected: readonly string[];
-  /** Editing: a frame's tab selects its outer region (MS-07b), for the pointer. */
+  /** Editing: a frame's tab, or the part of a shared tab that names a region, selects that region (MS-07b, MS-09). */
   onSelect?: (id: string) => void;
+  /** Editing: a press on a tab may become a drag of the whole region (MS-09, `useMoving`). */
+  onPress?: MapCanvasProps["onPress"];
+  /** Every node id inside what is lifted: those frames are drawn as nothing. */
+  lifted: ReadonlySet<string>;
+  explaining: string | null;
+  onExplain?: (id: string, text: string | null) => void;
+  sessionOfTile: ReadonlyMap<string, SessionGroup>;
 }) {
   const frames: ReactNode[] = [];
+  const fields: ReactNode[] = [];
   const nameOf = (region: MapRegion) =>
     region.title ?? ("part" in region.of ? model.parts.find((entry) => entry.key === (region.of as { part: string }).part)?.label : sessionName(model, (region.of as { session: string }).session));
   for (const frame of drawn) {
     const rect = geometry.nodes[frame.id];
     if (!rect) continue;
     const part = frame.regions.some((region) => "part" in region.of);
-    const name = frame.regions.map(nameOf).filter(Boolean).join(" · ");
+    const named = frame.regions.map((region) => ({ region, name: nameOf(region) })).filter((each): each is { region: MapRegion; name: string } => Boolean(each.name));
+    const isSelected = frame.regions.some((region) => selected.includes(region.id));
+    // The line under the tab: the first explanation among the regions of this frame, or the field editing one.
+    const editingRegion = frame.regions.find((region) => region.id === explaining);
+    const shown = editingRegion ?? frame.regions.find((region) => region.explanation) ?? null;
     frames.push(
       <div
         key={frame.id}
         data-testid={part ? "map-part-frame" : "map-session-frame"}
         data-region-id={frame.id}
-        data-selected={selected.includes(frame.id) || undefined}
+        data-selected={isSelected || undefined}
         style={{
           position: "absolute",
           left: rect.x,
@@ -700,12 +756,14 @@ function Frames({
           borderStyle: "solid",
           borderColor: ink.frame,
           borderRadius: FRAME.radius,
-          ...(selected.includes(frame.id) ? { boxShadow: SELECTION_RING } : null),
+          ...(isSelected ? { boxShadow: SELECTION_RING } : null),
+          ...(lifted.has(frame.id) ? { visibility: "hidden" } : null),
         }}
       >
-        {name ? (
+        {named.length ? (
           <span
             data-testid="map-frame-tab"
+            // The tab's own padding and its " · " select the outer region; each name selects its own.
             onClick={
               onSelect
                 ? (event) => {
@@ -716,27 +774,95 @@ function Frames({
             }
             style={{ ...FRAME_TAB, left: FRAME.tabInset, color: ink.text, background: backgroundOf(layout.background), ...(onSelect ? { pointerEvents: "auto", cursor: "pointer" } : null) }}
           >
-            {name}
+            {named.map(({ region, name }, at) => (
+              <Fragment key={region.id}>
+                {at > 0 ? " · " : null}
+                <span
+                  data-region-tab={region.id}
+                  onClick={
+                    onSelect
+                      ? (event) => {
+                          event.stopPropagation();
+                          onSelect(region.id);
+                        }
+                      : undefined
+                  }
+                  onPointerDown={onPress ? (event) => onPress({ box: region.id }, event) : undefined}
+                  style={onSelect ? { cursor: "grab", touchAction: "none" } : undefined}
+                >
+                  {name}
+                </span>
+              </Fragment>
+            ))}
+          </span>
+        ) : null}
+        {shown && !editingRegion ? (
+          <span
+            data-testid="map-frame-explanation"
+            onClick={
+              onExplain && onSelect
+                ? (event) => {
+                    event.stopPropagation();
+                    onSelect(shown.id);
+                  }
+                : undefined
+            }
+            style={{ ...FRAME_EXPLANATION, color: ink.text, left: FRAME.tabInset + 6, right: FRAME.tabInset, ...(onSelect ? { pointerEvents: "auto" } : null) }}
+          >
+            {shown.explanation}
           </span>
         ) : null}
       </div>,
     );
-  }
-  // Outlines: a session or part drawn round its loose boxes (MS-09 shapes them; here each box gets its own line).
-  for (const key of layout.outlines) {
-    for (const box of boxes(layout)) {
-      const rect = geometry.nodes[box.id];
-      const mine = box.tiles.some((id) => model.tiles[key]?.some((tile) => tile.id === id));
-      if (!rect || !mine) continue;
-      frames.push(
-        <div key={`${key}-${box.id}`} data-testid="map-outline" style={{ position: "absolute", left: rect.x - 4, top: rect.y - 4, width: rect.width + 8, height: rect.height + 8, boxSizing: "border-box", border: `${FRAME.session}px dashed ${ink.frame}`, borderRadius: BOX.radius + 4 }} />,
+    if (editingRegion && onExplain) {
+      // A field is never inside the hidden layer: it is reached by keyboard and read by screen readers.
+      fields.push(
+        <div key={`field-${frame.id}`} style={{ position: "absolute", left: rect.x + FRAME.tabInset + 6, top: rect.y + 10, width: Math.max(120, rect.width - 2 * FRAME.tabInset - 6), pointerEvents: "auto" }}>
+          <ExplanationField value={editingRegion.explanation ?? ""} label={MAP_CANVAS_COPY.explanationOf(nameOf(editingRegion) ?? "")} onCommit={(text) => onExplain(editingRegion.id, text)} onCancel={() => onExplain(editingRegion.id, null)} />
+        </div>,
       );
     }
   }
+  // MS-09: outlines. A session's or part's key in `outlines` draws one line round its loose boxes, apart from boxes a drawn
+  // frame of the same region already encloses: a framed region shows its frame, an open one may show its outline, never both.
+  const outlines: ReactNode[] = [];
+  const sessionsOf = (key: string) => model.parts.find((entry) => entry.key === key)?.sessions ?? [key];
+  for (const key of layout.outlines) {
+    const mine = new Set(sessionsOf(key));
+    const framed = new Set(
+      drawn
+        .flatMap((frame) => frame.regions)
+        .filter((region) => ("part" in region.of ? region.of.part : region.of.session) === key)
+        .flatMap((region) => boxes({ root: region }).map((box) => box.id)),
+    );
+    const loose = boxes(layout).filter((box) => !framed.has(box.id) && box.tiles.some((id) => mine.has(sessionOfTile.get(id) ? groupKey(sessionOfTile.get(id) as SessionGroup) : "")));
+    if (loose.length === 0) continue;
+    const part = model.parts.some((entry) => entry.key === key);
+    const line = outlineOf(geometry, loose.map((box) => box.id));
+    const path = (points: { x: number; y: number }[], closed: boolean) => `${points.map((point, at) => `${at === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" ")}${closed ? " Z" : ""}`;
+    outlines.push(
+      <g key={`outline-${key}`} data-testid="map-outline" data-key={key} data-kind={part ? "part" : "session"} fill="none" stroke={ink.frame} strokeWidth={1} strokeLinejoin="round" opacity={0.6}>
+        {line.loops.map((loop, at) => (
+          <path key={`loop-${at}`} data-testid="map-outline-loop" d={path(loop, true)} strokeDasharray={part ? "6 4" : undefined} />
+        ))}
+        {line.connectors.map((connector, at) => (
+          <path key={`join-${at}`} data-testid="map-outline-connector" d={path(connector, false)} strokeDasharray="2 4" />
+        ))}
+      </g>,
+    );
+  }
   return (
-    <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {frames}
-    </div>
+    <>
+      <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {frames}
+        {outlines.length ? (
+          <svg width={geometry.width} height={geometry.height} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible" }}>
+            {outlines}
+          </svg>
+        ) : null}
+      </div>
+      {fields.length ? <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 2 }}>{fields}</div> : null}
+    </>
   );
 }
 

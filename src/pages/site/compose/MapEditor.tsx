@@ -29,6 +29,7 @@ import { useMinWidth } from "@/components/shell/useMinWidth";
 import { groupKey, groupOfStep, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { fitsOf } from "@/lib/build/mapGeometry";
+import type { RegionFacts } from "@/lib/build/mapRegions";
 import { boxes, boxOfTile, nodeById, placedTiles, placeTile, removeBox, unplaceTile, type MapBox, type MapLayout, type MapSide } from "@/lib/build/mapLayout";
 import { orderFacts, tileOptionsOf } from "@/lib/build/mapOrder";
 import { forStorage, fromStorage, startFromBuild } from "@/lib/build/mapStart";
@@ -70,6 +71,7 @@ import { bareButton, ellipsis, menuItem, menuSurface, text, tnum } from "./refin
 import { DangerButton, SmallWindow } from "./removePieces";
 import { overlayOpen, takesKeys } from "./useBuildSelection";
 import { useMapEditor, type MapEditor as MapEditorState } from "./useMapEditor";
+import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -223,6 +225,8 @@ function selectionName(layout: MapLayout, selected: readonly string[], names: Na
 /** MS-08: what a sentence calls a box: its own title, its session's, "Result" or "Text box" ("Refund rules moved to the right of Classify."). */
 function boxTitle(layout: MapLayout, id: string, names: Names): string {
   const node = nodeById(layout, id);
+  // MS-09: a frame moved whole is named as the bar names it ("Session 3", "Part B").
+  if (node?.kind === "region") return selectionName(layout, [id], names);
   if (node?.kind !== "box") return MAP_EDITOR_UI_COPY.box;
   if (node.title) return node.title;
   const key = node.tiles.map(names.sessionOf).find(Boolean);
@@ -315,6 +319,20 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     focusBox: setFocusing,
   });
 
+  /* ── MS-09: opening, framing and outlining sessions and parts ── */
+  const regionFacts = useMemo<RegionFacts>(() => {
+    const model = sessionMapFor({ groups, steps, files, making });
+    const partOf = new Map<string, string>();
+    if (model.hasParts) for (const part of model.parts) for (const key of part.sessions) partOf.set(key, part.key);
+    return {
+      sessionOf: (tile) => names.sessionOf(tile) ?? undefined,
+      partOf: (session) => partOf.get(session),
+      sessionName: (key) => facts.sessionName.get(key) ?? key,
+      partName: (key) => names.partLabel(key) ?? key,
+    };
+  }, [groups, steps, files, making, names, facts]);
+  const regions = useRegions({ editor, facts: regionFacts, nameOf: (id) => selectionName(layout, [id], names), announce, focusCanvas: () => column.current?.focus() });
+
   /**
    * "Place on map": a new box beside the last box of its session (to the right, else below), or at the end of its part. The
    * first place that keeps the build's order wins; when none does, the last refusal is shown.
@@ -360,7 +378,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     // MS-08: M picks up the selection; while it is carried, the arrows, Enter and Escape are the move's.
     if ((moving.carrying || !inBar) && moving.onKey(event, selected.length === 1 ? selected[0] : null)) return done();
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
-    if (shaping.onKey(event, inBar || tileEl ? null : oneBox)) return done();
+    if (shaping.onKey(event, inBar || tileEl ? null : oneBox, inBar || tileEl ? null : regions.region)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
     const tilesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-testid="map-tile"]')];
     const focusTile = (el: HTMLElement | undefined) => {
@@ -417,7 +435,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     editor.apply({ ok: true, layout: { ...layout, numbers }, changed: [] }, MAP_EDITOR_UI_COPY.numbered(label));
   };
 
-  const sources = <MapSources build={build} names={names} editor={editor} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} onSourceKey={moving.onSourceKey} />;
+  const sources = <MapSources build={build} names={names} editor={editor} regions={regions} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} onSourceKey={moving.onSourceKey} />;
   const problems = editor.problems;
 
   return (
@@ -470,6 +488,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
             </ToolbarButton>
           </div>
         </div>
+        {regions.banner}
         {problems.length > 0 ? (
           <div data-testid="map-problems" style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
             <p style={{ ...text(textStep.meta, 400, t.text), ...ellipsis, margin: 0, flex: "1 1 0" }}>{MAP_EDITOR_UI_COPY.problems(problems[0].sentence, problems.length - 1)}</p>
@@ -496,6 +515,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys}`}
                 onPress={moving.onPress}
                 lifted={moving.lifted}
+                explaining={regions.explaining}
+                onExplain={regions.explain}
               />
               <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
                 {shaping.layer}
@@ -510,8 +531,13 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 name={selectionName(layout, selected, names)}
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
                 note={shaping.previewNote}
-                tools={shaping.bar}
-                more={shaping.more}
+                tools={
+                  <>
+                    {shaping.bar}
+                    {regions.bar}
+                  </>
+                }
+                more={[...shaping.more, ...regions.more]}
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
@@ -758,6 +784,7 @@ function MapSources({
   build,
   names,
   editor,
+  regions,
   onPlace,
   onTakeOff,
   onReveal,
@@ -767,6 +794,7 @@ function MapSources({
   build: MapBuild;
   names: Names;
   editor: MapEditorState;
+  regions: Regions;
   onPlace: (tile: string) => void;
   onTakeOff: (tile: string) => void;
   onReveal: (boxId: string) => void;
@@ -823,7 +851,10 @@ function MapSources({
             {row.kind === "part" || row.kind === "session" ? (
               <GroupRow
                 row={row}
+                regions={regions.rowOf(row.kind === "part" ? { part: row.key } : { session: row.key })}
+                // MS-09: where the region exists, its row selects it (the keyboard's way to a frame); else the first box is shown.
                 onClick={() => {
+                  regions.rowOf(row.kind === "part" ? { part: row.key } : { session: row.key }).select();
                   const box = firstBox(row);
                   if (box) onReveal(box);
                 }}
@@ -854,10 +885,11 @@ function MapSources({
 
 const ROW: CSSProperties = { ...bareButton, display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 32, padding: "4px 8px", borderRadius: r.control, textAlign: "left", minWidth: 0 };
 
-/** A part or a session. Room is left at the right for Frame and Outline (MS-09). */
-function GroupRow({ row, onClick }: { row: SourceRow; onClick: () => void }) {
+/** A part or a session, with Frame and Outline (MS-09): Frame is pressed while the region exists; Outline while the line is on. */
+function GroupRow({ row, regions, onClick }: { row: SourceRow; regions: ReturnType<Regions["rowOf"]>; onClick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const part = row.kind === "part";
+  const name = part ? row.label : MAP_EDITOR_UI_COPY.session(row.sessionNumber as number);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: part ? 8 : 4 }}>
       <button type="button" onClick={onClick} {...handlers} style={{ ...ROW, ...(state.hovered ? { background: hoverFill() } : null), ...ring(state.focusVisible), flex: "1 1 0" }}>
@@ -872,8 +904,12 @@ function GroupRow({ row, onClick }: { row: SourceRow; onClick: () => void }) {
         )}
       </button>
       {part ? null : <MemberLabel to={refTo({ kind: "session", id: row.key })} />}
-      {/* MS-09 adds Frame and Outline here. */}
-      <span aria-hidden="true" data-testid="map-source-room" style={{ width: 0, flexShrink: 0 }} />
+      <Button variant={regions.framed ? "secondary" : "ghost"} size={28} fontSize={12} aria-pressed={regions.framed} aria-label={MAP_REGIONS_COPY.frameOf(name)} data-testid="map-source-frame" onClick={regions.onFrame} style={{ padding: "0 6px", flexShrink: 0 }}>
+        {MAP_REGIONS_COPY.frame}
+      </Button>
+      <Button variant={regions.outlined ? "secondary" : "ghost"} size={28} fontSize={12} aria-pressed={regions.outlined} aria-label={MAP_REGIONS_COPY.outlineOf(name)} data-testid="map-source-outline" onClick={regions.onOutline} style={{ padding: "0 6px", flexShrink: 0 }}>
+        {MAP_REGIONS_COPY.outline}
+      </Button>
     </div>
   );
 }

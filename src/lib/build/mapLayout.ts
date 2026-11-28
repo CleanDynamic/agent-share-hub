@@ -1080,7 +1080,9 @@ function frameProposal(layout: MapLayout, ids: ReadonlySet<string>, options: Tre
   let best: { layout: MapLayout; moves: number } | null = null;
   let fewest = Number.POSITIVE_INFINITY;
   const consider = (candidate: MapLayout | null, moves: number) => {
-    if (candidate && moves < fewest && frameTarget(candidate.root, ids)) {
+    // The boxes keep their order in the tree: a proposal that swaps two of them would only be refused by the order check.
+    const kept = candidate ? boxes(candidate).map((each) => each.id).filter((id) => ids.has(id)) : [];
+    if (candidate && moves < fewest && kept.every((id, at) => id === ordered[at]) && frameTarget(candidate.root, ids)) {
       best = { layout: candidate, moves };
       fewest = moves;
     }

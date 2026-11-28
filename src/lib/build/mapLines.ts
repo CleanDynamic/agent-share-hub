@@ -622,16 +622,15 @@ export interface Outline {
   connectors: Point[][];
 }
 
-const EPS = 0.01;
 const overlaps = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
 
 /** Two boxes touch when they overlap or one gutter or less separates them, with their other sides facing. */
-function touching(a: Rect, b: Rect): boolean {
+function adjoining(a: Rect, b: Rect): boolean {
   const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
   const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
-  if (across > EPS && down > EPS) return true;
-  if (down > EPS && -across <= MAP_GRID.gutter + EPS) return true;
-  if (across > EPS && -down <= MAP_GRID.gutter + EPS) return true;
+  if (across > EPSILON && down > EPSILON) return true;
+  if (down > EPSILON && -across <= MAP_GRID.gutter + EPSILON) return true;
+  if (across > EPSILON && -down <= MAP_GRID.gutter + EPSILON) return true;
   return false;
 }
 
@@ -687,15 +686,6 @@ function boundaryOf(rects: readonly Rect[]): Point[][] {
   return loops;
 }
 
-/** Whether an axis-aligned segment goes through the inside of a rectangle. */
-function crosses(from: Point, to: Point, rect: Rect): boolean {
-  const x0 = Math.min(from.x, to.x);
-  const x1 = Math.max(from.x, to.x);
-  const y0 = Math.min(from.y, to.y);
-  const y1 = Math.max(from.y, to.y);
-  return x1 > rect.x + EPS && x0 < rect.x + rect.width - EPS && y1 > rect.y + EPS && y0 < rect.y + rect.height - EPS;
-}
-
 /**
  * MS-09: the right-angled line that hugs these boxes, `OUTLINE_OUT` px out from them, running through the gutters. Boxes
  * that touch (overlap, or a gutter apart with their sides facing) share one closed loop, the boundary of their rectangles
@@ -709,7 +699,7 @@ export function outlineOf(geometry: MapGeometry, boxIds: readonly string[]): Out
   // Group the boxes that touch.
   const group = rects.map((_, at) => at);
   const find = (at: number): number => (group[at] === at ? at : (group[at] = find(group[at])));
-  rects.forEach((a, i) => rects.forEach((b, j) => i < j && touching(a, b) && (group[find(j)] = find(i))));
+  rects.forEach((a, i) => rects.forEach((b, j) => i < j && adjoining(a, b) && (group[find(j)] = find(i))));
   const groups = new Map<number, number[]>();
   rects.forEach((_, at) => groups.set(find(at), [...(groups.get(find(at)) ?? []), at]));
   const grown = (rect: Rect): Rect => ({ x: rect.x - OUTLINE_OUT, y: rect.y - OUTLINE_OUT, width: rect.width + 2 * OUTLINE_OUT, height: rect.height + 2 * OUTLINE_OUT });
@@ -725,18 +715,18 @@ export function outlineOf(geometry: MapGeometry, boxIds: readonly string[]): Out
         const [a, b] = [grown(rects[i]), grown(rects[j])];
         const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
         const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
-        if (down > EPS && across <= EPS) {
+        if (down > EPSILON && across <= EPSILON) {
           const x0 = Math.min(a.x + a.width, b.x + b.width);
           const x1 = Math.max(a.x, b.x);
           parts.push({ x: Math.min(x0, x1), y: Math.max(a.y, b.y), width: Math.abs(x1 - x0), height: down });
-        } else if (across > EPS && down <= EPS) {
+        } else if (across > EPSILON && down <= EPSILON) {
           const y0 = Math.min(a.y + a.height, b.y + b.height);
           const y1 = Math.max(a.y, b.y);
           parts.push({ x: Math.max(a.x, b.x), y: Math.min(y0, y1), width: across, height: Math.abs(y1 - y0) });
         }
       }
     }
-    loops.push(...boundaryOf(parts.filter((part) => part.width > EPS && part.height > EPS)));
+    loops.push(...boundaryOf(parts.filter((part) => part.width > EPSILON && part.height > EPSILON)));
   }
 
   // A connector from each group to the next, in reading order, through the gutters.
@@ -752,7 +742,7 @@ export function outlineOf(geometry: MapGeometry, boxIds: readonly string[]): Out
 
 /** The shortest path from one group's outline to the next's, through gutters: a straight run, else one bend; null when every try crosses a box. */
 function connect(from: readonly Rect[], to: readonly Rect[], all: readonly Rect[]): Point[] | null {
-  const clear = (path: Point[]) => path.every((point, at) => at === 0 || !all.some((rect) => crosses(path[at - 1], point, rect)));
+  const clear = (path: Point[]) => path.every((point, at) => at === 0 || !all.some((rect) => crosses(rect, path[at - 1], point)));
   const tries: { path: Point[]; length: number }[] = [];
   const add = (path: Point[]) => tries.push({ path, length: path.reduce((sum, point, at) => (at === 0 ? 0 : sum + Math.abs(point.x - path[at - 1].x) + Math.abs(point.y - path[at - 1].y)), 0) });
   const out = OUTLINE_OUT;
@@ -760,13 +750,13 @@ function connect(from: readonly Rect[], to: readonly Rect[], all: readonly Rect[
     for (const b of to) {
       const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
       const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
-      if (across > EPS) {
+      if (across > EPSILON) {
         const x = Math.max(a.x, b.x) + across / 2;
         const upper = a.y < b.y ? a : b;
         const lower = upper === a ? b : a;
         add([{ x, y: upper.y + upper.height + out }, { x, y: lower.y - out }]);
       }
-      if (down > EPS) {
+      if (down > EPSILON) {
         const y = Math.max(a.y, b.y) + down / 2;
         const left = a.x < b.x ? a : b;
         const right = left === a ? b : a;

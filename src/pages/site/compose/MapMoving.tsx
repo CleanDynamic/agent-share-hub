@@ -290,7 +290,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
   );
   const onPress = useCallback<Moving["onPress"]>(
     (what, event) => {
-      const el = (event.currentTarget.closest("box" in what ? "[data-box-id]" : "[data-tile-id]") as HTMLElement | null) ?? event.currentTarget;
+      const el = (event.currentTarget.closest("box" in what ? "[data-box-id], [data-region-id]" : "[data-tile-id]") as HTMLElement | null) ?? event.currentTarget;
       start(what, event, el);
     },
     [start],
@@ -383,7 +383,8 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
     if (now) return false;
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
     if (!plain || event.key.toLowerCase() !== "m" || !selected) return false;
-    const moving: MovingThing | null = nodeById(editor.layout, selected)?.kind === "box" ? { box: selected } : boxOfTile(editor.layout, selected) ? { tile: selected } : null;
+    // MS-09: a frame is picked up like a box, whole.
+    const moving: MovingThing | null = ["box", "region"].includes(nodeById(editor.layout, selected)?.kind ?? "") ? { box: selected } : boxOfTile(editor.layout, selected) ? { tile: selected } : null;
     return moving ? pickUp(moving) : false;
   };
   /** An unplaced tile's row: M picks the tile up; while it is carried, the same keys as on the canvas. */
