@@ -591,6 +591,9 @@ describe("moveEdge", () => {
     expect((okLayout(result).root as MapSplit).sizes).toEqual([24, 16]);
     expect(result.ok && result.changed).toEqual(["r1"]);
     expect((okLayout(moveEdge(GRID(), "col", 0, -50)).root as MapSplit).sizes).toEqual([0, 16]);
+    // MS-07: the last child of a column has a bottom edge too; past it there is none.
+    expect((okLayout(moveEdge(GRID(), "col", 1, 8)).root as MapSplit).sizes).toEqual([0, 24]);
+    expect(refused(moveEdge(GRID(), "col", 2, 8))).toBe(MAP_LAYOUT_COPY.noEdge);
   });
 
   it("refuses a split that isn't there, and an edge that isn't there", () => {

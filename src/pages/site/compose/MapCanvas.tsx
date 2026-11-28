@@ -1,7 +1,7 @@
 /* MS-05 — the map canvas, drawn for the maker (the composer's Sessions view) and for readers (the build page). MS-06 edits it
    through `selected` and `onSelect` (the editor's state is `useMapEditor`, its chrome `MapEditor`): a box's title area or its
    empty space selects the box, Shift adds boxes, a tile selects the tile, the canvas's own background clears. Selected things
-   get a 2px `t.evidence` ring, and one selected box its eight handles (MS-07 makes them work). Boxes take the focus in reading
+   get a 2px `t.evidence` ring; one selected box's handles are the editor's (MS-07, `MapShaping`). Boxes take the focus in reading
    order; the tiles inside are reached with the arrow keys (`MapEditor`), so they leave the tab order.
 
    1. MEASURE. Every tile is the List's own card (`StepTile`, README Decision 14), so heights come from the card as drawn: a
@@ -523,7 +523,7 @@ function BoxItem({
         width: rect.width,
         height: rect.height,
         padding: BOX.padding,
-        // MS-13 measures this: boxes far off screen skip their drawing, keeping their size. A selected box draws its handles
+        // MS-13 measures this: boxes far off screen skip their drawing, keeping their size. A selected box draws its ring
         // outside its edge, which the containment would clip.
         contentVisibility: chosen ? undefined : "auto",
         containIntrinsicSize: `${rect.width}px ${rect.height}px`,
@@ -599,29 +599,7 @@ function BoxItem({
           {description}
         </span>
       ) : null}
-      {chosen && onSelectBox && selected.length === 1 ? <Handles width={rect.width} height={rect.height} /> : null}
     </li>
-  );
-}
-
-/** One selected box's eight handles, at its corners and the middles of its sides. MS-07 makes them resize. */
-function Handles({ width, height }: { width: number; height: number }) {
-  const at = [0, 0.5, 1];
-  const half = SELECTION.handle / 2;
-  return (
-    <span aria-hidden="true" data-testid="map-box-handles">
-      {at.flatMap((x) =>
-        at
-          .filter((y) => x !== 0.5 || y !== 0.5)
-          .map((y) => (
-            <span
-              key={`${x}-${y}`}
-              data-testid="map-box-handle"
-              style={{ position: "absolute", left: x * width - half - 1, top: y * height - half - 1, width: SELECTION.handle, height: SELECTION.handle, boxSizing: "border-box", background: t.evidence, borderRadius: 2, pointerEvents: "none" }}
-            />
-          )),
-      )}
-    </span>
   );
 }
 

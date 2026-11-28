@@ -132,7 +132,7 @@ export const dotGrid = (dots: string): CSSProperties => ({ backgroundImage: `rad
 
 /* ── MS-06: the editor ── */
 
-/** README Decision 10: selection in `t.evidence`, 2px. One selected box gets eight 8px handles. */
+/** README Decision 10: selection in `t.evidence`, 2px. A selected box gets 8px handles where its edges can move (MS-07). */
 export const SELECTION = { ring: 2, handle: 8, tileRadius: 12 } as const;
 export const SELECTION_RING = `0 0 0 ${SELECTION.ring}px ${t.evidence}`;
 

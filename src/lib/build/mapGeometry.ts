@@ -79,6 +79,11 @@ export interface MapGeometry {
   leaves: string[];
   /** Boxes set to Across whose tiles would be too narrow, to the width each would need. They are drawn stacked meanwhile. */
   narrow: Record<string, number>;
+  /**
+   * MS-07: every node's height from its contents alone, without the extra height its `down` parent gives it, rounded up to
+   * the rhythm. The shortest it can be drawn; `extra = target − content` draws it `target` tall.
+   */
+  content: Record<string, number>;
 }
 
 /* ── small helpers ── */
@@ -303,25 +308,30 @@ export function geometryOf(layout: MapLayout, measure: Measure): MapGeometry {
 
   /* Natural heights, bottom up. `extra`: the minimum height a `down` parent adds beyond the contents. */
   const natural = new Map<string, number>();
+  const content: Record<string, number> = {};
   const measureNode = (node: MapNode, extra: number): number => {
-    let height: number;
+    let base: number;
+    let grows = true;
     if (node.kind === "box") {
-      height = node.collapsed ? headOf(node) : 2 * PADDING + headOf(node) + contentsOf(node).height + extra;
+      grows = !node.collapsed;
+      base = node.collapsed ? headOf(node) : 2 * PADDING + headOf(node) + contentsOf(node).height;
     } else if (node.kind === "region") {
-      height = node.collapsed ? headOf(node) : measureNode(node.child, 0) + 2 * REGION_INSET + headOf(node) + extra;
+      grows = !node.collapsed;
+      base = node.collapsed ? headOf(node) : measureNode(node.child, 0) + 2 * REGION_INSET + headOf(node);
     } else if (node.dir === "across") {
-      height = Math.max(...node.children.map((kid) => measureNode(kid, 0))) + extra;
+      base = Math.max(...node.children.map((kid) => measureNode(kid, 0)));
     } else {
-      height = sum(node.children.map((kid, at) => measureNode(kid, node.sizes[at] ?? 0))) + (node.children.length - 1) * GUTTER + extra;
+      base = sum(node.children.map((kid, at) => measureNode(kid, node.sizes[at] ?? 0))) + (node.children.length - 1) * GUTTER;
     }
-    const rounded = upToRhythm(height);
+    content[node.id] = upToRhythm(base);
+    const rounded = upToRhythm(base + (grows ? extra : 0));
     natural.set(node.id, rounded);
     return rounded;
   };
   const height = measureNode(layout.root, 0);
 
   /* Places, top down: a row's children are stretched to its height; a column's spare height goes to its last child. */
-  const geometry: MapGeometry = { width: layout.width, height, nodes: {}, tiles: {}, notes: {}, gutters: [], edges: [], columnLines: columnLinesOf(layout.width), leaves: [], narrow };
+  const geometry: MapGeometry = { width: layout.width, height, nodes: {}, tiles: {}, notes: {}, gutters: [], edges: [], columnLines: columnLinesOf(layout.width), leaves: [], narrow, content };
   const place = (node: MapNode, y: number, h: number) => {
     const { x, width } = spans.get(node.id) as Span;
     geometry.nodes[node.id] = { x, y, width, height: h };

@@ -11,7 +11,11 @@
    EDGES. Every shared edge has a hit area over its gutter, for the pointer only (hidden from screen readers; the keyboard
    way is Ctrl or Cmd and the arrows, said in every box's description). Hovering shows the edge as a 2px line; dragging
    moves it with a readout of both widths. Alt drags one box's edge where that leaves no gap, else says so and moves the
-   shared edge. */
+   shared edge. A selected box's handles drag its edges the same way: a side handle its edge, a corner its two; a handle
+   is drawn only where its edges can move (`sideEdge`).
+
+   KEYS. Ctrl or Cmd with → or ← moves the box's right edge (→ grows it), with ↓ or ↑ its bottom edge; with Shift too, ← or
+   → its left edge and ↑ or ↓ its top edge. One grid column across, 8px down; a move past the minimum is refused. */
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -22,14 +26,14 @@ import { boxes, nodeById, type MapLayout, type MapSplit, type TreeResult } from 
 import type { OrderFacts } from "@/lib/build/mapOrder";
 import { t } from "@/lib/theme/tokens";
 
-import { CUT, EDGE, EDGE_LINE, FLOATING_RULE, GUIDE, READOUT } from "./canvasRecipes";
+import { CUT, EDGE, EDGE_LINE, FLOATING_RULE, GUIDE, READOUT, SELECTION } from "./canvasRecipes";
 import { MenuContent } from "./ComposeMenu";
 import {
   altAllowed,
   edgeAt,
   edgeChain,
   evenOutOf,
-  keyEdge,
+  keyMove,
   MAP_SHAPING_COPY,
   matchOf,
   mergeOf,
@@ -40,7 +44,8 @@ import {
   splitAt,
   splitShort,
   stepCut,
-  type ResizeKey,
+  sideEdge,
+  type BoxSide,
   type SplitAt,
 } from "./mapShaping";
 import { menuItem, menuSurface } from "./refinedStyles";
@@ -75,14 +80,20 @@ interface Splitting {
   press: { x: number; y: number; moved: boolean } | null;
 }
 
-interface Dragging {
+/** One edge a drag moves (the one pressed or the handle's), with the edges in line that move with it. */
+interface DragPart {
   edge: SharedEdge;
   edges: SharedEdge[];
-  start: number;
+}
+
+interface Dragging {
+  /** A gutter's edge, or a handle's one or two (width first). */
+  parts: DragPart[];
+  start: { x: number; y: number };
   base: MapLayout;
   geometry: MapGeometry;
   result: TreeResult | null;
-  guide: SplitAt["guide"];
+  guides: NonNullable<SplitAt["guide"]>[];
   pointer: { x: number; y: number };
   /** Alt was held where only the shared edge can move: said once, at the start. */
   fellBack: boolean;
@@ -179,12 +190,10 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
 
   /* ── edges ── */
   const resizeByKey = useCallback(
-    (box: string, key: ResizeKey) => {
+    (box: string, side: BoxSide, forward: boolean) => {
       if (!geometry) return;
-      const found = keyEdge(layout, geometry, box, key);
-      if (!found) return editor.refuse(MAP_SHAPING_COPY.cantMove);
-      const result = moveEdges(layout, geometry, [found.edge], found.by);
-      if (result.ok && sameTree(result.layout, layout)) return editor.refuse(MAP_SHAPING_COPY.cantMove);
+      const result = keyMove(layout, geometry, box, side, forward, nameOf);
+      if ("layout" in result && sameTree(result.layout, layout)) return editor.refuse(MAP_SHAPING_COPY.cantMove);
       editor.apply(result, MAP_SHAPING_COPY.resized(nameOf(box)));
     },
     [geometry, layout, editor, nameOf],
@@ -208,58 +217,102 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
       setSplitMenu(true);
       return true;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-      resizeByKey(oneBox, event.key as ResizeKey);
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      const across = event.key === "ArrowLeft" || event.key === "ArrowRight";
+      const side: BoxSide = across ? (event.shiftKey ? "left" : "right") : event.shiftKey ? "top" : "bottom";
+      resizeByKey(oneBox, side, event.key === "ArrowRight" || event.key === "ArrowDown");
       return true;
     }
     return false;
   };
 
-  const edgePress = (edge: SharedEdge, event: ReactPointerEvent<HTMLElement>) => {
+  /** A press on a gutter's edge or a handle's edges: Alt keeps a width edge to its own row where nothing else touches it. */
+  const dragPress = (pressed: readonly SharedEdge[], event: ReactPointerEvent<HTMLElement>) => {
     if (!geometry || event.button > 0) return;
     event.preventDefault();
+    event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const pointer = toCanvas(event.clientX, event.clientY);
-    const alt = event.altKey && altAllowed(layout, geometry, edge);
-    const fellBack = event.altKey && !alt;
+    let fellBack = false;
+    const parts = [...pressed]
+      .sort((a, b) => (a.axis === b.axis ? 0 : a.axis === "width" ? -1 : 1))
+      .map((edge): DragPart => {
+        const alt = event.altKey && edge.axis === "width" && altAllowed(layout, geometry, edge);
+        if (event.altKey && edge.axis === "width" && !alt) fellBack = true;
+        return { edge, edges: alt ? [edge] : edgeChain(geometry, edge) };
+      });
     if (fellBack) announce(MAP_SHAPING_COPY.altFallback);
-    const edges = alt ? [edge] : edgeChain(geometry, edge);
-    setDragging({ edge, edges, start: edge.axis === "width" ? pointer.x : pointer.y, base: layout, geometry, result: null, guide: null, pointer, fellBack, refused: null });
-    setHovered(edges);
+    setDragging({ parts, start: pointer, base: layout, geometry, result: null, guides: [], pointer, fellBack, refused: null });
+    setHovered(parts.flatMap((part) => part.edges));
   };
-  const edgeMove = (event: ReactPointerEvent<HTMLElement>) => {
+  const dragMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!dragging) return;
     const pointer = toCanvas(event.clientX, event.clientY);
-    const along = dragging.edge.axis === "width" ? pointer.x : pointer.y;
-    const from = edgeAt(dragging.edge);
-    const snapped = snapEdge(dragging.base, dragging.geometry, dragging.edges, from + along - dragging.start);
-    const result = check(moveEdges(dragging.base, dragging.geometry, dragging.edges, snapped.at - from));
+    let result: TreeResult = { ok: true, layout: dragging.base, changed: [] };
+    const guides: NonNullable<SplitAt["guide"]>[] = [];
+    for (const part of dragging.parts) {
+      if (!("layout" in result)) break;
+      const width = part.edge.axis === "width";
+      const from = edgeAt(part.edge);
+      const snapped = snapEdge(dragging.base, dragging.geometry, part.edges, from + (width ? pointer.x - dragging.start.x : pointer.y - dragging.start.y));
+      if (snapped.guide) guides.push(snapped.guide);
+      const before: string[] = result.changed;
+      const moved = moveEdges(result.layout, dragging.geometry, part.edges, snapped.at - from);
+      result = "layout" in moved ? { ...moved, changed: [...new Set([...before, ...moved.changed])] } : moved;
+    }
+    result = check(result);
     let refused = dragging.refused;
     if ("layout" in result) {
       setPreview(result.layout);
       refused = null;
     } else if (result.reason !== refused) {
       refused = result.reason;
-      const at = pointerAt(pointer.x, pointer.y);
-      editor.refuse(result.reason, { pointer: at });
+      editor.refuse(result.reason, { pointer: pointerAt(pointer.x, pointer.y) });
     }
-    setDragging({ ...dragging, result: result.ok ? result : dragging.result, guide: snapped.guide, pointer, refused });
+    setDragging({ ...dragging, result: "layout" in result ? result : dragging.result, guides, pointer, refused });
   };
-  const edgeRelease = () => {
+  const dragRelease = () => {
     if (!dragging) return;
-    const { result, edge, base } = dragging;
+    const { result, parts, base } = dragging;
     setDragging(null);
     setHovered(null);
-    if (!result || !result.ok || sameTree(result.layout, base)) return setPreview(null);
+    if (!result || !("layout" in result) || sameTree(result.layout, base)) return setPreview(null);
     const after = measure ? geometryOf(result.layout, measure) : dragging.geometry;
-    editor.apply(result, edgeSentence(after, base, edge));
+    editor.apply(result, parts.map((part) => edgeSentence(after, base, part.edge)).join(" "));
   };
+  const dragCancel = () => {
+    setDragging(null);
+    setPreview(null);
+  };
+  const dragHandlers = { onPointerMove: dragMove, onPointerUp: dragRelease, onPointerCancel: dragCancel };
   const edgeSentence = (after: MapGeometry, base: MapLayout, edge: SharedEdge) => {
     const split = nodeById(base, edge.splitId) as MapSplit | null;
     const kids = split ? split.children : [];
     const px = (id: string | undefined) => Math.round(id && after.nodes[id] ? (edge.axis === "width" ? after.nodes[id].width : after.nodes[id].height) : 0);
     return edge.axis === "width" ? MAP_SHAPING_COPY.edgeMoved(px(kids[edge.index]?.id), px(kids[edge.index + 1]?.id)) : MAP_SHAPING_COPY.heightSet(px(kids[edge.index]?.id));
   };
+
+  /* ── the selected box's handles: where its edges can move ── */
+  const handles = useMemo(() => {
+    if (!geometry || !oneBoxOf(layout, selected)) return [];
+    const box = selected[0];
+    const rect = geometry.nodes[box];
+    if (!rect) return [];
+    const edgeOn = (side: BoxSide) => sideEdge(layout, geometry, box, side);
+    const sides = { left: edgeOn("left"), right: edgeOn("right"), top: edgeOn("top"), bottom: edgeOn("bottom") };
+    const out: { key: string; x: number; y: number; edges: SharedEdge[]; cursor: string }[] = [];
+    for (const [fx, across] of [[0, "left"], [0.5, null], [1, "right"]] as const) {
+      for (const [fy, down] of [[0, "top"], [0.5, null], [1, "bottom"]] as const) {
+        if (!across && !down) continue;
+        const named = [across, down].filter((side): side is BoxSide => side !== null);
+        const edges = named.map((side) => sides[side]);
+        if (edges.some((edge) => !edge)) continue;
+        const cursor = named.length === 2 ? ((across === "left") === (down === "top") ? "nwse-resize" : "nesw-resize") : across ? "ew-resize" : "ns-resize";
+        out.push({ key: named.join("-"), x: rect.x + fx * rect.width, y: rect.y + fy * rect.height, edges: edges as SharedEdge[], cursor });
+      }
+    }
+    return out;
+  }, [geometry, layout, selected]);
 
   /* ── the bar's tools ── */
   const tools = useMemo<{ one: Tool[]; many: Tool[] }>(() => {
@@ -269,7 +322,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     if (selected.length === 1) {
       const box = selected[0];
       one.push({ key: "span", label: MAP_SHAPING_COPY.span, result: check(spanOf(layout, box)), sentence: MAP_SHAPING_COPY.spanned(nameOf(box)), testId: "map-span" });
-      const even = evenOutOf(layout, selected);
+      const even = evenOutOf(layout, geometry, selected, nameOf);
       if (even) one.push({ key: "even", label: MAP_SHAPING_COPY.evenOut, result: check(even), sentence: MAP_SHAPING_COPY.evened, testId: "map-even-out" });
       return { one, many };
     }
@@ -279,13 +332,13 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
       const kept = (merged.ok && selected.find((id) => nodeById(merged.layout, id))) || selected[0];
       many.push({ key: "merge", label: MAP_SHAPING_COPY.merge, result: merged, sentence: MAP_SHAPING_COPY.merged(nameOf(kept)), testId: "map-merge" });
     }
-    const even = evenOutOf(layout, selected);
+    const even = evenOutOf(layout, geometry, selected, nameOf);
     if (even) many.push({ key: "even", label: MAP_SHAPING_COPY.evenOut, result: check(even), sentence: MAP_SHAPING_COPY.evened, testId: "map-even-out" });
     for (const axis of ["width", "height"] as const) {
       many.push({
         key: `match-${axis}`,
         label: axis === "width" ? MAP_SHAPING_COPY.matchWidth : MAP_SHAPING_COPY.matchHeight,
-        result: check(matchOf(layout, measure, selected, axis, nameOf)),
+        result: check(matchOf(layout, geometry, measure, selected, axis, nameOf)),
         sentence: MAP_SHAPING_COPY.matched(axis),
         testId: `map-match-${axis}`,
       });
@@ -293,7 +346,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     return { one, many };
   }, [geometry, measure, selected, layout, check, nameOf, facts]);
 
-  const oneBox = selected.length === 1 && nodeById(layout, selected[0])?.kind === "box" ? selected[0] : null;
+  const oneBox = oneBoxOf(layout, selected);
   const toolButton = (tool: Tool) => (
     <ToolButton
       key={tool.key}
@@ -331,7 +384,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     ) : null;
 
   /* ── the layer over the canvas ── */
-  const shownEdges = dragging?.edges ?? hovered;
+  const shownEdges = dragging ? dragging.parts.flatMap((part) => part.edges) : hovered;
   const layer = geometry ? (
     <div aria-hidden="true" data-testid="map-shaping-layer" style={{ position: "absolute", left: 0, top: 0, width: geometry.width, height: geometry.height, pointerEvents: "none" }}>
       {splitting ? null : (
@@ -345,14 +398,31 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
               data-index={edge.index}
               onPointerEnter={() => (dragging ? undefined : setHovered(edgeChain(geometry, edge)))}
               onPointerLeave={() => (dragging ? undefined : setHovered(null))}
-              onPointerDown={(event) => edgePress(edge, event)}
-              onPointerMove={edgeMove}
-              onPointerUp={edgeRelease}
-              onPointerCancel={() => {
-                setDragging(null);
-                setPreview(null);
-              }}
+              onPointerDown={(event) => dragPress([edge], event)}
+              {...dragHandlers}
               style={hitArea(edge)}
+            />
+          ))}
+          {handles.map((handle) => (
+            <span
+              key={handle.key}
+              data-testid="map-box-handle"
+              data-handle={handle.key}
+              onPointerDown={(event) => dragPress(handle.edges, event)}
+              {...dragHandlers}
+              style={{
+                position: "absolute",
+                left: handle.x - SELECTION.handle / 2 - 1,
+                top: handle.y - SELECTION.handle / 2 - 1,
+                width: SELECTION.handle,
+                height: SELECTION.handle,
+                boxSizing: "border-box",
+                background: t.evidence,
+                borderRadius: 2,
+                cursor: handle.cursor,
+                pointerEvents: "auto",
+                touchAction: "none",
+              }}
             />
           ))}
           {shownEdges?.map((edge) => {
@@ -360,7 +430,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
             return <span key={`line-${edge.axis}-${edge.splitId}-${edge.index}`} data-testid="map-edge-line" style={edgeLine(drawn)} />;
           })}
           {dragging ? <Readout dragging={dragging} preview={previewGeometry} /> : null}
-          {dragging?.guide ? <Guide guide={dragging.guide} /> : null}
+          {dragging?.guides.map((guide, at) => <Guide key={at} guide={guide} />)}
         </>
       )}
       {splitting ? <SplitLayer splitting={splitting} geometry={geometry} preview={previewGeometry} toCanvas={toCanvas} onCut={showCut} onConfirm={confirmSplit} setSplitting={setSplitting} /> : null}
@@ -369,6 +439,9 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
 
   return { onKey, splitting: splitting !== null, splitMenu, setSplitMenu, hints, previewGeometry, bar, layer };
 }
+
+/** The one box selected, or null. */
+const oneBoxOf = (layout: MapLayout, selected: readonly string[]): string | null => (selected.length === 1 && nodeById(layout, selected[0])?.kind === "box" ? selected[0] : null);
 
 const BAR_BUTTON: CSSProperties = { padding: "0 8px", color: t.text };
 
@@ -426,14 +499,17 @@ function Guide({ guide }: { guide: NonNullable<SplitAt["guide"]> }) {
   return <span data-testid="map-snap-guide" style={{ ...GUIDE, ...style }} />;
 }
 
-/** Both widths (or the height) as the edge moves, by the pointer; and the Alt fallback, said once. */
+/** Both widths (or the height) as each edge moves, by the pointer; and the Alt fallback, said once. */
 function Readout({ dragging, preview }: { dragging: Dragging; preview: MapGeometry | null }) {
   const geometry = preview ?? dragging.geometry;
-  const split = nodeById(dragging.base, dragging.edge.splitId) as MapSplit | null;
-  const kids = split?.children ?? [];
-  const px = (id: string | undefined, axis: "width" | "height") => Math.round(id && geometry.nodes[id] ? geometry.nodes[id][axis] : 0);
-  const words =
-    dragging.edge.axis === "width" ? MAP_SHAPING_COPY.widths(px(kids[dragging.edge.index]?.id, "width"), px(kids[dragging.edge.index + 1]?.id, "width")) : MAP_SHAPING_COPY.height(px(kids[dragging.edge.index]?.id, "height"));
+  const words = dragging.parts
+    .map(({ edge }) => {
+      const split = nodeById(dragging.base, edge.splitId) as MapSplit | null;
+      const kids = split?.children ?? [];
+      const px = (id: string | undefined, axis: "width" | "height") => Math.round(id && geometry.nodes[id] ? geometry.nodes[id][axis] : 0);
+      return edge.axis === "width" ? MAP_SHAPING_COPY.widths(px(kids[edge.index]?.id, "width"), px(kids[edge.index + 1]?.id, "width")) : MAP_SHAPING_COPY.height(px(kids[edge.index]?.id, "height"));
+    })
+    .join(", ");
   return (
     <span data-testid="map-edge-readout" style={{ ...READOUT, left: dragging.pointer.x + 12, top: dragging.pointer.y - 30 }}>
       {words}

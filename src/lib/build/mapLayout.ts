@@ -742,8 +742,10 @@ export function mergeBoxes(layout: MapLayout, aId: string, bId: string, options:
 export function moveEdge(layout: MapLayout, splitId: string, index: number, delta: number, options: TreeOptions = {}): TreeResult {
   const split = nodeById(layout, splitId);
   if (!split || split.kind !== "split") return no(MAP_LAYOUT_COPY.noNode);
-  if (!Number.isInteger(index) || index < 0 || index >= split.children.length - 1 || !Number.isFinite(delta)) return no(MAP_LAYOUT_COPY.noEdge);
   const across = split.dir === "across";
+  // Across, an edge lies between two children; down, under each child, the last included (MS-07: its bottom edge).
+  const edges = across ? split.children.length - 1 : split.children.length;
+  if (!Number.isInteger(index) || index < 0 || index >= edges || !Number.isFinite(delta)) return no(MAP_LAYOUT_COPY.noEdge);
   const wanted = across ? Math.min(split.sizes[index + 1], Math.max(-split.sizes[index], delta)) : Math.max(-split.sizes[index], delta);
   const moved = (by: number): MapLayout => {
     const sizes = [...split.sizes];

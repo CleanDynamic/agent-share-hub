@@ -401,3 +401,17 @@ describe("the 50-tile build", () => {
     expect(each).toBeLessThan(20);
   });
 });
+
+describe("MS-07: content heights", () => {
+  it("are each node's height without its extra; extra = target − content draws it target tall", () => {
+    const plain = layout(split("col", "down", [box("A", ["p1"]), box("B", ["p3", "p4"])]));
+    const before = geometryOf(plain, INBOX);
+    expect(before.content.A).toBe(before.nodes.A.height);
+    const target = before.nodes.B.height;
+    const grown = moveEdge(plain, "col", 0, target - before.content.A);
+    const after = geometryOf((grown as { layout: MapLayout }).layout, INBOX);
+    expect(after.nodes.A.height).toBe(target);
+    // The contents haven't changed, only the extra.
+    expect(after.content.A).toBe(before.content.A);
+  });
+});

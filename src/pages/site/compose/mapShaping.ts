@@ -44,6 +44,9 @@ export const MAP_SHAPING_COPY = {
   heightSet: (px: number) => `Height set to ${px} px.`,
   altFallback: "Alt moves one box's edge only where a single box faces it. Moving the shared edge.",
   cantMove: "That edge can't move further that way.",
+  noEdge: (side: BoxSide) => `This box has no ${side} edge that can move.`,
+  tooShort: (name: string, px: number) => `${name} can't be shorter than its contents, ${px} px.`,
+  theRow: "The row",
   span: "Span",
   spanned: (name: string) => `${name} spans its row.`,
   evenOut: "Even out",
@@ -216,7 +219,7 @@ export const edgeAt = (edge: SharedEdge): number => (edge.axis === "width" ? edg
  * The edges moved by `by` px with `moveEdge`: a width edge by its share of its split's room, a height edge by px of extra
  * height. Edges in line move together; when the whole move doesn't fit, they go as far as they all can.
  */
-export function moveEdges(layout: MapLayout, geometry: MapGeometry, edges: readonly SharedEdge[], by: number): TreeResult {
+export function moveEdges(layout: MapLayout, geometry: MapGeometry, edges: readonly SharedEdge[], by: number, strict = false): TreeResult {
   if (edges.length === 1 && edges[0].axis === "height") return moveEdge(layout, edges[0].splitId, edges[0].index, by, options);
   const shares = edges.map((edge) => {
     const split = nodeById(layout, edge.splitId) as MapSplit | null;
@@ -235,7 +238,8 @@ export function moveEdges(layout: MapLayout, geometry: MapGeometry, edges: reado
     return { ok: true, layout: next, changed: [...changed] };
   };
   const full = moved(by);
-  if (!full.ok || !fitsOf(full.layout)) return full;
+  if (!("layout" in full) || !fitsOf(full.layout)) return full;
+  if (strict) return no(fitsOf(full.layout) as string);
   // The furthest they can all go towards `by` and still fit.
   let lo = 0;
   let hi = 1;
@@ -248,29 +252,57 @@ export function moveEdges(layout: MapLayout, geometry: MapGeometry, edges: reado
   return lo === 0 ? no(fitsOf(full.layout) as string) : moved(by * lo);
 }
 
-export type ResizeKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+export type BoxSide = "left" | "right" | "top" | "bottom";
 
 /**
- * Ctrl or Cmd and an arrow on a box: Right moves its right edge right to the next grid column, Left its left edge left,
- * Down its bottom edge down 8px, Up its top edge up 8px, where it has that edge. Null where it hasn't.
+ * The shared edge on one side of a box, where it can move: the edge of the nearest split that runs that way with something
+ * of it on that side, and a box across it (`neighboursAt`). Null on the canvas's outer edge, or with no box across.
+ * The keys and the selected box's handles both use it.
  */
-export function keyEdge(layout: MapLayout, geometry: MapGeometry, boxId: string, key: ResizeKey): { edge: SharedEdge; by: number } | null {
+export function sideEdge(layout: MapLayout, geometry: MapGeometry, boxId: string, side: BoxSide): SharedEdge | null {
   const path = pathTo(layout, boxId);
-  const across = key === "ArrowLeft" || key === "ArrowRight";
-  const forward = key === "ArrowRight" || key === "ArrowDown";
+  const across = side === "left" || side === "right";
+  const after = side === "right" || side === "bottom";
   for (let at = path.length - 2; at >= 0; at -= 1) {
     const split = path[at];
     if (split.kind !== "split" || (split.dir === "across") !== across) continue;
     const index = split.children.indexOf(path[at + 1]);
-    const edgeIndex = forward ? index : index - 1;
+    const edgeIndex = after ? index : index - 1;
     if (edgeIndex < 0 || (across && edgeIndex >= split.children.length - 1)) continue;
     const edge = geometry.edges.find((each) => each.splitId === split.id && each.index === edgeIndex && each.axis === (across ? "width" : "height"));
-    if (!edge) return null;
-    if (!across) return { edge, by: forward ? RHYTHM : -RHYTHM };
-    const to = nextLine(geometry.width, edgeAt(edge), forward);
-    return to === null ? null : { edge, by: to - edgeAt(edge) };
+    if (!edge || !neighboursAt(geometry, boxId).some((each) => each.side === side)) return null;
+    return edge;
   }
   return null;
+}
+
+/** The name of what a height edge sits under: its box, or "The row" when it holds more than one. */
+function aboveName(layout: MapLayout, edge: SharedEdge, nameOf: (id: string) => string): string {
+  const leaf = sidesOf(layout, edge).map(leafOf)[0];
+  return leaf ? nameOf(leaf) : MAP_SHAPING_COPY.theRow;
+}
+
+/**
+ * Ctrl or Cmd and an arrow on a box: the arrow moves the edge on `side` one grid column across, or 8px down or up,
+ * `forward` being right or down. Refused, never partly done, where the box has no such edge, where the move would take a
+ * box under the minimum width, or a box shorter than its contents.
+ */
+export function keyMove(layout: MapLayout, geometry: MapGeometry, boxId: string, side: BoxSide, forward: boolean, nameOf: (id: string) => string): TreeResult {
+  const edge = sideEdge(layout, geometry, boxId, side);
+  if (!edge) return no(MAP_SHAPING_COPY.noEdge(side));
+  if (edge.axis === "width") {
+    const to = nextLine(geometry.width, edge.x, forward);
+    if (to === null) return no(MAP_SHAPING_COPY.cantMove);
+    return moveEdges(layout, geometry, edgeChain(geometry, edge), to - edge.x, true);
+  }
+  const split = nodeById(layout, edge.splitId) as MapSplit;
+  const by = forward ? RHYTHM : -RHYTHM;
+  if (split.sizes[edge.index] + by < -EPSILON / 10) {
+    const above = sidesOf(layout, edge)[0];
+    const leaf = leafOf(above);
+    return no(MAP_SHAPING_COPY.tooShort(aboveName(layout, edge, nameOf), Math.round(geometry.content[leaf ?? above.id] ?? 0)));
+  }
+  return moveEdge(layout, edge.splitId, edge.index, by, options);
 }
 
 /** Whether two layouts differ in anything a tool changes (the tree). */
@@ -281,10 +313,43 @@ export const sameTree = (a: MapLayout, b: MapLayout): boolean => JSON.stringify(
 export const spanOf = (layout: MapLayout, boxId: string): TreeResult => spanBox(layout, boxId, options);
 
 /**
- * Even out: two or more boxes of one split (their frames that hold only them count as them), or one box, which evens its
- * whole row: the nearest split across above it. Null when the boxes aren't in one split (Even out isn't offered).
+ * Boxes drawn `height` tall: each keeps `extra = target − content` in its `down` split (`moveEdge`), its frames' insets
+ * added to the target. A box whose split runs the other way is named; so is every box whose contents are taller than
+ * `height`, with its contents' height, and nothing changes.
  */
-export function evenOutOf(layout: MapLayout, ids: readonly string[]): TreeResult | null {
+function drawnHeights(layout: MapLayout, geometry: MapGeometry, ids: readonly string[], height: number, nameOf: (id: string) => string): TreeResult {
+  const moves: { split: string; index: number; extra: number }[] = [];
+  const short: string[] = [];
+  for (const id of ids) {
+    const place = unitOf(layout.root, id);
+    if (!place) return no(MAP_LAYOUT_COPY.noNode);
+    if (!place.parent || place.parent.dir !== "down") return no(MAP_LAYOUT_COPY.cantMatch(nameOf(id), "height"));
+    const inset = geometry.nodes[place.unit.id].height - geometry.nodes[id].height;
+    const content = geometry.content[place.unit.id];
+    if (height + inset < content - EPSILON) short.push(MAP_SHAPING_COPY.tooShort(nameOf(id), Math.round(content - inset)));
+    else moves.push({ split: place.parent.id, index: place.index, extra: height + inset - content });
+  }
+  if (short.length) return no(short.join(" "));
+  let next = layout;
+  const changed = new Set<string>();
+  for (const move of moves) {
+    const split = nodeById(next, move.split) as MapSplit;
+    const by = move.extra - split.sizes[move.index];
+    if (Math.abs(by) < EPSILON / 10) continue;
+    const result = moveEdge(next, move.split, move.index, by, options);
+    if (!("layout" in result)) return result;
+    next = result.layout;
+    result.changed.forEach((id) => changed.add(id));
+  }
+  return { ok: true, layout: next, changed: [...changed] };
+}
+
+/**
+ * Even out: two or more boxes of one split (their frames that hold only them count as them), or one box, which evens its
+ * whole row: the nearest split across above it. Side by side they share the width equally (`evenOut`); in a column every
+ * box becomes as tall as the tallest of them. Null when the boxes aren't in one split (Even out isn't offered).
+ */
+export function evenOutOf(layout: MapLayout, geometry: MapGeometry, ids: readonly string[], nameOf: (id: string) => string): TreeResult | null {
   if (ids.length === 1) {
     const path = pathTo(layout, ids[0]);
     const row = [...path].reverse().find((node): node is MapSplit => node.kind === "split" && node.dir === "across");
@@ -294,21 +359,32 @@ export function evenOutOf(layout: MapLayout, ids: readonly string[]): TreeResult
   const places = ids.map((id) => unitOf(layout.root, id));
   const parent = places[0]?.parent;
   if (!parent || places.some((place) => place?.parent !== parent)) return null;
+  if (parent.dir === "down") {
+    const tallest = Math.max(...ids.map((id) => geometry.nodes[id]?.height ?? 0));
+    return settled(drawnHeights(layout, geometry, ids, tallest, nameOf), MAP_SHAPING_COPY.alreadyEven);
+  }
   return settled(evenOut(layout, parent.id, places.map((place) => (place as NonNullable<typeof place>).index), options), MAP_SHAPING_COPY.alreadyEven);
 }
 
 /**
- * Match width or height to the first box chosen (`matchSize`). When the result would take a box under the minimum, the
- * refusal names it: the narrowest box that changed and wasn't chosen.
+ * Match width or height to the first box chosen. Width: `matchSize`; when the result would take a box under the minimum,
+ * the refusal names it (the narrowest box that changed and wasn't chosen). Height: every other box drawn as tall as the
+ * first, never shorter than its contents.
  */
-export function matchOf(layout: MapLayout, measure: Measure, ids: readonly string[], axis: "width" | "height", nameOf: (id: string) => string): TreeResult {
+export function matchOf(layout: MapLayout, geometry: MapGeometry, measure: Measure, ids: readonly string[], axis: "width" | "height", nameOf: (id: string) => string): TreeResult {
+  if (new Set(ids).size < 2) return no(MAP_LAYOUT_COPY.chooseTwo);
+  if (axis === "height") {
+    const first = geometry.nodes[ids[0]];
+    if (!first) return no(MAP_LAYOUT_COPY.noNode);
+    return settled(drawnHeights(layout, geometry, [...new Set(ids)].slice(1), first.height, nameOf), MAP_SHAPING_COPY.alreadyMatch);
+  }
   const result = matchSize(layout, ids, axis, { nameOf });
-  if (!result.ok) return result;
+  if (!("layout" in result)) return result;
   const why = fitsOf(result.layout);
   if (why) {
-    const geometry = geometryOf(result.layout, measure);
+    const after = geometryOf(result.layout, measure);
     const others = result.changed.filter((id) => !ids.includes(id)).flatMap((id) => leavesUnder(result.layout, id));
-    const narrowest = others.filter((id) => geometry.nodes[id]).sort((a, b) => geometry.nodes[a].width - geometry.nodes[b].width)[0];
+    const narrowest = others.filter((id) => after.nodes[id]).sort((a, b) => after.nodes[a].width - after.nodes[b].width)[0];
     return no(narrowest ? MAP_SHAPING_COPY.inTheWay(nameOf(narrowest), Math.ceil(minBoxWidth(layout.width))) : why);
   }
   return settled(result, MAP_SHAPING_COPY.alreadyMatch);
