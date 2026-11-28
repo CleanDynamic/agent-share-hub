@@ -432,9 +432,9 @@ function MeasuringLayer({
 /* ── boxes ── */
 
 /** A box's head. `onBadge`: the S badge selects the session region the box stands for (MS-07b), for the pointer. */
-function HeadText({ head, onBadge, onPointerDown, measuring = false }: { head: BoxHead; onBadge?: () => void; onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void; measuring?: boolean }) {
+function HeadText({ head, onBadge, grab = false, measuring = false }: { head: BoxHead; onBadge?: () => void; grab?: boolean; measuring?: boolean }) {
   return (
-    <div data-testid={measuring ? undefined : "map-box-head"} onPointerDown={onPointerDown} style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0, ...(onPointerDown ? { cursor: "grab", touchAction: "none" } : null) }}>
+    <div data-testid={measuring ? undefined : "map-box-head"} style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0, ...(grab ? { cursor: "grab", touchAction: "none" } : null) }}>
       <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", flexWrap: "wrap" }}>
         {head.tab ? (
           <span
@@ -538,7 +538,18 @@ function BoxItem({
       }
       aria-label={onSelectBox ? head.name : undefined}
       aria-describedby={description ? `map-box-about-${box.id}` : undefined}
-      onPointerDown={onSelectBox ? () => (pointer.current = true) : undefined}
+      onPointerDown={
+        onSelectBox
+          ? (event) => {
+              pointer.current = true;
+              // MS-08: the head's band (the padding above the head, the head, down to the first tile) lifts the box.
+              const el = event.currentTarget;
+              const band = (tiles.length ? Math.min(...tiles.map((id) => geometry.tiles[id].y)) : rect.y + rect.height) - rect.y;
+              const scale = el.offsetHeight > 0 ? el.getBoundingClientRect().height / el.offsetHeight : 1;
+              if (onPress && !(event.target as HTMLElement).closest('[data-testid="map-tile"]') && event.clientY - el.getBoundingClientRect().top < band * scale) onPress({ box: box.id }, event);
+            }
+          : undefined
+      }
       onFocus={
         onSelectBox
           ? (event) => {
@@ -575,7 +586,7 @@ function BoxItem({
       }}
     >
       <section role="group" aria-label={head.name}>
-        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} onPointerDown={onPress ? (event) => onPress({ box: box.id }, event) : undefined} />
+        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} grab={Boolean(onPress)} />
         {tiles.length ? (
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {tiles.map((id) => {

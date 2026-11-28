@@ -119,10 +119,13 @@ function moveTo(at: Point) {
 function release() {
   fireEvent.pointerUp(document.body, { pointerId: 1 });
 }
-/** Press on a box's head and drag to `to`. */
+/**
+ * Press on a box's head and drag to `to`. jsdom lays nothing out, so the box is at the screen's top: a press 12 px down is in
+ * its head's band.
+ */
 function dragBox(map: Map, id: string, to: Point) {
   const rect = map.rect(id);
-  press(headOf(id), { x: rect.x + 30, y: rect.y + 12 });
+  press(headOf(id), { x: rect.x + 30, y: 12 });
   moveTo(to);
 }
 
@@ -132,8 +135,8 @@ describe("dragging a box", () => {
   it("a press that moves less than 4 px lifts nothing", () => {
     const map = draw();
     const rect = map.rect(S2);
-    press(headOf(S2), { x: rect.x + 30, y: rect.y + 12 });
-    moveTo({ x: rect.x + 32, y: rect.y + 13 });
+    press(headOf(S2), { x: rect.x + 30, y: 12 });
+    moveTo({ x: rect.x + 32, y: 13 });
     expect(screen.queryByTestId("map-lifted")).toBeNull();
     release();
     expect(map.layout).toBe(map.start);
@@ -168,6 +171,30 @@ describe("dragging a box", () => {
     act(() => map.editor.undo());
     expect(map.layout).toEqual(map.start);
     expect(map.editor.canUndo).toBe(false);
+  });
+
+  it("the target depends on where the pointer is, not the way it came: a sweep across S1 ends left of S1", () => {
+    const map = draw();
+    const s1 = map.rect(S1);
+    const s2 = map.rect(S2);
+    dragBox(map, S2, { x: s2.x + 20, y: s1.y + s1.height / 2 });
+    // Leftwards in 10 px steps, through the gutter, S1's right edge and its middle (each drawing a different result).
+    for (let x = s2.x + 10; x >= s1.x + 6; x -= 10) moveTo({ x, y: s1.y + s1.height / 2 });
+    moveTo({ x: s1.x + 6, y: s1.y + s1.height / 2 });
+    expect(screen.getAllByTestId("map-drop-bar").find((bar) => bar.dataset.target)?.dataset.place).toBe(`insert:${S1}:left`);
+    map.oneLayout();
+    release();
+    expect(boxes(map.layout).map((box) => box.id).slice(0, 2)).toEqual([S2, S1]);
+  });
+
+  it("a press on a tile, or below the head's band, doesn't lift the box", () => {
+    const map = draw();
+    const rect = map.rect(S2);
+    press(boxEl(S2), { x: rect.x + 30, y: rect.height - 4 });
+    moveTo({ x: rect.x + 200, y: 300 });
+    expect(screen.queryByTestId("map-lifted")).toBeNull();
+    release();
+    expect(map.layout).toBe(map.start);
   });
 
   it("only edges near the pointer show a bar, and only allowed ones", () => {

@@ -4,7 +4,7 @@
    tile, `sourceDrops` for a tile from Sources. A tile's list also gets every box of another session as a refused place, with
    `moveTile`'s or `placeTile`'s reason ("Prompt 4 is in Session 2. This box holds Session 1."), so resting on one can say why.
 
-   UNDER THE POINTER (`spotAt`), on the canvas as drawn: inside a box, within `MOVE.zone` of an edge (a quarter of the box at
+   UNDER THE POINTER (`spotAt`), on the canvas as it was when the thing lifted: inside a box, within `MOVE.zone` of an edge (a quarter of the box at
    most) is that edge; for a tile from Sources, the rest of the right or bottom quarter of a box of its session splits it; the
    middle swaps (a box) or moves in (a tile). Inside a box that is no place (the moving thing's own), nothing. Between boxes,
    the nearest edge within `MOVE.reach`: an allowed one is taken; a refused one only when the pointer is on its gutter, else
@@ -111,7 +111,7 @@ export function spotAt(point: { x: number; y: number }, places: readonly Drop[],
     if (quarter.length) return quarter[0];
     return list.find((drop) => drop.kind === "swap" || drop.kind === "into") ?? null;
   }
-  // Inside a box that is no place (the moving thing's own, or where its result draws it): nothing.
+  // Inside a box that is no place (the moving thing's own): nothing.
   if (geometry.leaves.some((id) => geometry.nodes[id] && inside(point, geometry.nodes[id]))) return null;
 
   let nearest: { drop: Drop; at: number } | null = null;

@@ -4,9 +4,11 @@
    BY POINTER. A press on a box's head (or on a tile, or on an unplaced tile's row in "On the map") that moves `MOVE.start` px
    lifts it: a copy follows the pointer at its own size with the List's held shadow (`heldShadow`), hidden from screen readers
    and carrying no ids; where it was, nothing is drawn until it has a place. Its places are worked out once (`placesFor`).
-   The place under the pointer (`spotAt`, on the canvas as drawn) that is allowed becomes the target, and its result is drawn
-   in place of the layout (the editor's preview: one layout on screen). Allowed edges show as 4 px `t.evidence` bars near
-   the pointer; the target box of a swap or a move in has a dashed outline. A blocked place under the pointer is dimmed and
+   The place under the pointer that is allowed becomes the target, and its result is drawn in place of the layout (the
+   editor's preview: one layout on screen). Places are found on the canvas as it was when the thing lifted (`spotAt` on the
+   stored layout's geometry), so a place is where it was whatever the result drawn moves: the target depends only on where
+   the pointer is, never on the way it came. What marks them is drawn on the boxes where they are drawn now: allowed edges
+   near the pointer as 4 px `t.evidence` bars, the target box of a swap or a move in with a dashed outline. A blocked place under the pointer is dimmed and
    leaves the target as it was; resting on it `MOVE.rest` ms shows its reason by the pointer, once; moving on clears it.
    Release applies the target as one step with its sentence; with no target (never reached a place, or off the canvas)
    nothing changes. Escape puts it back.
@@ -101,6 +103,9 @@ interface Press {
   y: number;
 }
 
+/** A reason by the pointer is shown this far above the lifted copy's top, in canvas px (its line, and room). */
+const REASON_ABOVE = 40;
+
 /** Things inside a tile that keep their own press: its ··· menu, links, fields. */
 const OWN_PRESS = '[aria-haspopup], a[href], input, textarea, select, [contenteditable="true"]';
 
@@ -109,15 +114,17 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
   const [copy, setCopy] = useState<Copy | null>(null);
   const [client, setClient] = useState<{ x: number; y: number } | null>(null);
   const press = useRef<Press | null>(null);
+  /** How far below the lifted copy's top the pointer holds it, in screen px. */
+  const grabbed = useRef(0);
   const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopListening = useRef<(() => void) | null>(null);
   const dusk = useResolvedTheme() === "dusk";
 
-  /** The canvas as drawn: the target's result while one is shown, else the stored layout. */
+  /** The canvas as drawn: the target's result while one is shown, else the stored layout. Marks are drawn on it. */
   const drawn = useMemo<MapGeometry | null>(() => (editor.preview && editor.measure ? geometryOf(editor.preview, editor.measure) : editor.geometry), [editor.preview, editor.measure, editor.geometry]);
 
-  const latest = useRef({ editor, carry, drawn, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom });
-  latest.current = { editor, carry, drawn, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom };
+  const latest = useRef({ editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom });
+  latest.current = { editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom };
 
   const nameOf = useCallback((moving: MovingThing) => ("box" in moving ? latest.current.boxName(moving.box) : latest.current.tileName("tile" in moving ? moving.tile : moving.source)), []);
   const sentenceOf = useCallback((moving: MovingThing, drop: Drop) => dropSentence(moving, nameOf(moving), drop, latest.current.boxName(drop.target)), [nameOf]);
@@ -170,7 +177,9 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
   /** The pointer moved over the canvas: the place under it decides the target, or dims a blocked place. */
   const follow = useCallback(
     (now: Carry, clientX: number, clientY: number): Carry => {
-      const { toCanvas: to, drawn: geometry, editor: state } = latest.current;
+      const { toCanvas: to, editor: state } = latest.current;
+      // The stored layout's geometry, kept while a result is drawn in its place.
+      const geometry = state.geometry;
       const pointer = to(clientX, clientY);
       if (!geometry) return { ...now, pointer };
       const spot = spotAt(pointer, now.places, geometry);
@@ -188,9 +197,11 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
         state.clearRefusal();
         if (over?.reason) {
           const reason = over.reason;
+          // Above the lifted copy, which covers the pointer's lower right.
+          const above = Math.max(-REASON_ABOVE, pointer.y - grabbed.current / latest.current.zoom - REASON_ABOVE);
           rest.current = setTimeout(() => {
             rest.current = null;
-            latest.current.editor.refuse(reason, { pointer: latest.current.pointerAt(pointer.x, pointer.y) });
+            latest.current.editor.refuse(reason, { pointer: latest.current.pointerAt(pointer.x, above) });
           }, MOVE.rest);
         }
       }
@@ -214,6 +225,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       state.clearRefusal();
       const places = placesFor(layout, measure, order, held.what);
       const rect = held.el.getBoundingClientRect();
+      grabbed.current = held.y - rect.top;
       setCopy({ el: liftedCopy(held.el, heldShadow(dusk), rect), grabX: held.x - rect.left, grabY: held.y - rect.top, scale: "source" in held.what ? 1 : scale, canvas: !("source" in held.what) });
       setClient({ x: clientX, y: clientY });
       if (typeof document !== "undefined") document.body.style.userSelect = "none";
@@ -369,25 +381,30 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
   /* ── drawing ── */
 
   const shown = carry?.via === "pointer" ? carry : null;
+  /** The canvas as it was when the thing lifted, where places are found. */
+  const was = editor.geometry;
   const lifted = shown && !shown.target ? ("box" in shown.moving ? shown.moving.box : "tile" in shown.moving ? shown.moving.tile : null) : null;
   const layer =
     shown && drawn && shown.pointer ? (
       <div aria-hidden="true" data-testid="map-moving-layer" style={{ position: "absolute", left: 0, top: 0, width: drawn.width, height: drawn.height, pointerEvents: "none" }}>
         {shown.places.map((place) => {
           const rect = drawn.nodes[place.target];
-          if (!place.allowed || place.kind !== "insert" || !place.side || !rect) return null;
+          const found = was?.nodes[place.target];
+          if (!place.allowed || place.kind !== "insert" || !place.side || !rect || !found) return null;
           const target = shown.target === place;
-          if (!target && distanceToEdge(shown.pointer as { x: number; y: number }, rect, place.side) > MOVE.reach) return null;
+          // Near the pointer as the places are found; drawn on the box where it is drawn now.
+          if (!target && distanceToEdge(shown.pointer as { x: number; y: number }, found, place.side) > MOVE.reach) return null;
           return <span key={placeKey(place)} data-testid="map-drop-bar" data-place={placeKey(place)} data-target={target || undefined} style={{ ...MOVE_BAR, ...barRect(rect, place.side, drawn) }} />;
         })}
         {shown.target && shown.target.kind !== "insert" && drawn.nodes[shown.target.target] ? (
           <span data-testid="map-drop-outline" data-place={placeKey(shown.target)} style={{ ...MOVE_OUTLINE, ...boxRect(drawn, shown.target.target) }} />
         ) : null}
-        {shown.over && drawn.nodes[shown.over.target] ? (
+        {/* A blocked place is dimmed where the pointer rests on it: where it was found. */}
+        {shown.over && was?.nodes[shown.over.target] ? (
           shown.over.kind === "insert" && shown.over.side ? (
-            <span data-testid="map-drop-blocked" data-place={placeKey(shown.over)} style={{ ...moveBlockedEdge(shown.over.side === "top" || shown.over.side === "bottom"), ...barRect(drawn.nodes[shown.over.target], shown.over.side, drawn) }} />
+            <span data-testid="map-drop-blocked" data-place={placeKey(shown.over)} style={{ ...moveBlockedEdge(shown.over.side === "top" || shown.over.side === "bottom"), ...barRect(was.nodes[shown.over.target], shown.over.side, was) }} />
           ) : (
-            <span data-testid="map-drop-blocked" data-place={placeKey(shown.over)} style={{ ...MOVE_BLOCKED_BOX, ...boxRect(drawn, shown.over.target) }} />
+            <span data-testid="map-drop-blocked" data-place={placeKey(shown.over)} style={{ ...MOVE_BLOCKED_BOX, ...boxRect(was, shown.over.target) }} />
           )
         ) : null}
       </div>
