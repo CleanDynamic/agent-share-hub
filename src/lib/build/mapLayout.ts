@@ -471,6 +471,49 @@ export function boxes(layout: Pick<MapLayout, "root">): MapBox[] {
   return out;
 }
 
+/** A frame as drawn: one or two nested regions enclosing exactly the same boxes, outer first (MS-07b). */
+export interface DrawnFrame {
+  /** The outer region's id: its tab selects it. */
+  id: string;
+  regions: MapRegion[];
+}
+
+/**
+ * MS-07b, README Decision 17: which regions draw a frame. Only the drawing follows this; the tree keeps every region.
+ * - A session region holding exactly one box draws no frame: the box's head stands for it (`heads`: box id to region id).
+ * - Nested regions enclosing exactly the same boxes (one directly inside the other) draw one frame, with both names.
+ * - `around`: each box's nearest drawn frame, so its head never repeats a name that frame's tab already says.
+ * A collapsed region is drawn as one line, so nothing inside it is walked.
+ */
+export function drawnFrames(layout: Pick<MapLayout, "root">): { frames: DrawnFrame[]; heads: Record<string, string>; around: Record<string, DrawnFrame> } {
+  const frames: DrawnFrame[] = [];
+  const heads: Record<string, string> = {};
+  const around: Record<string, DrawnFrame> = {};
+  const loneBox = (node: MapNode): node is MapRegion & { child: MapBox } => node.kind === "region" && "session" in node.of && !node.collapsed && node.child.kind === "box";
+  const go = (node: MapNode, frame: DrawnFrame | null): void => {
+    if (node.kind === "box") {
+      if (frame) around[node.id] = frame;
+      return;
+    }
+    if (node.kind === "split") return node.children.forEach((kid) => go(kid, frame));
+    if (loneBox(node)) {
+      heads[node.child.id] = node.id;
+      return go(node.child, frame);
+    }
+    const regions = [node];
+    let inner: MapNode = node.child;
+    while (!regions[regions.length - 1].collapsed && inner.kind === "region" && !loneBox(inner)) {
+      regions.push(inner);
+      inner = inner.child;
+    }
+    const drawn = { id: node.id, regions };
+    frames.push(drawn);
+    if (!regions[regions.length - 1].collapsed) go(inner, drawn);
+  };
+  go(layout.root, null);
+  return { frames, heads, around };
+}
+
 /** Every tile on the canvas, in tree order. */
 export const placedTiles = (layout: Pick<MapLayout, "root">): string[] => boxes(layout).flatMap((box) => box.tiles);
 

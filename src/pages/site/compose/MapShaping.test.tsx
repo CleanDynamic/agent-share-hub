@@ -747,6 +747,19 @@ describe("the floating bar", () => {
     expect(await moreItems()).toEqual(["map-match-width"]);
   });
 
+  it("a region: its S badge or its frame's tab selects it, and the bar names it; its actions come with MS-09", () => {
+    const map = draw();
+    fireEvent.click(within(boxEl(S1)).getByTestId("map-box-badge"));
+    expect(map.editor.selected).toEqual(["m-session-typed-s1"]);
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Session 1");
+    expect(boxEl(S1).style.boxShadow).toBeTruthy();
+    expect(barButtons()).toEqual([]);
+    fireEvent.click(screen.getAllByTestId("map-frame-tab").find((tab) => tab.textContent?.startsWith("Part B")) as HTMLElement);
+    expect(map.editor.selected).toEqual(["m-part-ws-b"]);
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Part B");
+    expect(barButtons()).toEqual([]);
+  });
+
   it("a tile: its name and nothing to act on yet", () => {
     draw();
     fireEvent.click(within(boxEl(S1)).getAllByTestId("step-card")[0]);

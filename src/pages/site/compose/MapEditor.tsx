@@ -157,10 +157,13 @@ interface Names {
   exists: (tile: string) => boolean;
   tileNumber: (tile: string) => string | null;
   tileTitle: (tile: string) => string;
+  /** MS-07b: a part's label by its key ("Part B"). */
+  partLabel: (key: string) => string | null;
 }
 
-function useNames({ steps, groups, results = NO_RESULTS }: MapBuild): Names {
+function useNames({ steps, groups, files, making, results = NO_RESULTS }: MapBuild): Names {
   return useMemo(() => {
+    const parts = sessionMapFor({ groups, steps, files, making }).parts;
     const step = new Map(steps.map((each) => [each.id, each]));
     const result = new Map(results.map((each) => [each.id, each]));
     const session = new Map<string, string>();
@@ -183,11 +186,12 @@ function useNames({ steps, groups, results = NO_RESULTS }: MapBuild): Names {
         const found = step.get(tile);
         return found ? stepTitle(found) : (result.get(tile)?.title ?? MAP_EDITOR_UI_COPY.removed);
       },
+      partLabel: (key) => parts.find((part) => part.key === key)?.label ?? null,
     };
-  }, [steps, groups, results]);
+  }, [steps, groups, files, making, results]);
 }
 
-/** What the floating bar calls the selection: "Box · S2", "3 boxes", "Tile 5". */
+/** What the floating bar calls the selection: "Box · S2", "3 boxes", "Tile 5", "Session 3", "Part B". */
 function selectionName(layout: MapLayout, selected: readonly string[], names: Names): string {
   if (selected.length > 1) return MAP_EDITOR_UI_COPY.boxes(selected.length);
   const id = selected[0];
@@ -195,6 +199,11 @@ function selectionName(layout: MapLayout, selected: readonly string[], names: Na
   if (node?.kind === "box") {
     const key = node.tiles.map(names.sessionOf).find(Boolean);
     return MAP_EDITOR_UI_COPY.boxName(key ? names.sessionNumber(key) : null);
+  }
+  if (node?.kind === "region") {
+    if ("part" in node.of) return node.title || (names.partLabel(node.of.part) ?? MAP_EDITOR_UI_COPY.box);
+    const number = names.sessionNumber(node.of.session);
+    return node.title || (number === null ? MAP_EDITOR_UI_COPY.box : MAP_EDITOR_UI_COPY.session(number));
   }
   return MAP_EDITOR_UI_COPY.tileName(names.tileNumber(id));
 }

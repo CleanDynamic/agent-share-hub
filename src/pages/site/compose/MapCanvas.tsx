@@ -10,7 +10,10 @@
       the browser paints, and the canvas stays hidden until every size it uses is measured, so nothing jumps. A
       `ResizeObserver` on the layer catches later changes (fonts arriving).
    2. DRAW. Frames for regions, boxes with their heads, tiles in their slots, notes with leader lines, then one SVG on top
-      for the build's lines (`routeLines`, MS-04) and two-way arrows.
+      for the build's lines (`routeLines`, MS-04) and two-way arrows. Containers never repeat (MS-07b, `drawnFrames`): a
+      session holding one box draws no frame (its head's S badge stands for it, and selects it); a part and a session
+      enclosing the same boxes draw one frame named "Part B · S3 Draft and send"; a box head never repeats the session its
+      frame's tab names. Part frames are a 1.5px line, session frames 1px, both solid.
    3. READ. The canvas is a list of boxes in reading order (`readingOrder`, MS-03), each a group named by its title and
       session, holding its tiles as list items. Lines, frames and outlines are hidden from screen readers; each tile's
       description says what it uses and what uses it, from the lines' sentences.
@@ -21,7 +24,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CS
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxes, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
+import { boxes, drawnFrames, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { sessionsMetaOf } from "@/lib/build/making";
@@ -103,7 +106,10 @@ interface Request { key: string; width: number }
 interface TileRequest extends Request { id: string; parts: MapTilePart[] }
 interface HeadRequest extends Request { box: MapBox }
 
-/** What a box's head says: its own title or the session's, the session's tab and harness, its explanation. */
+/**
+ * What a box's head says: its own title or the session's, the session's tab and harness, its explanation. `name` is what
+ * screen readers hear, always with the session; the drawn head leaves out what its frame's tab already says.
+ */
 interface BoxHead { title: string; tab?: string; side?: string; explanation?: string; name: string }
 
 /** The layout a reader sees: tiles the build no longer has are left out (README Decision 6). */
@@ -116,8 +122,6 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
   return { ...layout, root: strip(layout.root) };
 }
 
-/** A session region drawn as a frame: one that holds more than its one box (a lone box carries the session's tab itself). */
-const framed = (region: MapRegion) => "part" in region.of || region.child.kind !== "box";
 
 const NONE: readonly string[] = [];
 
@@ -174,6 +178,10 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
     return width === shown.width ? shown : { ...shown, width };
   }, [stored, reader, exists, room]);
 
+  /* ── MS-07b: which regions draw a frame ── */
+  const drawn = useMemo(() => drawnFrames(layout), [layout]);
+  const tabbed = useMemo(() => new Set(drawn.frames.map((frame) => frame.id)), [drawn]);
+
   const headOf = useCallback(
     (box: MapBox): BoxHead => {
       const group = box.tiles.map((id) => sessionOfTile.get(id)).find(Boolean);
@@ -182,9 +190,13 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       const onlyResults = box.tiles.length > 0 && box.tiles.every((id) => resultById.has(id));
       const title = box.title || (onlyResults ? MAP_CANVAS_COPY.result : sessionTitle) || MAP_CANVAS_COPY.textBox;
       const name = [title, session && title !== MAP_CANVAS_COPY.session(session.number) ? MAP_CANVAS_COPY.session(session.number) : null].filter(Boolean).join(", ");
-      return { title, tab: session ? MAP_CANVAS_COPY.sessionTab(session.number) : undefined, side: onlyResults ? undefined : (session?.app ?? undefined), explanation: box.explanation, name };
+      const side = onlyResults ? undefined : (session?.app ?? undefined);
+      // The frame's tab already names this box's session: the head says only what the tab doesn't.
+      const named = group && drawn.around[box.id]?.regions.some((region) => "session" in region.of && region.of.session === groupKey(group));
+      if (named) return { title: box.title || (onlyResults ? MAP_CANVAS_COPY.result : ""), side, explanation: box.explanation, name };
+      return { title, tab: session ? MAP_CANVAS_COPY.sessionTab(session.number) : undefined, side, explanation: box.explanation, name };
     },
-    [sessionOfTile, model, resultById],
+    [sessionOfTile, model, resultById, drawn],
   );
 
   /* ── 1. measure ── */
@@ -202,7 +214,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
         return { height: height ?? ESTIMATE.tile, minWidth: MAP_GRID.minBoxPx };
       },
       chrome: (node, width) => {
-        if (node.kind === "region") return { head: framed(node) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH };
+        if (node.kind === "region") return { head: tabbed.has(node.id) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH };
         const key = headKey(node.id, width);
         heads.push({ key, box: node, width });
         const height = headSizes.get(key);
@@ -213,7 +225,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
     const geometry = geometryOf(layout, measure);
     const unique = <T extends Request>(list: T[]) => [...new Map(list.map((item) => [item.key, item])).values()];
     return { geometry, tiles: unique(tiles), heads: unique(heads), missing };
-  }, [layout, exists, tileSizes, headSizes]);
+  }, [layout, exists, tileSizes, headSizes, tabbed]);
   const { geometry } = measured;
   /** The sizes measured so far, estimates for the rest: what the editor checks a step's result with. */
   const known = useMemo<Measure>(
@@ -221,10 +233,10 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       tile: (id, width, parts) => ({ height: exists(id) ? (tileSizes.get(tileKey(id, width, parts)) ?? ESTIMATE.tile) : REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx }),
       chrome: (node, width) =>
         node.kind === "region"
-          ? { head: framed(node) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH }
+          ? { head: tabbed.has(node.id) ? FRAME_HEAD : 0, noteWidth: NOTE_WIDTH }
           : { head: headSizes.get(headKey(node.id, width)) ?? ESTIMATE.title + (node.explanation ? ESTIMATE.explanation : 0) + BOX.headBelow, noteWidth: NOTE_WIDTH },
     }),
-    [exists, tileSizes, headSizes],
+    [exists, tileSizes, headSizes, tabbed],
   );
   useLayoutEffect(() => {
     if (!measured.missing) onGeometry?.(stored, geometry, known);
@@ -329,13 +341,14 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
           visibility: measured.missing ? "hidden" : undefined,
         }}
       >
-        <Frames layout={layout} geometry={geometry} model={model} ink={ink} />
+        <Frames layout={layout} frames={drawn.frames} geometry={geometry} model={model} ink={ink} selected={selected} onSelect={editing ? onSelect : undefined} />
         <ul aria-label={MAP_CANVAS_COPY.canvas} style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {boxOrder.map((box) => (
             <BoxItem
               key={box.id}
               box={box}
               head={headOf(box)}
+              region={drawn.heads[box.id]}
               geometry={geometry}
               background={layout.background}
               reader={reader}
@@ -409,17 +422,30 @@ function MeasuringLayer({
 
 /* ── boxes ── */
 
-function HeadText({ head }: { head: BoxHead }) {
+/** A box's head. `onBadge`: the S badge selects the session region the box stands for (MS-07b), for the pointer. */
+function HeadText({ head, onBadge }: { head: BoxHead; onBadge?: () => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0 }}>
       <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", flexWrap: "wrap" }}>
         {head.tab ? (
-          <span aria-hidden="true" style={BOX_TAB}>
+          <span
+            aria-hidden="true"
+            data-testid="map-box-badge"
+            onClick={
+              onBadge
+                ? (event) => {
+                    event.stopPropagation();
+                    onBadge();
+                  }
+                : undefined
+            }
+            style={{ ...BOX_TAB, ...(onBadge ? { cursor: "pointer" } : null) }}
+          >
             {head.tab}
           </span>
         ) : null}
-        <span>{head.title}</span>
-        {head.side ? <span style={BOX_TITLE_SIDE}>{head.side}</span> : null}
+        {head.title ? <span>{head.title}</span> : null}
+        {head.side ? <span style={{ ...BOX_TITLE_SIDE, ...(head.title ? null : { marginLeft: 0 }) }}>{head.side}</span> : null}
       </p>
       {head.explanation ? <p style={BOX_EXPLANATION}>{head.explanation}</p> : null}
     </div>
@@ -429,6 +455,7 @@ function HeadText({ head }: { head: BoxHead }) {
 function BoxItem({
   box,
   head,
+  region,
   geometry,
   background,
   reader,
@@ -447,6 +474,8 @@ function BoxItem({
 }: {
   box: MapBox;
   head: BoxHead;
+  /** MS-07b: the session region this box stands for, drawn with no frame of its own. */
+  region?: string;
   geometry: MapGeometry;
   background: string;
   reader: boolean;
@@ -468,6 +497,7 @@ function BoxItem({
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
+  const standsFor = region !== undefined && selected.includes(region);
   /** A focus from the pointer is a click's, which selects on its own (and Shift-click must not select twice). */
   const pointer = useRef(false);
   const tiles = box.tiles.filter((id) => geometry.tiles[id] && (exists(id) || !reader)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -511,7 +541,7 @@ function BoxItem({
       }
       style={{
         ...boxStyle(box.style, background),
-        ...(chosen ? { boxShadow: SELECTION_RING } : null),
+        ...(chosen || standsFor ? { boxShadow: SELECTION_RING } : null),
         ...(onSelectBox ? { cursor: "default" } : null),
         position: "absolute",
         left: rect.x,
@@ -521,12 +551,12 @@ function BoxItem({
         padding: BOX.padding,
         // MS-13 measures this: boxes far off screen skip their drawing, keeping their size. A selected box draws its ring
         // outside its edge, which the containment would clip.
-        contentVisibility: chosen ? undefined : "auto",
+        contentVisibility: chosen || standsFor ? undefined : "auto",
         containIntrinsicSize: `${rect.width}px ${rect.height}px`,
       }}
     >
       <section role="group" aria-label={head.name}>
-        <HeadText head={head} />
+        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} />
         {tiles.length ? (
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {tiles.map((id) => {
@@ -601,38 +631,71 @@ function BoxItem({
 
 /* ── frames and outlines ── */
 
-function Frames({ layout, geometry, model, ink }: { layout: MapLayout; geometry: MapGeometry; model: ReturnType<typeof sessionMapFor>; ink: ReturnType<typeof inkFor> }) {
+function Frames({
+  layout,
+  frames: drawn,
+  geometry,
+  model,
+  ink,
+  selected,
+  onSelect,
+}: {
+  layout: MapLayout;
+  frames: DrawnFrame[];
+  geometry: MapGeometry;
+  model: ReturnType<typeof sessionMapFor>;
+  ink: ReturnType<typeof inkFor>;
+  selected: readonly string[];
+  /** Editing: a frame's tab selects its outer region (MS-07b), for the pointer. */
+  onSelect?: (id: string) => void;
+}) {
   const frames: ReactNode[] = [];
-  const walk = (node: MapNode) => {
-    if (node.kind === "box") return;
-    if (node.kind === "split") return node.children.forEach(walk);
-    const rect = geometry.nodes[node.id];
-    if (rect && framed(node)) {
-      const part = "part" in node.of;
-      const name = node.title ?? (part ? model.parts.find((entry) => entry.key === (node.of as { part: string }).part)?.label : sessionName(model, (node.of as { session: string }).session)) ?? "";
-      frames.push(
-        <div
-          key={node.id}
-          data-testid={part ? "map-part-frame" : "map-session-frame"}
-          style={{
-            position: "absolute",
-            left: rect.x,
-            top: rect.y,
-            width: rect.width,
-            height: rect.height,
-            boxSizing: "border-box",
-            border: `${FRAME.line}px ${part ? "dashed" : "solid"} ${part ? ink.frameQuiet : ink.frame}`,
-            borderRadius: FRAME.radius,
-            opacity: part ? FRAME.partOpacity : 1,
-          }}
-        >
-          {name ? <span style={{ ...FRAME_TAB, left: FRAME.tabInset, color: ink.text, background: backgroundOf(layout.background) }}>{name}</span> : null}
-        </div>,
-      );
-    }
-    if (!node.collapsed) walk(node.child);
-  };
-  walk(layout.root);
+  const nameOf = (region: MapRegion) =>
+    region.title ?? ("part" in region.of ? model.parts.find((entry) => entry.key === (region.of as { part: string }).part)?.label : sessionName(model, (region.of as { session: string }).session));
+  for (const frame of drawn) {
+    const rect = geometry.nodes[frame.id];
+    if (!rect) continue;
+    const part = frame.regions.some((region) => "part" in region.of);
+    const name = frame.regions.map(nameOf).filter(Boolean).join(" · ");
+    frames.push(
+      <div
+        key={frame.id}
+        data-testid={part ? "map-part-frame" : "map-session-frame"}
+        data-region-id={frame.id}
+        data-selected={selected.includes(frame.id) || undefined}
+        style={{
+          position: "absolute",
+          left: rect.x,
+          top: rect.y,
+          width: rect.width,
+          height: rect.height,
+          boxSizing: "border-box",
+          borderWidth: part ? FRAME.part : FRAME.session,
+          borderStyle: "solid",
+          borderColor: ink.frame,
+          borderRadius: FRAME.radius,
+          ...(selected.includes(frame.id) ? { boxShadow: SELECTION_RING } : null),
+        }}
+      >
+        {name ? (
+          <span
+            data-testid="map-frame-tab"
+            onClick={
+              onSelect
+                ? (event) => {
+                    event.stopPropagation();
+                    onSelect(frame.id);
+                  }
+                : undefined
+            }
+            style={{ ...FRAME_TAB, left: FRAME.tabInset, color: ink.text, background: backgroundOf(layout.background), ...(onSelect ? { pointerEvents: "auto", cursor: "pointer" } : null) }}
+          >
+            {name}
+          </span>
+        ) : null}
+      </div>,
+    );
+  }
   // Outlines: a session or part drawn round its loose boxes (MS-09 shapes them; here each box gets its own line).
   for (const key of layout.outlines) {
     for (const box of boxes(layout)) {
@@ -640,7 +703,7 @@ function Frames({ layout, geometry, model, ink }: { layout: MapLayout; geometry:
       const mine = box.tiles.some((id) => model.tiles[key]?.some((tile) => tile.id === id));
       if (!rect || !mine) continue;
       frames.push(
-        <div key={`${key}-${box.id}`} data-testid="map-outline" style={{ position: "absolute", left: rect.x - 4, top: rect.y - 4, width: rect.width + 8, height: rect.height + 8, boxSizing: "border-box", border: `${FRAME.line}px dashed ${ink.frame}`, borderRadius: BOX.radius + 4 }} />,
+        <div key={`${key}-${box.id}`} data-testid="map-outline" style={{ position: "absolute", left: rect.x - 4, top: rect.y - 4, width: rect.width + 8, height: rect.height + 8, boxSizing: "border-box", border: `${FRAME.session}px dashed ${ink.frame}`, borderRadius: BOX.radius + 4 }} />,
       );
     }
   }
@@ -653,7 +716,7 @@ function Frames({ layout, geometry, model, ink }: { layout: MapLayout; geometry:
 
 function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, key: string): string | undefined {
   const session = model.sessions.find((entry) => entry.key === key);
-  return session ? [MAP_CANVAS_COPY.sessionTab(session.number), session.title].filter(Boolean).join(" · ") : undefined;
+  return session ? [MAP_CANVAS_COPY.sessionTab(session.number), session.title].filter(Boolean).join(" ") : undefined;
 }
 
 /* ── lines and two-way arrows ── */

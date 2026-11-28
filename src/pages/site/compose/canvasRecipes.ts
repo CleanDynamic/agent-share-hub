@@ -43,7 +43,6 @@ export interface CanvasInk {
   /** Session frames. */
   frame: string;
   /** Part frames: quieter than a session's. */
-  frameQuiet: string;
   /** The dot grid's dots. */
   dots: string;
 }
@@ -51,7 +50,7 @@ export interface CanvasInk {
 /** The ink on a background: light on the dark presets (and any dark colour), dark on paper (and any light colour). */
 export function inkFor(background: string): CanvasInk {
   const theme: ThemeKey = luminance(backgroundOf(background)) > 0.35 ? "noon" : "dusk";
-  return { theme, text: t.text, line: t.text2, frame: t.label, frameQuiet: t.label, dots: t.dotGrid };
+  return { theme, text: t.text, line: t.text2, frame: t.label, dots: t.dotGrid };
 }
 
 const scopes = new Map<ThemeKey, CSSProperties>();
@@ -116,8 +115,11 @@ export const REMOVED_HEIGHT = 56;
 
 /* ── frames ── */
 
-/** A frame's line and its name tab on the top edge. Part frames are dashed and quieter than session frames. */
-export const FRAME = { line: 1.5, radius: 14, partDash: "6 4", partOpacity: 0.7, tabInset: 12 } as const;
+/**
+ * A frame's line and its name tab on the top edge (MS-07b): a part's 1.5px, a session's 1px, both solid, as
+ * `01-finished-map.png` draws them. Dashes mean a `tests` line or an outline, never a frame.
+ */
+export const FRAME = { part: 1.5, session: 1, radius: 14, tabInset: 12 } as const;
 export const FRAME_TAB: CSSProperties = { position: "absolute", top: 0, transform: "translateY(-50%)", fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 500, lineHeight: "18px", padding: "0 6px", borderRadius: 4, whiteSpace: "nowrap" };
 
 /* ── lines ── */
