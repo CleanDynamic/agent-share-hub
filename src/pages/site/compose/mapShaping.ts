@@ -38,7 +38,9 @@ export const MAP_SHAPING_COPY = {
   merged: (name: string) => `Boxes merged into ${name}.`,
   resizeKeys: "Ctrl and arrows resize.",
   resized: (name: string) => `${name} resized.`,
-  widths: (a: number, b: number) => `${a} px · ${b} px`,
+  /** Readouts, beside the pointer: a shared edge between two boxes gives the two widths that trade; one box's outer edge, its width. */
+  trade: (a: number, b: number) => `${a} | ${b}`,
+  width: (px: number) => `Width ${px}`,
   height: (px: number) => `${px} px`,
   edgeMoved: (a: number, b: number) => `Edge moved: ${a} px and ${b} px.`,
   heightSet: (px: number) => `Height set to ${px} px.`,
@@ -55,6 +57,7 @@ export const MAP_SHAPING_COPY = {
   nothingBeside: "Nothing sits beside this box to even out with.",
   matchWidth: "Match width",
   matchHeight: "Match height",
+  previewNote: "Preview. Click to apply.",
   matched: (axis: "width" | "height") => `Boxes matched in ${axis}.`,
   alreadyMatch: "These boxes already match.",
   inTheWay: (name: string, px: number) => `${name} is in the way: it can't be narrower than ${px} px.`,
@@ -66,7 +69,7 @@ const no = (reason: string): TreeResult => ({ ok: false, reason });
 const options = { fits: fitsOf };
 
 /** The box a node holds through the frames that hold only it, or null when it holds more. */
-function leafOf(node: MapNode): string | null {
+export function leafOf(node: MapNode): string | null {
   if (node.kind === "box") return node.id;
   if (node.kind === "region") return node.collapsed ? node.id : leafOf(node.child);
   return null;

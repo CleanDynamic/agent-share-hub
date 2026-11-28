@@ -41,6 +41,25 @@ afterEach(() => {
 
 /* ── the editor on a fixture, with its state in reach ── */
 
+/** The editor last drawn, for the checks that read what is on screen. */
+let shown: { editor: MapEditorState } = { editor: null as unknown as MapEditorState };
+/** Whether a tool's result is drawn in place of the layout. */
+const previewOn = () => shown.editor.preview !== null;
+/** One layout on screen: every box and tile id appears in the canvas exactly once, and they are the drawn layout's. */
+function oneLayout() {
+  const canvas = screen.getByTestId("map-canvas");
+  const ids = (testId: string, attribute: string) => [...canvas.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`)].map((el) => el.getAttribute(attribute) as string);
+  const drawn = shown.editor.preview ?? shown.editor.layout;
+  const boxIds = ids("map-box", "data-box-id");
+  const tileIds = ids("map-tile", "data-tile-id");
+  // Nothing else in the canvas draws a box: no second layer.
+  expect(canvas.querySelectorAll("[data-box-id]")).toHaveLength(boxIds.length);
+  expect(new Set(boxIds).size).toBe(boxIds.length);
+  expect(new Set(tileIds).size).toBe(tileIds.length);
+  expect([...boxIds].sort()).toEqual(boxes(drawn).map((box) => box.id).sort());
+  expect([...tileIds].sort()).toEqual(boxes(drawn).flatMap((box) => box.tiles).sort());
+}
+
 function draw(name: MapSandboxName = "supportInbox") {
   const fixture = mapSandboxFixture(name);
   const build = { steps: [...fixture.steps], groups: [...fixture.groups], files: [...fixture.files], making: fixture.making, results: fixture.results };
@@ -57,6 +76,7 @@ function draw(name: MapSandboxName = "supportInbox") {
       <Harness />
     </BuildAnnouncer>,
   );
+  shown = held;
   const start = held.editor.layout;
   return {
     save,
@@ -102,7 +122,8 @@ const ROW = "m-ws-a-row-0";
 
 async function openSplit(choice: "across" | "down") {
   press("s");
-  fireEvent.click(await screen.findByTestId(choice === "across" ? "map-split-across" : "map-split-down"));
+  const item = await screen.findByTestId(choice === "across" ? "map-split-across" : "map-split-down");
+  fireEvent.click(item);
 }
 
 /* ── Part 1: Split ── */
@@ -116,7 +137,9 @@ describe("Split", () => {
     const rect = map.editor.geometry?.nodes[S2] as NonNullable<MapEditorState["geometry"]>["nodes"][string];
     const cut = Number(screen.getByTestId("map-split-cut").dataset.cut);
     expect(Math.abs(cut - (rect.x + rect.width / 2))).toBeLessThan(MAP_GRID.snap + 1);
-    expect(screen.getAllByTestId("map-preview-box").length).toBe(boxes(before).length + 1);
+    expect(previewOn()).toBe(true);
+    expect(screen.getAllByTestId("map-box").length).toBe(boxes(before).length + 1);
+    oneLayout();
     expect(map.layout).toBe(before);
     press("Enter");
     expect(boxes(map.layout).length).toBe(boxes(before).length + 1);
@@ -125,7 +148,7 @@ describe("Split", () => {
     expect(fresh?.tiles).toEqual([]);
     expect(map.editor.selected).toEqual([fresh?.id]);
     expect(within(boxEl(fresh?.id as string)).getByTestId("map-empty-hint")).toHaveTextContent("Drop tiles from Session 2 here");
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
     map.sound();
     map.oneStep(before);
   });
@@ -171,7 +194,7 @@ describe("Split", () => {
     expect(Number(screen.getByTestId("map-split-cut").dataset.cut)).toBeGreaterThan(first);
     press("Escape");
     expect(screen.queryByTestId("map-split-cut")).toBeNull();
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
     expect(map.layout).toBe(before);
     expect(map.editor.selected).toEqual([S2]);
   });
@@ -295,16 +318,35 @@ describe("Shared edge", () => {
     const line = (map.editor.geometry?.columnLines ?? []).filter((_, at) => at % 2 === 1).find((x) => x > edge.x + 60) as number;
     drag(edgeEl(ROW, 0), edge, line - edge.x + 4, {
       during: () => {
-        expect(screen.getByTestId("map-preview")).toBeTruthy();
-        expect(screen.getByTestId("map-edge-readout").textContent).toMatch(/^\d+ px · \d+ px/);
+        expect(previewOn()).toBe(true);
+        // S1 and S2 trade width across their edge: the readout gives both, and only the result is drawn.
+        expect(screen.getByTestId("map-edge-readout").textContent).toMatch(/^\d+ \| \d+$/);
+        oneLayout();
         expect(screen.getByTestId("map-snap-guide")).toBeTruthy();
       },
     });
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
     expect(edgeOf(map.editor, ROW, 0).x).toBe(line);
     expect(sizesOf(map.layout, ROW)[0]).toBeGreaterThan(sizesOf(before, ROW)[0]);
     map.sound();
     map.oneStep(before);
+  });
+
+  it("Escape during a drag puts the stored layout back; nothing changes", () => {
+    const map = draw();
+    const before = map.layout;
+    const edge = edgeOf(map.editor, ROW, 0);
+    const el = edgeEl(ROW, 0);
+    const from = { clientX: edge.x + MAP_GRID.gutter / 2, clientY: (edge.top + edge.bottom) / 2 };
+    fireEvent.pointerDown(el, { ...from, pointerId: 1 });
+    fireEvent.pointerMove(el, { ...from, clientX: from.clientX + 90, pointerId: 1 });
+    expect(previewOn()).toBe(true);
+    oneLayout();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(previewOn()).toBe(false);
+    fireEvent.pointerUp(el, { ...from, clientX: from.clientX + 90, pointerId: 1 });
+    expect(map.layout).toBe(before);
+    expect(map.editor.canUndo).toBe(false);
   });
 
   it("a height edge drags the box's extra height, never shorter than its contents", () => {
@@ -463,8 +505,8 @@ describe("handles", () => {
     const at = { clientX: rect.x + rect.width, clientY: rect.y + rect.height };
     fireEvent.pointerDown(handle("right-bottom"), { ...at, pointerId: 1 });
     fireEvent.pointerMove(handle("right-bottom"), { clientX: at.clientX + 82, clientY: at.clientY + 40, pointerId: 1 });
-    expect(screen.getByTestId("map-edge-readout").textContent).toMatch(/^\d+ px · \d+ px, \d+ px/);
-    expect(screen.getByTestId("map-preview")).toBeTruthy();
+    expect(screen.getByTestId("map-edge-readout").textContent).toMatch(/^\d+ \| \d+, \d+ px/);
+    expect(previewOn()).toBe(true);
     fireEvent.pointerUp(handle("right-bottom"), { pointerId: 1 });
     expect(sizesOf(map.layout, ROW)[0]).toBeGreaterThan(0.5);
     expect(sizesOf(map.layout, "m-root")[0]).toBeGreaterThan(0);
@@ -628,7 +670,7 @@ describe("Match", () => {
 /* ── Part 5: previews ── */
 
 describe("previews", () => {
-  it("Span, Even out and Match show their result at 60% on hover or focus, and leaving clears it; nothing changes", () => {
+  it("Span, Even out and Match show their result in place of the layout on hover or focus, and leaving puts the layout back; nothing changes", () => {
     const map = draw("fiftyTiles");
     const before = map.layout;
     select(F(1));
@@ -638,22 +680,24 @@ describe("previews", () => {
     for (const testId of ["map-span", "map-even-out"]) {
       const button = screen.getByTestId(testId);
       fireEvent.mouseEnter(button);
-      const preview = screen.getByTestId("map-preview");
-      expect(preview.style.opacity).toBe("0.6");
-      expect(preview.getAttribute("aria-hidden")).toBe("true");
+      // Drawn in place, at full strength; the button stays highlighted and the bar says so.
+      expect(previewOn()).toBe(true);
+      oneLayout();
+      expect(button.dataset.previewing).toBe("true");
+      expect(screen.getByTestId("map-preview-note")).toHaveTextContent(MAP_SHAPING_COPY.previewNote);
       fireEvent.mouseLeave(button);
-      expect(screen.queryByTestId("map-preview")).toBeNull();
+      expect(previewOn()).toBe(false);
       act(() => button.focus());
-      expect(screen.getByTestId("map-preview")).toBeTruthy();
+      expect(previewOn()).toBe(true);
       act(() => button.blur());
-      expect(screen.queryByTestId("map-preview")).toBeNull();
+      expect(previewOn()).toBe(false);
     }
     select(F(1));
     select(F(4), true);
     fireEvent.mouseEnter(screen.getByTestId("map-match-width"));
-    expect(screen.getByTestId("map-preview")).toBeTruthy();
+    expect(previewOn()).toBe(true);
     fireEvent.mouseLeave(screen.getByTestId("map-match-width"));
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
     expect(map.layout).toBe(uneven);
     expect(uneven).not.toBe(before);
   });
@@ -662,12 +706,12 @@ describe("previews", () => {
     draw();
     select(S1);
     fireEvent.mouseEnter(screen.getByTestId("map-span"));
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
     select(S2);
     fireEvent.mouseEnter(screen.getByTestId("map-span"));
-    expect(screen.getByTestId("map-preview")).toBeTruthy();
+    expect(previewOn()).toBe(true);
     select(S1);
-    expect(screen.queryByTestId("map-preview")).toBeNull();
+    expect(previewOn()).toBe(false);
   });
 });
 

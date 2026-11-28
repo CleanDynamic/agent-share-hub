@@ -1,8 +1,10 @@
 /* MS-07 — the shaping tools in the editor (`03-shaping-tools.png`): Split, Merge, Shared edge, Span, Even out and Match.
 
-   Each tool shows its result before it applies (the editor's `preview`, which the canvas draws at 60% over the layout),
-   checks the build's order on it (`editor.check`), and changes the map only through `editor.apply`, so each is one undo
-   step. A tool that would be refused says why first: its button is marked unavailable, with the reason as its title and
+   Each tool shows its result before it applies (the editor's `preview`, which the canvas draws in place of the layout:
+   only one layout is ever on screen, MS-07b), checks the build's order on it (`editor.check`), and changes the map only
+   through `editor.apply`, so each is one undo step. A drag shows only its result; releasing applies it, Escape puts the
+   stored layout back. Hovering or focusing a tool draws its result the same way, keeps the button highlighted and says
+   "Preview. Click to apply." under the bar. A tool that would be refused says why first: its button is marked unavailable, with the reason as its title and
    description, and pressing it shows and announces the reason. The sums are in `mapShaping.ts`.
 
    SPLIT. The bar's Split menu (or S): Side by side or Top and bottom. The cut shows as a dashed line, dragged with the
@@ -10,7 +12,8 @@
 
    EDGES. Every shared edge has a hit area over its gutter, for the pointer only (hidden from screen readers; the keyboard
    way is Ctrl or Cmd and the arrows, said in every box's description). Hovering shows the edge as a 2px line; dragging
-   moves it with a readout of both widths. Alt drags one box's edge where that leaves no gap, else says so and moves the
+   moves it with a readout beside the pointer: "534 | 370" for the two boxes' widths that trade, "Width 534" for one box's
+   outer edge. Alt drags one box's edge where that leaves no gap, else says so and moves the
    shared edge. A selected box's handles drag its edges the same way: a side handle its edge, a corner its two; a handle
    is drawn only where its edges can move (`sideEdge`).
 
@@ -24,6 +27,7 @@ import { Button } from "@/components/brand/Button";
 import { geometryOf, MAP_GRID, type MapGeometry, type SharedEdge } from "@/lib/build/mapGeometry";
 import { boxes, nodeById, type MapLayout, type MapSplit, type TreeResult } from "@/lib/build/mapLayout";
 import type { OrderFacts } from "@/lib/build/mapOrder";
+import { hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 
 import { CUT, EDGE, EDGE_LINE, FLOATING_RULE, GUIDE, READOUT, SELECTION } from "./canvasRecipes";
@@ -34,6 +38,7 @@ import {
   edgeChain,
   evenOutOf,
   keyMove,
+  leafOf,
   MAP_SHAPING_COPY,
   matchOf,
   mergeOf,
@@ -90,6 +95,8 @@ interface Dragging {
   /** A gutter's edge, or a handle's one or two (width first). */
   parts: DragPart[];
   start: { x: number; y: number };
+  /** A handle's box: its readout is that box's width where the far side isn't one box. */
+  box: string | null;
   base: MapLayout;
   geometry: MapGeometry;
   result: TreeResult | null;
@@ -108,8 +115,8 @@ export interface Shaping {
   setSplitMenu: (open: boolean) => void;
   /** The lines in empty new halves, for the canvas. */
   hints: Readonly<Record<string, string>>;
-  /** The preview's geometry, for the canvas. */
-  previewGeometry: MapGeometry | null;
+  /** The line under the floating bar while a tool's result is drawn in place ("Preview. Click to apply."), or null. */
+  previewNote: string | null;
   /** The floating bar's tools for the selection. */
   bar: ReactNode;
   /** Edges, the cut, guides and readouts, drawn over the canvas in canvas px. */
@@ -132,8 +139,13 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
   const [hints, setHints] = useState<Record<string, string>>({});
   const [hovered, setHovered] = useState<SharedEdge[] | null>(null);
   const [dragging, setDragging] = useState<Dragging | null>(null);
+  /** The tool whose result is drawn in place, from a hover or focus of its button. */
+  const [previewing, setPreviewing] = useState<string | null>(null);
 
   const previewGeometry = useMemo(() => (editor.preview && measure ? geometryOf(editor.preview, measure) : null), [editor.preview, measure]);
+
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
 
   /* A new selection ends what the last one started: a split, a preview. */
   const selectionKey = selected.join("|");
@@ -142,6 +154,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     if (lastSelection.current === selectionKey) return;
     lastSelection.current = selectionKey;
     setSplitting(null);
+    setPreviewing(null);
     setPreview(null);
   }, [selectionKey, setPreview]);
 
@@ -227,7 +240,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
   };
 
   /** A press on a gutter's edge or a handle's edges: Alt keeps a width edge to its own row where nothing else touches it. */
-  const dragPress = (pressed: readonly SharedEdge[], event: ReactPointerEvent<HTMLElement>) => {
+  const dragPress = (pressed: readonly SharedEdge[], event: ReactPointerEvent<HTMLElement>, box: string | null = null) => {
     if (!geometry || event.button > 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -242,7 +255,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
         return { edge, edges: alt ? [edge] : edgeChain(geometry, edge) };
       });
     if (fellBack) announce(MAP_SHAPING_COPY.altFallback);
-    setDragging({ parts, start: pointer, base: layout, geometry, result: null, guides: [], pointer, fellBack, refused: null });
+    setDragging({ parts, start: pointer, box, base: layout, geometry, result: null, guides: [], pointer, fellBack, refused: null });
     setHovered(parts.flatMap((part) => part.edges));
   };
   const dragMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -280,10 +293,24 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     const after = measure ? geometryOf(result.layout, measure) : dragging.geometry;
     editor.apply(result, parts.map((part) => edgeSentence(after, base, part.edge)).join(" "));
   };
-  const dragCancel = () => {
+  const dragCancel = useCallback(() => {
     setDragging(null);
+    setHovered(null);
     setPreview(null);
-  };
+  }, [setPreview]);
+  // Escape during a drag puts the stored layout back, wherever the focus is.
+  const draggingNow = dragging !== null;
+  useEffect(() => {
+    if (!draggingNow) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragCancel();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [draggingNow, dragCancel]);
   const dragHandlers = { onPointerMove: dragMove, onPointerUp: dragRelease, onPointerCancel: dragCancel };
   const edgeSentence = (after: MapGeometry, base: MapLayout, edge: SharedEdge) => {
     const split = nodeById(base, edge.splitId) as MapSplit | null;
@@ -300,7 +327,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     if (!rect) return [];
     const edgeOn = (side: BoxSide) => sideEdge(layout, geometry, box, side);
     const sides = { left: edgeOn("left"), right: edgeOn("right"), top: edgeOn("top"), bottom: edgeOn("bottom") };
-    const out: { key: string; x: number; y: number; edges: SharedEdge[]; cursor: string }[] = [];
+    const out: { key: string; fx: number; fy: number; edges: SharedEdge[]; cursor: string }[] = [];
     for (const [fx, across] of [[0, "left"], [0.5, null], [1, "right"]] as const) {
       for (const [fy, down] of [[0, "top"], [0.5, null], [1, "bottom"]] as const) {
         if (!across && !down) continue;
@@ -308,11 +335,17 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
         const edges = named.map((side) => sides[side]);
         if (edges.some((edge) => !edge)) continue;
         const cursor = named.length === 2 ? ((across === "left") === (down === "top") ? "nwse-resize" : "nesw-resize") : across ? "ew-resize" : "ns-resize";
-        out.push({ key: named.join("-"), x: rect.x + fx * rect.width, y: rect.y + fy * rect.height, edges: edges as SharedEdge[], cursor });
+        out.push({ key: named.join("-"), fx, fy, edges: edges as SharedEdge[], cursor });
       }
     }
     return out;
   }, [geometry, layout, selected]);
+
+  /** Where a handle is drawn: on the box as the canvas draws it, the drag's result while one is under way. */
+  const handleAt = (handle: { fx: number; fy: number }) => {
+    const rect = (dragging && previewGeometry?.nodes[selected[0]]) || geometry?.nodes[selected[0]] || { x: 0, y: 0, width: 0, height: 0 };
+    return { x: rect.x + handle.fx * rect.width, y: rect.y + handle.fy * rect.height };
+  };
 
   /* ── the bar's tools ── */
   const tools = useMemo<{ one: Tool[]; many: Tool[] }>(() => {
@@ -351,7 +384,12 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     <ToolButton
       key={tool.key}
       tool={tool}
-      onPreview={(on) => setPreview(on && tool.result.ok ? tool.result.layout : null)}
+      previewing={previewing === tool.key}
+      onPreview={(on) => {
+        const shown = on && tool.result.ok;
+        setPreviewing(shown ? tool.key : null);
+        setPreview(shown && tool.result.ok ? tool.result.layout : null);
+      }}
       onPress={() => ("reason" in tool.result ? editor.refuse(tool.result.reason) : editor.apply(tool.result, tool.sentence))}
     />
   );
@@ -366,7 +404,17 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
               </Button>
             </Menu.Trigger>
             <Menu.Portal>
-              <MenuContent align="end" sideOffset={4} style={menuSurface(180)}>
+              <MenuContent
+                align="end"
+                sideOffset={4}
+                style={menuSurface(180)}
+                // The focus goes back to the box selected now, where Enter splits and S splits again, not to the bar's button.
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  const now = selectedNow.current;
+                  if (now.length === 1) focusBox(now[0]);
+                }}
+              >
                 <Menu.Item data-testid="map-split-across" onSelect={() => startSplit(oneBox, "across")} style={menuItem(true, false)}>
                   {MAP_SHAPING_COPY.sideBySide}
                 </Menu.Item>
@@ -408,12 +456,13 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
               key={handle.key}
               data-testid="map-box-handle"
               data-handle={handle.key}
-              onPointerDown={(event) => dragPress(handle.edges, event)}
+              data-x={Math.round(handleAt(handle).x)}
+              onPointerDown={(event) => dragPress(handle.edges, event, selected[0])}
               {...dragHandlers}
               style={{
                 position: "absolute",
-                left: handle.x - SELECTION.handle / 2 - 1,
-                top: handle.y - SELECTION.handle / 2 - 1,
+                left: handleAt(handle).x - SELECTION.handle / 2 - 1,
+                top: handleAt(handle).y - SELECTION.handle / 2 - 1,
                 width: SELECTION.handle,
                 height: SELECTION.handle,
                 boxSizing: "border-box",
@@ -437,7 +486,8 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
     </div>
   ) : null;
 
-  return { onKey, splitting: splitting !== null, splitMenu, setSplitMenu, hints, previewGeometry, bar, layer };
+  const previewNote = previewing && editor.preview ? MAP_SHAPING_COPY.previewNote : null;
+  return { onKey, splitting: splitting !== null, splitMenu, setSplitMenu, hints, previewNote, bar, layer };
 }
 
 /** The one box selected, or null. */
@@ -446,7 +496,7 @@ const oneBoxOf = (layout: MapLayout, selected: readonly string[]): string | null
 const BAR_BUTTON: CSSProperties = { padding: "0 8px", color: t.text };
 
 /** A bar button for a tool: unavailable, with its reason as title and description, when the tool would be refused. */
-function ToolButton({ tool, onPreview, onPress }: { tool: Tool; onPreview: (on: boolean) => void; onPress: () => void }) {
+function ToolButton({ tool, previewing, onPreview, onPress }: { tool: Tool; previewing: boolean; onPreview: (on: boolean) => void; onPress: () => void }) {
   const refused = "reason" in tool.result ? tool.result.reason : null;
   const about = `${tool.testId}-why`;
   return (
@@ -456,6 +506,7 @@ function ToolButton({ tool, onPreview, onPress }: { tool: Tool; onPreview: (on: 
         size={28}
         fontSize={13}
         data-testid={tool.testId}
+        data-previewing={previewing || undefined}
         aria-disabled={refused ? true : undefined}
         aria-describedby={refused ? about : undefined}
         title={refused ?? undefined}
@@ -464,7 +515,7 @@ function ToolButton({ tool, onPreview, onPress }: { tool: Tool; onPreview: (on: 
         onFocus={() => onPreview(true)}
         onBlur={() => onPreview(false)}
         onClick={onPress}
-        style={{ ...BAR_BUTTON, ...(refused ? { opacity: 0.5, cursor: "not-allowed" } : null) }}
+        style={{ ...BAR_BUTTON, ...(previewing ? { background: hoverFill() } : null), ...(refused ? { opacity: 0.5, cursor: "not-allowed" } : null) }}
       >
         {tool.label}
       </Button>
@@ -499,15 +550,23 @@ function Guide({ guide }: { guide: NonNullable<SplitAt["guide"]> }) {
   return <span data-testid="map-snap-guide" style={{ ...GUIDE, ...style }} />;
 }
 
-/** Both widths (or the height) as each edge moves, by the pointer; and the Alt fallback, said once. */
+/**
+ * What a drag measures, beside the pointer: the two widths that trade across a shared edge between two boxes ("534 | 370"),
+ * or, for a handle whose far side isn't one box, that box's width ("Width 534"). And the Alt fallback, said once.
+ */
 function Readout({ dragging, preview }: { dragging: Dragging; preview: MapGeometry | null }) {
   const geometry = preview ?? dragging.geometry;
+  const px = (id: string | undefined, axis: "width" | "height") => Math.round(id && geometry.nodes[id] ? geometry.nodes[id][axis] : 0);
   const words = dragging.parts
     .map(({ edge }) => {
       const split = nodeById(dragging.base, edge.splitId) as MapSplit | null;
       const kids = split?.children ?? [];
-      const px = (id: string | undefined, axis: "width" | "height") => Math.round(id && geometry.nodes[id] ? geometry.nodes[id][axis] : 0);
-      return edge.axis === "width" ? MAP_SHAPING_COPY.widths(px(kids[edge.index]?.id, "width"), px(kids[edge.index + 1]?.id, "width")) : MAP_SHAPING_COPY.height(px(kids[edge.index]?.id, "height"));
+      if (edge.axis !== "width") return MAP_SHAPING_COPY.height(px(kids[edge.index]?.id, "height"));
+      const sides = [kids[edge.index], kids[edge.index + 1]];
+      const leaves = sides.map((kid) => (kid ? leafOf(kid) : null));
+      if (leaves[0] && leaves[1]) return MAP_SHAPING_COPY.trade(px(leaves[0], "width"), px(leaves[1], "width"));
+      if (dragging.box) return MAP_SHAPING_COPY.width(px(dragging.box, "width"));
+      return MAP_SHAPING_COPY.trade(px(sides[0]?.id, "width"), px(sides[1]?.id, "width"));
     })
     .join(", ");
   return (

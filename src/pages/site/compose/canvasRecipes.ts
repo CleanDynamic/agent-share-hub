@@ -176,8 +176,6 @@ export const REFUSAL: CSSProperties = { fontFamily: FIGTREE, fontSize: textStep.
 
 /* ── MS-07: the shaping tools ── */
 
-/** What a tool would do is drawn over the layout at this opacity, with no motion. */
-export const PREVIEW = { opacity: 0.6 } as const;
 /** A shared edge's hover and drag: a 2px `t.evidence` line along the middle of its gutter. */
 export const EDGE = { line: 2 } as const;
 export const EDGE_LINE = t.evidence;

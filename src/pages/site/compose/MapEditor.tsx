@@ -432,7 +432,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           <div style={{ position: "relative", width: drawnWidth * zoom, height: drawnHeight === undefined ? undefined : drawnHeight * zoom }}>
             <div style={{ position: "relative", width: drawnWidth, transform: zoom === 1 ? undefined : `scale(${zoom})`, transformOrigin: "0 0" }}>
               <MapCanvas
-                layout={layout}
+                layout={editor.preview ?? layout}
                 steps={steps}
                 groups={groups}
                 files={files}
@@ -442,7 +442,6 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 selected={selected}
                 onSelect={editor.select}
                 onGeometry={editor.setGeometry}
-                preview={editor.preview && shaping.previewGeometry ? { layout: editor.preview, geometry: shaping.previewGeometry } : null}
                 emptyHints={shaping.hints}
                 boxDescription={MAP_SHAPING_COPY.resizeKeys}
               />
@@ -455,6 +454,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 width={drawnWidth * zoom}
                 name={selectionName(layout, selected, names)}
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
+                note={shaping.previewNote}
                 tools={shaping.bar}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
@@ -544,6 +544,7 @@ function FloatingBar({
   width,
   name,
   refusal,
+  note,
   tools,
   onRemove,
 }: {
@@ -552,6 +553,8 @@ function FloatingBar({
   width: number;
   name: string;
   refusal: string | null;
+  /** MS-07b: the line under the bar while a tool's result is drawn in place. A refusal takes its place. */
+  note?: string | null;
   /** MS-07 on: the tools for the selection, in groups, before Remove. */
   tools?: ReactNode;
   onRemove?: () => void;
@@ -592,6 +595,10 @@ function FloatingBar({
       {refusal ? (
         <p role="presentation" data-testid="map-refusal" style={{ ...REFUSAL, position: "absolute", zIndex: 2, right, top: (placeAbove ? above : below) + FLOATING_BAR.height + 4, background: t.window, padding: "2px 6px", borderRadius: 6 }}>
           {refusal}
+        </p>
+      ) : note ? (
+        <p data-testid="map-preview-note" style={{ ...REFUSAL, color: t.text2, position: "absolute", zIndex: 2, right, top: (placeAbove ? above : below) + FLOATING_BAR.height + 4, background: t.window, padding: "2px 6px", borderRadius: 6 }}>
+          {note}
         </p>
       ) : null}
     </>
