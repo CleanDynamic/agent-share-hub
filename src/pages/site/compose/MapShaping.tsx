@@ -132,6 +132,8 @@ export interface Shaping {
   /** The keys the tools take, before the editor's own; true when one was used. */
   onKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, oneBox: string | null) => boolean;
   splitting: boolean;
+  /** MS-08b: a split cut, an edge or a handle is being dragged: the canvas's lines are quiet. */
+  dragging: boolean;
   splitMenu: boolean;
   setSplitMenu: (open: boolean) => void;
   /** The lines in empty new halves, for the canvas. */
@@ -505,7 +507,7 @@ export function useShaping({ editor, facts, nameOf, sessionOf, toCanvas, pointer
   ) : null;
 
   const previewNote = previewing && editor.preview ? MAP_SHAPING_COPY.previewNote : null;
-  return { onKey, splitting: splitting !== null, splitMenu, setSplitMenu, hints, previewNote, bar, more, endPreview, layer };
+  return { onKey, splitting: splitting !== null, dragging: dragging !== null || Boolean(splitting?.press?.moved), splitMenu, setSplitMenu, hints, previewNote, bar, more, endPreview, layer };
 }
 
 /** The one box selected, or null. */

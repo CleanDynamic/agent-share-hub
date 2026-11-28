@@ -124,8 +124,8 @@ export const FRAME_TAB: CSSProperties = { position: "absolute", top: 0, transfor
 
 /* ── lines ── */
 
-/** Build lines 1.3 wide with 7px arrowheads; two-way arrows 1.6 wide in `t.evidence`. */
-export const LINES = { width: 1.3, arrow: 7, dash: "4 3", twoWay: 1.6, twoWayColour: t.evidence } as const;
+/** Build lines 1.3 wide with 7px arrowheads; two-way arrows 1.6 wide in `t.evidence`. `quiet`: every line's opacity during a drag (MS-08b). */
+export const LINES = { width: 1.3, arrow: 7, dash: "4 3", twoWay: 1.6, twoWayColour: t.evidence, quiet: 0.4 } as const;
 
 /* ── the canvas ── */
 

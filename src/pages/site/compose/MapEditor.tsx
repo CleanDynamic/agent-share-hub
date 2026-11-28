@@ -343,6 +343,17 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   };
   const takeOff = (tile: string) => editor.apply(unplaceTile(layout, tile), MAP_EDITOR_UI_COPY.removedTile(MAP_EDITOR_UI_COPY.tileName(names.tileNumber(tile))));
 
+  /** MS-08b: what is moving, whose lines and two-way arrows the canvas hides until it lands. */
+  const movingLines = useMemo(() => {
+    const thing = moving.moving;
+    if (!thing) return null;
+    if ("box" in thing) {
+      const node = nodeById(layout, thing.box);
+      return { box: thing.box, tiles: node?.kind === "box" ? node.tiles : [] };
+    }
+    return { tiles: ["tile" in thing ? thing.tile : thing.source] };
+  }, [moving.moving, layout]);
+
   /* ── keys ── */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || takesKeys(event.target) || overlayOpen()) return;
@@ -496,6 +507,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys}`}
                 onPress={moving.onPress}
                 lifted={moving.lifted}
+                moving={movingLines}
+                quiet={moving.carrying || shaping.dragging}
               />
               <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
                 {shaping.layer}

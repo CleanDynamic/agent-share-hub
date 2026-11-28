@@ -91,6 +91,13 @@ export interface MapCanvasProps {
   onPress?: (what: { box: string } | { tile: string }, event: ReactPointerEvent<HTMLElement>) => void;
   /** MS-08: a box or tile lifted and not yet anywhere: nothing is drawn where it was. */
   lifted?: string | null;
+  /**
+   * MS-08b: what is being moved (a box, or tiles): its lines and two-way arrows are hidden, wherever it is drawn, until it
+   * lands or goes back. Nothing marks where they were.
+   */
+  moving?: { box?: string; tiles: readonly string[] } | null;
+  /** MS-08b: a drag is under way (moving, a split cut, an edge, a handle): the other lines are drawn at 40 %, with no labels. */
+  quiet?: boolean;
 }
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
@@ -131,7 +138,7 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 const NONE: readonly string[] = [];
 
-export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null }: MapCanvasProps) {
+export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null, moving = null, quiet = false }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
@@ -307,7 +314,14 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
     }
     return out;
   }, [geometry, layout, lifted]);
-  const routes = useMemo<MapRoute[]>(() => routeLines(geometry, lines, layout, { drawn: drawnTiles }), [geometry, lines, layout, drawnTiles]);
+  /** The tiles whose lines are drawn: drawn, and not being moved. */
+  const linedTiles = useMemo(() => {
+    if (!moving?.tiles.length) return drawnTiles;
+    const out = new Set(drawnTiles);
+    moving.tiles.forEach((tile) => out.delete(tile));
+    return out;
+  }, [drawnTiles, moving]);
+  const routes = useMemo<MapRoute[]>(() => routeLines(geometry, lines, layout, { drawn: linedTiles }), [geometry, lines, layout, linedTiles]);
   const describe = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const line of lines) {
@@ -385,7 +399,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
             />
           ))}
         </ul>
-        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} />
+        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} lined={linedTiles} movingBox={moving?.box ?? lifted} quiet={quiet} />
         {reader && hidden > 0 ? <p style={VISUALLY_HIDDEN}>{MAP_CANVAS_COPY.hidden(hidden)}</p> : null}
       </div>
       <MeasuringLayer layerRef={layer} tiles={measured.tiles} heads={measured.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} />
@@ -756,8 +770,30 @@ function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, 
 
 /* ── lines and two-way arrows ── */
 
-function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeometry; layout: MapLayout; routes: MapRoute[]; ink: ReturnType<typeof inkFor>; markerId: string }) {
+function Lines({
+  geometry,
+  layout,
+  routes,
+  ink,
+  markerId,
+  lined,
+  movingBox,
+  quiet,
+}: {
+  geometry: MapGeometry;
+  layout: MapLayout;
+  routes: MapRoute[];
+  ink: ReturnType<typeof inkFor>;
+  markerId: string;
+  /** MS-08b: the tiles whose lines are drawn. */
+  lined: ReadonlySet<string>;
+  /** MS-08b: a box being moved (or lifted): its two-way arrows are hidden. */
+  movingBox: string | null;
+  quiet: boolean;
+}) {
   const rectOf = (end: MapEnd) => ("tile" in end ? geometry.tiles[end.tile] : geometry.nodes[end.box]);
+  /** A two-way arrow's end is drawn when its tile's lines are, or its box isn't the one moving. */
+  const endShown = (end: MapEnd) => ("tile" in end ? lined.has(end.tile) : end.box !== movingBox);
   const arrow = LINES.arrow;
   return (
     <svg aria-hidden="true" width={geometry.width} height={geometry.height} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
@@ -769,6 +805,7 @@ function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeome
           <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={LINES.twoWayColour} />
         </marker>
       </defs>
+      <g data-lines="" opacity={quiet ? LINES.quiet : undefined}>
       {routes.map((route) => (
         <polyline
           key={route.id}
@@ -785,7 +822,7 @@ function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeome
       {layout.twoWay.map((pair, at) => {
         const a = rectOf(pair.a);
         const b = rectOf(pair.b);
-        if (!a || !b || !isLevel(geometry, pair.a, pair.b)) return null;
+        if (!a || !b || !endShown(pair.a) || !endShown(pair.b) || !isLevel(geometry, pair.a, pair.b)) return null;
         const [left, right] = a.x <= b.x ? [a, b] : [b, a];
         const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
         return (
@@ -803,6 +840,7 @@ function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeome
           />
         );
       })}
+      </g>
       {/* Notes' leader lines: from the note to the tile, level with its badge. */}
       {Object.values(geometry.notes).map((note) => {
         const x1 = note.side === "left" ? note.x + note.width : note.x;
