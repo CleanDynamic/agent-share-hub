@@ -116,7 +116,8 @@ describe("geometryOf: the support inbox at 960", () => {
 
   it("lists the gutters and shared edges", () => {
     expect(geometry.edges).toContainEqual({ axis: "width", splitId: "m-a-row", index: 0, x: nodes["m-s1"].x + nodes["m-s1"].width, top: nodes["m-a-row"].y, bottom: nodes["m-a-row"].y + nodes["m-a-row"].height });
-    expect(geometry.edges.filter((edge) => edge.axis === "height" && edge.splitId === "m-root")).toHaveLength(2);
+    // MS-07b: only widths are dragged; a column has no edges.
+    expect(geometry.edges.filter((edge) => edge.splitId === "m-root")).toHaveLength(0);
     expect(geometry.gutters.filter((gutter) => gutter.dir === "vertical")).toHaveLength(1);
     expect(geometry.gutters.filter((gutter) => gutter.dir === "horizontal")).toHaveLength(2);
     expect(geometry.leaves).toEqual(["m-s1", "m-s2", "m-s3", "m-result"]);

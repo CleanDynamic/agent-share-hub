@@ -7,7 +7,7 @@
 // A key the reader doesn't know is ignored when reading and never removed: the reader copies it through onto the object it
 // read, so a layout read, changed and written again keeps it.
 
-import { MAP_WIDTH } from "./mapGeometry";
+import { MAP_SPACE, MAP_WIDTH } from "./mapGeometry";
 
 /** builds.making.map_layout. Proportions and ids only: the canvas works out every pixel. */
 export interface MapLayout {
@@ -33,9 +33,9 @@ export type MapEnd = { tile: string } | { box: string };
 export type MapNode = MapSplit | MapRegion | MapBox;
 export interface MapSplit {
   kind: "split"; id: string;
-  /** "across": children side by side (sizes are widths). "down": children one above the other (sizes are extra height). */
+  /** "across": children side by side (sizes are widths). "down": children one above the other (sizes are the space added below each). */
   dir: "across" | "down";
-  /** across: proportions that add up to 1. down: each child's minimum height in px beyond its contents, 0 for none. */
+  /** across: proportions that add up to 1. down: space added below each child by "Add space below", in 24 px steps from 0 to 240 (MS-07b). Heights otherwise come from contents. */
   sizes: number[];
   children: MapNode[];
 }
@@ -209,6 +209,9 @@ function regionOf(raw: Raw, depth: number): MapNode | null {
 
 const sizeOf = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0);
 
+/** A `down` size as stored: whole 24 px steps, at most 240 (MS-07b, README Decision 15). */
+const spaceOf = (size: number): number => Math.min(MAP_SPACE.max, Math.round(size / MAP_SPACE.step) * MAP_SPACE.step);
+
 /** `across` sizes scaled to add up to 1; all zero shares the width equally. */
 function scaled(sizes: readonly number[]): number[] {
   const total = sizes.reduce((sum, size) => sum + size, 0);
@@ -240,7 +243,7 @@ function splitOf(raw: Raw, depth: number): MapNode | null {
   });
   if (children.length === 0) return null;
   if (children.length === 1) return children[0];
-  return { ...unknownKeys(raw, SPLIT_KEYS), kind: "split", id: raw.id, dir, sizes: dir === "across" ? scaled(sizes) : sizes, children } as MapSplit;
+  return { ...unknownKeys(raw, SPLIT_KEYS), kind: "split", id: raw.id, dir, sizes: dir === "across" ? scaled(sizes) : sizes.map(spaceOf), children } as MapSplit;
 }
 
 function nodeOf(value: unknown, depth: number): MapNode | null {
@@ -277,7 +280,7 @@ function endOf(value: unknown): MapEnd | null {
 /**
  * `making.map_layout`, read defensively. Null when there is none, it isn't version 1, or its root can't be read. A node that
  * can't be read is dropped and its space goes to its sibling, so the tree is still full; sizes, the width, the background
- * and the numbers are brought back into range; a tile in two boxes keeps its first place. Unknown keys are kept as they are.
+ * and the numbers are brought back into range (a `down` size to whole 24 px steps, at most 240); a tile in two boxes keeps its first place. Unknown keys are kept as they are.
  */
 export function mapLayoutOf(making: unknown): MapLayout | null {
   const raw = asObject(asObject(making)?.map_layout);

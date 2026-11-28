@@ -61,7 +61,7 @@ import {
 import { MenuContent } from "./ComposeMenu";
 import { MemberLabel } from "./groupLabels";
 import { CANVAS_TOP, MapCanvas } from "./MapCanvas";
-import { useShaping } from "./MapShaping";
+import { useShaping, type MoreItem } from "./MapShaping";
 import { MAP_SHAPING_COPY } from "./mapShaping";
 import { iconButtonSide, RecipeButton } from "./modalRecipes";
 import { ToolMark } from "./refinedPieces";
@@ -456,6 +456,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
                 note={shaping.previewNote}
                 tools={shaping.bar}
+                more={shaping.more}
+                onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
             ) : null}
@@ -546,6 +548,8 @@ function FloatingBar({
   refusal,
   note,
   tools,
+  more = [],
+  onMoreClosed,
   onRemove,
 }: {
   rect: { x: number; y: number; right: number; bottom: number };
@@ -555,8 +559,11 @@ function FloatingBar({
   refusal: string | null;
   /** MS-07b: the line under the bar while a tool's result is drawn in place. A refusal takes its place. */
   note?: string | null;
-  /** MS-07 on: the tools for the selection, in groups, before Remove. */
+  /** MS-07 on: the tools for the selection that can act, before Remove. */
   tools?: ReactNode;
+  /** MS-07b on: everything else for the selection, in the ··· menu after Remove. Later prompts add theirs here. */
+  more?: MoreItem[];
+  onMoreClosed?: () => void;
   onRemove?: () => void;
 }) {
   const bar = useRef<HTMLDivElement | null>(null);
@@ -591,6 +598,7 @@ function FloatingBar({
             {MAP_EDITOR_UI_COPY.removeBox}
           </Button>
         ) : null}
+        {more.length ? <MoreMenu name={name} items={more} onClosed={onMoreClosed} /> : null}
       </div>
       {refusal ? (
         <p role="presentation" data-testid="map-refusal" style={{ ...REFUSAL, position: "absolute", zIndex: 2, right, top: (placeAbove ? above : below) + FLOATING_BAR.height + 4, background: t.window, padding: "2px 6px", borderRadius: 6 }}>
@@ -602,6 +610,58 @@ function FloatingBar({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The floating bar's ··· menu: a control that can't act is shown with its reason as its description; pressing it says why. */
+function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; onClosed?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Menu.Root
+      modal={false}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) onClosed?.();
+      }}
+    >
+      <Menu.Trigger asChild>
+        <IconButton style={iconButtonSide()} icon={MoreHorizontal} glyph="more" label={MAP_EDITOR_UI_COPY.rowMenu(name)} size={28} data-testid="map-more" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface(240)} data-testid="map-more-menu">
+          {items.map((item) => {
+            const about = `map-more-why-${item.key}`;
+            return (
+              <Menu.Item
+                key={item.key}
+                data-testid={item.testId}
+                data-previewing={item.previewing || undefined}
+                aria-disabled={item.reason ? true : undefined}
+                aria-describedby={item.reason ? about : undefined}
+                onSelect={(event) => {
+                  if (item.keepOpen || item.reason) event.preventDefault();
+                  item.onSelect();
+                }}
+                onPointerEnter={() => item.onPreview?.(true)}
+                onPointerLeave={() => item.onPreview?.(false)}
+                onFocus={() => item.onPreview?.(true)}
+                onBlur={() => item.onPreview?.(false)}
+                style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
+              >
+                <span style={{ flex: "1 1 auto" }}>{item.label}</span>
+                {item.value ? <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum }}>{item.value}</span> : null}
+                {item.reason ? (
+                  <span id={about} style={{ ...text(textStep.meta, 400, t.text2), flexBasis: "100%", whiteSpace: "normal" }}>
+                    {item.reason}
+                  </span>
+                ) : null}
+              </Menu.Item>
+            );
+          })}
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

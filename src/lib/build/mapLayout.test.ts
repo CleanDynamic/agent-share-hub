@@ -91,7 +91,7 @@ const FULL: MapLayout = layout(
       { title: "Classify and rules", style: { fill: "grey" } },
     ),
     box("m-b3", ["a7", "t8", "r9"], { layout: "across" }),
-  ], [0, 40, 0]),
+  ], [0, 48, 0]),
   {
     width: 1200,
     background: "#141416",
@@ -150,8 +150,14 @@ describe("mapLayoutOf", () => {
   });
 
   it("keeps a split of what is left when two or more children remain, and replaces it by the child when one does", () => {
-    const got = root(split("s", "down", [box("a"), { kind: "x" } as never, box("b")], [8, 16, 24]));
-    expect(got).toEqual(split("s", "down", [box("a"), box("b")], [8, 24]));
+    const got = root(split("s", "down", [box("a"), { kind: "x" } as never, box("b")], [24, 48, 72]));
+    expect(got).toEqual(split("s", "down", [box("a"), box("b")], [24, 72]));
+  });
+
+  it("MS-07b: reads a down size as space below, in whole 24 px steps, at most 240", () => {
+    expect(root(split("s", "down", [box("a"), box("b")], [300, 1000]))).toEqual(split("s", "down", [box("a"), box("b")], [240, 240]));
+    expect(root(split("s", "down", [box("a"), box("b")], [8, 40]))).toEqual(split("s", "down", [box("a"), box("b")], [0, 48]));
+    expect(root(split("s", "down", [box("a"), box("b")], [12, 239]))).toEqual(split("s", "down", [box("a"), box("b")], [24, 240]));
   });
 
   it("drops a region with no child or no id, and lets a region that frames nothing stand aside", () => {

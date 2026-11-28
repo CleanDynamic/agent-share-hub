@@ -4,13 +4,18 @@
 // as drawn, so they are passed in (`Measure`) and this module stays pure: MS-05 supplies a `Measure` that reads the List's
 // tile as rendered, tests supply fixed sizes.
 //
-// Only types come from `mapLayout.ts`, which imports `MAP_WIDTH` from here, so the two never import each other at run time.
+// Only types come from `mapLayout.ts`, which imports `MAP_WIDTH` and `MAP_SPACE` from here, so the two never import each other at run time.
 // `mapOrder.ts` (MS-03) builds on this module, never the other way round.
 
 import type { Fits, MapBox, MapLayout, MapNode, MapRegion, MapSide, MapTilePart } from "./mapLayout";
 
 /** The canvas grid (README Decision 7). These measures live here and nowhere else. */
 export const MAP_GRID = { columns: 12, rhythm: 8, gutter: 24, padding: 20, snap: 6, minBoxColumns: 2, minBoxPx: 160 } as const;
+/**
+ * MS-07b, README Decision 15: the one stored height, "Add space below", in a `down` split's `sizes`: steps of one gutter,
+ * from 0 to `max`.
+ */
+export const MAP_SPACE = { step: MAP_GRID.gutter, max: 240 } as const;
 /** Canvas widths in px (README Decision 7). */
 export const MAP_WIDTH = { narrow: 720, standard: 960, wide: 1200, min: 640, max: 1600 } as const;
 
@@ -53,12 +58,10 @@ export interface NoteSlot { tile: string; box: string; side: "left" | "right"; x
 /** The space between two children of a split, where lines run (MS-04). `vertical` runs top to bottom between boxes side by side. */
 export interface Gutter { dir: "vertical" | "horizontal"; splitId: string; index: number; x: number; y: number; width: number; height: number }
 /**
- * A draggable edge (MS-07). `width`: the boundary between child `index` and `index + 1` of an `across` split, at the right
- * edge of child `index`. `height`: the bottom of child `index` of a `down` split, which sets its extra height.
+ * A draggable edge (MS-07): the boundary between child `index` and `index + 1` of an `across` split, at the right edge of
+ * child `index`. Only widths are dragged: heights come from contents (MS-07b, README Decision 15).
  */
-export type SharedEdge =
-  | { axis: "width"; splitId: string; index: number; x: number; top: number; bottom: number }
-  | { axis: "height"; splitId: string; index: number; y: number; left: number; right: number };
+export type SharedEdge = { axis: "width"; splitId: string; index: number; x: number; top: number; bottom: number };
 
 export interface MapGeometry {
   width: number;
@@ -80,8 +83,8 @@ export interface MapGeometry {
   /** Boxes set to Across whose tiles would be too narrow, to the width each would need. They are drawn stacked meanwhile. */
   narrow: Record<string, number>;
   /**
-   * MS-07: every node's height from its contents alone, without the extra height its `down` parent gives it, rounded up to
-   * the rhythm. The shortest it can be drawn; `extra = target − content` draws it `target` tall.
+   * MS-07: every node's height from its contents alone, without the space its `down` parent adds below it (Add space
+   * below, MS-07b), rounded up to the rhythm.
    */
   content: Record<string, number>;
 }
@@ -367,7 +370,6 @@ export function geometryOf(layout: MapLayout, measure: Measure): MapGeometry {
     kids.forEach((kid, at) => {
       place(kid, top, heights[at]);
       top += heights[at];
-      geometry.edges.push({ axis: "height", splitId: node.id, index: at, y: top, left: x, right: x + width });
       if (at < kids.length - 1) geometry.gutters.push({ dir: "horizontal", splitId: node.id, index: at, x, y: top, width, height: GUTTER });
       top += GUTTER;
     });
