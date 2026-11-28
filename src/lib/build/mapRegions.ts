@@ -23,7 +23,7 @@ export interface RegionFacts {
 export const MAP_REGION_COPY = {
   none: (name: string) => `No box of ${name} is on the map.`,
   inTheWay: (part: string, session: string) => `${part} can't be framed while ${session} sits inside it. Open ${session}'s frame or move it out first.`,
-  cantGather: (name: string) => `${name}'s boxes can't be gathered into one rectangle without breaking the build's order.`,
+  cantGather: (name: string) => `${name}'s boxes can't be gathered into one rectangle without making a box too narrow.`,
 };
 
 export const sameOf = (a: Of, b: Of): boolean => ("part" in a ? "part" in b && a.part === b.part : "session" in b && a.session === b.session);
