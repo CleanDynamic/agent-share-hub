@@ -1,14 +1,16 @@
 // MS-08b — lines in the editor: no line ever ends at nothing; while something moves its lines are hidden and the rest are
 // quiet; on release every line is back, at full strength, routed for the layout drawn.
 
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { geometryOf } from "@/lib/build/mapGeometry";
+import type { MapLayout } from "@/lib/build/mapLayout";
 import { mapLinks, routeLines } from "@/lib/build/mapLines";
+import { t } from "@/lib/theme/tokens";
 
-import { LINES } from "./canvasRecipes";
-import { drawEditor, drawnLines, drawnSlots, dragBox, expectLinesEndAtDrawnTiles, middle, moveTo, release, setUpEditorTests, type DrawnEditor } from "./mapEditorTestSupport";
+import { LINES, lineColourFor } from "./canvasRecipes";
+import { announced, drawEditor, drawnLines, drawnSlots, dragBox, expectLinesEndAtDrawnTiles, middle, moveTo, release, setUpEditorTests, type DrawnEditor } from "./mapEditorTestSupport";
 
 beforeEach(setUpEditorTests);
 afterEach(() => {
@@ -130,5 +132,197 @@ describe("lines while something moves", () => {
     fireEvent.keyDown(screen.getByTestId("map-canvas-column"), { key: "Escape" });
     expect(drawnLines().map((line) => line.id).some(touchesS1)).toBe(true);
     expect(drawnLines().every((line) => line.opacity === 1)).toBe(true);
+  });
+});
+
+/* ── Part 4: selecting a line ── */
+
+const hitOf = (key: string) => document.querySelector(`[data-testid="map-line-hit"][data-line-key="${key}"]`) as SVGElement;
+const lineEl = (id: string) => document.querySelector(`[data-testid="map-line"][data-line-id="${id}"]`) as SVGElement;
+const barButtons = () => [...screen.getByTestId("map-floating-bar").querySelectorAll<HTMLElement>("button")].map((button) => button.dataset.testid);
+/** Open the bar's ··· menu, after letting a menu that just closed hand its focus back. */
+async function openMore() {
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+  if (!screen.queryByTestId("map-more-menu")) fireEvent.keyDown(screen.getByTestId("map-more"), { key: "Enter" });
+  return screen.findByTestId("map-more-menu");
+}
+const column = () => screen.getByTestId("map-canvas-column");
+
+describe("selecting a line", () => {
+  it("a click on a line's hit stroke selects it: 2 px wider in evidence, with its bar; Escape and a canvas click clear it", () => {
+    const map = drawEditor();
+    const id = lineId(map, "p4", "p3");
+    expect(hitOf(`line:${id}`).getAttribute("stroke-width")).toBe("9");
+    fireEvent.click(hitOf(`line:${id}`));
+    expect(map.editor.lines).toEqual([`line:${id}`]);
+    expect(map.editor.selected).toEqual([]);
+    expect(lineEl(id).getAttribute("data-selected")).toBe("true");
+    expect(Number(lineEl(id).getAttribute("stroke-width"))).toBeCloseTo(LINES.width + 2);
+    expect(lineEl(id).getAttribute("stroke")).toBe(t.evidence);
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Prompt 3 uses Prompt 4");
+    expect(barButtons()).toEqual(["map-line-label-button", "map-more"]);
+    fireEvent.keyDown(column(), { key: "Escape" });
+    expect(map.editor.lines).toEqual([]);
+    expect(lineEl(id).getAttribute("data-selected")).toBeNull();
+    fireEvent.click(hitOf(`line:${id}`));
+    fireEvent.click(screen.getByTestId("map-canvas"));
+    expect(map.editor.lines).toEqual([]);
+  });
+
+  it("by key: with a tile selected L moves through its lines, saying each; Enter selects the one reached", async () => {
+    const map = drawEditor();
+    act(() => map.editor.select("p3"));
+    fireEvent.keyDown(column(), { key: "l" });
+    await waitFor(() => expect(announced()).toMatch(/^Prompt 3 .+\. Line 1 of 3\. Enter selects it\.$/));
+    const first = document.querySelector('[data-testid="map-line"][data-selected]')?.getAttribute("data-line-id");
+    expect(first).toBeTruthy();
+    fireEvent.keyDown(column(), { key: "l" });
+    await waitFor(() => expect(announced()).toMatch(/Line 2 of 3\./));
+    const second = document.querySelector('[data-testid="map-line"][data-selected]')?.getAttribute("data-line-id");
+    expect(second).not.toBe(first);
+    fireEvent.keyDown(column(), { key: "Enter" });
+    expect(map.editor.lines).toEqual([`line:${second}`]);
+  });
+
+  it("a two-way arrow is selectable the same way, named by its ends", () => {
+    const map = drawEditor();
+    map.apply({ ...map.layout, twoWay: [{ a: { box: "m-box-typed-s1" }, b: { box: "m-box-typed-s2" } }] });
+    expect(screen.getByTestId("map-two-way").getAttribute("stroke")).toBe(LINES.twoWayColour);
+    fireEvent.click(hitOf("two:0"));
+    expect(map.editor.lines).toEqual(["two:0"]);
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Two-way arrow between Classify and Refund rules");
+  });
+});
+
+/* ── Part 5: style and label ── */
+
+describe("style and label", () => {
+  it("the ··· menu: six named colours, four thicknesses, Copy style; Reset style once the line has a style", async () => {
+    const map = drawEditor();
+    fireEvent.click(hitOf(`line:${lineId(map, "p4", "p3")}`));
+    const menu = await openMore();
+    expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent)).toEqual(["Ink line", "Grey line", "Green line", "Amber line", "Blue line", "Violet line", "Thin", "Regular", "Thick", "Heavy"]);
+    expect(within(menu).getByTestId("map-line-colour-ink")).toHaveAttribute("aria-checked", "true");
+    expect(within(menu).getByTestId("map-line-width-1-3")).toHaveAttribute("aria-checked", "true");
+    expect(within(menu).getAllByRole("group").map((group) => group.getAttribute("aria-label")).filter(Boolean)).toEqual(["Colour", "Thickness"]);
+    expect(within(menu).getByTestId("map-line-copy-style")).toBeTruthy();
+    expect(within(menu).queryByTestId("map-line-reset-style")).toBeNull();
+    expect(within(menu).queryByTestId("map-line-paste-style")).toBeNull();
+  });
+
+  it("colour and thickness: each one undo step, saved; the arrowhead takes the colour; a dash never changes", async () => {
+    const map = drawEditor();
+    const id = lineId(map, "p4", "p3");
+    const tests = lineId(map, "c5", "k6");
+    fireEvent.click(hitOf(`line:${id}`));
+    fireEvent.click(within(await openMore()).getByTestId("map-line-colour-green"));
+    expect(map.layout.lineStyles[id]).toEqual({ color: "green" });
+    await waitFor(() => expect(announced()).toBe("Line colour: Green."));
+    fireEvent.click(within(await openMore()).getByTestId("map-line-width-2"));
+    expect(map.layout.lineStyles[id]).toEqual({ color: "green", width: 2 });
+    act(() => map.editor.selectLine(null));
+    const green = lineColourFor("green", map.layout.background);
+    expect(lineEl(id).getAttribute("stroke")).toBe(green);
+    expect(lineEl(id).getAttribute("stroke-width")).toBe("2");
+    const head = document.querySelector(lineEl(id).getAttribute("marker-end")?.slice(5, -1) ? `#${CSS.escape(lineEl(id).getAttribute("marker-end")?.slice(5, -1) as string)} path` : "") as SVGElement;
+    expect(head.getAttribute("fill")).toBe(green);
+    expect(lineEl(id).getAttribute("stroke-dasharray")).toBeNull();
+    // A tests line restyled stays dashed.
+    fireEvent.click(hitOf(`line:${tests}`));
+    fireEvent.click(within(await openMore()).getByTestId("map-line-colour-amber"));
+    expect(lineEl(tests).getAttribute("stroke-dasharray")).toBe(LINES.dash);
+    expect(drawnLines().filter((line) => line.el.getAttribute("stroke-dasharray")).map((line) => line.id)).toEqual([tests]);
+    // Saved like any step (after the save's pause).
+    await waitFor(() => expect((map.save.mock.calls.at(-1)?.[0] as MapLayout | undefined)?.lineStyles[tests]).toEqual({ color: "amber" }), { timeout: 2000 });
+    act(() => map.editor.undo());
+    expect(map.layout.lineStyles[tests]).toBeUndefined();
+    expect(map.layout.lineStyles[id]).toEqual({ color: "green", width: 2 });
+  });
+
+  it("Label: a field on the line, 40 characters at most; Enter sets it, drawn as a chip; Escape leaves it as it was; one undo step", async () => {
+    const map = drawEditor();
+    const id = lineId(map, "p4", "p3");
+    fireEvent.click(hitOf(`line:${id}`));
+    fireEvent.click(screen.getByTestId("map-line-label-button"));
+    const field = screen.getByTestId("map-line-label-field") as HTMLInputElement;
+    expect(field).toHaveAttribute("maxLength", "40");
+    expect(field).toHaveAccessibleName("Label for Prompt 3 uses Prompt 4");
+    fireEvent.change(field, { target: { value: "feeds the rules" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(map.layout.lineStyles[id]).toEqual({ label: "feeds the rules" });
+    const chip = document.querySelector(`[data-testid="map-line-label"][data-line-key="line:${id}"]`) as HTMLElement;
+    expect(chip).toHaveTextContent("feeds the rules");
+    expect(chip.style.fontSize).toBe("11.5px");
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Prompt 3 uses Prompt 4: feeds the rules");
+    fireEvent.click(screen.getByTestId("map-line-label-button"));
+    const again = screen.getByTestId("map-line-label-field") as HTMLInputElement;
+    fireEvent.change(again, { target: { value: "something else" } });
+    fireEvent.keyDown(again, { key: "Escape" });
+    expect(map.layout.lineStyles[id]).toEqual({ label: "feeds the rules" });
+    act(() => map.editor.undo());
+    expect(map.layout.lineStyles[id]).toBeUndefined();
+    expect(document.querySelector('[data-testid="map-line-label"]')).toBeNull();
+  });
+
+  it("labels are hidden while something moves", () => {
+    const map = drawEditor();
+    const id = lineId(map, "p4", "c5");
+    map.apply({ ...map.layout, lineStyles: { [id]: { label: "writes the code" } } });
+    expect(document.querySelector('[data-testid="map-line-label"]')).toBeTruthy();
+    dragBox(map, "m-box-typed-s3", { x: 10, y: 10 });
+    expect(document.querySelector('[data-testid="map-line-label"]')).toBeNull();
+    release();
+    expect(document.querySelector('[data-testid="map-line-label"]')).toBeTruthy();
+  });
+
+  it("Copy style and Paste style: a line's colour and thickness paste onto every line selected; Reset style clears", async () => {
+    const map = drawEditor();
+    const a = lineId(map, "p4", "p3");
+    const b = lineId(map, "p4", "c5");
+    const c = lineId(map, "p1", "f2");
+    map.apply({ ...map.layout, lineStyles: { [a]: { color: "violet", width: 3, label: "kept to itself" } } });
+    fireEvent.click(hitOf(`line:${a}`));
+    fireEvent.click(within(await openMore()).getByTestId("map-line-copy-style"));
+    fireEvent.click(hitOf(`line:${b}`));
+    fireEvent.click(hitOf(`line:${c}`), { shiftKey: true });
+    expect(map.editor.lines).toEqual([`line:${b}`, `line:${c}`]);
+    expect(screen.getByTestId("map-floating-name")).toHaveTextContent("2 lines");
+    const paste = within(await openMore()).getByTestId("map-line-paste-style");
+    fireEvent.click(paste);
+    expect(map.layout.lineStyles[b]).toEqual({ color: "violet", width: 3 });
+    expect(map.layout.lineStyles[c]).toEqual({ color: "violet", width: 3 });
+    await waitFor(() => expect(announced()).toBe("Style pasted onto 2 lines."));
+    fireEvent.click(within(await openMore()).getByTestId("map-line-reset-style"));
+    expect(map.layout.lineStyles[b]).toBeUndefined();
+    expect(map.layout.lineStyles[c]).toBeUndefined();
+    expect(map.layout.lineStyles[a]).toEqual({ color: "violet", width: 3, label: "kept to itself" });
+  });
+
+  it("a two-way arrow takes a label, colour and thickness; its default colour stays evidence; Ink is stored for it", async () => {
+    const map = drawEditor();
+    map.apply({ ...map.layout, twoWay: [{ a: { box: "m-box-typed-s1" }, b: { box: "m-box-typed-s2" } }] });
+    fireEvent.click(hitOf("two:0"));
+    const menu = await openMore();
+    expect(within(menu).getByTestId("map-line-colour-ink")).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(within(menu).getByTestId("map-line-colour-ink"));
+    expect(map.layout.twoWay[0].style).toEqual({ color: "ink" });
+    fireEvent.click(screen.getByTestId("map-line-label-button"));
+    const field = screen.getByTestId("map-line-label-field");
+    fireEvent.change(field, { target: { value: "same time" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(map.layout.twoWay[0].style).toEqual({ color: "ink", label: "same time" });
+    expect(document.querySelector('[data-testid="map-line-label"][data-line-key="two:0"]')).toHaveTextContent("same time");
+  });
+});
+
+/* ── Part 6: words ── */
+
+describe("where styles and labels show", () => {
+  it("a tile's description carries the label with its line's sentence", () => {
+    const map = drawEditor();
+    const id = lineId(map, "p4", "p3");
+    map.apply({ ...map.layout, lineStyles: { [id]: { label: "feeds the rules" } } });
+    const p3 = document.querySelector('[data-testid="map-tile"][data-tile-id="p3"]') as HTMLElement;
+    expect(document.getElementById(p3.getAttribute("aria-describedby") as string)?.textContent).toContain("Prompt 3 uses Prompt 4: feeds the rules.");
   });
 });

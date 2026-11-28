@@ -111,6 +111,7 @@ export function startFromBuild(steps: readonly Step[], groups: readonly SessionG
     twoWayDismissed: [],
     hiddenLinks: [],
     linkGutters: {},
+    lineStyles: {},
   };
 }
 

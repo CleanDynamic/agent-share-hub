@@ -5,6 +5,7 @@ import { mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbo
 import { mapLayoutOf, splitBox, type MapLayout } from "@/lib/build/mapLayout";
 import { startFromBuild } from "@/lib/build/mapStart";
 
+import { lineColourFor } from "./canvasRecipes";
 import { MAP_CANVAS_COPY, MapCanvas } from "./MapCanvas";
 
 function draw(name: MapSandboxName, mode: "maker" | "reader" = "maker", over: Partial<MapLayout> = {}) {
@@ -132,5 +133,24 @@ describe("MapCanvas", () => {
     render(<MapCanvas layout={next} {...props} mode="reader" {...extra} />);
     expect(screen.queryByTestId("map-empty-hint")).toBeNull();
     expect(screen.queryByText("Ctrl and arrows resize.")).toBeNull();
+  });
+});
+
+describe("MS-08b: styles and labels for readers", () => {
+  it("the build page draws a line's colour, thickness and label exactly as the maker set them; nothing is selectable", () => {
+    const fixture = mapSandboxFixture("supportInbox");
+    const base = startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results);
+    const id = "c5>k6:tests";
+    const layout: MapLayout = { ...base, lineStyles: { [id]: { label: "checks the rules", color: "violet", width: 3 } } };
+    render(<MapCanvas layout={layout} steps={[...fixture.steps]} groups={[...fixture.groups]} files={[...fixture.files]} making={fixture.making} results={fixture.results} mode="reader" />);
+    const line = screen.getAllByTestId("map-line").find((each) => each.dataset.lineId === id) as Element;
+    expect(line.getAttribute("stroke")).toBe(lineColourFor("violet", layout.background));
+    expect(line.getAttribute("stroke-width")).toBe("3");
+    // Style never changes a dash.
+    expect(line.getAttribute("stroke-dasharray")).toBeTruthy();
+    expect(screen.getByTestId("map-line-label")).toHaveTextContent("checks the rules");
+    expect(screen.queryByTestId("map-line-hit")).toBeNull();
+    const k6 = screen.getAllByTestId("map-tile").find((tile) => tile.dataset.tileId === "k6") as HTMLElement;
+    expect(document.getElementById(k6.getAttribute("aria-describedby") as string)?.textContent).toContain(": checks the rules");
   });
 });

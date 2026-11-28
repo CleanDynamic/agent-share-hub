@@ -126,6 +126,12 @@ export interface MoreItem {
   /** Hover or focus: its result drawn in place. */
   onPreview?: (on: boolean) => void;
   previewing?: boolean;
+  /** MS-08b: one of a set of choices (a radio group headed by this name): consecutive items with the same group form it. */
+  group?: string;
+  /** MS-08b: in a group, the choice that holds now. */
+  checked?: boolean;
+  /** MS-08b: a colour sample shown before the label (a line's colour). */
+  swatch?: string;
 }
 
 export interface Shaping {

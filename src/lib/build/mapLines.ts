@@ -8,7 +8,7 @@
 
 import type { Step } from "./graph";
 import { MAP_GRID, REGION_INSET, type MapGeometry, type Rect, type TileSlot } from "./mapGeometry";
-import { boxes, type MapBox, type MapLayout, type MapNode, type MapSide } from "./mapLayout";
+import { boxes, type MapBox, type MapLayout, type MapLineStyle, type MapNode, type MapSide } from "./mapLayout";
 import { tileLinksOf, tileName, type MapPieceLike, type TileVerb } from "./sessionMap";
 
 /** Every sentence the lines can say. */
@@ -60,12 +60,8 @@ function touching(box: MapBox, a: string, b: string): boolean {
   return (hi - lo === 1 && Math.floor(lo / columns) === Math.floor(hi / columns)) || hi - lo === columns;
 }
 
-/**
- * The lines a map can draw: the build's links with both ends lifted to their top-level tile, less links inside one tile and
- * links with an end that isn't placed, merged per pair of tiles. Results aren't steps, so pass them to add the line from the
- * tile a Result came from (as `orderFacts` does).
- */
-export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[], layout: Pick<MapLayout, "root" | "hiddenLinks">, results: readonly LineResult[] = []): MapLine[] {
+/** The build's links lifted to their top-level tiles, Results' included, in the build's order. */
+function rawLinks(steps: readonly Step[], files: readonly MapPieceLike[], results: readonly LineResult[]): { from: string; to: string; verb: LineVerb; sentence: string }[] {
   const topOf = new Map<string, string>();
   const note = (step: Step, top: string) => {
     topOf.set(step.id, top);
@@ -73,9 +69,6 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
     (step.sentWith ?? []).forEach((sent) => note(sent, top));
   };
   steps.forEach((step) => note(step, step.id));
-  const boxOf = new Map<string, MapBox>();
-  boxes(layout).forEach((box) => box.tiles.forEach((tile) => boxOf.set(tile, box)));
-
   const raw: { from: string; to: string; verb: LineVerb; sentence: string }[] = [];
   for (const link of tileLinksOf(steps, files)) {
     const from = topOf.get(link.from);
@@ -86,6 +79,56 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
     const step = steps.find((candidate) => candidate.number === result.from);
     if (step) raw.push({ from: step.id, to: result.id, verb: "makes", sentence: MAP_LINES_COPY.result(result.title, tileName(step)) });
   }
+  return raw;
+}
+
+/** MS-08b: every link id the build has, placed or not: a line style keyed by anything else belongs to a link that is gone. */
+export function linkIdsOf(steps: readonly Step[], files: readonly MapPieceLike[], results: readonly LineResult[] = []): Set<string> {
+  return new Set(rawLinks(steps, files, results).map((link) => linkId(link.from, link.to, link.verb)));
+}
+
+/** MS-08b: the layout with the styles of links the build no longer has dropped (README Decision 18). The same object when none are. */
+export function pruneLineStyles<T extends Pick<MapLayout, "lineStyles">>(layout: T, ids: ReadonlySet<string>): T {
+  const keys = Object.keys(layout.lineStyles ?? {});
+  if (keys.every((key) => ids.has(key))) return layout;
+  return { ...layout, lineStyles: Object.fromEntries(keys.filter((key) => ids.has(key)).map((key) => [key, layout.lineStyles[key]])) };
+}
+
+/** MS-08b: a line's style: stored by its id, or by any link merged into it. */
+export function styleOfLine(styles: Readonly<Record<string, MapLineStyle>> | undefined, line: Pick<MapLine, "id" | "linkIds">): MapLineStyle {
+  if (!styles) return {};
+  return styles[line.id] ?? line.linkIds.map((id) => styles[id]).find(Boolean) ?? {};
+}
+
+/**
+ * MS-08b: what a tile says about its lines in words, for its description and for phones (MS-13), where lines become words:
+ * "Uses Prompt 4", or with the line's label "Uses Prompt 4: feeds the rules". A sentence that starts with the tile's own
+ * name drops it; one about another tile keeps it whole ("Agent 7 uses Prompt 3").
+ */
+export function lineWords(lines: readonly MapLine[], styles: Readonly<Record<string, MapLineStyle>> | undefined, tile: string, nameOf: (tile: string) => string): string[] {
+  const own = nameOf(tile);
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line.from !== tile && line.to !== tile) continue;
+    const label = styleOfLine(styles, line).label?.trim();
+    line.sentences.forEach((sentence, at) => {
+      const words = sentence.startsWith(`${own} `) ? sentence.slice(own.length + 1) : sentence;
+      const said = words.charAt(0).toUpperCase() + words.slice(1);
+      out.push(label && at === line.sentences.length - 1 ? `${said}: ${label}` : said);
+    });
+  }
+  return out;
+}
+
+/**
+ * The lines a map can draw: the build's links with both ends lifted to their top-level tile, less links inside one tile and
+ * links with an end that isn't placed, merged per pair of tiles. Results aren't steps, so pass them to add the line from the
+ * tile a Result came from (as `orderFacts` does).
+ */
+export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[], layout: Pick<MapLayout, "root" | "hiddenLinks">, results: readonly LineResult[] = []): MapLine[] {
+  const boxOf = new Map<string, MapBox>();
+  boxes(layout).forEach((box) => box.tiles.forEach((tile) => boxOf.set(tile, box)));
+  const raw = rawLinks(steps, files, results);
 
   const hidden = new Set(layout.hiddenLinks);
   const byPair = new Map<string, MapLine & { verbs: LineVerb[] }>();
@@ -719,4 +762,126 @@ function routeAll(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick
   const tidier = finish(tidied);
   // Bundling sets lines apart after the tidy pass judged them: the tidied routes stand only if they cross no more once bundled.
   return crossingCount(tidier) <= crossingCount(plain) ? tidier : plain;
+}
+
+/* ── MS-08b Part 5: where a line's label sits ── */
+
+/** A label to place: its line's drawn points and its chip's size (the canvas measures text; placement only needs the box). */
+export interface LabelItem {
+  id: string;
+  points: readonly Point[];
+  width: number;
+  height: number;
+}
+
+/** A label placed: its chip's rectangle, and for one that found no clear place, the short leader from the line to it. */
+export interface LabelPlace extends Rect {
+  id: string;
+  fallback: boolean;
+  leader?: [Point, Point];
+}
+
+/** How far a chip moves along its segment between tries, and how far beside a vertical line it sits. */
+const LABEL_STEP = 8;
+const LABEL_BESIDE = 4;
+/** A fallback chip sits this far off the line's start. */
+const LABEL_LEADER = 10;
+
+const clash = (a: Rect, b: Rect, gap = 1) => a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+
+/**
+ * Each label on its line's longest straight segment that lies in a gutter, centred on it: across a horizontal segment (so the
+ * line looks cut where it sits), beside a vertical one, never turned. One that would overlap a box (and so a tile), another
+ * label or anything in `avoid` (frame tabs) moves along its segment, then tries the next longest; with nowhere clear it sits
+ * by the line's start with a short leader, and nothing is hidden. Labels are placed in the order given.
+ */
+export function placeLabels(items: readonly LabelItem[], geometry: Pick<MapGeometry, "leaves" | "nodes" | "width" | "height">, avoid: readonly Rect[] = []): LabelPlace[] {
+  const boxesDrawn = geometry.leaves.map((id) => geometry.nodes[id]).filter(Boolean);
+  const placed: LabelPlace[] = [];
+  const inBox = (point: Point) => boxesDrawn.some((rect) => point.x > rect.x + EPSILON && point.x < rect.x + rect.width - EPSILON && point.y > rect.y + EPSILON && point.y < rect.y + rect.height - EPSILON);
+  const clear = (rect: Rect) =>
+    rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= geometry.width && rect.y + rect.height <= geometry.height && ![...boxesDrawn, ...avoid, ...placed].some((other) => clash(rect, other));
+  for (const item of items) {
+    const runs = item.points
+      .slice(1)
+      .map((b, at) => ({ a: item.points[at], b }))
+      .filter(({ a, b }) => !inBox({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))
+      .map(({ a, b }) => ({ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y), vertical: Math.abs(a.x - b.x) < EPSILON }))
+      .filter((run) => run.length > EPSILON)
+      .sort((p, q) => q.length - p.length);
+    let found: LabelPlace | null = null;
+    for (const run of runs) {
+      const lo = run.vertical ? Math.min(run.a.y, run.b.y) : Math.min(run.a.x, run.b.x);
+      const hi = run.vertical ? Math.max(run.a.y, run.b.y) : Math.max(run.a.x, run.b.x);
+      const middle = (lo + hi) / 2;
+      // Centres along the run: the middle, then out from it both ways, as far as the run reaches.
+      const centres = [middle];
+      for (let shift = LABEL_STEP; middle - shift >= lo || middle + shift <= hi; shift += LABEL_STEP) centres.push(middle + shift, middle - shift);
+      for (const centre of centres.filter((at) => at >= lo - EPSILON && at <= hi + EPSILON)) {
+        const tries: Rect[] = run.vertical
+          ? [
+              { x: run.a.x + LABEL_BESIDE, y: centre - item.height / 2, width: item.width, height: item.height },
+              { x: run.a.x - LABEL_BESIDE - item.width, y: centre - item.height / 2, width: item.width, height: item.height },
+            ]
+          : [{ x: centre - item.width / 2, y: run.a.y - item.height / 2, width: item.width, height: item.height }];
+        const rect = tries.find(clear);
+        if (rect) {
+          found = { id: item.id, ...rect, fallback: false };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (!found) {
+      // By the start: where the line first leaves its box, else its first point; up and to the right, with a leader.
+      const start = item.points.find((point) => !inBox(point)) ?? item.points[0];
+      const x = Math.min(Math.max(0, start.x + LABEL_LEADER), Math.max(0, geometry.width - item.width));
+      const y = Math.max(0, start.y - LABEL_LEADER - item.height);
+      found = { id: item.id, x, y, width: item.width, height: item.height, fallback: true, leader: [start, { x, y: y + item.height }] };
+    }
+    placed.push(found);
+  }
+  return placed;
+}
+
+/** MS-08b: a selected line, as the editor keys it: a build line by its id, or a two-way arrow by its place in `twoWay`. */
+export type LineKey = { line: string } | { twoWay: number };
+export const lineKeyOf = (key: string): LineKey | null => (key.startsWith("line:") ? { line: key.slice(5) } : key.startsWith("two:") && /^two:\d+$/.test(key) ? { twoWay: Number(key.slice(4)) } : null);
+export const lineKey = (key: LineKey): string => ("line" in key ? `line:${key.line}` : `two:${key.twoWay}`);
+
+/**
+ * MS-08b: the layout with one line's style changed: `patch` merged over what it has (an `undefined` value removes that
+ * part), or `null` to reset it. An empty style is removed, so a reset line stores nothing.
+ */
+export function withLineStyle(layout: MapLayout, key: LineKey, patch: Partial<Record<keyof MapLineStyle, MapLineStyle[keyof MapLineStyle] | undefined>> | null): MapLayout {
+  const merge = (was: MapLineStyle | undefined): MapLineStyle | undefined => {
+    if (patch === null) return undefined;
+    const next: Record<string, unknown> = { ...(was ?? {}) };
+    for (const [name, value] of Object.entries(patch)) {
+      if (value === undefined || value === "") delete next[name];
+      else next[name] = value;
+    }
+    return Object.keys(next).length ? (next as MapLineStyle) : undefined;
+  };
+  if ("line" in key) {
+    const style = merge(layout.lineStyles?.[key.line]);
+    const { [key.line]: _gone, ...rest } = layout.lineStyles ?? {};
+    return { ...layout, lineStyles: style ? { ...rest, [key.line]: style } : rest };
+  }
+  return {
+    ...layout,
+    twoWay: layout.twoWay.map((pair, at) => {
+      if (at !== key.twoWay) return pair;
+      const style = merge(pair.style);
+      const { style: _gone, ...bare } = pair;
+      return style ? { ...bare, style } : bare;
+    }),
+  };
+}
+
+/** MS-08b: the style a line has now, by its key. */
+export function lineStyleAt(layout: MapLayout, lines: readonly MapLine[], key: LineKey): MapLineStyle {
+  if ("twoWay" in key) return layout.twoWay[key.twoWay]?.style ?? {};
+  const line = lines.find((one) => one.id === key.line);
+  return line ? styleOfLine(layout.lineStyles, line) : (layout.lineStyles?.[key.line] ?? {});
 }

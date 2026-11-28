@@ -4,7 +4,7 @@ import { mapSandboxFixture } from "@/dev/fixtures/mapSandbox";
 
 import { MAP_GRID, geometryOf, type MapGeometry, type Rect } from "./mapGeometry";
 import { boxes, type MapLayout } from "./mapLayout";
-import { LANE_SPACING, crossingCount, crossingsBetween, hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute, type Point } from "./mapLines";
+import { LANE_SPACING, crossingCount, crossingsBetween, hiddenCount, lineWords, linkIdsOf, mapLinks, placeLabels, pruneLineStyles, routeLines, styleOfLine, type MapLine, type MapRoute, type Point } from "./mapLines";
 import { allowedDrops, orderFacts } from "./mapOrder";
 import { INBOX, box, fiftyLayout, inbox, inboxBare, layout, measureFor, split } from "./mapSandboxTestSupport";
 
@@ -414,5 +414,79 @@ describe("tidier lines after any change", () => {
         }
       }
     }
+  });
+});
+
+/* ── MS-08b Part 5 and 6: labels, styles, words ── */
+
+describe("label placement", () => {
+  const chip = (text: string) => ({ width: Math.ceil(text.length * 6.4 + 12), height: 18 });
+  /** A label on every line: none overlaps a box, a tile, another label or a tab, unless it is a fallback with its leader. */
+  function check(map: MapLayout, name: "supportInbox" | "fiftyTiles", tabs: Rect[] = []) {
+    const geometry = geometryOf(map, name === "fiftyTiles" ? measureFor("fiftyTiles") : INBOX);
+    const routes = routeLines(geometry, linesOf(map, name), map);
+    const places = placeLabels(routes.map((route, at) => ({ id: route.id, points: route.points, ...chip(`label ${at} for this line`) })), geometry, tabs);
+    expect(places).toHaveLength(routes.length);
+    const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    const solid = [...geometry.leaves.map((id) => geometry.nodes[id]), ...Object.values(geometry.tiles), ...tabs];
+    for (const place of places) {
+      if (place.fallback) {
+        expect(place.leader, `${place.id} has a leader`).toBeTruthy();
+        continue;
+      }
+      expect(solid.some((rect) => overlaps(place, rect)), `${place.id} overlaps a box, tile or tab`).toBe(false);
+      expect(places.some((other) => other !== place && !other.fallback && overlaps(place, other)), `${place.id} overlaps a label`).toBe(false);
+      expect(place.x >= 0 && place.y >= 0 && place.x + place.width <= geometry.width && place.y + place.height <= geometry.height).toBe(true);
+    }
+    return places;
+  }
+
+  it("support inbox: every label clear, or by its line's start with a leader", () => {
+    const places = check(inbox(), "supportInbox", [{ x: 12, y: -9, width: 120, height: 18 }]);
+    expect(places.some((place) => !place.fallback)).toBe(true);
+  });
+
+  it("50 tiles: every label clear, or by its line's start with a leader; the fallback is used when needed", () => {
+    const places = check(fiftyLayout(), "fiftyTiles");
+    expect(places.filter((place) => !place.fallback).length).toBeGreaterThan(0);
+    // A label too long for any gutter: the fallback with its leader.
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const routes = routeLines(geometry, linesOf(map), map);
+    const [wide] = placeLabels([{ id: routes[0].id, points: routes[0].points, width: geometry.width + 10, height: 18 }], geometry);
+    expect(wide.fallback).toBe(true);
+    expect(wide.leader).toBeTruthy();
+  });
+
+  it("a label on a horizontal stretch is centred across the line, never turned", () => {
+    const geometry = { leaves: [], nodes: {}, width: 400, height: 200 };
+    const [place] = placeLabels([{ id: "x", points: [{ x: 0, y: 100 }, { x: 400, y: 100 }], width: 60, height: 18 }], geometry);
+    expect(place).toMatchObject({ x: 170, y: 91, width: 60, height: 18, fallback: false });
+    const [beside] = placeLabels([{ id: "y", points: [{ x: 100, y: 0 }, { x: 100, y: 200 }], width: 60, height: 18 }], geometry);
+    expect(beside.x).toBe(104);
+    expect(beside.height).toBe(18);
+  });
+});
+
+describe("styles and words", () => {
+  const nameOf = (tile: string) => ({ p3: "Prompt 3", p4: "Prompt 4", a7: "Agent 7", f2: "File 2" })[tile] ?? tile;
+  it("a line's style is found by its id or any link merged into it", () => {
+    const one = line("p4", "p3", { linkIds: ["p4>p3:uses", "p4>p3:reads"] });
+    expect(styleOfLine({ "p4>p3:reads": { label: "feeds the rules" } }, one)).toEqual({ label: "feeds the rules" });
+    expect(styleOfLine({}, one)).toEqual({});
+  });
+  it("lines become words on a tile; a label joins its line's sentence", () => {
+    const lines = mapLinks(fixture.steps, fixture.files, inbox(), fixture.results);
+    const id = (lines.find((each) => each.from === "p4" && each.to === "p3") as MapLine).id;
+    const words = lineWords(lines, { [id]: { label: "feeds the rules" } }, "p3", nameOf);
+    expect(words).toContain("Uses Prompt 4: feeds the rules");
+    expect(words).toContain("Agent 7 uses Prompt 3");
+    expect(words).toContain("Reads File 2");
+  });
+  it("styles of links the build no longer has are dropped; the layout is kept when none are", () => {
+    const ids = linkIdsOf(fixture.steps, fixture.files, fixture.results);
+    const kept = { lineStyles: { [[...ids][0]]: { color: "green" as const } } };
+    expect(pruneLineStyles(kept, ids)).toBe(kept);
+    expect(pruneLineStyles({ lineStyles: { ...kept.lineStyles, "gone>x:uses": { width: 3 as const } } }, ids).lineStyles).toEqual(kept.lineStyles);
   });
 });

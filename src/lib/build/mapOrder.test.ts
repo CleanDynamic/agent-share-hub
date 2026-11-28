@@ -209,7 +209,7 @@ describe("allowedDrops", () => {
 
   it("MS-08: a tile from Sources goes into its session's boxes, splits their right or bottom quarter, or any edge", () => {
     const out = unplaceTile(finished(), "c5");
-    if (!out.ok) throw new Error(out.reason);
+    if ("reason" in out) throw new Error(out.reason);
     const drops = sourceDrops(out.layout, INBOX, FACTS, "c5");
     const into = drops.find((drop) => drop.kind === "into" && drop.target === "m-s2");
     expect(boxes(into?.result as MapLayout).find((one) => one.id === "m-s2")?.tiles).toEqual(["p4", "c5", "k6"]);

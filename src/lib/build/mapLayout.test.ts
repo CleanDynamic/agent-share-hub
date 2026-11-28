@@ -70,6 +70,7 @@ const layout = (root: MapNode, over: Partial<MapLayout> = {}): MapLayout => ({
   twoWayDismissed: [],
   hiddenLinks: [],
   linkGutters: {},
+  lineStyles: {},
   ...over,
 });
 
@@ -1037,3 +1038,35 @@ function splitsOf(root: MapNode): MapSplit[] {
 function regionsOf(root: MapNode): MapRegion[] {
   return root.kind === "split" ? root.children.flatMap(regionsOf) : root.kind === "region" ? [root, ...regionsOf(root.child)] : [];
 }
+
+describe("MS-08b: line styles (README Decision 18)", () => {
+  const styled = (): MapLayout =>
+    layout(box("b", ["p1", "f2"]), {
+      lineStyles: { "p1>f2:uses": { label: "feeds the rules", color: "green", width: 2 } },
+      twoWay: [{ a: { box: "b" }, b: { box: "b" }, style: { label: "same time", color: "amber", width: 3 } }],
+    });
+
+  it("survive a save and a read: lineStyles by link id, and a two-way arrow's style", () => {
+    const read = mapLayoutOf({ map_layout: JSON.parse(JSON.stringify(styled())) }) as MapLayout;
+    expect(read.lineStyles).toEqual(styled().lineStyles);
+    expect(read.twoWay[0].style).toEqual({ label: "same time", color: "amber", width: 3 });
+  });
+
+  it("are read defensively: an unknown colour, width or a blank label is dropped; a style left empty goes", () => {
+    const raw = { ...styled(), lineStyles: { a: { color: "pink", width: 5, label: "  " }, b: { color: "blue", width: 7 }, c: "nope" }, twoWay: [{ a: { box: "b" }, b: { box: "b" }, style: { color: "red" } }] };
+    const read = mapLayoutOf({ map_layout: raw }) as MapLayout;
+    expect(read.lineStyles).toEqual({ b: { color: "blue" } });
+    expect(read.twoWay[0].style).toBeUndefined();
+    // An older layout has none.
+    const { lineStyles: _none, ...old } = styled();
+    expect((mapLayoutOf({ map_layout: old }) as MapLayout).lineStyles).toEqual({});
+  });
+
+  it("a label over 40 characters is refused, on a line or a two-way arrow", () => {
+    expect(mapLayoutRefusal(styled())).toBeNull();
+    const long = "x".repeat(MAP_LIMITS.label + 1);
+    expect(mapLayoutRefusal({ ...styled(), lineStyles: { "p1>f2:uses": { label: long } } })).toBe(MAP_LAYOUT_COPY.label);
+    expect(mapLayoutRefusal({ ...styled(), twoWay: [{ a: { box: "b" }, b: { box: "b" }, style: { label: long } }] })).toBe(MAP_LAYOUT_COPY.label);
+    expect(mapLayoutRefusal({ ...styled(), lineStyles: { "p1>f2:uses": { label: "x".repeat(MAP_LIMITS.label) } } })).toBeNull();
+  });
+});

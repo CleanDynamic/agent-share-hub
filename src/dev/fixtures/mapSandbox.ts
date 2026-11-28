@@ -253,6 +253,7 @@ function removedTile(): MapSandboxFixture {
         twoWayDismissed: [],
         hiddenLinks: [],
         linkGutters: {},
+        lineStyles: {},
       },
     },
   };

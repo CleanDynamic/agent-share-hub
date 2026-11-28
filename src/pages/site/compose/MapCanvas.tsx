@@ -20,12 +20,12 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxes, drawnFrames, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
-import { hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
+import { boxes, drawnFrames, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapLineStyle, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
+import { hiddenCount, mapLinks, placeLabels, routeLines, styleOfLine, type LabelItem, type LabelPlace, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
@@ -42,6 +42,11 @@ import {
   FRAME,
   FRAME_TAB,
   LINES,
+  LINE_HIT,
+  LINE_LABEL,
+  LINE_LABEL_CHIP,
+  lineColourFor,
+  lineLabelWidth,
   REMOVED_HEIGHT,
   REMOVED_SLOT,
   backgroundOf,
@@ -98,6 +103,22 @@ export interface MapCanvasProps {
   moving?: { box?: string; tiles: readonly string[] } | null;
   /** MS-08b: a drag is under way (moving, a split cut, an edge, a handle): the other lines are drawn at 40 %, with no labels. */
   quiet?: boolean;
+  /** MS-08b: the lines selected (`line:<id>`, `two:<index>`): drawn 2 px wider in `t.evidence`. */
+  selectedLines?: readonly string[];
+  /** MS-08b: the line the L key has reached, drawn as selected would be until Enter selects it. */
+  currentLine?: string | null;
+  /** MS-08b: a line or two-way arrow clicked (with Shift: added). Given: lines can be selected. */
+  onSelectLine?: (key: string, add: boolean) => void;
+  /** MS-08b: what the lines drawn are, for the editor's bar and keys. */
+  onLines?: (drawn: DrawnLines) => void;
+}
+
+/** MS-08b: the lines on the canvas, as drawn: build lines' routes and two-way arrows' ends, each by key, and the labels placed. */
+export interface DrawnLines {
+  lines: MapLine[];
+  routes: MapRoute[];
+  twoWay: { key: string; index: number; from: { x: number; y: number }; to: { x: number; y: number } }[];
+  labels: LabelPlace[];
 }
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
@@ -138,7 +159,7 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 const NONE: readonly string[] = [];
 
-export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null, moving = null, quiet = false }: MapCanvasProps) {
+export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null, moving = null, quiet = false, selectedLines = NONE, currentLine = null, onSelectLine, onLines }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
@@ -325,10 +346,51 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
   const describe = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const line of lines) {
-      for (const end of [line.from, line.to]) out.set(end, [...(out.get(end) ?? []), ...line.sentences]);
+      // MS-08b: a label joins its line's sentence: "Prompt 3 uses Prompt 4: feeds the rules".
+      const label = styleOfLine(layout.lineStyles, line).label?.trim();
+      const said = line.sentences.map((sentence, at) => (label && at === line.sentences.length - 1 ? `${sentence}: ${label}` : sentence));
+      for (const end of [line.from, line.to]) out.set(end, [...(out.get(end) ?? []), ...said]);
     }
     return out;
-  }, [lines]);
+  }, [lines, layout.lineStyles]);
+
+  /* ── MS-08b: two-way arrows drawn, and every label placed ── */
+  const twoWays = useMemo<DrawnLines["twoWay"]>(() => {
+    const rectOf = (end: MapEnd) => ("tile" in end ? geometry.tiles[end.tile] : geometry.nodes[end.box]);
+    const shown = (end: MapEnd) => ("tile" in end ? linedTiles.has(end.tile) : end.box !== (moving?.box ?? lifted));
+    return layout.twoWay.flatMap((pair, index) => {
+      const a = rectOf(pair.a);
+      const b = rectOf(pair.b);
+      if (!a || !b || !shown(pair.a) || !shown(pair.b) || !isLevel(geometry, pair.a, pair.b)) return [];
+      const [left, right] = a.x <= b.x ? [a, b] : [b, a];
+      const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
+      return [{ key: `two:${index}`, index, from: { x: left.x + left.width, y }, to: { x: right.x, y } }];
+    });
+  }, [layout.twoWay, geometry, linedTiles, moving, lifted]);
+  const labels = useMemo<LabelPlace[]>(() => {
+    const items: LabelItem[] = [];
+    const lineById = new Map(lines.map((line) => [line.id, line]));
+    for (const route of routes) {
+      const line = lineById.get(route.id);
+      const text = line ? styleOfLine(layout.lineStyles, line).label?.trim() : undefined;
+      if (text) items.push({ id: `line:${route.id}`, points: route.points, width: lineLabelWidth(text), height: LINE_LABEL.height });
+    }
+    for (const two of twoWays) {
+      const text = layout.twoWay[two.index]?.style?.label?.trim();
+      if (text) items.push({ id: two.key, points: [two.from, two.to], width: lineLabelWidth(text), height: LINE_LABEL.height });
+    }
+    if (!items.length) return [];
+    // Frame tabs sit across a frame's top edge: labels keep off them.
+    const tabs = drawn.frames.flatMap((frame) => {
+      const rect = geometry.nodes[frame.id];
+      const name = frameName(model, frame);
+      return rect && name ? [{ x: rect.x + FRAME.tabInset, y: rect.y - FRAME_TAB_ROOM, width: lineLabelWidth(name), height: 2 * FRAME_TAB_ROOM }] : [];
+    });
+    return placeLabels(items, geometry, tabs);
+  }, [routes, twoWays, lines, layout.lineStyles, layout.twoWay, geometry, drawn, model]);
+  useLayoutEffect(() => {
+    onLines?.({ lines, routes, twoWay: twoWays, labels });
+  }, [onLines, lines, routes, twoWays, labels]);
 
   /* ── reading order ── */
   const order = useMemo(() => readingOrder(geometry), [geometry]);
@@ -399,7 +461,20 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
             />
           ))}
         </ul>
-        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} lined={linedTiles} movingBox={moving?.box ?? lifted} quiet={quiet} />
+        <Lines
+          geometry={geometry}
+          layout={layout}
+          lines={lines}
+          routes={routes}
+          twoWays={twoWays}
+          labels={quiet ? [] : labels}
+          ink={ink}
+          markerId={markerId}
+          quiet={quiet}
+          selected={selectedLines}
+          current={currentLine}
+          onSelect={editing ? onSelectLine : undefined}
+        />
         {reader && hidden > 0 ? <p style={VISUALLY_HIDDEN}>{MAP_CANVAS_COPY.hidden(hidden)}</p> : null}
       </div>
       <MeasuringLayer layerRef={layer} tiles={measured.tiles} heads={measured.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} />
@@ -699,13 +774,11 @@ function Frames({
   onSelect?: (id: string) => void;
 }) {
   const frames: ReactNode[] = [];
-  const nameOf = (region: MapRegion) =>
-    region.title ?? ("part" in region.of ? model.parts.find((entry) => entry.key === (region.of as { part: string }).part)?.label : sessionName(model, (region.of as { session: string }).session));
   for (const frame of drawn) {
     const rect = geometry.nodes[frame.id];
     if (!rect) continue;
     const part = frame.regions.some((region) => "part" in region.of);
-    const name = frame.regions.map(nameOf).filter(Boolean).join(" · ");
+    const name = frameName(model, frame);
     frames.push(
       <div
         key={frame.id}
@@ -763,6 +836,13 @@ function Frames({
   );
 }
 
+/** A frame's tab: its regions' names, "Part B · S3 Draft and send". */
+function frameName(model: ReturnType<typeof sessionMapFor>, frame: DrawnFrame): string {
+  const nameOf = (region: MapRegion) =>
+    region.title ?? ("part" in region.of ? model.parts.find((entry) => entry.key === (region.of as { part: string }).part)?.label : sessionName(model, (region.of as { session: string }).session));
+  return frame.regions.map(nameOf).filter(Boolean).join(" · ");
+}
+
 function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, key: string): string | undefined {
   const session = model.sessions.find((entry) => entry.key === key);
   return session ? [MAP_CANVAS_COPY.sessionTab(session.number), session.title].filter(Boolean).join(" ") : undefined;
@@ -773,73 +853,131 @@ function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, 
 function Lines({
   geometry,
   layout,
+  lines,
   routes,
+  twoWays,
+  labels,
   ink,
   markerId,
-  lined,
-  movingBox,
   quiet,
+  selected,
+  current,
+  onSelect,
 }: {
   geometry: MapGeometry;
   layout: MapLayout;
+  lines: MapLine[];
   routes: MapRoute[];
+  /** MS-08b: the two-way arrows drawn (both ends drawn and level). */
+  twoWays: DrawnLines["twoWay"];
+  labels: LabelPlace[];
   ink: ReturnType<typeof inkFor>;
   markerId: string;
-  /** MS-08b: the tiles whose lines are drawn. */
-  lined: ReadonlySet<string>;
-  /** MS-08b: a box being moved (or lifted): its two-way arrows are hidden. */
-  movingBox: string | null;
   quiet: boolean;
+  selected: readonly string[];
+  current: string | null;
+  onSelect?: (key: string, add: boolean) => void;
 }) {
-  const rectOf = (end: MapEnd) => ("tile" in end ? geometry.tiles[end.tile] : geometry.nodes[end.box]);
-  /** A two-way arrow's end is drawn when its tile's lines are, or its box isn't the one moving. */
-  const endShown = (end: MapEnd) => ("tile" in end ? lined.has(end.tile) : end.box !== movingBox);
-  const arrow = LINES.arrow;
+  const lineById = useMemo(() => new Map(lines.map((line) => [line.id, line])), [lines]);
+  /** Each line's paint: the maker's colour and width (README Decision 18), `t.evidence` and 2 px wider while selected. */
+  const paintOf = (key: string, style: MapLineStyle, fallback: { colour: string; width: number }) => {
+    const chosen = selected.includes(key) || current === key;
+    const colour = chosen ? t.evidence : style.color ? lineColourFor(style.color, layout.background) : fallback.colour;
+    const width = (style.width ?? fallback.width) + (chosen ? LINE_HIT.selectedExtra : 0);
+    return { colour, width, chosen, base: style.color ? lineColourFor(style.color, layout.background) : fallback.colour };
+  };
+  const drawnRoutes = routes.map((route) => {
+    const line = lineById.get(route.id);
+    const style = line ? styleOfLine(layout.lineStyles, line) : {};
+    return { route, key: `line:${route.id}`, style, paint: paintOf(`line:${route.id}`, style, { colour: ink.line, width: LINES.width }) };
+  });
+  const drawnTwoWays = twoWays.map((two) => {
+    const style = layout.twoWay[two.index]?.style ?? {};
+    return { two, style, paint: paintOf(two.key, style, { colour: LINES.twoWayColour, width: LINES.twoWay }) };
+  });
+  // One arrowhead per colour and width drawn: it takes the line's colour and grows with its width.
+  const heads = new Map<string, { colour: string; width: number }>();
+  const headOf = (paint: { colour: string; width: number }) => {
+    const key = `${paint.colour}|${paint.width}`;
+    if (!heads.has(key)) heads.set(key, paint);
+    return `${markerId}-h${[...heads.keys()].indexOf(key)}`;
+  };
+  const routeHeads = drawnRoutes.map(({ paint }) => headOf(paint));
+  const twoHeads = drawnTwoWays.map(({ paint }) => headOf(paint));
+  const labelOf = new Map(labels.map((place) => [place.id, place]));
+  const hit = (key: string) =>
+    onSelect
+      ? {
+          "data-testid": "map-line-hit",
+          "data-line-key": key,
+          stroke: "transparent",
+          strokeWidth: LINE_HIT.width,
+          fill: "none",
+          style: { pointerEvents: "stroke" as const, cursor: "pointer" },
+          onClick: (event: ReactMouseEvent) => {
+            event.stopPropagation();
+            onSelect(key, event.shiftKey);
+          },
+        }
+      : null;
   return (
+    <>
     <svg aria-hidden="true" width={geometry.width} height={geometry.height} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
       <defs>
-        <marker id={`${markerId}-head`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={ink.line} />
-        </marker>
-        <marker id={`${markerId}-two`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={LINES.twoWayColour} />
-        </marker>
+        {[...heads.values()].map((paint, at) => {
+          const arrow = (LINES.arrow * paint.width) / LINES.width;
+          return (
+            <marker key={at} id={`${markerId}-h${at}`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={paint.colour} />
+            </marker>
+          );
+        })}
       </defs>
       <g data-lines="" opacity={quiet ? LINES.quiet : undefined}>
-      {routes.map((route) => (
-        <polyline
-          key={route.id}
-          data-testid="map-line"
-          data-line-id={route.id}
-          points={route.points.map((point) => `${point.x},${point.y}`).join(" ")}
-          fill="none"
-          stroke={ink.line}
-          strokeWidth={LINES.width}
-          strokeDasharray={route.dashed ? LINES.dash : undefined}
-          markerEnd={`url(#${markerId}-head)`}
-        />
-      ))}
-      {layout.twoWay.map((pair, at) => {
-        const a = rectOf(pair.a);
-        const b = rectOf(pair.b);
-        if (!a || !b || !endShown(pair.a) || !endShown(pair.b) || !isLevel(geometry, pair.a, pair.b)) return null;
-        const [left, right] = a.x <= b.x ? [a, b] : [b, a];
-        const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
+      {drawnRoutes.map(({ route, key, paint }, at) => {
+        const points = route.points.map((point) => `${point.x},${point.y}`).join(" ");
+        const hitProps = hit(key);
         return (
-          <line
-            key={at}
-            data-testid="map-two-way"
-            x1={left.x + left.width}
-            y1={y}
-            x2={right.x}
-            y2={y}
-            stroke={LINES.twoWayColour}
-            strokeWidth={LINES.twoWay}
-            markerStart={`url(#${markerId}-two)`}
-            markerEnd={`url(#${markerId}-two)`}
-          />
+          <g key={route.id}>
+            <polyline
+              data-testid="map-line"
+              data-line-id={route.id}
+              data-selected={paint.chosen || undefined}
+              data-colour={paint.base}
+              points={points}
+              fill="none"
+              stroke={paint.colour}
+              strokeWidth={paint.width}
+              strokeDasharray={route.dashed ? LINES.dash : undefined}
+              markerEnd={`url(#${routeHeads[at]})`}
+            />
+            {hitProps ? <polyline points={points} {...hitProps} /> : null}
+          </g>
         );
       })}
+      {drawnTwoWays.map(({ two, paint }, at) => {
+        const hitProps = hit(two.key);
+        return (
+          <g key={two.key}>
+            <line
+              data-testid="map-two-way"
+              data-line-key={two.key}
+              data-selected={paint.chosen || undefined}
+              x1={two.from.x}
+              y1={two.from.y}
+              x2={two.to.x}
+              y2={two.to.y}
+              stroke={paint.colour}
+              strokeWidth={paint.width}
+              markerStart={`url(#${twoHeads[at]})`}
+              markerEnd={`url(#${twoHeads[at]})`}
+            />
+            {hitProps ? <line x1={two.from.x} y1={two.from.y} x2={two.to.x} y2={two.to.y} {...hitProps} /> : null}
+          </g>
+        );
+      })}
+      {/* A label with no clear place sits by its line's start, joined to it by a short leader. */}
+      {labels.flatMap((place) => (place.leader ? [<line key={`leader-${place.id}`} data-testid="map-label-leader" x1={place.leader[0].x} y1={place.leader[0].y} x2={place.leader[1].x} y2={place.leader[1].y} stroke={ink.frame} strokeWidth={1} />] : []))}
       </g>
       {/* Notes' leader lines: from the note to the tile, level with its badge. */}
       {Object.values(geometry.notes).map((note) => {
@@ -847,5 +985,19 @@ function Lines({
         return <line key={`note-${note.tile}`} x1={x1} y1={note.leader.y} x2={note.leader.x} y2={note.leader.y} stroke={ink.frame} strokeWidth={1} />;
       })}
     </svg>
+    {/* MS-08b: labels, chips in the canvas's own colour so the line looks cut where one sits. Words for readers are in each tile's description. */}
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      {[...drawnRoutes.map(({ key, style, paint }) => ({ key, style, paint })), ...drawnTwoWays.map(({ two, style, paint }) => ({ key: two.key, style, paint }))].map(({ key, style, paint }) => {
+        const place = labelOf.get(key);
+        const text = style.label?.trim();
+        if (!place || !text) return null;
+        return (
+          <span key={`label-${key}`} data-testid="map-line-label" data-line-key={key} data-fallback={place.fallback || undefined} style={{ ...LINE_LABEL_CHIP, left: place.x, top: place.y, width: place.width, height: place.height, color: paint.colour, background: backgroundOf(layout.background) }}>
+            {text}
+          </span>
+        );
+      })}
+    </div>
+    </>
   );
 }

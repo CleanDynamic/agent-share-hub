@@ -29,6 +29,7 @@ export const layout = (root: MapNode, over: Partial<MapLayout> = {}): MapLayout 
   twoWayDismissed: [],
   hiddenLinks: [],
   linkGutters: {},
+  lineStyles: {},
   ...over,
 });
 
