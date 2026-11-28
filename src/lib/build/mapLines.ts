@@ -537,9 +537,83 @@ export interface RouteOptions {
    * box leaves, a collapsed box, a box outside the drawn range (MS-13), or a removed tile. Absent: every tile with a slot.
    */
   drawn?: ReadonlySet<string>;
+  /** MS-08b: the tidy pass that removes crossings; on unless false (to measure it against plain routing). */
+  tidy?: boolean;
 }
 
 const routeCache = new WeakMap<MapGeometry, Map<string, MapRoute[]>>();
+
+/* ── MS-08b Part 3: fewer crossings ── */
+
+/** A tidier route may be at most this much longer than the one it replaces, in px. */
+export const TIDY_MAX_LONGER = 80;
+/** The port pairs a line tries in the tidy pass, best first. */
+const TIDY_PAIRS = 3;
+
+/** A route's length along its points. */
+export const routeLength = (points: readonly Point[]): number => points.slice(1).reduce((sum, point, at) => sum + Math.abs(point.x - points[at].x) + Math.abs(point.y - points[at].y), 0);
+
+/** How many times two routes cross: a horizontal stretch of one through a vertical stretch of the other, inside both. */
+export function crossingsBetween(a: readonly Point[], b: readonly Point[]): number {
+  let count = 0;
+  for (let i = 0; i + 1 < a.length; i += 1) {
+    for (let j = 0; j + 1 < b.length; j += 1) {
+      const [p, q] = [a[i], a[i + 1]];
+      const [r, t] = [b[j], b[j + 1]];
+      const pHorizontal = Math.abs(p.y - q.y) < EPSILON;
+      const rHorizontal = Math.abs(r.y - t.y) < EPSILON;
+      if (pHorizontal === rHorizontal) continue;
+      const [h0, h1, v0, v1] = pHorizontal ? [p, q, r, t] : [r, t, p, q];
+      const x = v0.x;
+      const y = h0.y;
+      if (x > Math.min(h0.x, h1.x) + EPSILON && x < Math.max(h0.x, h1.x) - EPSILON && y > Math.min(v0.y, v1.y) + EPSILON && y < Math.max(v0.y, v1.y) - EPSILON) count += 1;
+    }
+  }
+  return count;
+}
+
+/** Every crossing between the routes drawn. */
+export function crossingCount(routes: readonly { points: readonly Point[] }[]): number {
+  let count = 0;
+  for (let i = 0; i < routes.length; i += 1) for (let j = i + 1; j < routes.length; j += 1) count += crossingsBetween(routes[i].points, routes[j].points);
+  return count;
+}
+
+/**
+ * Once per layout, after routing and before bundling: a line that crosses others tries the gutters near its two boxes (and
+ * its next best ports), and takes a route that crosses fewer lines for at most `TIDY_MAX_LONGER` px more. Inner lines, lines
+ * inside one box and lines the maker moved to a gutter keep their routes.
+ */
+function tidy(canvas: Canvas, geometry: MapGeometry, drawn: { route: Pick<MapRoute, "points" | "fromSide" | "toSide">; pairs?: { start: Port; end: Port }[]; ends?: [Rect, Rect] }[]): void {
+  const crossingsOf = (at: number, points: readonly Point[]) => drawn.reduce((sum, other, j) => (j === at ? sum : sum + crossingsBetween(points, other.route.points)), 0);
+  drawn.forEach((entry, at) => {
+    if (!entry.pairs || !entry.ends) return;
+    let crossings = crossingsOf(at, entry.route.points);
+    if (!crossings) return;
+    const limit = routeLength(entry.route.points) + TIDY_MAX_LONGER;
+    // The gutters within reach of the two boxes: inside the rectangle round them, one gutter's room more on each side.
+    const [a, b] = entry.ends;
+    const room = MAP_GRID.gutter * 2;
+    const x0 = Math.min(a.x, b.x) - room;
+    const x1 = Math.max(a.x + a.width, b.x + b.width) + room;
+    const y0 = Math.min(a.y, b.y) - room;
+    const y1 = Math.max(a.y + a.height, b.y + b.height) + room;
+    const near = geometry.gutters.filter((gutter) => overlap(gutter.x, gutter.x + gutter.width, x0, x1) > EPSILON && overlap(gutter.y, gutter.y + gutter.height, y0, y1) > EPSILON);
+    for (const pass of [null, ...near]) {
+      for (const { start, end } of entry.pairs.slice(0, TIDY_PAIRS)) {
+        const path = search(canvas, start, end, pass);
+        if (!path) continue;
+        const points = simplify(path.points);
+        if (routeLength(points) > limit + EPSILON) continue;
+        const now = crossingsOf(at, points);
+        if (now >= crossings) continue;
+        crossings = now;
+        entry.route = { points, fromSide: start.side, toSide: end.side };
+        if (!crossings) return;
+      }
+    }
+  });
+}
 
 /**
  * Every visible line drawn: right angles only, through gutters only, never across a box but the two end boxes' padding.
@@ -554,6 +628,7 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
     lines.map((line) => [line.id, line.from, line.to, line.hidden, line.dashed, line.inner]),
     options.drawn ? [...options.drawn].sort() : null,
     layout.linkGutters,
+    options.tidy !== false,
   ]);
   let cached = routeCache.get(geometry);
   if (!cached) routeCache.set(geometry, (cached = new Map()));
@@ -588,7 +663,8 @@ function routeAll(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick
     slotsIn,
   };
   const boxById = new Map(boxes(layout).map((box) => [box.id, box]));
-  const drawn: { line: MapLine; route: Pick<MapRoute, "points" | "fromSide" | "toSide"> }[] = [];
+  /** `pairs`: the ports a gutter line could use, best first, for the tidy pass. Absent: an inner or in-box line, or one the maker forced. */
+  const drawn: { line: MapLine; route: Pick<MapRoute, "points" | "fromSide" | "toSide">; pairs?: { start: Port; end: Port }[]; ends?: [Rect, Rect] }[] = [];
 
   for (const line of lines) {
     if (line.hidden || !shown(line.from) || !shown(line.to)) continue;
@@ -620,18 +696,27 @@ function routeAll(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick
       }
       if (found) break;
     }
-    if (found) drawn.push({ line, route: { points: simplify(found.points), fromSide: found.start.side, toSide: found.end.side } });
+    if (found) drawn.push({ line, route: { points: simplify(found.points), fromSide: found.start.side, toSide: found.end.side }, ...(forced ? {} : { pairs, ends: [boxA, boxB] as [Rect, Rect] }) });
   }
 
-  const bundled = bundle(drawn.map(({ line, route }) => (line.inner ? [] : route.points)));
-  return drawn.map(({ line, route }, at) => ({
-    id: line.id,
-    from: line.from,
-    to: line.to,
-    points: line.inner ? route.points : bundled[at],
-    fromSide: route.fromSide,
-    toSide: route.toSide,
-    dashed: line.dashed,
-    inner: line.inner,
-  }));
+  const finish = (entries: typeof drawn): MapRoute[] => {
+    const bundled = bundle(entries.map(({ line, route }) => (line.inner ? [] : route.points)));
+    return entries.map(({ line, route }, at) => ({
+      id: line.id,
+      from: line.from,
+      to: line.to,
+      points: line.inner ? route.points : bundled[at],
+      fromSide: route.fromSide,
+      toSide: route.toSide,
+      dashed: line.dashed,
+      inner: line.inner,
+    }));
+  };
+  const plain = finish(drawn);
+  if (options.tidy === false) return plain;
+  const tidied = drawn.map((entry) => ({ ...entry }));
+  tidy(canvas, geometry, tidied);
+  const tidier = finish(tidied);
+  // Bundling sets lines apart after the tidy pass judged them: the tidied routes stand only if they cross no more once bundled.
+  return crossingCount(tidier) <= crossingCount(plain) ? tidier : plain;
 }

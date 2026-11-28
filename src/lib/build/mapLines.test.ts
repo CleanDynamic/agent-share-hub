@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { mapSandboxFixture } from "@/dev/fixtures/mapSandbox";
 
 import { MAP_GRID, geometryOf, type MapGeometry, type Rect } from "./mapGeometry";
-import type { MapLayout } from "./mapLayout";
-import { LANE_SPACING, hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute, type Point } from "./mapLines";
+import { boxes, type MapLayout } from "./mapLayout";
+import { LANE_SPACING, crossingCount, crossingsBetween, hiddenCount, mapLinks, routeLines, type MapLine, type MapRoute, type Point } from "./mapLines";
+import { allowedDrops, orderFacts } from "./mapOrder";
 import { INBOX, box, fiftyLayout, inbox, inboxBare, layout, measureFor, split } from "./mapSandboxTestSupport";
 
 const fixture = mapSandboxFixture("supportInbox");
@@ -209,7 +210,11 @@ describe("routing rules", () => {
     const padding = routeOf(routes, "a1>a3:uses");
     expect(padding).toMatchObject({ fromSide: "right", toSide: "right" });
     const lane = geometry.nodes.A.x + geometry.nodes.A.width - MAP_GRID.padding / 2;
-    expect(padding.points.map((point) => point.x)).toEqual([geometry.tiles.a1.x + geometry.tiles.a1.width, lane, lane, geometry.tiles.a3.x + geometry.tiles.a3.width]);
+    const xs = padding.points.map((point) => point.x);
+    expect([xs[0], xs[3]]).toEqual([geometry.tiles.a1.x + geometry.tiles.a1.width, geometry.tiles.a3.x + geometry.tiles.a3.width]);
+    // In the padding lane. MS-08b's tidy pass can take a2's line along the same lane, and bundling then sets the two apart.
+    expect(xs[1]).toBe(xs[2]);
+    expect(Math.abs(xs[1] - lane)).toBeLessThanOrEqual(LANE_SPACING / 2);
     expectRightAngles(routes);
     expectClearOfBoxes(geometry, routes);
   });
@@ -309,5 +314,105 @@ describe("a line is drawn only when both its ends are drawn", () => {
     const lines = linesOf(map);
     expect(routeLines(geometry, lines, map)).toBe(routeLines(geometry, linesOf(map), map));
     expect(routeLines(geometry, lines, map, { drawn: new Set(["p1"]) })).not.toBe(routeLines(geometry, lines, map));
+  });
+});
+
+/* ── MS-08b Part 3: tidier lines after any change ── */
+
+describe("tidier lines after any change", () => {
+  const fifty = mapSandboxFixture("fiftyTiles");
+  const facts = orderFacts(fifty.steps, fifty.groups, fifty.files, fifty.results);
+  const measure = measureFor("fiftyTiles");
+  const routesOf = (map: MapLayout, tidy = true) => routeLines(geometryOf(map, measure), linesOf(map, "fiftyTiles"), map, { tidy });
+  /** A seeded generator: the same moves every run. */
+  const seeded = (seed: number) => {
+    let state = seed >>> 0;
+    return () => (state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  };
+  /** 50 random allowed moves of boxes and tiles, each layout kept. */
+  const walk = (() => {
+    const random = seeded(19);
+    const out: { before: MapLayout; after: MapLayout; moved: string[] }[] = [];
+    let map = fiftyLayout();
+    for (let round = 0; round < 200 && out.length < 50; round += 1) {
+      const all = boxes(map);
+      const one = all[Math.floor(random() * all.length)];
+      const tile = random() < 0.4 && one.tiles.length > 1 ? one.tiles[Math.floor(random() * one.tiles.length)] : null;
+      const allowed = allowedDrops(map, measure, facts, tile ? { tile } : { box: one.id }).filter((drop) => drop.allowed);
+      if (!allowed.length) continue;
+      const next = allowed[Math.floor(random() * allowed.length)].result as MapLayout;
+      out.push({ before: map, after: next, moved: tile ? [tile] : one.tiles });
+      map = next;
+    }
+    return out;
+  })();
+
+  it("50 random allowed moves: never more crossings than routing the same layout from scratch with no tidy pass", () => {
+    expect(walk).toHaveLength(50);
+    let removed = 0;
+    /** Moves where lines the move didn't touch gained crossings (the gutters moved under them): reported, not refused. */
+    let beyondOwn = 0;
+    for (const { before, after, moved } of walk) {
+      const tidied = routesOf(after);
+      const plain = routesOf(after, false);
+      expect(crossingCount(tidied)).toBeLessThanOrEqual(crossingCount(plain));
+      removed += crossingCount(plain) - crossingCount(tidied);
+      // What the move's own lines cross is what the move needs; every other crossing is no more than before it.
+      const own = (route: MapRoute) => moved.includes(route.from) || moved.includes(route.to);
+      const ownCrossings = tidied.filter(own).reduce((sum, route) => sum + tidied.filter((other) => other !== route && !own(other)).reduce((n, other) => n + crossingsBetween(route.points, other.points), 0), 0);
+      if (crossingCount(tidied) > crossingCount(routesOf(before)) + ownCrossings + crossingCount(tidied.filter(own))) beyondOwn += 1;
+    }
+    // eslint-disable-next-line no-console -- the prompt asks for the numbers in the report
+    console.info(`MS-08b tidy, 50 random moves on 50 tiles: ${removed} crossings removed against plain routing; ${beyondOwn} moves added crossings beyond their own lines'`);
+  });
+
+  it("tidies within MS-04's 30 ms on the 50-tile build, after shuffling too", () => {
+    const layouts = [fiftyLayout(), ...walk.filter((_, at) => at % 10 === 9).map((step) => step.after)];
+    let worst = 0;
+    for (const map of layouts) {
+      const geometry = geometryOf(map, measure);
+      const lines = linesOf(map, "fiftyTiles");
+      const runs = 5;
+      const fresh = Array.from({ length: runs }, () => ({ ...geometry }));
+      const started = performance.now();
+      for (let run = 0; run < runs; run += 1) routeLines(fresh[run], lines, map);
+      worst = Math.max(worst, (performance.now() - started) / runs);
+    }
+    // eslint-disable-next-line no-console -- the prompt asks for the number in the report
+    console.info(`MS-08b routeLines with the tidy pass, 50 tiles, worst of ${layouts.length} layouts: ${worst.toFixed(2)} ms`);
+    expect(worst).toBeLessThan(30);
+  });
+
+  it("short links inside a box stay short: an inner line is one drop, the same with or without the tidy pass", () => {
+    for (const { after } of walk.slice(0, 20)) {
+      const tidied = routesOf(after);
+      const plain = routesOf(after, false);
+      for (const route of tidied.filter((one) => one.inner)) {
+        expect(route.points).toHaveLength(2);
+        expect(route.points).toEqual(plain.find((one) => one.id === route.id)?.points);
+      }
+    }
+  });
+
+  it("parallel lines keep apart along shared gutters after every change: no two lines share a stretch at one place", () => {
+    for (const { after } of walk.slice(0, 20)) {
+      const runs = routesOf(after).flatMap((route) => segments(route.points).map(([a, b]) => ({ id: route.id, a, b })));
+      for (let i = 0; i < runs.length; i += 1) {
+        for (let j = i + 1; j < runs.length; j += 1) {
+          const [p, q] = [runs[i], runs[j]];
+          if (p.id === q.id) continue;
+          const vertical = (r: typeof p) => Math.abs(r.a.x - r.b.x) < EPSILON && Math.abs(r.a.y - r.b.y) > EPSILON;
+          const horizontal = (r: typeof p) => Math.abs(r.a.y - r.b.y) < EPSILON && Math.abs(r.a.x - r.b.x) > EPSILON;
+          if (vertical(p) && vertical(q) && Math.abs(p.a.x - q.a.x) < EPSILON) {
+            const shared = Math.min(Math.max(p.a.y, p.b.y), Math.max(q.a.y, q.b.y)) - Math.max(Math.min(p.a.y, p.b.y), Math.min(q.a.y, q.b.y));
+            expect(shared, `${p.id} and ${q.id} share a vertical stretch`).toBeLessThanOrEqual(EPSILON);
+          }
+          if (horizontal(p) && horizontal(q) && Math.abs(p.a.y - q.a.y) < EPSILON) {
+            const shared = Math.min(Math.max(p.a.x, p.b.x), Math.max(q.a.x, q.b.x)) - Math.max(Math.min(p.a.x, p.b.x), Math.min(q.a.x, q.b.x));
+            expect(shared, `${p.id} and ${q.id} share a horizontal stretch`).toBeLessThanOrEqual(EPSILON);
+          }
+        }
+      }
+    }
   });
 });
