@@ -244,6 +244,10 @@ describe("Split", () => {
     expect(fresh).not.toBe(S2);
     expect(boxes(map.layout)).toHaveLength(boxes(before).length + 1);
     expect(map.editor.geometry?.nodes[fresh].y).toBeGreaterThan((map.editor.geometry?.nodes[S2] as { y: number }).y);
+    // The new half is as tall as its contents, its line for the maker included: nothing is cut off.
+    const head = screen.getAllByTestId("map-empty-hint").length;
+    expect(head).toBe(1);
+    expect(map.editor.geometry?.nodes[fresh].height).toBeGreaterThanOrEqual(2 * MAP_GRID.padding + 20 + 40);
     // Every column's entries are still 0: the split stored no height.
     const columns = (node: MapLayout["root"]): MapSplit[] => (node.kind === "split" ? [...(node.dir === "down" ? [node] : []), ...node.children.flatMap(columns)] : node.kind === "region" ? columns(node.child) : []);
     expect(columns(map.layout.root).flatMap((each) => each.sizes).every((size) => size === 0)).toBe(true);
