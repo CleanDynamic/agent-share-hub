@@ -25,6 +25,12 @@ const ALLOWED: { file: string; tag: string; rule: string; reason: string }[] = [
     rule: "click",
     reason: "MS-06: a click on the canvas's own background clears the selection; Escape in the canvas column does it from the keyboard (MapEditor).",
   },
+  {
+    file: "src/pages/site/compose/MapCanvas.tsx",
+    tag: "span",
+    rule: "click",
+    reason: "MS-07b: a box's S badge and a frame's tab select their region with the pointer; both are aria-hidden and the box itself is the keyboard's. Selecting a region from the keyboard is MS-09 Part 1's.",
+  },
 ];
 
 /** A file whose first line says it is a test's own host (ca26.menuHost.tsx) is not the site. */
