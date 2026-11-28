@@ -14,4 +14,4 @@ The prompts **BF-00 to BF-15** are in `design/prompts/bf-series/`: `README.md` h
 
 ## MS series (Map sandbox)
 
-The prompts **MS-00 to MS-15** are in `design/prompts/ms-series/`: `README.md` holds the order, the rules, the stored shape and the decisions, `MODEL.md` holds the full model, and each prompt is `MS-nn-<name>.md`. When asked to run "MS-01", "ms 1" or similar, open the file with that number and follow it. The boards it compares against are the pictures in `design/reference/sandbox/`, with example map files in `design/reference/sandbox/examples/`.
+The prompts **MS-00 to MS-15**, plus **MS-07b** (which runs between MS-07 and MS-08), are in `design/prompts/ms-series/`: `README.md` holds the order, the rules, the stored shape and the decisions, `MODEL.md` holds the full model, and each prompt is `MS-nn-<name>.md`. When asked to run "MS-01", "ms 1", "MS-07b" or similar, open the file with that number and follow it. The boards it compares against are the pictures in `design/reference/sandbox/`, with example map files in `design/reference/sandbox/examples/`.

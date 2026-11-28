@@ -42,8 +42,9 @@ Each prompt runs after the one before it has merged, one at a time, in number or
 | MS-05 | Start from the build, and the canvas drawn read-only | no |
 | MS-06 | The editor: Sources, toolbar, selection, floating bar, undo, saving | no |
 | MS-07 | Shaping tools in the editor | no |
-| MS-08 | Moving boxes and tiles, with the order checked during the drag | no |
-| MS-09 | Sessions and parts: frames, opened frames, outlines | no |
+| MS-07b | Fewer controls, heights from contents, one layout on screen, containers that never repeat | no |
+| MS-08 | Moving boxes and tiles: they can only settle in allowed places | no |
+| MS-09 | Sessions and parts: frames, opened frames, outlines, never more than two nested | no |
 | MS-10 | Inside a box: layout, reorder, indent, Show, titles, explanations, notes | no |
 | MS-11 | Lines and two-way arrows in the editor | no |
 | MS-12 | Style and helpers: box style, background, numbers, Tidy, Collapse, Start from the build | no |
@@ -122,7 +123,7 @@ These settle what `MODEL.md` leaves open. Every prompt follows them.
      kind: "split"; id: string;
      /** "across": children side by side (sizes are widths). "down": children one above the other (sizes are extra height). */
      dir: "across" | "down";
-     /** across: proportions that add up to 1. down: each child's minimum height in px beyond its contents, 0 for none. */
+     /** across: proportions that add up to 1. down: space added below each child by "Add space below", in 24 px steps from 0 to 240 (MS-07b). Heights otherwise come from contents. */
      sizes: number[];
      children: MapNode[];
    }
@@ -168,6 +169,9 @@ These settle what `MODEL.md` leaves open. Every prompt follows them.
     - **Not on the map:** the List's drag handle and its reorder controls, "Show full prompt", Uses chips (the lines carry uses), and anything that edits the step. The ··· menu holds the map's own actions (Show, Add note, Remove from box) and "Open in the build".
     - **Settings sit inside the tile.** Switching on Settings with Show adds the part inside the card, and the tile grows. Nothing floats beside a tile except its note.
     - If the List's tile can't be rendered outside the List as it is, MS-05 extracts the presentational part into one shared component that both the List and the map use, with the List's tests still passing. It never copies the markup.
+15. **Heights come from contents.** A box is as tall as its contents; boxes side by side share their top and bottom edges; the canvas is as tall as its rows. Makers never set a height. The one stored height is "Add space below" (24 px steps, 0 to 240), in the box's ··· menu. No handle, key, Even out or Match changes a height (MS-07b).
+16. **One way to do each thing.** A width changes by the gutter drag or the left and right handles (pointer), or Ctrl or Cmd with → and ← (add Shift for the left edge). The floating bar shows only what's useful for the selection (MS-07b's table); everything else goes in its ··· menu, and a control that can't act isn't shown on the bar. Where a later prompt says "the floating bar gets" a control, put it in the ··· menu instead, except the Show checkboxes on a selected tile (MS-10), which stay on the tile's bar. Moves can only settle in allowed places; reasons appear when someone rests on a blocked place, not after a drop (MS-08). Only one layout is ever drawn: a preview replaces the stored layout while it shows.
+17. **Containers never repeat.** A session region holding one box draws no frame (the box head stands for it). Two nested regions enclosing the same boxes draw one frame with both names on its tab ("Part B · S3 Draft and send"). No name appears twice in one nest, and no more than two frames (part, then session) are ever nested on screen. The stored tree keeps its regions; only the drawing follows this rule (MS-07b, MS-09).
 
 ## Vocabulary
 
