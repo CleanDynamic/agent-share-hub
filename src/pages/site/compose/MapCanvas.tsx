@@ -298,7 +298,16 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
 
   /* ── lines ── */
   const lines = useMemo<MapLine[]>(() => mapLinks(steps, files, layout, results), [steps, files, layout, results]);
-  const routes = useMemo<MapRoute[]>(() => routeLines(geometry, lines, layout), [geometry, lines, layout]);
+  /** MS-08b: the tiles drawn on screen; a line is drawn only between two of them (never into a lifted box's empty place). */
+  const drawnTiles = useMemo(() => {
+    const out = new Set(Object.keys(geometry.tiles));
+    if (lifted) {
+      out.delete(lifted);
+      for (const box of boxes(layout)) if (box.id === lifted) box.tiles.forEach((tile) => out.delete(tile));
+    }
+    return out;
+  }, [geometry, layout, lifted]);
+  const routes = useMemo<MapRoute[]>(() => routeLines(geometry, lines, layout, { drawn: drawnTiles }), [geometry, lines, layout, drawnTiles]);
   const describe = useMemo(() => {
     const out = new Map<string, string[]>();
     for (const line of lines) {

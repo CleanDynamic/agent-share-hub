@@ -530,13 +530,42 @@ function bundle(routes: Point[][]): Point[][] {
   });
 }
 
+/** What `routeLines` is told besides the geometry. */
+export interface RouteOptions {
+  /**
+   * MS-08b: the tiles drawn on screen. A line is drawn only when both its ends are among them: never into the gap a lifted
+   * box leaves, a collapsed box, a box outside the drawn range (MS-13), or a removed tile. Absent: every tile with a slot.
+   */
+  drawn?: ReadonlySet<string>;
+}
+
+const routeCache = new WeakMap<MapGeometry, Map<string, MapRoute[]>>();
+
 /**
  * Every visible line drawn: right angles only, through gutters only, never across a box but the two end boxes' padding.
- * Inner lines are one straight drop. A line whose tile has no slot (in a collapsed box or frame), or that no gutter can
- * carry, is left out. `layout.linkGutters` forces a line's middle stretch through the named gutter (an index into
- * `geometry.gutters`) when that gutter exists and a path along it does.
+ * Inner lines are one straight drop. A line with an end not drawn (`options.drawn`; a tile with no slot is never drawn), or
+ * that no gutter can carry, is left out. `layout.linkGutters` forces a line's middle stretch through the named gutter (an
+ * index into `geometry.gutters`) when that gutter exists and a path along it does.
+ *
+ * MS-08b: worked out once per geometry, lines and drawn set, so a pointer move that keeps the same layout routes nothing.
  */
-export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">): MapRoute[] {
+export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">, options: RouteOptions = {}): MapRoute[] {
+  const key = JSON.stringify([
+    lines.map((line) => [line.id, line.from, line.to, line.hidden, line.dashed, line.inner]),
+    options.drawn ? [...options.drawn].sort() : null,
+    layout.linkGutters,
+  ]);
+  let cached = routeCache.get(geometry);
+  if (!cached) routeCache.set(geometry, (cached = new Map()));
+  const found = cached.get(key);
+  if (found) return found;
+  const routes = routeAll(geometry, lines, layout, options);
+  cached.set(key, routes);
+  return routes;
+}
+
+function routeAll(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">, options: RouteOptions): MapRoute[] {
+  const shown = (tile: string) => Boolean(geometry.tiles[tile]) && (!options.drawn || options.drawn.has(tile));
   const slotsIn = new Map<string, TileSlot[]>();
   Object.values(geometry.tiles).forEach((slot) => slotsIn.set(slot.box, [...(slotsIn.get(slot.box) ?? []), slot]));
   // A frame's inset is the only space between a full-width box and the frame round it, so its sides and bottom carry lines
@@ -562,7 +591,7 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
   const drawn: { line: MapLine; route: Pick<MapRoute, "points" | "fromSide" | "toSide"> }[] = [];
 
   for (const line of lines) {
-    if (line.hidden) continue;
+    if (line.hidden || !shown(line.from) || !shown(line.to)) continue;
     const a = geometry.tiles[line.from];
     const b = geometry.tiles[line.to];
     if (!a || !b) continue;

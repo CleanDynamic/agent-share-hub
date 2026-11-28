@@ -233,10 +233,81 @@ describe("the 50-tile build", () => {
     expectClearOfBoxes(geometry, once);
     const runs = 20;
     const started = performance.now();
-    for (let run = 0; run < runs; run += 1) routeLines(geometry, lines, map);
+    // A fresh geometry object each run: MS-08b caches routes by geometry, and the number is the routing's.
+    const fresh = Array.from({ length: runs }, () => ({ ...geometry }));
+    for (let run = 0; run < runs; run += 1) routeLines(fresh[run], lines, map);
     const each = (performance.now() - started) / runs;
     // eslint-disable-next-line no-console -- the prompt asks for the number in the report
     console.info(`MS-04 routeLines, 50 tiles, ${lines.length} lines: ${each.toFixed(2)} ms per run over ${runs} runs`);
     expect(each).toBeLessThan(30);
+  });
+});
+
+/* ── MS-08b Part 1: no line ever ends at nothing ── */
+
+describe("a line is drawn only when both its ends are drawn", () => {
+  /** Every route's first and last points lie on the edge of a drawn tile's slot: its own two ends. */
+  function expectEndsOnDrawnSlots(geometry: MapGeometry, routes: readonly MapRoute[], drawn: ReadonlySet<string>) {
+    const onEdge = (point: Point, rect: Rect) => {
+      const inX = point.x >= rect.x - EPSILON && point.x <= rect.x + rect.width + EPSILON;
+      const inY = point.y >= rect.y - EPSILON && point.y <= rect.y + rect.height + EPSILON;
+      return ((Math.abs(point.x - rect.x) < EPSILON || Math.abs(point.x - rect.x - rect.width) < EPSILON) && inY) || ((Math.abs(point.y - rect.y) < EPSILON || Math.abs(point.y - rect.y - rect.height) < EPSILON) && inX);
+    };
+    for (const route of routes) {
+      expect(drawn.has(route.from) && drawn.has(route.to), `${route.id} has both ends drawn`).toBe(true);
+      expect(onEdge(route.points[0], geometry.tiles[route.from]), `${route.id} starts on ${route.from}`).toBe(true);
+      expect(onEdge(route.points[route.points.length - 1], geometry.tiles[route.to]), `${route.id} ends on ${route.to}`).toBe(true);
+    }
+  }
+  const all = (geometry: MapGeometry) => new Set(Object.keys(geometry.tiles));
+
+  it("a lifted box: none of its tiles' lines", () => {
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const drawn = all(geometry);
+    ["p1", "f2", "p3"].forEach((tile) => drawn.delete(tile));
+    const routes = routeLines(geometry, linesOf(map), map, { drawn });
+    expect(routes.some((route) => ["p1", "f2", "p3"].includes(route.from) || ["p1", "f2", "p3"].includes(route.to))).toBe(false);
+    expect(routes.some((route) => route.id === "c5>k6:tests")).toBe(true);
+    expectEndsOnDrawnSlots(geometry, routes, drawn);
+  });
+
+  it("a collapsed box: its tiles have no slot, so none of their lines", () => {
+    const map = inbox();
+    const collapsed: MapLayout = { ...map, root: JSON.parse(JSON.stringify(map.root).replace('"id":"m-s2"', '"id":"m-s2","collapsed":true')) };
+    const geometry = geometryOf(collapsed, INBOX);
+    expect(geometry.tiles.c5).toBeUndefined();
+    const routes = routeLines(geometry, linesOf(collapsed), collapsed);
+    expect(routes.some((route) => ["p4", "c5", "k6"].includes(route.from) || ["p4", "c5", "k6"].includes(route.to))).toBe(false);
+    expectEndsOnDrawnSlots(geometry, routes, all(geometry));
+  });
+
+  it("a tile outside the drawn range: none of its lines", () => {
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const drawn = all(geometry);
+    drawn.delete("a7");
+    const routes = routeLines(geometry, linesOf(map), map, { drawn });
+    expect(routes.some((route) => route.from === "a7" || route.to === "a7")).toBe(false);
+    expectEndsOnDrawnSlots(geometry, routes, drawn);
+  });
+
+  it("a tile removed from the build: no line reaches its place", () => {
+    const removed = mapSandboxFixture("removedTile");
+    const map = { ...inboxBare(), root: split("m-root", "down", [box("m-x", removed.steps.map((step) => step.id).concat("q-gone"))]) };
+    const geometry = geometryOf(map, INBOX);
+    const routes = routeLines(geometry, mapLinks(removed.steps, removed.files, map, removed.results), map);
+    expect(routes.some((route) => route.from === "q-gone" || route.to === "q-gone")).toBe(false);
+    const drawn = all(geometry);
+    drawn.delete("q-gone");
+    expectEndsOnDrawnSlots(geometry, routes, drawn);
+  });
+
+  it("routes once per layout: the same geometry, lines and drawn set give the same routes", () => {
+    const map = inbox();
+    const geometry = geometryOf(map, INBOX);
+    const lines = linesOf(map);
+    expect(routeLines(geometry, lines, map)).toBe(routeLines(geometry, linesOf(map), map));
+    expect(routeLines(geometry, lines, map, { drawn: new Set(["p1"]) })).not.toBe(routeLines(geometry, lines, map));
   });
 });
