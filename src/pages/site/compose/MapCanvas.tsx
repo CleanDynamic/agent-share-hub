@@ -116,7 +116,8 @@ export type BoxText = "title" | "explanation";
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
 const ESTIMATE = { tile: 120, title: 20, explanation: 18, hint: 40 } as const;
-const NOTE_WIDTH = 200;
+/** A note's column width (MS-10 places the note field there too). */
+export const NOTE_WIDTH = 200;
 /** A drawn frame's name tab reaches this far below the frame's top edge, and as far above it. */
 const FRAME_HEAD = 8;
 /** MS-09: the line under a frame's tab (its explanation) adds this much to the frame's head. */

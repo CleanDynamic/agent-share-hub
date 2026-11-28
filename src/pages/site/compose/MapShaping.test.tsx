@@ -711,9 +711,10 @@ describe("the floating bar", () => {
     act(() => boxEl(F(1)).focus());
     press("ArrowRight", { ctrlKey: true, metaKey: true });
     expect(barButtons()).toEqual(["map-split", "map-even-out", "map-remove-box", "map-more"]);
-    expect(await moreItems()).toEqual(["map-span", "map-add-space"]);
+    // MS-10 puts a box's title and explanation first (its layout and notes side are radio items, not counted here).
+    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space"]);
     fireEvent.click(await more("map-add-space"));
-    expect(await moreItems()).toEqual(["map-span", "map-add-space", "map-remove-space"]);
+    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space", "map-remove-space"]);
     expect(screen.getByTestId("map-more")).toHaveAccessibleName("More for Box · S1");
   });
 
@@ -764,11 +765,11 @@ describe("the floating bar", () => {
     expect(barButtons()).toEqual(["map-open-frame", "map-more"]);
   });
 
-  it("a tile: its name and nothing to act on yet", () => {
+  it("a tile: its name, its Show checkboxes (MS-10) and its ···, and no shaping tool", () => {
     draw();
     fireEvent.click(within(boxEl(S1)).getAllByTestId("step-card")[0]);
     expect(screen.getByTestId("map-floating-name")).toHaveTextContent("Tile 1");
-    expect(barButtons()).toEqual([]);
+    expect(barButtons()).toEqual(["map-show-text", "map-more"]);
   });
 });
 

@@ -19,17 +19,21 @@
    one's result. Each press says one thing: how many blocked places it skipped and the first reason not yet said in this
    pick-up ("Skipped 3 places. …"), then where it landed. Enter drops (one step), Escape puts it back.
 
-   The last tile of a box doesn't lift: it says "Remove the box instead." */
+   The last tile of a box doesn't lift: it says "Remove the box instead."
+
+   MS-10: INSIDE ITS OWN BOX a tile's places are its box's (`within`, from `useInside`): where among the other tiles it would
+   land, only where the build's order allows, marked with a line in the gap before it; a step right or left at its own place
+   indents it or brings it back. A blocked place says why after a rest, as any other. */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { geometryOf, MAP_GRID, type MapGeometry } from "@/lib/build/mapGeometry";
+import { geometryOf, MAP_GRID, TILE_GAP, type MapGeometry } from "@/lib/build/mapGeometry";
 import { boxOfTile, MAP_LAYOUT_COPY, nodeById } from "@/lib/build/mapLayout";
 import type { Drop, OrderFacts } from "@/lib/build/mapOrder";
 
-import { canvasScope, MOVE, MOVE_BAR, MOVE_BLOCKED_BOX, MOVE_OUTLINE, moveBlockedEdge } from "./canvasRecipes";
+import { canvasScope, MOVE, MOVE_BAR, MOVE_BLOCKED_BOX, MOVE_OUTLINE, moveBlockedEdge, REORDER, REORDER_LINE } from "./canvasRecipes";
 import { heldShadow } from "./listNest";
 import { distanceToEdge, dropSentence, keyOrder, MAP_MOVING_COPY, placeKey, placesFor, spotAt, type MovingThing } from "./mapMoving";
 import type { MapEditor } from "./useMapEditor";
@@ -54,6 +58,11 @@ export interface MovingInput {
   /** Focus a box once it is drawn. */
   focusBox: (id: string) => void;
   announce: (message: string) => void;
+  /**
+   * MS-10: a tile's place inside its own box under the pointer (`start`: where it lifted, in canvas px): a "within" place,
+   * null for no place (its own), or undefined when the pointer isn't over its box (the moves' places then).
+   */
+  within?: (tile: string, pointer: { x: number; y: number }, start: { x: number; y: number }) => Drop | null | undefined;
 }
 
 export interface Moving {
@@ -85,6 +94,8 @@ interface Carry {
   over: Drop | null;
   /** By pointer: canvas px. */
   pointer: { x: number; y: number } | null;
+  /** By pointer: where it lifted, canvas px (MS-10: a step right from here indents). */
+  start: { x: number; y: number } | null;
   /** By key: the places in reading order, where the keys are, and the reasons already said. */
   order: Drop[];
   at: number;
@@ -113,7 +124,7 @@ const REASON_ABOVE = 40;
 /** Things inside a tile that keep their own press: its ··· menu, links, fields. */
 const OWN_PRESS = '[aria-haspopup], a[href], input, textarea, select, [contenteditable="true"]';
 
-export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerAt, zoom, background, focusBox, announce }: MovingInput): Moving {
+export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerAt, zoom, background, focusBox, announce, within }: MovingInput): Moving {
   const [carry, setCarry] = useState<Carry | null>(null);
   const [copy, setCopy] = useState<Copy | null>(null);
   const [client, setClient] = useState<{ x: number; y: number } | null>(null);
@@ -127,11 +138,11 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
   /** The canvas as drawn: the target's result while one is shown, else the stored layout. Marks are drawn on it. */
   const drawn = useMemo<MapGeometry | null>(() => (editor.preview && editor.measure ? geometryOf(editor.preview, editor.measure) : editor.geometry), [editor.preview, editor.measure, editor.geometry]);
 
-  const latest = useRef({ editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom });
-  latest.current = { editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom };
+  const latest = useRef({ editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom, within });
+  latest.current = { editor, carry, facts, boxName, tileName, toCanvas, pointerAt, announce, zoom, within };
 
   const nameOf = useCallback((moving: MovingThing) => ("box" in moving ? latest.current.boxName(moving.box) : latest.current.tileName("tile" in moving ? moving.tile : moving.source)), []);
-  const sentenceOf = useCallback((moving: MovingThing, drop: Drop) => dropSentence(moving, nameOf(moving), drop, latest.current.boxName(drop.target)), [nameOf]);
+  const sentenceOf = useCallback((moving: MovingThing, drop: Drop) => drop.sentence ?? dropSentence(moving, nameOf(moving), drop, latest.current.boxName(drop.target)), [nameOf]);
 
   const clearRest = useCallback(() => {
     if (rest.current) clearTimeout(rest.current);
@@ -191,7 +202,11 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       const geometry = state.geometry;
       const pointer = to(clientX, clientY);
       if (!geometry) return { ...now, pointer };
-      const spot = spotAt(pointer, now.places, geometry);
+      // MS-10: over its own box, away from its edges (which still split the tile out beside it), a tile's places are among
+      // its box's tiles.
+      const found = spotAt(pointer, now.places, geometry);
+      const inside = "tile" in now.moving && !(found && found !== "out" && found.kind === "insert") ? latest.current.within?.(now.moving.tile, pointer, now.start ?? pointer) : undefined;
+      const spot = inside !== undefined ? inside : found;
       // Only an allowed place under the pointer is a target: a blocked place, or none, draws the stored layout.
       const target = spot && spot !== "out" && spot.allowed ? spot : null;
       const over = spot && spot !== "out" && !spot.allowed ? spot : null;
@@ -233,7 +248,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       setCopy({ el: liftedCopy(held.el, heldShadow(dusk), rect), grabX: held.x - rect.left, grabY: held.y - rect.top, scale: "source" in held.what ? 1 : scale, canvas: !("source" in held.what) });
       setClient({ x: clientX, y: clientY });
       if (typeof document !== "undefined") document.body.style.userSelect = "none";
-      const started: Carry = { moving: held.what, via: "pointer", places, target: null, over: null, pointer: null, order: [], at: -1, told: new Set() };
+      const started: Carry = { moving: held.what, via: "pointer", places, target: null, over: null, pointer: null, start: to(clientX, clientY), order: [], at: -1, told: new Set() };
       setCarry(follow(started, clientX, clientY));
     },
     [dusk, end, follow],
@@ -338,7 +353,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       return true;
     }
     carriedOn.current = layout;
-    setCarry({ moving, via: "keys", places, target: null, over: null, pointer: null, order, at: -1, told: new Set() });
+    setCarry({ moving, via: "keys", places, target: null, over: null, pointer: null, start: null, order, at: -1, told: new Set() });
     announce(MAP_MOVING_COPY.pickedUp(nameOf(moving), allowed));
     return true;
   };
@@ -413,7 +428,11 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
           if (!target && distanceToEdge(shown.pointer as { x: number; y: number }, found, place.side) > MOVE.reach) return null;
           return <span key={placeKey(place)} data-testid="map-drop-bar" data-place={placeKey(place)} data-target={target || undefined} style={{ ...MOVE_BAR, ...barRect(rect, place.side, drawn) }} />;
         })}
-        {shown.target && shown.target.kind !== "insert" && drawn.nodes[shown.target.target] ? (
+        {/* MS-10: where a tile lands among its box's tiles: a line in the gap before it, on the result drawn. */}
+        {shown.target?.kind === "within" && "tile" in shown.moving && drawn.tiles[shown.moving.tile] ? (
+          <span data-testid="map-reorder-line" style={{ ...REORDER_LINE, ...reorderLine(drawn, shown.moving.tile) }} />
+        ) : null}
+        {shown.target && shown.target.kind !== "insert" && shown.target.kind !== "within" && drawn.nodes[shown.target.target] ? (
           <span data-testid="map-drop-outline" data-place={placeKey(shown.target)} style={{ ...MOVE_OUTLINE, ...boxRect(drawn, shown.target.target) }} />
         ) : null}
         {/* A blocked place is dimmed where the pointer rests on it: where it was found. */}
@@ -445,6 +464,17 @@ function barRect(rect: { x: number; y: number; width: number; height: number }, 
   }
   const middle = side === "top" ? rect.y - GUTTER / 2 : rect.y + rect.height + GUTTER / 2;
   return { left: rect.x, top: clamp(middle - half, geometry.height), width: rect.width, height: MOVE.bar };
+}
+
+/** The line before a tile where it lands: across its top in a Stack, down its left side side by side. */
+function reorderLine(geometry: MapGeometry, tile: string): CSSProperties {
+  const slot = geometry.tiles[tile];
+  const box = geometry.nodes[slot.box];
+  const stacked = !box || Object.values(geometry.tiles).every((other) => other.box !== slot.box || other === slot || Math.abs(other.y - slot.y) > 0.5);
+  const gap = TILE_GAP / 2;
+  return stacked
+    ? { left: slot.x, top: slot.y - gap - REORDER.line / 2, width: slot.width, height: REORDER.line }
+    : { left: slot.x - gap - REORDER.line / 2, top: slot.y, width: REORDER.line, height: slot.height };
 }
 
 const boxRect = (geometry: MapGeometry, id: string): CSSProperties => {

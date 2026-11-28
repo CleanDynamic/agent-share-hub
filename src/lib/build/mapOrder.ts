@@ -319,12 +319,17 @@ export function orderRefusal(layout: MapLayout, geometry: MapGeometry, facts: Or
 
 export interface Drop {
   target: string;
-  /** MS-08: "split" is a tile from Sources dropped on the right (`side: "right"`) or bottom quarter of a box of its session. */
-  kind: "insert" | "swap" | "into" | "split";
+  /**
+   * MS-08: "split" is a tile from Sources dropped on the right (`side: "right"`) or bottom quarter of a box of its session.
+   * MS-10: "within" is a tile's new place among its own box's tiles, or a step in or out, with the sentence it says.
+   */
+  kind: "insert" | "swap" | "into" | "split" | "within";
   side?: MapSide;
   allowed: boolean;
   reason?: string;
   result?: MapLayout;
+  /** MS-10: what a "within" place says when it applies. */
+  sentence?: string;
 }
 
 const SIDES: readonly MapSide[] = ["left", "right", "top", "bottom"];
