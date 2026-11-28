@@ -883,8 +883,10 @@ function Lines({
   const paintOf = (key: string, style: MapLineStyle, fallback: { colour: string; width: number }) => {
     const chosen = selected.includes(key) || current === key;
     const colour = chosen ? t.evidence : style.color ? lineColourFor(style.color, layout.background) : fallback.colour;
-    const width = (style.width ?? fallback.width) + (chosen ? LINE_HIT.selectedExtra : 0);
-    return { colour, width, chosen, base: style.color ? lineColourFor(style.color, layout.background) : fallback.colour };
+    const own = style.width ?? fallback.width;
+    const width = own + (chosen ? LINE_HIT.selectedExtra : 0);
+    // The arrowhead grows with the maker's thickness, never with a selection's extra width.
+    return { colour, width, head: own, chosen, base: style.color ? lineColourFor(style.color, layout.background) : fallback.colour };
   };
   const drawnRoutes = routes.map((route) => {
     const line = lineById.get(route.id);
@@ -897,9 +899,9 @@ function Lines({
   });
   // One arrowhead per colour and width drawn: it takes the line's colour and grows with its width.
   const heads = new Map<string, { colour: string; width: number }>();
-  const headOf = (paint: { colour: string; width: number }) => {
-    const key = `${paint.colour}|${paint.width}`;
-    if (!heads.has(key)) heads.set(key, paint);
+  const headOf = (paint: { colour: string; head: number }) => {
+    const key = `${paint.colour}|${paint.head}`;
+    if (!heads.has(key)) heads.set(key, { colour: paint.colour, width: paint.head });
     return `${markerId}-h${[...heads.keys()].indexOf(key)}`;
   };
   const routeHeads = drawnRoutes.map(({ paint }) => headOf(paint));

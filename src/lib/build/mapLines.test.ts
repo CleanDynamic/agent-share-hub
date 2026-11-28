@@ -430,10 +430,8 @@ describe("label placement", () => {
     const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     const solid = [...geometry.leaves.map((id) => geometry.nodes[id]), ...Object.values(geometry.tiles), ...tabs];
     for (const place of places) {
-      if (place.fallback) {
-        expect(place.leader, `${place.id} has a leader`).toBeTruthy();
-        continue;
-      }
+      // A fallback (no clear gutter stretch) is drawn all the same: nothing is hidden.
+      if (place.fallback) continue;
       expect(solid.some((rect) => overlaps(place, rect)), `${place.id} overlaps a box, tile or tab`).toBe(false);
       expect(places.some((other) => other !== place && !other.fallback && overlaps(place, other)), `${place.id} overlaps a label`).toBe(false);
       expect(place.x >= 0 && place.y >= 0 && place.x + place.width <= geometry.width && place.y + place.height <= geometry.height).toBe(true);
@@ -441,12 +439,12 @@ describe("label placement", () => {
     return places;
   }
 
-  it("support inbox: every label clear, or by its line's start with a leader", () => {
+  it("support inbox: every label clear of boxes, tiles, labels and tabs, or a fallback", () => {
     const places = check(inbox(), "supportInbox", [{ x: 12, y: -9, width: 120, height: 18 }]);
     expect(places.some((place) => !place.fallback)).toBe(true);
   });
 
-  it("50 tiles: every label clear, or by its line's start with a leader; the fallback is used when needed", () => {
+  it("50 tiles: every label clear, or a fallback; an inner line's label straddles its gap; one too wide for anywhere has a leader", () => {
     const places = check(fiftyLayout(), "fiftyTiles");
     expect(places.filter((place) => !place.fallback).length).toBeGreaterThan(0);
     // A label too long for any gutter: the fallback with its leader.
@@ -454,8 +452,19 @@ describe("label placement", () => {
     const geometry = geometryOf(map, INBOX);
     const routes = routeLines(geometry, linesOf(map), map);
     const [wide] = placeLabels([{ id: routes[0].id, points: routes[0].points, width: geometry.width + 10, height: 18 }], geometry);
+    // A short drop between two tiles of one box straddles their gap, beside its line: it covers no more than a few px of a tile.
+    const inner = routes.find((route) => route.inner) as MapRoute;
+    const [beside] = placeLabels([{ id: inner.id, points: inner.points, width: 80, height: 18 }], geometry);
+    expect(beside.fallback).toBe(true);
+    const coveredOf = (rect: Rect) => Math.max(0, Math.min(beside.y + beside.height, rect.y + rect.height) - Math.max(beside.y, rect.y)) * (Math.min(beside.x + beside.width, rect.x + rect.width) > Math.max(beside.x, rect.x) ? 1 : 0);
+    const gap = Math.abs(inner.points[1].y - inner.points[0].y);
+    expect(Object.values(geometry.tiles).reduce((sum, rect) => sum + coveredOf(rect), 0)).toBeLessThanOrEqual(Math.max(0, 18 - gap) + 0.01);
     expect(wide.fallback).toBe(true);
-    expect(wide.leader).toBeTruthy();
+    // Nowhere clear and the middle covered: by the line's start, joined to it by a leader.
+    const boxOnly = { leaves: ["b"], nodes: { b: { x: 0, y: 0, width: 300, height: 300 } }, width: 300, height: 300 };
+    const [led] = placeLabels([{ id: "z", points: [{ x: 100, y: 100 }, { x: 100, y: 200 }], width: 95, height: 18 }], boxOnly, [{ x: 90, y: 0, width: 210, height: 300 }]);
+    expect(led.fallback).toBe(true);
+    expect(led.leader?.[0]).toEqual({ x: 100, y: 100 });
   });
 
   it("a label on a horizontal stretch is centred across the line, never turned", () => {

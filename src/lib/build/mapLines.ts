@@ -792,25 +792,34 @@ const clash = (a: Rect, b: Rect, gap = 1) => a.x < b.x + b.width + gap && b.x < 
 /**
  * Each label on its line's longest straight segment that lies in a gutter, centred on it: across a horizontal segment (so the
  * line looks cut where it sits), beside a vertical one, never turned. One that would overlap a box (and so a tile), another
- * label or anything in `avoid` (frame tabs) moves along its segment, then tries the next longest; with nowhere clear it sits
- * by the line's start with a short leader, and nothing is hidden. Labels are placed in the order given.
+ * label or anything in `avoid` (frame tabs) moves along its segment, then tries the next longest. With no clear gutter
+ * stretch (a short drop between two tiles of one box), it sits beside the line inside the box, clear of every tile; with
+ * nowhere clear at all, by the line's start with a short leader. Either is a `fallback`; nothing is hidden. Labels are
+ * placed in the order given.
  */
-export function placeLabels(items: readonly LabelItem[], geometry: Pick<MapGeometry, "leaves" | "nodes" | "width" | "height">, avoid: readonly Rect[] = []): LabelPlace[] {
+export function placeLabels(items: readonly LabelItem[], geometry: Pick<MapGeometry, "leaves" | "nodes" | "width" | "height"> & Partial<Pick<MapGeometry, "tiles">>, avoid: readonly Rect[] = []): LabelPlace[] {
   const boxesDrawn = geometry.leaves.map((id) => geometry.nodes[id]).filter(Boolean);
+  const tiles: Rect[] = Object.values(geometry.tiles ?? {});
   const placed: LabelPlace[] = [];
   const inBox = (point: Point) => boxesDrawn.some((rect) => point.x > rect.x + EPSILON && point.x < rect.x + rect.width - EPSILON && point.y > rect.y + EPSILON && point.y < rect.y + rect.height - EPSILON);
-  const clear = (rect: Rect) =>
-    rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= geometry.width && rect.y + rect.height <= geometry.height && ![...boxesDrawn, ...avoid, ...placed].some((other) => clash(rect, other));
-  for (const item of items) {
-    const runs = item.points
+  const onCanvas = (rect: Rect) => rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= geometry.width && rect.y + rect.height <= geometry.height;
+  /** In a gutter: clear of every box. Inside a box (a line with no gutter stretch): clear of its tiles. Always clear of labels and tabs. */
+  const clearOf = (solid: readonly Rect[]) => (rect: Rect) => onCanvas(rect) && ![...solid, ...avoid, ...placed].some((other) => clash(rect, other));
+  const segmentsOf = (item: LabelItem, gutterOnly: boolean) =>
+    item.points
       .slice(1)
       .map((b, at) => ({ a: item.points[at], b }))
-      .filter(({ a, b }) => !inBox({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))
+      .filter(({ a, b }) => !gutterOnly || !inBox({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))
       .map(({ a, b }) => ({ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y), vertical: Math.abs(a.x - b.x) < EPSILON }))
       .filter((run) => run.length > EPSILON)
       .sort((p, q) => q.length - p.length);
+  for (const item of items) {
     let found: LabelPlace | null = null;
-    for (const run of runs) {
+    // First a stretch in a gutter, clear of boxes; then, for a line with none clear (a short drop inside its box), beside any
+    // of its stretches clear of tiles; only then by its start with a leader.
+    for (const [gutterOnly, clear] of [[true, clearOf(boxesDrawn)], [false, clearOf(tiles)]] as const) {
+    if (found) break;
+    for (const run of segmentsOf(item, gutterOnly)) {
       const lo = run.vertical ? Math.min(run.a.y, run.b.y) : Math.min(run.a.x, run.b.x);
       const hi = run.vertical ? Math.max(run.a.y, run.b.y) : Math.max(run.a.x, run.b.x);
       const middle = (lo + hi) / 2;
@@ -826,18 +835,38 @@ export function placeLabels(items: readonly LabelItem[], geometry: Pick<MapGeome
           : [{ x: centre - item.width / 2, y: run.a.y - item.height / 2, width: item.width, height: item.height }];
         const rect = tries.find(clear);
         if (rect) {
-          found = { id: item.id, ...rect, fallback: false };
+          found = { id: item.id, ...rect, fallback: !gutterOnly };
           break;
         }
       }
       if (found) break;
     }
+    }
     if (!found) {
-      // By the start: where the line first leaves its box, else its first point; up and to the right, with a leader.
-      const start = item.points.find((point) => !inBox(point)) ?? item.points[0];
-      const x = Math.min(Math.max(0, start.x + LABEL_LEADER), Math.max(0, geometry.width - item.width));
-      const y = Math.max(0, start.y - LABEL_LEADER - item.height);
-      found = { id: item.id, x, y, width: item.width, height: item.height, fallback: true, leader: [start, { x, y: y + item.height }] };
+      // Nowhere clear: of the places by the line's two ends, and across the line's middle, the one covering least of the
+      // tiles, labels and tabs. A short drop between two tiles of one box then straddles their gap. A leader joins a chip
+      // that doesn't sit on its line.
+      const ends = [item.points.find((point) => !inBox(point)) ?? item.points[0], item.points[item.points.length - 1]];
+      const mid = { x: (item.points[0].x + item.points[item.points.length - 1].x) / 2, y: (item.points[0].y + item.points[item.points.length - 1].y) / 2 };
+      const { width, height } = item;
+      const fit = (rect: Rect): Rect => ({ ...rect, x: Math.min(Math.max(0, rect.x), Math.max(0, geometry.width - width)), y: Math.min(Math.max(0, rect.y), Math.max(0, geometry.height - height)) });
+      // The line's start first, as the fallback the prompt names; the middle only when it covers strictly less.
+      const candidates: { rect: Rect; from: Point | null }[] = [
+        ...ends.flatMap((at) =>
+          [
+            { x: at.x + LABEL_LEADER, y: at.y - LABEL_LEADER - height },
+            { x: at.x + LABEL_LEADER, y: at.y + LABEL_LEADER },
+            { x: at.x - LABEL_LEADER - width, y: at.y - LABEL_LEADER - height },
+            { x: at.x - LABEL_LEADER - width, y: at.y + LABEL_LEADER },
+          ].map((corner) => ({ rect: fit({ ...corner, width, height }), from: at })),
+        ),
+        { rect: fit({ x: mid.x + LABEL_BESIDE, y: mid.y - height / 2, width, height }), from: null },
+      ];
+      const covered = (rect: Rect) =>
+        [...tiles, ...avoid, ...placed].reduce((sum, other) => sum + Math.max(0, Math.min(rect.x + rect.width, other.x + other.width) - Math.max(rect.x, other.x)) * Math.max(0, Math.min(rect.y + rect.height, other.y + other.height) - Math.max(rect.y, other.y)), 0);
+      const best = candidates.reduce((winner, each) => (covered(each.rect) < covered(winner.rect) - EPSILON ? each : winner));
+      const near = (point: Point, rect: Rect) => ({ x: Math.min(Math.max(point.x, rect.x), rect.x + rect.width), y: Math.min(Math.max(point.y, rect.y), rect.y + rect.height) });
+      found = { id: item.id, ...best.rect, fallback: true, ...(best.from ? { leader: [best.from, near(best.from, best.rect)] as [Point, Point] } : {}) };
     }
     placed.push(found);
   }

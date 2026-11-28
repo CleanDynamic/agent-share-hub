@@ -326,3 +326,22 @@ describe("where styles and labels show", () => {
     expect(document.getElementById(p3.getAttribute("aria-describedby") as string)?.textContent).toContain("Prompt 3 uses Prompt 4: feeds the rules.");
   });
 });
+
+describe("a selected line while something moves", () => {
+  it("its bar goes while a box is carried, and its arrowhead never grows with the selection", () => {
+    const map = drawEditor();
+    const id = lineId(map, "c5", "k6");
+    const headSize = () => {
+      const marker = document.getElementById(lineEl(id).getAttribute("marker-end")?.slice(5, -1) as string) as Element;
+      return Number(marker.getAttribute("markerWidth"));
+    };
+    const before = headSize();
+    fireEvent.click(hitOf(`line:${id}`));
+    expect(headSize()).toBe(before);
+    expect(screen.getByTestId("map-floating-bar")).toBeTruthy();
+    dragBox(map, S1, { x: map.rect(S1).x + 40, y: map.rect(S1).y + 60 });
+    expect(screen.queryByTestId("map-floating-bar")).toBeNull();
+    release();
+    expect(screen.getByTestId("map-floating-bar")).toBeTruthy();
+  });
+});

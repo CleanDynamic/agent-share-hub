@@ -384,7 +384,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     if ((moving.carrying || !inBar) && moving.onKey(event, selected.length === 1 ? selected[0] : null)) return done();
     // MS-08b: L moves through a selected tile's lines, Enter selects the one reached; Escape clears a line selection.
     const oneTile = selected.length === 1 && !nodeById(layout, selected[0]) ? selected[0] : null;
-    if (!inBar && lineTools.onKey(event, oneTile)) return done();
+    // Escape clears a line selection from the line's own bar too, as it clears a box's.
+    if ((!inBar || event.key === "Escape") && lineTools.onKey(event, oneTile)) return done();
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
     if (shaping.onKey(event, inBar || tileEl ? null : oneBox)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
@@ -548,7 +549,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
-            ) : lineTools.bar ? (
+            ) : lineTools.bar && !moving.carrying && !shaping.dragging ? (
               <FloatingBar rect={lineTools.bar.rect} zoom={zoom} width={drawnWidth * zoom} name={lineTools.bar.name} refusal={null} tools={lineTools.bar.tools} more={lineTools.bar.more} />
             ) : null}
             {editor.refusal && (editor.refusal.at !== "selection" || !selectedRect) ? (
