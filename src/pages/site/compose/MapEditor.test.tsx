@@ -68,7 +68,8 @@ describe("MapEditor", () => {
     const classify = boxNamed("Classify, Session 1");
     fireEvent.click(titleOf(refund));
     expect(refund.dataset.selected).toBe("true");
-    expect(within(refund).getAllByTestId("map-box-handle")).toHaveLength(8);
+    // MS-07: handles only where the box's edges can move: S1 to its left, Part B below it, and that corner.
+    expect(screen.getAllByTestId("map-box-handle").map((handle) => handle.dataset.handle).sort()).toEqual(["bottom", "left", "left-bottom"]);
     fireEvent.click(titleOf(classify), { shiftKey: true });
     expect(classify.dataset.selected).toBe("true");
     expect(refund.dataset.selected).toBe("true");
@@ -100,9 +101,12 @@ describe("MapEditor", () => {
   it("the floating bar is a toolbar: the arrow keys move between its buttons", () => {
     draw();
     fireEvent.click(titleOf(boxNamed("Refund rules, Session 2")));
+    // MS-07: the shaping tools come first; Remove is last, and the arrows wrap.
     const remove = screen.getByTestId("map-remove-box");
     remove.focus();
     fireEvent.keyDown(remove, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByTestId("map-split"));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowLeft" });
     expect(document.activeElement).toBe(remove);
   });
 
