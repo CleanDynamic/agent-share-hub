@@ -9,6 +9,7 @@ import {
   MAP_LIMITS,
   boxOfTile,
   boxes,
+  drawnFrames,
   evenOut,
   frameRegion,
   insertBox,
@@ -91,7 +92,7 @@ const FULL: MapLayout = layout(
       { title: "Classify and rules", style: { fill: "grey" } },
     ),
     box("m-b3", ["a7", "t8", "r9"], { layout: "across" }),
-  ], [0, 40, 0]),
+  ], [0, 48, 0]),
   {
     width: 1200,
     background: "#141416",
@@ -106,6 +107,50 @@ const FULL: MapLayout = layout(
 
 const read = (map_layout: unknown) => mapLayoutOf({ map_layout });
 const root = (value: unknown) => read({ ...FULL, root: value })?.root ?? null;
+
+describe("drawnFrames (MS-07b)", () => {
+  it("a session holding one box draws no frame; its box stands for it", () => {
+    const got = drawnFrames(layout(split("root", "across", [region("s1", { session: "a" }, box("b1")), region("s2", { session: "b" }, box("b2"))])));
+    expect(got.frames).toEqual([]);
+    expect(got.heads).toEqual({ b1: "s1", b2: "s2" });
+    expect(got.around).toEqual({});
+  });
+
+  it("a part and a session enclosing the same boxes draw one frame with both, outer first; their boxes sit in it", () => {
+    const session = region("s3", { session: "c" }, split("col", "down", [box("b3"), box("r9")]));
+    const part = region("pb", { part: "B" }, session);
+    const got = drawnFrames(layout(part));
+    expect(got.frames).toEqual([{ id: "pb", regions: [part, session] }]);
+    expect(got.around.b3.id).toBe("pb");
+    expect(got.around.r9.id).toBe("pb");
+    expect(got.heads).toEqual({});
+  });
+
+  it("a part holding sessions side by side draws its own frame; never more than one frame per nest of the same boxes", () => {
+    const s1 = region("s1", { session: "a" }, box("b1"));
+    const s2 = region("s2", { session: "b" }, split("two", "down", [box("b2"), box("b3")]));
+    const part = region("pa", { part: "A" }, split("row", "across", [s1, s2]));
+    const got = drawnFrames(layout(part));
+    expect(got.frames.map((frame) => [frame.id, frame.regions.map((each) => each.id)])).toEqual([
+      ["pa", ["pa"]],
+      ["s2", ["s2"]],
+    ]);
+    expect(got.heads).toEqual({ b1: "s1" });
+    expect(got.around).toEqual({ b1: got.frames[0], b2: got.frames[1], b3: got.frames[1] });
+  });
+
+  it("a part round a session of one box frames the box once, with the session left to the box's head", () => {
+    const got = drawnFrames(layout(region("pb", { part: "B" }, region("s3", { session: "c" }, box("b3")))));
+    expect(got.frames.map((frame) => frame.regions.map((each) => each.id))).toEqual([["pb"]]);
+    expect(got.heads).toEqual({ b3: "s3" });
+  });
+
+  it("a collapsed region is one frame and nothing inside it is walked", () => {
+    const got = drawnFrames(layout(region("pb", { part: "B" }, region("s3", { session: "c" }, split("col", "down", [box("b3"), box("r9")])), { collapsed: true })));
+    expect(got.frames.map((frame) => frame.regions.map((each) => each.id))).toEqual([["pb"]]);
+    expect(got.around).toEqual({});
+  });
+});
 
 describe("mapLayoutOf", () => {
   it("gives a valid layout back as it was", () => {
@@ -150,8 +195,14 @@ describe("mapLayoutOf", () => {
   });
 
   it("keeps a split of what is left when two or more children remain, and replaces it by the child when one does", () => {
-    const got = root(split("s", "down", [box("a"), { kind: "x" } as never, box("b")], [8, 16, 24]));
-    expect(got).toEqual(split("s", "down", [box("a"), box("b")], [8, 24]));
+    const got = root(split("s", "down", [box("a"), { kind: "x" } as never, box("b")], [24, 48, 72]));
+    expect(got).toEqual(split("s", "down", [box("a"), box("b")], [24, 72]));
+  });
+
+  it("MS-07b: reads a down size as space below, in whole 24 px steps, at most 240", () => {
+    expect(root(split("s", "down", [box("a"), box("b")], [300, 1000]))).toEqual(split("s", "down", [box("a"), box("b")], [240, 240]));
+    expect(root(split("s", "down", [box("a"), box("b")], [8, 40]))).toEqual(split("s", "down", [box("a"), box("b")], [0, 48]));
+    expect(root(split("s", "down", [box("a"), box("b")], [12, 239]))).toEqual(split("s", "down", [box("a"), box("b")], [24, 240]));
   });
 
   it("drops a region with no child or no id, and lets a region that frames nothing stand aside", () => {

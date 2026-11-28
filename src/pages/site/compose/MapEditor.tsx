@@ -61,7 +61,7 @@ import {
 import { MenuContent } from "./ComposeMenu";
 import { MemberLabel } from "./groupLabels";
 import { CANVAS_TOP, MapCanvas } from "./MapCanvas";
-import { useShaping } from "./MapShaping";
+import { useShaping, type MoreItem } from "./MapShaping";
 import { MAP_SHAPING_COPY } from "./mapShaping";
 import { iconButtonSide, RecipeButton } from "./modalRecipes";
 import { ToolMark } from "./refinedPieces";
@@ -157,10 +157,13 @@ interface Names {
   exists: (tile: string) => boolean;
   tileNumber: (tile: string) => string | null;
   tileTitle: (tile: string) => string;
+  /** MS-07b: a part's label by its key ("Part B"). */
+  partLabel: (key: string) => string | null;
 }
 
-function useNames({ steps, groups, results = NO_RESULTS }: MapBuild): Names {
+function useNames({ steps, groups, files, making, results = NO_RESULTS }: MapBuild): Names {
   return useMemo(() => {
+    const parts = sessionMapFor({ groups, steps, files, making }).parts;
     const step = new Map(steps.map((each) => [each.id, each]));
     const result = new Map(results.map((each) => [each.id, each]));
     const session = new Map<string, string>();
@@ -183,11 +186,12 @@ function useNames({ steps, groups, results = NO_RESULTS }: MapBuild): Names {
         const found = step.get(tile);
         return found ? stepTitle(found) : (result.get(tile)?.title ?? MAP_EDITOR_UI_COPY.removed);
       },
+      partLabel: (key) => parts.find((part) => part.key === key)?.label ?? null,
     };
-  }, [steps, groups, results]);
+  }, [steps, groups, files, making, results]);
 }
 
-/** What the floating bar calls the selection: "Box · S2", "3 boxes", "Tile 5". */
+/** What the floating bar calls the selection: "Box · S2", "3 boxes", "Tile 5", "Session 3", "Part B". */
 function selectionName(layout: MapLayout, selected: readonly string[], names: Names): string {
   if (selected.length > 1) return MAP_EDITOR_UI_COPY.boxes(selected.length);
   const id = selected[0];
@@ -195,6 +199,11 @@ function selectionName(layout: MapLayout, selected: readonly string[], names: Na
   if (node?.kind === "box") {
     const key = node.tiles.map(names.sessionOf).find(Boolean);
     return MAP_EDITOR_UI_COPY.boxName(key ? names.sessionNumber(key) : null);
+  }
+  if (node?.kind === "region") {
+    if ("part" in node.of) return node.title || (names.partLabel(node.of.part) ?? MAP_EDITOR_UI_COPY.box);
+    const number = names.sessionNumber(node.of.session);
+    return node.title || (number === null ? MAP_EDITOR_UI_COPY.box : MAP_EDITOR_UI_COPY.session(number));
   }
   return MAP_EDITOR_UI_COPY.tileName(names.tileNumber(id));
 }
@@ -432,7 +441,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           <div style={{ position: "relative", width: drawnWidth * zoom, height: drawnHeight === undefined ? undefined : drawnHeight * zoom }}>
             <div style={{ position: "relative", width: drawnWidth, transform: zoom === 1 ? undefined : `scale(${zoom})`, transformOrigin: "0 0" }}>
               <MapCanvas
-                layout={layout}
+                layout={editor.preview ?? layout}
                 steps={steps}
                 groups={groups}
                 files={files}
@@ -442,7 +451,6 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 selected={selected}
                 onSelect={editor.select}
                 onGeometry={editor.setGeometry}
-                preview={editor.preview && shaping.previewGeometry ? { layout: editor.preview, geometry: shaping.previewGeometry } : null}
                 emptyHints={shaping.hints}
                 boxDescription={MAP_SHAPING_COPY.resizeKeys}
               />
@@ -455,7 +463,10 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 width={drawnWidth * zoom}
                 name={selectionName(layout, selected, names)}
                 refusal={editor.refusal && editor.refusal.at === "selection" ? editor.refusal.reason : null}
+                note={shaping.previewNote}
                 tools={shaping.bar}
+                more={shaping.more}
+                onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
             ) : null}
@@ -544,7 +555,10 @@ function FloatingBar({
   width,
   name,
   refusal,
+  note,
   tools,
+  more = [],
+  onMoreClosed,
   onRemove,
 }: {
   rect: { x: number; y: number; right: number; bottom: number };
@@ -552,8 +566,13 @@ function FloatingBar({
   width: number;
   name: string;
   refusal: string | null;
-  /** MS-07 on: the tools for the selection, in groups, before Remove. */
+  /** MS-07b: the line under the bar while a tool's result is drawn in place. A refusal takes its place. */
+  note?: string | null;
+  /** MS-07 on: the tools for the selection that can act, before Remove. */
   tools?: ReactNode;
+  /** MS-07b on: everything else for the selection, in the ··· menu after Remove. Later prompts add theirs here. */
+  more?: MoreItem[];
+  onMoreClosed?: () => void;
   onRemove?: () => void;
 }) {
   const bar = useRef<HTMLDivElement | null>(null);
@@ -588,13 +607,70 @@ function FloatingBar({
             {MAP_EDITOR_UI_COPY.removeBox}
           </Button>
         ) : null}
+        {more.length ? <MoreMenu name={name} items={more} onClosed={onMoreClosed} /> : null}
       </div>
       {refusal ? (
         <p role="presentation" data-testid="map-refusal" style={{ ...REFUSAL, position: "absolute", zIndex: 2, right, top: (placeAbove ? above : below) + FLOATING_BAR.height + 4, background: t.window, padding: "2px 6px", borderRadius: 6 }}>
           {refusal}
         </p>
+      ) : note ? (
+        <p data-testid="map-preview-note" style={{ ...REFUSAL, color: t.text2, position: "absolute", zIndex: 2, right, top: (placeAbove ? above : below) + FLOATING_BAR.height + 4, background: t.window, padding: "2px 6px", borderRadius: 6 }}>
+          {note}
+        </p>
       ) : null}
     </>
+  );
+}
+
+/** The floating bar's ··· menu: a control that can't act is shown with its reason as its description; pressing it says why. */
+function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; onClosed?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Menu.Root
+      modal={false}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) onClosed?.();
+      }}
+    >
+      <Menu.Trigger asChild>
+        <IconButton style={iconButtonSide()} icon={MoreHorizontal} glyph="more" label={MAP_EDITOR_UI_COPY.rowMenu(name)} size={28} data-testid="map-more" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface(240)} data-testid="map-more-menu">
+          {items.map((item) => {
+            const about = `map-more-why-${item.key}`;
+            return (
+              <Menu.Item
+                key={item.key}
+                data-testid={item.testId}
+                data-previewing={item.previewing || undefined}
+                aria-disabled={item.reason ? true : undefined}
+                aria-describedby={item.reason ? about : undefined}
+                onSelect={(event) => {
+                  if (item.keepOpen || item.reason) event.preventDefault();
+                  item.onSelect();
+                }}
+                onPointerEnter={() => item.onPreview?.(true)}
+                onPointerLeave={() => item.onPreview?.(false)}
+                onFocus={() => item.onPreview?.(true)}
+                onBlur={() => item.onPreview?.(false)}
+                style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
+              >
+                <span style={{ flex: "1 1 auto" }}>{item.label}</span>
+                {item.value ? <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum }}>{item.value}</span> : null}
+                {item.reason ? (
+                  <span id={about} style={{ ...text(textStep.meta, 400, t.text2), flexBasis: "100%", whiteSpace: "normal" }}>
+                    {item.reason}
+                  </span>
+                ) : null}
+              </Menu.Item>
+            );
+          })}
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

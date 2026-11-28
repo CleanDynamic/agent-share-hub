@@ -7,7 +7,7 @@
 // A key the reader doesn't know is ignored when reading and never removed: the reader copies it through onto the object it
 // read, so a layout read, changed and written again keeps it.
 
-import { MAP_WIDTH } from "./mapGeometry";
+import { MAP_SPACE, MAP_WIDTH } from "./mapGeometry";
 
 /** builds.making.map_layout. Proportions and ids only: the canvas works out every pixel. */
 export interface MapLayout {
@@ -33,9 +33,9 @@ export type MapEnd = { tile: string } | { box: string };
 export type MapNode = MapSplit | MapRegion | MapBox;
 export interface MapSplit {
   kind: "split"; id: string;
-  /** "across": children side by side (sizes are widths). "down": children one above the other (sizes are extra height). */
+  /** "across": children side by side (sizes are widths). "down": children one above the other (sizes are the space added below each). */
   dir: "across" | "down";
-  /** across: proportions that add up to 1. down: each child's minimum height in px beyond its contents, 0 for none. */
+  /** across: proportions that add up to 1. down: space added below each child by "Add space below", in 24 px steps from 0 to 240 (MS-07b). Heights otherwise come from contents. */
   sizes: number[];
   children: MapNode[];
 }
@@ -209,6 +209,9 @@ function regionOf(raw: Raw, depth: number): MapNode | null {
 
 const sizeOf = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0);
 
+/** A `down` size as stored: whole 24 px steps, at most 240 (MS-07b, README Decision 15). */
+const spaceOf = (size: number): number => Math.min(MAP_SPACE.max, Math.round(size / MAP_SPACE.step) * MAP_SPACE.step);
+
 /** `across` sizes scaled to add up to 1; all zero shares the width equally. */
 function scaled(sizes: readonly number[]): number[] {
   const total = sizes.reduce((sum, size) => sum + size, 0);
@@ -240,7 +243,7 @@ function splitOf(raw: Raw, depth: number): MapNode | null {
   });
   if (children.length === 0) return null;
   if (children.length === 1) return children[0];
-  return { ...unknownKeys(raw, SPLIT_KEYS), kind: "split", id: raw.id, dir, sizes: dir === "across" ? scaled(sizes) : sizes, children } as MapSplit;
+  return { ...unknownKeys(raw, SPLIT_KEYS), kind: "split", id: raw.id, dir, sizes: dir === "across" ? scaled(sizes) : sizes.map(spaceOf), children } as MapSplit;
 }
 
 function nodeOf(value: unknown, depth: number): MapNode | null {
@@ -277,7 +280,7 @@ function endOf(value: unknown): MapEnd | null {
 /**
  * `making.map_layout`, read defensively. Null when there is none, it isn't version 1, or its root can't be read. A node that
  * can't be read is dropped and its space goes to its sibling, so the tree is still full; sizes, the width, the background
- * and the numbers are brought back into range; a tile in two boxes keeps its first place. Unknown keys are kept as they are.
+ * and the numbers are brought back into range (a `down` size to whole 24 px steps, at most 240); a tile in two boxes keeps its first place. Unknown keys are kept as they are.
  */
 export function mapLayoutOf(making: unknown): MapLayout | null {
   const raw = asObject(asObject(making)?.map_layout);
@@ -466,6 +469,49 @@ export function boxes(layout: Pick<MapLayout, "root">): MapBox[] {
   const go = (node: MapNode) => (node.kind === "box" ? out.push(node) : kidsOf(node).forEach(go));
   go(layout.root);
   return out;
+}
+
+/** A frame as drawn: one or two nested regions enclosing exactly the same boxes, outer first (MS-07b). */
+export interface DrawnFrame {
+  /** The outer region's id: its tab selects it. */
+  id: string;
+  regions: MapRegion[];
+}
+
+/**
+ * MS-07b, README Decision 17: which regions draw a frame. Only the drawing follows this; the tree keeps every region.
+ * - A session region holding exactly one box draws no frame: the box's head stands for it (`heads`: box id to region id).
+ * - Nested regions enclosing exactly the same boxes (one directly inside the other) draw one frame, with both names.
+ * - `around`: each box's nearest drawn frame, so its head never repeats a name that frame's tab already says.
+ * A collapsed region is drawn as one line, so nothing inside it is walked.
+ */
+export function drawnFrames(layout: Pick<MapLayout, "root">): { frames: DrawnFrame[]; heads: Record<string, string>; around: Record<string, DrawnFrame> } {
+  const frames: DrawnFrame[] = [];
+  const heads: Record<string, string> = {};
+  const around: Record<string, DrawnFrame> = {};
+  const loneBox = (node: MapNode): node is MapRegion & { child: MapBox } => node.kind === "region" && "session" in node.of && !node.collapsed && node.child.kind === "box";
+  const go = (node: MapNode, frame: DrawnFrame | null): void => {
+    if (node.kind === "box") {
+      if (frame) around[node.id] = frame;
+      return;
+    }
+    if (node.kind === "split") return node.children.forEach((kid) => go(kid, frame));
+    if (loneBox(node)) {
+      heads[node.child.id] = node.id;
+      return go(node.child, frame);
+    }
+    const regions = [node];
+    let inner: MapNode = node.child;
+    while (!regions[regions.length - 1].collapsed && inner.kind === "region" && !loneBox(inner)) {
+      regions.push(inner);
+      inner = inner.child;
+    }
+    const drawn = { id: node.id, regions };
+    frames.push(drawn);
+    if (!regions[regions.length - 1].collapsed) go(inner, drawn);
+  };
+  go(layout.root, null);
+  return { frames, heads, around };
 }
 
 /** Every tile on the canvas, in tree order. */

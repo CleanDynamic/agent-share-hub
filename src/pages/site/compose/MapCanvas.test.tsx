@@ -1,10 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
-import { geometryOf } from "@/lib/build/mapGeometry";
 import { mapLayoutOf, splitBox, type MapLayout } from "@/lib/build/mapLayout";
-import { INBOX } from "@/lib/build/mapSandboxTestSupport";
 import { startFromBuild } from "@/lib/build/mapStart";
 
 import { MAP_CANVAS_COPY, MapCanvas } from "./MapCanvas";
@@ -75,20 +73,63 @@ describe("MapCanvas", () => {
     expect(screen.getByTestId("map-canvas").style.getPropertyValue("--text")).toBe("#0B120D");
   });
 
-  it("MS-07: a preview, an empty half's line and the box description are the maker's alone", () => {
+  it("MS-07b: containers never repeat: Part B and S3 share one frame, S1 and S2 have none, no name twice in one nest", () => {
+    draw("supportInbox");
+    const tabs = screen.getAllByTestId("map-frame-tab").map((tab) => tab.textContent);
+    expect(tabs).toEqual(["Part A", "Part B · S3 Draft and send"]);
+    expect(screen.queryAllByTestId("map-session-frame")).toHaveLength(0);
+    const partB = screen.getAllByTestId("map-part-frame").find((frame) => frame.textContent?.startsWith("Part B")) as HTMLElement;
+    const inside = (el: HTMLElement) => {
+      const a = el.getBoundingClientRect();
+      const b = partB.getBoundingClientRect();
+      return Number.parseFloat(el.style.left) >= Number.parseFloat(partB.style.left) && Number.parseFloat(el.style.top) >= Number.parseFloat(partB.style.top) && a.width <= b.width + 1;
+    };
+    const boxesInB = screen.getAllByTestId("map-box").filter(inside);
+    expect(boxesInB.map((el) => el.dataset.boxId)).toEqual(["m-box-typed-s3", "m-result-r9"]);
+    // "Draft and send" is said once in Part B's nest: on its tab, not again on the box heads (screen readers still hear it).
+    const heads = boxesInB.map((el) => el.querySelector("section > div")?.textContent ?? "");
+    expect([tabs[1], ...heads].join(" ").match(/Draft and send/g)).toHaveLength(1);
+    expect(heads.join(" ")).not.toMatch(/\bS3\b/);
+    expect(boxesInB[0].querySelector("section")?.getAttribute("aria-label")).toBe("Draft and send, Session 3");
+    // S1 and S2 stand for their sessions with their own heads.
+    const s1 = screen.getAllByTestId("map-box").find((el) => el.dataset.boxId === "m-box-typed-s1") as HTMLElement;
+    expect(within(s1).getByTestId("map-box-badge")).toHaveTextContent("S1");
+    expect(s1.textContent).toContain("Classify");
+  });
+
+  it("MS-07b: frames are solid, a part's 1.5px and a session's 1px; only outlines are dashed", () => {
+    draw("fiftyTiles");
+    expect(screen.getAllByTestId("map-part-frame").length).toBeGreaterThan(0);
+    for (const frame of screen.getAllByTestId("map-part-frame")) expect([frame.style.borderWidth, frame.style.borderStyle]).toEqual(["1.5px", "solid"]);
+    for (const frame of screen.queryAllByTestId("map-session-frame")) expect([frame.style.borderWidth, frame.style.borderStyle]).toEqual(["1px", "solid"]);
+  });
+
+  it("MS-07b: the S badge selects the session the box stands for, and a frame's tab its outer region, when editing", () => {
+    const fixture = mapSandboxFixture("supportInbox");
+    const layout = startFromBuild([...fixture.steps], [...fixture.groups], fixture.making, fixture.results);
+    const onSelect = vi.fn();
+    render(<MapCanvas layout={layout} steps={[...fixture.steps]} groups={[...fixture.groups]} files={[...fixture.files]} making={fixture.making} results={fixture.results} mode="maker" onSelect={onSelect} />);
+    const s1 = screen.getAllByTestId("map-box").find((el) => el.dataset.boxId === "m-box-typed-s1") as HTMLElement;
+    fireEvent.click(within(s1).getByTestId("map-box-badge"));
+    expect(onSelect).toHaveBeenLastCalledWith("m-session-typed-s1");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getAllByTestId("map-frame-tab")[1]);
+    expect(onSelect).toHaveBeenLastCalledWith("m-part-ws-b");
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it("MS-07: an empty half's line and the box description are the maker's alone", () => {
     const fixture = mapSandboxFixture("supportInbox");
     const layout = startFromBuild([...fixture.steps], [...fixture.groups], fixture.making, fixture.results);
     const split = splitBox(layout, "m-box-typed-s2", "across", 0.5, [], { newId: () => "m-new" });
     const next = (split as { layout: MapLayout }).layout;
-    const extra = { preview: { layout: next, geometry: geometryOf(next, INBOX) }, emptyHints: { "m-new": "Drop tiles from Session 2 here" }, boxDescription: "Ctrl and arrows resize." };
+    const extra = { emptyHints: { "m-new": "Drop tiles from Session 2 here" }, boxDescription: "Ctrl and arrows resize." };
     const props = { steps: [...fixture.steps], groups: [...fixture.groups], files: [...fixture.files], making: fixture.making, results: fixture.results };
     const { unmount } = render(<MapCanvas layout={next} {...props} mode="maker" onSelect={() => undefined} {...extra} />);
-    expect(screen.getByTestId("map-preview").style.opacity).toBe("0.6");
     expect(screen.getByTestId("map-empty-hint")).toHaveTextContent("Drop tiles from Session 2 here");
     expect(screen.getAllByTestId("map-box")[0]).toHaveAccessibleDescription("Ctrl and arrows resize.");
     unmount();
     render(<MapCanvas layout={next} {...props} mode="reader" {...extra} />);
-    expect(screen.queryByTestId("map-preview")).toBeNull();
     expect(screen.queryByTestId("map-empty-hint")).toBeNull();
     expect(screen.queryByText("Ctrl and arrows resize.")).toBeNull();
   });

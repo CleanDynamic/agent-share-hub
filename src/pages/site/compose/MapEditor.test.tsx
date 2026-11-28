@@ -69,7 +69,8 @@ describe("MapEditor", () => {
     fireEvent.click(titleOf(refund));
     expect(refund.dataset.selected).toBe("true");
     // MS-07: handles only where the box's edges can move: S1 to its left, Part B below it, and that corner.
-    expect(screen.getAllByTestId("map-box-handle").map((handle) => handle.dataset.handle).sort()).toEqual(["bottom", "left", "left-bottom"]);
+    // MS-07b: widths only, so a handle on each side whose edge can move; S2's left edge faces S1.
+    expect(screen.getAllByTestId("map-box-handle").map((handle) => handle.dataset.handle)).toEqual(["left"]);
     fireEvent.click(titleOf(classify), { shiftKey: true });
     expect(classify.dataset.selected).toBe("true");
     expect(refund.dataset.selected).toBe("true");
@@ -101,13 +102,15 @@ describe("MapEditor", () => {
   it("the floating bar is a toolbar: the arrow keys move between its buttons", () => {
     draw();
     fireEvent.click(titleOf(boxNamed("Refund rules, Session 2")));
-    // MS-07: the shaping tools come first; Remove is last, and the arrows wrap.
-    const remove = screen.getByTestId("map-remove-box");
-    remove.focus();
-    fireEvent.keyDown(remove, { key: "ArrowRight" });
+    // MS-07b: the shaping tools come first, then Remove, then ··· last; the arrows wrap.
+    const last = screen.getByTestId("map-more");
+    last.focus();
+    fireEvent.keyDown(last, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(screen.getByTestId("map-remove-box"));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(last, { key: "ArrowRight" });
     expect(document.activeElement).toBe(screen.getByTestId("map-split"));
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(remove);
   });
 
   it("removing a box asks first, then its tiles go back to On the map, unplaced; undo puts it back", async () => {

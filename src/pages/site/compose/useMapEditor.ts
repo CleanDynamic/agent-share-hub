@@ -79,7 +79,7 @@ export interface MapEditor {
   select: (id: string | null, add?: boolean) => void;
   hover: string | null;
   setHover: (id: string | null) => void;
-  /** What a tool would do, drawn over the layout at 60% until it applies or is left (MS-07). */
+  /** What a tool would do, drawn in place of the layout until it applies or is left (MS-07b: only one layout is ever drawn). */
   preview: MapLayout | null;
   setPreview: (layout: MapLayout | null) => void;
   /** The one way a tool changes the map. */
@@ -94,9 +94,9 @@ export interface MapEditor {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  /** The canvas's geometry for the layout it drew, and the measure it used. */
+  /** The canvas's geometry for the layout it drew, and the measure it used. A preview's drawing only updates the measure. */
   setGeometry: (layout: MapLayout, geometry: MapGeometry, measure?: Measure) => void;
-  /** The geometry of the layout on screen, once the canvas has drawn it. */
+  /** The geometry of the stored layout, once the canvas has drawn it; kept while a preview is drawn in its place. */
   geometry: MapGeometry | null;
   /** The measure the canvas drew with, to lay out a preview the same way (MS-07). */
   measure: Measure | null;
@@ -116,7 +116,8 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
   const [hover, setHover] = useState<string | null>(null);
   const [preview, setPreview] = useState<MapLayout | null>(null);
   const [refusal, setRefusal] = useState<MapRefusal | null>(null);
-  const [drawn, setDrawn] = useState<{ layout: MapLayout; geometry: MapGeometry } | null>(null);
+  /** What the canvas drew: the layout's drawing, and the last preview's, which becomes the layout's when it applies. */
+  const [drawn, setDrawn] = useState<{ layout: MapLayout; geometry: MapGeometry }[]>([]);
   const measure = useRef<Measure | null>(null);
   const [sizes, setSizes] = useState<Measure | null>(null);
 
@@ -243,9 +244,10 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
       measure.current = given;
       setSizes(given);
     }
-    setDrawn((was) => (was?.layout === of && was.geometry === geometry ? was : { layout: of, geometry }));
+    // A preview drawn in place of the layout leaves the layout's drawing as it was: the bar, the edges and the checks stay on it.
+    setDrawn((was) => (was.some((each) => each.layout === of && each.geometry === geometry) ? was : [{ layout: of, geometry }, ...was.filter((each) => each.layout !== of && each.layout === latest.current.layout)]));
   }, []);
-  const geometry = drawn?.layout === layout ? drawn.geometry : null;
+  const geometry = drawn.find((each) => each.layout === layout)?.geometry ?? null;
   const problems = useMemo<MapProblem[]>(() => {
     if (!facts || !geometry) return [];
     return [
