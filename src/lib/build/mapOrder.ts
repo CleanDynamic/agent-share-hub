@@ -381,8 +381,9 @@ export function allowedDrops(layout: MapLayout, measure: Measure, facts: OrderFa
   const all = boxes(layout);
   const out: Drop[] = [];
   if ("box" in moving) {
+    // MS-09: `box` may be a frame's id: the whole region moves, and its own boxes are no place for it.
     for (const target of all) {
-      if (target.id === moving.box) continue;
+      if (target.id === moving.box || pathTo(layout, target.id).some((above) => above.id === moving.box)) continue;
       for (const side of SIDES) out.push(judge(target.id, "insert", side, insertNode(layout, moving.box, target.id, side, options)));
       out.push(judge(target.id, "swap", undefined, swapNodes(layout, moving.box, target.id, options)));
     }

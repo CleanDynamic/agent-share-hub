@@ -606,3 +606,180 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
     inner: line.inner,
   }));
 }
+
+/* ── MS-09: outlines ── */
+
+/** How far an outline runs outside the boxes it hugs. */
+export const OUTLINE_OUT = 8;
+
+/**
+ * A line round a session's or part's loose boxes: `loops` are closed right-angled polylines (the last point joins the
+ * first), one for each group of boxes that touch; `connectors` are open polylines, drawn dashed, joining one group to the
+ * next through the gutters.
+ */
+export interface Outline {
+  loops: Point[][];
+  connectors: Point[][];
+}
+
+const EPS = 0.01;
+const overlaps = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+
+/** Two boxes touch when they overlap or one gutter or less separates them, with their other sides facing. */
+function touching(a: Rect, b: Rect): boolean {
+  const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
+  const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
+  if (across > EPS && down > EPS) return true;
+  if (down > EPS && -across <= MAP_GRID.gutter + EPS) return true;
+  if (across > EPS && -down <= MAP_GRID.gutter + EPS) return true;
+  return false;
+}
+
+/** The boundary of a union of rectangles, as closed polylines with only the corners kept. */
+function boundaryOf(rects: readonly Rect[]): Point[][] {
+  const xs = [...new Set(rects.flatMap((rect) => [rect.x, rect.x + rect.width]))].sort((a, b) => a - b);
+  const ys = [...new Set(rects.flatMap((rect) => [rect.y, rect.y + rect.height]))].sort((a, b) => a - b);
+  const filled = (i: number, j: number) => {
+    if (i < 0 || j < 0 || i >= xs.length - 1 || j >= ys.length - 1) return false;
+    const cx = (xs[i] + xs[i + 1]) / 2;
+    const cy = (ys[j] + ys[j + 1]) / 2;
+    return rects.some((rect) => cx > rect.x && cx < rect.x + rect.width && cy > rect.y && cy < rect.y + rect.height);
+  };
+  type Edge = { from: [number, number]; to: [number, number] };
+  const edges: Edge[] = [];
+  for (let i = 0; i < xs.length - 1; i += 1) {
+    for (let j = 0; j < ys.length - 1; j += 1) {
+      if (!filled(i, j)) continue;
+      // Clockwise on screen: the inside is on the right of every edge.
+      if (!filled(i, j - 1)) edges.push({ from: [i, j], to: [i + 1, j] });
+      if (!filled(i + 1, j)) edges.push({ from: [i + 1, j], to: [i + 1, j + 1] });
+      if (!filled(i, j + 1)) edges.push({ from: [i + 1, j + 1], to: [i, j + 1] });
+      if (!filled(i - 1, j)) edges.push({ from: [i, j + 1], to: [i, j] });
+    }
+  }
+  const startsAt = new Map<string, Edge[]>();
+  for (const edge of edges) startsAt.set(edge.from.join(","), [...(startsAt.get(edge.from.join(",")) ?? []), edge]);
+  const used = new Set<Edge>();
+  const loops: Point[][] = [];
+  for (const first of edges) {
+    if (used.has(first)) continue;
+    const walk: Edge[] = [];
+    let edge: Edge | undefined = first;
+    while (edge && !used.has(edge)) {
+      used.add(edge);
+      walk.push(edge);
+      const here: Edge = edge;
+      const options: Edge[] = (startsAt.get(here.to.join(",")) ?? []).filter((next: Edge) => !used.has(next));
+      // Where two corners meet, turn right (keep the inside on the right) so each loop stays one rectangle's worth.
+      const heading = [here.to[0] - here.from[0], here.to[1] - here.from[1]];
+      const turn = (next: Edge) => heading[0] * (next.to[1] - next.from[1]) - heading[1] * (next.to[0] - next.from[0]);
+      edge = options.sort((a, b) => turn(b) - turn(a))[0];
+    }
+    const points = walk.map((each) => ({ x: xs[each.from[0]], y: ys[each.from[1]] }));
+    // Only the corners: drop a point that sits on a straight run.
+    const corners = points.filter((point, at) => {
+      const before = points[(at + points.length - 1) % points.length];
+      const after = points[(at + 1) % points.length];
+      return !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
+    });
+    if (corners.length >= 4) loops.push(corners);
+  }
+  return loops;
+}
+
+/** Whether an axis-aligned segment goes through the inside of a rectangle. */
+function crosses(from: Point, to: Point, rect: Rect): boolean {
+  const x0 = Math.min(from.x, to.x);
+  const x1 = Math.max(from.x, to.x);
+  const y0 = Math.min(from.y, to.y);
+  const y1 = Math.max(from.y, to.y);
+  return x1 > rect.x + EPS && x0 < rect.x + rect.width - EPS && y1 > rect.y + EPS && y0 < rect.y + rect.height - EPS;
+}
+
+/**
+ * MS-09: the right-angled line that hugs these boxes, `OUTLINE_OUT` px out from them, running through the gutters. Boxes
+ * that touch (overlap, or a gutter apart with their sides facing) share one closed loop, the boundary of their rectangles
+ * grown by 8 px with the gutter between them filled. Groups that don't touch each get a loop of their own, and a dashed
+ * connector joins each group to the next through the gutters, straight where it can be and with one bend where it can't. A
+ * connector that would cross a box is left out. Every point is a canvas px, and no segment is diagonal.
+ */
+export function outlineOf(geometry: MapGeometry, boxIds: readonly string[]): Outline {
+  const ids = boxIds.filter((id) => geometry.nodes[id]);
+  const rects = ids.map((id) => geometry.nodes[id]);
+  // Group the boxes that touch.
+  const group = rects.map((_, at) => at);
+  const find = (at: number): number => (group[at] === at ? at : (group[at] = find(group[at])));
+  rects.forEach((a, i) => rects.forEach((b, j) => i < j && touching(a, b) && (group[find(j)] = find(i))));
+  const groups = new Map<number, number[]>();
+  rects.forEach((_, at) => groups.set(find(at), [...(groups.get(find(at)) ?? []), at]));
+  const grown = (rect: Rect): Rect => ({ x: rect.x - OUTLINE_OUT, y: rect.y - OUTLINE_OUT, width: rect.width + 2 * OUTLINE_OUT, height: rect.height + 2 * OUTLINE_OUT });
+
+  const loops: Point[][] = [];
+  const members = [...groups.values()];
+  for (const list of members) {
+    const parts: Rect[] = list.map((at) => grown(rects[at]));
+    // The gutter between two boxes that face each other is filled, so the line runs round both.
+    for (const i of list) {
+      for (const j of list) {
+        if (i >= j) continue;
+        const [a, b] = [grown(rects[i]), grown(rects[j])];
+        const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
+        const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
+        if (down > EPS && across <= EPS) {
+          const x0 = Math.min(a.x + a.width, b.x + b.width);
+          const x1 = Math.max(a.x, b.x);
+          parts.push({ x: Math.min(x0, x1), y: Math.max(a.y, b.y), width: Math.abs(x1 - x0), height: down });
+        } else if (across > EPS && down <= EPS) {
+          const y0 = Math.min(a.y + a.height, b.y + b.height);
+          const y1 = Math.max(a.y, b.y);
+          parts.push({ x: Math.max(a.x, b.x), y: Math.min(y0, y1), width: across, height: Math.abs(y1 - y0) });
+        }
+      }
+    }
+    loops.push(...boundaryOf(parts.filter((part) => part.width > EPS && part.height > EPS)));
+  }
+
+  // A connector from each group to the next, in reading order, through the gutters.
+  const order = members.map((list) => ({ list, y: Math.min(...list.map((at) => rects[at].y)), x: Math.min(...list.map((at) => rects[at].x)) })).sort((a, b) => a.y - b.y || a.x - b.x);
+  const all = geometry.leaves.map((id) => geometry.nodes[id]).filter(Boolean);
+  const connectors: Point[][] = [];
+  for (let at = 0; at + 1 < order.length; at += 1) {
+    const found = connect(order[at].list.map((i) => rects[i]), order[at + 1].list.map((i) => rects[i]), all);
+    if (found) connectors.push(found);
+  }
+  return { loops, connectors };
+}
+
+/** The shortest path from one group's outline to the next's, through gutters: a straight run, else one bend; null when every try crosses a box. */
+function connect(from: readonly Rect[], to: readonly Rect[], all: readonly Rect[]): Point[] | null {
+  const clear = (path: Point[]) => path.every((point, at) => at === 0 || !all.some((rect) => crosses(path[at - 1], point, rect)));
+  const tries: { path: Point[]; length: number }[] = [];
+  const add = (path: Point[]) => tries.push({ path, length: path.reduce((sum, point, at) => (at === 0 ? 0 : sum + Math.abs(point.x - path[at - 1].x) + Math.abs(point.y - path[at - 1].y)), 0) });
+  const out = OUTLINE_OUT;
+  for (const a of from) {
+    for (const b of to) {
+      const across = overlaps(a.x, a.x + a.width, b.x, b.x + b.width);
+      const down = overlaps(a.y, a.y + a.height, b.y, b.y + b.height);
+      if (across > EPS) {
+        const x = Math.max(a.x, b.x) + across / 2;
+        const upper = a.y < b.y ? a : b;
+        const lower = upper === a ? b : a;
+        add([{ x, y: upper.y + upper.height + out }, { x, y: lower.y - out }]);
+      }
+      if (down > EPS) {
+        const y = Math.max(a.y, b.y) + down / 2;
+        const left = a.x < b.x ? a : b;
+        const right = left === a ? b : a;
+        add([{ x: left.x + left.width + out, y }, { x: right.x - out, y }]);
+      }
+      // One bend: out of a's side along its middle, into b's near edge.
+      const [ax, ay, bx, by] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2];
+      const rightward = bx >= ax;
+      const downward = by >= ay;
+      add([{ x: rightward ? a.x + a.width + out : a.x - out, y: ay }, { x: bx, y: ay }, { x: bx, y: downward ? b.y - out : b.y + b.height + out }]);
+      add([{ x: ax, y: downward ? a.y + a.height + out : a.y - out }, { x: ax, y: by }, { x: rightward ? b.x - out : b.x + b.width + out, y: by }]);
+    }
+  }
+  const valid = tries.filter(({ path }) => path.every((point, at) => at === 0 || point.x === path[at - 1].x || point.y === path[at - 1].y) && path.length >= 2 && clear(path));
+  return valid.sort((a, b) => a.length - b.length)[0]?.path ?? null;
+}
