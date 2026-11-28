@@ -86,16 +86,16 @@ export function fillFor(fill: MapFill, background: string): string {
 /* ── MS-08b: line colours ── */
 
 /**
- * Each line colour on dark paint and on light paint. Canvas paint like the fills (README Decision 10), so hex lives here.
- * `lineColourFor` nudges the value toward white or black until it reaches 3:1 on the background, so a colour is changed,
- * never left out, on any background a maker picks.
+ * Each line colour on dark paint and on light paint, as RGB like the fill tints (README Decision 10 keeps hex to the
+ * background table). `lineColourFor` nudges the value toward white or black until it reaches 3:1 on the background, so a
+ * colour is changed, never left out, on any background a maker picks.
  */
-const LINE_PAINT: Record<Exclude<MapLineColour, "ink">, { onDark: string; onLight: string }> = {
-  grey: { onDark: "#A9AFAB", onLight: "#5D625F" },
-  green: { onDark: "#5FCB8C", onLight: "#1E7346" },
-  amber: { onDark: "#E8A94A", onLight: "#8C5A00" },
-  blue: { onDark: "#78AEF0", onLight: "#2A5FA6" },
-  violet: { onDark: "#B39CF0", onLight: "#6847B0" },
+const LINE_PAINT: Record<Exclude<MapLineColour, "ink">, { onDark: [number, number, number]; onLight: [number, number, number] }> = {
+  grey: { onDark: [169, 175, 171], onLight: [93, 98, 95] },
+  green: { onDark: [95, 203, 140], onLight: [30, 115, 70] },
+  amber: { onDark: [232, 169, 74], onLight: [140, 90, 0] },
+  blue: { onDark: [120, 174, 240], onLight: [42, 95, 166] },
+  violet: { onDark: [179, 156, 240], onLight: [104, 71, 176] },
 };
 /** A line's colour reaches this against the canvas (non-text graphics, WCAG 1.4.11). */
 export const LINE_CONTRAST = 3;
@@ -113,8 +113,8 @@ export function lineColourFor(colour: MapLineColour, background: string, resolve
   const ground = backgroundOf(background);
   const target = ink.theme === "dusk" ? [255, 255, 255] : [0, 0, 0];
   /** The first step from `start` toward white (dark paint) or black (light paint) that reaches 3:1. */
-  const nudged = (start: string) => {
-    const rgb = parse(start);
+  const nudged = (start: string | readonly number[]) => {
+    const rgb = typeof start === "string" ? parse(start) : start;
     for (let step = 0; step <= 20; step += 1) {
       const hex = toHex(rgb.slice(0, 3).map((value, at) => value + ((target[at] - value) * step) / 20));
       if (contrast(hex, ground) >= LINE_CONTRAST) return hex;
