@@ -252,9 +252,9 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
     stopListening.current?.();
     const move = (event: PointerEvent) => handlers.current.move(event);
     const up = () => handlers.current.up();
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", up, { passive: true });
+    window.addEventListener("pointercancel", up, { passive: true });
     stopListening.current = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
