@@ -8,7 +8,7 @@
 import type { Step } from "./graph";
 import { CONNECTION_LABEL } from "./graph";
 import { slotsOf, type MapGeometry, type Measure } from "./mapGeometry";
-import { boxOfTile, MAP_LAYOUT_COPY, MAP_LIMITS, MAP_TILE_PARTS, nodeById, updateBox, type MapBox, type MapLayout, type MapTilePart, type TreeOptions, type TreeResult } from "./mapLayout";
+import { boxOfTile, MAP_LAYOUT_COPY, MAP_LIMITS, MAP_TILE_PARTS, updateBox, type MapBox, type MapLayout, type MapTilePart, type TreeOptions, type TreeResult } from "./mapLayout";
 import { allowedTileSlots, type OrderFacts } from "./mapOrder";
 import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, EFFORT_LABEL } from "./tileExtras";
 
@@ -315,9 +315,3 @@ export function roomierSide(geometry: MapGeometry, boxId: string): "left" | "rig
   if (!rect) return "right";
   return rect.x > geometry.width - (rect.x + rect.width) ? "left" : "right";
 }
-
-/** A text box: a box with no tiles. */
-export const isTextBox = (layout: MapLayout, id: string): boolean => {
-  const node = nodeById(layout, id);
-  return node?.kind === "box" && node.tiles.length === 0;
-};
