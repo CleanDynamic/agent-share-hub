@@ -29,12 +29,14 @@ export interface StepTileProps {
   show?: readonly MapTilePart[];
   badge?: string;
   menu?: ReactNode;
+  /** MS-10: the tile's indent level in its box: an indented tile's title is one step smaller. */
+  level?: number;
   selected?: boolean;
   onSelect?: (id: string) => void;
 }
 
 /** One tile as the List draws it, for the map. */
-export function StepTile({ tile, steps, names = {}, variant = "map", show, badge, menu, selected = false, onSelect = none }: StepTileProps) {
+export function StepTile({ tile, steps, names = {}, variant = "map", show, badge, menu, level, selected = false, onSelect = none }: StepTileProps) {
   const id = "step" in tile ? tile.step.id : tile.result.id;
   const props = useMemo<BuildListProps>(
     () => ({
@@ -58,7 +60,7 @@ export function StepTile({ tile, steps, names = {}, variant = "map", show, badge
     }),
     [steps, names, selected, id, onSelect],
   );
-  const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu }), [variant, show, badge, menu]);
+  const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu, level }), [variant, show, badge, menu, level]);
   return (
     <TileVariantContext.Provider value={context}>
       {"step" in tile ? <ListTile step={tile.step} index={0} last props={props} /> : <ListResultTile result={tile.result} selected={selected} onSelect={onSelect} />}

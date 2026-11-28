@@ -119,6 +119,8 @@ import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext,
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
+import { settingsRowsOf } from "@/lib/build/mapInside";
+import type { Attachment } from "@/lib/build/attachments";
 import { BOX_ROWS, BoxRow, FOOT_LINK, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
@@ -140,6 +142,8 @@ export interface TileVariant {
   badge?: string;
   /** The map's ··· menu. Absent on the map: none. */
   menu?: ReactNode;
+  /** MS-10: the tile's indent level in its box. Indented, its title is one step smaller (on the same line height). */
+  level?: number;
 }
 export const TileVariantContext = createContext<TileVariant>({ variant: "list" });
 const useTileVariant = (): TileVariant => useContext(TileVariantContext);
@@ -153,6 +157,40 @@ function useShows(...parts: MapTilePart[]): boolean {
   if (variant.variant === "list") return true;
   const shown = variant.show ?? ["text"];
   return parts.some((part) => shown.includes(part));
+}
+/** MS-10: a tile's title, one step smaller on the map when the tile is indented. */
+function useTitleStyle(): CSSProperties {
+  const { variant, level } = useTileVariant();
+  return variant === "map" && level ? { ...TILE_TITLE, fontSize: textStep.meta } : TILE_TITLE;
+}
+/** MS-10: a prompt's attachments the map shows: Files are the documents, Picture the pictures. The List shows them all. */
+function useShownAttachments(step: Step): Attachment[] {
+  const files = useShows("files");
+  const pictures = useShows("picture");
+  return (step.attachments ?? []).filter((each) => (each.kind === "picture" ? pictures : files));
+}
+/**
+ * MS-10 (README Decision 14): a tile's Settings part on the map, as rows inside the card: the label at the left, the value
+ * in mono at the right, in the List's `LIST_BOX` and `listRow`. Never on the List, which has its Details for them.
+ */
+function MapSettingsRows({ step }: { step: Step }) {
+  const INDENT = useTileIndent();
+  const onMap = useOnMap();
+  const shown = useShows("settings");
+  const rows = onMap && shown ? settingsRowsOf(step) : [];
+  if (!rows.length) return null;
+  return (
+    <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
+      <ul data-testid="map-tile-settings" style={LIST_BOX}>
+        {rows.map((row, at) => (
+          <li key={row.label} style={listRow(at === 0)}>
+            <span style={{ ...text(textStep.meta, 400, t.text2), flexShrink: 0 }}>{row.label}</span>
+            <span style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.text, minWidth: 0, ...ellipsis }}>{row.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 import { AddPartRow, AddSessionRow, type AddSessionRowProps } from "./AddSessionRow";
 import { WORKSTREAM_BODY, WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "./workstreamRecipes";
@@ -1227,10 +1265,11 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
 /** A tile's title: one line, an ellipsis, in `--text2` while it is the automatic one. */
 function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnType<typeof useRename>; noun: string; phone: boolean }) {
   const isDefault = step.title === null;
+  const titleStyle = useTitleStyle();
   return rename.renaming ? (
     <RenameField label={`Title of ${noun.toLowerCase()} ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
-    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={{ ...TILE_TITLE, ...(isDefault ? { color: t.text2 } : null) }}>
+    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
       {(step.kind === "tool" || step.kind === "repo") && !phone ? <MarkedName name={step.kind === "tool" ? (step.tool ?? stepTitle(step)) : "github"}><FindHit text={stepTitle(step)} /></MarkedName> : <FindHit text={stepTitle(step)} />}
     </h3>
@@ -1287,6 +1326,7 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const onMap = useOnMap();
   return (
     <>
+      <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
       <TileFooter facts={facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false })} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
@@ -1340,7 +1380,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
   const still = useStillOpenTile(step, props.onStillOpen);
   const showText = useShows("text");
-  const showFiles = useShows("files");
+  const attachments = useShownAttachments(step);
+  const titleStyle = useTitleStyle();
 
   return (
     <>
@@ -1406,7 +1447,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           ) : (
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
-            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...TILE_TITLE, ...(isDefault ? { color: t.text2 } : null) }}>
+            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
               <FindHit text={title} />
             </h3>
           )
@@ -1483,7 +1524,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         </p>
       ) : null}
       {/* The message's attachments, where they sat: above the text, or under it for "after". */}
-      {showFiles && step.attachments?.length && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={step.attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
+      {attachments.length > 0 && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {showText ? (
       <p
         ref={textRef}
@@ -1498,7 +1539,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         <ChangedText text={step.changes?.length ? step.text : plainPreview(step.text)} changes={step.changes} />
       </p>
       ) : null}
-      {showFiles && step.attachments?.length && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={step.attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
+      {attachments.length > 0 && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />

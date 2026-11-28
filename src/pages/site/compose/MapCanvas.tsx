@@ -20,11 +20,11 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
-import { MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxes, drawnFrames, nodeById, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
+import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
+import { boxes, drawnFrames, MAP_LIMITS, nodeById, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { sessionsMetaOf } from "@/lib/build/making";
@@ -35,6 +35,7 @@ import type { ListResult } from "./buildListModel";
 import {
   BOX,
   BOX_EXPLANATION,
+  BOX_PLACEHOLDER,
   BOX_TAB,
   BOX_TITLE,
   BOX_TITLE_SIDE,
@@ -42,6 +43,7 @@ import {
   FRAME,
   FRAME_EXPLANATION,
   FRAME_TAB,
+  INDENT_BRACKET,
   LINES,
   REMOVED_HEIGHT,
   REMOVED_SLOT,
@@ -54,7 +56,7 @@ import {
   inkFor,
 } from "./canvasRecipes";
 import { t } from "@/lib/theme/tokens";
-import { ExplanationField } from "./ExplanationField";
+import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
 
 /** Every string the canvas says. */
@@ -66,6 +68,8 @@ export const MAP_CANVAS_COPY = {
   textBox: "Text",
   result: "Result",
   explanationOf: (name: string) => `Explanation for ${name}`,
+  titleOf: (name: string) => `Title for ${name}`,
+  noteOf: (name: string) => `Note on ${name}`,
   hidden: (count: number) => (count === 1 ? "1 link is hidden on this map." : `${count} links are hidden on this map.`),
 };
 
@@ -98,7 +102,17 @@ export interface MapCanvasProps {
   explaining?: string | null;
   /** MS-09: a frame's explanation edited (`text`), or left alone (null). */
   onExplain?: (id: string, text: string | null) => void;
+  /** MS-10: a box's title or explanation being edited: its line is a field. */
+  editingText?: { id: string; field: BoxText } | null;
+  /** MS-10: a box's title or explanation to edit (a click on it), edited (`text`) or left alone (null). */
+  onStartText?: (id: string, field: BoxText) => void;
+  onText?: (id: string, field: BoxText, text: string | null) => void;
+  /** MS-10: a click on a tile's note, to edit it. */
+  onNote?: (tile: string) => void;
 }
+
+/** MS-10: what a box's head lets the maker write. */
+export type BoxText = "title" | "explanation";
 
 /** Sizes before anything is measured (and in a test DOM, which measures nothing). */
 const ESTIMATE = { tile: 120, title: 20, explanation: 18, hint: 40 } as const;
@@ -111,8 +125,8 @@ const FRAME_TAB_ROOM = 10;
 /** MS-06: how far below the canvas wrap's top the canvas starts (the room left for a frame's tab). */
 export const CANVAS_TOP = FRAME_TAB_ROOM;
 
-/** A box head's height before it is measured: title, explanation and an empty half's line. */
-const headEstimate = (box: MapBox, hint?: string) => ESTIMATE.title + (box.explanation ? ESTIMATE.explanation : 0) + (hint ? ESTIMATE.hint : 0) + BOX.headBelow;
+/** A box head's height before it is measured: title, explanation (or the maker's placeholder for one) and an empty half's line. */
+const headEstimate = (head: BoxHead) => ESTIMATE.title + (head.explanation || head.placeholder ? ESTIMATE.explanation : 0) + (head.hint ? ESTIMATE.hint : 0) + BOX.headBelow;
 const tileKey = (id: string, width: number, parts: readonly MapTilePart[]) => `${id}|${Math.round(width)}|${parts.join(",")}`;
 const headKey = (id: string, width: number, hint?: string) => `${id}|${Math.round(width)}${hint ? "|hint" : ""}`;
 const partsOf = (box: MapBox, tile: string): MapTilePart[] => box.show[tile] ?? ["text"];
@@ -125,7 +139,16 @@ interface HeadRequest extends Request { box: MapBox }
  * What a box's head says: its own title or the session's, the session's tab and harness, its explanation. `name` is what
  * screen readers hear, always with the session; the drawn head leaves out what its frame's tab already says.
  */
-interface BoxHead { title: string; tab?: string; side?: string; explanation?: string; name: string; hint?: string }
+interface BoxHead {
+  title: string;
+  tab?: string;
+  side?: string;
+  explanation?: string;
+  name: string;
+  hint?: string;
+  /** MS-10: the maker's "Add an explanation" line, where the box has none. Never for readers, never saved. */
+  placeholder?: boolean;
+}
 
 /** The layout a reader sees: tiles the build no longer has are left out (README Decision 6). */
 function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): MapLayout {
@@ -140,7 +163,29 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 const NONE: readonly string[] = [];
 
-export function MapCanvas({ layout: stored, steps, groups, files, making, results = [], mode, selected = NONE, onSelect, onOpenTile, onGeometry, emptyHints, boxDescription, onPress, lifted = null, explaining = null, onExplain }: MapCanvasProps) {
+export function MapCanvas({
+  layout: stored,
+  steps,
+  groups,
+  files,
+  making,
+  results = [],
+  mode,
+  selected = NONE,
+  onSelect,
+  onOpenTile,
+  onGeometry,
+  emptyHints,
+  boxDescription,
+  onPress,
+  lifted = null,
+  explaining = null,
+  onExplain,
+  editingText = null,
+  onStartText,
+  onText,
+  onNote,
+}: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
@@ -213,8 +258,10 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       const named = group && drawn.around[box.id]?.regions.some((region) => "session" in region.of && region.of.session === groupKey(group));
       // MS-07b: an empty half's line for the maker is part of its head, so the box is measured tall enough to show it.
       const hint = editing && box.tiles.length === 0 ? emptyHints?.[box.id] : undefined;
-      if (named) return { title: box.title || (onlyResults ? MAP_CANVAS_COPY.result : ""), side, explanation: box.explanation, name, hint };
-      return { title, tab: session ? MAP_CANVAS_COPY.sessionTab(session.number) : undefined, side, explanation: box.explanation, name, hint };
+      // MS-10: the maker sees where an explanation goes; readers never do.
+      const placeholder = editing && !box.explanation;
+      if (named) return { title: box.title || (onlyResults ? MAP_CANVAS_COPY.result : ""), side, explanation: box.explanation, name, hint, placeholder };
+      return { title, tab: session ? MAP_CANVAS_COPY.sessionTab(session.number) : undefined, side, explanation: box.explanation, name, hint, placeholder };
     },
     [sessionOfTile, model, resultById, drawn, editing, emptyHints],
   );
@@ -239,7 +286,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
         heads.push({ key, box: node, width });
         const height = headSizes.get(key);
         if (height === undefined) missing = true;
-        return { head: height ?? headEstimate(node, headOf(node).hint), noteWidth: NOTE_WIDTH };
+        return { head: height ?? headEstimate(headOf(node)), noteWidth: NOTE_WIDTH };
       },
     };
     const geometry = geometryOf(layout, measure);
@@ -254,7 +301,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
       chrome: (node, width) =>
         node.kind === "region"
           ? { head: frameHead(node.id), noteWidth: NOTE_WIDTH }
-          : { head: headSizes.get(headKey(node.id, width, headOf(node).hint)) ?? headEstimate(node, headOf(node).hint), noteWidth: NOTE_WIDTH },
+          : { head: headSizes.get(headKey(node.id, width, headOf(node).hint)) ?? headEstimate(headOf(node)), noteWidth: NOTE_WIDTH },
     }),
     [exists, tileSizes, headSizes, frameHead, headOf],
   );
@@ -277,7 +324,7 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
     const nextTiles = read("[data-measure-tile]", tileSizes, 0, () => ESTIMATE.tile);
     const nextHeads = read("[data-measure-head]", headSizes, BOX.headBelow, (key) => {
       const box = measured.heads.find((head) => head.key === key)?.box;
-      return box ? headEstimate(box, headOf(box).hint) : ESTIMATE.title + BOX.headBelow;
+      return box ? headEstimate(headOf(box)) : ESTIMATE.title + BOX.headBelow;
     });
     if (nextTiles) setTileSizes(nextTiles);
     if (nextHeads) setHeadSizes(nextHeads);
@@ -412,6 +459,10 @@ export function MapCanvas({ layout: stored, steps, groups, files, making, result
               description={editing ? boxDescription : undefined}
               onPress={editing ? onPress : undefined}
               lifted={liftedIds.has(box.id) ? box.id : lifted}
+              editingText={editing && editingText?.id === box.id ? editingText.field : null}
+              onStartText={editing ? onStartText : undefined}
+              onText={editing ? onText : undefined}
+              onNote={editing ? onNote : undefined}
             />
           ))}
         </ul>
@@ -471,7 +522,27 @@ function MeasuringLayer({
 /* ── boxes ── */
 
 /** A box's head. `onBadge`: the S badge selects the session region the box stands for (MS-07b), for the pointer. */
-function HeadText({ head, onBadge, grab = false, measuring = false }: { head: BoxHead; onBadge?: () => void; grab?: boolean; measuring?: boolean }) {
+function HeadText({
+  head,
+  onBadge,
+  grab = false,
+  measuring = false,
+  onTitle,
+  onExplanation,
+  titleField,
+  explanationField,
+}: {
+  head: BoxHead;
+  onBadge?: () => void;
+  grab?: boolean;
+  measuring?: boolean;
+  /** MS-10: a click on the title or on the explanation line (or its placeholder). */
+  onTitle?: (event: ReactMouseEvent) => void;
+  onExplanation?: (event: ReactMouseEvent) => void;
+  /** MS-10: the field editing the title or the explanation, in its place. */
+  titleField?: ReactNode;
+  explanationField?: ReactNode;
+}) {
   return (
     <div data-testid={measuring ? undefined : "map-box-head"} style={{ display: "flex", flexDirection: "column", gap: BOX.headGap, minWidth: 0, ...(grab ? { cursor: "grab", touchAction: "none" } : null) }}>
       <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", flexWrap: "wrap" }}>
@@ -492,10 +563,26 @@ function HeadText({ head, onBadge, grab = false, measuring = false }: { head: Bo
             {head.tab}
           </span>
         ) : null}
-        {head.title ? <span>{head.title}</span> : null}
-        {head.side ? <span style={{ ...BOX_TITLE_SIDE, ...(head.title ? null : { marginLeft: 0 }) }}>{head.side}</span> : null}
+        {titleField ? (
+          <span style={{ flex: "1 1 120px", minWidth: 0 }}>{titleField}</span>
+        ) : head.title ? (
+          <span data-testid={measuring ? undefined : "map-box-title"} onClick={onTitle} style={onTitle ? { cursor: "text" } : undefined}>
+            {head.title}
+          </span>
+        ) : null}
+        {head.side && !titleField ? <span style={{ ...BOX_TITLE_SIDE, ...(head.title ? null : { marginLeft: 0 }) }}>{head.side}</span> : null}
       </p>
-      {head.explanation ? <p style={BOX_EXPLANATION}>{head.explanation}</p> : null}
+      {explanationField ? (
+        explanationField
+      ) : head.explanation ? (
+        <p data-testid={measuring ? undefined : "map-box-explanation"} onClick={onExplanation} style={{ ...BOX_EXPLANATION, ...(onExplanation ? { cursor: "text" } : null) }}>
+          {head.explanation}
+        </p>
+      ) : head.placeholder ? (
+        <p data-testid={measuring ? undefined : "map-explanation-placeholder"} onClick={onExplanation} style={BOX_PLACEHOLDER}>
+          {EXPLANATION_FIELD_COPY.placeholder}
+        </p>
+      ) : null}
       {head.hint ? (
         <p data-testid={measuring ? undefined : "map-empty-hint"} style={EMPTY_HINT}>
           {head.hint}
@@ -525,6 +612,10 @@ function BoxItem({
   description,
   onPress,
   lifted,
+  editingText,
+  onStartText,
+  onText,
+  onNote,
 }: {
   box: MapBox;
   head: BoxHead;
@@ -551,6 +642,11 @@ function BoxItem({
   onPress?: MapCanvasProps["onPress"];
   /** MS-08: the box or tile lifted: kept in place, drawn as nothing. */
   lifted: string | null;
+  /** MS-10: the title or explanation being edited. */
+  editingText: BoxText | null;
+  onStartText?: (id: string, field: BoxText) => void;
+  onText?: (id: string, field: BoxText, text: string | null) => void;
+  onNote?: (tile: string) => void;
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
@@ -625,7 +721,48 @@ function BoxItem({
       }}
     >
       <section role="group" aria-label={head.name}>
-        <HeadText head={head} onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined} grab={Boolean(onPress)} />
+        <HeadText
+          head={head}
+          onBadge={onSelectBox && region ? () => onSelectBox(region) : undefined}
+          grab={Boolean(onPress)}
+          // MS-10: a click on the title of the selected box edits it (the first click selects); a click on the line under it edits the explanation.
+          onTitle={
+            onStartText
+              ? (event) => {
+                  if (!chosen) return;
+                  event.stopPropagation();
+                  onStartText(box.id, "title");
+                }
+              : undefined
+          }
+          onExplanation={
+            onStartText
+              ? (event) => {
+                  event.stopPropagation();
+                  if (!chosen) onSelectBox?.(box.id);
+                  onStartText(box.id, "explanation");
+                }
+              : undefined
+          }
+          titleField={
+            editingText === "title" && onText ? (
+              <ExplanationField
+                value={box.title ?? ""}
+                label={MAP_CANVAS_COPY.titleOf(head.name)}
+                placeholder={head.title || MAP_CANVAS_COPY.textBox}
+                limit={MAP_LIMITS.title}
+                testId="map-title-field"
+                onCommit={(text) => onText(box.id, "title", text)}
+                onCancel={() => onText(box.id, "title", null)}
+              />
+            ) : undefined
+          }
+          explanationField={
+            editingText === "explanation" && onText ? (
+              <ExplanationField value={box.explanation ?? ""} label={MAP_CANVAS_COPY.explanationOf(head.name)} onCommit={(text) => onText(box.id, "explanation", text)} onCancel={() => onText(box.id, "explanation", null)} />
+            ) : undefined
+          }
+        />
         {tiles.length ? (
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {tiles.map((id) => {
@@ -657,7 +794,7 @@ function BoxItem({
                   style={{ position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
                   {step ? (
-                    <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} selected={selected.includes(id)} onSelect={onClick} />
+                    <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} />
                   ) : result ? (
                     <StepTile tile={{ result }} steps={steps} selected={selected.includes(id)} onSelect={onClick} />
                   ) : (
@@ -679,7 +816,20 @@ function BoxItem({
           const at = geometry.notes[tile];
           if (!at) return null;
           return (
-            <p key={tile} data-testid="map-note" style={{ ...BOX_EXPLANATION, position: "absolute", left: at.x - rect.x, top: at.y - rect.y, width: at.width, textAlign: at.side === "left" ? "right" : "left" }}>
+            <p
+              key={tile}
+              data-testid="map-note"
+              data-note-of={tile}
+              onClick={
+                onNote
+                  ? (event) => {
+                      event.stopPropagation();
+                      onNote(tile);
+                    }
+                  : undefined
+              }
+              style={{ ...BOX_EXPLANATION, position: "absolute", left: at.x - rect.x, top: at.y - rect.y, width: at.width, textAlign: at.side === "left" ? "right" : "left", ...(onNote ? { cursor: "text" } : null) }}
+            >
               {note}
             </p>
           );
@@ -920,6 +1070,16 @@ function Lines({ geometry, layout, routes, ink, markerId }: { geometry: MapGeome
           />
         );
       })}
+      {/* MS-10: the thin bracket from the tile above down to an indented tile, level with its badge. */}
+      {boxes(layout).flatMap((box) =>
+        box.tiles.map((tile, at) => {
+          const slot = geometry.tiles[tile];
+          const above = at > 0 ? geometry.tiles[box.tiles[at - 1]] : undefined;
+          if (!slot?.level || !above) return null;
+          const x = slot.x - INDENT_BRACKET.inset;
+          return <path key={`indent-${tile}`} data-testid="map-indent-bracket" d={`M${x} ${above.y + above.height} V${slot.y + LEADER_DROP} H${slot.x}`} fill="none" stroke={ink.frame} strokeWidth={INDENT_BRACKET.width} />;
+        }),
+      )}
       {/* Notes' leader lines: from the note to the tile, level with its badge. */}
       {Object.values(geometry.notes).map((note) => {
         const x1 = note.side === "left" ? note.x + note.width : note.x;
