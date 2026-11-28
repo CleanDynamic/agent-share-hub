@@ -168,6 +168,7 @@ describe("MS-00: the map's layout", () => {
     twoWayDismissed: [],
     hiddenLinks: [],
     linkGutters: {},
+    lineStyles: {},
   });
 
   beforeEach(() => {

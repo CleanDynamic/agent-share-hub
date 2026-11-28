@@ -46,7 +46,9 @@ The README's audit file and plan.
 
 Columns in a row are out of 12. Items inside a `- Column` each take the column's full width, so a `cols` on them is accepted and ignored. `S1` is the session number as the composer shows it. Tiles are top-level build numbers (`Step.number`).
 
-**Two-way.** `## Two-way` with lines `- 1 <-> 4` (tiles) or `- S1 <-> S2` (the two sessions' first boxes).
+**Two-way.** `## Two-way` with lines `- 1 <-> 4` (tiles) or `- S1 <-> S2` (the two sessions' first boxes), each optionally followed by ` · label "same time"`, ` · green`, ` · thick`.
+
+**Line style.** `## Lines` with lines `- 4 -> 3 · label "feeds the rules" · amber · thick` (README Decision 18). A line names a link the build already has, by its two tile numbers; it only styles it. A pair with no link is ignored and listed ("Tile 2 doesn't use tile 9; lines come from the build."). Thickness words: thin, regular, thick, heavy.
 
 **Anything else** (a paragraph of commentary, a fenced block wrapped round the whole file, a `## Notes` section) is ignored and listed once as "Ignored text outside the map".
 
@@ -82,7 +84,7 @@ Never in the file: prompt text, code, file contents, settings, secrets, uuids, e
    - Two-way: `twoWayRefusal` failures removed; not level ones slid with `slideToLevel`, else removed.
    - Text over the limits: cut, and listed.
    - `tiles:` in the header different from the build's count now: "The build has changed since this file was made: 10 tiles now, 9 in the file."
-6. **Left out and listed:** tiles the file doesn't place stay unplaced ("2 tiles aren't on the map. They're in Sources."); any line describing links ("1 -> 2") is ignored ("Lines come from the build.").
+6. **Left out and listed:** tiles the file doesn't place stay unplaced ("2 tiles aren't on the map. They're in Sources."); a `->` line outside `## Lines`, or one in it naming a pair with no link, is ignored ("Lines come from the build.").
 7. The final layout must pass `mapLayoutRefusal`, `orderRefusal` and `twoWayProblems`; a test asserts it for every fixture and every sloppy variant.
 
 `MapFileChange` is `{ kind: "fixed" | "left-out" | "repaired" | "ignored"; text: string }`. Copy in `MAP_FILE_COPY`.

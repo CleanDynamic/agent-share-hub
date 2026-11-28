@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { MAP_FILLS } from "@/lib/build/mapLayout";
+import { MAP_LINE_COLOURS } from "@/lib/build/mapLayout";
 import { contrast, over, parse } from "@/lib/theme/luminance";
 import { resolveToken } from "@/lib/theme/resolve";
 
-import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasScope, fillFor, inkFor, type CanvasBackground } from "./canvasRecipes";
+import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasScope, fillFor, inkFor, type CanvasBackground, LINE_COLOUR_NAMES, LINE_CONTRAST, lineColourFor } from "./canvasRecipes";
 
 const PRESETS = Object.keys(CANVAS_BACKGROUNDS) as CanvasBackground[];
 /** A token's value in the ink's theme, on a ground: composited first when it is translucent. */
@@ -47,5 +48,22 @@ describe("canvas paint", () => {
       const card = inkOn(preset, "module", box);
       expect(contrast(inkOn(preset, "text", card), card)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("MS-08b: line colours", () => {
+  const grounds = [...Object.keys(CANVAS_BACKGROUNDS), "#FFFFFF", "#000000", "#777777", "#8A9A5B", "#1E3A5F", "#F5E6C8"];
+  it("every colour on every background reaches 3:1, presets and custom paint alike", () => {
+    for (const ground of grounds) {
+      for (const colour of MAP_LINE_COLOURS) {
+        const paint = lineColourFor(colour, ground, true);
+        expect(contrast(paint, backgroundOf(ground)), `${colour} on ${ground}`).toBeGreaterThanOrEqual(LINE_CONTRAST);
+      }
+    }
+  });
+  it("ink is the canvas's own line ink; the others are colours, and each is named", () => {
+    expect(lineColourFor("ink", "grey")).toBe(inkFor("grey").line);
+    expect(new Set(MAP_LINE_COLOURS.map((colour) => lineColourFor(colour, "grey", true))).size).toBe(MAP_LINE_COLOURS.length);
+    expect(MAP_LINE_COLOURS.map((colour) => LINE_COLOUR_NAMES[colour])).toEqual(["Ink", "Grey", "Green", "Amber", "Blue", "Violet"]);
   });
 });

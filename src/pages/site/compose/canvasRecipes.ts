@@ -10,8 +10,8 @@
 import type { CSSProperties } from "react";
 
 import { MAP_GRID } from "@/lib/build/mapGeometry";
-import type { MapFill, MapStyle } from "@/lib/build/mapLayout";
-import { luminance, over } from "@/lib/theme/luminance";
+import type { MapFill, MapLineColour, MapStyle } from "@/lib/build/mapLayout";
+import { contrast, luminance, over, parse } from "@/lib/theme/luminance";
 import { resolveToken, type ThemeKey } from "@/lib/theme/resolve";
 import { TOKEN_NAMES, t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
@@ -83,6 +83,74 @@ export function fillFor(fill: MapFill, background: string): string {
   return over(`rgba(${tint.hue.join(",")},${alpha})`, ground);
 }
 
+/* ── MS-08b: line colours ── */
+
+/**
+ * Each line colour on dark paint and on light paint, as RGB like the fill tints (README Decision 10 keeps hex to the
+ * background table). `lineColourFor` nudges the value toward white or black until it reaches 3:1 on the background, so a
+ * colour is changed, never left out, on any background a maker picks.
+ */
+const LINE_PAINT: Record<Exclude<MapLineColour, "ink">, { onDark: [number, number, number]; onLight: [number, number, number] }> = {
+  grey: { onDark: [169, 175, 171], onLight: [93, 98, 95] },
+  green: { onDark: [95, 203, 140], onLight: [30, 115, 70] },
+  amber: { onDark: [232, 169, 74], onLight: [140, 90, 0] },
+  blue: { onDark: [120, 174, 240], onLight: [42, 95, 166] },
+  violet: { onDark: [179, 156, 240], onLight: [104, 71, 176] },
+};
+/** A line's colour reaches this against the canvas (non-text graphics, WCAG 1.4.11). */
+export const LINE_CONTRAST = 3;
+/** What each colour is called: "Green line". */
+export const LINE_COLOUR_NAMES: Record<MapLineColour, string> = { ink: "Ink", grey: "Grey", green: "Green", amber: "Amber", blue: "Blue", violet: "Violet" };
+
+const toHex = (rgb: readonly number[]) => `#${rgb.map((value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+
+/**
+ * A line colour as paint on a background. Ink is the canvas's own line ink (`inkFor`), as a token the canvas scope
+ * resolves; `resolved` gives it as a colour, for contrast checks and for drawing outside the canvas (a swatch).
+ */
+export function lineColourFor(colour: MapLineColour, background: string, resolved = false): string {
+  const ink = inkFor(background);
+  const ground = backgroundOf(background);
+  const target = ink.theme === "dusk" ? [255, 255, 255] : [0, 0, 0];
+  /** The first step from `start` toward white (dark paint) or black (light paint) that reaches 3:1. */
+  const nudged = (start: string | readonly number[]) => {
+    const rgb = typeof start === "string" ? parse(start) : start;
+    for (let step = 0; step <= 20; step += 1) {
+      const hex = toHex(rgb.slice(0, 3).map((value, at) => value + ((target[at] - value) * step) / 20));
+      if (contrast(hex, ground) >= LINE_CONTRAST) return hex;
+    }
+    return toHex(target);
+  };
+  if (colour === "ink") {
+    const token = resolveToken(ink.theme, "text2");
+    const value = parse(token)[3] === 1 ? token : over(token, ground);
+    // The canvas's line ink, as the token its scope resolves; on paint where the token falls short, a colour that doesn't.
+    if (contrast(value, ground) >= LINE_CONTRAST) return resolved ? value : ink.line;
+    return nudged(value);
+  }
+  return nudged(ink.theme === "dusk" ? LINE_PAINT[colour].onDark : LINE_PAINT[colour].onLight);
+}
+
+/** A line's label: a chip in the canvas's own colour, 11.5 px, in the line's colour. Width is estimated for placement. */
+export const LINE_LABEL = { font: 11.5, height: 18, padX: 6, charWidth: 6.4, gap: 3 } as const;
+export const lineLabelWidth = (text: string) => Math.ceil(text.length * LINE_LABEL.charWidth + 2 * LINE_LABEL.padX);
+/** The label chip as drawn: centred text on the canvas's own colour (set where it is drawn), never wrapped. */
+export const LINE_LABEL_CHIP: CSSProperties = {
+  position: "absolute",
+  boxSizing: "border-box",
+  padding: `0 ${LINE_LABEL.padX}px`,
+  borderRadius: 4,
+  fontFamily: FIGTREE,
+  fontSize: LINE_LABEL.font,
+  lineHeight: `${LINE_LABEL.height}px`,
+  textAlign: "center",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  pointerEvents: "none",
+};
+/** A line's hit area for the pointer, and how much wider a selected line is drawn. */
+export const LINE_HIT = { width: 9, selectedExtra: 2 } as const;
+
 /* ── boxes ── */
 
 /** README Decision 7: padding from `MAP_GRID`. The head is the title then the explanation, 4 apart. */
@@ -124,8 +192,8 @@ export const FRAME_TAB: CSSProperties = { position: "absolute", top: 0, transfor
 
 /* ── lines ── */
 
-/** Build lines 1.3 wide with 7px arrowheads; two-way arrows 1.6 wide in `t.evidence`. */
-export const LINES = { width: 1.3, arrow: 7, dash: "4 3", twoWay: 1.6, twoWayColour: t.evidence } as const;
+/** Build lines 1.3 wide with 7px arrowheads; two-way arrows 1.6 wide in `t.evidence`. `quiet`: every line's opacity during a drag (MS-08b). */
+export const LINES = { width: 1.3, arrow: 7, dash: "4 3", twoWay: 1.6, twoWayColour: t.evidence, quiet: 0.4 } as const;
 
 /* ── the canvas ── */
 

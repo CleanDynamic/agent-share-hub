@@ -8,7 +8,7 @@
 
 import type { Step } from "./graph";
 import { MAP_GRID, REGION_INSET, type MapGeometry, type Rect, type TileSlot } from "./mapGeometry";
-import { boxes, type MapBox, type MapLayout, type MapNode, type MapSide } from "./mapLayout";
+import { boxes, type MapBox, type MapLayout, type MapLineStyle, type MapNode, type MapSide } from "./mapLayout";
 import { tileLinksOf, tileName, type MapPieceLike, type TileVerb } from "./sessionMap";
 
 /** Every sentence the lines can say. */
@@ -60,12 +60,8 @@ function touching(box: MapBox, a: string, b: string): boolean {
   return (hi - lo === 1 && Math.floor(lo / columns) === Math.floor(hi / columns)) || hi - lo === columns;
 }
 
-/**
- * The lines a map can draw: the build's links with both ends lifted to their top-level tile, less links inside one tile and
- * links with an end that isn't placed, merged per pair of tiles. Results aren't steps, so pass them to add the line from the
- * tile a Result came from (as `orderFacts` does).
- */
-export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[], layout: Pick<MapLayout, "root" | "hiddenLinks">, results: readonly LineResult[] = []): MapLine[] {
+/** The build's links lifted to their top-level tiles, Results' included, in the build's order. */
+function rawLinks(steps: readonly Step[], files: readonly MapPieceLike[], results: readonly LineResult[]): { from: string; to: string; verb: LineVerb; sentence: string }[] {
   const topOf = new Map<string, string>();
   const note = (step: Step, top: string) => {
     topOf.set(step.id, top);
@@ -73,9 +69,6 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
     (step.sentWith ?? []).forEach((sent) => note(sent, top));
   };
   steps.forEach((step) => note(step, step.id));
-  const boxOf = new Map<string, MapBox>();
-  boxes(layout).forEach((box) => box.tiles.forEach((tile) => boxOf.set(tile, box)));
-
   const raw: { from: string; to: string; verb: LineVerb; sentence: string }[] = [];
   for (const link of tileLinksOf(steps, files)) {
     const from = topOf.get(link.from);
@@ -86,6 +79,56 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
     const step = steps.find((candidate) => candidate.number === result.from);
     if (step) raw.push({ from: step.id, to: result.id, verb: "makes", sentence: MAP_LINES_COPY.result(result.title, tileName(step)) });
   }
+  return raw;
+}
+
+/** MS-08b: every link id the build has, placed or not: a line style keyed by anything else belongs to a link that is gone. */
+export function linkIdsOf(steps: readonly Step[], files: readonly MapPieceLike[], results: readonly LineResult[] = []): Set<string> {
+  return new Set(rawLinks(steps, files, results).map((link) => linkId(link.from, link.to, link.verb)));
+}
+
+/** MS-08b: the layout with the styles of links the build no longer has dropped (README Decision 18). The same object when none are. */
+export function pruneLineStyles<T extends Pick<MapLayout, "lineStyles">>(layout: T, ids: ReadonlySet<string>): T {
+  const keys = Object.keys(layout.lineStyles ?? {});
+  if (keys.every((key) => ids.has(key))) return layout;
+  return { ...layout, lineStyles: Object.fromEntries(keys.filter((key) => ids.has(key)).map((key) => [key, layout.lineStyles[key]])) };
+}
+
+/** MS-08b: a line's style: stored by its id, or by any link merged into it. */
+export function styleOfLine(styles: Readonly<Record<string, MapLineStyle>> | undefined, line: Pick<MapLine, "id" | "linkIds">): MapLineStyle {
+  if (!styles) return {};
+  return styles[line.id] ?? line.linkIds.map((id) => styles[id]).find(Boolean) ?? {};
+}
+
+/**
+ * MS-08b: what a tile says about its lines in words, for its description and for phones (MS-13), where lines become words:
+ * "Uses Prompt 4", or with the line's label "Uses Prompt 4: feeds the rules". A sentence that starts with the tile's own
+ * name drops it; one about another tile keeps it whole ("Agent 7 uses Prompt 3").
+ */
+export function lineWords(lines: readonly MapLine[], styles: Readonly<Record<string, MapLineStyle>> | undefined, tile: string, nameOf: (tile: string) => string): string[] {
+  const own = nameOf(tile);
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line.from !== tile && line.to !== tile) continue;
+    const label = styleOfLine(styles, line).label?.trim();
+    line.sentences.forEach((sentence, at) => {
+      const words = sentence.startsWith(`${own} `) ? sentence.slice(own.length + 1) : sentence;
+      const said = words.charAt(0).toUpperCase() + words.slice(1);
+      out.push(label && at === line.sentences.length - 1 ? `${said}: ${label}` : said);
+    });
+  }
+  return out;
+}
+
+/**
+ * The lines a map can draw: the build's links with both ends lifted to their top-level tile, less links inside one tile and
+ * links with an end that isn't placed, merged per pair of tiles. Results aren't steps, so pass them to add the line from the
+ * tile a Result came from (as `orderFacts` does).
+ */
+export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[], layout: Pick<MapLayout, "root" | "hiddenLinks">, results: readonly LineResult[] = []): MapLine[] {
+  const boxOf = new Map<string, MapBox>();
+  boxes(layout).forEach((box) => box.tiles.forEach((tile) => boxOf.set(tile, box)));
+  const raw = rawLinks(steps, files, results);
 
   const hidden = new Set(layout.hiddenLinks);
   const byPair = new Map<string, MapLine & { verbs: LineVerb[] }>();
@@ -530,13 +573,117 @@ function bundle(routes: Point[][]): Point[][] {
   });
 }
 
+/** What `routeLines` is told besides the geometry. */
+export interface RouteOptions {
+  /**
+   * MS-08b: the tiles drawn on screen. A line is drawn only when both its ends are among them: never into the gap a lifted
+   * box leaves, a collapsed box, a box outside the drawn range (MS-13), or a removed tile. Absent: every tile with a slot.
+   */
+  drawn?: ReadonlySet<string>;
+  /** MS-08b: the tidy pass that removes crossings; on unless false (to measure it against plain routing). */
+  tidy?: boolean;
+}
+
+const routeCache = new WeakMap<MapGeometry, Map<string, MapRoute[]>>();
+
+/* ── MS-08b Part 3: fewer crossings ── */
+
+/** A tidier route may be at most this much longer than the one it replaces, in px. */
+export const TIDY_MAX_LONGER = 80;
+/** The port pairs a line tries in the tidy pass, best first. */
+const TIDY_PAIRS = 3;
+
+/** A route's length along its points. */
+export const routeLength = (points: readonly Point[]): number => points.slice(1).reduce((sum, point, at) => sum + Math.abs(point.x - points[at].x) + Math.abs(point.y - points[at].y), 0);
+
+/** How many times two routes cross: a horizontal stretch of one through a vertical stretch of the other, inside both. */
+export function crossingsBetween(a: readonly Point[], b: readonly Point[]): number {
+  let count = 0;
+  for (let i = 0; i + 1 < a.length; i += 1) {
+    for (let j = 0; j + 1 < b.length; j += 1) {
+      const [p, q] = [a[i], a[i + 1]];
+      const [r, t] = [b[j], b[j + 1]];
+      const pHorizontal = Math.abs(p.y - q.y) < EPSILON;
+      const rHorizontal = Math.abs(r.y - t.y) < EPSILON;
+      if (pHorizontal === rHorizontal) continue;
+      const [h0, h1, v0, v1] = pHorizontal ? [p, q, r, t] : [r, t, p, q];
+      const x = v0.x;
+      const y = h0.y;
+      if (x > Math.min(h0.x, h1.x) + EPSILON && x < Math.max(h0.x, h1.x) - EPSILON && y > Math.min(v0.y, v1.y) + EPSILON && y < Math.max(v0.y, v1.y) - EPSILON) count += 1;
+    }
+  }
+  return count;
+}
+
+/** Every crossing between the routes drawn. */
+export function crossingCount(routes: readonly { points: readonly Point[] }[]): number {
+  let count = 0;
+  for (let i = 0; i < routes.length; i += 1) for (let j = i + 1; j < routes.length; j += 1) count += crossingsBetween(routes[i].points, routes[j].points);
+  return count;
+}
+
+/**
+ * Once per layout, after routing and before bundling: a line that crosses others tries the gutters near its two boxes (and
+ * its next best ports), and takes a route that crosses fewer lines for at most `TIDY_MAX_LONGER` px more. Inner lines, lines
+ * inside one box and lines the maker moved to a gutter keep their routes.
+ */
+function tidy(canvas: Canvas, geometry: MapGeometry, drawn: { route: Pick<MapRoute, "points" | "fromSide" | "toSide">; pairs?: { start: Port; end: Port }[]; ends?: [Rect, Rect] }[]): void {
+  const crossingsOf = (at: number, points: readonly Point[]) => drawn.reduce((sum, other, j) => (j === at ? sum : sum + crossingsBetween(points, other.route.points)), 0);
+  drawn.forEach((entry, at) => {
+    if (!entry.pairs || !entry.ends) return;
+    let crossings = crossingsOf(at, entry.route.points);
+    if (!crossings) return;
+    const limit = routeLength(entry.route.points) + TIDY_MAX_LONGER;
+    // The gutters within reach of the two boxes: inside the rectangle round them, one gutter's room more on each side.
+    const [a, b] = entry.ends;
+    const room = MAP_GRID.gutter * 2;
+    const x0 = Math.min(a.x, b.x) - room;
+    const x1 = Math.max(a.x + a.width, b.x + b.width) + room;
+    const y0 = Math.min(a.y, b.y) - room;
+    const y1 = Math.max(a.y + a.height, b.y + b.height) + room;
+    const near = geometry.gutters.filter((gutter) => overlap(gutter.x, gutter.x + gutter.width, x0, x1) > EPSILON && overlap(gutter.y, gutter.y + gutter.height, y0, y1) > EPSILON);
+    for (const pass of [null, ...near]) {
+      for (const { start, end } of entry.pairs.slice(0, TIDY_PAIRS)) {
+        const path = search(canvas, start, end, pass);
+        if (!path) continue;
+        const points = simplify(path.points);
+        if (routeLength(points) > limit + EPSILON) continue;
+        const now = crossingsOf(at, points);
+        if (now >= crossings) continue;
+        crossings = now;
+        entry.route = { points, fromSide: start.side, toSide: end.side };
+        if (!crossings) return;
+      }
+    }
+  });
+}
+
 /**
  * Every visible line drawn: right angles only, through gutters only, never across a box but the two end boxes' padding.
- * Inner lines are one straight drop. A line whose tile has no slot (in a collapsed box or frame), or that no gutter can
- * carry, is left out. `layout.linkGutters` forces a line's middle stretch through the named gutter (an index into
- * `geometry.gutters`) when that gutter exists and a path along it does.
+ * Inner lines are one straight drop. A line with an end not drawn (`options.drawn`; a tile with no slot is never drawn), or
+ * that no gutter can carry, is left out. `layout.linkGutters` forces a line's middle stretch through the named gutter (an
+ * index into `geometry.gutters`) when that gutter exists and a path along it does.
+ *
+ * MS-08b: worked out once per geometry, lines and drawn set, so a pointer move that keeps the same layout routes nothing.
  */
-export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">): MapRoute[] {
+export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">, options: RouteOptions = {}): MapRoute[] {
+  const key = JSON.stringify([
+    lines.map((line) => [line.id, line.from, line.to, line.hidden, line.dashed, line.inner]),
+    options.drawn ? [...options.drawn].sort() : null,
+    layout.linkGutters,
+    options.tidy !== false,
+  ]);
+  let cached = routeCache.get(geometry);
+  if (!cached) routeCache.set(geometry, (cached = new Map()));
+  const found = cached.get(key);
+  if (found) return found;
+  const routes = routeAll(geometry, lines, layout, options);
+  cached.set(key, routes);
+  return routes;
+}
+
+function routeAll(geometry: MapGeometry, lines: readonly MapLine[], layout: Pick<MapLayout, "root" | "linkGutters">, options: RouteOptions): MapRoute[] {
+  const shown = (tile: string) => Boolean(geometry.tiles[tile]) && (!options.drawn || options.drawn.has(tile));
   const slotsIn = new Map<string, TileSlot[]>();
   Object.values(geometry.tiles).forEach((slot) => slotsIn.set(slot.box, [...(slotsIn.get(slot.box) ?? []), slot]));
   // A frame's inset is the only space between a full-width box and the frame round it, so its sides and bottom carry lines
@@ -559,10 +706,11 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
     slotsIn,
   };
   const boxById = new Map(boxes(layout).map((box) => [box.id, box]));
-  const drawn: { line: MapLine; route: Pick<MapRoute, "points" | "fromSide" | "toSide"> }[] = [];
+  /** `pairs`: the ports a gutter line could use, best first, for the tidy pass. Absent: an inner or in-box line, or one the maker forced. */
+  const drawn: { line: MapLine; route: Pick<MapRoute, "points" | "fromSide" | "toSide">; pairs?: { start: Port; end: Port }[]; ends?: [Rect, Rect] }[] = [];
 
   for (const line of lines) {
-    if (line.hidden) continue;
+    if (line.hidden || !shown(line.from) || !shown(line.to)) continue;
     const a = geometry.tiles[line.from];
     const b = geometry.tiles[line.to];
     if (!a || !b) continue;
@@ -591,18 +739,178 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
       }
       if (found) break;
     }
-    if (found) drawn.push({ line, route: { points: simplify(found.points), fromSide: found.start.side, toSide: found.end.side } });
+    if (found) drawn.push({ line, route: { points: simplify(found.points), fromSide: found.start.side, toSide: found.end.side }, ...(forced ? {} : { pairs, ends: [boxA, boxB] as [Rect, Rect] }) });
   }
 
-  const bundled = bundle(drawn.map(({ line, route }) => (line.inner ? [] : route.points)));
-  return drawn.map(({ line, route }, at) => ({
-    id: line.id,
-    from: line.from,
-    to: line.to,
-    points: line.inner ? route.points : bundled[at],
-    fromSide: route.fromSide,
-    toSide: route.toSide,
-    dashed: line.dashed,
-    inner: line.inner,
-  }));
+  const finish = (entries: typeof drawn): MapRoute[] => {
+    const bundled = bundle(entries.map(({ line, route }) => (line.inner ? [] : route.points)));
+    return entries.map(({ line, route }, at) => ({
+      id: line.id,
+      from: line.from,
+      to: line.to,
+      points: line.inner ? route.points : bundled[at],
+      fromSide: route.fromSide,
+      toSide: route.toSide,
+      dashed: line.dashed,
+      inner: line.inner,
+    }));
+  };
+  const plain = finish(drawn);
+  if (options.tidy === false) return plain;
+  const tidied = drawn.map((entry) => ({ ...entry }));
+  tidy(canvas, geometry, tidied);
+  const tidier = finish(tidied);
+  // Bundling sets lines apart after the tidy pass judged them: the tidied routes stand only if they cross no more once bundled.
+  return crossingCount(tidier) <= crossingCount(plain) ? tidier : plain;
+}
+
+/* ── MS-08b Part 5: where a line's label sits ── */
+
+/** A label to place: its line's drawn points and its chip's size (the canvas measures text; placement only needs the box). */
+export interface LabelItem {
+  id: string;
+  points: readonly Point[];
+  width: number;
+  height: number;
+}
+
+/** A label placed: its chip's rectangle, and for one that found no clear place, the short leader from the line to it. */
+export interface LabelPlace extends Rect {
+  id: string;
+  fallback: boolean;
+  leader?: [Point, Point];
+}
+
+/** How far a chip moves along its segment between tries, and how far beside a vertical line it sits. */
+const LABEL_STEP = 8;
+const LABEL_BESIDE = 4;
+/** A fallback chip sits this far off the line's start. */
+const LABEL_LEADER = 10;
+
+const clash = (a: Rect, b: Rect, gap = 1) => a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+
+/**
+ * Each label on its line's longest straight segment that lies in a gutter, centred on it: across a horizontal segment (so the
+ * line looks cut where it sits), beside a vertical one, never turned. One that would overlap a box (and so a tile), another
+ * label or anything in `avoid` (frame tabs) moves along its segment, then tries the next longest. With no clear gutter
+ * stretch (a short drop between two tiles of one box), it sits beside the line inside the box, clear of every tile; with
+ * nowhere clear at all, by the line's start with a short leader. Either is a `fallback`; nothing is hidden. Labels are
+ * placed in the order given.
+ */
+export function placeLabels(items: readonly LabelItem[], geometry: Pick<MapGeometry, "leaves" | "nodes" | "width" | "height"> & Partial<Pick<MapGeometry, "tiles">>, avoid: readonly Rect[] = []): LabelPlace[] {
+  const boxesDrawn = geometry.leaves.map((id) => geometry.nodes[id]).filter(Boolean);
+  const tiles: Rect[] = Object.values(geometry.tiles ?? {});
+  const placed: LabelPlace[] = [];
+  const inBox = (point: Point) => boxesDrawn.some((rect) => point.x > rect.x + EPSILON && point.x < rect.x + rect.width - EPSILON && point.y > rect.y + EPSILON && point.y < rect.y + rect.height - EPSILON);
+  const onCanvas = (rect: Rect) => rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= geometry.width && rect.y + rect.height <= geometry.height;
+  /** In a gutter: clear of every box. Inside a box (a line with no gutter stretch): clear of its tiles. Always clear of labels and tabs. */
+  const clearOf = (solid: readonly Rect[]) => (rect: Rect) => onCanvas(rect) && ![...solid, ...avoid, ...placed].some((other) => clash(rect, other));
+  const segmentsOf = (item: LabelItem, gutterOnly: boolean) =>
+    item.points
+      .slice(1)
+      .map((b, at) => ({ a: item.points[at], b }))
+      .filter(({ a, b }) => !gutterOnly || !inBox({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))
+      .map(({ a, b }) => ({ a, b, length: Math.abs(a.x - b.x) + Math.abs(a.y - b.y), vertical: Math.abs(a.x - b.x) < EPSILON }))
+      .filter((run) => run.length > EPSILON)
+      .sort((p, q) => q.length - p.length);
+  for (const item of items) {
+    let found: LabelPlace | null = null;
+    // First a stretch in a gutter, clear of boxes; then, for a line with none clear (a short drop inside its box), beside any
+    // of its stretches clear of tiles; only then by its start with a leader.
+    for (const [gutterOnly, clear] of [[true, clearOf(boxesDrawn)], [false, clearOf(tiles)]] as const) {
+    if (found) break;
+    for (const run of segmentsOf(item, gutterOnly)) {
+      const lo = run.vertical ? Math.min(run.a.y, run.b.y) : Math.min(run.a.x, run.b.x);
+      const hi = run.vertical ? Math.max(run.a.y, run.b.y) : Math.max(run.a.x, run.b.x);
+      const middle = (lo + hi) / 2;
+      // Centres along the run: the middle, then out from it both ways, as far as the run reaches.
+      const centres = [middle];
+      for (let shift = LABEL_STEP; middle - shift >= lo || middle + shift <= hi; shift += LABEL_STEP) centres.push(middle + shift, middle - shift);
+      for (const centre of centres.filter((at) => at >= lo - EPSILON && at <= hi + EPSILON)) {
+        const tries: Rect[] = run.vertical
+          ? [
+              { x: run.a.x + LABEL_BESIDE, y: centre - item.height / 2, width: item.width, height: item.height },
+              { x: run.a.x - LABEL_BESIDE - item.width, y: centre - item.height / 2, width: item.width, height: item.height },
+            ]
+          : [{ x: centre - item.width / 2, y: run.a.y - item.height / 2, width: item.width, height: item.height }];
+        const rect = tries.find(clear);
+        if (rect) {
+          found = { id: item.id, ...rect, fallback: !gutterOnly };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    }
+    if (!found) {
+      // Nowhere clear: of the places by the line's two ends, and across the line's middle, the one covering least of the
+      // tiles, labels and tabs. A short drop between two tiles of one box then straddles their gap. A leader joins a chip
+      // that doesn't sit on its line.
+      const ends = [item.points.find((point) => !inBox(point)) ?? item.points[0], item.points[item.points.length - 1]];
+      const mid = { x: (item.points[0].x + item.points[item.points.length - 1].x) / 2, y: (item.points[0].y + item.points[item.points.length - 1].y) / 2 };
+      const { width, height } = item;
+      const fit = (rect: Rect): Rect => ({ ...rect, x: Math.min(Math.max(0, rect.x), Math.max(0, geometry.width - width)), y: Math.min(Math.max(0, rect.y), Math.max(0, geometry.height - height)) });
+      // The line's start first, as the fallback the prompt names; the middle only when it covers strictly less.
+      const candidates: { rect: Rect; from: Point | null }[] = [
+        ...ends.flatMap((at) =>
+          [
+            { x: at.x + LABEL_LEADER, y: at.y - LABEL_LEADER - height },
+            { x: at.x + LABEL_LEADER, y: at.y + LABEL_LEADER },
+            { x: at.x - LABEL_LEADER - width, y: at.y - LABEL_LEADER - height },
+            { x: at.x - LABEL_LEADER - width, y: at.y + LABEL_LEADER },
+          ].map((corner) => ({ rect: fit({ ...corner, width, height }), from: at })),
+        ),
+        { rect: fit({ x: mid.x + LABEL_BESIDE, y: mid.y - height / 2, width, height }), from: null },
+      ];
+      const covered = (rect: Rect) =>
+        [...tiles, ...avoid, ...placed].reduce((sum, other) => sum + Math.max(0, Math.min(rect.x + rect.width, other.x + other.width) - Math.max(rect.x, other.x)) * Math.max(0, Math.min(rect.y + rect.height, other.y + other.height) - Math.max(rect.y, other.y)), 0);
+      const best = candidates.reduce((winner, each) => (covered(each.rect) < covered(winner.rect) - EPSILON ? each : winner));
+      const near = (point: Point, rect: Rect) => ({ x: Math.min(Math.max(point.x, rect.x), rect.x + rect.width), y: Math.min(Math.max(point.y, rect.y), rect.y + rect.height) });
+      found = { id: item.id, ...best.rect, fallback: true, ...(best.from ? { leader: [best.from, near(best.from, best.rect)] as [Point, Point] } : {}) };
+    }
+    placed.push(found);
+  }
+  return placed;
+}
+
+/** MS-08b: a selected line, as the editor keys it: a build line by its id, or a two-way arrow by its place in `twoWay`. */
+export type LineKey = { line: string } | { twoWay: number };
+export const lineKeyOf = (key: string): LineKey | null => (key.startsWith("line:") ? { line: key.slice(5) } : key.startsWith("two:") && /^two:\d+$/.test(key) ? { twoWay: Number(key.slice(4)) } : null);
+export const lineKey = (key: LineKey): string => ("line" in key ? `line:${key.line}` : `two:${key.twoWay}`);
+
+/**
+ * MS-08b: the layout with one line's style changed: `patch` merged over what it has (an `undefined` value removes that
+ * part), or `null` to reset it. An empty style is removed, so a reset line stores nothing.
+ */
+export function withLineStyle(layout: MapLayout, key: LineKey, patch: Partial<Record<keyof MapLineStyle, MapLineStyle[keyof MapLineStyle] | undefined>> | null): MapLayout {
+  const merge = (was: MapLineStyle | undefined): MapLineStyle | undefined => {
+    if (patch === null) return undefined;
+    const next: Record<string, unknown> = { ...(was ?? {}) };
+    for (const [name, value] of Object.entries(patch)) {
+      if (value === undefined || value === "") delete next[name];
+      else next[name] = value;
+    }
+    return Object.keys(next).length ? (next as MapLineStyle) : undefined;
+  };
+  if ("line" in key) {
+    const style = merge(layout.lineStyles?.[key.line]);
+    const { [key.line]: _gone, ...rest } = layout.lineStyles ?? {};
+    return { ...layout, lineStyles: style ? { ...rest, [key.line]: style } : rest };
+  }
+  return {
+    ...layout,
+    twoWay: layout.twoWay.map((pair, at) => {
+      if (at !== key.twoWay) return pair;
+      const style = merge(pair.style);
+      const { style: _gone, ...bare } = pair;
+      return style ? { ...bare, style } : bare;
+    }),
+  };
+}
+
+/** MS-08b: the style a line has now, by its key. */
+export function lineStyleAt(layout: MapLayout, lines: readonly MapLine[], key: LineKey): MapLineStyle {
+  if ("twoWay" in key) return layout.twoWay[key.twoWay]?.style ?? {};
+  const line = lines.find((one) => one.id === key.line);
+  return line ? styleOfLine(layout.lineStyles, line) : (layout.lineStyles?.[key.line] ?? {});
 }

@@ -67,6 +67,8 @@ export interface Moving {
   onSourceKey: (event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, tile: string) => boolean;
   /** Something is lifted or picked up. */
   carrying: boolean;
+  /** MS-08b: what is carried, by pointer or by key: its lines and two-way arrows are hidden until it lands or goes back. */
+  moving: MovingThing | null;
   /** A box or tile lifted and not yet anywhere: the canvas draws nothing where it was. */
   lifted: string | null;
   /** Bars, outlines and dimmed places, over the canvas in canvas px. */
@@ -277,7 +279,13 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       window.removeEventListener("pointercancel", up);
     };
   }, []);
-  useEffect(() => () => stopListening.current?.(), []);
+  useEffect(
+    () => () => {
+      stopListening.current?.();
+      window.removeEventListener("click", swallow, { capture: true });
+    },
+    [],
+  );
 
   const start = useCallback(
     (what: MovingThing, event: ReactPointerEvent<HTMLElement>, el: HTMLElement) => {
@@ -426,7 +434,7 @@ export function useMoving({ editor, facts, boxName, tileName, toCanvas, pointerA
       </div>
     ) : null;
 
-  return { onPress, onPressSource, onKey, onSourceKey, carrying: carry !== null, lifted, layer, copy: shown && copy && client ? <LiftedCopy copy={copy} client={client} background={background} /> : null };
+  return { onPress, onPressSource, onKey, onSourceKey, carrying: carry !== null, moving: carry?.moving ?? null, lifted, layer, copy: shown && copy && client ? <LiftedCopy copy={copy} client={client} background={background} /> : null };
 }
 
 function swallow(event: MouseEvent) {

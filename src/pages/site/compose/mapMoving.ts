@@ -64,7 +64,7 @@ export function placesFor(layout: MapLayout, measure: Measure, facts: OrderFacts
   for (const box of boxes(layout)) {
     if (box.id === from || offered.has(box.id)) continue;
     const result = "tile" in moving ? moveTile(layout, tile, box.id, options) : placeTile(layout, tile, box.id, options);
-    if (!result.ok) drops.push({ target: box.id, kind: "into", allowed: false, reason: result.reason });
+    if ("reason" in result) drops.push({ target: box.id, kind: "into", allowed: false, reason: result.reason });
   }
   return drops;
 }

@@ -21,14 +21,26 @@ export interface MapLayout {
   root: MapNode;
   /** Sessions or parts drawn with an outline: their keys. */
   outlines: string[];
-  twoWay: { a: MapEnd; b: MapEnd }[];
+  twoWay: { a: MapEnd; b: MapEnd; style?: MapLineStyle }[];
   /** Pairs of session keys whose suggested two-way arrow the maker dismissed, as "keyA|keyB" sorted. */
   twoWayDismissed: string[];
   /** Links the maker hid, by link id (`${from}>${to}:${verb}`, as `tileLinksOf` keys them). */
   hiddenLinks: string[];
   /** A link's middle segment moved to another gutter: link id to gutter index. */
   linkGutters: Record<string, number>;
+  /** MS-08b: the maker's style and label for a build link's line, by link id (README Decision 18). */
+  lineStyles: Record<string, MapLineStyle>;
 }
+/** MS-08b: how the maker styled a line. Never a dash: dashed means `tests`, always and only. */
+export interface MapLineStyle {
+  label?: string;
+  color?: MapLineColour;
+  width?: MapLineWidth;
+}
+export type MapLineColour = "ink" | "grey" | "green" | "amber" | "blue" | "violet";
+export type MapLineWidth = 1 | 1.3 | 2 | 3;
+export const MAP_LINE_COLOURS: readonly MapLineColour[] = ["ink", "grey", "green", "amber", "blue", "violet"];
+export const MAP_LINE_WIDTHS: readonly MapLineWidth[] = [1, 1.3, 2, 3];
 export type MapEnd = { tile: string } | { box: string };
 export type MapNode = MapSplit | MapRegion | MapBox;
 export interface MapSplit {
@@ -75,6 +87,8 @@ export const MAP_LIMITS = {
   title: 80,
   explanation: 280,
   note: 200,
+  /** MS-08b: a line's label. */
+  label: 40,
   /** The stored JSON, in bytes. */
   bytes: 256 * 1024,
   /** `across` sizes add up to 1 within this. */
@@ -94,6 +108,7 @@ export const MAP_LAYOUT_COPY = {
   title: `A title is ${MAP_LIMITS.title} characters at most.`,
   explanation: `An explanation is ${MAP_LIMITS.explanation} characters at most.`,
   note: `A note is ${MAP_LIMITS.note} characters at most.`,
+  label: `A line's label is ${MAP_LIMITS.label} characters at most.`,
   tooLarge: "This map is too large to save.",
   // MS-01: the split tree's refusals.
   noNode: "That box is no longer on the map.",
@@ -168,7 +183,7 @@ const DRESS = ["title", "explanation", "style", "collapsed"] as const;
 const BOX_KEYS = ["kind", "id", "tiles", "layout", "gridColumns", "notesSide", "indent", "show", "notes", ...DRESS] as const;
 const REGION_KEYS = ["kind", "id", "of", "child", ...DRESS] as const;
 const SPLIT_KEYS = ["kind", "id", "dir", "sizes", "children"] as const;
-const LAYOUT_KEYS = ["v", "width", "background", "dotGrid", "numbers", "root", "outlines", "twoWay", "twoWayDismissed", "hiddenLinks", "linkGutters"] as const;
+const LAYOUT_KEYS = ["v", "width", "background", "dotGrid", "numbers", "root", "outlines", "twoWay", "twoWayDismissed", "hiddenLinks", "linkGutters", "lineStyles"] as const;
 
 /** Past this the reader stops, so a hostile value can't overflow the stack. The refusal's limit is far lower. */
 const READ_DEPTH = 256;
@@ -270,6 +285,20 @@ function placedOnce(root: MapNode): MapNode {
   return visit(root);
 }
 
+/**
+ * MS-08b: a line's style, read defensively: a label is kept as written (the refusal judges its length), a colour or width
+ * from the lists, anything else dropped. Null when nothing is left.
+ */
+export function lineStyleOf(value: unknown): MapLineStyle | null {
+  const raw = asObject(value);
+  if (!raw) return null;
+  const style: MapLineStyle = {};
+  if (isString(raw.label) && raw.label.trim()) style.label = raw.label;
+  if ((MAP_LINE_COLOURS as readonly unknown[]).includes(raw.color)) style.color = raw.color as MapLineColour;
+  if ((MAP_LINE_WIDTHS as readonly unknown[]).includes(raw.width)) style.width = raw.width as MapLineWidth;
+  return Object.keys(style).length ? style : null;
+}
+
 function endOf(value: unknown): MapEnd | null {
   const raw = asObject(value);
   if (raw && isString(raw.tile)) return { tile: raw.tile };
@@ -295,12 +324,18 @@ export function mapLayoutOf(making: unknown): MapLayout | null {
         const pair = asObject(value);
         const a = endOf(pair?.a);
         const b = endOf(pair?.b);
-        return pair && a && b ? [{ ...unknownKeys(pair, ["a", "b"]), a, b }] : [];
+        const style = lineStyleOf(pair?.style);
+        return pair && a && b ? [{ ...unknownKeys(pair, ["a", "b", "style"]), a, b, ...(style ? { style } : {}) }] : [];
       })
     : [];
   const linkGutters: Record<string, number> = {};
   for (const [link, gutter] of Object.entries(asObject(raw.linkGutters) ?? {})) {
     if (typeof gutter === "number" && Number.isInteger(gutter) && gutter >= 0) linkGutters[link] = gutter;
+  }
+  const lineStyles: Record<string, MapLineStyle> = {};
+  for (const [link, value] of Object.entries(asObject(raw.lineStyles) ?? {})) {
+    const style = lineStyleOf(value);
+    if (style) lineStyles[link] = style;
   }
   return {
     ...unknownKeys(raw, LAYOUT_KEYS),
@@ -315,6 +350,7 @@ export function mapLayoutOf(making: unknown): MapLayout | null {
     twoWayDismissed: strings(raw.twoWayDismissed),
     hiddenLinks: strings(raw.hiddenLinks),
     linkGutters,
+    lineStyles,
   } as MapLayout;
 }
 
@@ -346,6 +382,8 @@ export function mapLayoutRefusal(layout: MapLayout, partOf?: (session: string) =
   });
   if (count > MAP_LIMITS.nodes) return MAP_LAYOUT_COPY.tooManyNodes;
   if (deepest > MAP_LIMITS.depth) return MAP_LAYOUT_COPY.tooDeep;
+  const labels = [...Object.values(layout.lineStyles ?? {}), ...layout.twoWay.map((pair) => pair.style ?? {})].map((style) => style.label ?? "");
+  if (labels.some((label) => label.length > MAP_LIMITS.label)) return MAP_LAYOUT_COPY.label;
 
   const framedParts = new Set<string>();
   walk(layout.root, (node) => {

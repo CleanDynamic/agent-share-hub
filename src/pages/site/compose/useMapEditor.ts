@@ -75,8 +75,15 @@ export interface MapEditor {
   layout: MapLayout;
   /** Node or tile ids. A tile and a box are never selected together, and tiles one at a time. */
   selected: string[];
-  /** Select a box or a tile; `add` (Shift) adds a box to boxes already selected. Null clears. */
+  /** Select a box or a tile; `add` (Shift) adds a box to boxes already selected. Null clears, lines too. */
   select: (id: string | null, add?: boolean) => void;
+  /**
+   * MS-08b: the lines selected, as `line:<line id>` or `two:<index>` (a two-way arrow). A line selection and a box or tile
+   * selection are never held together.
+   */
+  lines: string[];
+  /** Select a line or two-way arrow; `add` (Shift) adds it to the lines already selected. Null clears. */
+  selectLine: (key: string | null, add?: boolean) => void;
   hover: string | null;
   setHover: (id: string | null) => void;
   /** What a tool would do, drawn in place of the layout until it applies or is left (MS-07b: only one layout is ever drawn). */
@@ -113,6 +120,7 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
   const [past, setPast] = useState<Step[]>([]);
   const [future, setFuture] = useState<Step[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [lines, setLines] = useState<string[]>([]);
   const [hover, setHover] = useState<string | null>(null);
   const [preview, setPreview] = useState<MapLayout | null>(null);
   const [refusal, setRefusal] = useState<MapRefusal | null>(null);
@@ -162,6 +170,7 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
   const select = useCallback(
     (id: string | null, add = false) => {
       setRefusal(null);
+      setLines([]);
       if (id === null) return setSelected([]);
       setSelected((was) => {
         if (add && isBox(id) && was.length > 0 && was.every(isBox)) return was.includes(id) ? was.filter((each) => each !== id) : [...was, id];
@@ -170,6 +179,12 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
     },
     [isBox],
   );
+  const selectLine = useCallback((key: string | null, add = false) => {
+    setRefusal(null);
+    setSelected([]);
+    if (key === null) return setLines([]);
+    setLines((was) => (add ? (was.includes(key) ? was.filter((each) => each !== key) : [...was, key]) : [key]));
+  }, []);
   /** What is selected that the layout still has. A tile counts while some box holds it. */
   const keep = useCallback((ids: string[], next: MapLayout) => ids.filter((id) => nodeById(next, id) || boxOfTile(next, id)), []);
 
@@ -278,6 +293,8 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
     layout,
     selected,
     select,
+    lines,
+    selectLine,
     hover,
     setHover,
     preview,

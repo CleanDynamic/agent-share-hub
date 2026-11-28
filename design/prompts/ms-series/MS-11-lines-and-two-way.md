@@ -10,10 +10,9 @@ The README's audit file and plan.
 
 ## Part 1: showing and hiding lines
 
-1. Clicking a line selects it (a 9px invisible hit stroke over it). Its floating bar shows its sentences ("Prompt 3 uses Prompt 4") and Hide.
+1. Line selection exists from MS-08b (pointer, and L from a selected tile). Add **Hide** to the line's ··· menu, next to MS-08b's Colour, Thickness and Reset style.
 2. The toolbar gets the hidden-links counter: "2 links hidden", shown only when at least one is hidden, which opens a small list with Show for each and Show all.
 3. Hidden lines are hidden for readers too, and the build page shows the same counter text under the map, so a reader is never misled.
-4. Keyboard: with a tile selected, L cycles through its lines; Enter selects one.
 
 ## Part 2: moving a line's middle segment
 

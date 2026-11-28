@@ -32,6 +32,7 @@ import { fitsOf } from "@/lib/build/mapGeometry";
 import { boxes, boxOfTile, nodeById, placedTiles, placeTile, removeBox, unplaceTile, type MapBox, type MapLayout, type MapSide } from "@/lib/build/mapLayout";
 import { orderFacts, tileOptionsOf } from "@/lib/build/mapOrder";
 import { forStorage, fromStorage, startFromBuild } from "@/lib/build/mapStart";
+import { linkIdsOf, pruneLineStyles } from "@/lib/build/mapLines";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { shortcutOf } from "@/lib/build/shortcuts";
 import { refTo } from "@/lib/build/thread";
@@ -60,7 +61,8 @@ import {
 } from "./canvasRecipes";
 import { MenuContent } from "./ComposeMenu";
 import { MemberLabel } from "./groupLabels";
-import { CANVAS_TOP, MapCanvas } from "./MapCanvas";
+import { CANVAS_TOP, MapCanvas, type DrawnLines } from "./MapCanvas";
+import { useLineTools } from "./MapLineTools";
 import { useMoving } from "./MapMoving";
 import { useShaping, type MoreItem } from "./MapShaping";
 import { MAP_SHAPING_COPY } from "./mapShaping";
@@ -143,7 +145,8 @@ function useSame<T>(value: T): T {
 export function useMapEditorFor({ stored, steps, groups, files, making, results = NO_RESULTS, save, onSaveError }: MapEditorForInput): MapEditorState {
   const announce = useAnnounce();
   const plain = useSame(useMemo(() => startFromBuild(steps, groups, making, results), [steps, groups, making, results]));
-  const read = useSame(useMemo(() => (stored ? fromStorage(stored, steps, groups) : null), [stored, steps, groups]));
+  // MS-08b: a style whose link the build no longer has is dropped as the layout is read (README Decision 18).
+  const read = useSame(useMemo(() => (stored ? pruneLineStyles(fromStorage(stored, steps, groups), linkIdsOf(steps, files, results)) : null), [stored, steps, groups, files, results]));
   const facts = useMemo(() => orderFacts(steps, groups, files, results), [steps, groups, files, results]);
   const latest = useRef({ steps, groups, save });
   latest.current = { steps, groups, save };
@@ -343,6 +346,26 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   };
   const takeOff = (tile: string) => editor.apply(unplaceTile(layout, tile), MAP_EDITOR_UI_COPY.removedTile(MAP_EDITOR_UI_COPY.tileName(names.tileNumber(tile))));
 
+  /* ── MS-08b: lines: selecting one, its style and label ── */
+  const [drawnLines, setDrawnLines] = useState<DrawnLines | null>(null);
+  const lineTools = useLineTools({
+    editor,
+    drawn: drawnLines,
+    announce,
+    endName: (end) => ("tile" in end ? (facts.nameOf.get(end.tile) ?? names.tileTitle(end.tile)) : boxTitle(layout, end.box, names)),
+  });
+
+  /** MS-08b: what is moving, whose lines and two-way arrows the canvas hides until it lands. */
+  const movingLines = useMemo(() => {
+    const thing = moving.moving;
+    if (!thing) return null;
+    if ("box" in thing) {
+      const node = nodeById(layout, thing.box);
+      return { box: thing.box, tiles: node?.kind === "box" ? node.tiles : [] };
+    }
+    return { tiles: ["tile" in thing ? thing.tile : thing.source] };
+  }, [moving.moving, layout]);
+
   /* ── keys ── */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || takesKeys(event.target) || overlayOpen()) return;
@@ -359,6 +382,10 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     const inBar = Boolean(target.closest('[role="toolbar"], [role="radiogroup"], [role="menu"]'));
     // MS-08: M picks up the selection; while it is carried, the arrows, Enter and Escape are the move's.
     if ((moving.carrying || !inBar) && moving.onKey(event, selected.length === 1 ? selected[0] : null)) return done();
+    // MS-08b: L moves through a selected tile's lines, Enter selects the one reached; Escape clears a line selection.
+    const oneTile = selected.length === 1 && !nodeById(layout, selected[0]) ? selected[0] : null;
+    // Escape clears a line selection from the line's own bar too, as it clears a box's.
+    if ((!inBar || event.key === "Escape") && lineTools.onKey(event, oneTile)) return done();
     const tileEl = target.closest<HTMLElement>('[data-testid="map-tile"]');
     if (shaping.onKey(event, inBar || tileEl ? null : oneBox)) return done();
     const box = target.closest<HTMLElement>("[data-box-id]");
@@ -496,10 +523,17 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 boxDescription={`${MAP_SHAPING_COPY.resizeKeys} ${MAP_EDITOR_UI_COPY.moveKeys}`}
                 onPress={moving.onPress}
                 lifted={moving.lifted}
+                moving={movingLines}
+                quiet={moving.carrying || shaping.dragging}
+                selectedLines={editor.lines}
+                currentLine={lineTools.current}
+                onSelectLine={editor.selectLine}
+                onLines={setDrawnLines}
               />
               <div style={{ position: "absolute", left: 0, top: CANVAS_TOP }}>
                 {shaping.layer}
                 {moving.layer}
+                {lineTools.field}
               </div>
             </div>
             {selectedRect ? (
@@ -515,6 +549,8 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
+            ) : lineTools.bar && !moving.carrying && !shaping.dragging ? (
+              <FloatingBar rect={lineTools.bar.rect} zoom={zoom} width={drawnWidth * zoom} name={lineTools.bar.name} refusal={null} tools={lineTools.bar.tools} more={lineTools.bar.more} />
             ) : null}
             {editor.refusal && (editor.refusal.at !== "selection" || !selectedRect) ? (
               <p
@@ -670,6 +706,17 @@ function FloatingBar({
 }
 
 /** The floating bar's ··· menu: a control that can't act is shown with its reason as its description; pressing it says why. */
+/** MS-08b: the ··· items in runs: consecutive items of one group together, every other item on its own. */
+function runsOf(items: readonly MoreItem[]): { group?: string; items: MoreItem[] }[] {
+  const runs: { group?: string; items: MoreItem[] }[] = [];
+  for (const item of items) {
+    const last = runs[runs.length - 1];
+    if (item.group && last?.group === item.group) last.items.push(item);
+    else runs.push({ group: item.group, items: [item] });
+  }
+  return runs;
+}
+
 function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; onClosed?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
@@ -686,7 +733,24 @@ function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; 
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface(240)} data-testid="map-more-menu">
-          {items.map((item) => {
+          {runsOf(items).map((run) => {
+            if (run.group) {
+              // MS-08b: a set of choices, under its name, one of them checked.
+              return (
+                <Menu.Group key={`group-${run.group}`} aria-label={run.group}>
+                  <Menu.Label style={{ ...text(textStep.meta, 500, t.text2), padding: "6px 10px 2px" }}>{run.group}</Menu.Label>
+                  <Menu.RadioGroup value={run.items.find((item) => item.checked)?.key ?? ""} onValueChange={(value) => run.items.find((item) => item.key === value)?.onSelect()}>
+                    {run.items.map((item) => (
+                      <Menu.RadioItem key={item.key} value={item.key} data-testid={item.testId} style={{ ...menuItem(true, false), columnGap: 8, ...(item.checked ? { fontWeight: 500 } : null) }}>
+                        {item.swatch ? <span aria-hidden="true" data-testid="map-more-swatch" style={{ width: 12, height: 12, borderRadius: 3, background: item.swatch, flexShrink: 0 }} /> : null}
+                        <span style={{ flex: "1 1 auto" }}>{item.label}</span>
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </Menu.Group>
+              );
+            }
+            return run.items.map((item) => {
             const about = `map-more-why-${item.key}`;
             return (
               <Menu.Item
@@ -714,6 +778,7 @@ function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; 
                 ) : null}
               </Menu.Item>
             );
+            });
           })}
         </MenuContent>
       </Menu.Portal>
