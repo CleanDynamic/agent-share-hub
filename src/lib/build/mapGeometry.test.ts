@@ -13,11 +13,15 @@ import {
   fitsWidth,
   geometryOf,
   minBoxWidth,
+  narrowBox,
   neighboursAt,
+  presetOf,
   slotsOf,
   snapWidth,
   snapX,
   snapY,
+  stepWidth,
+  widthChange,
   widthPresets,
   type MapGeometry,
   type Measure,
@@ -378,6 +382,41 @@ describe("widths and phones", () => {
     expect(snapWidth(100)).toBe(MAP_WIDTH.min);
     expect(snapWidth(9000)).toBe(MAP_WIDTH.max);
     expect(snapWidth(Number.NaN)).toBe(MAP_WIDTH.standard);
+  });
+
+  it("names the box a width would make too narrow, and what it needs", () => {
+    const four = layout(split("row", "across", [box("a", ["x"]), box("b", ["y"]), box("c", ["z"]), box("d", ["w"])]), { width: 960 });
+    expect(narrowBox(four, 960)).toBeNull();
+    // Four boxes with three gutters at 640: 142 px each, under the 160 minimum. The first box is named.
+    expect(narrowBox(four, 640)).toEqual({ id: "a", needs: 160 });
+    const names: Record<string, string> = { a: "Refund rules" };
+    const refused = widthChange(four, 640, (id) => names[id] ?? id);
+    expect(refused).toEqual({ ok: false, width: 640, reason: "Box Refund rules needs at least 160 px" });
+    expect(MAP_GEOMETRY_COPY.boxNeeds("Refund rules", 160)).toBe("Box Refund rules needs at least 160 px");
+    expect(widthChange(four, 940, (id) => id)).toEqual({ ok: true, width: 960 });
+    // Unsnapped, the free width is kept (the keyboard's), clamped.
+    expect(widthChange(four, 1001, (id) => id, false)).toEqual({ ok: true, width: 1001 });
+    expect(widthChange(four, 99999, (id) => id, false)).toEqual({ ok: true, width: MAP_WIDTH.max });
+  });
+
+  it("names the box in a region that would be squeezed, and in a canvas too narrow for its row", () => {
+    const framed = layout(split("row", "across", [region("r", { part: "p" }, box("a", ["x"])), box("b", ["y"]), box("c", ["z"]), box("d", ["w"]), box("e", ["v"])]));
+    const found = narrowBox(framed, 640);
+    expect(found?.needs).toBe(160);
+    expect(["r", "a", "b", "c", "d", "e"]).toContain(found?.id);
+  });
+
+  it("steps by one grid column with no catch to a preset, and stops at the ends", () => {
+    expect(stepWidth(960, 1)).toBe(972);
+    expect(stepWidth(972, -1)).toBe(960);
+    expect(stepWidth(970, 1)).toBe(972);
+    expect(stepWidth(970, -1)).toBe(960);
+    expect(stepWidth(MAP_WIDTH.min, -1)).toBe(MAP_WIDTH.min);
+    expect(stepWidth(MAP_WIDTH.max, 1)).toBe(MAP_WIDTH.max);
+    expect(presetOf(960)).toBe("standard");
+    expect(presetOf(720)).toBe("narrow");
+    expect(presetOf(1200)).toBe("wide");
+    expect(presetOf(972)).toBeNull();
   });
 
   it("stacks boxes on a phone top to bottom, left to right", () => {

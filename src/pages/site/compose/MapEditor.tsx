@@ -76,6 +76,7 @@ import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
 import { useInside } from "./MapInside";
 import { useLines } from "./MapLineTools";
 import { useStyleTools } from "./MapStyle";
+import { useWidthHandle } from "./MapSize";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -281,6 +282,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   const facts = useMemo(() => orderFacts(steps, groups, files, results), [steps, groups, files, results]);
   const { layout, selected, geometry } = editor;
   const announce = useAnnounce();
+  const size = useWidthHandle({ layout, apply: editor.apply, announce, nameOf: (id) => boxTitle(layout, id, names), zoom });
 
   /* ── actions ── */
   const boxEl = (id: string) => scroller.current?.querySelector<HTMLElement>(`[data-box-id="${id}"]`) ?? null;
@@ -581,6 +583,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 { value: "part", label: MAP_EDITOR_UI_COPY.numbersPart },
               ]}
             />
+            {size.readout}
             <ToolbarButton testId="map-zoom-out" label={MAP_EDITOR_UI_COPY.zoomOut} disabled={zoom <= ZOOM.min + 0.001} onClick={() => setZoom((was) => clampZoom(was - ZOOM.step))}>
               −
             </ToolbarButton>
@@ -644,6 +647,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 {lines.layer}
               </div>
             </div>
+            {size.handle(drawnWidth * zoom, (drawnHeight ?? 0) * zoom)}
             {selectedRect ? (
               <FloatingBar
                 rect={selectedRect}
