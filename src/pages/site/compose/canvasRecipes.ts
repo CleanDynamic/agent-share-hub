@@ -162,7 +162,8 @@ export const COLLAPSED_FACTS: CSSProperties = { fontFamily: DM_MONO, fontSize: t
 export const DISCLOSURE: CSSProperties = { position: "absolute", top: 8, right: 8, zIndex: 1, pointerEvents: "auto" };
 
 /** MS-10: the line under an empty explanation that only the maker sees ("Add an explanation"). Never drawn for readers. */
-export const BOX_PLACEHOLDER: CSSProperties = { ...BOX_EXPLANATION, color: t.text2, cursor: "text" };
+// MS-12: in `t.text` like every word on the canvas (`text2` reaches only 3.85:1 on a grey box, BG-P30); its words say it is a prompt.
+export const BOX_PLACEHOLDER: CSSProperties = { ...BOX_EXPLANATION, cursor: "text" };
 /** MS-10: the thin bracket from the tile above to an indented tile: 1 px of the canvas ink, half an indent step left of the tile. */
 export const INDENT_BRACKET = { width: 1, inset: INDENT_STEP / 2 } as const;
 /** MS-10: where a tile dragged inside its box lands: a 2 px line in the gap before it. */
