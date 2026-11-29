@@ -7,7 +7,7 @@
 // A key the reader doesn't know is ignored when reading and never removed: the reader copies it through onto the object it
 // read, so a layout read, changed and written again keeps it.
 
-import { MAP_SPACE, MAP_WIDTH } from "./mapGeometry";
+import { columnLinesOf, geometryOf, MAP_GRID, MAP_SPACE, MAP_WIDTH, type MapGeometry, type Measure } from "./mapGeometry";
 
 /** builds.making.map_layout. Proportions and ids only: the canvas works out every pixel. */
 export interface MapLayout {
@@ -117,6 +117,8 @@ export const MAP_LAYOUT_COPY = {
   notARegion: "That frame is no longer on the map.",
   // MS-10: inside a box.
   notATile: "That tile isn't in this box.",
+  // MS-12: style and helpers.
+  notStyled: "Only a box or a frame has a style.",
 };
 
 /** A new node's id: `m-` and a uuid, made the way `newWorkstreamKey` makes a part's. */
@@ -1228,4 +1230,192 @@ export function openRegion(layout: MapLayout, regionId: string, options: TreeOpt
   const region = nodeById(layout, regionId);
   if (!region || region.kind !== "region") return no(MAP_LAYOUT_COPY.notARegion);
   return finish({ ...layout, root: replaceNode(layout.root, regionId, () => region.child) }, [regionId], options);
+}
+
+/* ── MS-12: style and helpers ── */
+
+/** Every box and region in the tree changed by `change`; ids `change` returns the same node for are left as they were. */
+function mapDressed(root: MapNode, change: (node: MapBox | MapRegion) => MapBox | MapRegion): { root: MapNode; changed: string[] } {
+  const changed: string[] = [];
+  const go = (node: MapNode): MapNode => {
+    if (node.kind === "split") {
+      const children = node.children.map(go);
+      return children.every((kid, at) => kid === node.children[at]) ? node : { ...node, children };
+    }
+    const inner = node.kind === "region" ? go(node.child) : null;
+    const own = inner && inner !== (node as MapRegion).child ? { ...(node as MapRegion), child: inner } : node;
+    const next = change(own);
+    if (next !== own) changed.push(node.id);
+    return next;
+  };
+  return { root: go(root), changed };
+}
+
+/**
+ * A box's or region's style changed by `change` (given the style it has, which may be undefined), for every id at once: one
+ * step for Fill, Border, Corners and Paste style. An empty style is taken away.
+ */
+export function setStyle(layout: MapLayout, ids: readonly string[], change: (style: MapStyle | undefined) => MapStyle | undefined, options: TreeOptions = {}): TreeResult {
+  if (ids.length === 0) return no(MAP_LAYOUT_COPY.noNode);
+  for (const id of ids) {
+    const node = nodeById(layout, id);
+    if (!node) return no(MAP_LAYOUT_COPY.noNode);
+    if (node.kind === "split") return no(MAP_LAYOUT_COPY.notStyled);
+  }
+  const { root, changed } = mapDressed(layout.root, (node) => {
+    if (!ids.includes(node.id)) return node;
+    const { style: was, ...rest } = node;
+    const style = change(was);
+    const kept = style && Object.keys(style).length ? style : undefined;
+    if (JSON.stringify(kept) === JSON.stringify(was)) return node;
+    return (kept ? { ...rest, style: kept } : rest) as MapBox | MapRegion;
+  });
+  return finish({ ...layout, root }, changed, options);
+}
+
+/** MS-12: boxes or regions folded to one line (`collapsed`) or opened. Widths stay; the geometry gives neighbours the height. */
+export function setCollapsed(layout: MapLayout, ids: readonly string[], collapsed: boolean, options: TreeOptions = {}): TreeResult {
+  for (const id of ids) {
+    const node = nodeById(layout, id);
+    if (!node) return no(MAP_LAYOUT_COPY.noNode);
+    if (node.kind === "split") return no(MAP_LAYOUT_COPY.notStyled);
+  }
+  return collapseWhere(layout, (node) => (ids.includes(node.id) ? collapsed : null), options);
+}
+
+/** Every node `want` names set to collapsed (true) or open (false); null leaves it. */
+function collapseWhere(layout: MapLayout, want: (node: MapBox | MapRegion) => boolean | null, options: TreeOptions = {}): TreeResult {
+  const { root, changed } = mapDressed(layout.root, (node) => {
+    const to = want(node);
+    if (to === null || Boolean(node.collapsed) === to) return node;
+    const { collapsed: _was, ...rest } = node;
+    return (to ? { ...rest, collapsed: true } : rest) as MapBox | MapRegion;
+  });
+  return finish({ ...layout, root }, changed, options);
+}
+
+/** "Collapse all boxes": every box with tiles folded to one line. Regions and text boxes stay as they are. */
+export const collapseAll = (layout: MapLayout, options: TreeOptions = {}): TreeResult => collapseWhere(layout, (node) => (node.kind === "box" && node.tiles.length > 0 ? true : null), options);
+
+/** "Open all": every collapsed box and region opened. */
+export const openAll = (layout: MapLayout, options: TreeOptions = {}): TreeResult => collapseWhere(layout, () => false, options);
+
+/** What Tidy is given beside the layout: the checks that live in modules which import this one. */
+export interface TidyHelp {
+  /** Why a result breaks the build's order (`orderRefusal`, only facts the layout didn't already break), or null. */
+  refusal: (layout: MapLayout) => string | null;
+  /** How many bends a link's line has as routed in `layout` (`routeLines`), or null when it isn't drawn. Absent: no line is touched. */
+  bends?: (layout: MapLayout, link: string) => number | null;
+  fits?: Fits;
+}
+
+/** What Tidy would do: the result, what it counted, and the steps it left out because they broke the order or didn't fit. */
+export interface TidyResult {
+  layout: MapLayout;
+  edges: number;
+  sizes: number;
+  lines: number;
+  empty: number;
+  skipped: number;
+}
+
+/** MS-12: Tidy's reach: edges within `edge` px of each other or a grid line, sizes within `size` of each other. */
+export const TIDY = { edge: MAP_GRID.snap, size: 0.03 } as const;
+
+/** Widths don't depend on heights, so edges are read on a geometry measured flat. */
+const FLAT: Measure = { tile: () => ({ height: 0, minWidth: 0 }), chrome: () => ({ head: 0, noteWidth: 0 }) };
+
+/**
+ * MS-12: Tidy, which cleans up without redesigning. In this order, each change its own step:
+ * 1. Removes empty boxes (no tiles, no title, no explanation), their space to a neighbour: never one a frame holds alone,
+ *    one a two-way arrow ends on, or the last box.
+ * 2. Evens out the widths of children of one split within 3% of each other.
+ * 3. Moves an edge within 6 px of another split's edge or of a grid column's edge onto it (not in a split step 2 evened).
+ * 4. Removes a `linkGutters` entry whose line has more bends with it than without.
+ * It never changes order, grouping, regions, outlines, two-way arrows or anything inside a box. A step whose result
+ * `help.refusal` or `help.fits` refuses is skipped and counted. `geometry` is the layout's own drawing.
+ */
+export function tidy(layout: MapLayout, geometry: MapGeometry, help: TidyHelp): TidyResult {
+  const out: TidyResult = { layout, edges: 0, sizes: 0, lines: 0, empty: 0, skipped: 0 };
+  const take = (result: TreeResult): boolean => {
+    if (!result.ok) return false;
+    const why = help.fits?.(result.layout) ?? help.refusal(result.layout);
+    if (why) {
+      out.skipped += 1;
+      return false;
+    }
+    out.layout = result.layout;
+    return true;
+  };
+
+  /* 1. empty boxes */
+  const ends = new Set(layout.twoWay.flatMap(({ a, b }) => [a, b]).flatMap((end) => ("box" in end ? [end.box] : [])));
+  for (const each of boxes(layout)) {
+    if (each.tiles.length || each.title || each.explanation || ends.has(each.id)) continue;
+    if (unitOf(out.layout.root, each.id)?.unit.id !== each.id) continue;
+    if (take(removeBox(out.layout, each.id, { fits: help.fits }))) out.empty += 1;
+  }
+
+  /* 2. near-equal widths */
+  const evened = new Set<string>();
+  const across: MapSplit[] = [];
+  const collect = (node: MapNode) => {
+    if (node.kind === "split" && node.dir === "across") across.push(node);
+    kidsOf(node).forEach(collect);
+  };
+  collect(out.layout.root);
+  for (const { id } of across) {
+    const split = nodeById(out.layout, id) as MapSplit | null;
+    if (!split) continue;
+    const order = split.sizes.map((size, at) => ({ size, at })).sort((a, b) => a.size - b.size);
+    const groups: number[][] = [];
+    for (const { size, at } of order) {
+      const group = groups[groups.length - 1];
+      const least = group ? split.sizes[group[0]] : 0;
+      if (group && size - least <= TIDY.size * size) group.push(at);
+      else groups.push([at]);
+    }
+    for (const group of groups) {
+      const sizes = group.map((at) => split.sizes[at]);
+      if (group.length < 2 || Math.max(...sizes) - Math.min(...sizes) < 1e-6) continue;
+      const result = evenOut(out.layout, id, group);
+      if (take(result) && result.ok) {
+        out.sizes += result.changed.length;
+        evened.add(id);
+      }
+    }
+  }
+
+  /* 3. edges close to another edge or a grid line */
+  const lines = columnLinesOf(out.layout.width).filter((_, at) => at % 2 === 1);
+  for (const first of geometry.edges.filter((edge) => !evened.has(edge.splitId))) {
+    const drawn = geometryOf(out.layout, FLAT);
+    const edge = drawn.edges.find((each) => each.splitId === first.splitId && each.index === first.index);
+    const span = drawn.nodes[first.splitId];
+    const split = nodeById(out.layout, first.splitId);
+    if (!edge || !span || split?.kind !== "split") continue;
+    const others = [...lines, ...drawn.edges.filter((each) => each.splitId !== edge.splitId).map((each) => each.x)];
+    const target = others.reduce((best, x) => (Math.abs(x - edge.x) < Math.abs(best - edge.x) ? x : best), Number.POSITIVE_INFINITY);
+    const distance = Math.abs(target - edge.x);
+    if (distance <= 0.5 || distance > TIDY.edge) continue;
+    const room = span.width - (split.children.length - 1) * MAP_GRID.gutter;
+    const result = moveEdge(out.layout, split.id, edge.index, (target - edge.x) / room);
+    if (!result.ok) continue;
+    const landed = geometryOf(result.layout, FLAT).edges.find((each) => each.splitId === edge.splitId && each.index === edge.index);
+    if (!landed || Math.abs(landed.x - target) > 0.5) continue;
+    if (take(result)) out.edges += 1;
+  }
+
+  /* 4. lines moved to a gutter that only adds bends */
+  if (help.bends) {
+    for (const link of Object.keys(layout.linkGutters)) {
+      const { [link]: _gone, ...rest } = out.layout.linkGutters;
+      const without = { ...out.layout, linkGutters: rest };
+      const was = help.bends(out.layout, link);
+      const now = help.bends(without, link);
+      if (was === null || now === null || now >= was) continue;
+      if (take({ ok: true, layout: without, changed: [] })) out.lines += 1;
+    }
+  }
+  return out;
 }

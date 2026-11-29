@@ -55,6 +55,7 @@ import { definesOf } from "@/lib/build/agentCode";
 import { MANUAL_LEAN_LINES, DatasetTileBody, FileTileBody, ManualTileBody, OpenOnGitHub, ReplyBlock, RepoTileBody, ResultTileBody, SystemPromptTileBody, TILE_COPY, TileFooter, DecisionTileBody, RetrievalTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { SUMMARY_COPY } from "@/lib/build/summaryTurn";
+import { childBadge } from "@/lib/build/mapStart";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
 import { useAnnounce } from "./BuildAnnouncer";
 import { UnsentContext, useUnsentBox } from "./useUnsentPrompts";
@@ -1575,12 +1576,15 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
   // An agent's instructions are its own text, not a part of their own.
   const to = step.id.endsWith(":instructions") ? null : refTo({ kind: "node", id: step.id });
   const part = usePartRef(to);
+  // MS-12: on the map a child keeps its "3.1" form under its parent's badge ("S2·3.1"), in every numbering.
+  const { variant, badge } = useTileVariant();
+  const number = variant === "map" && badge ? childBadge(badge, step.number.split(".")[0], step.number) : step.number;
   return (
     <div ref={part} data-testid={nested ? "inner-prompt" : "inner-card"} style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, ...colourEdge(to ? step.colour : undefined) }}>
       {eyebrow ? <Quiet>{eyebrow}</Quiet> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         {/* Prompt 6 D5: a whole-pixel line (19 for 12px; the inherited 1.55 gave 18.6). */}
-        <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{step.number}</span>
+        <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>
         <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis }}>{stepTitle(step)}</span>
         {to ? <CardColour step={step} phone={phone} /> : null}
       </div>

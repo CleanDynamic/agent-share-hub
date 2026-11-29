@@ -139,6 +139,8 @@ async function more(testId: string): Promise<HTMLElement> {
   return screen.findByTestId(testId);
 }
 /** The ··· menu's controls, by test id, in order. */
+/** MS-12: every box's ··· menu ends with Copy style, Paste style and Collapse (the style choices are radio items). */
+const STYLE_ITEMS = ["map-copy-style", "map-paste-style", "map-collapse"];
 async function moreItems(): Promise<string[]> {
   if (!screen.queryByTestId("map-more-menu")) fireEvent.keyDown(screen.getByTestId("map-more"), { key: "Enter" });
   const menu = await screen.findByTestId("map-more-menu");
@@ -712,9 +714,9 @@ describe("the floating bar", () => {
     press("ArrowRight", { ctrlKey: true, metaKey: true });
     expect(barButtons()).toEqual(["map-split", "map-even-out", "map-remove-box", "map-more"]);
     // MS-10 puts a box's title and explanation first (its layout and notes side are radio items, not counted here).
-    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space"]);
+    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space", ...STYLE_ITEMS]);
     fireEvent.click(await more("map-add-space"));
-    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space", "map-remove-space"]);
+    expect(await moreItems()).toEqual(["map-edit-title", "map-box-explanation-edit", "map-span", "map-add-space", "map-remove-space", ...STYLE_ITEMS]);
     expect(screen.getByTestId("map-more")).toHaveAccessibleName("More for Box · S1");
   });
 
@@ -728,7 +730,7 @@ describe("the floating bar", () => {
     select(S2);
     select(even, true);
     expect(barButtons()).toEqual(["map-merge", "map-more"]);
-    expect(await moreItems()).toEqual(["map-match-width"]);
+    expect(await moreItems()).toEqual(["map-match-width", ...STYLE_ITEMS]);
     await closeMore();
     act(() => shown.editor.undo());
     // Cut one grid step right of the middle: now the halves can be evened.
@@ -741,7 +743,7 @@ describe("the floating bar", () => {
     select(S2);
     select(half, true);
     expect(barButtons()).toEqual(["map-merge", "map-even-out", "map-more"]);
-    expect(await moreItems()).toEqual(["map-match-width"]);
+    expect(await moreItems()).toEqual(["map-match-width", ...STYLE_ITEMS]);
     await closeMore();
     // Two sessions: nothing on the bar can act; Match width is in ···.
     select(S1);
@@ -749,7 +751,7 @@ describe("the floating bar", () => {
     expect(barButtons()).toEqual(["map-more"]);
     select(half, true);
     expect(barButtons()).toEqual(["map-more"]);
-    expect(await moreItems()).toEqual(["map-match-width"]);
+    expect(await moreItems()).toEqual(["map-match-width", ...STYLE_ITEMS]);
   });
 
   it("a region: its S badge or its frame's tab selects it, and the bar names it and offers Open frame", () => {

@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxOfTile, nodeById, sortTiles, unplaceTile, type MapLayout, type TreeResult } from "@/lib/build/mapLayout";
+import { boxOfTile, nodeById, sortTiles, unplaceTile, type MapLayout, type MapStyle, type TreeResult } from "@/lib/build/mapLayout";
 import { fixTwoWay, orderProblems, sessionOfEnd, tileOptionsOf, twoWayProblems, type OrderFacts } from "@/lib/build/mapOrder";
 
 /** One user action is one step; this many are kept. */
@@ -107,6 +107,19 @@ export interface MapEditor {
   fix: () => void;
   /** Whether a layout has been written (or the stored one exists). */
   stored: boolean;
+  /** MS-12: the style Copy style kept, for Paste style. Null until something is copied. */
+  styleClip: MapStyle | null;
+  setStyleClip: (style: MapStyle | null) => void;
+  /** MS-12: Start from the build (Map options), when the page offers it: asked first, then one step. */
+  restart?: MapRestart;
+}
+
+/** MS-12: Start from the build. `ask` opens the question; `confirm` replaces the map, carrying over what the maker wrote. */
+export interface MapRestart {
+  asking: boolean;
+  ask: () => void;
+  cancel: () => void;
+  confirm: () => void;
 }
 
 export function useMapEditor({ stored, plain, save, announce, onSaveError, facts }: MapEditorInput): MapEditor {
@@ -119,6 +132,7 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
   const [hover, setHover] = useState<string | null>(null);
   const [preview, setPreview] = useState<MapLayout | null>(null);
   const [refusal, setRefusal] = useState<MapRefusal | null>(null);
+  const [styleClip, setStyleClip] = useState<MapStyle | null>(null);
   /** What the canvas drew: the layout's drawing, and the last preview's, which becomes the layout's when it applies. */
   const [drawn, setDrawn] = useState<{ layout: MapLayout; geometry: MapGeometry }[]>([]);
   const measure = useRef<Measure | null>(null);
@@ -308,5 +322,7 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
     problems,
     fix,
     stored: stored !== null || local !== null,
+    styleClip,
+    setStyleClip,
   };
 }

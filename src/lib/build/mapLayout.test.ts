@@ -9,6 +9,7 @@ import {
   MAP_LIMITS,
   boxOfTile,
   boxes,
+  collapseAll,
   drawnFrames,
   evenOut,
   frameRegion,
@@ -24,17 +25,21 @@ import {
   newMapNodeId,
   nodeById,
   normalise,
+  openAll,
   openRegion,
   parentOf,
   pathTo,
   placeTile,
   placedTiles,
   removeBox,
+  setCollapsed,
+  setStyle,
   spanBox,
   spanNode,
   splitBox,
   swapBoxes,
   swapNodes,
+  tidy,
   type FrameResult,
   type MapBox,
   type MapLayout,
@@ -42,10 +47,12 @@ import {
   type MapRegion,
   type MapSide,
   type MapSplit,
+  type TidyHelp,
   type TileOptions,
   type TreeResult,
 } from "./mapLayout";
-import { MAP_WIDTH } from "./mapGeometry";
+import { MAP_WIDTH, fitsOf, geometryOf, type Measure } from "./mapGeometry";
+import { inbox } from "./mapSandboxTestSupport";
 
 /* ── builders ── */
 
@@ -1037,3 +1044,123 @@ function splitsOf(root: MapNode): MapSplit[] {
 function regionsOf(root: MapNode): MapRegion[] {
   return root.kind === "split" ? root.children.flatMap(regionsOf) : root.kind === "region" ? [root, ...regionsOf(root.child)] : [];
 }
+
+/* ── MS-12: style and helpers ── */
+
+describe("MS-12 style", () => {
+  it("setStyle changes every named box and region at once, and takes an empty style away", () => {
+    const start = inbox();
+    const result = setStyle(start, ["m-s1", "m-s2", "m-b"], (was) => ({ ...was, fill: "green", corners: 4 }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changed.sort()).toEqual(["m-b", "m-s1", "m-s2"]);
+    expect((nodeById(result.layout, "m-s1") as MapBox).style).toEqual({ fill: "green", corners: 4 });
+    expect((nodeById(result.layout, "m-b") as MapRegion).style).toEqual({ fill: "green", corners: 4 });
+    expect((nodeById(result.layout, "m-s3") as MapBox).style).toBeUndefined();
+    const cleared = setStyle(result.layout, ["m-s1"], () => ({}));
+    expect(cleared.ok && "style" in (nodeById(cleared.layout, "m-s1") as MapBox)).toBe(false);
+    // Read back from storage it is the same.
+    expect(mapLayoutOf({ map_layout: JSON.parse(JSON.stringify(result.layout)) })).toEqual(result.layout);
+  });
+
+  it("refuses a split, and an id that isn't there", () => {
+    expect(setStyle(inbox(), ["m-root"], () => ({ fill: "blue" }))).toEqual({ ok: false, reason: MAP_LAYOUT_COPY.notStyled });
+    expect(setStyle(inbox(), ["nope"], () => ({ fill: "blue" }))).toEqual({ ok: false, reason: MAP_LAYOUT_COPY.noNode });
+  });
+});
+
+describe("MS-12 collapse", () => {
+  it("setCollapsed folds and opens; collapseAll folds every box with tiles; openAll opens boxes and regions", () => {
+    const folded = setCollapsed(inbox(), ["m-s2", "m-b"], true);
+    expect(folded.ok).toBe(true);
+    if (!folded.ok) return;
+    expect((nodeById(folded.layout, "m-s2") as MapBox).collapsed).toBe(true);
+    expect((nodeById(folded.layout, "m-b") as MapRegion).collapsed).toBe(true);
+    const all = collapseAll(inbox({ root: split("m-root", "down", [box("m-text", [], { title: "Read me" }), box("m-s1", ["p1"])]) }));
+    expect(all.ok && boxes(all.layout).map((each) => Boolean(each.collapsed))).toEqual([false, true]);
+    const open = openAll(folded.layout);
+    expect(open.ok && open.changed.sort()).toEqual(["m-b", "m-s2"]);
+    expect(open.ok && JSON.stringify(open.layout).includes("collapsed")).toBe(false);
+    // Nothing to open: nothing changes.
+    expect(openAll(inbox()).ok && (openAll(inbox()) as { changed: string[] }).changed).toEqual([]);
+  });
+});
+
+describe("MS-12 tidy", () => {
+  const flat: Measure = { tile: () => ({ height: 100, minWidth: 100 }), chrome: () => ({ head: 40, noteWidth: 200 }) };
+  const never = () => null;
+  const run = (made: MapLayout, help: Partial<TidyHelp> = {}) => tidy(made, geometryOf(made, flat), { refusal: never, fits: fitsOf, ...help });
+
+  it("removes an empty box, giving its space to a neighbour; never a box with words, a framed lone box or a two-way end", () => {
+    const made = layout(split("m-root", "across", [box("a", ["p1"]), box("gap"), box("b", ["p4"]), box("words", [], { title: "Read me" })], [0.25, 0.25, 0.25, 0.25]));
+    const result = run(made);
+    expect(result.empty).toBe(1);
+    expect(nodeById(result.layout, "gap")).toBeNull();
+    expect(placedTiles(result.layout)).toEqual(["p1", "p4"]);
+    expect(nodeById(result.layout, "words")).not.toBeNull();
+    const framed = layout(split("m-root", "down", [box("a", ["p1"]), region("r", { session: "typed-s1" }, box("lone"))]));
+    expect(run(framed).empty).toBe(0);
+    const ended = layout(split("m-root", "across", [box("a", ["p1"]), box("gap")]), { twoWay: [{ a: { box: "a" }, b: { box: "gap" } }] });
+    expect(run(ended).empty).toBe(0);
+  });
+
+  it("evens out widths within 3% of each other, and leaves others", () => {
+    const made = layout(split("m-root", "across", [box("a", ["p1"]), box("b", ["p4"]), box("c", ["a7"])], [0.33, 0.34, 0.33]));
+    const result = run(made);
+    expect(result.sizes).toBe(3);
+    expect((result.layout.root as MapSplit).sizes.map((size) => Number(size.toFixed(4)))).toEqual([0.3333, 0.3333, 0.3333]);
+    const apart = layout(split("m-root", "across", [box("a", ["p1"]), box("b", ["p4"])], [0.4, 0.6]));
+    expect(run(apart).sizes).toBe(0);
+  });
+
+  it("moves an edge within 6 px of another split's edge onto it", () => {
+    // Two rows: the first's edge at 0.45 of 936 (421, between the grid lines at 386 and 468), the second's 4 px off it.
+    const made = layout(
+      split("m-root", "down", [
+        split("top", "across", [box("a", ["p1"]), box("b", ["p4"])], [0.45, 0.55]),
+        split("bottom", "across", [box("c", ["a7"]), box("d", ["t8"])], [0.45 + 4 / 936, 0.55 - 4 / 936]),
+      ]),
+    );
+    const before = geometryOf(made, flat).edges.map((edge) => edge.x);
+    expect(Math.abs(before[0] - before[1])).toBeGreaterThan(0.5);
+    const result = run(made);
+    expect(result.edges).toBe(1);
+    const after = geometryOf(result.layout, flat).edges.map((edge) => edge.x);
+    expect(after[0]).toBeCloseTo(after[1], 0);
+  });
+
+  it("removes a line's gutter that only adds bends", () => {
+    const made = inbox({ linkGutters: { "p1>p4:uses": 2, "f2>c5:uses": 0 } });
+    const bends = (each: MapLayout, link: string) => (link === "p1>p4:uses" ? (link in each.linkGutters ? 4 : 2) : 2);
+    const result = run(made, { bends });
+    expect(result.lines).toBe(1);
+    expect(result.layout.linkGutters).toEqual({ "f2>c5:uses": 0 });
+  });
+
+  it("never changes order, grouping, regions or what is inside a box", () => {
+    const made = inbox();
+    const styled = setStyle(made, ["m-s1"], () => ({ fill: "amber" }));
+    const start = styled.ok ? styled.layout : made;
+    const result = run(start);
+    expect(placedTiles(result.layout)).toEqual(placedTiles(start));
+    expect(drawnFrames(result.layout).frames.map((frame) => frame.id)).toEqual(drawnFrames(start).frames.map((frame) => frame.id));
+    expect(boxes(result.layout)).toEqual(boxes(start));
+  });
+
+  it("skips a step the order check refuses, and counts it", () => {
+    const made = layout(split("m-root", "across", [box("a", ["p1"]), box("gap"), box("b", ["p4"])], [0.33, 0.34, 0.33]));
+    const result = run(made, { refusal: (next) => (nodeById(next, "gap") ? null : "Prompt 4 would come before Prompt 1.") });
+    expect(result.empty).toBe(0);
+    expect(result.skipped).toBeGreaterThanOrEqual(1);
+    expect(nodeById(result.layout, "gap")).not.toBeNull();
+    // The other step still applies.
+    expect(result.sizes).toBe(3);
+  });
+
+  it("nothing to tidy: every count is 0 and the layout is the same", () => {
+    const made = inbox();
+    const result = run(made);
+    expect([result.edges, result.sizes, result.lines, result.empty]).toEqual([0, 0, 0, 0]);
+    expect(result.layout).toBe(made);
+  });
+});

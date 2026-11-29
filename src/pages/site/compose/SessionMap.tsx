@@ -82,6 +82,8 @@ export const MAP_COPY = {
   options: "Map options",
   showOnBuildPage: "Show on build page",
   remove: "Remove map",
+  /** MS-12: the plain arrangement again, keeping what the maker wrote. */
+  startFromBuild: "Start from the build",
   shown: "Shown on build page",
   notShown: "Not on build page",
   legend: "A line means a step in the later session uses something from the earlier one.",
@@ -116,6 +118,8 @@ export interface MapControls {
   onBuildPage: boolean;
   onToggleBuildPage: (next: boolean) => void;
   onRemove: () => void;
+  /** MS-12: Start from the build, which asks first. Absent: not offered (the old sessions drawing). */
+  onStartFromBuild?: () => void;
 }
 
 export interface SessionMapColumnProps {
@@ -162,6 +166,11 @@ function MapOptionsMenu({ controls }: { controls: MapControls }) {
             </span>
             {MAP_COPY.showOnBuildPage}
           </Menu.CheckboxItem>
+          {controls.onStartFromBuild ? (
+            <Menu.Item onSelect={controls.onStartFromBuild} data-testid="map-start-from-build" style={menuItem(true, false)}>
+              {MAP_COPY.startFromBuild}
+            </Menu.Item>
+          ) : null}
           <Menu.Separator style={{ height: 1, margin: "4px 0", background: t.hairline }} />
           <Menu.Item onSelect={controls.onRemove} data-tone="danger" style={{ ...menuItem(true, false), color: t.breakage }}>
             {MAP_COPY.remove}

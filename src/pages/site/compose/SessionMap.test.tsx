@@ -114,6 +114,15 @@ describe("the head", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: MAP_COPY.remove }));
     expect(again.onRemove).toHaveBeenCalled();
   });
+  it("MS-12: Map options holds Start from the build when the editor offers it", async () => {
+    const extra = { onStartFromBuild: vi.fn() };
+    render(<Harness model={twoParts()} extra={extra} />);
+    const trigger = screen.getByRole("button", { name: MAP_COPY.options });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: MAP_COPY.startFromBuild }));
+    expect(extra.onStartFromBuild).toHaveBeenCalled();
+  });
 });
 
 describe("the boxes", () => {
