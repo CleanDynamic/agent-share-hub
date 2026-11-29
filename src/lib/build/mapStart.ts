@@ -13,11 +13,13 @@
 // only stored once the maker edits (MS-06). MS-06 must then key a legacy session's region by its first tile's id instead,
 // because a `typed-legacy-<n>` key is never written (`graph.ts` refuses it).
 
-import { groupKey, type SessionGroup, type Step } from "./graph";
+import { groupKey, groupOfStep, type SessionGroup, type Step } from "./graph";
 import { LEGACY_SESSION_PREFIX } from "./making";
-import { MAP_WIDTH } from "./mapGeometry";
-import type { MapBox, MapLayout, MapNode, MapRegion, MapSplit } from "./mapLayout";
+import { geometryOf, MAP_WIDTH, type Measure } from "./mapGeometry";
+import { boxes, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapSplit } from "./mapLayout";
+import { isLevel, twoWayRefusal, type OrderFacts } from "./mapOrder";
 import { sessionMapFor } from "./sessionMap";
+import { workstreamMark } from "./workstreams";
 
 /** What a Result needs here: its id and the number of the step it came from (`ListResult`). */
 export type StartResult = { id: string; from: string | null };
@@ -156,4 +158,121 @@ export function forStorage(layout: MapLayout, steps: readonly Step[], groups: re
 export function fromStorage(layout: MapLayout, steps: readonly Step[], groups: readonly SessionGroup[]): MapLayout {
   const { read } = legacyKeys(steps, groups);
   return read.size ? rekey(layout, (key) => read.get(key) ?? key) : layout;
+}
+
+/* ── MS-12: numbers ── */
+
+/**
+ * README Decision 11: every tile's badge in a scheme, by step id. Build: none (each card shows its own `Step.number`).
+ * Session: `S<session number>·<position in session>`. Part: `<part mark>·S<n>·<position>` when the build has parts. An
+ * agent's children keep their "3.1" form under their parent: the parent's badge, then the child's number past the parent's
+ * ("S8·5.1"), so a child never reads as a tile of its own.
+ */
+export function mapNumbers(steps: readonly Step[], groups: readonly SessionGroup[], making: unknown, numbers: MapLayout["numbers"]): Map<string, string> {
+  const out = new Map<string, string>();
+  if (numbers === "build") return out;
+  const model = sessionMapFor({ groups, steps, making });
+  for (const step of steps) {
+    const group = groupOfStep(groups, step);
+    if (!group) continue;
+    const session = `S${group.number}·${group.stepNumbers.indexOf(step.number) + 1}`;
+    const part = numbers === "part" ? model.parts.find((entry) => entry.sessions.includes(groupKey(group))) : undefined;
+    const badge = part ? `${workstreamMark(part.index, model.labels)}·${session}` : session;
+    out.set(step.id, badge);
+    const children = (parent: Step) =>
+      parent.children.forEach((child) => {
+        out.set(child.id, childBadge(badge, step.number, child.number));
+        children(child);
+      });
+    children(step);
+  }
+  return out;
+}
+
+/** A child's badge under its top-level tile's: "S2·3" and "7.1" (under "7") give "S2·3.1". */
+export const childBadge = (parentBadge: string, parentNumber: string, childNumber: string): string =>
+  childNumber.startsWith(`${parentNumber}.`) ? `${parentBadge}${childNumber.slice(parentNumber.length)}` : childNumber;
+
+/* ── MS-12: Start from the build ── */
+
+const sameEnd = (a: MapEnd, b: MapEnd) => ("tile" in a && "tile" in b ? a.tile === b.tile : "box" in a && "box" in b ? a.box === b.box : false);
+
+/**
+ * "Start from the build": the plain arrangement, carrying over from `old` by tile id and by session or part key:
+ * - each tile's note, Show choice and indent (and its box's notes side when a note comes with it);
+ * - box titles, explanations and styles: each new box takes them from the first old box, in tree order, that holds one of
+ *   its tiles and hasn't given them already (a session's first box);
+ * - region titles, explanations and styles, by the session or part they frame;
+ * - outlines, hidden links, the dismissed suggestions, background, dot grid, numbers and width;
+ * - two-way arrows still allowed and still level on the new arrangement (a box end follows its box), judged on `measure`.
+ * Lines moved to a gutter (`linkGutters`) aren't kept: the gutters are new.
+ */
+export function restartFromBuild(old: MapLayout, plain: MapLayout, measure: Measure | null, facts: OrderFacts): MapLayout {
+  const oldBoxes = boxes(old);
+  const holder = new Map<string, MapBox>();
+  for (const each of oldBoxes) for (const tile of each.tiles) holder.set(tile, each);
+  const oldRegions = new Map<string, MapRegion>();
+  const walk = (node: MapNode) => {
+    if (node.kind === "region") {
+      oldRegions.set(JSON.stringify(node.of), node);
+      walk(node.child);
+    } else if (node.kind === "split") node.children.forEach(walk);
+  };
+  walk(old.root);
+  const used = new Set<string>();
+  /** Old box id to the new box that took its dress. */
+  const moved = new Map<string, string>();
+  const dress = <T extends MapBox | MapRegion>(node: T, from: MapBox | MapRegion | undefined): T => {
+    if (!from) return node;
+    const out = { ...node };
+    if (from.title !== undefined) out.title = from.title;
+    if (from.explanation !== undefined) out.explanation = from.explanation;
+    if (from.style !== undefined) out.style = from.style;
+    return out;
+  };
+  const visit = (node: MapNode): MapNode => {
+    if (node.kind === "split") return { ...node, children: node.children.map(visit) };
+    if (node.kind === "region") return { ...dress(node, oldRegions.get(JSON.stringify(node.of))), child: visit(node.child) };
+    const next: MapBox = { ...node, indent: {}, show: {}, notes: {} };
+    for (const tile of node.tiles) {
+      const from = holder.get(tile);
+      if (!from) continue;
+      if (from.indent[tile]) next.indent[tile] = from.indent[tile];
+      if (from.show[tile]) next.show[tile] = from.show[tile];
+      if (from.notes[tile] !== undefined) {
+        next.notes[tile] = from.notes[tile];
+        next.notesSide ??= from.notesSide ?? "right";
+      }
+    }
+    const source = oldBoxes.find((each) => !used.has(each.id) && each.tiles.some((tile) => node.tiles.includes(tile)));
+    if (!source) return next;
+    used.add(source.id);
+    moved.set(source.id, node.id);
+    return dress(next, source);
+  };
+  const root = visit(plain.root);
+  const carried: MapLayout = {
+    ...plain,
+    root,
+    width: old.width,
+    background: old.background,
+    dotGrid: old.dotGrid,
+    numbers: old.numbers,
+    outlines: [...new Set([...plain.outlines, ...old.outlines])],
+    hiddenLinks: [...old.hiddenLinks],
+    twoWayDismissed: [...old.twoWayDismissed],
+    twoWay: [],
+  };
+  // Without the canvas's measure nothing says what is level: no arrow is carried over.
+  if (!measure) return carried;
+  const geometry = geometryOf(carried, measure);
+  const follow = (end: MapEnd): MapEnd | null => ("tile" in end ? end : moved.has(end.box) ? { box: moved.get(end.box) as string } : null);
+  for (const pair of old.twoWay) {
+    const a = follow(pair.a);
+    const b = follow(pair.b);
+    if (!a || !b || carried.twoWay.some((each) => (sameEnd(each.a, a) && sameEnd(each.b, b)) || (sameEnd(each.a, b) && sameEnd(each.b, a)))) continue;
+    if (twoWayRefusal(carried, geometry, facts, a, b) || !isLevel(geometry, a, b)) continue;
+    carried.twoWay.push({ ...pair, a, b });
+  }
+  return carried;
 }

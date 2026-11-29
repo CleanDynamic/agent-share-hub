@@ -4,7 +4,7 @@ import { MAP_FILLS } from "@/lib/build/mapLayout";
 import { contrast, over, parse } from "@/lib/theme/luminance";
 import { resolveToken } from "@/lib/theme/resolve";
 
-import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasScope, fillFor, inkFor, type CanvasBackground } from "./canvasRecipes";
+import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasReadable, canvasScope, fillFor, inkFor, type CanvasBackground } from "./canvasRecipes";
 
 const PRESETS = Object.keys(CANVAS_BACKGROUNDS) as CanvasBackground[];
 /** A token's value in the ink's theme, on a ground: composited first when it is translucent. */
@@ -33,19 +33,42 @@ describe("canvas paint", () => {
     expect((canvasScope("grey") as Record<string, string>)["--text"]).toBe(resolveToken("dusk", "text"));
   });
 
-  it.each(PRESETS)("every fill on %s: tile text 4.5:1, box titles 3:1", (preset) => {
-    const ink = inkFor(preset);
+  /** The MS-05 check, spelled out: every fill on a background, tile text and explanations 4.5:1, titles 3:1, card text 4.5:1. */
+  const everyFillReads = (background: string) => {
+    const ink = inkFor(background);
     for (const fill of MAP_FILLS) {
-      const box = fillFor(fill, preset);
-      const text = inkOn(preset, tokenOf(ink.text), box);
-      const explanation = inkOn(preset, tokenOf(BOX_EXPLANATION.color as string), box);
-      const title = inkOn(preset, tokenOf(BOX_TITLE.color as string), box);
-      expect(contrast(text, box), `${fill} text on ${preset}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(explanation, box), `${fill} explanation on ${preset}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(title, box), `${fill} title on ${preset}`).toBeGreaterThanOrEqual(3);
+      const box = fillFor(fill, background);
+      const text = inkOn(background, tokenOf(ink.text), box);
+      const explanation = inkOn(background, tokenOf(BOX_EXPLANATION.color as string), box);
+      const title = inkOn(background, tokenOf(BOX_TITLE.color as string), box);
+      expect(contrast(text, box), `${fill} text on ${background}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(explanation, box), `${fill} explanation on ${background}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(title, box), `${fill} title on ${background}`).toBeGreaterThanOrEqual(3);
       // The List's tile card sits on the box: its text reads on the card, the card's edge is the theme's own.
-      const card = inkOn(preset, "module", box);
-      expect(contrast(inkOn(preset, "text", card), card)).toBeGreaterThanOrEqual(4.5);
+      const card = inkOn(background, "module", box);
+      expect(contrast(inkOn(background, "text", card), card)).toBeGreaterThanOrEqual(4.5);
     }
+  };
+
+  it.each(PRESETS)("every fill on %s: tile text 4.5:1, box titles 3:1", (preset) => {
+    everyFillReads(preset);
+    expect(canvasReadable(preset)).toBe(true);
+  });
+
+  // MS-12: the hex field accepts a colour only when `canvasReadable` says every fill reads on it, so every colour it accepts
+  // passes the same check. A sweep of colours across the range, light and dark, saturated and grey.
+  const SWEEP = Array.from({ length: 6 }, (_, r) => Array.from({ length: 6 }, (_, g) => Array.from({ length: 6 }, (_, b) => `#${[r, g, b].map((v) => (v * 51).toString(16).padStart(2, "0")).join("")}`.toUpperCase()))).flat(2);
+  const accepted = SWEEP.filter(canvasReadable);
+
+  it("every custom colour the hex field accepts passes the check; some are refused", () => {
+    expect(accepted.length).toBeGreaterThan(20);
+    expect(accepted.length).toBeLessThan(SWEEP.length);
+    for (const hex of accepted) everyFillReads(hex);
+  });
+
+  it("a mid grey is refused: neither ink reaches 4.5:1 on every tint", () => {
+    expect(canvasReadable("#808080")).toBe(false);
+    expect(canvasReadable("#000000")).toBe(true);
+    expect(canvasReadable("#FFFFFF")).toBe(true);
   });
 });

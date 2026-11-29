@@ -32,7 +32,7 @@ import { fitsOf } from "@/lib/build/mapGeometry";
 import type { RegionFacts } from "@/lib/build/mapRegions";
 import { boxes, boxOfTile, nodeById, placedTiles, placeTile, removeBox, unplaceTile, type MapBox, type MapEnd, type MapLayout, type MapSide } from "@/lib/build/mapLayout";
 import { orderFacts, sessionOfEnd, tileOptionsOf } from "@/lib/build/mapOrder";
-import { forStorage, fromStorage, startFromBuild } from "@/lib/build/mapStart";
+import { forStorage, fromStorage, restartFromBuild, startFromBuild } from "@/lib/build/mapStart";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { shortcutOf } from "@/lib/build/shortcuts";
 import { refTo } from "@/lib/build/thread";
@@ -55,6 +55,7 @@ import {
   FLOATING_BAR_STYLE,
   FLOATING_NAME,
   REFUSAL,
+  swatchStyle,
   TOOLBAR,
   TOOLBAR_GROUP,
   ZOOM,
@@ -74,6 +75,7 @@ import { useMapEditor, type MapEditor as MapEditorState } from "./useMapEditor";
 import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
 import { useInside } from "./MapInside";
 import { useLines } from "./MapLineTools";
+import { useStyleTools } from "./MapStyle";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -118,6 +120,11 @@ export const MAP_EDITOR_UI_COPY = {
   // MS-10.
   text: "Text",
   textKeys: "E edits its title.",
+  // MS-12.
+  restartTitle: "Replace this map with the plain arrangement?",
+  restartBody: "Explanations, notes and styles stay with their tiles and regions.",
+  restartConfirm: "Start from the build",
+  restarted: "The map starts from the build again.",
 };
 
 /* ── the editor's state, made where it outlives the tab ── */
@@ -157,7 +164,22 @@ export function useMapEditorFor({ stored, steps, groups, files, making, results 
   const latest = useRef({ steps, groups, save });
   latest.current = { steps, groups, save };
   const write = useCallback((layout: MapLayout) => latest.current.save(forStorage(layout, latest.current.steps, latest.current.groups)), []);
-  return useMapEditor({ stored: read, plain, save: write, announce, onSaveError, facts });
+  const editor = useMapEditor({ stored: read, plain, save: write, announce, onSaveError, facts });
+  /* MS-12: Start from the build, asked first (Map options), then one step that keeps what the maker wrote. */
+  const [asking, setAsking] = useState(false);
+  const restart = useMemo(
+    () => ({
+      asking,
+      ask: () => setAsking(true),
+      cancel: () => setAsking(false),
+      confirm: () => {
+        setAsking(false);
+        editor.apply({ ok: true, layout: restartFromBuild(editor.layout, plain, editor.measure, facts), changed: [] }, MAP_EDITOR_UI_COPY.restarted);
+      },
+    }),
+    [asking, editor, plain, facts],
+  );
+  return { ...editor, restart };
 }
 
 /* ── names ── */
@@ -396,6 +418,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     announce,
   });
 
+  /* ── MS-12: style and helpers ── */
+  const style = useStyleTools({ editor, nameOf: (id) => boxTitle(layout, id, names), announce, steps, files, results });
+
   /**
    * "Place on map": a new box beside the last box of its session (to the right, else below), or at the end of its part. The
    * first place that keeps the build's order wins; when none does, the last refusal is shown.
@@ -536,6 +561,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
             </ToolbarButton>
             {lines.toolbar}
           </div>
+          <div style={TOOLBAR_GROUP} data-toolbar-group="helpers">
+            {style.toolbar}
+          </div>
           <div style={TOOLBAR_GROUP} data-toolbar-group="view">
             <span aria-hidden="true" style={{ ...text(textStep.meta, 400, t.text2), marginRight: 4 }}>
               {MAP_EDITOR_UI_COPY.numbers}
@@ -568,6 +596,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           </div>
         </div>
         {regions.banner}
+        {style.banner}
         {problems.length > 0 ? (
           <div data-testid="map-problems" style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
             <p style={{ ...text(textStep.meta, 400, t.text), ...ellipsis, margin: 0, flex: "1 1 0" }}>{(problems[0].kind === "twoWay" ? MAP_EDITOR_UI_COPY.twoWayProblems : MAP_EDITOR_UI_COPY.problems)(problems[0].sentence, problems.length - 1)}</p>
@@ -631,7 +660,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                     {regions.bar}
                   </>
                 }
-                more={[...inside.more, ...shaping.more, ...regions.more]}
+                more={[...inside.more, ...shaping.more, ...regions.more, ...style.more]}
                 onMoreClosed={shaping.endPreview}
                 onRemove={oneBox ? () => askRemove(oneBox) : undefined}
               />
@@ -665,6 +694,25 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
         </BottomSheet>
       )}
       {moving.copy}
+      {editor.restart ? (
+        <SmallWindow
+          open={editor.restart.asking}
+          onClose={editor.restart.cancel}
+          title={MAP_EDITOR_UI_COPY.restartTitle}
+          body={MAP_EDITOR_UI_COPY.restartBody}
+          testId="map-restart-window"
+          buttons={
+            <>
+              <RecipeButton small onClick={editor.restart.cancel}>
+                {MAP_EDITOR_UI_COPY.cancel}
+              </RecipeButton>
+              <RecipeButton small data-testid="map-restart-confirm" onClick={editor.restart.confirm}>
+                {MAP_EDITOR_UI_COPY.restartConfirm}
+              </RecipeButton>
+            </>
+          }
+        />
+      ) : null}
       <RemoveBoxWindow
         name={confirming ? selectionName(layout, [confirming], names) : ""}
         tiles={confirming ? ((nodeById(layout, confirming) as MapBox | null)?.tiles.length ?? 0) : 0}
@@ -798,9 +846,52 @@ function FloatingBar({
   );
 }
 
+/** MS-12: the ··· menu's items in runs: consecutive items with one heading (Fill, Border, Corners) are one group. */
+function groupsOf(items: MoreItem[]): { heading?: string; items: MoreItem[] }[] {
+  const out: { heading?: string; items: MoreItem[] }[] = [];
+  for (const item of items) {
+    const last = out[out.length - 1];
+    if (last && last.heading === item.group) last.items.push(item);
+    else out.push({ heading: item.group, items: [item] });
+  }
+  return out;
+}
+
 /** The floating bar's ··· menu: a control that can't act is shown with its reason as its description; pressing it says why. */
 function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; onClosed?: () => void }) {
   const [open, setOpen] = useState(false);
+  const moreItem = (item: MoreItem) => {
+    const about = `map-more-why-${item.key}`;
+    return (
+      <Menu.Item
+        key={item.key}
+        data-testid={item.testId}
+        data-previewing={item.previewing || undefined}
+        {...(item.checked === undefined ? null : { role: "menuitemradio", "aria-checked": item.checked })}
+        aria-label={item.ariaLabel}
+        aria-disabled={item.reason ? true : undefined}
+        aria-describedby={item.reason ? about : undefined}
+        onSelect={(event) => {
+          if (item.keepOpen || item.reason) event.preventDefault();
+          item.onSelect();
+        }}
+        onPointerEnter={() => item.onPreview?.(true)}
+        onPointerLeave={() => item.onPreview?.(false)}
+        onFocus={() => item.onPreview?.(true)}
+        onBlur={() => item.onPreview?.(false)}
+        style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), ...(item.checked ? { background: t.control } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
+      >
+        {item.swatch ? <span aria-hidden="true" data-testid="map-more-swatch" style={swatchStyle(item.swatch, Boolean(item.checked))} /> : null}
+        <span style={{ flex: "1 1 auto" }}>{item.label}</span>
+        {item.value ? <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum }}>{item.value}</span> : null}
+        {item.reason ? (
+          <span id={about} style={{ ...text(textStep.meta, 400, t.text2), flexBasis: "100%", whiteSpace: "normal" }}>
+            {item.reason}
+          </span>
+        ) : null}
+      </Menu.Item>
+    );
+  };
   return (
     <Menu.Root
       modal={false}
@@ -815,36 +906,18 @@ function MoreMenu({ name, items, onClosed }: { name: string; items: MoreItem[]; 
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface(240)} data-testid="map-more-menu">
-          {items.map((item) => {
-            const about = `map-more-why-${item.key}`;
-            return (
-              <Menu.Item
-                key={item.key}
-                data-testid={item.testId}
-                data-previewing={item.previewing || undefined}
-                {...(item.checked === undefined ? null : { role: "menuitemradio", "aria-checked": item.checked })}
-                aria-disabled={item.reason ? true : undefined}
-                aria-describedby={item.reason ? about : undefined}
-                onSelect={(event) => {
-                  if (item.keepOpen || item.reason) event.preventDefault();
-                  item.onSelect();
-                }}
-                onPointerEnter={() => item.onPreview?.(true)}
-                onPointerLeave={() => item.onPreview?.(false)}
-                onFocus={() => item.onPreview?.(true)}
-                onBlur={() => item.onPreview?.(false)}
-                style={{ ...menuItem(!item.reason, false), ...(item.previewing ? { background: hoverFill() } : null), ...(item.checked ? { background: t.control } : null), flexWrap: "wrap", height: "auto", paddingTop: 6, paddingBottom: 6, columnGap: 8 }}
-              >
-                <span style={{ flex: "1 1 auto" }}>{item.label}</span>
-                {item.value ? <span style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum }}>{item.value}</span> : null}
-                {item.reason ? (
-                  <span id={about} style={{ ...text(textStep.meta, 400, t.text2), flexBasis: "100%", whiteSpace: "normal" }}>
-                    {item.reason}
-                  </span>
-                ) : null}
-              </Menu.Item>
-            );
-          })}
+          {groupsOf(items).map((group, at) =>
+            group.heading ? (
+              <Menu.Group key={`group-${at}`} aria-labelledby={`map-more-group-${at}`} data-testid="map-more-group">
+                <Menu.Label id={`map-more-group-${at}`} style={{ ...text(textStep.meta, 500, t.text2), padding: "6px 12px 2px" }}>
+                  {group.heading}
+                </Menu.Label>
+                {group.items.map(moreItem)}
+              </Menu.Group>
+            ) : (
+              group.items.map(moreItem)
+            ),
+          )}
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>

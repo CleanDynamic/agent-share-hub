@@ -128,6 +128,12 @@ export interface MoreItem {
   previewing?: boolean;
   /** MS-10: one of a set of choices (a box's layout, its notes side): drawn as a radio item, this one chosen or not. */
   checked?: boolean;
+  /** MS-12: the heading of the set of choices it starts or belongs to ("Fill"): consecutive items with one heading are one group. */
+  group?: string;
+  /** MS-12: a paint drawn beside its name (a fill's swatch), ringed while it is the chosen one. */
+  swatch?: string;
+  /** MS-12: its accessible name when the label alone is short ("Line" under Border is "Line border"). */
+  ariaLabel?: string;
 }
 
 export interface Shaping {

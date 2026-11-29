@@ -2594,6 +2594,7 @@ function SandboxPageBody() {
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),
           onRemove: () => changeMap({ ...mapSettings, on: false }),
+          onStartFromBuild: mapEditor.restart?.ask,
         }}
       />
     ) : (

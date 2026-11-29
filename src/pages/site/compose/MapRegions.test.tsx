@@ -120,7 +120,7 @@ describe("Open frame", () => {
     fireEvent.click(screen.getAllByTestId("map-frame-tab").find((each) => each.textContent?.startsWith("Part B")) as HTMLElement);
     fireEvent.keyDown(screen.getByTestId("map-more"), { key: "Enter" });
     const menu = await screen.findByTestId("map-more-menu");
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual(["Open Part B's frame", "Open Session 3's frame", "Add explanation"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual(["Open Part B's frame", "Open Session 3's frame", "Add explanation", "Copy style", "Paste styleCopy a style first.", "Collapse"]);
   });
 
   it("the notice's Outline draws a solid line round the open session's boxes", () => {

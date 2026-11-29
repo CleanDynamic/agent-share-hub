@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
-import { mapLayoutOf, splitBox, type MapLayout } from "@/lib/build/mapLayout";
+import { mapLayoutOf, setCollapsed, splitBox, type MapLayout } from "@/lib/build/mapLayout";
 import { startFromBuild } from "@/lib/build/mapStart";
 
 import { MAP_CANVAS_COPY, MapCanvas } from "./MapCanvas";
@@ -132,5 +132,39 @@ describe("MapCanvas", () => {
     render(<MapCanvas layout={next} {...props} mode="reader" {...extra} />);
     expect(screen.queryByTestId("map-empty-hint")).toBeNull();
     expect(screen.queryByText("Ctrl and arrows resize.")).toBeNull();
+  });
+
+  it("MS-12: a reader opens a box and a frame published collapsed, and folds them again, without a write", () => {
+    const fixture = mapSandboxFixture("supportInbox");
+    const plain = startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results);
+    const folded = setCollapsed(plain, ["m-box-typed-s2", "m-part-ws-b"], true);
+    if (!folded.ok) throw new Error(folded.reason);
+    const stored = folded.layout;
+    const frozen = JSON.stringify(stored);
+    render(<MapCanvas layout={stored} steps={fixture.steps} groups={fixture.groups} files={fixture.files} making={fixture.making} results={fixture.results} mode="reader" />);
+    // Collapsed: one line each, with the range and the count; their tiles aren't drawn.
+    expect(screen.getAllByTestId("map-collapsed-facts").map((each) => each.textContent)).toEqual(["4–6 · 3 tiles", "7–8 · 3 tiles"]);
+    expect(tileIds()).toEqual(["p1", "f2", "p3"]);
+    const disclosures = screen.getAllByTestId("map-disclosure");
+    expect(disclosures.map((each) => [each.getAttribute("aria-label"), each.getAttribute("aria-expanded")])).toEqual([
+      ["Open Refund rules, Session 2", "false"],
+      ["Open Part B", "false"],
+    ]);
+    fireEvent.click(disclosures[0]);
+    expect(tileIds()).toEqual(["p1", "f2", "p3", "p4", "c5", "k6"]);
+    const again = screen.getAllByTestId("map-disclosure").find((each) => each.getAttribute("aria-label") === "Collapse Refund rules, Session 2") as HTMLElement;
+    expect(again.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getAllByTestId("map-disclosure").find((each) => each.getAttribute("aria-label")?.includes("Part B")) as HTMLElement);
+    expect(tileIds()).toEqual(["p1", "f2", "p3", "p4", "c5", "k6", "a7", "t8", "r9"]);
+    fireEvent.click(again);
+    expect(tileIds()).toEqual(["p1", "f2", "p3", "a7", "t8", "r9"]);
+    // Nothing the reader did touched the stored layout.
+    expect(JSON.stringify(stored)).toBe(frozen);
+  });
+
+  it("MS-12: a reader sees the maker's background and dot grid", () => {
+    draw("supportInbox", "reader", { background: "#112233", dotGrid: true });
+    const canvas = screen.getByTestId("map-canvas");
+    expect(canvas.style.background.replace(/\s+/g, "")).toBe("rgb(17,34,51)");
   });
 });

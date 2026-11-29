@@ -24,12 +24,12 @@ import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useStat
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
-import { boxes, drawnFrames, MAP_LIMITS, nodeById, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
+import { boxes, drawnFrames, MAP_LIMITS, nodeById, setCollapsed, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, MAP_LINES_COPY, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
+import { mapNumbers } from "@/lib/build/mapStart";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { sessionMapFor, tileName, type MapPieceLike } from "@/lib/build/sessionMap";
-import { workstreamMark } from "@/lib/build/workstreams";
 
 import type { ListResult } from "./buildListModel";
 import {
@@ -39,6 +39,9 @@ import {
   BOX_TAB,
   BOX_TITLE,
   BOX_TITLE_SIDE,
+  COLLAPSED,
+  COLLAPSED_FACTS,
+  DISCLOSURE,
   EMPTY_HINT,
   FRAME,
   FRAME_EXPLANATION,
@@ -55,8 +58,12 @@ import {
   SELECTION_RING,
   canvasScope,
   dotGrid,
+  fillFor,
   inkFor,
 } from "./canvasRecipes";
+import { ChevronRight } from "lucide-react";
+
+import { IconButton } from "@/components/brand/IconButton";
 import { t } from "@/lib/theme/tokens";
 import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
@@ -74,6 +81,12 @@ export const MAP_CANVAS_COPY = {
   noteOf: (name: string) => `Note on ${name}`,
   /** MS-11: said on both ends of a two-way arrow. */
   sameTime: (other: string) => `Happens at the same time as ${other}`,
+  /** MS-12: a collapsed box's line: its tile number range ("4–6", an en dash as the app's ranges) and its count. */
+  range: (first: string, last: string) => (first === last ? first : `${first}–${last}`),
+  tiles: (count: number) => (count === 1 ? "1 tile" : `${count} tiles`),
+  /** MS-12: a reader's disclosure on a collapsed box, and on one the reader opened. */
+  open: (name: string) => `Open ${name}`,
+  collapse: (name: string) => `Collapse ${name}`,
 };
 
 export interface MapCanvasProps {
@@ -210,6 +223,8 @@ export function MapCanvas({
   const [room, setRoom] = useState(0);
   const [tileSizes, setTileSizes] = useState<ReadonlyMap<string, number>>(new Map());
   const [headSizes, setHeadSizes] = useState<ReadonlyMap<string, number>>(new Map());
+  /** MS-12: the collapsed boxes and frames a reader opened. Never written: the stored layout stays collapsed. */
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
 
   /* ── the build ── */
   const stepById = useMemo(() => new Map(steps.map((step) => [step.id, step])), [steps]);
@@ -248,11 +263,13 @@ export function MapCanvas({
     return () => observer.disconnect();
   }, [reader]);
   const layout = useMemo(() => {
-    const shown = reader ? withoutRemoved(stored, exists) : stored;
+    const stripped = reader ? withoutRemoved(stored, exists) : stored;
+    const unfolded = reader && opened.size ? setCollapsed(stripped, [...opened], false) : null;
+    const shown = unfolded?.ok ? unfolded.layout : stripped;
     // A reader's canvas takes the reader's width, never wider than the maker's; proportions scale it (phones are MS-13's).
     const width = reader && room > 0 ? Math.max(MAP_WIDTH.min, Math.min(stored.width, room)) : stored.width;
     return width === shown.width ? shown : { ...shown, width };
-  }, [stored, reader, exists, room]);
+  }, [stored, reader, exists, room, opened]);
 
   /* ── MS-07b: which regions draw a frame ── */
   const drawn = useMemo(() => drawnFrames(layout), [layout]);
@@ -297,6 +314,7 @@ export function MapCanvas({
         return { height: height ?? ESTIMATE.tile, minWidth: MAP_GRID.minBoxPx };
       },
       chrome: (node, width) => {
+        if (node.collapsed) return { head: COLLAPSED.height, noteWidth: NOTE_WIDTH };
         if (node.kind === "region") return { head: frameHead(node.id), noteWidth: NOTE_WIDTH };
         const key = headKey(node.id, width, headOf(node).hint);
         heads.push({ key, box: node, width });
@@ -315,7 +333,9 @@ export function MapCanvas({
     () => ({
       tile: (id, width, parts) => ({ height: exists(id) ? (tileSizes.get(tileKey(id, width, parts)) ?? ESTIMATE.tile) : REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx }),
       chrome: (node, width) =>
-        node.kind === "region"
+        node.collapsed
+          ? { head: COLLAPSED.height, noteWidth: NOTE_WIDTH }
+          : node.kind === "region"
           ? { head: frameHead(node.id), noteWidth: NOTE_WIDTH }
           : { head: headSizes.get(headKey(node.id, width, headOf(node).hint)) ?? headEstimate(headOf(node)), noteWidth: NOTE_WIDTH },
     }),
@@ -356,19 +376,47 @@ export function MapCanvas({
     return () => observer.disconnect();
   }, [readLayer, measured.tiles, measured.heads]);
 
-  /* ── numbers (README Decision 11) ── */
-  const badgeOf = useCallback(
-    (id: string): string | undefined => {
-      if (layout.numbers === "build" || !stepById.has(id)) return undefined;
-      const group = sessionOfTile.get(id);
-      if (!group) return undefined;
-      const position = group.stepNumbers.indexOf((stepById.get(id) as Step).number) + 1;
-      const session = `S${group.number}·${position}`;
-      if (layout.numbers === "session") return session;
-      const part = model.parts.find((entry) => entry.sessions.includes(groupKey(group)));
-      return part ? `${workstreamMark(part.index, model.labels)}·${session}` : session;
+  /* ── numbers (README Decision 11): an agent's children follow their parent's badge (MS-12) ── */
+  const badges = useMemo(() => mapNumbers(steps, groups, making, layout.numbers), [steps, groups, making, layout.numbers]);
+  const badgeOf = useCallback((id: string): string | undefined => badges.get(id), [badges]);
+
+  /** MS-12: a collapsed box's or frame's line: its tiles' number range in the scheme shown, and their count. */
+  const collapsedFacts = useCallback(
+    (node: MapNode): string => {
+      const tiles = boxes({ root: node }).flatMap((each) => each.tiles).filter((id) => exists(id) || !reader);
+      const numbered = tiles.filter((id) => stepById.has(id)).sort((a, b) => steps.indexOf(stepById.get(a) as Step) - steps.indexOf(stepById.get(b) as Step));
+      const number = (id: string) => badgeOf(id) ?? (stepById.get(id) as Step).number;
+      const range = numbered.length ? MAP_CANVAS_COPY.range(number(numbered[0]), number(numbered[numbered.length - 1])) : null;
+      return [range, MAP_CANVAS_COPY.tiles(tiles.length)].filter(Boolean).join(" · ");
     },
-    [layout.numbers, stepById, sessionOfTile, model],
+    [exists, reader, stepById, steps, badgeOf],
+  );
+  /** MS-12: a reader's disclosure on a collapsed box or frame the maker published collapsed. */
+  const storedCollapsed = useMemo(() => {
+    const out = new Set<string>();
+    const walk = (node: MapNode) => {
+      if (node.kind !== "split" && node.collapsed) out.add(node.id);
+      if (node.kind === "split") node.children.forEach(walk);
+      else if (node.kind === "region") walk(node.child);
+    };
+    walk(stored.root);
+    return out;
+  }, [stored]);
+  const disclosureOf = useCallback(
+    (id: string) =>
+      reader && storedCollapsed.has(id)
+        ? {
+            open: opened.has(id),
+            onToggle: () =>
+              setOpened((was) => {
+                const next = new Set(was);
+                if (next.has(id)) next.delete(id);
+                else next.add(id);
+                return next;
+              }),
+          }
+        : undefined,
+    [reader, storedCollapsed, opened],
   );
 
   /* ── lines ── */
@@ -420,6 +468,30 @@ export function MapCanvas({
       .filter((box) => rect(box))
       .sort((a, b) => first(a) - first(b) || rect(a).y - rect(b).y || rect(a).x - rect(b).x);
   }, [allBoxes, order, geometry]);
+
+  /** MS-12: the boxes, with each collapsed frame's line where it stands: before the first box below it, or right of it in its row. */
+  const listOrder = useMemo(() => {
+    const folded = drawn.frames.filter((frame) => frame.regions[frame.regions.length - 1].collapsed && geometry.nodes[frame.id]);
+    const out: ({ kind: "frame"; frame: DrawnFrame } | (MapBox & { kind: "box" }))[] = [...boxOrder];
+    for (const frame of folded) {
+      const at = geometry.nodes[frame.id];
+      const before = out.findIndex((each) => {
+        const rect = geometry.nodes[each.kind === "frame" ? each.frame.id : each.id];
+        return rect.y > at.y + 0.5 || (Math.abs(rect.y - at.y) <= 0.5 && rect.x > at.x);
+      });
+      out.splice(before < 0 ? out.length : before, 0, { kind: "frame", frame });
+    }
+    return out;
+  }, [boxOrder, drawn, geometry]);
+  /** A frame's names, as its tab says them ("Part B · S3 Draft and send"). */
+  const frameName = useCallback(
+    (frame: DrawnFrame) =>
+      frame.regions
+        .map((region) => region.title ?? ("part" in region.of ? model.parts.find((entry) => entry.key === (region.of as { part: string }).part)?.label : sessionName(model, (region.of as { session: string }).session)))
+        .filter(Boolean)
+        .join(" · "),
+    [model],
+  );
 
   /** MS-09: everything inside what is lifted (a box, a frame and all its boxes, or a tile): drawn as nothing while it travels. */
   const liftedIds = useMemo(() => {
@@ -479,9 +551,13 @@ export function MapCanvas({
           explaining={editing ? explaining : null}
           onExplain={editing ? onExplain : undefined}
           sessionOfTile={sessionOfTile}
+          disclosureOf={disclosureOf}
         />
         <ul aria-label={MAP_CANVAS_COPY.canvas} style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {boxOrder.map((box) => (
+          {listOrder.map((box) =>
+            box.kind === "frame" ? (
+              <CollapsedFrame key={box.frame.id} frame={box.frame} rect={geometry.nodes[box.frame.id]} name={frameName(box.frame)} facts={collapsedFacts(box.frame.regions[box.frame.regions.length - 1])} ink={ink} disclosure={disclosureOf(box.frame.regions[box.frame.regions.length - 1].id)} />
+            ) : (
             <BoxItem
               key={box.id}
               box={box}
@@ -508,8 +584,11 @@ export function MapCanvas({
               onText={editing ? onText : undefined}
               onNote={editing ? onNote : undefined}
               sameTime={sameTimeOf.get(box.id)}
+              collapsed={box.collapsed ? collapsedFacts(box) : undefined}
+              disclosure={disclosureOf(box.id)}
             />
-          ))}
+            ),
+          )}
         </ul>
         <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />
       </div>
@@ -667,6 +746,8 @@ function BoxItem({
   onText,
   onNote,
   sameTime,
+  collapsed,
+  disclosure,
 }: {
   box: MapBox;
   head: BoxHead;
@@ -700,6 +781,10 @@ function BoxItem({
   onNote?: (tile: string) => void;
   /** MS-11: "Happens at the same time as Session 2", for each two-way arrow this box is an end of. */
   sameTime?: readonly string[];
+  /** MS-12: the box is collapsed: its line's range and count ("4–6 · 3 tiles"). */
+  collapsed?: string;
+  /** MS-12: a reader's disclosure, on a box published collapsed. */
+  disclosure?: Disclosure;
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
@@ -765,7 +850,8 @@ function BoxItem({
         top: rect.y,
         width: rect.width,
         height: rect.height,
-        padding: BOX.padding,
+        padding: collapsed === undefined ? BOX.padding : `0 ${BOX.padding}px`,
+        ...(collapsed === undefined ? null : { display: "flex", alignItems: "center", gap: COLLAPSED.gap }),
         // MS-13 measures this: boxes far off screen skip their drawing, keeping their size. A selected box draws its ring
         // outside its edge, which the containment would clip.
         contentVisibility: chosen || standsFor ? undefined : "auto",
@@ -773,6 +859,21 @@ function BoxItem({
         ...(lifted === box.id ? { visibility: "hidden" } : null),
       }}
     >
+      {collapsed !== undefined ? (
+        <section role="group" aria-label={head.name} data-testid="map-collapsed" style={{ display: "flex", alignItems: "center", gap: COLLAPSED.gap, minWidth: 0, flex: "1 1 0", paddingRight: disclosure ? COLLAPSED.disclosure : 0 }}>
+          <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", minWidth: 0, flex: "0 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
+            {head.tab ? (
+              <span aria-hidden="true" style={BOX_TAB}>
+                {head.tab}
+              </span>
+            ) : null}
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{head.title || head.name}</span>
+          </p>
+          <span data-testid="map-collapsed-facts" style={COLLAPSED_FACTS}>
+            {collapsed}
+          </span>
+        </section>
+      ) : (
       <section role="group" aria-label={head.name} aria-describedby={sameTime?.length ? `map-box-same-time-${box.id}` : undefined}>
         <HeadText
           head={head}
@@ -888,6 +989,8 @@ function BoxItem({
           );
         })}
       </section>
+      )}
+      {disclosure ? <DisclosureButton name={head.name} disclosure={disclosure} /> : null}
       {description ? (
         <span id={`map-box-about-${box.id}`} style={VISUALLY_HIDDEN}>
           {description}
@@ -899,6 +1002,50 @@ function BoxItem({
         </span>
       ) : null}
     </li>
+  );
+}
+
+/** MS-12: a collapsed frame's line in the canvas's list: over the frame's drawing, named by its tab's names, its range and count. */
+function CollapsedFrame({ frame, rect, name, facts, ink, disclosure }: { frame: DrawnFrame; rect: { x: number; y: number; width: number; height: number }; name: string; facts: string; ink: ReturnType<typeof inkFor>; disclosure?: Disclosure }) {
+  return (
+    <li
+      role="listitem"
+      data-testid="map-collapsed-frame"
+      data-region-id={frame.id}
+      style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.width, height: rect.height, display: "flex", alignItems: "center", padding: `0 ${COLLAPSED.disclosure + 16}px 0 ${FRAME.tabInset + 6}px`, boxSizing: "border-box", pointerEvents: "none" }}
+    >
+      <section role="group" aria-label={name}>
+        <span data-testid="map-collapsed-facts" style={{ ...COLLAPSED_FACTS, color: ink.text }}>
+          {facts}
+        </span>
+      </section>
+      {disclosure ? <DisclosureButton name={name} disclosure={disclosure} /> : null}
+    </li>
+  );
+}
+
+/** MS-12: a reader's way to open a box or frame published collapsed, and to fold it again. Nothing is written. */
+interface Disclosure {
+  open: boolean;
+  onToggle: () => void;
+}
+
+function DisclosureButton({ name, disclosure }: { name: string; disclosure: Disclosure }) {
+  return (
+    <span style={DISCLOSURE}>
+      <IconButton
+        icon={ChevronRight}
+        glyph={disclosure.open ? "chevd" : "chev"}
+        size={COLLAPSED.disclosure}
+        data-testid="map-disclosure"
+        aria-expanded={disclosure.open}
+        label={disclosure.open ? MAP_CANVAS_COPY.collapse(name) : MAP_CANVAS_COPY.open(name)}
+        onClick={(event) => {
+          event.stopPropagation();
+          disclosure.onToggle();
+        }}
+      />
+    </span>
   );
 }
 
@@ -917,6 +1064,7 @@ function Frames({
   explaining,
   onExplain,
   sessionOfTile,
+  disclosureOf,
 }: {
   layout: MapLayout;
   frames: DrawnFrame[];
@@ -933,6 +1081,8 @@ function Frames({
   explaining: string | null;
   onExplain?: (id: string, text: string | null) => void;
   sessionOfTile: ReadonlyMap<string, SessionGroup>;
+  /** MS-12: a reader's disclosure on a frame published collapsed. */
+  disclosureOf: (id: string) => Disclosure | undefined;
 }) {
   const frames: ReactNode[] = [];
   const fields: ReactNode[] = [];
@@ -944,6 +1094,7 @@ function Frames({
     const part = frame.regions.some((region) => "part" in region.of);
     const named = frame.regions.map((region) => ({ region, name: nameOf(region) })).filter((each): each is { region: MapRegion; name: string } => Boolean(each.name));
     const isSelected = frame.regions.some((region) => selected.includes(region.id));
+    const frameStyle = frame.regions.find((region) => region.style)?.style;
     // The line under the tab: the first explanation among the regions of this frame, or the field editing one.
     const editingRegion = frame.regions.find((region) => region.id === explaining);
     const shown = editingRegion ?? frame.regions.find((region) => region.explanation) ?? null;
@@ -961,9 +1112,11 @@ function Frames({
           height: rect.height,
           boxSizing: "border-box",
           borderWidth: part ? FRAME.part : FRAME.session,
-          borderStyle: "solid",
+          // MS-12: a frame's own style (the outer region's, else the inner's): its fill under its boxes, its line, its corners.
+          borderStyle: { line: "solid", dashed: "dashed", none: "none" }[frameStyle?.border ?? "line"],
           borderColor: ink.frame,
-          borderRadius: FRAME.radius,
+          borderRadius: frameStyle?.corners ?? FRAME.radius,
+          ...(frameStyle?.fill && frameStyle.fill !== "none" ? { background: fillFor(frameStyle.fill, layout.background) } : null),
           ...(isSelected ? { boxShadow: SELECTION_RING } : null),
           ...(lifted.has(frame.id) ? { visibility: "hidden" } : null),
         }}
@@ -1022,6 +1175,20 @@ function Frames({
         ) : null}
       </div>,
     );
+    // MS-12: a collapsed frame is one line: its tab names it; the canvas's list holds its line (`CollapsedFrame`).
+    const folded = frame.regions[frame.regions.length - 1];
+    if (!folded.collapsed) {
+      // A frame a reader opened keeps its disclosure, to fold it again.
+      const opened = frame.regions.find((each) => disclosureOf(each.id));
+      const disclosure = opened ? disclosureOf(opened.id) : undefined;
+      if (opened && disclosure) {
+        fields.push(
+          <div key={`disclosure-${frame.id}`} style={{ position: "absolute", left: rect.x, top: rect.y, width: rect.width, height: COLLAPSED.height }}>
+            <DisclosureButton name={named.map((each) => each.name).join(" · ")} disclosure={disclosure} />
+          </div>,
+        );
+      }
+    }
     if (editingRegion && onExplain) {
       // A field is never inside the hidden layer: it is reached by keyboard and read by screen readers.
       fields.push(

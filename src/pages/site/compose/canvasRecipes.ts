@@ -10,8 +10,8 @@
 import type { CSSProperties } from "react";
 
 import { INDENT_STEP, MAP_GRID } from "@/lib/build/mapGeometry";
-import type { MapFill, MapStyle } from "@/lib/build/mapLayout";
-import { luminance, over } from "@/lib/theme/luminance";
+import { MAP_FILLS, type MapFill, type MapStyle } from "@/lib/build/mapLayout";
+import { contrast, luminance, over, parse } from "@/lib/theme/luminance";
 import { resolveToken, type ThemeKey } from "@/lib/theme/resolve";
 import { TOKEN_NAMES, t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
@@ -83,6 +83,48 @@ export function fillFor(fill: MapFill, background: string): string {
   return over(`rgba(${tint.hue.join(",")},${alpha})`, ground);
 }
 
+/** A token's value in a theme, on a ground: composited over it first when it is translucent. */
+function tokenOn(theme: ThemeKey, token: string, ground: string): string {
+  const value = resolveToken(theme, token);
+  return parse(value)[3] === 1 ? value : over(value, ground);
+}
+const tokenOf = (reference: string) => /^var\(--([a-z0-9-]+)\)$/.exec(reference)?.[1] ?? "text";
+
+/**
+ * MS-12, README Decision 10: whether every fill reads on a background: the canvas's own words (box titles 3:1, explanations
+ * and the ink's text 4.5:1) on each tinted box, and the List's card text (4.5:1) on its card over each box. The hex field
+ * accepts a colour only when this holds, and the contrast test runs it on every preset.
+ */
+export function canvasReadable(background: string): boolean {
+  const ink = inkFor(background);
+  return MAP_FILLS.every((fill) => {
+    const box = fillFor(fill, background);
+    const card = tokenOn(ink.theme, "module", box);
+    return (
+      contrast(tokenOn(ink.theme, tokenOf(ink.text), box), box) >= 4.5 &&
+      contrast(tokenOn(ink.theme, tokenOf(BOX_EXPLANATION.color as string), box), box) >= 4.5 &&
+      contrast(tokenOn(ink.theme, tokenOf(BOX_TITLE.color as string), box), box) >= 3 &&
+      contrast(tokenOn(ink.theme, "text", card), card) >= 4.5
+    );
+  });
+}
+
+/** MS-12: a fill's or background's swatch in a menu: a 16 px square of the paint, edged so a dark one shows on a dark menu. */
+export const SWATCH = { size: 16, radius: 4, ring: 2 } as const;
+export const swatchStyle = (paint: string, chosen: boolean): CSSProperties => ({
+  display: "inline-block",
+  flexShrink: 0,
+  width: SWATCH.size,
+  height: SWATCH.size,
+  borderRadius: SWATCH.radius,
+  background: paint,
+  border: `1px solid ${t.hairline}`,
+  boxSizing: "border-box",
+  ...(chosen ? { boxShadow: `0 0 0 ${SWATCH.ring}px ${t.evidence}` } : null),
+});
+/** The Background popover: 248 wide, its swatches in a row of four with their names under them. */
+export const BACKGROUND_MENU = { width: 248, swatch: 40, gap: 8, padding: 12 } as const;
+
 /* ── boxes ── */
 
 /** README Decision 7: padding from `MAP_GRID`. The head is the title then the explanation, 4 apart. */
@@ -103,10 +145,21 @@ export function boxStyle(style: MapStyle | undefined, background: string): CSSPr
   return {
     boxSizing: "border-box",
     background: fillFor(style?.fill ?? DEFAULT_FILL, background),
-    border: border === "none" ? "none" : `1px ${BORDER_STYLE[border]} ${t.label}`,
+    borderWidth: border === "none" ? 0 : 1,
+    borderStyle: BORDER_STYLE[border],
+    borderColor: t.label,
     borderRadius: style?.corners ?? BOX.radius,
   };
 }
+
+/**
+ * MS-12: a collapsed box or frame is one line: `height` tall, its padding across only. The line holds the title, the tile
+ * number range and the count (mono, as the boards draw "4–6 · 3 tiles"), and a reader's disclosure at its right.
+ */
+export const COLLAPSED = { height: 40, gap: 12, disclosure: 24 } as const;
+export const COLLAPSED_FACTS: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, whiteSpace: "nowrap", flexShrink: 0 };
+/** A reader's disclosure on a collapsed box's line, or on a box a reader opened: at its top right, never in the layout. */
+export const DISCLOSURE: CSSProperties = { position: "absolute", top: 8, right: 8, zIndex: 1, pointerEvents: "auto" };
 
 /** MS-10: the line under an empty explanation that only the maker sees ("Add an explanation"). Never drawn for readers. */
 export const BOX_PLACEHOLDER: CSSProperties = { ...BOX_EXPLANATION, color: t.text2, cursor: "text" };
