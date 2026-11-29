@@ -1,8 +1,8 @@
-// CA-17 P4, P6, MS-05 — the build page's map, rendered with the dev fixture: the canvas in reader mode under a head with Fit to
-// screen and no maker controls, a tile opening its window, the phone's sessions map and panel without "Open in the build",
-// and the map offered only when the maker shows it.
+// CA-17 P4, P6, MS-05, MS-13 — the build page's map, rendered with the dev fixture: the canvas in reader mode under a head with no
+// maker controls and Fit to screen only when it is wider than the column, a tile opening its window, the phone's stack, and the
+// map offered only when the maker shows it.
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,7 +39,8 @@ describe("ReaderMap", () => {
     mount();
     expect(screen.getAllByTestId("map-box").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTestId("map-title").textContent).toMatch(/^\d+ sessions?/);
-    expect(screen.getByRole("button", { name: "Fit to screen" })).toBeTruthy();
+    // MS-13: the column fits the canvas, so Fit to screen isn't offered; it is when the column is narrower than the minimum canvas.
+    expect(screen.queryByRole("button", { name: "Fit to screen" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Map direction" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Map options" })).toBeNull();
     // A reader's head does not say whether it is on the build page: they are reading it there.
@@ -60,23 +61,40 @@ describe("ReaderMap", () => {
     expect(onRead).toHaveBeenCalledWith(first.dataset.tileId);
   });
 
-  it("on a phone, before a session is picked the panel lists the stages and says what to do", () => {
-    mount(view(), { phone: true });
-    const panel = screen.getByTestId("map-panel");
-    expect(within(panel).getByText("Stages")).toBeTruthy();
-    expect(within(panel).getByTestId("panel-nothing").textContent).toBe("Nothing selected. Select a session to see what joins it.");
+  it("offers Fit to screen when the map is wider than the column, and fitting scales the canvas to it", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(560);
+    mount();
+    const fit = screen.getByRole("button", { name: "Fit to screen" });
+    expect(fit.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(fit);
+    expect(fit.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("map-canvas-fit").style.transform).toMatch(/scale\(0\.8/);
+    width.mockRestore();
   });
 
-  it("on a phone, a session fills the panel, without Open in the build, and choosing it again clears", async () => {
-    mount(view(), { phone: true });
-    const first = screen.getAllByTestId("phone-map-session")[0];
-    fireEvent.click(first);
-    const panel = screen.getByTestId("map-panel");
-    expect(within(panel).getByTestId("panel-title")).toBeTruthy();
-    expect(within(panel).getByTestId("panel-connections")).toBeTruthy();
-    expect(within(panel).queryByRole("button", { name: "Open in the build" })).toBeNull();
-    fireEvent.click(first);
-    await waitFor(() => expect(within(panel).getByTestId("panel-nothing")).toBeTruthy());
+  it("draws the canvas at the column's width, never past the width the maker set", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(700);
+    mount();
+    expect(parseFloat(screen.getByTestId("map-canvas").style.width)).toBe(700);
+    cleanup();
+    width.mockReturnValue(3000);
+    mount();
+    expect(parseFloat(screen.getByTestId("map-canvas").style.width)).toBeLessThanOrEqual(1600);
+    width.mockRestore();
+  });
+
+  it("on a phone, the map is the stack: no well, no pinch, no panel of sessions, a tile opens its window", () => {
+    const onRead = vi.fn();
+    mount(view(), { phone: true, onRead });
+    expect(screen.getByTestId("reader-map").hasAttribute("data-phone")).toBe(true);
+    expect(screen.getByTestId("map-stack")).toBeTruthy();
+    expect(screen.queryByTestId("reader-map-well")).toBeNull();
+    expect(screen.queryByTestId("phone-map-session")).toBeNull();
+    expect(screen.queryByTestId("map-panel")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fit to screen" })).toBeNull();
+    const tile = screen.getAllByTestId("map-tile")[0];
+    fireEvent.click(within(tile).getAllByRole("group")[0]);
+    expect(onRead).toHaveBeenCalledWith(tile.dataset.tileId);
   });
 });
 

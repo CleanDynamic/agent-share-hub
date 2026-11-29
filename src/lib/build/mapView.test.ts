@@ -121,7 +121,9 @@ describe("the phone's stack", () => {
     const regionOf = (id: string) => {
       const found: string[] = [];
       const walk = (node: MapNode, path: string[]) => {
-        if (node.kind === "box") node.id === id && found.push(...path);
+        if (node.kind === "box") {
+          if (node.id === id) found.push(...path);
+        }
         else if (node.kind === "region") walk(node.child, [...path, node.id]);
         else node.children.forEach((kid) => walk(kid, path));
       };

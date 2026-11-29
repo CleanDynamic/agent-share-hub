@@ -132,17 +132,15 @@ describe("the section bodies on a phone", () => {
 });
 
 describe("the Steps lens and the replay on a phone", () => {
-  it("offers the Map read only: 130 wide session Cards, and a tap marks the chosen one", async () => {
+  it("offers the Map read only, as the stack: boxes one above the next, in the build's order (MS-13)", async () => {
     const props = stepsProps();
     const map = props.steps ? { ...props.steps, mapAvailable: true } : props.steps;
     mount({ ...props, steps: map });
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
-    expect(screen.getByText("Tap a session to see what joins it")).toBeTruthy();
-    const boxes = await screen.findAllByTestId("phone-map-session");
-    expect(boxes.length).toBeGreaterThan(0);
-    expect(boxes[0].style.width).toBe("130px");
-    fireEvent.click(boxes[0]);
-    expect(boxes[0].getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByTestId("map-stack")).toBeTruthy();
+    expect(screen.queryByTestId("phone-map-session")).toBeNull();
+    expect(screen.getByText("Tap a tile to read it")).toBeTruthy();
+    expect((await screen.findAllByTestId("map-box")).length).toBeGreaterThan(0);
   });
 
   it("Understand it: each step is a Card with its kind beside the number", () => {

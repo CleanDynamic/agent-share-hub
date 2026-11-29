@@ -20,6 +20,7 @@ import { IconButton } from "@/components/brand/IconButton";
 import { Segmented } from "@/components/brand/Segmented";
 import { Glyph } from "@/components/brand/Glyph";
 import { useMinWidth } from "@/components/shell/useMinWidth";
+import { MAP_WIDTH } from "@/lib/build/mapGeometry";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { refTo } from "@/lib/build/thread";
 import {
@@ -358,8 +359,10 @@ export function SessionMapColumn({ model, direction: wanted, selected, onSelect,
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  const drawnWidth = canvas ? canvas.width : layout.width;
-  const scale = fit && room > 0 && drawnWidth > room ? room / drawnWidth : 1;
+  // MS-13: a reader's canvas is drawn at the column's width, never above the maker's and never under the minimum.
+  const drawnWidth = canvas ? Math.max(MAP_WIDTH.min, Math.min(canvas.width, room > 0 ? room : canvas.width)) : layout.width;
+  const wider = room > 0 && drawnWidth > room;
+  const scale = fit && wider ? room / drawnWidth : 1;
 
   // Escape clears the selection (the editor answers its own).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -407,7 +410,7 @@ export function SessionMapColumn({ model, direction: wanted, selected, onSelect,
               ]}
             />
           ) : null}
-          {editor ? null : <IconButton style={iconButtonSide()} icon={Maximize2} glyph="fit" label={MAP_COPY.fit} size={26} aria-pressed={fit} onClick={() => setFit((on) => !on)} />}
+          {editor || (canvas && !wider) ? null : <IconButton style={iconButtonSide()} icon={Maximize2} glyph="fit" label={MAP_COPY.fit} size={26} aria-pressed={fit} onClick={() => setFit((on) => !on)} />}
           {controls ? <MapOptionsMenu controls={controls} /> : null}
         </div>
       </div>
