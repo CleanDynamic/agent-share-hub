@@ -74,11 +74,15 @@ export function useMapNear({ canvas, geometry, enabled, view = null, fixed }: Op
 
   /** The range the set was last worked out for. The set is worked out again when the view gets within half a screen of its edge. */
   const covered = useRef<{ from: number; to: number } | null>(null);
+  /** The view as last read, and the geometry it was read for: a change of the fixed set alone reads nothing from the page. */
+  const lastRead = useRef<{ view: View | null; geometry: MapGeometry } | null>(null);
   const update = useCallback(
     (force = false) => {
       if (!enabled) return;
       const now = latest.current.geometry;
-      const seen = latest.current.view ?? (canvas.current ? readView(canvas.current, now) : null);
+      const reuse = force && lastRead.current && lastRead.current.geometry === now && !latest.current.view;
+      const seen = latest.current.view ?? (reuse ? (lastRead.current as { view: View | null }).view : canvas.current ? readView(canvas.current, now) : null);
+      lastRead.current = { view: seen, geometry: now };
       const id = seen ? anchorLeaf(now, seen.top) : null;
       anchor.current = { id, y: id ? now.nodes[id].y : 0 };
       const range = covered.current;

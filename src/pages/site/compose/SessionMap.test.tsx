@@ -346,7 +346,27 @@ describe("MS-05: the head over the canvas", () => {
     expect(screen.queryByTestId("map-legend")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: MAP_COPY.directionLabel })).toBeNull();
     expect(screen.queryByRole("button", { name: MAP_COPY.vertical })).toBeNull();
-    expect(screen.getByRole("button", { name: MAP_COPY.fit })).toBeTruthy();
     expect(screen.getByRole("button", { name: MAP_COPY.options })).toBeTruthy();
+  });
+
+  it("offers Fit to screen only when the canvas is wider than the column (MS-13)", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+    const draw = () => render(<SessionMapColumn model={twoParts()} direction="horizontal" selected={null} onSelect={vi.fn()} canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />);
+    // A column of 1000 holds the canvas at 960; of 700 it is drawn at 700, still inside it: nothing to fit.
+    width.mockReturnValue(1000);
+    draw();
+    expect(screen.queryByRole("button", { name: MAP_COPY.fit })).toBeNull();
+    cleanup();
+    width.mockReturnValue(700);
+    draw();
+    expect(screen.queryByRole("button", { name: MAP_COPY.fit })).toBeNull();
+    cleanup();
+    // Under the minimum canvas width the canvas is wider than its column, and Fit scales it down.
+    width.mockReturnValue(500);
+    draw();
+    const fit = screen.getByRole("button", { name: MAP_COPY.fit });
+    fireEvent.click(fit);
+    expect(screen.getByTestId("map-canvas-fit").style.transform).toMatch(/scale\(0\.78/);
+    width.mockRestore();
   });
 });
