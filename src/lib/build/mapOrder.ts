@@ -46,6 +46,10 @@ export const MAP_ORDER_COPY = {
   emptyBox: "A two-way arrow joins boxes that hold tiles.",
   cantLevel: "They can't be level without breaking the order.",
   notLevel: "These two aren't level any more.",
+  // MS-11.
+  alreadyJoined: "These two already have a two-way arrow.",
+  noArrow: "That two-way arrow isn't on the map.",
+  alreadyDismissed: "That suggestion was already dismissed.",
 };
 
 const EPSILON = 0.01;
@@ -600,4 +604,110 @@ export function twoWayProblems(layout: MapLayout, geometry: MapGeometry, facts: 
     if (reason) out.push({ index, a, b, reason });
   });
   return out;
+}
+
+/* ── MS-11: adding, removing, suggesting and fixing two-way arrows ── */
+
+/** A pair of session keys as `twoWayDismissed` holds it: "keyA|keyB", sorted. */
+export const sessionPairKey = (a: string, b: string): string => [a, b].sort().join("|");
+
+/** The session an end stands in: a tile's, or the one session every tile of a box is in. */
+export function sessionOfEnd(layout: MapLayout, facts: OrderFacts, end: MapEnd): string | undefined {
+  if ("tile" in end) return facts.sessionOf.get(end.tile);
+  const node = nodeById(layout, end.box);
+  if (node?.kind !== "box" || !node.tiles.length) return undefined;
+  const keys = new Set(node.tiles.map((tile) => facts.sessionOf.get(tile)));
+  return keys.size === 1 ? [...keys][0] : undefined;
+}
+
+const sameEnd = (a: MapEnd, b: MapEnd) => endId(a) === endId(b) && "tile" in a === "tile" in b;
+const samePair = (one: { a: MapEnd; b: MapEnd }, a: MapEnd, b: MapEnd) => (sameEnd(one.a, a) && sameEnd(one.b, b)) || (sameEnd(one.a, b) && sameEnd(one.b, a));
+
+/**
+ * A two-way arrow added between `a` and `b`: refused when the rules refuse it (`twoWayRefusal`), when the pair already has
+ * one, or when the ends aren't level (the editor then offers `slideToLevel` first).
+ */
+export function addTwoWay(layout: MapLayout, geometry: MapGeometry, facts: OrderFacts, a: MapEnd, b: MapEnd): TreeResult {
+  const why = twoWayRefusal(layout, geometry, facts, a, b);
+  if (why) return { ok: false, reason: why };
+  if (layout.twoWay.some((one) => samePair(one, a, b))) return { ok: false, reason: MAP_ORDER_COPY.alreadyJoined };
+  if (!isLevel(geometry, a, b)) return { ok: false, reason: MAP_ORDER_COPY.notLevel };
+  return { ok: true, layout: { ...layout, twoWay: [...layout.twoWay, { a, b }] }, changed: [] };
+}
+
+/** The stored arrow at `index` taken off. */
+export function removeTwoWay(layout: MapLayout, index: number): TreeResult {
+  if (!layout.twoWay[index]) return { ok: false, reason: MAP_ORDER_COPY.noArrow };
+  return { ok: true, layout: { ...layout, twoWay: layout.twoWay.filter((_, at) => at !== index) }, changed: [] };
+}
+
+/** The suggestion for two sessions dismissed, remembered in `twoWayDismissed`. */
+export function dismissTwoWay(layout: MapLayout, a: string, b: string): TreeResult {
+  const key = sessionPairKey(a, b);
+  if (layout.twoWayDismissed.includes(key)) return { ok: false, reason: MAP_ORDER_COPY.alreadyDismissed };
+  return { ok: true, layout: { ...layout, twoWayDismissed: [...layout.twoWayDismissed, key] }, changed: [] };
+}
+
+export interface TwoWaySuggestion {
+  /** The two sessions that ran side by side, as given. */
+  sessions: [string, string];
+  a: MapEnd;
+  b: MapEnd;
+}
+
+/**
+ * The one arrow the canvas suggests, or null. `sideBySide` lists pairs of sessions the build's stages say ran side by side.
+ * The first pair that no two-way arrow joins yet, that the maker hasn't dismissed, and that has an arrow the rules allow:
+ * between the sessions' first boxes, else between the first two tiles of theirs that can be simultaneous.
+ */
+export function twoWaySuggestion(layout: MapLayout, geometry: MapGeometry, facts: OrderFacts, sideBySide: readonly (readonly [string, string])[]): TwoWaySuggestion | null {
+  const all = boxes(layout);
+  const sessionBoxes = (key: string) => all.filter((box) => box.tiles.length > 0 && box.tiles.every((tile) => facts.sessionOf.get(tile) === key));
+  const order = (tile: string) => facts.buildOrder.get(tile) ?? Number.MAX_SAFE_INTEGER;
+  for (const [one, other] of sideBySide) {
+    if (one === other || layout.twoWayDismissed.includes(sessionPairKey(one, other))) continue;
+    const joined = layout.twoWay.some((pair) => {
+      const keys = [sessionOfEnd(layout, facts, pair.a), sessionOfEnd(layout, facts, pair.b)];
+      return keys.includes(one) && keys.includes(other);
+    });
+    if (joined) continue;
+    const mine = sessionBoxes(one);
+    const theirs = sessionBoxes(other);
+    if (!mine.length || !theirs.length) continue;
+    const boxA: MapEnd = { box: mine[0].id };
+    const boxB: MapEnd = { box: theirs[0].id };
+    if (!twoWayRefusal(layout, geometry, facts, boxA, boxB)) return { sessions: [one, other], a: boxA, b: boxB };
+    const tilesA = mine.flatMap((box) => box.tiles).sort((x, y) => order(x) - order(y));
+    const tilesB = theirs.flatMap((box) => box.tiles).sort((x, y) => order(x) - order(y));
+    for (const a of tilesA) {
+      const b = tilesB.find((tile) => facts.canBeSimultaneous(a, tile));
+      if (b) return { sessions: [one, other], a: { tile: a }, b: { tile: b } };
+    }
+  }
+  return null;
+}
+
+/**
+ * Fix for the stored arrows `twoWayProblems` lists: an arrow that can be level again is slid level (`slideToLevel`); one
+ * that is no longer allowed, or can't be level without breaking the order, is removed. Each arrow is judged on the layout
+ * the ones before it left. `slid` and `removed` count what was done, so the editor can say it.
+ */
+export function fixTwoWay(layout: MapLayout, measure: Measure, facts: OrderFacts): { layout: MapLayout; slid: number; removed: number } {
+  let next = layout;
+  let slid = 0;
+  let removed = 0;
+  for (const pair of layout.twoWay) {
+    const at = next.twoWay.indexOf(pair);
+    const seen = geometryOf(next, measure);
+    if (twoWayRefusal(next, seen, facts, pair.a, pair.b) === null && isLevel(seen, pair.a, pair.b)) continue;
+    const level = twoWayRefusal(next, seen, facts, pair.a, pair.b) === null ? slideToLevel(next, measure, facts, pair.a, pair.b) : null;
+    if (level?.ok) {
+      next = level.layout;
+      slid += 1;
+      continue;
+    }
+    next = { ...next, twoWay: next.twoWay.filter((_, index) => index !== at) };
+    removed += 1;
+  }
+  return { layout: next, slid, removed };
 }

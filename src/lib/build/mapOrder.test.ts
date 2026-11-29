@@ -22,6 +22,12 @@ import {
   slideToLevel,
   twoWayProblems,
   twoWayRefusal,
+  addTwoWay,
+  dismissTwoWay,
+  fixTwoWay,
+  removeTwoWay,
+  sessionPairKey,
+  twoWaySuggestion,
   type OrderFacts,
 } from "./mapOrder";
 import { INBOX, box, fiftyLayout, layout, measureFor, region, split } from "./mapSandboxTestSupport";
@@ -346,5 +352,73 @@ describe("two-way rules", () => {
       { index: 1, a: { tile: "p4" }, b: { tile: "c5" }, reason: MAP_ORDER_COPY.inSequence },
       { index: 2, a: { tile: "f2" }, b: { tile: "p4" }, reason: MAP_ORDER_COPY.notLevel },
     ]);
+  });
+});
+
+/* ── MS-11: adding, suggesting and fixing two-way arrows ── */
+
+describe("MS-11 two-way arrows", () => {
+  const S1 = "typed-s1";
+  const S2 = "typed-s2";
+  const map = finished();
+  const lower = layout(
+    split("m-root", "across", [
+      split("m-left", "down", [box("m-note-a", [], { title: "Classify first" }), box("m-s1", ["p1", "f2", "p3"])]),
+      split("m-right", "down", [box("m-note-b", [], { title: "Rules" }), box("m-s2", ["p4", "c5", "k6"])], [80, 0]),
+    ]),
+  );
+
+  it("adds 1 and 4 when they are level, once", () => {
+    const added = ok(addTwoWay(map, geo(map), FACTS, { tile: "p1" }, { tile: "p4" }));
+    expect(added.layout.twoWay).toEqual([{ a: { tile: "p1" }, b: { tile: "p4" } }]);
+    expect(addTwoWay(added.layout, geo(added.layout), FACTS, { tile: "p4" }, { tile: "p1" })).toEqual({ ok: false, reason: MAP_ORDER_COPY.alreadyJoined });
+  });
+
+  it("refuses 4 and 5 and 3 and 4, and says not level when S2 is lower", () => {
+    expect(addTwoWay(map, geo(map), FACTS, { tile: "p4" }, { tile: "c5" })).toEqual({ ok: false, reason: MAP_ORDER_COPY.inSequence });
+    expect(addTwoWay(map, geo(map), FACTS, { tile: "p3" }, { tile: "p4" })).toEqual({ ok: false, reason: MAP_ORDER_COPY.inSequence });
+    expect(addTwoWay(lower, geo(lower), FACTS, { tile: "p1" }, { tile: "p4" })).toEqual({ ok: false, reason: MAP_ORDER_COPY.notLevel });
+  });
+
+  it("removes an arrow by its place, and refuses one that isn't there", () => {
+    const stored = finished({ twoWay: [{ a: { tile: "p1" }, b: { tile: "p4" } }] });
+    expect(ok(removeTwoWay(stored, 0)).layout.twoWay).toEqual([]);
+    expect(removeTwoWay(stored, 3)).toEqual({ ok: false, reason: MAP_ORDER_COPY.noArrow });
+  });
+
+  it("suggests the first pair that ran side by side: 1 and 4, since 3 uses 4 keeps the boxes apart", () => {
+    const suggested = twoWaySuggestion(map, geo(map), FACTS, [[S1, S2]]);
+    expect(suggested).toEqual({ sessions: [S1, S2], a: { tile: "p1" }, b: { tile: "p4" } });
+  });
+
+  it("suggests between the first boxes when the boxes can be simultaneous", () => {
+    const facts: OrderFacts = { ...FACTS, canBeSimultaneous: (a, b) => FACTS.sessionOf.get(a) !== FACTS.sessionOf.get(b) };
+    expect(twoWaySuggestion(map, geo(map), facts, [[S1, S2]])).toMatchObject({ a: { box: "m-s1" }, b: { box: "m-s2" } });
+  });
+
+  it("suggests nothing once an arrow joins the pair, or once it is dismissed, and dismissing twice is refused", () => {
+    const joined = finished({ twoWay: [{ a: { tile: "f2" }, b: { tile: "p4" } }] });
+    expect(twoWaySuggestion(joined, geo(joined), FACTS, [[S1, S2]])).toBeNull();
+    const dismissed = ok(dismissTwoWay(map, S2, S1)).layout;
+    expect(dismissed.twoWayDismissed).toEqual([sessionPairKey(S1, S2)]);
+    expect(twoWaySuggestion(dismissed, geo(dismissed), FACTS, [[S1, S2]])).toBeNull();
+    expect(dismissTwoWay(dismissed, S1, S2)).toEqual({ ok: false, reason: MAP_ORDER_COPY.alreadyDismissed });
+    expect(twoWaySuggestion(map, geo(map), FACTS, [])).toBeNull();
+  });
+
+  it("Fix slides an arrow that can be level, and removes one that is no longer allowed", () => {
+    const stored = { ...lower, twoWay: [{ a: { tile: "p1" }, b: { tile: "p4" } }, { a: { tile: "p4" }, b: { tile: "c5" } }] };
+    expect(twoWayProblems(stored, geo(stored), FACTS)).toHaveLength(2);
+    const fixed = fixTwoWay(stored, INBOX, FACTS);
+    expect(fixed).toMatchObject({ slid: 1, removed: 1 });
+    expect(fixed.layout.twoWay).toEqual([{ a: { tile: "p1" }, b: { tile: "p4" } }]);
+    expect(twoWayProblems(fixed.layout, geo(fixed.layout), FACTS)).toEqual([]);
+    expect(orderRefusal(fixed.layout, geo(fixed.layout), FACTS)).toBeNull();
+  });
+
+  it("Fix removes an arrow that can't be level", () => {
+    const facts: OrderFacts = { ...FACTS, canBeSimultaneous: () => true };
+    const stuck = layout(split("m-root", "down", [box("m-s2", ["p4", "c5", "k6"]), box("m-s1", ["p1", "f2", "p3"])]), { twoWay: [{ a: { tile: "p3" }, b: { tile: "p4" } }] });
+    expect(fixTwoWay(stuck, INBOX, facts)).toMatchObject({ slid: 0, removed: 1, layout: { twoWay: [] } });
   });
 });

@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
 import { boxOfTile, nodeById, sortTiles, unplaceTile, type MapLayout, type TreeResult } from "@/lib/build/mapLayout";
-import { orderProblems, tileOptionsOf, twoWayProblems, type OrderFacts } from "@/lib/build/mapOrder";
+import { fixTwoWay, orderProblems, sessionOfEnd, tileOptionsOf, twoWayProblems, type OrderFacts } from "@/lib/build/mapOrder";
 
 /** One user action is one step; this many are kept. */
 export const MAP_UNDO_LIMIT = 100;
@@ -33,6 +33,9 @@ export const MAP_EDITOR_COPY = {
   nothingToRedo: "Nothing to redo on the map.",
   saveFailed: "Couldn't save the map. Try again.",
   fixed: "The map follows the build again.",
+  /** MS-11: a two-way arrow the notice lists: "Prompt 1 and Prompt 4 have a two-way arrow. These two aren't level any more." */
+  twoWayProblem: (a: string, b: string, reason: string) => `${a} and ${b} have a two-way arrow. ${reason}`,
+  aBox: "A box",
 };
 
 /** Where a refusal is shown: by the pointer during a drag, or under the floating bar after a click. */
@@ -45,7 +48,7 @@ export interface MapRefusal {
   n: number;
 }
 
-/** Something the layout no longer allows after the build changed: a broken order or a two-way arrow. */
+/** Something the layout no longer allows: a broken order (only ever after the build changed), or a two-way arrow. */
 export interface MapProblem {
   kind: "order" | "twoWay";
   sentence: string;
@@ -252,14 +255,23 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
     if (!facts || !geometry) return [];
     return [
       ...orderProblems(layout, geometry, facts).map((fact): MapProblem => ({ kind: "order", sentence: fact.sentence })),
-      ...twoWayProblems(layout, geometry, facts).map((problem): MapProblem => ({ kind: "twoWay", sentence: problem.reason })),
+      ...twoWayProblems(layout, geometry, facts).map((problem): MapProblem => {
+        // MS-11: the arrow is named by its ends, so the notice says which one.
+        const name = (end: typeof problem.a) => {
+          if ("tile" in end) return facts.nameOf.get(end.tile) ?? end.tile;
+          const key = sessionOfEnd(layout, facts, end);
+          return (key && facts.sessionName.get(key)) || MAP_EDITOR_COPY.aBox;
+        };
+        return { kind: "twoWay", sentence: MAP_EDITOR_COPY.twoWayProblem(name(problem.a), name(problem.b), problem.reason) };
+      }),
     ];
   }, [facts, geometry, layout]);
   const fix = useCallback(() => {
     if (!facts || !geometry) return;
     const { buildOrder } = tileOptionsOf(facts);
     // Tiles inside a box go back into build order; a tile that still reads before an earlier one in another box comes off
-    // the canvas (it is unplaced, and can be placed again); a two-way arrow no longer allowed or level is removed.
+    // the canvas (it is unplaced, and can be placed again); MS-11: a two-way arrow no longer level is slid level, and one
+    // that can't be (or is no longer allowed) is removed.
     const sorted = sortTiles(layout, buildOrder);
     let next = "layout" in sorted ? sorted.layout : layout;
     for (const fact of orderProblems(layout, geometry, facts)) {
@@ -269,8 +281,7 @@ export function useMapEditor({ stored, plain, save, announce, onSaveError, facts
       const out = unplaceTile(next, fact.after);
       if ("layout" in out) next = out.layout;
     }
-    const gone = new Set(twoWayProblems(layout, geometry, facts).map((problem) => problem.index));
-    if (gone.size) next = { ...next, twoWay: next.twoWay.filter((_, at) => !gone.has(at)) };
+    if (measure.current) next = fixTwoWay(next, measure.current, facts).layout;
     apply({ ok: true, layout: next, changed: [] }, MAP_EDITOR_COPY.fixed);
   }, [facts, geometry, layout, apply]);
 

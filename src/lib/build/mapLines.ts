@@ -8,7 +8,7 @@
 
 import type { Step } from "./graph";
 import { MAP_GRID, REGION_INSET, type MapGeometry, type Rect, type TileSlot } from "./mapGeometry";
-import { boxes, type MapBox, type MapLayout, type MapNode, type MapSide } from "./mapLayout";
+import { boxes, type MapBox, type MapLayout, type MapNode, type MapSide, type TreeResult } from "./mapLayout";
 import { tileLinksOf, tileName, type MapPieceLike, type TileVerb } from "./sessionMap";
 
 /** Every sentence the lines can say. */
@@ -17,6 +17,15 @@ export const MAP_LINES_COPY = {
   result: (title: string, from: string) => `${title} comes from ${from}`,
   /** A line's accessible name: every link it carries. */
   name: (sentences: readonly string[]) => `${sentences.join(". ")}.`,
+  /** MS-11: the toolbar's counter, and the line under a reader's map. */
+  hiddenCounter: (count: number) => (count === 1 ? "1 link hidden" : `${count} links hidden`),
+  alreadyHidden: "That line is already hidden.",
+  notHidden: "That line isn't hidden.",
+  noneHidden: "No lines are hidden.",
+  noGutter: "That gutter isn't on the map.",
+  sameGutter: "The line already runs there.",
+  noRoute: "The line can't run through that gutter.",
+  notMoved: "The line runs where the map routes it.",
 };
 
 /* ── Part 1: which lines exist ── */
@@ -113,6 +122,28 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
 
 /** How many lines are hidden, for the toolbar's counter (MS-11). */
 export const hiddenCount = (lines: readonly Pick<MapLine, "hidden">[]): number => lines.filter((line) => line.hidden).length;
+
+/* ── MS-11: hiding and showing ── */
+
+/** A line hidden: every link it carries goes into `hiddenLinks`. Hiding changes nothing in the build. */
+export function hideLine(layout: MapLayout, line: Pick<MapLine, "id" | "linkIds">): TreeResult {
+  const hidden = new Set(layout.hiddenLinks);
+  if (line.linkIds.some((id) => hidden.has(id))) return { ok: false, reason: MAP_LINES_COPY.alreadyHidden };
+  return { ok: true, layout: { ...layout, hiddenLinks: [...layout.hiddenLinks, ...line.linkIds] }, changed: [] };
+}
+
+/** A hidden line shown again: none of its links stays in `hiddenLinks`. */
+export function showLine(layout: MapLayout, line: Pick<MapLine, "id" | "linkIds">): TreeResult {
+  const mine = new Set(line.linkIds);
+  if (!layout.hiddenLinks.some((id) => mine.has(id))) return { ok: false, reason: MAP_LINES_COPY.notHidden };
+  return { ok: true, layout: { ...layout, hiddenLinks: layout.hiddenLinks.filter((id) => !mine.has(id)) }, changed: [] };
+}
+
+/** Every hidden line shown again. */
+export function showAllLines(layout: MapLayout): TreeResult {
+  if (!layout.hiddenLinks.length) return { ok: false, reason: MAP_LINES_COPY.noneHidden };
+  return { ok: true, layout: { ...layout, hiddenLinks: [] }, changed: [] };
+}
 
 /* ── Part 2: routing ── */
 
@@ -772,4 +803,64 @@ function connect(from: readonly Rect[], to: readonly Rect[], all: readonly Rect[
   }
   const valid = tries.filter(({ path }) => path.every((point, at) => at === 0 || point.x === path[at - 1].x || point.y === path[at - 1].y) && path.length >= 2 && clear(path));
   return valid.sort((a, b) => a.length - b.length)[0]?.path ?? null;
+}
+
+/* ── MS-11: moving a line's middle segment ── */
+
+/** A drawn line's middle segment: of the segments between its first and its last (the stubs out of the tiles), the middle one. */
+export function middleSegment(points: readonly Point[]): { index: number; a: Point; b: Point; vertical: boolean } | null {
+  if (points.length < 2) return null;
+  const segments = points.length - 1;
+  const index = segments >= 3 ? 1 + Math.floor((segments - 2 - 1) / 2) : Math.floor((segments - 1) / 2);
+  const a = points[index];
+  const b = points[index + 1];
+  return { index, a, b, vertical: Math.abs(a.x - b.x) < EPSILON };
+}
+
+/** The route runs along this gutter's centre line for some stretch. */
+function runsAlong(points: readonly Point[], gutter: MapGeometry["gutters"][number]): boolean {
+  return points.some((a, at) => {
+    const b = points[at + 1];
+    if (!b) return false;
+    if (gutter.dir === "vertical") return Math.abs(a.x - centreX(gutter)) < EPSILON && Math.abs(b.x - a.x) < EPSILON && overlap(Math.min(a.y, b.y), Math.max(a.y, b.y), gutter.y, gutter.y + gutter.height) > EPSILON;
+    return Math.abs(a.y - centreY(gutter)) < EPSILON && Math.abs(b.y - a.y) < EPSILON && overlap(Math.min(a.x, b.x), Math.max(a.x, b.x), gutter.x, gutter.x + gutter.width) > EPSILON;
+  });
+}
+
+/**
+ * The gutters a line's middle segment could move to: each gutter running the same way as the segment (an index into
+ * `geometry.gutters`) through which the line, routed alone, really runs along the gutter's centre. The gutter it runs
+ * through now is left out. Empty for a line that isn't drawn or that runs inside one box.
+ */
+export function gutterChoices(geometry: MapGeometry, line: MapLine, layout: Pick<MapLayout, "root" | "linkGutters">): number[] {
+  const now = routeLines(geometry, [{ ...line, hidden: false }], layout)[0];
+  if (!now || now.inner || geometry.tiles[line.from]?.box === geometry.tiles[line.to]?.box) return [];
+  const middle = middleSegment(now.points);
+  if (!middle) return [];
+  const dir = middle.vertical ? "vertical" : "horizontal";
+  const out: number[] = [];
+  geometry.gutters.forEach((gutter, index) => {
+    if (gutter.dir !== dir) return;
+    const along = middle.vertical ? Math.abs(middle.a.x - centreX(gutter)) < EPSILON : Math.abs(middle.a.y - centreY(gutter)) < EPSILON;
+    if (along && runsAlong([middle.a, middle.b], gutter)) return;
+    const forced = routeLines(geometry, [{ ...line, hidden: false }], { root: layout.root, linkGutters: { ...layout.linkGutters, [line.id]: index } })[0];
+    if (forced && runsAlong(forced.points, gutter)) out.push(index);
+  });
+  return out;
+}
+
+/**
+ * A line's middle stretch moved to a gutter (`linkGutters[id]`), or back to where the map routes it (null removes the key).
+ * The routing keeps its right angles and puts it on the gutter's centre.
+ */
+export function setLinkGutter(layout: MapLayout, geometry: MapGeometry, line: MapLine, gutter: number | null): TreeResult {
+  if (gutter === null) {
+    if (!(line.id in layout.linkGutters)) return { ok: false, reason: MAP_LINES_COPY.notMoved };
+    const { [line.id]: _gone, ...rest } = layout.linkGutters;
+    return { ok: true, layout: { ...layout, linkGutters: rest }, changed: [] };
+  }
+  if (!geometry.gutters[gutter]) return { ok: false, reason: MAP_LINES_COPY.noGutter };
+  if (layout.linkGutters[line.id] === gutter) return { ok: false, reason: MAP_LINES_COPY.sameGutter };
+  if (!gutterChoices(geometry, line, layout).includes(gutter)) return { ok: false, reason: MAP_LINES_COPY.noRoute };
+  return { ok: true, layout: { ...layout, linkGutters: { ...layout.linkGutters, [line.id]: gutter } }, changed: [] };
 }
