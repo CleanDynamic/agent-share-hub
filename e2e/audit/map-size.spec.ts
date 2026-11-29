@@ -6,7 +6,7 @@
  *
  *   canvas first paint   from opening the Map view (choosing the fixture) to the canvas being drawn and measured
  *   scroll frames        the gap between animation frames while the canvas scrolls 150px a frame, its 95th percentile
- *   drag start           from the first pointer move past the slop to the lifted copy being in the page
+ *   drag start           from the pointer move that lifts the box to the lifted copy being in the page
  *
  * Targets (MS-13 Part 2.5): scroll p95 at most 16 ms, first paint under 300 ms, drag start under 50 ms. Run with
  * `npm run audit:perf`; MS13_LABEL=before|after names the report's lines. */
@@ -107,9 +107,11 @@ for (const mode of ["maker", "reader"] as const) {
           const x = rect.x + rect.width / 2;
           const y = rect.y + 14;
           await page.evaluate(() => {
-            const w = window as unknown as { __lifted?: number; __moved?: number };
+            const w = window as unknown as { __lifted?: number; __moves: number[] };
             w.__lifted = undefined;
-            document.addEventListener("pointermove", (event) => (w.__moved ??= event.timeStamp), { capture: true, once: true });
+            w.__moves = [];
+            // Every pointer move after the press: the one that lifted the box is the last before the lifted copy appeared.
+            document.addEventListener("pointerdown", () => document.addEventListener("pointermove", (event) => w.__moves.push(event.timeStamp), { capture: true }), { capture: true, once: true });
           });
           await page.mouse.move(x, y);
           await page.mouse.down();
@@ -117,8 +119,11 @@ for (const mode of ["maker", "reader"] as const) {
           await page.mouse.move(x + 40, y + 40, { steps: 3 });
           await page.waitForTimeout(400);
           dragStart = await page.evaluate(() => {
-            const w = window as unknown as { __lifted?: number; __moved?: number };
-            return w.__lifted !== undefined && w.__moved !== undefined ? w.__lifted - w.__moved : null;
+            const w = window as unknown as { __lifted?: number; __moves: number[] };
+            if (w.__lifted === undefined) return null;
+            const lifted = w.__lifted;
+            const before = w.__moves.filter((at) => at <= lifted);
+            return before.length ? lifted - before[before.length - 1] : null;
           });
           await page.mouse.up();
         }

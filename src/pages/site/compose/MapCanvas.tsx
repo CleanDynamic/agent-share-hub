@@ -20,14 +20,15 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
-import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure } from "@/lib/build/mapGeometry";
+import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure, type Rect } from "@/lib/build/mapGeometry";
 import { boxes, drawnFrames, MAP_LIMITS, nodeById, setCollapsed, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, MAP_LINES_COPY, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
 import { isLevel, readingOrder } from "@/lib/build/mapOrder";
 import { mapNumbers } from "@/lib/build/mapStart";
+import { MAP_VIEW, lineWords, stackedLayout, type View } from "@/lib/build/mapView";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { sessionMapFor, tileName, type MapPieceLike } from "@/lib/build/sessionMap";
 
@@ -56,6 +57,7 @@ import {
   boxStyle,
   SELECTION,
   SELECTION_RING,
+  TILE_WORDS,
   canvasScope,
   dotGrid,
   fillFor,
@@ -67,6 +69,7 @@ import { IconButton } from "@/components/brand/IconButton";
 import { t } from "@/lib/theme/tokens";
 import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
+import { useMapNear } from "./useMapNear";
 
 /** Every string the canvas says. */
 export const MAP_CANVAS_COPY = {
@@ -131,6 +134,12 @@ export interface MapCanvasProps {
   markedLine?: string | null;
   /** MS-11: a click on a line or two-way arrow selects it. */
   onSelectLine?: (id: string) => void;
+  /** MS-13: boxes far from the screen are drawn empty and not measured. Default: on over `MAP_VIEW.minimapOver` tiles. */
+  cull?: boolean;
+  /** MS-13: draw the phone's stack at this width in place of the map: boxes one above the next in reading order, no lines, words for them. */
+  stack?: number;
+  /** MS-13: the part of the canvas in view, in canvas px, when the host knows it. Absent: read from the page's scrolling. */
+  view?: View | null;
 }
 
 /** MS-11: how a two-way arrow is selected: by its place in `layout.twoWay`. */
@@ -157,7 +166,7 @@ const tileKey = (id: string, width: number, parts: readonly MapTilePart[]) => `$
 const headKey = (id: string, width: number, hint?: string) => `${id}|${Math.round(width)}${hint ? "|hint" : ""}`;
 const partsOf = (box: MapBox, tile: string): MapTilePart[] => box.show[tile] ?? ["text"];
 
-interface Request { key: string; width: number }
+interface Request { key: string; width: number; /** Its size is in the cache. */ known: boolean }
 interface TileRequest extends Request { id: string; parts: MapTilePart[] }
 interface HeadRequest extends Request { box: MapBox }
 
@@ -214,6 +223,9 @@ export function MapCanvas({
   selectedLine = null,
   markedLine = null,
   onSelectLine,
+  cull,
+  stack,
+  view = null,
 }: MapCanvasProps) {
   const reader = mode === "reader";
   const editing = !reader && Boolean(onSelect);
@@ -262,14 +274,25 @@ export function MapCanvas({
     observer.observe(el);
     return () => observer.disconnect();
   }, [reader]);
+  const buildIndex = useCallback(
+    (id: string) => {
+      const at = steps.findIndex((step) => step.id === id);
+      if (at >= 0) return at;
+      const result = results.findIndex((each) => each.id === id);
+      return result >= 0 ? steps.length + result : -1;
+    },
+    [steps, results],
+  );
   const layout = useMemo(() => {
     const stripped = reader ? withoutRemoved(stored, exists) : stored;
     const unfolded = reader && opened.size ? setCollapsed(stripped, [...opened], false) : null;
     const shown = unfolded?.ok ? unfolded.layout : stripped;
-    // A reader's canvas takes the reader's width, never wider than the maker's; proportions scale it (phones are MS-13's).
+    // MS-13: a phone's stack is worked out from the stored map and the build's order; nothing else is stored for it.
+    if (stack) return stackedLayout(shown, buildIndex, stack);
+    // A reader's canvas takes the reader's width, never wider than the maker's; proportions scale it (a phone stacks, above).
     const width = reader && room > 0 ? Math.max(MAP_WIDTH.min, Math.min(stored.width, room)) : stored.width;
     return width === shown.width ? shown : { ...shown, width };
-  }, [stored, reader, exists, room, opened]);
+  }, [stored, reader, exists, room, opened, stack, buildIndex]);
 
   /* ── MS-07b: which regions draw a frame ── */
   const drawn = useMemo(() => drawnFrames(layout), [layout]);
@@ -300,38 +323,77 @@ export function MapCanvas({
   );
 
   /* ── 1. measure ── */
+  /**
+   * MS-13: a tile not measured yet is as tall as the tiles measured first, which is nearer than a fixed guess. It is worked out
+   * once: if it followed every new measurement, the boxes not drawn would change height each time and move the ones below.
+   */
+  const typicalHeight = useRef<number | null>(null);
+  const typical = useMemo(() => {
+    if (typicalHeight.current === null && tileSizes.size > 0) {
+      let total = 0;
+      tileSizes.forEach((height) => (total += height));
+      typicalHeight.current = Math.round(total / tileSizes.size);
+    }
+    return typicalHeight.current ?? ESTIMATE.tile;
+  }, [tileSizes]);
   const measured = useMemo(() => {
     const tiles: TileRequest[] = [];
     const heads: HeadRequest[] = [];
-    let missing = false;
     const measure: Measure = {
       tile: (id, width, parts) => {
         if (!exists(id)) return { height: REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx };
         const key = tileKey(id, width, parts);
-        tiles.push({ key, id, width, parts });
         const height = tileSizes.get(key);
-        if (height === undefined) missing = true;
-        return { height: height ?? ESTIMATE.tile, minWidth: MAP_GRID.minBoxPx };
+        tiles.push({ key, id, width, parts, known: height !== undefined });
+        return { height: height ?? typical, minWidth: MAP_GRID.minBoxPx };
       },
       chrome: (node, width) => {
         if (node.collapsed) return { head: COLLAPSED.height, noteWidth: NOTE_WIDTH };
         if (node.kind === "region") return { head: frameHead(node.id), noteWidth: NOTE_WIDTH };
         const key = headKey(node.id, width, headOf(node).hint);
-        heads.push({ key, box: node, width });
         const height = headSizes.get(key);
-        if (height === undefined) missing = true;
+        heads.push({ key, box: node, width, known: height !== undefined });
         return { head: height ?? headEstimate(headOf(node)), noteWidth: NOTE_WIDTH };
       },
     };
     const geometry = geometryOf(layout, measure);
     const unique = <T extends Request>(list: T[]) => [...new Map(list.map((item) => [item.key, item])).values()];
-    return { geometry, tiles: unique(tiles), heads: unique(heads), missing };
-  }, [layout, exists, tileSizes, headSizes, frameHead, headOf]);
+    return { geometry, tiles: unique(tiles), heads: unique(heads) };
+  }, [layout, exists, tileSizes, headSizes, frameHead, headOf, typical]);
   const { geometry } = measured;
+
+  /* ── MS-13: which boxes are near the screen ── */
+  const tileCount = useMemo(() => boxes(layout).reduce((total, each) => total + each.tiles.length, 0), [layout]);
+  const culling = cull ?? tileCount > MAP_VIEW.minimapOver;
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const tileBox = useMemo(() => new Map(boxes(layout).flatMap((each) => each.tiles.map((id) => [id, each.id] as const))), [layout]);
+  /** What always stays drawn: the selection (a box, or the box holding a tile) and what is lifted or being edited. */
+  const fixed = useMemo(() => {
+    const out = new Set<string>();
+    for (const id of [...selected, ...(lifted ? [lifted] : []), ...(editingText ? [editingText.id] : [])]) out.add(tileBox.get(id) ?? id);
+    return out;
+  }, [selected, lifted, editingText, tileBox]);
+  // Drawing the boxes that came near is work React may do between frames: the scroll is never held up for it.
+  const painted = useRef(false);
+  const near = useDeferredValue(useMapNear({ canvas: canvasRef, geometry, enabled: culling, view, fixed }));
+  const isNear = useCallback((boxId: string | undefined) => near === null || (boxId !== undefined && near.has(boxId)), [near]);
+  /** Only what is about to be drawn is measured: the near boxes' tiles and heads. Sizes already known are reused. */
+  const wanted = useMemo(() => {
+    const tiles = measured.tiles.filter((request) => isNear(tileBox.get(request.id)));
+    const heads = measured.heads.filter((request) => isNear(request.box.id));
+    // A near box is drawn once its sizes are known, so each tile is drawn once, at its size: one pass measures, the next draws.
+    const pending = new Set<string>();
+    for (const request of tiles) if (!request.known) pending.add(tileBox.get(request.id) as string);
+    for (const request of heads) if (!request.known) pending.add(request.box.id);
+    return { tiles, heads, pending, missing: pending.size > 0 };
+  }, [measured, isNear, tileBox]);
+  /** The canvas stays hidden until its first sizes are in; after that a box measured as it comes near is only empty until then. */
+  if (!wanted.missing) painted.current = true;
+  const unmeasured = wanted.missing && !(culling && painted.current);
   /** The sizes measured so far, estimates for the rest: what the editor checks a step's result with. */
   const known = useMemo<Measure>(
     () => ({
-      tile: (id, width, parts) => ({ height: exists(id) ? (tileSizes.get(tileKey(id, width, parts)) ?? ESTIMATE.tile) : REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx }),
+      tile: (id, width, parts) => ({ height: exists(id) ? (tileSizes.get(tileKey(id, width, parts)) ?? typical) : REMOVED_HEIGHT, minWidth: MAP_GRID.minBoxPx }),
       chrome: (node, width) =>
         node.collapsed
           ? { head: COLLAPSED.height, noteWidth: NOTE_WIDTH }
@@ -339,11 +401,11 @@ export function MapCanvas({
           ? { head: frameHead(node.id), noteWidth: NOTE_WIDTH }
           : { head: headSizes.get(headKey(node.id, width, headOf(node).hint)) ?? headEstimate(headOf(node)), noteWidth: NOTE_WIDTH },
     }),
-    [exists, tileSizes, headSizes, frameHead, headOf],
+    [exists, tileSizes, headSizes, frameHead, headOf, typical],
   );
   useLayoutEffect(() => {
-    if (!measured.missing) onGeometry?.(stored, geometry, known);
-  }, [measured.missing, onGeometry, stored, geometry, known]);
+    if (!wanted.missing) onGeometry?.(stored, geometry, known);
+  }, [wanted.missing, onGeometry, stored, geometry, known]);
 
   const readLayer = useCallback(() => {
     const el = layer.current;
@@ -359,13 +421,13 @@ export function MapCanvas({
     };
     const nextTiles = read("[data-measure-tile]", tileSizes, 0, () => ESTIMATE.tile);
     const nextHeads = read("[data-measure-head]", headSizes, BOX.headBelow, (key) => {
-      const box = measured.heads.find((head) => head.key === key)?.box;
+      const box = wanted.heads.find((head) => head.key === key)?.box;
       return box ? headEstimate(headOf(box)) : ESTIMATE.title + BOX.headBelow;
     });
     if (nextTiles) setTileSizes(nextTiles);
     if (nextHeads) setHeadSizes(nextHeads);
-  }, [tileSizes, headSizes, measured.heads, headOf]);
-  useLayoutEffect(readLayer, [readLayer, measured.tiles, measured.heads]);
+  }, [tileSizes, headSizes, wanted.heads, headOf]);
+  useLayoutEffect(readLayer, [readLayer, wanted.tiles, wanted.heads]);
   // The measuring layer's tiles are real cards: nothing in it may take focus or a click.
   useLayoutEffect(() => layer.current?.setAttribute("inert", ""), []);
   useLayoutEffect(() => {
@@ -374,7 +436,7 @@ export function MapCanvas({
     const observer = new ResizeObserver(() => readLayer());
     el.querySelectorAll("[data-measure]").forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [readLayer, measured.tiles, measured.heads]);
+  }, [readLayer, wanted.tiles, wanted.heads]);
 
   /* ── numbers (README Decision 11): an agent's children follow their parent's badge (MS-12) ── */
   const badges = useMemo(() => mapNumbers(steps, groups, making, layout.numbers), [steps, groups, making, layout.numbers]);
@@ -458,6 +520,28 @@ export function MapCanvas({
     return out;
   }, [layout.twoWay, endName]);
 
+  /** MS-13: on a phone the lines are words: each tile says what it uses, and what happens at the same time as it. */
+  const words = useMemo(() => {
+    if (!stack) return null;
+    const out = new Map<string, string[]>();
+    const say = (tile: string, ...sentences: string[]) => out.set(tile, [...(out.get(tile) ?? []), ...sentences]);
+    for (const line of lines) say(line.to, ...lineWords(endName({ tile: line.to }), line.sentences));
+    const firstTile = (boxId: string) => {
+      const node = nodeById(layout, boxId);
+      return node?.kind === "box" ? node.tiles.find((id) => exists(id)) : undefined;
+    };
+    for (const { a, b } of layout.twoWay) {
+      for (const [own, other] of [[a, b], [b, a]] as const) {
+        const tile = "tile" in own ? own.tile : firstTile(own.box);
+        if (tile) say(tile, MAP_CANVAS_COPY.sameTime(endName(other)));
+      }
+    }
+    return out;
+  }, [stack, lines, layout, endName, exists]);
+
+  /** One head per box, kept between renders, so a box whose head didn't change doesn't draw again for a scroll. */
+  const heads = useMemo(() => new Map(boxes(layout).map((each) => [each.id, headOf(each)])), [layout, headOf]);
+
   /* ── reading order ── */
   const order = useMemo(() => readingOrder(geometry), [geometry]);
   const allBoxes = useMemo(() => boxes(layout), [layout]);
@@ -510,7 +594,6 @@ export function MapCanvas({
   const ink = inkFor(layout.background);
   const scope = useMemo(() => canvasScope(layout.background), [layout.background]);
   const click = useCallback((id: string) => (reader ? onOpenTile?.(id) : onSelect?.(id)), [reader, onOpenTile, onSelect]);
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   // MS-06: the tiles are the List's cards, each in the tab order; on the editing canvas the boxes are, and the arrow keys reach the tiles.
   useLayoutEffect(() => {
     if (!editing) return;
@@ -527,7 +610,7 @@ export function MapCanvas({
         data-canvas-paint=""
         onClick={editing ? (event) => (event.target === event.currentTarget || !(event.target as HTMLElement).closest("[data-box-id]") ? onSelect?.(null) : undefined) : undefined}
         data-mode={mode}
-        data-measuring={measured.missing ? "" : undefined}
+        data-measuring={unmeasured ? "" : undefined}
         style={{
           ...scope,
           ...(layout.dotGrid ? dotGrid(ink.dots) : null),
@@ -535,7 +618,7 @@ export function MapCanvas({
           width: geometry.width,
           height: geometry.height,
           borderRadius: BOX.radius,
-          visibility: measured.missing ? "hidden" : undefined,
+          visibility: unmeasured ? "hidden" : undefined,
         }}
       >
         <Frames
@@ -561,7 +644,7 @@ export function MapCanvas({
             <BoxItem
               key={box.id}
               box={box}
-              head={headOf(box)}
+              head={heads.get(box.id) ?? headOf(box)}
               region={drawn.heads[box.id]}
               geometry={geometry}
               background={layout.background}
@@ -579,6 +662,8 @@ export function MapCanvas({
               description={editing ? boxDescription : undefined}
               onPress={editing ? onPress : undefined}
               lifted={liftedIds.has(box.id) ? box.id : lifted}
+              far={culling && (!isNear(box.id) || wanted.pending.has(box.id))}
+              words={words}
               editingText={editing && editingText?.id === box.id ? editingText.field : null}
               onStartText={editing ? onStartText : undefined}
               onText={editing ? onText : undefined}
@@ -590,20 +675,32 @@ export function MapCanvas({
             ),
           )}
         </ul>
-        <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />
+        {stack ? null : <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />}
       </div>
       {/* MS-11: a reader is never misled: the hidden links are counted under the map, as the editor's toolbar counts them. */}
-      {reader && hidden > 0 ? (
+      {reader && !stack && hidden > 0 ? (
         <p data-testid="map-hidden-counter" style={HIDDEN_COUNTER}>
           {MAP_LINES_COPY.hiddenCounter(hidden)}
         </p>
       ) : null}
-      <MeasuringLayer layerRef={layer} tiles={measured.tiles} heads={measured.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} />
+      <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} words={words} />
     </div>
   );
 }
 
 const VISUALLY_HIDDEN: CSSProperties = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 };
+
+/** MS-13: a phone's words for a tile: "Uses Prompt 4", "Happens at the same time as Prompt 4". Measured with the tile it ends. */
+function TileWords({ words }: { words?: readonly string[] }) {
+  if (!words?.length) return null;
+  return (
+    <ul data-testid="map-tile-words" style={TILE_WORDS}>
+      {words.map((word) => (
+        <li key={word}>{word}</li>
+      ))}
+    </ul>
+  );
+}
 
 /* ── the hidden layer that measures ── */
 
@@ -617,6 +714,7 @@ function MeasuringLayer({
   steps,
   badgeOf,
   scope,
+  words,
 }: {
   layerRef: MutableRefObject<HTMLDivElement | null>;
   tiles: TileRequest[];
@@ -627,6 +725,7 @@ function MeasuringLayer({
   steps: Step[];
   badgeOf: (id: string) => string | undefined;
   scope: CSSProperties;
+  words: ReadonlyMap<string, string[]> | null;
 }) {
   return (
     <div ref={layerRef} aria-hidden="true" data-canvas-paint="" data-testid="map-measure" style={{ ...scope, position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden", pointerEvents: "none" }}>
@@ -635,7 +734,17 @@ function MeasuringLayer({
         const result = resultById.get(request.id);
         return (
           <div key={request.key} data-measure={request.key} data-measure-tile="" style={{ width: request.width, position: "absolute" }}>
-            {step ? <StepTile tile={{ step }} steps={steps} show={request.parts} badge={badgeOf(step.id)} /> : result ? <StepTile tile={{ result }} steps={steps} /> : null}
+            {step ? (
+              <>
+                <StepTile tile={{ step }} steps={steps} show={request.parts} badge={badgeOf(step.id)} />
+                <TileWords words={words?.get(step.id)} />
+              </>
+            ) : result ? (
+              <>
+                <StepTile tile={{ result }} steps={steps} />
+                <TileWords words={words?.get(result.id)} />
+              </>
+            ) : null}
           </div>
         );
       })}
@@ -721,7 +830,35 @@ function HeadText({
   );
 }
 
-function BoxItem({
+
+const sameRect = (a: Rect | undefined, b: Rect | undefined) => a === b || (a !== undefined && b !== undefined && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+
+/**
+ * MS-13: a box draws again when something it shows changed. Its own props are compared as they are; the geometry and the
+ * reading order are compared as far as this box reads them (its rectangle, its tiles' slots, its notes' places), because
+ * measuring another box moves the whole geometry and must not draw every box again.
+ */
+function sameBoxItem(a: Parameters<typeof BoxItemView>[0], b: Parameters<typeof BoxItemView>[0]): boolean {
+  for (const key of Object.keys(b) as (keyof typeof b)[]) {
+    if (key === "geometry" || key === "order") continue;
+    if (!Object.is(a[key], b[key])) return false;
+  }
+  if (!sameRect(a.geometry.nodes[b.box.id], b.geometry.nodes[b.box.id])) return false;
+  for (const id of b.box.tiles) {
+    const was = a.geometry.tiles[id];
+    const now = b.geometry.tiles[id];
+    if (!sameRect(was, now) || was?.level !== now?.level) return false;
+    const noteWas = a.geometry.notes[id];
+    const noteNow = b.geometry.notes[id];
+    if (noteWas !== noteNow && (!noteWas || !noteNow || noteWas.x !== noteNow.x || noteWas.y !== noteNow.y || noteWas.width !== noteNow.width || noteWas.side !== noteNow.side)) return false;
+  }
+  const rank = (order: string[]) => b.box.tiles.map((id) => order.indexOf(id)).join(",");
+  return a.order === b.order || rank(a.order) === rank(b.order);
+}
+
+const BoxItem = memo(BoxItemView, sameBoxItem);
+
+function BoxItemView({
   box,
   head,
   region,
@@ -748,6 +885,8 @@ function BoxItem({
   sameTime,
   collapsed,
   disclosure,
+  far,
+  words: tileWords,
 }: {
   box: MapBox;
   head: BoxHead;
@@ -785,6 +924,10 @@ function BoxItem({
   collapsed?: string;
   /** MS-12: a reader's disclosure, on a box published collapsed. */
   disclosure?: Disclosure;
+  /** MS-13: far from the screen: only the empty rectangle, at its computed size. */
+  far: boolean;
+  /** MS-13: a phone's stack: what each tile says in place of its lines. */
+  words: ReadonlyMap<string, string[]> | null;
 }) {
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
@@ -809,8 +952,9 @@ function BoxItem({
             }
           : undefined
       }
-      aria-label={onSelectBox ? head.name : undefined}
-      aria-describedby={description ? `map-box-about-${box.id}` : undefined}
+      aria-label={onSelectBox || far ? head.name : undefined}
+      data-far={far || undefined}
+      aria-describedby={description && !far ? `map-box-about-${box.id}` : undefined}
       onPointerDown={
         onSelectBox
           ? (event) => {
@@ -852,13 +996,11 @@ function BoxItem({
         height: rect.height,
         padding: collapsed === undefined ? BOX.padding : `0 ${BOX.padding}px`,
         ...(collapsed === undefined ? null : { display: "flex", alignItems: "center", gap: COLLAPSED.gap }),
-        // MS-13 measures this: boxes far off screen skip their drawing, keeping their size. A selected box draws its ring
-        // outside its edge, which the containment would clip.
-        contentVisibility: chosen || standsFor ? undefined : "auto",
-        containIntrinsicSize: `${rect.width}px ${rect.height}px`,
         ...(lifted === box.id ? { visibility: "hidden" } : null),
       }}
     >
+      {far ? null : (
+        <>
       {collapsed !== undefined ? (
         <section role="group" aria-label={head.name} data-testid="map-collapsed" style={{ display: "flex", alignItems: "center", gap: COLLAPSED.gap, minWidth: 0, flex: "1 1 0", paddingRight: disclosure ? COLLAPSED.disclosure : 0 }}>
           <p style={{ ...BOX_TITLE, display: "flex", alignItems: "baseline", minWidth: 0, flex: "0 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
@@ -948,9 +1090,15 @@ function BoxItem({
                   style={{ position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
                   {step ? (
-                    <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} />
+                    <>
+                      <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} />
+                      <TileWords words={tileWords?.get(id)} />
+                    </>
                   ) : result ? (
-                    <StepTile tile={{ result }} steps={steps} selected={selected.includes(id)} onSelect={onClick} />
+                    <>
+                      <StepTile tile={{ result }} steps={steps} selected={selected.includes(id)} onSelect={onClick} />
+                      <TileWords words={tileWords?.get(id)} />
+                    </>
                   ) : (
                     <div data-testid="map-removed-tile" style={{ ...REMOVED_SLOT, height: slot.height }}>
                       {MAP_CANVAS_COPY.removed}
@@ -1001,6 +1149,8 @@ function BoxItem({
           {sameTime.join(". ")}.
         </span>
       ) : null}
+        </>
+      )}
     </li>
   );
 }
@@ -1051,7 +1201,9 @@ function DisclosureButton({ name, disclosure }: { name: string; disclosure: Disc
 
 /* ── frames and outlines ── */
 
-function Frames({
+const Frames = memo(FramesView);
+
+function FramesView({
   layout,
   frames: drawn,
   geometry,
@@ -1248,7 +1400,9 @@ function sessionName(model: Pick<ReturnType<typeof sessionMapFor>, "sessions">, 
 
 /* ── lines and two-way arrows ── */
 
-function Lines({
+const Lines = memo(LinesView);
+
+function LinesView({
   geometry,
   layout,
   routes,

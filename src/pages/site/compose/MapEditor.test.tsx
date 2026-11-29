@@ -55,11 +55,16 @@ describe("MapEditor", () => {
     expect(within(tileRow("p4")).getByText(MAP_EDITOR_UI_COPY.placedRow)).toBeTruthy();
   });
 
-  it("under 1024 wide, On the map folds into a toolbar button", () => {
+  it("under 1024 wide, the Map view is the stack, read only, with the line that says to open it on a wider screen (MS-13)", () => {
     width(900);
     draw();
-    expect(screen.queryByRole("heading", { name: MAP_EDITOR_UI_COPY.heading })).toBeNull();
-    expect(within(screen.getByTestId("map-toolbar")).getByRole("button", { name: MAP_EDITOR_UI_COPY.heading })).toBeTruthy();
+    expect(screen.getByTestId("map-wider").textContent).toBe("Open on a wider screen to arrange the map.");
+    expect(screen.getByTestId("map-stack")).toBeTruthy();
+    // Nothing to edit with: no toolbar, no Sources, no width handle, no box that can be selected.
+    expect(screen.queryByTestId("map-toolbar")).toBeNull();
+    expect(screen.queryByTestId("map-sources")).toBeNull();
+    expect(screen.queryByTestId("map-width-handle")).toBeNull();
+    expect(screen.getAllByTestId("map-box")[0].getAttribute("tabindex")).toBeNull();
   });
 
   it("selection: a box's title selects it, Shift adds a box, a tile selects alone, the background clears", () => {

@@ -135,6 +135,8 @@ export const BOX_TITLE: CSSProperties = { fontFamily: FIGTREE, fontSize: textSte
 export const BOX_TITLE_SIDE: CSSProperties = { fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, color: t.text, marginLeft: 8 };
 /** A box's explanation: meta at 400 (the prompt's 12.5 isn't one of the five sizes). */
 export const BOX_EXPLANATION: CSSProperties = { fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, lineHeight: "18px", color: t.text, margin: 0, overflowWrap: "anywhere" };
+/** MS-13: a phone's words for a tile, under it, in the canvas's text ink ("Uses Prompt 4"). */
+export const TILE_WORDS: CSSProperties = { ...BOX_EXPLANATION, listStyle: "none", padding: 0, margin: "6px 0 0" };
 /** The session tab before a box's title: "S1". */
 export const BOX_TAB: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "16px", color: t.text, border: `1px solid ${t.label}`, borderRadius: 4, padding: "0 5px", marginRight: 8 };
 
@@ -221,11 +223,13 @@ export const SELECTION_RING = `0 0 0 ${SELECTION.ring}px ${t.evidence}`;
 
 /** The Map view's columns: "On the map" 252 wide, 16, then the canvas column. Under 1024 the first folds into a sheet. */
 export const EDITOR = { sources: 252, gap: 16, foldBelow: 1024, toolbarGap: 12 } as const;
+/** MS-13: the canvas scrolls inside the Map view: the window's height less the page's own chrome and the toolbar above, never under 360. */
+export const EDITOR_SCROLL_HEIGHT = "max(360px, calc(100dvh - 260px))";
 export const EDITOR_COLUMNS: CSSProperties = { display: "flex", alignItems: "flex-start", gap: EDITOR.gap, minWidth: 0 };
-export const EDITOR_SOURCES: CSSProperties = { flex: `0 0 ${EDITOR.sources}px`, width: EDITOR.sources, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 };
+export const EDITOR_SOURCES: CSSProperties = { flex: `0 0 ${EDITOR.sources}px`, width: EDITOR.sources, minWidth: 0, display: "flex", flexDirection: "column", gap: 12, position: "sticky", top: 0, alignSelf: "flex-start", maxHeight: "max(360px, calc(100dvh - 160px))", overflowY: "auto" };
 export const EDITOR_CANVAS_COLUMN: CSSProperties = { flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: EDITOR.toolbarGap };
 /** The canvas's scrolling well: wide maps scroll across inside the column. */
-export const EDITOR_SCROLL: CSSProperties = { position: "relative", overflow: "auto", minWidth: 0, maxWidth: "100%" };
+export const EDITOR_SCROLL: CSSProperties = { position: "relative", overflow: "auto", minWidth: 0, maxWidth: "100%", maxHeight: EDITOR_SCROLL_HEIGHT, overscrollBehavior: "contain" };
 
 /** The toolbar above the canvas: groups of buttons, a rule between groups. */
 export const TOOLBAR: CSSProperties = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 };
