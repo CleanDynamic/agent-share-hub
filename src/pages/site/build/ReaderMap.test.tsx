@@ -41,7 +41,6 @@ describe("ReaderMap", () => {
     expect(screen.getByTestId("map-title").textContent).toMatch(/^\d+ sessions?/);
     // MS-13: the column fits the canvas, so Fit to screen isn't offered; it is when the column is narrower than the minimum canvas.
     expect(screen.queryByRole("button", { name: "Fit to screen" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Map direction" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Map options" })).toBeNull();
     // A reader's head does not say whether it is on the build page: they are reading it there.
     expect(screen.getByTestId("map-sub").textContent).not.toMatch(/build page/);
@@ -52,7 +51,6 @@ describe("ReaderMap", () => {
     const steps = view();
     mount(steps, { onRead });
     expect(screen.getByTestId("map-canvas").getAttribute("data-mode")).toBe("reader");
-    expect(screen.queryByTestId("session-map-drawing")).toBeNull();
     expect(screen.queryByTestId("map-panel")).toBeNull();
     const tiles = screen.getAllByTestId("map-tile");
     expect(tiles.length).toBeGreaterThan(0);

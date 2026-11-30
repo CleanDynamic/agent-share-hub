@@ -5,8 +5,7 @@
    `?select=3` selects the step numbered 3 (or with that id) in the List and the Map, and opens Details' overlay in a window too narrow
    to hold it beside the build; on a build of CA-02's shapes `select` is a node id, as below.
    `?open=1` opens the full prompt window on the selected prompt (UI-P67).
-   `?lens=map` draws the Map of sessions (CA-17); `&direction=vertical`, `&session=<key>` and `&map=none` pick its direction, selection and the
-   empty state. `?build=big` is 60 steps for the long-task measurement (UI-P68).
+   `?lens=map` draws the Map (CA-17; MS-15: the map editor, writing nothing); `&map=none` draws the empty state. `?build=big` is 60 steps for the long-task measurement (UI-P68).
    `?build=team` is the team build (S5): add `&lens=map` for its Map (UI-P69).
    `?build=manual` is the manual step build (D2 option B): add `&lens=map` for its Map (UI-P70).
    `?details=prompt|session|agent|file|tool|result` picks what Details shows (UI-P66).
@@ -152,8 +151,6 @@ function ShapesDemo({ fit = "board", state = "populated" }: DesignPageProps) {
   const list = picked ? { ...baseList, selectedId: picked.id } : baseList;
   const devMap = useDevMap({
     fixture: team?.map ?? sandboxMapProps(mapOf),
-    direction: params.get("direction") === "vertical" ? "vertical" : "horizontal",
-    selected: params.get("session"),
     none: params.get("map") === "none",
   });
   /* CA-03 P10: How did it run? keeps what you pick here, writing nothing, so its fields can be seen. */

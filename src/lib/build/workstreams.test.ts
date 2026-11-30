@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WORKSTREAM_MAX, hasMapKey, makerMapOf, mapOf, partLabelsOf, readerMapDirection, readerSeesMap, sessionMetaRefusal, sessionsMetaOf, storedWorkstreamsOf, workstreamsRefusal } from "./making";
+import { WORKSTREAM_MAX, hasMapKey, makerMapOf, mapOf, partLabelsOf, readerSeesMap, sessionMetaRefusal, sessionsMetaOf, storedWorkstreamsOf, workstreamsRefusal } from "./making";
 import { stackBySessionMoves } from "./sessionLayout";
 import {
   IMPLICIT_WORKSTREAM,
@@ -260,10 +260,5 @@ describe("the map is optional (CA-17 P6)", () => {
     expect(readerSeesMap({})).toBe(true);
     expect(readerSeesMap({ sessions: [] })).toBe(true);
     expect(readerSeesMap(null)).toBe(true);
-  });
-
-  it("draws the maker's direction for readers, horizontal when none", () => {
-    expect(readerMapDirection(on)).toBe("vertical");
-    expect(readerMapDirection({})).toBe("horizontal");
   });
 });

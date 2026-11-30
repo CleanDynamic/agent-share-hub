@@ -1,7 +1,7 @@
-// CA-17 P4 — the map of sessions as it is drawn: head, boxes, lines, strip, legend, selection and the panel.
+// CA-17 P4 — the map's column head over the canvas, and the panel beside the Architecture view. MS-15: the old drawing of
+// sessions (boxes, lines, the strip and the legend) is gone, and its tests with it.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sessionMapModel, type MapSession, type SessionLink, type SessionMapModel } from "@/lib/build/sessionMap";
@@ -57,14 +57,13 @@ function onePart(): SessionMapModel {
   return sessionMapModel({ sessions: [session(1, "a"), session(2, "a")], parts: [{ key: "a", index: 0, sessions: ["s1", "s2"] }], links: [link(1, 2)], meta: {}, labels: "numbers" });
 }
 
-const controls = (over: Partial<MapControls> = {}): MapControls => ({ onDirection: vi.fn(), onBuildPage: true, onToggleBuildPage: vi.fn(), onRemove: vi.fn(), ...over });
+const controls = (over: Partial<MapControls> = {}): MapControls => ({ onBuildPage: true, onToggleBuildPage: vi.fn(), onRemove: vi.fn(), ...over });
 
-function Harness({ model, direction = "horizontal", start = null, maker = true, extra }: { model: SessionMapModel; direction?: "horizontal" | "vertical"; start?: string | null; maker?: boolean; extra?: Partial<MapControls> }) {
-  const [selected, setSelected] = useState<string | null>(start);
+function Harness({ model, start = null, maker = true, extra }: { model: SessionMapModel; start?: string | null; maker?: boolean; extra?: Partial<MapControls> }) {
   return (
     <div>
-      <SessionMapColumn model={model} direction={direction} selected={selected} onSelect={setSelected} controls={maker ? controls(extra) : undefined} shownLine={maker ? "Shown on build page" : undefined} />
-      <SessionMapPanel model={model} selected={selected} onOpenInBuild={maker ? vi.fn() : undefined} />
+      <SessionMapColumn model={model} controls={maker ? controls(extra) : undefined} shownLine={maker ? MAP_COPY.shown : undefined} canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />
+      <SessionMapPanel model={model} selected={start} onOpenInBuild={maker ? vi.fn() : undefined} />
     </div>
   );
 }
@@ -73,26 +72,18 @@ describe("the head", () => {
   it("says how many sessions in how many parts, and the stages, the days and where it shows", () => {
     render(<Harness model={twoParts()} />);
     expect(screen.getByTestId("map-title").textContent).toBe("6 sessions in 2 parts");
-    expect(screen.getByTestId("map-sub").textContent).toBe("5 stages · 7 to 12 Oct · Shown on build page");
+    expect(screen.getByTestId("map-sub").textContent).toBe(`5 stages · 7 to 12 Oct · ${MAP_COPY.shown}`);
   });
   it("says just the sessions with one part", () => {
     expect(mapTitle(onePart())).toBe("2 sessions");
     expect(mapTitle(twoParts())).toBe("6 sessions in 2 parts");
   });
-  it("has Horizontal and Vertical, Fit to screen and Map options for the maker, and only Fit to screen for a reader", () => {
-    const onDirection = vi.fn();
-    render(<Harness model={twoParts()} extra={{ onDirection }} />);
-    const group = screen.getByRole("group", { name: MAP_COPY.directionLabel });
-    expect(within(group).getByRole("button", { name: "Horizontal" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(group).getByRole("button", { name: "Vertical" }));
-    expect(onDirection).toHaveBeenCalledWith("vertical");
-    expect(screen.getByRole("button", { name: MAP_COPY.fit })).toBeTruthy();
+  it("has Map options for the maker, and none for a reader", () => {
+    render(<Harness model={twoParts()} />);
     expect(screen.getByRole("button", { name: MAP_COPY.options })).toBeTruthy();
     cleanup();
     render(<Harness model={twoParts()} maker={false} />);
-    expect(screen.queryByRole("group", { name: MAP_COPY.directionLabel })).toBeNull();
     expect(screen.queryByRole("button", { name: MAP_COPY.options })).toBeNull();
-    expect(screen.getByRole("button", { name: MAP_COPY.fit })).toBeTruthy();
   });
   it("opens Map options: Show on build page (checkable), then Remove map in the danger colour", async () => {
     const extra = { onToggleBuildPage: vi.fn(), onRemove: vi.fn() };
@@ -122,150 +113,6 @@ describe("the head", () => {
     fireEvent.keyDown(trigger, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: MAP_COPY.startFromBuild }));
     expect(extra.onStartFromBuild).toHaveBeenCalled();
-  });
-});
-
-describe("the boxes", () => {
-  it("are 164 by 38 buttons holding the mark, the title (or the app's name) and the number", () => {
-    render(<Harness model={twoParts()} />);
-    const boxes = screen.getAllByTestId("map-box");
-    expect(boxes).toHaveLength(6);
-    const five = boxes.find((box) => box.getAttribute("data-session-key") === "s5") as HTMLElement;
-    expect(five.style.width).toBe("164px");
-    expect(five.style.height).toBe("38px");
-    expect(five.textContent).toContain("Triage agent");
-    expect(five.textContent).toContain("S5");
-    expect(five.getAttribute("aria-label")).toBe("Session 5, Triage agent, Claude");
-    const six = boxes.find((box) => box.getAttribute("data-session-key") === "s6") as HTMLElement;
-    expect(six.textContent).toContain("n8n");
-    expect(six.textContent).toContain("S6");
-  });
-  it("outline a coloured session in its colour and leave the rest alone", () => {
-    render(<Harness model={twoParts()} />);
-    const coloured = document.querySelector('[data-session-key="s2"]') as HTMLElement;
-    expect(coloured.style.borderColor).toBe("#7fa7d9");
-    expect((document.querySelector('[data-session-key="s1"]') as HTMLElement).style.borderColor).not.toBe("#7fa7d9");
-    expect(coloured.style.boxShadow).toContain("inset");
-  });
-  it("are buttons in reading order: by stage, then by part", () => {
-    render(<Harness model={twoParts()} />);
-    expect(screen.getAllByTestId("map-box").map((box) => box.getAttribute("data-session-key"))).toEqual(["s1", "s2", "s3", "s5", "s6", "s4"]);
-  });
-  it("select on click and on Enter, ring the selected box, dim the ones not joined to it, and clear on Escape", () => {
-    render(<Harness model={twoParts()} />);
-    const box = (key: string) => document.querySelector(`[data-session-key="${key}"]`) as HTMLElement;
-    fireEvent.click(box("s5"));
-    expect(box("s5").getAttribute("aria-pressed")).toBe("true");
-    expect(box("s5").style.boxShadow).toContain("0 0 0 3px var(--surface), 0 0 0 4.5px var(--text2)");
-    // S5 is joined to S2 and S6.
-    expect(box("s2").getAttribute("data-dimmed")).toBeNull();
-    expect(box("s6").getAttribute("data-dimmed")).toBeNull();
-    expect(box("s1").getAttribute("data-dimmed")).toBe("true");
-    expect(box("s4").getAttribute("data-dimmed")).toBe("true");
-    fireEvent.keyDown(screen.getByTestId("session-map"), { key: "Escape" });
-    expect(box("s5").getAttribute("aria-pressed")).toBe("false");
-    expect(document.querySelectorAll('[data-dimmed="true"]')).toHaveLength(0);
-    // Enter on a button is a click.
-    box("s1").focus();
-    fireEvent.keyDown(box("s1"), { key: "Enter" });
-    fireEvent.click(box("s1"));
-    expect(box("s1").getAttribute("aria-pressed")).toBe("true");
-  });
-  it("keep a selected box that is also coloured: the inset stays under the ring", () => {
-    render(<Harness model={twoParts()} start="s2" />);
-    const shadow = (document.querySelector('[data-session-key="s2"]') as HTMLElement).style.boxShadow;
-    expect(shadow.indexOf("inset")).toBeLessThan(shadow.indexOf("4.5px"));
-  });
-});
-
-describe("the lines", () => {
-  it("draw a clear band first: a 9px stroke in the surface's colour, then the line, 2.5px with round caps", () => {
-    render(<Harness model={twoParts()} />);
-    const group = screen.getAllByTestId("map-line")[0];
-    const [halo, stroke] = [...group.children] as SVGPathElement[];
-    expect(halo.getAttribute("data-testid")).toBe("map-line-halo");
-    expect(stroke.getAttribute("data-testid")).toBe("map-line-stroke");
-    expect(halo.getAttribute("stroke-width")).toBe("9");
-    expect(stroke.getAttribute("stroke-width")).toBe("2.5");
-    expect(stroke.getAttribute("stroke-linecap")).toBe("round");
-    expect(halo.style.stroke).toBe("var(--surface)");
-    expect(stroke.getAttribute("stroke-dasharray")).toBeNull();
-    expect(group.outerHTML).not.toContain("marker");
-  });
-  it("sit under the boxes", () => {
-    render(<Harness model={twoParts()} />);
-    const drawing = screen.getByTestId("session-map-drawing");
-    const children = [...drawing.children];
-    expect(children.findIndex((child) => child.tagName === "svg")).toBeLessThan(children.findIndex((child) => child.getAttribute("data-testid") === "map-box"));
-  });
-  it("are --label with nothing selected, and --text on the selected session's with the rest dimmed", () => {
-    render(<Harness model={twoParts()} />);
-    for (const stroke of screen.getAllByTestId("map-line-stroke")) expect((stroke as unknown as SVGElement).style.stroke).toBe("var(--label)");
-    fireEvent.click(document.querySelector('[data-session-key="s5"]') as HTMLElement);
-    const touching = screen.getAllByTestId("map-line").filter((line) => line.getAttribute("data-touching"));
-    expect(touching.map((line) => `${line.getAttribute("data-from")}>${line.getAttribute("data-to")}`).sort()).toEqual(["s2>s5", "s5>s6"]);
-    for (const line of touching) expect((line.querySelector('[data-testid="map-line-stroke"]') as unknown as SVGElement).style.stroke).toBe("var(--text)");
-    const others = screen.getAllByTestId("map-line").filter((line) => !line.getAttribute("data-touching"));
-    expect(others.length).toBe(4);
-    for (const line of others) expect(line.getAttribute("data-dimmed")).toBe("true");
-  });
-});
-
-describe("the stages and the parts", () => {
-  it("label the stage strip, and the selected session's stage in --text", () => {
-    render(<Harness model={twoParts()} start="s5" />);
-    const labels = screen.getAllByTestId("map-stage-label");
-    expect(labels.map((label) => label.textContent)).toEqual(["STAGE 1 · 7 OCT", "STAGE 2 · 8 OCT", "STAGE 3 · 9 OCT", "STAGE 4 · 10 OCT", "STAGE 5 · 12 OCT"]);
-    expect(labels.filter((label) => label.getAttribute("data-selected")).map((label) => label.getAttribute("data-stage"))).toEqual(["3"]);
-    expect(screen.getByTestId("map-strip").style.height).toBe("22px");
-  });
-  it("draw part labels, their notes and a dashed line between parts, only with two or more parts", () => {
-    render(<Harness model={twoParts()} />);
-    const labels = screen.getAllByTestId("map-part-label");
-    expect(labels.map((label) => label.textContent)).toEqual(["Part A4 sessions", "Part BStarts after Part A · Session 2"]);
-    expect(document.querySelectorAll('[data-kind="part"]')).toHaveLength(1);
-    cleanup();
-    render(<Harness model={onePart()} />);
-    expect(screen.queryAllByTestId("map-part-label")).toHaveLength(0);
-    expect(document.querySelectorAll('[data-kind="part"]')).toHaveLength(0);
-  });
-  it("is vertical below 768 wide whatever the maker chose, and horizontal above", () => {
-    render(<Harness model={twoParts()} direction="horizontal" />);
-    expect(screen.getByTestId("session-map-drawing").getAttribute("data-direction")).toBe("horizontal");
-    cleanup();
-    width(600);
-    render(<Harness model={twoParts()} direction="horizontal" />);
-    expect(screen.getByTestId("session-map-drawing").getAttribute("data-direction")).toBe("vertical");
-    expect(screen.queryByRole("group", { name: MAP_COPY.directionLabel })).toBeNull();
-  });
-  it("draws the strip as a column with two-line labels when vertical", () => {
-    render(<Harness model={twoParts()} direction="vertical" />);
-    const label = screen.getAllByTestId("map-stage-label")[1];
-    expect([...label.children].map((line) => line.textContent)).toEqual(["STAGE 2", "8 OCT"]);
-    expect(screen.getByTestId("map-strip").style.width).toBe("72px");
-  });
-});
-
-describe("the legend", () => {
-  it("has the sentence on the left and the parts on the right with nothing selected", () => {
-    render(<Harness model={twoParts()} />);
-    const legend = screen.getByTestId("map-legend");
-    expect(within(legend).getByTestId("map-legend-note").textContent).toBe(MAP_COPY.legend);
-    expect(within(legend).queryByTestId("map-legend-selected")).toBeNull();
-    expect(within(legend).getAllByTestId("map-legend-part").map((part) => part.textContent)).toEqual(["Part A", "Part B"]);
-    expect(within(legend).queryByTestId("map-legend-path")).toBeNull();
-  });
-  it("names the selected session's reach on the left and adds Selected path, with the sentence 16 under", () => {
-    render(<Harness model={twoParts()} start="s5" />);
-    const legend = screen.getByTestId("map-legend");
-    expect(within(legend).getByTestId("map-legend-selected").textContent).toBe("Session 5 · Triage agent uses 1 session and is used by 1");
-    expect(within(legend).getByTestId("map-legend-path").textContent).toBe(MAP_COPY.selectedPath);
-    expect(within(legend).getByTestId("map-legend-note").getAttribute("style")).toContain("margin: 16px 0px 0px");
-  });
-  it("leaves the part keys out with one part", () => {
-    render(<Harness model={onePart()} start="s1" />);
-    expect(screen.queryAllByTestId("map-legend-part")).toHaveLength(0);
-    expect(screen.getByTestId("map-legend-path")).toBeTruthy();
   });
 });
 
@@ -335,23 +182,24 @@ describe("no map yet", () => {
 });
 
 describe("MS-05: the head over the canvas", () => {
-  it("keeps the title, the shown line, Fit to screen and Map options; draws the canvas with no direction switch and no legend", () => {
+  it("keeps the title, the shown line and Map options, and draws the canvas", () => {
     const model = twoParts();
-    const options = controls();
-    render(<SessionMapColumn model={model} direction="horizontal" selected={null} onSelect={vi.fn()} controls={options} shownLine="Shown on build page" canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />);
+    render(<SessionMapColumn model={model} controls={controls()} shownLine={MAP_COPY.shown} canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />);
     expect(screen.getByTestId("map-title").textContent).toBe(mapTitle(model));
-    expect(screen.getByTestId("map-sub").textContent).toContain("Shown on build page");
+    expect(screen.getByTestId("map-sub").textContent).toContain(MAP_COPY.shown);
     expect(screen.getByTestId("a-canvas")).toBeTruthy();
-    expect(screen.queryByTestId("session-map-drawing")).toBeNull();
-    expect(screen.queryByTestId("map-legend")).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: MAP_COPY.directionLabel })).toBeNull();
-    expect(screen.queryByRole("button", { name: MAP_COPY.vertical })).toBeNull();
     expect(screen.getByRole("button", { name: MAP_COPY.options })).toBeTruthy();
+  });
+  it("MS-06: draws the editor in place of the canvas, with no Fit to screen of its own", () => {
+    render(<SessionMapColumn model={twoParts()} controls={controls()} editor={<div data-testid="an-editor" />} />);
+    expect(screen.getByTestId("an-editor")).toBeTruthy();
+    expect(screen.queryByTestId("map-scroll")).toBeNull();
+    expect(screen.queryByRole("button", { name: MAP_COPY.fit })).toBeNull();
   });
 
   it("offers Fit to screen only when the canvas is wider than the column (MS-13)", () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
-    const draw = () => render(<SessionMapColumn model={twoParts()} direction="horizontal" selected={null} onSelect={vi.fn()} canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />);
+    const draw = () => render(<SessionMapColumn model={twoParts()} canvas={{ width: 960, node: <div data-testid="a-canvas" /> }} />);
     // A column of 1000 holds the canvas at 960; of 700 it is drawn at 700, still inside it: nothing to fit.
     width.mockReturnValue(1000);
     draw();

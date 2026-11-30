@@ -1,4 +1,4 @@
-// CA-19 P5: reference groups on their members: the label in the List, Details, the map's tooltip and panel and the
+// CA-19 P5: reference groups on their members: the label in the List, Details, the map's panel and the
 // build page; none for an unnamed group or a single colour; members' edges in the group's colour.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -17,10 +17,12 @@ import { nameColourFor } from "@/lib/theme/partColour";
 import ReferencesDemo from "@/pages/dev/ReferencesDemo";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 
-import { shapeDetailsProps } from "@/dev/fixtures/shapes";
+import { shapeDetailsProps, shapeMapProps } from "@/dev/fixtures/shapes";
+import { sessionMapFor } from "@/lib/build/sessionMap";
 
 import { DetailsPanel } from "./DetailsPanel";
 import { GroupLabelsProvider } from "./groupLabels";
+import { SessionMapPanel } from "./SessionMapPanel";
 
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
@@ -89,13 +91,17 @@ describe("in the composer", () => {
     expect(screen.queryByTestId("details-group-label")).toBeNull();
   });
 
-  it("puts no label on a map box, which keeps its outline, and says the group in its tooltip and the panel", () => {
-    inApp(<ReferencesDemo fit="content" viewport="desktop" />, "/dev/kit/pages/sandbox?build=references&lens=map");
-    const box = document.querySelector<HTMLElement>(`[data-testid="map-box"][data-session-key="${PARTS_S[1]}"]`) as HTMLElement;
-    expect(box.title).toBe("Session 2 · in Login flow");
-    expect(labels(box)).toEqual([]);
-    expect(box.style.borderColor).toBe(rgb(REFS_COLOURS.login));
-    fireEvent.click(box);
+  it("says the group in the panel beside the Architecture view (MS-15: the map's own session boxes are gone)", () => {
+    const source = { tree: referencesTree, making: referencesMaking, selected: null };
+    const map = shapeMapProps("one-sitting", source);
+    const model = sessionMapFor({ groups: map.groups, steps: map.steps, files: map.files, making: referencesMaking });
+    render(
+      <ThemeProvider>
+        <GroupLabelsProvider making={referencesMaking}>
+          <SessionMapPanel model={model} selected={PARTS_S[1]} />
+        </GroupLabelsProvider>
+      </ThemeProvider>,
+    );
     expect(screen.getByTestId("panel-group-label").textContent).toBe("Login flow");
   });
 

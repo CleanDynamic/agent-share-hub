@@ -8,12 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LINKS_COLOURS, LINKS_S1, LINKS_S2, linksBuild } from "@/dev/fixtures/postLinks";
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
-import { shapeDetailsProps, shapeListProps, shapeMapProps, type ShapeSource } from "@/dev/fixtures/shapes";
+import { shapeDetailsProps, shapeListProps, type ShapeSource } from "@/dev/fixtures/shapes";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 
 import { BuildList, partName } from "./BuildList";
-import { sessionMapFor } from "@/lib/build/sessionMap";
-import { SessionMapColumn } from "./SessionMap";
 import { DetailsPanel } from "./DetailsPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { sourceSessions } from "./sourcesModel";
@@ -88,16 +86,6 @@ describe("the List", () => {
     expect(partName(two)).toBe("Prompt 2");
     expect(partName(two.sentWith?.[0] as never)).toBe("Code order-form.tsx");
   });
-});
-
-it("the Map draws a coloured session's box with its border, and no other", () => {
-  const map = shapeMapProps("one-sitting", source);
-  const model = sessionMapFor({ groups: map.groups, steps: map.steps, files: map.files, making: build.making });
-  render(createElement(SessionMapColumn, { model, direction: "horizontal", selected: null, onSelect: vi.fn() }));
-  const coloured = document.querySelector(`[data-testid="map-box"][data-session-colour="${LINKS_COLOURS.session}"]`) as HTMLElement;
-  expect(coloured.style.borderColor).toBe(rgb(LINKS_COLOURS.session));
-  const plain = screen.getAllByTestId("map-box").find((box) => !box.getAttribute("data-session-colour"));
-  expect(plain?.style.borderColor ?? "").not.toBe(rgb(LINKS_COLOURS.session));
 });
 
 it("Sources puts a 7px dot before a coloured session's name", () => {

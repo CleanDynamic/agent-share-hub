@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SESSION_MAP_SIZES as S, joinedSessions, layoutSessionMap, mapSummary, readingOrder, sessionLinksOf, sessionMapModel, sessionOfTiles, tileLinksOf, type MapSession, type SessionLink } from "./sessionMap";
+import { SESSION_MAP_SIZES as S, layoutSessionMap, mapSummary, sessionLinksOf, sessionMapModel, sessionOfTiles, tileLinksOf, type MapSession, type SessionLink } from "./sessionMap";
 import type { Step } from "./graph";
 
 const step = (over: Partial<Step> & { id: string; kind: Step["kind"]; number: string }): Step =>
@@ -77,13 +77,6 @@ describe("the model", () => {
     expect(model.stages.stageOf).toEqual({ s1: 1, s2: 2, s3: 2, s4: 5, s5: 3, s6: 4 });
     expect(model.hasParts).toBe(true);
     expect(mapSummary(model)).toBe("5 stages · 7 to 12 Oct");
-  });
-  it("reads boxes by stage, then by part", () => {
-    expect(readingOrder(two())).toEqual(["s1", "s2", "s3", "s5", "s6", "s4"]);
-  });
-  it("knows what a session is joined to", () => {
-    expect([...joinedSessions(two(), "s5")].sort()).toEqual(["s2", "s6"]);
-    expect(joinedSessions(two(), null).size).toBe(0);
   });
 });
 

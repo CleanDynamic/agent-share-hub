@@ -106,7 +106,7 @@ export const MAP_LAYOUT_COPY = {
   noEdge: "There is no edge there.",
   alreadySpans: "This box already spans its row.",
   chooseTwo: "Choose two or more boxes.",
-  cantMatch: (name: string, axis: "width" | "height") => `${name} can't change its ${axis} here.`,
+  cantMatch: (name: string) => `${name} can't change its width here.`,
   noRoom: (name: string) => `${name} would need more room than its row has.`,
   insideItself: "A box can't go inside itself.",
   otherSession: (tile: string, its: string, box: string) => `${tile} is in ${its}. This box holds ${box}.`,
@@ -886,48 +886,44 @@ function widthShare(root: MapNode, id: string): number {
 }
 
 /**
- * Give each box the width (`width`: its split runs across) or extra height (`height`: its split runs down) of the first. A
- * box whose split runs the other way, or that would need more than its row, is named in the refusal. In a split, boxes
- * already matched keep their size and the rest share what is left.
+ * Give each box the width of the first (Match width). A box whose split doesn't run across, or that would need more than its
+ * row, is named in the refusal. In a split, boxes already matched keep their size and the rest share what is left. MS-15:
+ * heights come from contents (MS-07b), so there is no height to match.
  */
-export function matchSize(layout: MapLayout, ids: readonly string[], axis: "width" | "height", options: TreeOptions & { nameOf?: (id: string) => string } = {}): TreeResult {
+export function matchSize(layout: MapLayout, ids: readonly string[], options: TreeOptions & { nameOf?: (id: string) => string } = {}): TreeResult {
   const list = [...new Set(ids)];
   if (list.length < 2) return no(MAP_LAYOUT_COPY.chooseTwo);
   const nameOf = options.nameOf ?? ((id: string) => {
     const node = nodeById(layout, id);
     return (node && node.kind !== "split" && node.title) || "This box";
   });
-  const want = axis === "width" ? "across" : "down";
   let root = layout.root;
   const placeOf = (id: string) => {
     const found = unitOf(root, id);
-    return found?.parent && found.parent.dir === want ? (found as { unit: MapNode; parent: MapSplit; index: number }) : null;
+    return found?.parent && found.parent.dir === "across" ? (found as { unit: MapNode; parent: MapSplit; index: number }) : null;
   };
   for (const id of list) if (!nodeById(layout, id)) return no(MAP_LAYOUT_COPY.noNode);
   const first = placeOf(list[0]);
-  if (!first) return no(MAP_LAYOUT_COPY.cantMatch(nameOf(list[0]), axis));
-  const target = axis === "width" ? widthShare(root, first.unit.id) : first.parent.sizes[first.index];
+  if (!first) return no(MAP_LAYOUT_COPY.cantMatch(nameOf(list[0])));
+  const target = widthShare(root, first.unit.id);
   const fixed = new Set([first.unit.id]);
   const changed = new Set<string>();
   for (const id of list.slice(1)) {
     const place = placeOf(id);
-    if (!place) return no(MAP_LAYOUT_COPY.cantMatch(nameOf(id), axis));
+    if (!place) return no(MAP_LAYOUT_COPY.cantMatch(nameOf(id)));
     const { parent, index, unit } = place;
     const sizes = [...parent.sizes];
-    if (axis === "height") sizes[index] = target;
-    else {
-      const share = target / widthShare(root, parent.id);
-      const kept = parent.children.reduce((sum, kid, at) => (at !== index && fixed.has(kid.id) ? sum + sizes[at] : sum), 0);
-      const free = parent.children.map((kid, at) => at !== index && !fixed.has(kid.id));
-      const freeTotal = sizes.reduce((sum, size, at) => (free[at] ? sum + size : sum), 0);
-      const left = 1 - share - kept;
-      if (left < -MAP_LIMITS.sum || (left > MAP_LIMITS.sum && !free.some(Boolean))) return no(MAP_LAYOUT_COPY.noRoom(nameOf(id)));
-      const count = free.filter(Boolean).length;
-      sizes[index] = share;
-      sizes.forEach((size, at) => {
-        if (free[at]) sizes[at] = freeTotal > 0 ? (size * Math.max(0, left)) / freeTotal : Math.max(0, left) / count;
-      });
-    }
+    const share = target / widthShare(root, parent.id);
+    const kept = parent.children.reduce((sum, kid, at) => (at !== index && fixed.has(kid.id) ? sum + sizes[at] : sum), 0);
+    const free = parent.children.map((kid, at) => at !== index && !fixed.has(kid.id));
+    const freeTotal = sizes.reduce((sum, size, at) => (free[at] ? sum + size : sum), 0);
+    const left = 1 - share - kept;
+    if (left < -MAP_LIMITS.sum || (left > MAP_LIMITS.sum && !free.some(Boolean))) return no(MAP_LAYOUT_COPY.noRoom(nameOf(id)));
+    const count = free.filter(Boolean).length;
+    sizes[index] = share;
+    sizes.forEach((size, at) => {
+      if (free[at]) sizes[at] = freeTotal > 0 ? (size * Math.max(0, left)) / freeTotal : Math.max(0, left) / count;
+    });
     sizes.forEach((size, at) => {
       if (size !== parent.sizes[at]) changed.add(parent.children[at].id);
     });
@@ -956,13 +952,6 @@ export function swapNodes(layout: MapLayout, aId: string, bId: string, options: 
   return finish({ ...layout, root: swap(layout.root) }, [aId, bId], options);
 }
 
-/** `swapNodes` for two boxes. */
-export function swapBoxes(layout: MapLayout, aId: string, bId: string, options: TreeOptions = {}): TreeResult {
-  const kinds = [nodeById(layout, aId)?.kind, nodeById(layout, bId)?.kind];
-  if (kinds.every(Boolean) && kinds.some((kind) => kind !== "box")) return no(MAP_LAYOUT_COPY.notABox);
-  return swapNodes(layout, aId, bId, options);
-}
-
 /**
  * Take a node out (its space to its neighbour, its tiles still placed) and split it in beside `targetId` on `side`, at half
  * the target's size. What a drop on an edge does (MS-08).
@@ -977,13 +966,6 @@ export function insertNode(layout: MapLayout, nodeId: string, targetId: string, 
   // A target that was only a frame around the node is gone with it.
   if (!cut.root || !pathTo({ root: cut.root }, targetId).length) return no(MAP_LAYOUT_COPY.insideItself);
   return finish({ ...layout, root: beside(cut.root, node, targetId, side, options) }, [nodeId, targetId, cut.receiver], options);
-}
-
-/** `insertNode` for a box. */
-export function insertBox(layout: MapLayout, boxId: string, targetId: string, side: MapSide, options: TreeOptions = {}): TreeResult {
-  const box = nodeById(layout, boxId);
-  if (box && box.kind !== "box") return no(MAP_LAYOUT_COPY.notABox);
-  return insertNode(layout, boxId, targetId, side, options);
 }
 
 /**

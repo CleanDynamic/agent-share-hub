@@ -158,7 +158,7 @@ export default function ReferencesDemo({ fit = "board", state = "populated" }: D
   const thread = useMemo(() => demoThread(referencesPost), []);
   const list = { ...shapeListProps("one-sitting", source), steps: shown.steps };
   const mapData = { ...shapeMapProps("one-sitting", source), steps: shown.steps, groups: shown.groups };
-  const devMap = useDevMap({ fixture: mapData, making: shownMaking, direction: params.get("direction") === "vertical" ? "vertical" : "horizontal", selected: selectedId, onSelect: setSelectedId, none: params.get("map") === "none" });
+  const devMap = useDevMap({ fixture: mapData, making: shownMaking, none: params.get("map") === "none" });
   const { counts } = sessionFacts(fixture.tree);
   const detailsColour = useMemo(() => {
     const group = shown.groups.find((candidate) => groupKey(candidate) === selectedId);

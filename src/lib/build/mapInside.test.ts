@@ -24,7 +24,7 @@ import {
   tilePartsOf,
   toggleShow,
 } from "./mapInside";
-import { addTextBox, boxes, boxOfTile, insertBox, MAP_LAYOUT_COPY, MAP_LIMITS, mapLayoutOf, mapLayoutRefusal, moveTile, nodeById, setExplanation, setTitle, type MapBox, type MapLayout, type TreeResult } from "./mapLayout";
+import { addTextBox, boxes, boxOfTile, insertNode, MAP_LAYOUT_COPY, MAP_LIMITS, mapLayoutOf, mapLayoutRefusal, moveTile, nodeById, setExplanation, setTitle, type MapBox, type MapLayout, type TreeResult } from "./mapLayout";
 import { orderFacts, orderRefusal, tileOptionsOf } from "./mapOrder";
 import { box, INBOX, inboxBare, layout, region, split } from "./mapSandboxTestSupport";
 
@@ -297,7 +297,7 @@ describe("text boxes", () => {
 
     const titled = setTitle(above.layout, "m-intro", "How the inbox gets triaged");
     must(titled);
-    const moved = insertBox(titled.layout, "m-intro", "m-result", "bottom");
+    const moved = insertNode(titled.layout, "m-intro", "m-result", "bottom");
     must(moved);
     expect(boxes(moved.layout).at(-1)).toMatchObject({ id: "m-intro", title: "How the inbox gets triaged" });
     expect(orderRefusal(moved.layout, geometryOf(moved.layout, INBOX), FACTS)).toBeNull();
