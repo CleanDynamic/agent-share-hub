@@ -15,7 +15,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useDesignTheme } from "@/dev/useDesignTheme";
-import { MAP_SANDBOX_NAMES, mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
+import { MAP_FILE_IDENTITY, MAP_SANDBOX_NAMES, mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
 import { MAP_WIDTH } from "@/lib/build/mapGeometry";
 import { mapLayoutOf, type MapLayout } from "@/lib/build/mapLayout";
 import { startFromBuild } from "@/lib/build/mapStart";
@@ -191,7 +191,7 @@ function DevEditor({ fixture, layout }: { fixture: ReturnType<typeof mapSandboxF
   });
   // MS-14: the map file names the fixture by its name, so a file copied here can be dropped back here. MS-15: the support inbox
   // is named as the example files name it (`design/reference/sandbox/examples/`), so they can be dropped here too.
-  const identity = useMemo(() => (fixture.name === "supportInbox" ? { title: fixture.label, slug: "support-inbox-triage", maker: "neoscaleai" } : { title: fixture.label, slug: fixture.name }), [fixture]);
+  const identity = useMemo(() => MAP_FILE_IDENTITY[fixture.name] ?? { title: fixture.label, slug: fixture.name }, [fixture]);
   return (
     <>
       <p data-testid="map-sandbox-saves" style={{ margin: 0, fontSize: textStep.body, color: t.text2 }}>

@@ -281,6 +281,11 @@ function legacy(): MapSandboxFixture {
 
 const MAKERS: Record<MapSandboxName, () => MapSandboxFixture> = { supportInbox, fiftyTiles, oneSession, noUses, removedTile, legacy };
 
+/** MS-15: how a map file names a fixture where the example files name it (`design/reference/sandbox/examples/`). */
+export const MAP_FILE_IDENTITY: Partial<Record<MapSandboxName, { title: string; slug: string; maker: string }>> = {
+  supportInbox: { title: "Support inbox triage", slug: "support-inbox-triage", maker: "neoscaleai" },
+};
+
 export const MAP_SANDBOX_NAMES = Object.keys(MAKERS) as MapSandboxName[];
 
 /** One fixture, made fresh, so a page or a test can change it without touching the next. */
