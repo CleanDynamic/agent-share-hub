@@ -297,7 +297,7 @@ export function evenOutOf(layout: MapLayout, ids: readonly string[]): TreeResult
  */
 export function matchWidth(layout: MapLayout, measure: Measure, ids: readonly string[], nameOf: (id: string) => string): TreeResult {
   if (new Set(ids).size < 2) return no(MAP_LAYOUT_COPY.chooseTwo);
-  const result = matchSize(layout, ids, "width", { nameOf });
+  const result = matchSize(layout, ids, { nameOf });
   if (!("layout" in result)) return result;
   const why = fitsOf(result.layout);
   if (why) {

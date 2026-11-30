@@ -11,7 +11,7 @@
    It is loaded on demand when a reader chooses Map, as `StepsList` always did. Whether the reader is offered the Map at all
    is the maker's choice (`readerSeesMap`, CA-17 P6). */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { resultHoldsWord, type SessionGroup, type Step } from "@/lib/build/graph";
 import { mapLayoutOf } from "@/lib/build/mapLayout";
@@ -38,11 +38,9 @@ export interface ReaderMapProps {
 }
 
 export default function ReaderMap({ view, start, onRead, phone = false }: ReaderMapProps) {
-  const [selected, setSelected] = useState<string | null>(start?.selected ?? null);
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const model = useMemo(() => sessionMapFor({ groups: view.map.groups, steps, files: view.map.files, making: view.making ?? {} }), [view.map, steps, view.making]);
   const stacked = !useMinWidth(BETWEEN.stack);
-  const shown = selected && model.sessions.some((session) => session.key === selected) ? selected : null;
   // A reader's Result is drawn by the List's own card, which takes the List's shape.
   const results = useMemo<ListResult[]>(() => view.results.map((result) => ({ id: result.id, title: result.title, holds: resultHoldsWord(result.facts), facts: result.facts, from: result.from })), [view.results]);
   const layout = useMemo(() => mapLayoutOf(view.making) ?? startFromBuild(steps, view.map.groups, view.making ?? {}, results), [view.making, view.map.groups, steps, results]);
@@ -68,10 +66,6 @@ export default function ReaderMap({ view, start, onRead, phone = false }: Reader
       <div style={MAP_COLUMN}>
         <SessionMapColumn
           model={model}
-          // The canvas has no direction: the head ignores it.
-          direction="horizontal"
-          selected={shown}
-          onSelect={setSelected}
           canvas={{
             width: layout.width,
             node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} />,

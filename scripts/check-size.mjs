@@ -1,6 +1,8 @@
 // SV-26 P6: the download budgets. Reads the built `dist/` and fails when
 //   - the first download (index.html's scripts, preloads and styles, gzipped, signed out on `/`) is over 200 KB, or
-//   - the composer's own chunk (SandboxPage-*.js, gzipped) is over 120 KB.
+//   - the composer's own chunk (SandboxPage-*.js, gzipped) is over 120 KB, or
+//   - MS-15: the map editor (MapEditorHost-*.js) or the canvas it shares with the build page's map (MapStack-*.js) is not its own
+//     chunk, or the composer's chunk imports either up front: both load only when the Map view opens.
 // KB here is 1000 bytes, as `vite build` prints it. Run after `vite build` (npm run audit:pages does).
 
 import fs from "node:fs";
@@ -21,7 +23,18 @@ const kb = (n) => (n / 1000).toFixed(1);
 console.log(`first download ${kb(first)} KB (budget ${kb(FIRST_MAX)}), ${files.length} files`);
 console.log(`composer chunk ${kb(composer)} KB (budget ${kb(COMPOSER_MAX)})${composerFile ? "" : " NOT FOUND"}`);
 
+// MS-15: the map's chunks, and what imports them before the Map view opens.
+const chunk = (name) => fs.readdirSync(`${DIST}/assets`).find((f) => f.startsWith(`${name}-`) && f.endsWith(".js"));
+const staticImports = (file) => new Set([...fs.readFileSync(`${DIST}/assets/${file}`, "utf8").matchAll(/(?:^|[;\n}])import\s*(?:[^"]*?from\s*)?"\.\/([^"]+)"/g)].map((m) => m[1]));
+const mapChunks = ["MapEditorHost", "MapStack", "ReaderMap"].map((name) => ({ name, file: chunk(name) }));
+for (const { name, file } of mapChunks) console.log(`${name} chunk ${file ? `${kb(gz(`${DIST}/assets/${file}`))} KB` : "NOT FOUND"}`);
+
 const failures = [];
+for (const { name, file } of mapChunks) if (!file) failures.push(`the map's ${name} chunk is not in dist`);
+if (composerFile) {
+  const upFront = staticImports(composerFile);
+  for (const { name, file } of mapChunks) if (file && upFront.has(file)) failures.push(`the composer's chunk imports ${name} up front`);
+}
 if (first > FIRST_MAX) failures.push(`the first download is ${kb(first)} KB, over ${kb(FIRST_MAX)} KB`);
 if (!composerFile) failures.push("the composer's chunk (SandboxPage-*.js) is not in dist");
 else if (composer > COMPOSER_MAX) failures.push(`the composer's chunk is ${kb(composer)} KB, over ${kb(COMPOSER_MAX)} KB`);

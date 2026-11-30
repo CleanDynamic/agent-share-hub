@@ -261,7 +261,7 @@ function MotionDemoPage({ fit = "board", state = "populated" }: DesignPageProps)
   const onNest = useCallback((id: string, parent: string | null, index: number) => write(parent ? { kind: "nested", id, parent, index } : null, "Sent together"), [write]);
 
   const mapData = { ...shapeMapProps("one-sitting", source), steps, groups };
-  const devMap = useDevMap({ fixture: mapData, making: build.making as Making, direction: "horizontal", selected: selectedId, onSelect: setSelectedId, none: false });
+  const devMap = useDevMap({ fixture: mapData, making: build.making as Making, none: false });
 
   const barProps = picked.length >= 2 ? { phone, count: picked.length, moveTo: { sessions: [], parts: [] }, holds: { tiles: picked.length, sessions: 0 }, onMoveToSession: () => undefined, onMoveToPart: () => undefined, onDuplicate: () => duplicate(picked), onRemove: () => undefined, onClear: () => setPicked([]) } : null;
   const heldBar = useHeld(barProps, BASE);

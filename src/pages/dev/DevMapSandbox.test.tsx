@@ -48,6 +48,23 @@ describe("/dev/map-sandbox", () => {
     expect(screen.getByText(DEV_MAP_SANDBOX_COPY.noLinks)).toBeTruthy();
   });
 
+  it("MS-15: the maker's editor says it has written nothing until a change", () => {
+    open("/dev/map-sandbox?fixture=supportInbox");
+    expect(screen.getByTestId("map-sandbox-saves").textContent).toBe(DEV_MAP_SANDBOX_COPY.saves(0));
+    expect(DEV_MAP_SANDBOX_COPY.saves(1)).toBe("Written once.");
+    expect(DEV_MAP_SANDBOX_COPY.saves(3)).toBe("Written 3 times.");
+  });
+
+  it("MS-15: mode=page draws the build page's map, read-only, from a saved layout with saved=1", () => {
+    open("/dev/map-sandbox?fixture=supportInbox&mode=page&saved=1");
+    expect((screen.getByTestId("map-sandbox-mode") as HTMLSelectElement).value).toBe("page");
+    expect(screen.getByTestId("reader-map")).toBeTruthy();
+    expect(screen.getByTestId("map-canvas").getAttribute("data-mode")).toBe("reader");
+    expect(screen.getAllByTestId("map-tile")).toHaveLength(9);
+    expect(screen.queryByTestId("map-toolbar")).toBeNull();
+    expect(screen.queryByTestId("map-sandbox-saves")).toBeNull();
+  });
+
   it("reads an unknown fixture as the support inbox", () => {
     open("/dev/map-sandbox?fixture=nope");
     expect((screen.getByTestId("map-sandbox-fixture") as HTMLSelectElement).value).toBe("supportInbox");

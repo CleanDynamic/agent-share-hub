@@ -310,8 +310,8 @@ describe("CA-17 P4 · the map in the composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create a map" }));
     await waitFor(() => expect((draftRow()?.making as { map?: unknown }).map).toEqual({ on: true, direction: "horizontal", onBuildPage: false }), { timeout: 15_000 });
     expect(await screen.findByTestId("session-map")).toBeTruthy();
-    // MS-05: the canvas, one box per session, nothing written for it.
-    expect(screen.getByTestId("map-canvas").getAttribute("data-mode")).toBe("maker");
+    // MS-05: the canvas, one box per session, nothing written for it. MS-15: the editor is its own chunk, loaded as the Map opens.
+    expect((await screen.findByTestId("map-canvas", undefined, { timeout: 15_000 })).getAttribute("data-mode")).toBe("maker");
     expect(screen.getAllByTestId("map-box")).toHaveLength(2);
     expect((draftRow()?.making as { map_layout?: unknown }).map_layout).toBeUndefined();
     expect(screen.getByTestId("map-sub").textContent).toContain("Not on build page");
@@ -329,7 +329,7 @@ describe("CA-17 P4 · the map in the composer", () => {
     expect(screen.queryByRole("button", { name: "Vertical" })).toBeNull();
     // MS-06: Fit is the editor's toolbar's, beside zoom; the head keeps Map options.
     expect(screen.queryByRole("button", { name: "Fit to screen" })).toBeNull();
-    expect(within(screen.getByTestId("map-toolbar")).getByRole("button", { name: "Fit" })).toBeTruthy();
+    expect(within(await screen.findByTestId("map-toolbar", undefined, { timeout: 15_000 })).getByRole("button", { name: "Fit" })).toBeTruthy();
     const trigger = screen.getByRole("button", { name: "Map options" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
@@ -347,7 +347,7 @@ describe("CA-17 P4 · the map in the composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
     fireEvent.click(await screen.findByRole("button", { name: "Create a map" }));
     await screen.findByTestId("session-map", undefined, { timeout: 15_000 });
-    const tile = screen.getAllByTestId("map-tile")[0];
+    const tile = (await screen.findAllByTestId("map-tile", undefined, { timeout: 15_000 }))[0];
     const card = within(tile).getByTestId("step-card");
     fireEvent.click(card);
     await waitFor(() => expect(within(screen.getAllByTestId("map-tile")[0]).getByTestId("step-card").getAttribute("data-selected")).toBe("true"));

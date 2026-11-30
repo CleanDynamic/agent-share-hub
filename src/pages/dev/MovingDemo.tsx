@@ -142,7 +142,7 @@ export default function MovingDemo({ fit = "board", state = "populated" }: Desig
   const libraryRows = useMemo(() => library.map((row) => ({ ...row, adding: adding.has(row.id), inThisDraft: row.inThisDraft || Boolean(build.making.session_order?.includes(row.id)) })), [library, adding, build.making.session_order]);
 
   const mapData = { ...shapeMapProps("one-sitting", source), steps, groups };
-  const devMap = useDevMap({ fixture: mapData, making: build.making as Making, direction: "horizontal", selected: selectedId, onSelect: setSelectedId, none: false });
+  const devMap = useDevMap({ fixture: mapData, making: build.making as Making, none: false });
 
   return (
     <SandboxView

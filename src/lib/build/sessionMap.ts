@@ -12,11 +12,14 @@
 // the first part's label (or of the first box, when the build has one part) and the stage dividers rise 6 above it; in the
 // vertical map it is the first row's top, and the strip rises 16 above it. `minY` says how far above the origin the
 // drawing reaches.
+//
+// MS-15: the composer and the build page draw the map sandbox now (`mapLayout.ts` and the files beside it), which takes
+// `tileLinksOf`, `tileName` and `sessionMapFor` from here. `layoutSessionMap` draws the Builds page's small maps (SV-12).
 
 import { groupKey, groupOfStep, shownGroups, stepTitle, type SessionGroup, type Step } from "./graph";
 import { partLabelsOf, sessionsMetaOf, type PartLabels } from "./making";
 import { REF_KIND } from "./postRefs";
-import { dayLabel, stagesOf, stageDays, stagesRange, type StageInfo, type StagesResult } from "./stages";
+import { dayLabel, stagesOf, stagesRange, type StageInfo, type StagesResult } from "./stages";
 import { workstreamLabel, workstreamsOf } from "./workstreams";
 
 export const SESSION_MAP_SIZES = {
@@ -47,8 +50,6 @@ export const SESSION_MAP_SIZES = {
   /** Lines. */
   lineGap: 8,
   lineSpread: 14,
-  lineWidth: 2.5,
-  haloWidth: 9,
 } as const;
 
 const S = SESSION_MAP_SIZES;
@@ -568,25 +569,6 @@ export function layoutSessionMap(model: SessionMapModel, direction: MapDirection
   return { direction, minY: withLabels ? -S.labelAboveRow : -S.stripAbove, width: right, height: strip.y + strip.h, boxes, lines: linesOf(model, posOf, direction), partLabels, dividers, strip, stageLabels };
 }
 
-/** The boxes in reading order: by stage, then by part, then as the part holds them. */
-export function readingOrder(model: SessionMapModel): string[] {
-  const rank = new Map(model.parts.flatMap((part) => part.sessions.map((key, at) => [key, [part.index, at] as const])));
-  return model.sessions
-    .map((session) => session.key)
-    .sort((p, q) => (model.stages.stageOf[p] ?? 1) - (model.stages.stageOf[q] ?? 1) || (rank.get(p)?.[0] ?? 0) - (rank.get(q)?.[0] ?? 0) || (rank.get(p)?.[1] ?? 0) - (rank.get(q)?.[1] ?? 0));
-}
-
-/** The sessions joined to `key` by a line, either way. */
-export function joinedSessions(model: Pick<SessionMapModel, "links">, key: string | null): Set<string> {
-  const out = new Set<string>();
-  if (!key) return out;
-  for (const link of model.links) {
-    if (link.session === key) out.add(link.from);
-    if (link.from === key) out.add(link.session);
-  }
-  return out;
-}
-
 /** What the head says under its title: "5 stages · 7 to 12 Oct". */
 export function mapSummary(model: Pick<SessionMapModel, "stages">): string {
   const count = model.stages.stages.length;
@@ -594,4 +576,3 @@ export function mapSummary(model: Pick<SessionMapModel, "stages">): string {
   return [plural(count, "stage"), range].filter(Boolean).join(" · ");
 }
 
-export { stageDays };

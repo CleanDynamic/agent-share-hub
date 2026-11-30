@@ -246,6 +246,7 @@ export type PartLabels = "letters" | "numbers";
 /** CA-17 P1: the map of sessions, kept on the build. */
 export interface MapSettings {
   on: boolean;
+  /** MS-15: read by the Architecture view only (the Sessions view, the map sandbox, has no direction). Still written and read. */
   direction: "horizontal" | "vertical";
   /** Readers see the map only when this is true. */
   onBuildPage: boolean;
@@ -365,9 +366,6 @@ export function readerSeesMap(making: unknown): boolean {
   const stored = mapOf(making);
   return Boolean(stored?.on && stored.onBuildPage);
 }
-
-/** The direction readers see: the maker's, horizontal when none is stored. */
-export const readerMapDirection = (making: unknown): MapSettings["direction"] => mapOf(making)?.direction ?? "horizontal";
 
 /** Why the map settings cannot be saved, or null. */
 export function mapRefusal(map: MapSettings): string | null {

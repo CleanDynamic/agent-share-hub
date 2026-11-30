@@ -13,7 +13,6 @@ import {
   drawnFrames,
   evenOut,
   frameRegion,
-  insertBox,
   insertNode,
   mapLayoutOf,
   mapLayoutRefusal,
@@ -37,7 +36,6 @@ import {
   spanBox,
   spanNode,
   splitBox,
-  swapBoxes,
   swapNodes,
   tidy,
   type FrameResult,
@@ -723,41 +721,33 @@ describe("evenOut", () => {
 
 describe("matchSize", () => {
   it("gives boxes the width of the first, in the same split and in another", () => {
-    const same = okLayout(matchSize(ROW(), ["C", "A"], "width"));
+    const same = okLayout(matchSize(ROW(), ["C", "A"]));
     expect((same.root as MapSplit).sizes.map((size) => +size.toFixed(6))).toEqual([0.5, 0, 0.5]);
     const value = deepFreeze(layout(split("col", "down", [split("r1", "across", [box("A"), box("B")], [0.25, 0.75]), split("r2", "across", [box("C"), box("D"), box("E")], [0.5, 0.25, 0.25])])));
-    const got = okLayout(matchSize(value, ["A", "C", "D"], "width"));
+    const got = okLayout(matchSize(value, ["A", "C", "D"]));
     const r2 = (got.root as MapSplit).children[1] as MapSplit;
     expect(r2.sizes.map((size) => +size.toFixed(6))).toEqual([0.25, 0.25, 0.5]);
   });
 
-  it("gives boxes the extra height of the first", () => {
-    const value = deepFreeze(layout(split("col", "down", [box("A"), box("B"), box("C")], [40, 0, 8])));
-    const result = matchSize(value, ["A", "C"], "height");
-    expect((okLayout(result).root as MapSplit).sizes).toEqual([40, 0, 40]);
-    expect(result.ok && result.changed).toEqual(["C"]);
-  });
-
   it("names a box that can't change, or that would need more room than its row", () => {
-    expect(refused(matchSize(GRID(), ["A", "C"], "width"))).toBe(MAP_LAYOUT_COPY.cantMatch("This box", "width"));
-    expect(refused(matchSize(GRID(), ["C", "A"], "width", { nameOf: (id) => `Box ${id}` }))).toBe(MAP_LAYOUT_COPY.cantMatch("Box C", "width"));
-    expect(refused(matchSize(ROW(), ["A", "B"], "height"))).toBe(MAP_LAYOUT_COPY.cantMatch("This box", "height"));
+    expect(refused(matchSize(GRID(), ["A", "C"]))).toBe(MAP_LAYOUT_COPY.cantMatch("This box"));
+    expect(refused(matchSize(GRID(), ["C", "A"], { nameOf: (id) => `Box ${id}` }))).toBe(MAP_LAYOUT_COPY.cantMatch("Box C"));
     const value = deepFreeze(layout(split("col", "down", [box("wide", [], { title: "Wide" }), split("r", "across", [box("half"), split("in", "down", [box("q"), box("q2")])], [0.5, 0.5])])));
-    expect(refused(matchSize(value, ["half", "q"], "width"))).toBe(MAP_LAYOUT_COPY.cantMatch("This box", "width"));
+    expect(refused(matchSize(value, ["half", "q"]))).toBe(MAP_LAYOUT_COPY.cantMatch("This box"));
     const narrow = deepFreeze(layout(split("col", "down", [split("r1", "across", [box("A", [], { title: "Big" }), box("B")], [0.8, 0.2]), split("r2", "across", [box("C"), split("in", "down", [split("deep", "across", [box("D", [], { title: "Small" }), box("E")], [0.5, 0.5]), box("F")])], [0.5, 0.5])])));
-    expect(refused(matchSize(narrow, ["A", "D"], "width"))).toBe(MAP_LAYOUT_COPY.noRoom("Small"));
+    expect(refused(matchSize(narrow, ["A", "D"]))).toBe(MAP_LAYOUT_COPY.noRoom("Small"));
   });
 
   it("refuses fewer than two boxes and a missing box", () => {
-    expect(refused(matchSize(ROW(), ["A"], "width"))).toBe(MAP_LAYOUT_COPY.chooseTwo);
-    expect(refused(matchSize(ROW(), ["A", "nope"], "width"))).toBe(MAP_LAYOUT_COPY.noNode);
+    expect(refused(matchSize(ROW(), ["A"]))).toBe(MAP_LAYOUT_COPY.chooseTwo);
+    expect(refused(matchSize(ROW(), ["A", "nope"]))).toBe(MAP_LAYOUT_COPY.noNode);
   });
 });
 
-describe("swapBoxes and swapNodes", () => {
+describe("swapNodes", () => {
   it("trades places and sizes; everything about each box goes with it", () => {
     const value = deepFreeze(layout(split("row", "across", [box("A", ["s1-1"], { title: "A", notes: { "s1-1": "n" } }), box("B", ["s2-2"])], [0.25, 0.75])));
-    const result = swapBoxes(value, "A", "B");
+    const result = swapNodes(value, "A", "B");
     expect(okLayout(result).root).toEqual(split("row", "across", [box("B", ["s2-2"]), box("A", ["s1-1"], { title: "A", notes: { "s1-1": "n" } })], [0.25, 0.75]));
     expect(result.ok && result.changed).toEqual(["A", "B"]);
     const across = okLayout(swapNodes(GRID(), "A", "C"));
@@ -769,27 +759,26 @@ describe("swapBoxes and swapNodes", () => {
     expect(okLayout(swapNodes(value, "f", "B")).root).toEqual(split("row", "across", [box("B"), region("f", { part: "p" }, box("A"))]));
   });
 
-  it("refuses the same node, a missing one, one inside the other, and a non-box for swapBoxes", () => {
-    expect(refused(swapBoxes(ROW(), "A", "A"))).toBe(MAP_LAYOUT_COPY.sameBox);
-    expect(refused(swapBoxes(ROW(), "A", "nope"))).toBe(MAP_LAYOUT_COPY.noNode);
+  it("refuses the same node, a missing one, one inside the other, and what doesn't fit", () => {
+    expect(refused(swapNodes(ROW(), "A", "A"))).toBe(MAP_LAYOUT_COPY.sameBox);
+    expect(refused(swapNodes(ROW(), "A", "nope"))).toBe(MAP_LAYOUT_COPY.noNode);
     expect(refused(swapNodes(GRID(), "r1", "A"))).toBe(MAP_LAYOUT_COPY.insideItself);
-    expect(refused(swapBoxes(GRID(), "r1", "C"))).toBe(MAP_LAYOUT_COPY.notABox);
-    expect(refused(swapBoxes(ROW(), "A", "B", { fits: () => "No." }))).toBe("No.");
+    expect(refused(swapNodes(ROW(), "A", "B", { fits: () => "No." }))).toBe("No.");
   });
 });
 
-describe("insertBox and insertNode", () => {
+describe("insertNode", () => {
   it("takes a box out and splits it in beside the target at half its size", () => {
-    const result = insertBox(GRID(), "A", "C", "right", { newId: counter() });
+    const result = insertNode(GRID(), "A", "C", "right", { newId: counter() });
     const got = okLayout(result);
     expect(got.root).toEqual(split("col", "down", [box("B", ["s2-2"]), split("n1", "across", [box("C", ["s1-3", "s1-4"]), box("A", ["s1-1"])], [0.5, 0.5])], [0, 16]));
     expect(result.ok && result.changed).toEqual(["A", "C", "B"]);
   });
 
   it("joins the target's split when it runs the same way", () => {
-    const got = okLayout(insertBox(ROW(), "A", "C", "left"));
+    const got = okLayout(insertNode(ROW(), "A", "C", "left"));
     expect(got.root).toEqual(split("row", "across", [box("B", ["s1-3"]), box("A", ["s1-1", "s1-2"]), box("C", ["s2-4"])], [0.5, 0.25, 0.25]));
-    const top = okLayout(insertBox(GRID(), "B", "C", "top"));
+    const top = okLayout(insertNode(GRID(), "B", "C", "top"));
     expect(top.root).toEqual(split("col", "down", [box("A", ["s1-1"]), box("B", ["s2-2"]), box("C", ["s1-3", "s1-4"])], [0, 0, 16]));
   });
 
@@ -799,14 +788,13 @@ describe("insertBox and insertNode", () => {
     expect(got.root).toEqual(split("col", "down", [box("C"), region("f", { session: "s1" }, split("in", "across", [box("A"), box("B")]))], [0, 0]));
   });
 
-  it("refuses the same node, a missing one, a target inside the node, the whole canvas, a non-box for insertBox, and what doesn't fit", () => {
-    expect(refused(insertBox(ROW(), "A", "A", "left"))).toBe(MAP_LAYOUT_COPY.sameBox);
-    expect(refused(insertBox(ROW(), "A", "nope", "left"))).toBe(MAP_LAYOUT_COPY.noNode);
+  it("refuses the same node, a missing one, a target inside the node, the whole canvas, and what doesn't fit", () => {
+    expect(refused(insertNode(ROW(), "A", "A", "left"))).toBe(MAP_LAYOUT_COPY.sameBox);
+    expect(refused(insertNode(ROW(), "A", "nope", "left"))).toBe(MAP_LAYOUT_COPY.noNode);
     expect(refused(insertNode(GRID(), "r1", "A", "left"))).toBe(MAP_LAYOUT_COPY.insideItself);
     const framed = deepFreeze(layout(split("row", "across", [region("f", { session: "s1" }, box("A")), box("B")])));
     expect(refused(insertNode(framed, "A", "f", "left"))).toBe(MAP_LAYOUT_COPY.insideItself);
-    expect(refused(insertBox(GRID(), "r1", "C", "left"))).toBe(MAP_LAYOUT_COPY.notABox);
-    expect(refused(insertBox(ROW(), "A", "C", "left", { fits: () => "No." }))).toBe("No.");
+    expect(refused(insertNode(ROW(), "A", "C", "left", { fits: () => "No." }))).toBe("No.");
   });
 });
 
@@ -992,7 +980,7 @@ describe("500 random sequences on the 50-tile build", () => {
             break;
           }
           case 6:
-            result = matchSize(current, [pick(boxIds), pick(boxIds), pick(boxIds)], random() < 0.5 ? "width" : "height", opts);
+            result = matchSize(current, [pick(boxIds), pick(boxIds), pick(boxIds)], opts);
             break;
           case 7:
             result = swapNodes(current, pick(ids), pick(ids), opts);

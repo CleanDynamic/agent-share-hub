@@ -5,9 +5,13 @@
    `making`. Nothing is written.
 
    DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. `?fixture=<name>` opens on a fixture, `?mode=reader` as a
-   reader, `?width=<px>` at a width. */
+   reader, `?width=<px>` at a width.
 
-import { useMemo } from "react";
+   MS-15, for the end-to-end tests (`e2e/audit/map-sandbox.spec.ts`): the maker's editor counts what it would have written
+   ("Nothing written yet."), and `?mode=page` draws the build page's own map (`ReaderMap`, the stack on a phone) with
+   `&saved=1` giving the fixture a saved layout (the plain arrangement on the paper background). */
+
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useDesignTheme } from "@/dev/useDesignTheme";
@@ -20,6 +24,9 @@ import { r } from "@/lib/theme/radius";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import type { BuildStepsView } from "@/pages/site/build/buildModel";
+import ReaderMap from "@/pages/site/build/ReaderMap";
 import { BuildAnnouncer } from "@/pages/site/compose/BuildAnnouncer";
 import { MapCanvas } from "@/pages/site/compose/MapCanvas";
 import { MapEditor, useMapEditorFor } from "@/pages/site/compose/MapEditor";
@@ -34,6 +41,8 @@ export const DEV_MAP_SANDBOX_COPY = {
   mode: "Drawn for",
   maker: "The maker",
   reader: "A reader",
+  page: "The build page",
+  saves: (count: number) => (count === 0 ? "Nothing written yet." : `Written ${count === 1 ? "once" : `${count} times`}.`),
   width: "Width",
   noLayout: "None stored. The map starts from the build.",
 };
@@ -54,7 +63,20 @@ export default function DevMapSandbox() {
   const links = useMemo(() => tileLinksOf(fixture.steps, fixture.files), [fixture]);
   const layout = useMemo(() => mapLayoutOf(fixture.making), [fixture]);
   const tiles = fixture.steps.length + fixture.results.length;
-  const mode = params.get("mode") === "reader" ? "reader" : "maker";
+  const asMode = params.get("mode");
+  const mode = asMode === "reader" || asMode === "page" ? asMode : "maker";
+  const phone = useIsPhone();
+  // `&saved=1`: the build page's map from a saved layout, the plain arrangement on paper.
+  const saved = params.get("saved") === "1";
+  const pageView = useMemo(() => {
+    const making = saved ? { ...fixture.making, map_layout: { ...startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results), background: "paper" } } : fixture.making;
+    return {
+      steps: fixture.steps.map((step) => ({ step })),
+      results: fixture.results.map((result) => ({ id: result.id, title: result.title, facts: result.facts, from: result.from })),
+      map: { groups: [...fixture.groups], files: [...fixture.files] },
+      making,
+    } as unknown as BuildStepsView;
+  }, [fixture, saved]);
   const asWidth = Number(params.get("width"));
   const width = Number.isFinite(asWidth) && asWidth >= MAP_WIDTH.min ? Math.min(MAP_WIDTH.max, asWidth) : MAP_WIDTH.standard;
   const drawn = useMemo(() => ({ ...(layout ?? startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results)), width }), [layout, fixture, width]);
@@ -92,6 +114,7 @@ export default function DevMapSandbox() {
           <select data-testid="map-sandbox-mode" value={mode} onChange={(event) => set("mode", event.target.value)} style={{ fontFamily: FIGTREE, fontSize: textStep.body, color: t.text, background: t.control, border: `1px solid ${t.hairline}`, borderRadius: r.control, padding: `${space[1]}px ${space[2]}px` }}>
             <option value="maker">{DEV_MAP_SANDBOX_COPY.maker}</option>
             <option value="reader">{DEV_MAP_SANDBOX_COPY.reader}</option>
+            <option value="page">{DEV_MAP_SANDBOX_COPY.page}</option>
           </select>
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: space[2] }}>
@@ -110,8 +133,10 @@ export default function DevMapSandbox() {
         <h2 id="map-sandbox-canvas" style={HEADING}>
           {DEV_MAP_SANDBOX_COPY.canvas}
         </h2>
-        <div style={{ overflowX: "auto", maxWidth: mode === "reader" ? width : undefined }}>
-          {mode === "reader" ? (
+        <div style={{ overflowX: "auto", maxWidth: mode !== "maker" ? width : undefined }}>
+          {mode === "page" ? (
+            <ReaderMap key={name} view={pageView} announce={() => undefined} onRead={() => undefined} phone={phone} />
+          ) : mode === "reader" ? (
             <MapCanvas key={name} layout={drawn} steps={[...fixture.steps]} groups={[...fixture.groups]} files={[...fixture.files]} making={fixture.making} results={fixture.results} mode="reader" />
           ) : (
             <BuildAnnouncer>
@@ -152,13 +177,27 @@ export default function DevMapSandbox() {
   );
 }
 
-const keep = () => Promise.resolve();
-
-/** The editor on a fixture: its steps are kept here, and nothing is written. */
+/** The editor on a fixture: its steps are kept here, and nothing is written; it counts what it would have written. */
 function DevEditor({ fixture, layout }: { fixture: ReturnType<typeof mapSandboxFixture>; layout: MapLayout }) {
   const build = useMemo(() => ({ steps: [...fixture.steps], groups: [...fixture.groups], files: [...fixture.files], making: fixture.making, results: fixture.results }), [fixture]);
-  const editor = useMapEditorFor({ ...build, stored: layout, save: keep });
-  // MS-14: the map file names the fixture by its name, so a file copied here can be dropped back here.
-  const identity = useMemo(() => ({ title: fixture.label, slug: fixture.name }), [fixture]);
-  return <MapEditor editor={editor} {...build} identity={identity} />;
+  const [saves, setSaves] = useState(0);
+  const editor = useMapEditorFor({
+    ...build,
+    stored: layout,
+    save: () => {
+      setSaves((count) => count + 1);
+      return Promise.resolve();
+    },
+  });
+  // MS-14: the map file names the fixture by its name, so a file copied here can be dropped back here. MS-15: the support inbox
+  // is named as the example files name it (`design/reference/sandbox/examples/`), so they can be dropped here too.
+  const identity = useMemo(() => (fixture.name === "supportInbox" ? { title: fixture.label, slug: "support-inbox-triage", maker: "neoscaleai" } : { title: fixture.label, slug: fixture.name }), [fixture]);
+  return (
+    <>
+      <p data-testid="map-sandbox-saves" style={{ margin: 0, fontSize: textStep.body, color: t.text2 }}>
+        {DEV_MAP_SANDBOX_COPY.saves(saves)}
+      </p>
+      <MapEditor editor={editor} {...build} identity={identity} />
+    </>
+  );
 }

@@ -13,7 +13,6 @@ import type { BuildStepsView } from "@/pages/site/build/buildModel";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 
 import { BuildList, NEST_LIST_COPY, type BuildListProps } from "./BuildList";
-import { SessionMapColumn } from "./SessionMap";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -142,13 +141,10 @@ describe("the List (CA-04 P2)", () => {
 });
 
 describe("the Map (CA-04 P2, CA-17 P4)", () => {
-  it("does not draw tiles inside a step: the Map shows sessions only, and the panel lists a session's tiles", () => {
+  it("lists a session's top-level tiles for the panel, not what a step sends with it", () => {
     const steps = buildSteps(tree());
     const model = sessionMapFor({ groups: [{ key: "s1", kind: "typed", sessionId: null, number: 1, tool: "Claude", model: null, startedAt: "2026-10-09", stepNumbers: steps.map((step) => step.number) }], steps, files: [], making: {} });
     expect(model.tiles.s1.map((tile) => tile.title)).toEqual(steps.map((step) => step.title ?? step.defaultTitle));
-    render(<SessionMapColumn model={model} direction="horizontal" selected={null} onSelect={() => undefined} />);
-    expect(screen.getAllByTestId("map-box")).toHaveLength(1);
-    expect(document.body.textContent).not.toContain("order-form.tsx");
   });
 });
 
