@@ -56,7 +56,7 @@ The map is one filled rectangle on a 12-column grid. You describe it top to bott
 7. A tile can never sit above a tile that comes before it in the build. A tile it uses must be in the same row or a row above.
 8. Optional box settings: \`Stack\`, \`Across\`, \`Grid 2\` or \`Grid 3\`; \`notes left\` or \`notes right\`; \`indent N\` (\`indent N:2\` for two levels, up to 3); \`show N: text settings\` to show more of tile N; \`fill\`, \`border\` and \`corners\` from the palette below; \`collapsed\`.
 9. Optional lines under a box: \`Title:\`, \`Explanation:\`, \`Note N:\` (a note beside tile N).
-10. \`Frame: Part A\` on the line under a \`## Row\` heading draws a frame around that row. \`Frame: S2\` frames it as one session.
+10. \`Frame: Part A\` on the line under a \`## Row\` heading draws a frame around that row; rows next to each other with the same frame share one. \`Frame: S2\` frames it as one session.
 11. \`## Two-way\` lists pairs as \`1 <-> 4\`, or \`S1 <-> S2\` for two sessions. Use only pairs from "What can run at the same time".
 12. Do not write lines between tiles. They come from the build.
 13. A row can be text only: \`- Text · cols 12\` with the text on the next line.
