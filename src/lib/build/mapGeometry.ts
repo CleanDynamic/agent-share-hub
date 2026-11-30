@@ -35,6 +35,8 @@ export const LEADER_DROP = 24;
 export const MAP_GEOMETRY_COPY = {
   canvasTooNarrow: (px: number) => `These boxes need a canvas at least ${px} px wide.`,
   boxTooNarrow: (px: number) => `A box can't be narrower than ${px} px at this width.`,
+  /** MS-13: said at the width handle, naming the box. */
+  boxNeeds: (name: string, px: number) => `Box ${name} needs at least ${px} px`,
 };
 
 /* ── what geometry needs from outside ── */
@@ -128,9 +130,9 @@ function minWidthOf(node: MapNode, boxMin: number): number {
  * Widths for children wanting `raw`, each at least its `min`, sharing `room`: a child under its minimum is raised to it and
  * the others give up the space in proportion. `squeezed`: some child had to be raised.
  */
-function giveRoom(raw: readonly number[], mins: readonly number[], room: number): { widths: number[]; squeezed: boolean } {
+function giveRoom(raw: readonly number[], mins: readonly number[], room: number): { widths: number[]; squeezed: boolean; short: number[] } {
   const least = sum(mins);
-  if (least > room + EPSILON) return { widths: mins.map((min) => (min * room) / least), squeezed: true };
+  if (least > room + EPSILON) return { widths: mins.map((min) => (min * room) / least), squeezed: true, short: mins.map((_, at) => at) };
   const fixed = new Set<number>();
   let widths = [...raw];
   for (;;) {
@@ -144,7 +146,7 @@ function giveRoom(raw: readonly number[], mins: readonly number[], room: number)
     const freeCount = raw.length - fixed.size;
     widths = raw.map((want, at) => (fixed.has(at) ? mins[at] : freeWant > 0 ? (want * left) / freeWant : left / freeCount));
   }
-  return { widths, squeezed: fixed.size > 0 };
+  return { widths, squeezed: fixed.size > 0, short: [...fixed].sort((a, b) => a - b) };
 }
 
 /* ── widths ── */
@@ -152,12 +154,15 @@ function giveRoom(raw: readonly number[], mins: readonly number[], room: number)
 interface Span { x: number; width: number }
 
 /** Every node's left edge and width at a canvas width, and why the stored proportions don't fit, if they don't. */
-function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<string, Span>; problem: string | null } {
+function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<string, Span>; problem: string | null; narrow: string | null } {
   const spans = new Map<string, Span>();
   const boxMin = minBoxWidth(width);
   const ends = columnLinesOf(width).filter((_, at) => at % 2 === 1);
   const rootMin = minWidthOf(layout.root, boxMin);
   let problem: string | null = rootMin > width + EPSILON ? MAP_GEOMETRY_COPY.canvasTooNarrow(Math.ceil(rootMin)) : null;
+  /** MS-13: the first box that would be narrower than the minimum, for the refusal to name. */
+  let narrow: string | null = null;
+  const firstBox = (node: MapNode): string => (node.kind === "box" || node.collapsed ? node.id : node.kind === "region" ? firstBox(node.child) : firstBox(node.children[0]));
   const place = (node: MapNode, x: number, w: number) => {
     spans.set(node.id, { x, width: w });
     if (node.kind === "box" || node.collapsed) return;
@@ -167,7 +172,10 @@ function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<
     const room = w - (count - 1) * GUTTER;
     const mins = node.children.map((kid) => minWidthOf(kid, boxMin));
     const given = giveRoom(node.sizes.map((size) => size * room), mins, room);
-    if (given.squeezed) problem ??= MAP_GEOMETRY_COPY.boxTooNarrow(Math.ceil(boxMin));
+    if (given.squeezed) {
+      problem ??= MAP_GEOMETRY_COPY.boxTooNarrow(Math.ceil(boxMin));
+      narrow ??= firstBox(node.children[given.short[0] ?? 0]);
+    }
     // Each boundary lands on a grid column's right edge when within `snap` of one, so columns line up across branches, and
     // on a whole pixel otherwise. A snap that would take a child under its minimum is skipped.
     const rights: number[] = [];
@@ -192,7 +200,8 @@ function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<
     });
   };
   place(layout.root, 0, width);
-  return { spans, problem };
+  if (problem && narrow === null) narrow = firstBox(layout.root);
+  return { spans, problem, narrow };
 }
 
 /**
@@ -201,6 +210,12 @@ function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<
  */
 export function fitsWidth(layout: Pick<MapLayout, "root">, width: number): string | null {
   return widthsOf(layout, width).problem;
+}
+
+/** MS-13: the box a width would make too narrow, and the width it needs at least, or null when the layout fits. */
+export function narrowBox(layout: Pick<MapLayout, "root">, width: number): { id: string; needs: number } | null {
+  const found = widthsOf(layout, width);
+  return found.problem && found.narrow ? { id: found.narrow, needs: Math.ceil(minBoxWidth(width)) } : null;
 }
 
 /** `fitsWidth` at the layout's own width: the `fits` check MS-01's operations take. */
@@ -471,6 +486,29 @@ export function snapWidth(px: number): number {
   const preset = widthPresets().find(({ width }) => Math.abs(width - px) <= GUTTER);
   const snapped = preset ? preset.width : Math.round(px / MAP_GRID.columns) * MAP_GRID.columns;
   return Math.min(MAP_WIDTH.max, Math.max(MAP_WIDTH.min, snapped));
+}
+
+/** The name of a preset a width is exactly, or null. */
+export function presetOf(width: number): MapWidthPreset | null {
+  return widthPresets().find((preset) => preset.width === width)?.key ?? null;
+}
+
+/** MS-13: one step of the keyboard: the grid step either way from the nearest grid line, clamped, with no catch to a preset. */
+export function stepWidth(width: number, direction: 1 | -1): number {
+  const column = MAP_GRID.columns;
+  const next = width % column === 0 ? width + direction * column : (direction > 0 ? Math.ceil(width / column) : Math.floor(width / column)) * column;
+  return Math.min(MAP_WIDTH.max, Math.max(MAP_WIDTH.min, next));
+}
+
+/**
+ * MS-13: a width asked for (a drag's free pixels, already snapped by the caller or not), checked against the layout. Snapped
+ * here when `snap`; refused when a box would be narrower than the minimum, naming it with `nameOf`.
+ */
+export function widthChange(layout: Pick<MapLayout, "root" | "width">, asked: number, nameOf: (boxId: string) => string, snap = true): { ok: true; width: number } | { ok: false; width: number; reason: string } {
+  const width = snap ? snapWidth(asked) : Math.min(MAP_WIDTH.max, Math.max(MAP_WIDTH.min, asked));
+  const narrow = narrowBox(layout, width);
+  if (!narrow) return { ok: true, width };
+  return { ok: false, width, reason: MAP_GEOMETRY_COPY.boxNeeds(nameOf(narrow.id), narrow.needs) };
 }
 
 // `phoneOrder` lives in `mapOrder.ts` (MS-03): it reads tile bands, and this module never imports that one.

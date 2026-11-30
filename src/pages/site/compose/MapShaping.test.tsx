@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
 import { geometryOf, MAP_GRID, minBoxWidth, type SharedEdge } from "@/lib/build/mapGeometry";
+import { MAP_VIEW } from "@/lib/build/mapView";
 import { boxes, MAP_LAYOUT_COPY, mapLayoutRefusal, nodeById, type MapLayout, type MapSplit } from "@/lib/build/mapLayout";
 import { orderFacts, orderRefusal } from "@/lib/build/mapOrder";
 
@@ -58,7 +59,11 @@ function oneLayout() {
   expect(new Set(boxIds).size).toBe(boxIds.length);
   expect(new Set(tileIds).size).toBe(tileIds.length);
   expect([...boxIds].sort()).toEqual(boxes(drawn).map((box) => box.id).sort());
-  expect([...tileIds].sort()).toEqual(boxes(drawn).flatMap((box) => box.tiles).sort());
+  // MS-13: a big map draws the tiles of the boxes near the screen only; the boxes far away are empty rectangles. Every tile
+  // drawn is the drawn layout's, and a map that small draws them all.
+  const all = boxes(drawn).flatMap((box) => box.tiles).sort();
+  if (all.length > MAP_VIEW.minimapOver) expect(all).toEqual(expect.arrayContaining(tileIds));
+  else expect([...tileIds].sort()).toEqual(all);
 }
 
 function draw(name: MapSandboxName = "supportInbox") {

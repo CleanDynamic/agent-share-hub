@@ -76,6 +76,10 @@ import { MAP_REGIONS_COPY, useRegions, type Regions } from "./MapRegions";
 import { useInside } from "./MapInside";
 import { useLines } from "./MapLineTools";
 import { useStyleTools } from "./MapStyle";
+import { useWidthHandle } from "./MapSize";
+import { MapMinimap } from "./MapMinimap";
+import { MapStack, MapStackNote } from "./MapStack";
+import { tileCountOf } from "@/lib/build/mapView";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -126,6 +130,9 @@ export const MAP_EDITOR_UI_COPY = {
   restartConfirm: "Start from the build",
   restarted: "The map starts from the build again.",
 };
+
+/** MS-13: how far below the well's top a box revealed from Sources stops. */
+const REVEAL_MARGIN = 12;
 
 /* ── the editor's state, made where it outlives the tab ── */
 
@@ -273,7 +280,6 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   const { steps, groups, files, making, results = NO_RESULTS } = build;
   const names = useNames(build);
   const wide = useMinWidth(EDITOR.foldBelow);
-  const [sheet, setSheet] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [confirming, setConfirming] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -281,12 +287,20 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
   const facts = useMemo(() => orderFacts(steps, groups, files, results), [steps, groups, files, results]);
   const { layout, selected, geometry } = editor;
   const announce = useAnnounce();
+  const size = useWidthHandle({ layout, apply: editor.apply, announce, nameOf: (id) => boxTitle(layout, id, names), zoom });
 
   /* ── actions ── */
   const boxEl = (id: string) => scroller.current?.querySelector<HTMLElement>(`[data-box-id="${id}"]`) ?? null;
+  /** MS-13: scroll the canvas's own well (never the page) so the box is at its top, then flash it once. */
   const reveal = (el: HTMLElement | null) => {
     if (!el) return;
-    el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const well = scroller.current;
+    if (well) {
+      const at = el.getBoundingClientRect();
+      const room = well.getBoundingClientRect();
+      well.scrollTop += at.top - room.top - REVEAL_MARGIN;
+      if (at.left < room.left || at.right > room.right) well.scrollLeft += at.left - room.left - REVEAL_MARGIN;
+    }
     flashOutline(el);
   };
   const doRemove = (id: string) => {
@@ -528,24 +542,27 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     editor.apply({ ok: true, layout: { ...layout, numbers }, changed: [] }, MAP_EDITOR_UI_COPY.numbered(label));
   };
 
+  /* MS-13: editing needs at least 1024 wide. Narrower, the Map view is the stack, read only. */
+  if (!wide) {
+    return (
+      <div data-testid="map-editor" data-read-only="" style={{ display: "flex", flexDirection: "column", gap: EDITOR.toolbarGap, minWidth: 0 }}>
+        <MapStackNote />
+        <MapStack layout={layout} steps={steps} groups={groups} files={files} making={making} results={results} mode="maker" />
+      </div>
+    );
+  }
+
   const sources = <MapSources build={build} names={names} editor={editor} regions={regions} onPlace={place} onTakeOff={takeOff} onReveal={(id) => reveal(boxEl(id))} onPressSource={moving.onPressSource} onSourceKey={moving.onSourceKey} />;
   const problems = editor.problems;
 
   return (
     <div data-testid="map-editor" style={EDITOR_COLUMNS}>
-      {wide ? (
-        <section aria-labelledby="map-sources-heading" data-testid="map-sources" style={EDITOR_SOURCES}>
-          {sources}
-        </section>
-      ) : null}
+      <section aria-labelledby="map-sources-heading" data-testid="map-sources" style={EDITOR_SOURCES}>
+        {sources}
+      </section>
       <div ref={column} data-testid="map-canvas-column" tabIndex={-1} onKeyDown={onKeyDown} style={{ ...EDITOR_CANVAS_COLUMN, outline: "none" }}>
         <div role="toolbar" aria-label={MAP_EDITOR_UI_COPY.toolbar} data-testid="map-toolbar" style={{ ...TOOLBAR, justifyContent: "space-between" }}>
           <div style={TOOLBAR_GROUP} data-toolbar-group="tools">
-            {wide ? null : (
-              <ToolbarButton testId="map-sources-button" expanded={sheet} onClick={() => setSheet(true)}>
-                {MAP_EDITOR_UI_COPY.heading}
-              </ToolbarButton>
-            )}
             <ToolbarButton
               testId="map-tool-select"
               pressed={lines.tool === null}
@@ -581,6 +598,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 { value: "part", label: MAP_EDITOR_UI_COPY.numbersPart },
               ]}
             />
+            {size.readout}
             <ToolbarButton testId="map-zoom-out" label={MAP_EDITOR_UI_COPY.zoomOut} disabled={zoom <= ZOOM.min + 0.001} onClick={() => setZoom((was) => clampZoom(was - ZOOM.step))}>
               −
             </ToolbarButton>
@@ -606,6 +624,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           </div>
         ) : null}
         {lines.suggestion}
+        <div style={{ position: "relative", minWidth: 0 }}>
         <div ref={scroller} data-testid="map-scroll" style={EDITOR_SCROLL}>
           <div style={{ position: "relative", width: drawnWidth * zoom, height: drawnHeight === undefined ? undefined : drawnHeight * zoom }}>
             <div style={{ position: "relative", width: drawnWidth, transform: zoom === 1 ? undefined : `scale(${zoom})`, transformOrigin: "0 0" }}>
@@ -644,6 +663,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
                 {lines.layer}
               </div>
             </div>
+            {size.handle(drawnWidth * zoom, (drawnHeight ?? 0) * zoom)}
             {selectedRect ? (
               <FloatingBar
                 rect={selectedRect}
@@ -685,14 +705,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
             ) : null}
           </div>
         </div>
+        {geometry ? <MapMinimap geometry={geometry} tiles={tileCountOf(layout)} scroller={scroller} zoom={zoom} /> : null}
+        </div>
       </div>
-      {wide ? null : (
-        <BottomSheet open={sheet} onOpenChange={setSheet} title={MAP_EDITOR_UI_COPY.heading} hideTitle>
-          <div data-testid="map-sources" style={{ ...EDITOR_SOURCES, width: "auto", flex: "1 1 auto", padding: 16 }}>
-            {sources}
-          </div>
-        </BottomSheet>
-      )}
       {moving.copy}
       {editor.restart ? (
         <SmallWindow
