@@ -11,6 +11,9 @@
    `useShaping` (`MapShaping.tsx`): their buttons in the bar, their edges and cut over the canvas, their keys (S, and Ctrl or
    Cmd with the arrows) before the editor's own.
 
+   MS-14: the toolbar's file group is `useMapFile` (`MapFile.tsx`): Copy for chat, Open file, a map file dropped on the Map
+   view or pasted on the canvas column, and the check window that applies it on Replace map.
+
    KEYS act only while the focus is in the canvas column, so the List's keep working: Tab moves through boxes in reading
    order, the arrows move between a box's tiles, Enter enters a box and Escape leaves it, then clears the selection; Delete
    removes the selected box; Ctrl or Cmd Z and Shift Z undo and redo the map. The List's own keys are stopped here (they would
@@ -80,6 +83,8 @@ import { useWidthHandle } from "./MapSize";
 import { MapMinimap } from "./MapMinimap";
 import { MapStack, MapStackNote } from "./MapStack";
 import { tileCountOf } from "@/lib/build/mapView";
+import type { MapFileBuild } from "@/lib/build/mapFile";
+import { useMapFile } from "./MapFile";
 
 /** Every string the editor says. */
 export const MAP_EDITOR_UI_COPY = {
@@ -274,9 +279,15 @@ function boxTitle(layout: MapLayout, id: string, names: Names): string {
 
 export interface MapEditorProps extends MapBuild {
   editor: MapEditorState;
+  /** MS-14: what a map file names: the build's title, its slug (or id) and the maker's handle. */
+  identity?: Pick<MapFileBuild, "title" | "slug" | "id" | "maker">;
+  /** MS-14: the composer's short toast, for Copy for chat. */
+  notify?: (sentence: string) => void;
 }
 
-export function MapEditor({ editor, ...build }: MapEditorProps) {
+const NO_IDENTITY: Pick<MapFileBuild, "title" | "slug" | "id" | "maker"> = {};
+
+export function MapEditor({ editor, identity = NO_IDENTITY, notify, ...build }: MapEditorProps) {
   const { steps, groups, files, making, results = NO_RESULTS } = build;
   const names = useNames(build);
   const wide = useMinWidth(EDITOR.foldBelow);
@@ -542,6 +553,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
     editor.apply({ ok: true, layout: { ...layout, numbers }, changed: [] }, MAP_EDITOR_UI_COPY.numbered(label));
   };
 
+  /* ── MS-14: the map file: Copy for chat, Open file, a drop or a paste, the check ── */
+  const mapFile = useMapFile({ editor, steps, groups, files, making, results, identity, announce, notify, enabled: wide });
+
   /* MS-13: editing needs at least 1024 wide. Narrower, the Map view is the stack, read only. */
   if (!wide) {
     return (
@@ -560,7 +574,7 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
       <section aria-labelledby="map-sources-heading" data-testid="map-sources" style={EDITOR_SOURCES}>
         {sources}
       </section>
-      <div ref={column} data-testid="map-canvas-column" tabIndex={-1} onKeyDown={onKeyDown} style={{ ...EDITOR_CANVAS_COLUMN, outline: "none" }}>
+      <div ref={column} data-testid="map-canvas-column" tabIndex={-1} onKeyDown={onKeyDown} onPaste={mapFile.onPaste} style={{ ...EDITOR_CANVAS_COLUMN, outline: "none" }}>
         <div role="toolbar" aria-label={MAP_EDITOR_UI_COPY.toolbar} data-testid="map-toolbar" style={{ ...TOOLBAR, justifyContent: "space-between" }}>
           <div style={TOOLBAR_GROUP} data-toolbar-group="tools">
             <ToolbarButton
@@ -580,6 +594,9 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           </div>
           <div style={TOOLBAR_GROUP} data-toolbar-group="helpers">
             {style.toolbar}
+          </div>
+          <div style={TOOLBAR_GROUP} data-toolbar-group="file">
+            {mapFile.toolbar}
           </div>
           <div style={TOOLBAR_GROUP} data-toolbar-group="view">
             <span aria-hidden="true" style={{ ...text(textStep.meta, 400, t.text2), marginRight: 4 }}>
@@ -706,9 +723,11 @@ export function MapEditor({ editor, ...build }: MapEditorProps) {
           </div>
         </div>
         {geometry ? <MapMinimap geometry={geometry} tiles={tileCountOf(layout)} scroller={scroller} zoom={zoom} /> : null}
+        {mapFile.overlay}
         </div>
       </div>
       {moving.copy}
+      {mapFile.window}
       {editor.restart ? (
         <SmallWindow
           open={editor.restart.asking}
