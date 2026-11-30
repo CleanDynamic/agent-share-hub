@@ -2581,6 +2581,9 @@ function SandboxPageBody() {
     },
     onSaveError: (cause, retry) => sayFailed(cause, MAP_EDITOR_COPY.saveFailed, retry),
   });
+  /* MS-14: what a map file names: the build's slug (or id), its title and the maker's handle. */
+  const buildSlug = (build as { slug?: string | null } | null)?.slug ?? null;
+  const mapIdentity = useMemo(() => ({ title: viewProps.title, slug: buildSlug, id: buildId ?? null, maker: maker.handle }), [viewProps.title, buildSlug, buildId, maker.handle]);
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
@@ -2589,7 +2592,7 @@ function SandboxPageBody() {
         selected={mapSelected}
         onSelect={select}
         shownLine={mapSettings.onBuildPage ? "Shown on build page" : "Not on build page"}
-        editor={<MapEditor editor={mapEditor} steps={steps as Step[]} groups={groups as SessionGroup[]} files={mapFiles} making={madeShown} results={listFacts.results as ListResult[]} />}
+        editor={<MapEditor editor={mapEditor} steps={steps as Step[]} groups={groups as SessionGroup[]} files={mapFiles} making={madeShown} results={listFacts.results as ListResult[]} identity={mapIdentity} notify={(sentence) => buildHistory.notify(sentence, { undo: false })} />}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),

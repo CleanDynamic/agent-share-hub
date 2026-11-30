@@ -158,5 +158,7 @@ const keep = () => Promise.resolve();
 function DevEditor({ fixture, layout }: { fixture: ReturnType<typeof mapSandboxFixture>; layout: MapLayout }) {
   const build = useMemo(() => ({ steps: [...fixture.steps], groups: [...fixture.groups], files: [...fixture.files], making: fixture.making, results: fixture.results }), [fixture]);
   const editor = useMapEditorFor({ ...build, stored: layout, save: keep });
-  return <MapEditor editor={editor} {...build} />;
+  // MS-14: the map file names the fixture by its name, so a file copied here can be dropped back here.
+  const identity = useMemo(() => ({ title: fixture.label, slug: fixture.name }), [fixture]);
+  return <MapEditor editor={editor} {...build} identity={identity} />;
 }
