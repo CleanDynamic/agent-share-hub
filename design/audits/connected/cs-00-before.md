@@ -11,7 +11,7 @@
 - `KitPages.tsx` registers dev pages in `VIEWS`, and `App.tsx` mounts `/dev/kit/pages/:page` behind `import.meta.env.DEV`. Entries in `UNFRAMED` draw without the site frame; the connected page is one, as the source page drew its shots bare.
 - `#workstream-<key>` is the part address read today (`BuildPage.tsx`), not `#part-<key>`; inventory table 5 records it.
 - The project pins a Playwright whose browser is not installed here; screenshots use the preinstalled Chromium at `/opt/pw-browsers/chromium`.
-- `npx tsc --noEmit -p tsconfig.app.json` reports 30 errors on main before this change, all in `src/lib/build/map*.ts` (narrowing of `MapRegion | MapSplit` and of result unions). None is in a file this prompt touches.
+- `npx tsc --noEmit -p tsconfig.app.json` reports 30 errors on main before this change, all in the map modules and their tests (`src/lib/build/map*.ts`, `src/pages/site/compose/Map*.tsx`, `mapMoving.ts`, `MapCanvas.test.tsx`, `MapInside.test.tsx`): narrowing of `MapRegion | MapSplit` and of result unions, and readonly arrays. None is in a file this prompt touches.
 
 ## Plan
 
