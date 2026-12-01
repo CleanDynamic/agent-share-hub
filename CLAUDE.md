@@ -15,3 +15,7 @@ The prompts **BF-00 to BF-15** are in `design/prompts/bf-series/`: `README.md` h
 ## MS series (Map sandbox)
 
 The prompts **MS-00 to MS-15**, plus **MS-07b** and **MS-08b** (each runs straight after the prompt it follows), are in `design/prompts/ms-series/`: `README.md` holds the order, the rules, the stored shape and the decisions, `MODEL.md` holds the full model, and each prompt is `MS-nn-<name>.md`. When asked to run "MS-01", "ms 1", "MS-07b", "MS-08b" or similar, open the file with that number and follow it. The boards it compares against are the pictures in `design/reference/sandbox/`, with example map files in `design/reference/sandbox/examples/`.
+
+## CS series (Connected site)
+
+The prompts **CS-00 to CS-16** are in `design/prompts/cs-series/`: `README.md` holds the order, the rules, the decisions and the vocabulary, `CONNECTIVITY.md` holds what the site is for, its terms and how pieces connect, and each prompt is `CS-nn-<name>.md`. When asked to run "CS-01", "cs 1" or similar, open the file with that number and follow it. The boards it compares against are the pictures in `design/reference/connected/`.
