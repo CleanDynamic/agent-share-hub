@@ -82,6 +82,8 @@ export interface PostThreadProps {
   connector?: ThreadConnector;
   /** The first post's text is cut after this many lines while the thread is closed; a cut text alone makes Show more appear. */
   clampLines?: number;
+  /** CS-03: no "Show more / Show less" row: the group that holds the thread folds instead. Not for `page`. */
+  noToggle?: boolean;
   /** Replaces post 1's body (a rebuild's note and its "Rebuilt from" card stay with the first post). */
   first?: ReactNode;
   /** Prompt 20: the phone feed's thread: 15/20 words, 24 between posts, the toggle in 15 Text 3. */
@@ -113,6 +115,7 @@ export function PostThread({
   onIntent,
   connector,
   clampLines,
+  noToggle = false,
   first: firstSlot,
   feed = false,
   x,
@@ -237,7 +240,7 @@ export function PostThread({
           <span style={{ flexGrow: 1 }} />
           {footer}
         </div>
-      ) : foldable ? (
+      ) : foldable && !noToggle ? (
         <Toggle buttonRef={toggleRef} open={open} more={rest.length} controls={regionId} phone={phone} feed={feed} x={x} onPress={press} onIntent={open ? undefined : onIntent} />
       ) : null}
     </div>

@@ -32,9 +32,7 @@ import { Row } from "@/components/brand/Row";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { StripedBar, type StripedBarTick } from "@/components/brand/StripedBar";
 import { UnderlineTabs } from "@/components/brand/UnderlineTabs";
-import { PostThread } from "@/components/post/PostThread";
-import { PostRefsProvider } from "@/components/post/RefLinks";
-import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
+import { space } from "@/lib/theme/space";
 import {
   BETWEEN,
   useIsPhone,
@@ -61,6 +59,7 @@ import type {
 } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
+import { PostGroup } from "./PostGroup";
 import { DetailsGroup, NeedPanel, StepsList, stepDomId, toolLookup } from "./BuildSteps";
 import { ReaderDetails } from "./ReaderDetails";
 import { ReaderSelectionProvider } from "./readerSelection";
@@ -738,9 +737,8 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
 const ellipsis: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
 /**
- * A build that has a thread opens with it, as three things on the surface and no boxes (grammar 2): the title block
- * (figure, meta, one byline, one action group), then the Post section (its head, the first post open, the rest behind
- * the feed's own toggle, the engagement icons at the end of that row).
+ * A build that has a thread opens with the title block (figure, meta, one byline, one action group) and the thread's
+ * engagement row. CS-03: the post is a group of the List, drawn by `PostGroup` between this and The build.
  */
 function ThreadHero({
   hero,
@@ -770,21 +768,8 @@ function ThreadHero({
     <section data-testid="build-hero" data-hero="thread" aria-label="The build" style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
       <TitleBlock hero={hero} thread={thread} actions={actions} phone={phone} announce={announce} />
 
-      {/* Synth 08: the post is the feed post, with no heading over it; the thread's "1 of 3 posts · Show more" is its own toggle. */}
-      <section data-testid="build-thread" aria-label="Post" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-        <div data-testid="build-posts" style={{ minWidth: 0, maxWidth: 680 }}>
-          {/* CA-07: a picture in the post opens full screen. */}
-          <MediaViewerProvider>
-            {thread.refs ? (
-              <PostRefsProvider value={thread.refs}>
-                <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="page" phone={phone} resetKey={thread.build.id} footer={engagement} />
-              </PostRefsProvider>
-            ) : (
-              <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="page" phone={phone} resetKey={thread.build.id} footer={engagement} />
-            )}
-          </MediaViewerProvider>
-        </div>
-      </section>
+      {/* CS-03: the engagement row stays with the title block; the post itself is the group below it (`PostGroup`). */}
+      <div data-testid="build-engagement" style={{ minWidth: 0 }}>{engagement}</div>
     </section>
   );
 }
@@ -900,6 +885,7 @@ function DesktopBuild(props: BuildViewProps) {
 
   /* One layout, with a thread or without: the main panel holds the title block, the post when there is one, The build and the
      classification; the side panel holds What you need, Before you send it and, for the maker, Completeness. */
+  const post = hero.thread && hero.thread.posts.length > 0 ? hero.thread : null;
   const title = hero.thread ? <ThreadHero hero={hero} thread={hero.thread} actions={actions} phone={false} announce={announce} /> : <Hero hero={hero} actions={actions} phone={false} announce={announce} />;
   return (
     <>
@@ -907,8 +893,20 @@ function DesktopBuild(props: BuildViewProps) {
       <ReaderSelectionProvider>
       <div data-testid="build-main-row" style={panelColumns("two", { between: !wideSide })}>
         <div data-testid="build-wide-column" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 40 }}>
-          {title}
-          {steps ? <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn /> : null}
+          {/* CS-03: with a post, the title block, the post group and The build are 24 apart, as two part groups are. */}
+          {post && steps ? (
+            <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
+              {title}
+              <PostGroup thread={post} phone={false} />
+              <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn />
+            </div>
+          ) : (
+            <>
+              {title}
+              {post ? <PostGroup thread={post} phone={false} /> : null}
+              {steps ? <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn /> : null}
+            </>
+          )}
           {props.classification}
           {props.discussed}
         </div>

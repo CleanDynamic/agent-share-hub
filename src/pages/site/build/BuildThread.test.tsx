@@ -84,7 +84,7 @@ afterEach(() => {
 });
 
 describe("the build page with a thread", () => {
-  it("shows the byline with a 20 avatar and no marks, and post 1 open behind a toggle, with no well, no result window and no shape tag", () => {
+  it("shows the byline with a 20 avatar and no marks, and the post as a group with every post open, with no well, no result window and no shape tag", () => {
     mount(props());
     const hero = screen.getByTestId("build-hero");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -96,18 +96,16 @@ describe("the build page with a thread", () => {
     expect(row.querySelector('[data-ui="avatar"]')?.getAttribute("style") ?? row.innerHTML).toMatch(/20px/);
     expect(screen.queryByTestId("build-shape-tag")).toBeNull();
 
-    expect(within(hero).getByText("First I sorted the inbox by hand.")).toBeTruthy();
-    expect(hero.querySelector('[data-thread-mode="page"]')).not.toBeNull();
-    expect(hero.querySelector("[data-post-region]")?.getAttribute("data-post-region")).toBe("closed");
-    // Synth 08: the toggle says where the thread stands: "1 of 3 posts · Show more".
-    expect(within(hero).getByRole("button", { name: "1 of 3 posts · Show more" })).toBeTruthy();
-    fireEvent.click(within(hero).getByRole("button", { name: /show more/i }));
-    for (const text of ["Then I taught the agent the rules.", "It now clears forty a day."]) {
-      expect(within(hero).getByText(text)).toBeTruthy();
+    /* CS-03: the post is the group below the title block: every post shown, no "Show more" row, the group folds. */
+    const group = screen.getByTestId("build-thread");
+    expect(hero.contains(group)).toBe(false);
+    for (const text of ["First I sorted the inbox by hand.", "Then I taught the agent the rules.", "It now clears forty a day."]) {
+      expect(within(group).getByText(text)).toBeTruthy();
     }
-    expect(hero.querySelector("[data-post-region]")?.getAttribute("data-post-region")).toBe("open");
+    expect(group.querySelector('[data-thread-mode="open"]')).not.toBeNull();
+    expect(within(group).queryByRole("button", { name: /show more|show less/i })).toBeNull();
+    expect(within(group).getByTestId("post-group-count").textContent).toBe("3 posts");
     expect(within(hero).queryByRole("heading", { level: 2, name: "Post" })).toBeNull();
-    expect(within(hero).getByRole("button", { name: "Show less" })).toBeTruthy();
 
     expect(within(hero).queryByRole("img", { name: /· Result$/ })).toBeNull();
     expect(hero.querySelector('[data-ui="picture-light"]')).toBeNull();
@@ -161,20 +159,29 @@ describe("the build page with a thread", () => {
     expect(screen.getByTestId("build-author-row")).toBeTruthy();
   });
 
-  it("puts the actions in the title block and the engagement row under the post, with no Rebuild in it", () => {
+  it("puts the actions and the engagement row with the title block, and no Rebuild in the row", () => {
     mount(props());
-    // Synth 08: the title and its actions are the head of the main panel.
     expect(within(screen.getByTestId("build-title-block")).getByRole("heading", { level: 1 })).toBeTruthy();
     expect(within(screen.getByTestId("build-title-block")).getByRole("group", { name: "Take this build" })).toBeTruthy();
     const hero = screen.getByTestId("build-hero");
     const engagement = within(hero).getByTestId("engagement-row");
     expect(engagement.querySelector('[data-engagement-action="rebuild"]')).toBeNull();
     expect(hero.querySelector('a[href="/rebuild/inbox-triage"]')).toBeNull();
-    const foot = hero.querySelector("[data-post-foot]") as HTMLElement;
-    expect(foot.contains(engagement)).toBe(true);
-    expect(foot.querySelector("[data-post-toggle]")).not.toBeNull();
-    const posts = screen.getByTestId("build-posts");
-    expect(posts.contains(engagement)).toBe(true);
+    expect(screen.getByTestId("build-thread").contains(engagement)).toBe(false);
+  });
+
+  it("orders the title block, the post group, then The build, 24 apart", () => {
+    screenIs("wide");
+    mount(props());
+    const top = screen.getByTestId("build-top");
+    expect(top.style.gap).toBe("24px");
+    expect(Array.from(top.children).map((child) => child.getAttribute("data-testid"))).toEqual(["build-hero", "build-thread", "build-steps-panel"]);
+  });
+
+  it("draws no group for a build with no post", () => {
+    const p = props();
+    mount({ ...p, hero: { ...p.hero, thread: null } });
+    expect(screen.queryByTestId("build-thread")).toBeNull();
   });
 
   it("draws the credit line for a rebuild, and leaves it to the author row on an original", () => {
