@@ -9,6 +9,8 @@
    - `editor`: `FullPromptWindow` in maker mode for `?open=<id>` (default b4).
    - `part`: `PartWindow` for `?open=<to>` (default Session 4).
    - `notepad`: `Notepad` read-only with the homepage prompt's response.
+   - `tiles` (CS-01): one step of every kind, in the List, on the map and in a strip (`TileVariantContext`'s variants), each
+     with its key text on the notepad layer.
 
    `?w=<px>` sets the List's or the post's width; `?select=<id>` the selected tile (default b4).
 
@@ -25,21 +27,23 @@ import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
+import { CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild, connectedKinds } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
+import { StepTile } from "@/pages/site/compose/StepTile";
 
 import type { DesignPageProps } from "./KitPages";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "tiles";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "tiles"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -117,6 +121,50 @@ export default function ConnectedDemo(_: DesignPageProps) {
           <BuildList {...props} />
         </GroupLabelsProvider>
       </PartRegistryProvider>,
+    );
+  }
+
+  if (shot === "tiles") {
+    const kinds = connectedKinds();
+    const head = (words: string) => <h2 style={{ margin: "0 0 12px", fontFamily: FIGTREE, fontSize: 14, fontWeight: 500, color: t.text }}>{words}</h2>;
+    const listProps: BuildListProps = {
+      phone,
+      steps: kinds,
+      dividers: new Map(),
+      names: { k8: "Vercel" },
+      suggestions: [],
+      intoResult: new Set<string>(),
+      results: [],
+      selectedId: null,
+      onSelect: none,
+      onRename: none,
+      onMove: none,
+      onRemove: none,
+      onAccept: none,
+      onDismiss: none,
+      onAddPrompt: no,
+      onAddAgentPrompt: no,
+      onAddAgentTo: none,
+    } as BuildListProps;
+    return (
+      <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? "16px 14px" : "32px 24px", boxSizing: "border-box", display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr)", gap: 24, alignItems: "start" }}>
+        <section>
+          {head("List")}
+          <BuildList {...listProps} />
+        </section>
+        <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {head("Map")}
+          {kinds.map((step) => (
+            <StepTile key={step.id} tile={{ step }} steps={kinds} names={{ k8: "Vercel" }} variant="map" />
+          ))}
+        </section>
+        <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {head("Strip")}
+          {kinds.map((step) => (
+            <StepTile key={step.id} tile={{ step }} steps={kinds} names={{ k8: "Vercel" }} variant="strip" />
+          ))}
+        </section>
+      </div>
     );
   }
 
