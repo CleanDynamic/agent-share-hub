@@ -1,4 +1,4 @@
-/* CS-00 — /dev/kit/pages/connected?shot=list|post|prompt|editor|part|notepad&open=<id>&theme=noon|dusk.
+/* CS-00 — /dev/kit/pages/connected?shot=list|post|prompt|editor|part|notepad|page&open=<id>&theme=noon|dusk.
 
    The bakery build (`src/dev/fixtures/connected.ts`) drawn with the real components, one state per `?shot=`, for the CS
    series to show its work on. Each later prompt adds its state here and screenshots it into its pull request.
@@ -9,6 +9,9 @@
    - `editor`: `FullPromptWindow` in maker mode for `?open=<id>` (default b4).
    - `part`: `PartWindow` for `?open=<to>` (default Session 4).
    - `notepad`: `Notepad` read-only with the homepage prompt's response.
+   - `page` (CS-02): the build page as `BuildView` lays it out at the window's width: a title block stand-in, `StepsList` (the
+     composer's List, read only, with the List | Map switch), and Details beside it from 1024 up. Add `&fluid=1` so the page takes the
+     window's width, then resize (or screenshot at 1440, 1180, 900 and 390) to see each tier.
 
    `?w=<px>` sets the List's or the post's width; `?select=<id>` the selected tile (default b4).
 
@@ -24,10 +27,15 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
-import { useIsPhone } from "@/components/shell/useMinWidth";
+import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
 import { CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import type { BuildStepsView } from "@/pages/site/build/buildModel";
+import { StepsList } from "@/pages/site/build/BuildSteps";
+import { ReaderDetails } from "@/pages/site/build/ReaderDetails";
+import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
@@ -38,8 +46,8 @@ import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -70,6 +78,26 @@ export default function ConnectedDemo(_: DesignPageProps) {
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);
   const refs = useMemo(() => ({ lookup: refLookup(refGroups({ steps, groups, making })), onGo: none }), [steps, groups, making]);
   const posts = useMemo(() => splitThread(post), [post]);
+  const tier = useWidthTier();
+  /** The bakery as the build page reads it: the steps, the sessions, the parts, the Result and the Map's data. */
+  const pageView = useMemo<BuildStepsView>(() => {
+    const reading = readerSteps(build.tree, making, new Map());
+    const map = readerMap(build.tree, making, new Map());
+    return {
+      steps: reading,
+      results: readerResults(build.tree, new Map()),
+      need: whatYouNeed(reading, build.tree, making, new Map()),
+      counts: buildCounts(reading),
+      map,
+      groups: map.groups,
+      making,
+      mapAvailable: true,
+      onCopy: async () => true,
+      resolveMedia: () => undefined,
+      otherBody: () => null,
+      focus: null,
+    };
+  }, [build, making]);
 
   const page = (children: React.ReactNode) => (
     <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? "16px 14px" : "32px 24px", boxSizing: "border-box" }}>
@@ -78,6 +106,10 @@ export default function ConnectedDemo(_: DesignPageProps) {
       </div>
     </div>
   );
+
+  if (shot === "page") {
+    return <ConnectedPage view={pageView} phone={phone} tier={tier} />;
+  }
 
   if (shot === "post") {
     return page(
@@ -136,5 +168,30 @@ export default function ConnectedDemo(_: DesignPageProps) {
     <PartRegistryProvider registry={registry}>
       <PartWindow steps={steps} groups={groups} names={CONNECTED_NAMES} open={open ?? `session:${groupKey(groups[3])}`} onClose={none} onGo={none} audience="reader" />
     </PartRegistryProvider>
+  );
+}
+
+/** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
+function ConnectedPage({ view, phone, tier }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked" }) {
+  const side = !phone && tier !== "stacked";
+  return (
+    <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? "16px 14px" : "24px", boxSizing: "border-box" }}>
+      <ReaderSelectionProvider>
+        <div style={{ display: "grid", gridTemplateColumns: side ? `minmax(0, 1fr) ${tier === "full" ? 340 : 300}px` : "minmax(0, 1fr)", gap: 16, alignItems: "start", maxWidth: 1232, margin: "0 auto" }}>
+          <div style={{ background: t.surface, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
+            <header data-testid="page-title-block" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>Bakery homepage</h1>
+              <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>A homepage for Crumb, built in four sessions · @maya</p>
+            </header>
+            <StepsList view={view} phone={phone} announce={none} />
+          </div>
+          {side ? (
+            <aside aria-label="Details" style={{ background: t.surface, borderRadius: 12, padding: 20, minWidth: 0, position: "sticky", top: 24 }}>
+              <ReaderDetails steps={view} />
+            </aside>
+          ) : null}
+        </div>
+      </ReaderSelectionProvider>
+    </div>
   );
 }
