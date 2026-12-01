@@ -179,3 +179,26 @@ export function connectedBuild(): { tree: NodeTree[]; steps: Step[]; groups: Ses
   const groups = sessionGroups(steps, connectedMaking.sessions, connectedMaking.session_tools ?? {}, sessionsMetaOf(connectedMaking), sessionOrderOf(connectedMaking), storedWorkstreamsOf(connectedMaking));
   return { tree: connectedTree, steps, groups, making: connectedMaking, post: connectedPost };
 }
+
+/* ── CS-01: one step of every kind, for the dev page's `?shot=tiles` ── */
+
+const kindNode = (id: string, type: string, payload: Record<string, unknown>, position: number, title: string | null = null): NodeTree => node(id, type, payload, position, title);
+
+/** One step of every kind the List draws, from the bakery, in the List's order. */
+export const connectedKindsTree: NodeTree[] = [
+  kindNode("k1", "prompt", { text: "Build the homepage from this copy and this palette. Stack: Next.js with the App Router and Tailwind 4.", reply: "Built app/page.tsx with the hero, three sections and the opening hours." }, 1, "Build the homepage"),
+  kindNode("k2", "prompt", { text: "This session is being continued from a previous conversation that ran out of context. The homepage is built and deployed." }, 2),
+  kindNode("k3", "system_prompt", { step: true, text: "You write for {bakery name} in plain British English, and never use buzzwords.", scope: "all" }, 3, "House voice"),
+  kindNode("k4", "agent_config", { system_prompt: "Every Monday, write this week's menu from what is in stock.", model: "Sonnet 5.5", runs: { how: "event", detail: "a new row is added to the stock sheet" } }, 4, "Weekly menu writer"),
+  kindNode("k5", "manual_step", { text: "Open the stock sheet\nMark the sold-out loaves\nExport the sheet as CSV", tool: "Google Sheets" }, 5, "Update the stock sheet"),
+  kindNode("k6", "code", { source: CSS, language: "css", filename: "app/globals.css", tool: "claude-code", colour: CONNECTED_COLOURS.code }, 6, "app/globals.css"),
+  kindNode("k7", "eval_run", { tested: "The homepage builds and loads on a phone", passing: "No layout shift; Lighthouse 90 or more", passed: 3, total: 3, run_at: "2026-10-06" }, 7, "Homepage loads on a phone"),
+  kindNode("k8", "integration", { step: true, service: "Vercel", connection: "mcp", scopes: "Created the project and deployed main", permissions: "write", plan: "Hobby" }, 8),
+  kindNode("k9", "document", { step: true, title: "menu.pdf", size: 220_000 }, 9),
+  kindNode("k10", "decision", { provider: "typesafe-jev", model: "jev-1.13.0", via: "api", questions: [{ id: "team", type: "choice", instructions: "Which counter?", options: [{ key: "bread" }, { key: "cakes" }] }], answer: { team: { value: "bread", sure: 92 } } }, 10, "Route the order"),
+  kindNode("k11", "repo", { step: true, url: "github.com/crumb/bakery-site", ownership: "own", description: "The bakery's site.", usage: ["source"], language: "TypeScript", licence_spdx: "MIT" }, 11),
+  kindNode("k12", "dataset", { step: true, description: "Orders by day", use: "evaluation", format: "CSV", columns: ["day", "loaves", "cakes"] }, 12, "Orders"),
+];
+
+/** The steps of `connectedKindsTree`, as the composer reads them. */
+export const connectedKinds = (): Step[] => buildSteps(connectedKindsTree);

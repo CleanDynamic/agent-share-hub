@@ -122,7 +122,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
+import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -137,7 +137,9 @@ const useTileIndent = (): number => useContext(TileIndentContext);
  * when absent). The List never sets this, so it draws exactly as before.
  */
 export interface TileVariant {
-  variant: "list" | "map";
+  /** CS-01: `strip` is a smaller read-only tile (a strip of steps in a feed card): it leaves out what the map leaves out,
+      cuts the key text at one line, and is not a focus stop of its own (the strip's own control holds focus). */
+  variant: "list" | "map" | "strip";
   show?: readonly MapTilePart[];
   /** The number badge's text, from the map's numbering. Absent: the step's own number. */
   badge?: string;
@@ -148,7 +150,13 @@ export interface TileVariant {
 }
 export const TileVariantContext = createContext<TileVariant>({ variant: "list" });
 const useTileVariant = (): TileVariant => useContext(TileVariantContext);
-const useOnMap = (): boolean => useTileVariant().variant === "map";
+/** On the map or in a strip: every variant but the List leaves out the List's own pieces. */
+const useOnMap = (): boolean => useTileVariant().variant !== "list";
+/** CS-01: a strip tile is not a focus stop of its own; every other tile is. */
+const useTileTab = (): number | undefined => (useTileVariant().variant === "strip" ? undefined : 0);
+/** CS-01: how many lines of key text a tile shows: one in a strip, else the kind's own. */
+const useKeyLine = (): CSSProperties | null => (useTileVariant().variant === "strip" ? KEY_ONE_LINE : null);
+const KEY_ONE_LINE: CSSProperties = { display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 /**
  * Whether a part of the tile is drawn: always on the List. On the map, `text` is the tile's body as the List draws it (a
  * prompt's text, a code tile's lines, a check's criteria and status, any other tile's body) and `files` its attachments.
@@ -778,6 +786,7 @@ const gripName = (step: Step) => {
 
 /** A tile inside another: its eyebrow says what it is sent with; it has no number. It can hold more tiles. */
 function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
+  const tileTab = useTileTab();
   const focus = useItemRing(step.id);
   const nest = useNestTile(step.id);
   const hidden = useContext(ListRefsContext).hidden === step.id;
@@ -799,7 +808,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       data-skel-container={step.inside?.id ?? ""}
       {...{ [SLIDE_ATTR]: `nested:${step.id}` }}
       data-selected={selected ? "true" : undefined}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={(event) => {
         event.stopPropagation();
@@ -1210,7 +1219,7 @@ function BoxRows({ step, phone }: { step: Step; phone: boolean }) {
  */
 function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: listMenu, selected = false }: { step: Step; nest: ReturnType<typeof useNestTile>; phone: boolean; typeLine: ReactNode; typeTestId: string; title: ReactNode; menu: ReactNode; selected?: boolean }) {
   const variant = useTileVariant();
-  const onMap = variant.variant === "map";
+  const onMap = variant.variant !== "list";
   const menu = onMap ? (variant.menu ?? null) : listMenu;
   const badge = variant.badge ?? step.number;
   if (phone) {
@@ -1338,6 +1347,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
 /* ── a prompt's card ── */
 
 function StepCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const tileTab = useTileTab();
+  const keyLine = useKeyLine();
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
   const { phone, selectedId } = props;
@@ -1394,7 +1405,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       data-testid="step-card"
       data-kind={step.summary ? "summary" : "prompt"}
       data-selected={selected ? "true" : undefined}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={() => props.onSelect(step.id)}
       // F17: a click selects; a double click opens the prompt window, as Edit in the right panel does.
@@ -1527,18 +1538,21 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       {/* The message's attachments, where they sat: above the text, or under it for "after". */}
       {attachments.length > 0 && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {showText ? (
+      /* CS-01: the prompt's words on the notepad layer; the layer gives the indent. */
+      <KeyText phone={phone} indent={INDENT} oneLine={keyLine !== null}>
       <p
         ref={textRef}
         style={
           phone
             ? /* Prompt 23: its first line, 13/18 Text 2, cut with an ellipsis. */
               { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-            : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: INDENT, overflowWrap: "anywhere", ...clamp2 }
+            : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2, ...keyLine }
         }
       >
         {/* F19: plain words; a prompt with marked changes keeps its text as written, so the marks stay on their words. */}
         <ChangedText text={step.changes?.length ? step.text : plainPreview(step.text)} changes={step.changes} />
       </p>
+      </KeyText>
       ) : null}
       {attachments.length > 0 && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
@@ -1720,6 +1734,7 @@ function TeamAgents({ team }: { team: Step }) {
 }
 
 function ContainerCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const tileTab = useTileTab();
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
   const isTeam = step.kind === "team";
@@ -1760,7 +1775,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       aria-label={`${noun} ${step.number}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind={step.kind}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={() => props.onSelect(step.id)}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
@@ -1783,9 +1798,12 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: INDENT, minWidth: 0 }}>
           {instructions ? (
-            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis }}>
-              {instructions}
-            </span>
+            /* CS-01: the instructions on the notepad layer; the column already stands at the indent. */
+            <KeyText phone={props.phone} indent={0}>
+              <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
+                {instructions}
+              </span>
+            </KeyText>
           ) : null}
           <AgentRules agent={step} />
           <DotLine testId="runs-line">{triggerLine(step)}</DotLine>
@@ -1895,6 +1913,7 @@ function NestFoot({ step, phone }: { step: Step; phone: boolean }) {
  * manual step, a tool, a file. The body is the shared one (`tileBodies`), so the maker sees what readers see.
  */
 function PlainCard({ step, index, last, props, noun, body, after, link, typeLine }: { step: Step; index: number; last: boolean; props: BuildListProps; noun: string; body: (indent: number) => ReactNode; after?: ReactNode; link?: ReactNode; typeLine?: ReactNode }) {
+  const tileTab = useTileTab();
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
   const { phone } = props;
@@ -1914,7 +1933,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       data-kind={step.kind}
       data-tile-id={step.id}
       data-selected={selected ? "true" : undefined}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={() => props.onSelect(step.id)}
       onKeyDown={(event) => {
@@ -1958,6 +1977,7 @@ function openLink(step: Step, noun: string, props: BuildListProps): ReactNode {
 
 function ManualCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
   const [all, setAll] = useState(false);
+  const oneLine = useKeyLine() !== null;
   const steps = step.lines?.length ?? 0;
   return (
     <PlainCard
@@ -1966,7 +1986,11 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={(indent) => <ManualTileBody step={step} picture={false} lean all={all} indent={indent} />}
+      body={(indent) => (
+        <KeyText phone={props.phone} indent={indent} oneLine={oneLine}>
+          <ManualTileBody step={step} picture={false} lean all={all} />
+        </KeyText>
+      )}
       link={
         steps > MANUAL_LEAN_LINES || step.mediaId ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -2002,7 +2026,8 @@ function RetrievalCard({ step, index, last, props }: { step: Step; index: number
 
 /** CA-15 P9: a system prompt as a tile: its text in two lines, with its variables as chips; what it applies to is in its type line. */
 function SystemPromptCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={(indent) => <SystemPromptTileBody step={step} indent={indent} />} />;
+  const oneLine = useKeyLine() !== null;
+  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={(indent) => <KeyText phone={props.phone} indent={indent} oneLine={oneLine}><SystemPromptTileBody step={step} /></KeyText>} />;
 }
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
@@ -2042,6 +2067,7 @@ function FileCard({ step, index, last, props }: { step: Step; index: number; las
 
 /** CA-02 P7: lines of code, as a module like a manual step's: its type line (language and length), then its first 3 lines in a mono well. */
 function CodeCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const tileTab = useTileTab();
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
   const { phone } = props;
@@ -2062,7 +2088,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       data-testid="step-card"
       data-kind="code"
       data-selected={selected ? "true" : undefined}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={() => props.onSelect(step.id)}
       onKeyDown={(event) => {
@@ -2118,6 +2144,8 @@ export const CODE_TILE_LINES = 3;
 
 /** CA-03 P5: how the build checked its work: its pass criteria, and one status line with a 7px dot. */
 function CheckCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const tileTab = useTileTab();
+  const keyLine = useKeyLine();
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
   const { phone } = props;
@@ -2139,7 +2167,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       data-testid="step-card"
       data-kind="check"
       data-selected={selected ? "true" : undefined}
-      tabIndex={0}
+      tabIndex={tileTab}
       {...focus.bind}
       onClick={() => props.onSelect(step.id)}
       onKeyDown={(event) => {
@@ -2161,10 +2189,12 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
       {showText && criteria ? (
-        <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: INDENT, overflowWrap: "anywhere", ...clamp2 }}>
-          <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
-          {criteria}
-        </p>
+        <KeyText phone={phone} indent={INDENT} oneLine={keyLine !== null}>
+          <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2, ...keyLine }}>
+            <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
+            {criteria}
+          </p>
+        </KeyText>
       ) : null}
       {showText && status ? (
         <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>

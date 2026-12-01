@@ -2,13 +2,15 @@
 
 import type { PlaqueBuild } from "@/components/brand/Plaque";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
-import { kindOfNode, topSteps } from "@/lib/build/graph";
+import type { Json } from "@/integrations/supabase/types";
+import { buildSteps, kindOfNode, topSteps, type Step } from "@/lib/build/graph";
 import { storedWorkstreamsOf, partLabelsOf, sessionsMetaOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamsOf, workstreamMark } from "@/lib/build/workstreams";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import { shortAge } from "@/lib/social/time";
+import type { NodeTree } from "@/lib/build/types";
 
 /** The most characters the heading takes from the body's first line. */
 export const HEADING_MAX = 140;
@@ -57,7 +59,7 @@ export function repliesDetail(digest: ReplyDigest | undefined, now: number): str
 
 export type CardAttachment =
   | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; plaque: PlaqueBuild | null; tiles: StripTileData[]; to: string | null }
-  | { kind: "step"; key: string; head: string; text: string }
+  | { kind: "step"; key: string; head: string; text: string; /** CS-01: the step as the composer reads it, drawn by its tile. */ step?: Step }
   | { kind: "line"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
@@ -91,14 +93,28 @@ const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string 
 };
 const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step } });
 
+/** CS-01: a node the card read (or a copied one), as the composer's tree holds it. */
+const treeNode = (row: { id: string; type: string; title: string | null; position?: number | null; is_gap?: boolean }, payload: Record<string, unknown>): NodeTree =>
+  ({ id: row.id, build_id: "", parent_id: null, type: row.type, title: row.title, note: null, payload: payload as Json, position: row.position ?? 0, source_ref: null, event_id: null, is_gap: Boolean(row.is_gap), created_at: "", children: [] }) as NodeTree;
+
+const cardPayload = (node: CardNode): Record<string, unknown> =>
+  Object.fromEntries(Object.entries({ text: node.text, tested: node.tested, setup: node.setup, step: node.step, session: node.session }).filter(([, value]) => value !== null && value !== undefined));
+
+/** CS-01: the card's nodes as the composer's steps, by id, so a strip tile and an attached step are drawn by the composer's tile. */
+export function cardSteps(nodes: readonly CardNode[]): Map<string, Step> {
+  return new Map(buildSteps(nodes.map((node) => treeNode(node, cardPayload(node)))).map((step) => [step.id, step] as const));
+}
+
 /** A build's top-level steps as tiles, five at most centred on the open one; `openId` marks the step still open. */
 export function tilesOf(nodes: readonly CardNode[], openId: string | null): { tiles: StripTileData[]; count: number } {
+  const steps = cardSteps(nodes.filter((node) => node.parent_id === null));
   const tops = topSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
   const at = openId ? tops.findIndex((node) => node.id === openId) : -1;
   const start = Math.max(0, Math.min((at < 0 ? 0 : at) - Math.floor(STRIP_MAX / 2), tops.length - STRIP_MAX));
   const tiles = tops.slice(start, start + STRIP_MAX).map((node, index) => {
     const kind = kindWord(node);
-    return { id: node.id, number: `Step ${start + index + 1}`, kind, title: node.title?.trim() || kind, open: node.id === openId };
+    const step = steps.get(node.id);
+    return { id: node.id, number: `Step ${start + index + 1}`, kind, title: node.title?.trim() || kind, open: node.id === openId, ...(step ? { step } : null) };
   });
   return { tiles, count: tops.length };
 }
@@ -154,7 +170,15 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? node.title ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
-    return { kind: "step", key, head: `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· "), text };
+    // CS-01: the step itself, from the node read or the copy the post keeps, for the composer's tile.
+    const read = node
+      ? cardSteps([{ ...node, parent_id: null }]).get(node.id)
+      : type && attachment.nodeId
+        ? buildSteps([treeNode({ id: attachment.nodeId, type, title: textOf(snapshot.title) || null }, payload)])[0]
+        : undefined;
+    // Its number is its place in the build, as its head says; read alone it would be "1".
+    const step = read && place >= 0 ? { ...read, number: String(place + 1) } : read;
+    return { kind: "step", key, head: `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· "), text, ...(step ? { step } : null) };
   }
 
   if (attachment.kind === "session") {

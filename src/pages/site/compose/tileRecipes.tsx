@@ -103,6 +103,38 @@ export function BoxRow({ title, field, phone = false, onOpen }: { title: string;
   );
 }
 
+/* ── CS-01: the notepad layer ── */
+
+/**
+ * CS-01 (CONNECTIVITY 4b): the surface under a step's key text (a prompt's words, a system prompt's words, an agent's
+ * instructions, a manual step's lines, a check's criteria): `--notepad` with its edge ring, radius 8, padded 10 12, its left
+ * edge in line with the number badge. The tile's top tonal layer, the colour the notepad window opens in.
+ */
+export const KEY_TEXT_LAYER: CSSProperties = {
+  background: t.notepad,
+  boxShadow: `inset 0 0 0 1px ${t.notepadEdge}`,
+  borderRadius: r.card,
+  padding: `10px ${space[3]}px`,
+  marginLeft: TILE_INDENT,
+  boxSizing: "border-box",
+  minWidth: 0,
+};
+/** On a phone: padded 8 10, from the tile's own edge (a phone tile's lines start there). */
+export const KEY_TEXT_LAYER_PHONE: CSSProperties = { ...KEY_TEXT_LAYER, padding: `${space[2]}px 10px`, marginLeft: 0 };
+
+/** A strip's key text: every line of it unwrapped, and only the first shown (a text line is 22 or 23 high). */
+const ONE_LINE: CSSProperties = { maxHeight: 23, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", minWidth: 0 };
+
+/** The key text on its notepad layer. The text element inside keeps its own type and drops its own `paddingLeft`. `indent` overrides the left margin (an inner tile's text starts at its own edge). */
+export function KeyText({ children, phone = false, indent, oneLine = false, testId = "key-text" }: { children: ReactNode; phone?: boolean; indent?: number; /** A strip tile: the layer holds one 22px line of the text and no more. */ oneLine?: boolean; testId?: string }) {
+  const layer = phone ? KEY_TEXT_LAYER_PHONE : KEY_TEXT_LAYER;
+  return (
+    <div data-testid={testId} data-one-line={oneLine ? "" : undefined} style={indent === undefined ? layer : { ...layer, marginLeft: indent }}>
+      {oneLine ? <div style={ONE_LINE}>{children}</div> : children}
+    </div>
+  );
+}
+
 /** The number box: 24 tall, the control recipe, the data face 13 `--text2`; filled Mint while its tile is chosen. */
 export function NumberBadge({ children, selected = false }: { children: ReactNode; selected?: boolean }) {
   /* CA-22: when the number changes (a tile above went, or came) the old one fades out over the new. */
