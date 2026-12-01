@@ -277,6 +277,15 @@ const CAPPED: Record<string, { max: number; why: string }> = {
       "stores them: payload and making colours are \"#RRGGBB\" strings the maker picked, the same data postLinks.ts holds, " +
       "so they cannot be tokens. Only the dev boards and the tests read the fixture.",
   },
+  /* CS-00: the bakery build, the CS series' dev fixture. */
+  "src/dev/fixtures/connected.ts": {
+    max: 7,
+    why:
+      "Four colours the builder chose in the bakery fixture (two parts, Session 4 and the code step), stored as a build " +
+      "stores them (\"#RRGGBB\" strings the maker picked, as parts.ts holds), and three hex values inside the code step's " +
+      "source text (the bakery's own app/globals.css), which is data the builder pasted, not the page's paint. Only the " +
+      "dev page and the tests read the fixture.",
+  },
   "src/dev/fixtures/references.ts": {
     max: 3,
     why:
