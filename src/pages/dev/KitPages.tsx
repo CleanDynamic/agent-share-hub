@@ -81,13 +81,15 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
   "vision-library": lazy(() => import("./VisionLibrary")),
   "vision-composer-add-from-library": lazy(() => import("./VisionComposerAddFromLibrary")),
   "vision-drafts": lazy(() => import("./VisionDrafts")),
+  /* CS-00: the bakery build with the real List, post and windows, one state per `?shot=` (no board is compared). */
+  connected: lazy(() => import("./ConnectedDemo")),
 };
 
 /** A vision page draws its own frame and its own `data-design-ready`, so the wrapper below stays out of its way. */
 const isVision = (page: string): boolean => page.startsWith("vision-");
 
 /** Entries that draw their own room and are not wrapped in the site frame (Sign in draws the bare one itself). */
-const UNFRAMED = new Set(["backdrop", "signin"]);
+const UNFRAMED = new Set(["backdrop", "signin", "connected"]);
 
 /** UI-P91: `build-steps?part=steps` is the Map board, a bare surface the dev page draws itself. */
 const isBare = (page: string, search: string): boolean => page === "build-steps" && new URLSearchParams(search).get("part") === "steps";
