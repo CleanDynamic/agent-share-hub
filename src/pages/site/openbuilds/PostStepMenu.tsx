@@ -16,7 +16,7 @@ import { FIGTREE } from "@/lib/theme/type";
 import { MENU_Z } from "./PostReplies";
 
 /** The tile as a menu's trigger: padded as a pressable tile is, with the app's focus ring. */
-const TileTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function TileTrigger({ children, ...rest }, ref) {
+const TileTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { /** CS-01: holds a `StepTile`, which pads itself. */ bare?: boolean }>(function TileTrigger({ children, bare = false, ...rest }, ref) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({ onPointerDown: rest.onPointerDown as never, onFocus: rest.onFocus as never, onBlur: rest.onBlur as never });
   return (
     <button
@@ -24,7 +24,7 @@ const TileTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
       type="button"
       {...rest}
       {...handlers}
-      style={{ display: "block", boxSizing: "border-box", width: "100%", padding: "10px 12px", background: "none", border: 0, borderRadius: r.control, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer", ...ring(state.focusVisible) }}
+      style={{ display: "block", boxSizing: "border-box", width: "100%", padding: bare ? 0 : "10px 12px", background: "none", border: 0, borderRadius: r.control, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer", ...ring(state.focusVisible) }}
     >
       {children}
     </button>
@@ -46,9 +46,9 @@ export function PostStepMenu({ tile, inner, replies, onReplyOn, onShowReplies, a
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <TileTrigger aria-label={`${head}, ${tile.title}${replies > 0 ? `, ${replies} ${replies === 1 ? "reply" : "replies"}` : ""}`}>
+        <TileTrigger bare={Boolean(tile.step && !tile.open)} aria-label={`${head}, ${tile.title}${replies > 0 ? `, ${replies} ${replies === 1 ? "reply" : "replies"}` : ""}`}>
           {inner}
-          {replies > 0 ? <div style={{ fontFamily: FIGTREE, fontSize: 13, color: t.text2, marginTop: 2 }}>{`${replies} ${replies === 1 ? "reply" : "replies"}`}</div> : null}
+          {replies > 0 ? <div style={{ fontFamily: FIGTREE, fontSize: 13, color: t.text2, marginTop: 2, ...(tile.step && !tile.open ? { padding: "0 12px 8px" } : null) }}>{`${replies} ${replies === 1 ? "reply" : "replies"}`}</div> : null}
         </TileTrigger>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>

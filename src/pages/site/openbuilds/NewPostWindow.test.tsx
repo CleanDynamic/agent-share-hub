@@ -136,7 +136,8 @@ describe("NewPostWindow", () => {
     draw();
     fireEvent.click(await screen.findByRole("button", { name: "Attach work" }));
     fireEvent.click(await screen.findByRole("button", { name: /Scorer/ }));
-    expect(await screen.findByText("Step 2 · Prompt")).toBeInTheDocument();
+    // CS-01: the attached step is drawn by the composer's tile, numbered by its place in the build.
+    expect(await screen.findByRole("group", { name: /^Prompt 2:/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Step 2 · Prompt" })).toBeInTheDocument();
   });
 
@@ -148,7 +149,7 @@ describe("NewPostWindow", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Post" }), { target: { value: "Can @kit make this faster?\nIt takes four seconds." } });
     fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
     fireEvent.click(await screen.findByRole("button", { name: /Scorer/ }));
-    await screen.findByText("Step 2 · Prompt");
+    await screen.findByRole("group", { name: /^Prompt 2:/ });
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     expect(onClose).toHaveBeenCalled();
     // At the top of the list before the database has answered.

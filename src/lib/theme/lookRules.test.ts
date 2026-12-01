@@ -1993,6 +1993,11 @@ export const ALLOWED: readonly { rule: string; text: string; why: string }[] = [
   },
   {
     rule: "spacing 10 is not in SPACE_REFINED",
+    text: `style={{ display: "block", boxSizing: "border-box", width: "100%", padding: bare ? 0 : "10px 12px"`,
+    why: "CS-01: the same pressable tile, 10 12, unpadded when it holds the composer's tile (StepTile), which pads itself.",
+  },
+  {
+    rule: "spacing 10 is not in SPACE_REFINED",
     text: `<DashedSlot key={tile.id} as="li" style={{ padding: onPick ? 0 : "10px 12px" }}>`,
     why: "UX-05: the open strip tile pads 10 12 as the others (SV-14); a pressable one pads inside its button.",
   },

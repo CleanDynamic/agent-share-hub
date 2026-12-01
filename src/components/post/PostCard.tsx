@@ -19,6 +19,7 @@ import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngage
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DashedSlot } from "@/components/vision/DashedSlot";
 import { StepStripTiles, tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
+import { StepTile } from "@/pages/site/compose/StepTile";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -123,6 +124,9 @@ function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: E
 }
 
 function StepAttachment({ attachment }: { attachment: Extract<CardAttachment, { kind: "step" }> }) {
+  /* CS-01: an attached step is drawn by the composer's tile, read-only and compact as the map draws it. A step the card
+     could not read as one keeps its head and lines. */
+  if (attachment.step) return <StepTile tile={{ step: attachment.step }} steps={[attachment.step]} variant="map" />;
   return (
     <div style={{ ...tileBox, padding: "12px 14px", borderRadius: 12, border: 0, background: t.module }}>
       <div style={{ ...plain, fontSize: 13, color: t.label }}>{attachment.head}</div>
