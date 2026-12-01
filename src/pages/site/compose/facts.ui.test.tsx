@@ -46,7 +46,7 @@ const renderList = (sessionsMeta: Record<string, unknown>) => {
 
 const renderPage = (sessionsMeta: Record<string, unknown>) => {
   const steps = readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: sessionsMeta as never });
-  const view = { steps, results: [], need: [], counts: "", map: { groups: [], files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
+  const view = { steps, results: [], need: [], counts: "", map: { groups: sessionGroups(buildSteps(tree), [], {}, sessionsMeta as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
   render(
     <MemoryRouter>
       <StepsList view={view} phone={false} announce={() => undefined} />

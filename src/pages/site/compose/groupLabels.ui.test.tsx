@@ -131,12 +131,14 @@ describe("on the build page", () => {
         </GroupLabelsProvider>
       </ThemeProvider>,
     );
-    const code = container.querySelector('[data-testid="step-card"][data-step="4"]') as HTMLElement;
+    // CS-02: a tile is found by its number in its name ("Code 4: ...").
+    const card = (n: string) => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="step-card"]')).find((entry) => new RegExp(`^\\D+ ${n}:`).test(entry.getAttribute("aria-label") ?? "")) as HTMLElement;
+    const code = card("4");
     expect(labels(code)).toEqual(["Login flow"]);
     // Synth 16: the group's colour is the step's 1.5px top edge (no hairline between rows).
-    expect(code.style.boxShadow.toLowerCase()).toMatch(new RegExp(`1\\.5px 0(px)? (${REFS_COLOURS.login.toLowerCase()}|${rgb(REFS_COLOURS.login).replace(/[()]/g, "\\$&")})`));
-    expect(labels(container.querySelector('[data-testid="step-card"][data-step="2"]') as HTMLElement)).toEqual([]);
-    expect(labels(container.querySelector('[data-testid="step-card"][data-step="7"]') as HTMLElement)).toEqual([]);
+    expect(code.style.cssText.toLowerCase()).toMatch(new RegExp(`${REFS_COLOURS.login.toLowerCase()}|${rgb(REFS_COLOURS.login).replace(/[()]/g, "\\$&")}`));
+    expect(labels(card("2"))).toEqual([]);
+    expect(labels(card("7"))).toEqual([]);
     // A reader's label is a label, not a button.
     expect(code.querySelector("button[data-group-label]")).toBeNull();
   });

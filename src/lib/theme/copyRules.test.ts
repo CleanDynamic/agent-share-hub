@@ -268,11 +268,9 @@ export const ALLOW: Record<string, Record<string, string>> = {
   "not-done": {
     "src/pages/site/compose/saveWindows.tsx|Prompt not sent": "status: the leave window's title while only unsent prompt text remains (beside \"Changes still saving\")",
     "src/pages/site/compose/SandboxCard.tsx|Classification not saved": "status: the card footer's state line (role=status), beside \"Required fields complete\"",
-    "src/pages/site/build/BuildSteps.tsx|{} · not shared": "status: a row's sharing state, beside the kind",
     "src/pages/site/notfound/NotFoundPage.tsx|Page not found": "status: the page's title",
   },
   project: {
-    "src/pages/site/build/BuildSteps.tsx|Put {} in your project": "the reader's own code project, where a file goes; not a build",
     "src/components/build/FullPromptWindow.tsx|Custom instructions or project knowledge that applied": "an AI provider's Projects feature; not a build",
     "src/pages/site/notfound/notFoundModel.ts|If you were looking for a project, it may have been removed.": "Synth 15: the 404's line for an old /project/ address, the same words ProjectDetail's own state says; not a build",
   },

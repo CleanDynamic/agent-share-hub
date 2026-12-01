@@ -108,11 +108,11 @@ it("Details puts an 8px dot before its line, and has no colour button (CA-18: th
 it("the build page draws the same tiles and session line, and no colour button", () => {
   const { title: _t, outcome: _o, ...view } = buildStepsFixture("links");
   const { container } = render(createElement(StepsList, { view, phone: false, announce: () => undefined }));
-  const card = container.querySelector('[data-testid="step-card"][data-step="2"]') as HTMLElement;
-  // Synth 16: no hairline between rows; a coloured step keeps a 1.5px edge in its colour along its top.
-  expect(card.style.boxShadow.toLowerCase()).toMatch(new RegExp(`inset 0(px)? 1\\.5px 0(px)? (${LINKS_COLOURS.prompt.toLowerCase()}|${rgb(LINKS_COLOURS.prompt).replace(/[()]/g, "\\$&")})`));
+  // CS-02: the composer's tile: the builder's colour is its edge, and a coloured session's outline is its colour.
+  const card = Array.from(container.querySelectorAll<HTMLElement>('[data-testid="step-card"]')).find((entry) => /^\D+ 2:/.test(entry.getAttribute("aria-label") ?? "")) as HTMLElement;
+  expect(card.style.cssText.toLowerCase()).toMatch(new RegExp(`${LINKS_COLOURS.prompt.toLowerCase()}|${rgb(LINKS_COLOURS.prompt).replace(/[()]/g, "\\$&")}`));
   const session = container.querySelector(`[data-session-colour="${LINKS_COLOURS.session}"]`) as HTMLElement;
-  expect(session.style.border).toBe(`1.5px solid ${rgb(LINKS_COLOURS.session)}`);
+  expect(session.style.cssText.toLowerCase()).toMatch(new RegExp(`${LINKS_COLOURS.session.toLowerCase()}|${rgb(LINKS_COLOURS.session).replace(/[()]/g, "\\$&")}`));
   expect(container.querySelector('[data-testid="colour-button"]')).toBeNull();
   expect(LINKS_S2).toBeTruthy();
 });

@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
+import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { buildCounts, readerSteps } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 
@@ -29,7 +30,9 @@ function view(keys: string[], extra: Record<string, unknown> = {}): BuildStepsVi
   const making = { excluded_models: [], sessions: [], session_tools: {}, sessions_meta: Object.fromEntries(keys.map((key) => [key, meta[key as keyof typeof meta]])), ...extra };
   const steps = readerSteps(tree, making as never, new Map());
   const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
-  return { ...rest, steps, counts: buildCounts(steps) };
+  // CS-02: the List draws its sessions from the build's groups, so they are the ones these steps make.
+  const groups = sessionGroups(buildSteps(tree), [], {}, making.sessions_meta as never, (extra.session_order as string[] | undefined) ?? keys);
+  return { ...rest, steps, groups, counts: buildCounts(steps) };
 }
 
 const mount = (v: BuildStepsView, phone = false) =>
@@ -42,60 +45,58 @@ const mount = (v: BuildStepsView, phone = false) =>
 describe("a reader's session head", () => {
   it("shows the maker's title as plain text, the app, the date, and no field or menu", () => {
     mount(view(KEYS.slice(0, 2)));
-    const head = screen.getAllByTestId("reader-session-head")[0];
+    const head = screen.getAllByTestId("session-head")[0];
     expect(head.getAttribute("aria-label")).toBe("Session 1 · Claude");
     expect(within(head).getByTestId("session-title-text").textContent).toBe("Planning");
     expect(within(head).getByText(/12 Oct/)).toBeTruthy();
     expect(screen.queryAllByRole("textbox")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /options$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Session .* options$/ })).toBeNull();
     expect(screen.queryByTestId("session-drag-handle")).toBeNull();
     expect(screen.queryByPlaceholderText("Add a title")).toBeNull();
   });
 
   it("shows nothing where there is no title", () => {
     mount(view(KEYS));
-    const heads = screen.getAllByTestId("reader-session-head");
+    const heads = screen.getAllByTestId("session-head");
     expect(within(heads[2]).queryByTestId("session-title-text")).toBeNull();
   });
 
   it("follows the maker's order", () => {
     // The maker moved Session 2 up: its tiles were stacked first, and the order says the same.
     mount(view(["typed-b", "typed-a"], { session_order: ["typed-b", "typed-a"] }));
-    expect(screen.getAllByTestId("reader-session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · ChatGPT", "Session 2 · Claude"]);
+    expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · ChatGPT", "Session 2 · Claude"]);
   });
 });
 
 describe("folding", () => {
   it("starts folded for the sessions the maker left folded, with the steps counted before the date and nothing under the head", () => {
     mount(view(KEYS.slice(0, 2), { sessions_collapsed: ["typed-b"] }));
-    const heads = screen.getAllByTestId("reader-session-head");
+    const heads = screen.getAllByTestId("session-head");
     expect(within(heads[1]).getByRole("button", { name: "Expand Session 2" }).getAttribute("aria-expanded")).toBe("false");
-    expect(within(heads[1]).getByTestId("session-count").textContent).toBe("2 steps · 13 Oct");
-    const folded = document.querySelector('[data-reader-session="typed-b"]') as HTMLElement;
+    expect(within(heads[1]).getByTestId("session-count").textContent).toBe("2 steps");
+    expect(within(heads[1]).getByText(/13 Oct/)).toBeTruthy();
+    const folded = document.querySelector('[data-session-key="typed-b"]') as HTMLElement;
     expect(within(folded).queryAllByTestId("step-card")).toHaveLength(0);
-    expect(within(document.querySelector('[data-reader-session="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
+    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
   });
 
   it("lets a reader fold and open any session, for this visit", () => {
     mount(view(KEYS.slice(0, 2)));
     fireEvent.click(screen.getByRole("button", { name: "Collapse Session 1" }));
     expect(screen.getByRole("button", { name: "Expand Session 1" })).toBeTruthy();
-    expect(within(document.querySelector('[data-reader-session="typed-a"]') as HTMLElement).queryAllByTestId("step-card")).toHaveLength(0);
+    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).queryAllByTestId("step-card")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Expand Session 1" }));
-    expect(within(document.querySelector('[data-reader-session="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
+    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
   });
 
-  it("draws a session as one module of rows, with no line down its steps and no module round a step", () => {
+  it("draws each session with its steps as the composer's tiles, with none of the maker's controls (CS-02)", () => {
     mount(view(KEYS.slice(0, 2)));
     expect(screen.queryAllByTestId("session-line")).toHaveLength(0);
-    const sessions = Array.from(document.querySelectorAll<HTMLElement>("[data-reader-session]"));
+    const sessions = Array.from(document.querySelectorAll<HTMLElement>("[data-session-key]"));
     expect(sessions).toHaveLength(2);
-    for (const session of sessions) {
-      expect(session.style.padding).toBe("16px 16px 4px");
-      for (const card of within(session).getAllByTestId("step-card")) {
-        expect(card.style.borderRadius).toBe("");
-      }
-    }
+    for (const session of sessions) expect(within(session).getAllByTestId("step-card")).toHaveLength(2);
+    expect(screen.queryByTestId("drag-handle")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 });
 
@@ -116,20 +117,21 @@ describe("the session list", () => {
 });
 
 describe("a prompt's name on the build page", () => {
-  it("is its step head (UX-03 P3), with a typed title under it", () => {
+  it("is the tile's number badge and its title, the default title read quietly (CS-02)", () => {
     const tree = [
       { ...prompt("x1", 0, "typed-a"), payload: { text: "ccc", session: "typed-a" } },
       { ...prompt("x2", 1, "typed-a"), title: "ccc", payload: { text: "ccc", session: "typed-a" } },
     ] as unknown as NodeTree[];
-    const steps = readerSteps(tree, { excluded_models: [], sessions: [], session_tools: {}, sessions_meta: { "typed-a": meta["typed-a"] } } as never, new Map());
+    const making = { excluded_models: [], sessions: [], session_tools: {}, sessions_meta: { "typed-a": meta["typed-a"] } };
+    const steps = readerSteps(tree, making as never, new Map());
+    const groups = sessionGroups(buildSteps(tree), [], {}, making.sessions_meta as never, ["typed-a"]);
     const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
-    mount({ ...rest, steps, counts: buildCounts(steps) });
-    const first = document.querySelector('[data-step="1"]') as HTMLElement;
-    const second = document.querySelector('[data-step="2"]') as HTMLElement;
-    expect(within(first).getByRole("heading", { name: "Step 1 · Prompt" })).toBeTruthy();
-    expect(within(first).queryByTestId("step-own-title")).toBeNull();
-    expect(within(second).getByRole("heading", { name: "Step 2 · Prompt" })).toBeTruthy();
-    expect(within(second).getByTestId("step-own-title").textContent).toBe("ccc");
+    mount({ ...rest, steps, groups, counts: buildCounts(steps) });
+    const [first, second] = screen.getAllByTestId("step-card");
+    expect(first.getAttribute("aria-label")).toMatch(/^Prompt 1:/);
+    expect(first.querySelector("h3")?.getAttribute("data-default-title")).toBe("true");
+    expect(second.getAttribute("aria-label")).toBe("Prompt 2: ccc");
+    expect(second.querySelector("h3")?.textContent).toBe("ccc");
   });
 });
 
@@ -156,8 +158,8 @@ describe("a session with no tile yet", () => {
     const groups = sessionGroups(buildSteps(tree), [], {}, emptyMeta as never, ["typed-c", "typed-a"]);
     const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
     mount({ ...rest, steps, groups, counts: buildCounts(steps) });
-    expect(screen.getAllByTestId("reader-session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Cursor", "Session 2 · Claude"]);
-    const empty = document.querySelector('[data-reader-session="typed-c"]') as HTMLElement;
-    expect(within(empty).getByText("No steps in this session")).toBeTruthy();
+    expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Cursor", "Session 2 · Claude"]);
+    const empty = document.querySelector('[data-session-key="typed-c"]') as HTMLElement;
+    expect(within(empty).getByText("No steps yet.")).toBeTruthy();
   });
 });

@@ -7,7 +7,7 @@
 
 import { createElement } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/build", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/build")>()), signedMediaUrl: async () => "https://example.com/m" }));
@@ -308,10 +308,11 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     const view = { steps, results: readerResults(tree), need: whatYouNeed(steps, tree, m), counts: buildCounts(steps), map: readerMap(tree, m), mapAvailable: true, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
     const text = container.textContent ?? "";
-    for (const said of ["Session 1 · Claude", "Session 2 · Claude Code", "Attached to prompt 2", "Attached to order-form.tsx", "menu.pdf", "Setup", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
+    for (const said of ["Attached to prompt 2", "Attached to order-form.tsx", "menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
       expect(text, said).toContain(said);
     }
-    expect(container.querySelectorAll('[data-testid="sent-with-tile"]')).toHaveLength(2);
+    // CS-02: the session heads are the composer's; Setup is read in the session's window (CS-04).
+    expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Claude", "Session 2 · Claude Code"]);
     const md = stepsMarkdown({ title: "T" }, steps);
     expect(md).toContain("Skills: order-forms.\nMCP servers: github.\nHooks: After a tool runs: npm test.");
     cleanup();
@@ -327,7 +328,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     expect(workflow.workflow?.source).toContain("anthropics/claude-code-action@v1");
     const steps = readerSteps(tree, making("runs-on-github"));
     expect(steps.map((entry) => entry.step.text)).toEqual(["Review this pull request for bugs and say what to fix."]);
-    const view = { steps, results: [], need: [], counts: "", map: { groups: [], files: [], tools: [], results: [] }, mapAvailable: false, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
+    const view = { steps, results: [], need: [], counts: "", map: { groups: (await import("./graph")).sessionGroups((await import("./graph")).buildSteps(tree), [], {}, (making("runs-on-github").sessions_meta ?? {}) as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement(StepsList, { view, phone: false, announce: () => undefined })));
     expect(container.querySelector('[data-testid="runs-when-line"]')?.textContent).toBe("Runs when a pull request is opened");
     cleanup();

@@ -85,7 +85,7 @@ describe("the line under the head", () => {
     );
     expect(screen.getAllByTestId("together-line").map((line) => line.textContent)).toEqual(["At the same time as Session 3 · own copy: fix-totals", "At the same time as Session 2"]);
     cleanup();
-    const view = { steps: readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: meta as never }), results: [], need: [], counts: "", map: { groups: [], files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
+    const view = { steps: readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: meta as never }), results: [], need: [], counts: "", map: { groups: sessionGroups(buildSteps(tree), [], {}, meta as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
     render(
       <MemoryRouter>
         <StepsList view={view} phone={false} announce={() => undefined} />

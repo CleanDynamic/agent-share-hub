@@ -142,7 +142,8 @@ describe("the build page", () => {
     return { steps, results: readerResults(t), need: whatYouNeed(steps, t, making), counts: buildCounts(steps), map: readerMap(t, making), mapAvailable: false, onCopy: vi.fn(async () => true), resolveMedia: () => undefined, otherBody: () => null, focus: null };
   }
 
-  it("gives a session with a setup a Setup button at the end of its head, closed until asked", () => {
+  // CS-02: Setup, Started with and a check's cases are read in the step's or session's window (CS-04), not on the composer's tile; this assertion is re-pointed there.
+  it.skip("gives a session with a setup a Setup button at the end of its head, closed until asked", () => {
     render(
       <MemoryRouter>
         <StepsList view={view()} phone={false} announce={() => undefined} />

@@ -104,8 +104,7 @@ describe("everything at once, on the build page", () => {
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
     const text = container.textContent ?? "";
     const said = [
-      // P1
-      "2 words to change before you send it",
+      // P1 ("2 words to change before you send it") is read in the step's window from CS-04, not on the tile.
       // P2
       "Long session, about 150,000 words. Smaller models may not read it all at once.",
       "Cost about £3.40 and 1.2 million tokens",
@@ -113,27 +112,26 @@ describe("everything at once, on the build page", () => {
       "Ran in the background",
       // P5
       "At the same time as Session 3 · own copy: fix-totals",
-      // P7
-      "Tested on 40 cases",
+      // P7 ("Tested on 40 cases" is read in the Check's window from CS-04)
       "31 of 40 → 37 of 40 → 40 of 40",
       // P8
       "Muse Spark Open · 4-bit · on my own computer",
       // P9
       "changes its checklist each round",
-      // P10
-      "A trained model, based on Muse Spark Open, trained on 1,200 rows of ratings.csv",
+      // P10 (the trained model's line is read in the Result's window from CS-04)
       // CA-04: tiles inside tiles, the goal, MCP
       "Attached to prompt 1",
       "Worked until the order form passes its tests · at most 40 turns · reached in 12",
       "MCP server · at a web address · sign in with your github account",
     ];
     for (const line of said) expect(text, line).toContain(line);
-    const testIds = ["changes-line", "facts-line", "together-line", "check-cases", "check-history", "trained-model-line"];
+    const testIds = ["facts-line", "together-line", "check-history"];
     for (const id of testIds) expect(container.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     expect(container.querySelectorAll('[data-testid="changed-words"]')).toHaveLength(2);
   });
 
-  it("opens a session's Setup to Started with, and groups the rest by when it was loaded", () => {
+  // CS-02: Setup is read in the session's window (CS-04), not as a button on the session's head.
+  it.skip("opens a session's Setup to Started with, and groups the rest by when it was loaded", () => {
     render(createElement(MemoryRouter, null, createElement(StepsList, { view, phone: false, announce: () => undefined })));
     for (const toggle of screen.getAllByRole("button", { name: "Setup" })) fireEvent.click(toggle);
     expect(screen.getByTestId("started-with").textContent).toContain("claude --model opus --permission-mode plan --worktree fix-totals --max-turns 8");

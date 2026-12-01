@@ -260,6 +260,8 @@ export function sourceSessions(
   sessionTools: Readonly<Record<string, string>> = {},
   setupCounts: Readonly<Record<string, number>> = {},
   runsWhen: Readonly<Record<string, string>> = {},
+  /** CS-02: the build page's readers see the lines the maker chose to show them (cost only when "Show readers" is on). */
+  audience: "maker" | "reader" = "maker",
 ): SourceSession[] {
   const clients = new Map(inBuild.map((session) => [session.id, session.client]));
   const promptCounts = new Map(inBuild.map((session) => [session.id, session.promptCount]));
@@ -295,8 +297,8 @@ export function sourceSessions(
       ...(group.colour ? { colour: group.colour } : null),
       ...(group.title ? { title: group.title } : null),
       ...(group.open ? { open: group.open.problem } : null),
-      ...(factsOf(group, "maker") ? { facts: factsOf(group, "maker") as string } : null),
-      ...(sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, "maker").length > 0 ? { lines: sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, "maker") } : null),
+      ...(factsOf(group, audience) ? { facts: factsOf(group, audience) as string } : null),
+      ...(sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, audience).length > 0 ? { lines: sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, audience) } : null),
       ...(togetherLine(group.extras, (other) => groups.find((candidate) => groupKey(candidate) === other)?.number) ? { together: togetherLine(group.extras, (other) => groups.find((candidate) => groupKey(candidate) === other)?.number) as string } : null),
       prompts: mine.map((step) => ({
         id: step.id,

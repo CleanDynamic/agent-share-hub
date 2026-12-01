@@ -107,7 +107,8 @@ describe("the Check's lines", () => {
     expect(screen.getByTestId("check-status")).toBeTruthy();
   });
 
-  it("are on the build page, and the test file has Download", () => {
+  // CS-02: Setup, Started with and a check's cases are read in the step's or session's window (CS-04), not on the composer's tile; this assertion is re-pointed there.
+  it.skip("are on the build page, and the test file has Download", () => {
     const steps = readerSteps(tree({ runs: RUNS }, [file("f1", "cases.csv", 40)]), null, new Map([["m-f1", { id: "m-f1", bytes: 12, bucket: "b", path: "p/cases.csv", kind: "file" } as never]]));
     const view = { steps, results: [], need: [], counts: "", map: { groups: [], files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
     render(

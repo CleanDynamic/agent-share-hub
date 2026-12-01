@@ -57,21 +57,21 @@ describe("the reader's List with parts", () => {
     expect(within(heads[0]).getByTestId("workstream-label").textContent).toContain("Part A");
     expect(within(heads[0]).getByTestId("workstream-name-text").textContent).toBe("Tenant portal");
     expect(within(heads[0]).getByTestId("workstream-count").textContent).toMatch(/^1 session$/);
-    expect(screen.queryByRole("button", { name: /options$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Part|Session) .* options$/ })).toBeNull();
     expect(screen.queryByTestId("workstream-drag-handle")).toBeNull();
     expect(screen.queryByRole("textbox", { name: /^Name of/ })).toBeNull();
     const groups = screen.getAllByTestId("workstream-group");
-    expect(within(groups[0]).getAllByTestId("reader-session-head")).toHaveLength(1);
-    expect(within(groups[1]).getAllByTestId("reader-session-head").length).toBe(shownGroups(v.groups ?? []).length - 1);
+    expect(within(groups[0]).getAllByTestId("session-head")).toHaveLength(1);
+    expect(within(groups[1]).getAllByTestId("session-head").length).toBe(shownGroups(v.groups ?? []).length - 1);
   });
 
   it("lets a reader fold a part to its head", () => {
     mount(withParts(view()));
     const first = screen.getAllByTestId("workstream-group")[0];
     fireEvent.click(within(first).getByRole("button", { name: "Collapse Part A" }));
-    expect(within(first).queryAllByTestId("reader-session-head")).toHaveLength(0);
+    expect(within(first).queryAllByTestId("session-head")).toHaveLength(0);
     fireEvent.click(within(first).getByRole("button", { name: "Expand Part A" }));
-    expect(within(first).getAllByTestId("reader-session-head")).toHaveLength(1);
+    expect(within(first).getAllByTestId("session-head")).toHaveLength(1);
   });
 
   it("groups the session list by part, with each part's title before its chips", () => {
