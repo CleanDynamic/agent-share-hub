@@ -1,0 +1,188 @@
+/* LOCAL ONLY, not committed: the real post thread, List and windows drawn with the bakery build, for the vision board
+   screenshots. ?shot=thread|list|prompt|part&open=<to> */
+
+import { useMemo, type ReactNode } from "react";
+import { Glyph } from "@/components/brand/Glyph";
+import { Notepad } from "@/components/brand/Notepad";
+import { useSearchParams } from "react-router-dom";
+
+import { FullPromptWindow } from "@/components/build/FullPromptWindow";
+import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { PartWindow } from "@/components/build/PartWindow";
+import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { PostThread } from "@/components/post/PostThread";
+import { PostRefsProvider } from "@/components/post/RefLinks";
+import type { Json } from "@/integrations/supabase/types";
+import type { GalleryMedia } from "@/lib/build";
+import { buildSteps, groupKey, sessionGroups } from "@/lib/build/graph";
+import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "@/lib/build/making";
+import { refGroups, refLookup } from "@/lib/build/postRefs";
+import { splitThread, type ThreadBlock, type ThreadDoc, type ThreadInline } from "@/lib/build/thread";
+import type { NodeTree } from "@/lib/build/types";
+import { sandboxListProps } from "@/dev/fixtures/sandbox";
+import { useDesignTheme } from "@/dev/useDesignTheme";
+import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
+import { dividers } from "@/pages/site/compose/buildListModel";
+import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
+import { listPartsOf } from "@/pages/site/compose/partsModel";
+
+import type { DesignPageProps } from "./KitPages";
+
+const S = ["typed-b0000000-0000-4000-8000-0000000000a1", "typed-b0000000-0000-4000-8000-0000000000a2", "typed-b0000000-0000-4000-8000-0000000000a3", "typed-b0000000-0000-4000-8000-0000000000a4"];
+const A = "ws-b0000000-0000-4000-8000-0000000000b1";
+const B = "ws-b0000000-0000-4000-8000-0000000000b2";
+export const COLOURS = { a: "#8FBFB8", b: "#D98C8C", s4: "#7FA7D9", code: "#E8B86B" };
+
+const making: Making = {
+  sessions: [],
+  excluded_models: [],
+  session_order: [...S],
+  workstreams: [
+    { key: A, name: "Design", colour: COLOURS.a, collapsed: true },
+    { key: B, name: "Build", colour: COLOURS.b },
+  ],
+  part_labels: "numbers",
+  sessions_meta: {
+    [S[0]]: { tool: "chatgpt", model: "GPT-6 Astra", date: "2026-10-03", title: "Brand brief", workstream: A },
+    [S[1]]: { tool: "claude", model: "Opus 5.5", date: "2026-10-04", title: "Copy and palette", workstream: A },
+    [S[2]]: { tool: "claude-code", model: "Sonnet 5.5", date: "2026-10-05", title: "Set up the repo", workstream: B },
+    [S[3]]: { tool: "claude-code", model: "Sonnet 5.5", date: "2026-10-06", title: "Build and deploy", colour: COLOURS.s4, workstream: B },
+  },
+} as Making;
+
+function node(id: string, type: string, payload: Record<string, unknown>, position: number, title: string | null = null, children: NodeTree[] = [], parent?: string): NodeTree {
+  return { id, build_id: "bakery", parent_id: parent ?? null, type, title, note: null, payload: payload as Json, position, source_ref: null, event_id: null, is_gap: false, created_at: "2026-10-06T09:00:00Z", children } as NodeTree;
+}
+const out = (id: string) => ({ kind: "output", node_id: id });
+const CSS = ["@import \"tailwindcss\";", "", "@theme {", "  --color-crust: #3b2a1e;", "  --color-flour: #f6efe4;", "  --color-honey: #d9b98f;", "  --font-display: \"Fraunces\", serif;", "}", ""].join("\n");
+
+const tree: NodeTree[] = [
+  node("b1", "prompt", { text: "Write a one-page brand brief for a neighbourhood bakery called Crumb. Warm, plain, no clichés.", tool: "chatgpt", model: "GPT-6 Astra", session: S[0] }, 1, "Brand brief"),
+  node("b2", "prompt", { text: "Write homepage copy for {bakery name} from this brief: a hero line, three sections and opening hours.", tool: "claude", model: "Opus 5.5", session: S[1], uses: [out("b1")], variables: [{ name: "bakery name", description: "The shop's name as it appears on the sign" }] }, 2, "Homepage copy"),
+  node("b3", "prompt", { text: "Set up a Next.js app with the App Router and Tailwind 4, and add CLAUDE.md.", tool: "claude-code", model: "Sonnet 5.5", session: S[2] }, 3, "Set up the repo"),
+  node("b4", "prompt", {
+    text: "Build the homepage from this copy and this palette. Stack: Next.js with the App Router and Tailwind 4. Put the theme in app/globals.css with @theme.",
+    tool: "claude-code", model: "Sonnet 5.5", session: S[3], uses: [out("b2"), out("b3")],
+    reply: "Built app/page.tsx with the hero, three sections and the opening hours, and the theme in app/globals.css.",
+    settings: { model: "Sonnet 5.5", effort: "high", instructions: "Follow CLAUDE.md. No other UI libraries." },
+    context: { from: "harness", from_name: "Claude Code", project_files: true, connectors: ["Vercel"] },
+    box_titles: { Response: "What it built", "Model settings": "Project rules" },
+  }, 4, "Build the homepage"),
+  node("b7", "code", { source: CSS, language: "css", filename: "app/globals.css", tool: "claude-code", session: S[3], colour: COLOURS.code }, 5, "app/globals.css"),
+  node("b5", "prompt", { text: "Put the palette in app/globals.css with @theme. Don't create tailwind.config.js.", tool: "claude-code", model: "Sonnet 5.5", session: S[3], reply: "Moved the palette into @theme and removed tailwind.config.js." }, 6, "Write the Tailwind 4 config"),
+  node("b8", "eval_run", { tested: "The homepage builds and loads on a phone", passing: "No layout shift; Lighthouse 90 or more", passed: 3, total: 3, run_at: "2026-10-06", session: S[3], cases: [{ input: "iPhone 15", expected: "90+", actual: "96", passed: true }, { input: "Pixel 8", expected: "90+", actual: "94", passed: true }, { input: "Desktop", expected: "90+", actual: "99", passed: true }] }, 7, "Homepage loads on a phone"),
+  node("b9", "integration", { step: true, service: "Vercel", connection: "mcp", scopes: "Created the project and deployed main", permissions: "write", plan: "Hobby", session: S[3] }, 8),
+  node("b6", "prompt", { text: "Deploy it to Vercel and give me the link.", tool: "claude-code", model: "Sonnet 5.5", session: S[3], uses: [out("b4")], reply: "Deployed: crumb-bakery.vercel.app" }, 9, "Deploy"),
+  node("r1", "result", { summary: "crumb-bakery.vercel.app", url: "https://crumb-bakery.vercel.app", kind: "deployed", uses: [out("b6")] }, 10),
+];
+
+/* ── the post ── */
+const media = (id: string, file: string, width: number, height: number): GalleryMedia => ({ id, node_id: null, bucket: "build-media", path: `dev/proposal/${file}`, kind: "image", width, height, poster_path: null, duration: null, post_position: null, post_text: null }) as GalleryMedia;
+const ROWS = [media("home", "home.png", 1600, 900), media("phone", "phone.png", 390, 780)];
+const MEDIA = new Map(ROWS.map((one) => [one.id, one]));
+const SRC: ReadonlyMap<string, string> = new Map(ROWS.map((one) => [one.path, `/${one.path}`] as const));
+const pic = (id: string, alt = "") => ({ type: "postMedia", attrs: { mediaId: id, width: 100, w: MEDIA.get(id)?.width ?? null, h: MEDIA.get(id)?.height ?? null, alt, crop: null, aspect: null, zoom: null, warn: [], caption: "" } });
+const w = (text: string): ThreadInline => ({ type: "text", text });
+const r = (text: string, to: string): ThreadInline => ({ type: "text", text, marks: [{ type: "ref", attrs: { to } }] }) as ThreadInline;
+const DOC: ThreadDoc = {
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 1 }, content: [w("From a brand brief to a live site in four chats")] },
+    { type: "paragraph", content: [w("Crumb is a neighbourhood bakery. I planned it in "), r("the design part", `workstream:${A}`), w(" and built it in "), r("one Claude Code session", `session:${S[3]}`), w(". "), r("The homepage prompt", "node:b4"), w(" does most of the work.")] },
+    { type: "postMediaGrid", attrs: { step: "node:b6" }, content: [pic("home", "The finished homepage.")] },
+    { type: "postBreak" },
+    { type: "paragraph", content: [w("Kofi's suggestion fixed "), r("the Tailwind 4 config", "node:b5"), w(", so it deploys first time now.")] },
+  ] as unknown as ThreadBlock[],
+};
+
+const noop = () => undefined;
+
+/** The post as a group of the List: the part frame's outline (1px --hairline, radius 14, padded 13 16), a head like a part's
+    (15/500 label, the count in the data face, the fold chevron) and the thread under it when open. */
+function PostGroup({ open, count, children }: { open: boolean; count: string; children: ReactNode }) {
+  return (
+    <div data-testid="post-group" style={{ position: "relative", padding: "13px 16px", border: "1px solid var(--hairline)", borderRadius: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
+        <span style={{ fontFamily: "var(--font-ui, Geist, system-ui, sans-serif)", fontSize: 15, fontWeight: 500, color: "var(--text)", whiteSpace: "nowrap" }}>{open ? "Post" : "Post ·"}</span>
+        <span style={{ fontFamily: "var(--font-ui, Geist, system-ui, sans-serif)", fontSize: 15, fontWeight: 500, color: "var(--text2)", flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{open ? "" : "From a brand brief to a live site in four chats"}</span>
+        <span style={{ fontFamily: "var(--font-data, 'Geist Mono', ui-monospace, monospace)", fontSize: 13, color: "var(--label)", whiteSpace: "nowrap" }}>{count}</span>
+        <span style={{ width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--label)" }}><Glyph name={open ? "chevd" : "chev"} size={16} /></span>
+      </div>
+      {open ? <div style={{ paddingBottom: 4 }}>{children}</div> : null}
+    </div>
+  );
+}
+
+export default function ProposalShots(_: DesignPageProps) {
+  const [params] = useSearchParams();
+  const shot = params.get("shot") ?? "list";
+  const theme = useDesignTheme();
+  const registry = useMemo<PartRegistry>(() => new Map(), []);
+  const steps = useMemo(() => buildSteps(tree), []);
+  const groups = useMemo(() => sessionGroups(steps, making.sessions, making.session_tools ?? {}, sessionsMetaOf(making), sessionOrderOf(making), storedWorkstreamsOf(making)), [steps]);
+  const parts = useMemo(() => listPartsOf(making, groups, theme), [groups, theme]);
+  const refs = useMemo(() => ({ lookup: refLookup(refGroups({ steps, groups, making })), onGo: noop }), [steps, groups]);
+  const names = { b9: "Vercel" };
+  const phone = useIsPhone();
+
+  if (shot === "thread") {
+    return (
+      <MediaViewerProvider>
+        <div id="shot" style={{ width: Number(params.get("w") ?? 836), margin: "0 auto" }}>
+          <PostRefsProvider value={refs}>
+            <PostThread posts={splitThread(DOC)} mediaById={MEDIA} srcByPath={SRC} mode={params.get("open") ? "open" : "page"} phone={false} />
+          </PostRefsProvider>
+        </div>
+      </MediaViewerProvider>
+    );
+  }
+  if (shot === "list" || shot === "page" || shot === "pagewin") {
+    const base = sandboxListProps("bakery");
+    const top = steps.filter((s) => s.kind !== "result");
+    const props = {
+      ...base,
+      phone,
+      steps: top,
+      groups,
+      names,
+      suggestions: [],
+      intoResult: new Set<string>(),
+      results: [{ id: "r1", title: "crumb-bakery.vercel.app", holds: "a link", facts: { link: { url: "https://crumb-bakery.vercel.app/", site: "crumb-bakery.vercel.app", path: "", host: "crumb-bakery.vercel.app" }, mediaIds: [], file: null, model: null }, from: "9" }],
+      selectedId: params.get("select") ?? "b4",
+      dividers: dividers(top, groups, {}, {}),
+      parts: { parts: parts.list, withAbove: parts.withAbove },
+      onOpenPrompt: noop,
+      onSelect: noop,
+    } as unknown as BuildListProps;
+    return (
+      <PartRegistryProvider registry={registry}>
+        <GroupLabelsProvider making={making}>
+          <div id="shot" style={{ width: params.get("w") ? Number(params.get("w")) : phone ? "100%" : 876, boxSizing: "border-box", margin: "0 auto", display: "flex", flexDirection: "column", gap: phone ? 16 : 24 }}>
+            {shot === "page" || shot === "pagewin" ? (
+              <MediaViewerProvider>
+                <PostGroup open={params.get("post") ? params.get("post") !== "fold" : !phone} count="2 posts">
+                  <PostRefsProvider value={refs}>
+                    <PostThread posts={splitThread(DOC)} mediaById={MEDIA} srcByPath={SRC} mode="open" phone={phone} />
+                  </PostRefsProvider>
+                </PostGroup>
+              </MediaViewerProvider>
+            ) : null}
+            <BuildList {...props} />
+          </div>
+          {shot === "pagewin" ? <FullPromptWindow steps={steps} groups={groups} names={names} openId={params.get("open") ?? "b4"} mode="reader" onClose={noop} onNavigate={noop} /> : null}
+        </GroupLabelsProvider>
+      </PartRegistryProvider>
+    );
+  }
+  if (shot === "notepad") {
+    return <Notepad open onClose={noop} field="Response" title="What it built" value={"Built app/page.tsx with the hero, three sections and the opening hours, and the theme in app/globals.css.\n\nThe hero line is set in the display font with the opening hours under it in a smaller line. One button, \"See today's bakes\", scrolls to the first section. The three sections are bread, pastries and coffee, each with its own photo and three items.\n\nThe palette is in @theme: crust, flour and honey. No other UI libraries were added."} context="Prompt · Build the homepage" />;
+  }
+  if (shot === "maker") {
+    return <FullPromptWindow steps={steps} groups={groups} names={names} openId={params.get("open") ?? "b4"} mode="maker" onTitle={noop} onReply={noop} onExtras={noop} onText={noop} onClose={noop} onNavigate={noop} />;
+  }
+  if (shot === "prompt") {
+    return <FullPromptWindow steps={steps} groups={groups} names={names} openId={params.get("open") ?? "b4"} mode="reader" onClose={noop} onNavigate={noop} />;
+  }
+  return <PartWindow steps={steps} groups={groups} names={names} open={params.get("open") ?? `session:${groupKey(groups[3])}`} onClose={noop} onGo={noop} audience="reader" />;
+}
