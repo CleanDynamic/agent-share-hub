@@ -62,6 +62,8 @@ import type {
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
 import { DetailsGroup, NeedPanel, StepsList, stepDomId, toolLookup } from "./BuildSteps";
+import { ReaderDetails } from "./ReaderDetails";
+import { ReaderSelectionProvider } from "./readerSelection";
 import { menuItem, menuSurface } from "../compose/refinedStyles";
 import { buildSummary } from "@/lib/build/buildSummary";
 import { buildPatterns, patternsLine } from "@/lib/build/patterns";
@@ -878,9 +880,10 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
 const PANEL: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS, minWidth: 0, boxSizing: "border-box", padding: 20 };
 
 /** The side panel's parts, in order: What you need and Before you send it (or the details), then the owner's Completeness. */
-function SideParts({ proof, steps }: { proof: BuildProofView; steps?: BuildStepsView }) {
+function SideParts({ proof, steps, details = false }: { proof: BuildProofView; steps?: BuildStepsView; /** CS-02: 1024 and up, Details leads the side column. */ details?: boolean }) {
   return (
     <>
+      {steps && details ? <ReaderDetails steps={steps} /> : null}
       {steps ? <StepsNeed steps={steps} details={proof.details} /> : <DetailsGroup details={proof.details} />}
       {proof.completeness ? <CompletenessModule completeness={proof.completeness} /> : null}
     </>
@@ -901,6 +904,7 @@ function DesktopBuild(props: BuildViewProps) {
   return (
     <>
     <div data-testid="build-view" data-viewport="desktop" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, lineHeight: "normal" }}>
+      <ReaderSelectionProvider>
       <div data-testid="build-main-row" style={panelColumns("two", { between: !wideSide })}>
         <div data-testid="build-wide-column" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 40 }}>
           {title}
@@ -909,9 +913,10 @@ function DesktopBuild(props: BuildViewProps) {
           {props.discussed}
         </div>
         <aside data-testid="build-side-column" aria-label="What you need" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 32 }}>
-          <SideParts proof={proof} steps={steps} />
+          <SideParts proof={proof} steps={steps} details={tier !== "stacked"} />
         </aside>
       </div>
+      </ReaderSelectionProvider>
       {steps ? null : (
         /* From 1280 up the page grid's feed template (3 / 6 / 3), so the right column keeps the upper row's 1072 edge. */
         <div style={tier === "full" ? { ...pageColumns("feed"), rowGap: 16, flexGrow: 1, minHeight: 0 } : { ...bottomRow(tier), gap: 16 }}>

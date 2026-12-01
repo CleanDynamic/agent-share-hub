@@ -147,6 +147,26 @@ export interface TileVariant {
   level?: number;
 }
 export const TileVariantContext = createContext<TileVariant>({ variant: "list" });
+/** CS-02: the List is the build page's, read only. Set by `BuildList` from `reader`. */
+const ReaderContext = createContext<{ reader: boolean; copy?: (id: string) => void }>({ reader: false });
+const useReader = () => useContext(ReaderContext);
+export const READER_COPY = { copy: "Copy" } as const;
+/** A reader's menu: Copy, and nothing a maker uses. */
+function ReaderMenu({ step, noun, phone }: { step: Step; noun: string; phone: boolean }) {
+  const { copy } = useReader();
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <TileOptions label={`${noun} ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
+          <MenuRow phone={phone} disabled={!copy} onSelect={() => copy?.(step.id)}>{READER_COPY.copy}</MenuRow>
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
 const useTileVariant = (): TileVariant => useContext(TileVariantContext);
 const useOnMap = (): boolean => useTileVariant().variant === "map";
 /**
@@ -247,6 +267,8 @@ export const ADD_FLASH_MS = 1200;
 export const LIST_COPY = {
   /** UX-02 P5: the phone's one line; a computer has none (double-click is not a command, every tile shows its controls). */
   hintPhone: "Tap a step to see its details",
+  /** CS-02: on the build page a tap opens the step. */
+  hintPhoneReader: "Tap a step to read it",
   /** UX-02 P5: a tile's visible ways to open and to change it, in place of the double-click. */
   edit: "Edit…",
   /** Product names keep their case: "Open GitHub repository". */
@@ -268,6 +290,18 @@ export const LIST_COPY = {
 
 export interface BuildListProps {
   phone: boolean;
+  /**
+   * CS-02 (README Decision 1): the build page's List. Read only: no maker controls (drag handles, rename, colour buttons,
+   * Add rows, the prompt box, suggestions to Accept or Dismiss), a tile's ··· holds Copy only, and Enter, like a double
+   * click, opens the step's window (`onOpenPrompt` for a prompt, `onEditTile` for any other tile).
+   */
+  reader?: boolean;
+  /** Reader, 768 to 1023 wide and phones: no Details beside the List, so a click or tap opens the step's window at once. */
+  openOnClick?: boolean;
+  /** Reader: the outside tools an agent can use, by step id, as the build's own record says (the List's `names` hold no tool nodes there). */
+  outside?: (id: string) => readonly string[] | undefined;
+  /** Reader: Copy in a tile's ··· menu, by step id. */
+  onCopyStep?: (id: string) => void;
   steps: readonly Step[];
   /** CA-13 P8: the build's sessions, for the totals and for which figures readers see. Absent: no totals strip. */
   costGroups?: readonly SessionGroup[];
@@ -544,14 +578,23 @@ const ListRefsContext = createContext<ListRefs>({ mentioned: new Set(), reveal: 
 /** A tile's element, registered for the post's links as well as for moving tiles. */
 function useCardRef(id: string, nestRef: (el: HTMLDivElement | null) => void) {
   const both = bothRefs<HTMLDivElement>(nestRef, usePartRef(refTo({ kind: "node", id })));
-  /* CA-14: the colour picker anchors to the tile when "Colour…" is chosen in its menu, so the tile is findable by its id. */
+  const { reader } = useReader();
+  /* CA-14: the colour picker anchors to the tile when "Colour…" is chosen in its menu, so the tile is findable by its id.
+     CS-02: on the build page a tile is also `step-<id>`, the address `#node-<id>` and What you need scroll to. */
   return useCallback(
     (element: HTMLDivElement | null) => {
       both(element);
       element?.setAttribute("data-node-id", id);
+      if (reader && element) element.id = `step-${id}`;
     },
-    [both, id],
+    [both, id, reader],
   );
+}
+
+/** A click selects; on the build page below 1024 wide (`openOnClick`) it opens the step's window as well. */
+function clickStep(props: Pick<BuildListProps, "onSelect" | "openOnClick" | "onEditTile">, id: string) {
+  props.onSelect(id);
+  if (props.openOnClick) props.onEditTile?.(id);
 }
 
 const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
@@ -1011,14 +1054,14 @@ function Suggestion({ label, onAccept, onDismiss }: { label: string; onAccept: (
 }
 
 /** What a step's "Uses" row holds: its input chips, the suggestions waiting on it, and whether it goes into the result. */
-function usesParts(step: Step, props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult">, withGoes: boolean) {
+function usesParts(step: Step, props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "reader">, withGoes: boolean) {
   // A prompt's attachments are drawn in its strip, so they are not named again as inputs.
   const attached = new Set((step.attachments ?? []).map((attachment) => attachment.id));
   const chips = step.uses
     .filter((use) => !(use.kind === "file" && attached.has(use.node_id)))
     .map((use) => ({ use, text: inputLabel(use, props.steps, props.names) }))
     .filter((chip): chip is { use: typeof chip.use; text: string } => chip.text !== null);
-  const mine = props.suggestions.filter((suggestion) => suggestion.stepId === step.id);
+  const mine = props.reader ? [] : props.suggestions.filter((suggestion) => suggestion.stepId === step.id);
   const goes = withGoes && props.intoResult.has(step.id);
   return { chips, mine, goes, any: chips.length > 0 || mine.length > 0 || goes };
 }
@@ -1029,7 +1072,7 @@ function UsesRow({
   withGoes = true,
 }: {
   step: Step;
-  props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "onAccept" | "onDismiss" | "onSelect">;
+  props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "onAccept" | "onDismiss" | "onSelect" | "reader">;
   withGoes?: boolean;
 }) {
   const { chips, mine, goes, any } = usesParts(step, props, withGoes);
@@ -1154,6 +1197,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
   const { phone } = props;
   const can = useCanMove(step.id, index, last);
   const still = useStillOpenTile(step, props.onStillOpen);
+  if (props.reader) return <ReaderMenu step={step} noun={noun} phone={phone} />;
   return (
     <>
     <Menu.Root>
@@ -1191,13 +1235,15 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
  */
 function BoxRows({ step, phone }: { step: Step; phone: boolean }) {
   const { onOpenBox } = useContext(ListRefsContext);
-  const boxes = step.boxTitles ?? [];
+  const { reader } = useReader();
+  /* CS-02: a build's own titled text boxes (`payload.text_boxes`, Synth 08) are rows too, so a reader keeps what it had: `box:<n>`. */
+  const boxes = [...(step.boxTitles ?? []), ...(reader ? (step.boxes ?? []).map((box, at) => ({ field: `box:${at}`, title: box.title })) : [])];
   if (boxes.length === 0) return null;
   return (
     <ul data-testid="tile-box-rows" data-no-drag="" style={BOX_ROWS}>
       {boxes.map((box) => (
         <li key={box.field} style={{ minWidth: 0 }}>
-          <BoxRow title={box.title} field={box.field} phone={phone} onOpen={onOpenBox ? () => onOpenBox(step.id, box.field) : undefined} />
+          <BoxRow title={box.title} field={box.field.startsWith("box:") ? "Text" : box.field} phone={phone} onOpen={onOpenBox ? () => onOpenBox(step.id, box.field) : undefined} />
         </li>
       ))}
     </ul>
@@ -1396,7 +1442,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => props.onSelect(step.id)}
+      onClick={() => clickStep(props, step.id)}
       // F17: a click selects; a double click opens the prompt window, as Edit in the right panel does.
       onDoubleClick={open}
       onKeyDown={onKeyDown}
@@ -1454,7 +1500,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           )
         }
         menu={
-          editable ? (
+          props.reader ? <ReaderMenu step={step} noun="Prompt" phone={phone} /> : editable ? (
           <Menu.Root>
             <Menu.Trigger asChild>
               <TileOptions label={`Prompt ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
@@ -1569,8 +1615,9 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
 /* ── agents and teams (UI-P69) ── */
 
 /** CA-03 P7: the outside tools an agent can use, its tools read from the List's names (an id to a service). */
-const outsideOf = (agent: Step, names: BuildListProps["names"]): string[] =>
-  readsOutsideContent(agent, (agent.toolRefs ?? []).flatMap((id) => (names[id] ? [{ id, type: TOOL_TYPE, payload: { service: names[id] } }] : [])));
+const outsideOf = (agent: Step, props: Pick<BuildListProps, "names" | "outside">): string[] =>
+  (props.outside?.(agent.id) as string[] | undefined) ??
+  readsOutsideContent(agent, (agent.toolRefs ?? []).flatMap((id) => (props.names[id] ? [{ id, type: TOOL_TYPE, payload: { service: props.names[id] } }] : [])));
 
 function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = false, team }: { step: Step; eyebrow?: string; runs?: string; nested?: boolean; made?: readonly string[]; outside?: readonly string[]; phone?: boolean; team?: readonly Step[] }) {
   // An agent's instructions are its own text, not a part of their own.
@@ -1762,7 +1809,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       data-kind={step.kind}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => props.onSelect(step.id)}
+      onClick={() => clickStep(props, step.id)}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
     >
       <TileHeader
@@ -1804,7 +1851,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       {isTeam && stepRunsLabel(step) ? <DotLine testId="runs-line" style={{ paddingLeft: INDENT }}>{stepRunsLabel(step)}</DotLine> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
-      {isTeam ? null : <OutsideWarning names={outsideOf(step, props.names)} style={{ marginLeft: INDENT }} />}
+      {isTeam ? null : <OutsideWarning names={outsideOf(step, props)} style={{ marginLeft: INDENT }} />}
       {shown ? (
       <div data-testid="container-inside" style={{ marginLeft: INDENT, paddingLeft: 16, borderLeft: `1px solid ${t.hairlineModule}`, display: "flex", flexDirection: "column", gap: 8 }}>
         {step.children.map((child, index) => {
@@ -1821,7 +1868,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
                 step={child}
                 eyebrow={isTeam ? (index === 0 ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
                 runs={isTeam ? stepRunsLabel(child) : undefined}
-                outside={isTeam ? outsideOf(child, props.names) : []}
+                outside={isTeam ? outsideOf(child, props) : []}
                 made={props.madeNames?.[child.id]}
                 phone={props.phone}
                 team={isTeam ? step.children : undefined}
@@ -1916,11 +1963,14 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => props.onSelect(step.id)}
+      onClick={() => clickStep(props, step.id)}
+      onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          props.onSelect(step.id);
+          /* CS-02: on the build page Enter opens the step's window, as a double click does. */
+          if (props.reader && event.key === "Enter") props.onEditTile?.(step.id);
+          else props.onSelect(step.id);
         }
       }}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
@@ -2064,11 +2114,14 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => props.onSelect(step.id)}
+      onClick={() => clickStep(props, step.id)}
+      onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          props.onSelect(step.id);
+          /* CS-02: on the build page Enter opens the step's window, as a double click does. */
+          if (props.reader && event.key === "Enter") props.onEditTile?.(step.id);
+          else props.onSelect(step.id);
         }
       }}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
@@ -2141,11 +2194,14 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => props.onSelect(step.id)}
+      onClick={() => clickStep(props, step.id)}
+      onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          props.onSelect(step.id);
+          /* CS-02: on the build page Enter opens the step's window, as a double click does. */
+          if (props.reader && event.key === "Enter") props.onEditTile?.(step.id);
+          else props.onSelect(step.id);
         }
       }}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
@@ -2764,7 +2820,7 @@ export function BuildList(raw: BuildListProps) {
         const isFirstHead = inPart ? here === 0 : headed && headOrder.indexOf(run.head.key) === 0;
         const isLastHead = inPart ? here === inPart.sessions.length - 1 : headed && headOrder.indexOf(run.head.key) === headOrder.length - 1;
         const emptyDraft = steps.length === 0 && at === 0;
-        const promptHere = headed && (props.promptIn === key || emptyDraft);
+        const promptHere = !props.reader && headed && (props.promptIn === key || emptyDraft);
         if (incomingHead && key === incomingHead.key) return <IncomingSlot key={run.key} kind="session" id={key} container={inPart?.view.key ?? ""} height={fromSources?.size.h ?? 0} />;
         const sameStageAs = parts && inPart && key && here > 0 && parts.withAbove?.has(key) ? `Session ${numberByKey.get(inPart.sessions[here - 1]) ?? ""}`.trim() : undefined;
         return (
@@ -2830,7 +2886,7 @@ export function BuildList(raw: BuildListProps) {
     const neighbour = parts?.parts[at - 1] ?? parts?.parts[at + 1];
     const count = parts?.parts.length ?? 0;
     return (
-      <div key={view.key} data-testid="workstream-group" data-workstream-group={view.key} data-skel-kind="part" data-skel-id={view.key} data-skel-container="" {...{ [SLIDE_ATTR]: `part:${view.key}` }} style={{ ...WORKSTREAM_GROUP, paddingLeft: space[4], paddingRight: space[4], /* Prompt 23: on a phone a part is a full-width row; its sessions follow at the list's own edges. */ ...(props.phone ? { paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0 } : null), ...(sorting.hidden === view.key ? { visibility: "hidden" } : null), ...(props.find?.view.current === view.key ? FOUND_RING : null) }}>
+      <div key={view.key} id={props.reader ? `step-${view.key}` : undefined} data-testid="workstream-group" data-workstream-group={view.key} data-skel-kind="part" data-skel-id={view.key} data-skel-container="" {...{ [SLIDE_ATTR]: `part:${view.key}` }} style={{ ...WORKSTREAM_GROUP, paddingLeft: space[4], paddingRight: space[4], /* Prompt 23: on a phone a part is a full-width row; its sessions follow at the list's own edges. */ ...(props.phone ? { paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0 } : null), ...(sorting.hidden === view.key ? { visibility: "hidden" } : null), ...(props.find?.view.current === view.key ? FOUND_RING : null) }}>
         <FramePieces radius={WORKSTREAM_FRAME.radius} colour={WORKSTREAM_FRAME.colour} />
         <WorkstreamHead
           part={view}
@@ -2926,7 +2982,7 @@ export function BuildList(raw: BuildListProps) {
      fields' type is set here, where they inherit it. */
     <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
       {sorting.skeleton ? <SkeletonLayer skeleton={sorting.skeleton} shown={sorting.skeletonShown} /> : arrival.skeleton ? <SkeletonLayer skeleton={arrival.skeleton} shown={arrival.shown} fadeIn={arrival.fadeIn} opening={arrival.opening} fadeAfter={arrival.fadeAfter} onGone={arrival.gone} /> : director.skeleton ? <SkeletonLayer skeleton={director.skeleton} shown={director.shown} fadeAfter={FADE_AFTER_MS} onGone={director.gone} /> : null}
-      {props.phone ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{LIST_COPY.hintPhone}</p> : null}
+      {props.phone ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
       {props.costGroups ? <CostStrip steps={steps} groups={props.costGroups} audience="maker" /> : null}
       {parts ? (
         <>
@@ -2954,7 +3010,7 @@ export function BuildList(raw: BuildListProps) {
         {props.said}
       </div>
       {/* CA-14 P5: with session heads the prompt box stands in its session; an old draft with none keeps it at the foot, as it was. */}
-      {headed ? null : (
+      {headed || props.reader ? null : (
         <AddPrompt
           phone={props.phone}
           onAddPrompt={props.onAddPrompt}
@@ -3014,10 +3070,13 @@ export function BuildList(raw: BuildListProps) {
   /* Sessions move once there are two to put in order, even when no tile can move yet. */
   const sessionsMove = (Boolean(props.onDropSession) && headOrder.length > 1) || Boolean(parts?.ops);
   // SV-28: a team's, an agent's, a job's and an Approval step's lines open steps and name tools through this.
+  const readerValue = useMemo(() => ({ reader: Boolean(props.reader), copy: props.onCopyStep }), [props.reader, props.onCopyStep]);
   const lines = (
+    <ReaderContext.Provider value={readerValue}>
     <TileIndentContext.Provider value={props.phone ? 0 : TILE_INDENT}>
       <TeamLinesContext.Provider value={{ open: props.onSelect, names: props.names, phone: props.phone, steps: props.steps.flatMap((step) => [step, ...step.children]) }}>{body}</TeamLinesContext.Provider>
     </TileIndentContext.Provider>
+    </ReaderContext.Provider>
   );
   if (!nest && !sessionsMove) return <ListRefsContext.Provider value={refs}>{lines}</ListRefsContext.Provider>;
   return (

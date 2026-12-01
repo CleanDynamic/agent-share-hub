@@ -164,9 +164,9 @@ describe("the build page (CA-04 P2)", () => {
     const card = screen.getAllByTestId("step-card")[1];
     const blocks = within(card).getAllByTestId("sent-with");
     expect(blocks).toHaveLength(2);
-    expect(blocks.map((block) => block.style.marginLeft)).toEqual(["0px", "0px"]);
     expect(within(blocks[0]).getAllByText("Attached to prompt 2")).toHaveLength(1);
-    expect(within(blocks[1]).getByText("menu.pdf")).toBeTruthy();
+    // CS-02: a file sent with a step is the composer's File tile, named in its title.
+    expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });
 
   it("copies a step together, and Copy for AI writes the step as one message", async () => {
@@ -176,7 +176,9 @@ describe("the build page (CA-04 P2)", () => {
         <StepsList view={steps} phone={false} announce={() => undefined} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Copy step 2" }));
+    // CS-02: Copy is in the tile's ··· menu.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy" }));
     await waitFor(() => expect(steps.onCopy).toHaveBeenCalledWith("Build the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf"));
     const md = stepsMarkdown({ title: "T" }, steps.steps);
     expect(md).toContain("````\nBuild the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf\n````");

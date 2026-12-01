@@ -87,7 +87,7 @@ describe("the line under the session head", () => {
 
   it("is on the build page", () => {
     const steps = readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: META });
-    const view = { steps, results: [], need: [], counts: "", map: { groups: [], files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
+    const view = { steps, results: [], need: [], counts: "", map: { groups: sessionGroups(buildSteps(tree), [], {}, META as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
     render(
       <MemoryRouter>
         <StepsList view={view} phone={false} announce={() => undefined} />

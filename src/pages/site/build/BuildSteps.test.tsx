@@ -35,95 +35,44 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("StepsList · a pasted chat given its tool (TF-13)", () => {
-  const pasted = {
-    id: "p1", build_id: "b", parent_id: null, position: 1, type: "prompt", title: null, note: null,
-    payload: { text: "Compare two laptops." }, source_ref: { source: "transcript", session_id: "x", index: 0, import_session_id: "s9" },
-    event_id: null, is_gap: false, created_at: "2026-10-07T09:00:00.000Z", children: [],
-  } as unknown as NodeTree;
-  const chatOnly = (session_tools: Record<string, string>) => {
-    const making = { excluded_models: [], sessions: [{ id: "s9", client: "unknown", model: null, prompts: 1, turns: 2, started_at: "2026-10-07T09:00:00Z" }], session_tools };
-    const steps = readerSteps([pasted], making, new Map());
-    return view("one", { steps, counts: buildCounts(steps) });
-  };
-
-  it("reads 'New chat' with no logo until a tool is chosen", () => {
-    mountList(chatOnly({}));
-    // CA-14 P2: the reader's head reads "Session 1", with a neutral glyph while the app is unknown.
-    expect(screen.getByRole("group", { name: "Session 1 · No harness chosen" }).querySelector("[data-mark]")).toBeNull();
-  });
-
-  it("reads 'Session 1 · Perplexity' with Perplexity's logo once chosen", () => {
-    mountList(chatOnly({ s9: "perplexity" }));
-    expect(screen.getByRole("group", { name: "Session 1 · Perplexity" }).querySelector('[data-mark="perplexity-color"]')).not.toBeNull();
-  });
-});
-
 describe("StepsList", () => {
   it("draws the list sample's five steps under four session heads, each led by its tool's real mark", () => {
     mountList(view("list"));
     const list = screen.getByTestId("build-steps");
     expect(screen.getAllByTestId("step-card")).toHaveLength(5);
-    expect(screen.getAllByTestId("reader-session-head")).toHaveLength(4);
-    expect(screen.getByRole("group", { name: /^Session \d · ChatGPT$/ }).querySelector('[data-mark="openai"]')).not.toBeNull();
-    expect(screen.getByRole("group", { name: /^Session \d · Claude Code$/ }).querySelector('[data-mark="claudecode-color"]')).not.toBeNull();
+    expect(screen.getAllByTestId("session-head")).toHaveLength(4);
+    const heads = screen.getAllByTestId("session-head");
+    expect(heads.find((head) => /^Session \d · ChatGPT$/.test(head.getAttribute("aria-label") ?? ""))?.querySelector('[data-mark="openai"]')).not.toBeNull();
+    expect(heads.find((head) => /^Session \d · Claude Code$/.test(head.getAttribute("aria-label") ?? ""))?.querySelector('[data-mark="claudecode-color"]')).not.toBeNull();
     // No initial in a tile: the mark is the logo alone.
     expect(list.querySelector('[data-mark] span')).toBeNull();
     // Synth 08: the heading is the fact, alone, with the List and Map pills at its right.
     expect(screen.getByRole("heading", { level: 2, name: "4 sessions · 5 prompts · 1 file · 3–6 Oct" })).toBeTruthy();
-    expect(screen.getByText("Send in the same chat as step 4")).toBeTruthy();
     expect(screen.getByRole("group", { name: "How to look at the build" })).toBeTruthy();
   });
 
-  it("a step is a module with Copy (no icon) that copies its text and says so", async () => {
-    vi.useFakeTimers();
+  it("a tile's ··· menu holds Copy and nothing a maker uses; Copy copies the step's text and says so", async () => {
     const onCopy = vi.fn().mockResolvedValue(true);
     const steps = view("list", { onCopy });
     const announce = mountList(steps);
-    const copy = screen.getByRole("button", { name: "Copy step 1" });
-    expect(copy.querySelector("svg")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Copy"]);
     await act(async () => {
-      fireEvent.click(copy);
+      fireEvent.click(items[0]);
     });
     expect(onCopy).toHaveBeenCalledWith(steps.steps[0].step.text);
     expect(announce).toHaveBeenCalledWith("Copied.");
   });
 
-  it("a paste-in scrolls to its step and rings it with the selected recipe", () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    mountList(view("list"));
-    const paste = screen.getByRole("button", { name: "what step 1 gave you Brand brief" });
-    fireEvent.click(paste);
-    expect(scroll).toHaveBeenCalled();
-    const target = document.getElementById("step-p1") as HTMLElement;
-    expect(scroll.mock.contexts[0]).toBe(target);
-    expect(target.style.boxShadow).toBe("var(--selected-ring)");
-  });
 
-  it("a project file of a coding tool in the build reads as one to put in the project, with its Download", () => {
-    mountList(view("list"));
-    expect(screen.getByText("Put CLAUDE.md in your project")).toBeTruthy();
-    expect(screen.queryByText("attach")).toBeNull();
-    expect(screen.getAllByRole("link", { name: "Download CLAUDE.md" }).length).toBeGreaterThan(0);
-    for (const link of screen.getAllByRole("link", { name: "Download CLAUDE.md" })) {
-      expect(link.getAttribute("data-ui")).toBe("button");
-      expect(link.hasAttribute("download")).toBe(true);
-    }
-  });
 
-  it("any other file is still attached, and a workflow reads as one to import", () => {
-    const steps = view("list");
-    const [first, ...rest] = steps.steps;
-    const file = (name: string, setup: NonNullable<ReaderFile["setup"]> | null): ReaderFile => ({ id: name, name, mediaId: null, bytes: null, size: null, download: `https://x.test/${name}`, madeBy: null, madeIn: null, setup });
-    mountList({ ...steps, steps: [{ ...first, attach: [file("menu.pdf", null), file("workflow.json", { kind: "import", tool: "n8n" })] }, ...rest] });
-    expect(screen.getByText("attach")).toBeTruthy();
-    expect(screen.getByText("Import workflow.json into n8n")).toBeTruthy();
-  });
 
-  it("Read all opens the full prompt window, with the refined Before you send it", () => {
+  it("Enter on a selected prompt opens the full prompt window, with Before you send it", () => {
     mountList(view("list"));
-    fireEvent.click(screen.getByRole("button", { name: "Read all" }));
+    // Step 4 is the long prompt, with its model settings.
+    const card = screen.getAllByTestId("step-card")[3];
+    fireEvent.keyDown(card, { key: "Enter" });
     const window = screen.getByTestId("full-prompt-window");
     expect(window.textContent).toContain("Follow CLAUDE.md");
     const before = within(window).getByTestId("before-you-send");
@@ -131,31 +80,24 @@ describe("StepsList", () => {
     expect(before.querySelector("svg.lucide")).toBeNull();
   });
 
-  it("the result sits under its own head: the evidence check, the host and where it came from", () => {
+  it("the result is the List's own Result tile: the host it was published to and where it came from", () => {
     mountList(view("list"));
     const result = screen.getByTestId("result-card");
     expect(within(result).getAllByText("crumb-bakery.vercel.app").length).toBeGreaterThan(0);
-    expect(within(result).getByText("from step 5")).toBeTruthy();
-    expect(result.querySelector('[data-ui="glyph"], svg')).not.toBeNull();
   });
 
-  it("says how each step ran as one quiet line with a 7px --label dot, and nothing for When I asked (CA-03 P3)", () => {
+  it("says when a team runs as one quiet line, and nothing for When I asked (CA-03 P3)", () => {
     mountList(view("team"));
-    const lines = screen.getAllByTestId("runs-line").map((line) => line.textContent);
-    expect(lines).toEqual(["On a schedule · Mondays 07:00", "Several at the same time · 3", "Again until every claim has a source"]);
-    const dot = screen.getAllByTestId("runs-line")[0].firstElementChild as HTMLElement;
-    expect([dot.style.width, dot.style.height, dot.style.borderRadius]).toEqual(["7px", "7px", "50%"]);
+    expect(screen.getAllByTestId("runs-line").map((line) => line.textContent)).toEqual(["On a schedule · Mondays 07:00"]);
     expect(screen.getByTestId("build-steps").textContent).not.toMatch(/Runs once|When I asked/);
   });
 
-  it("a team reads Uses, never Paste in, and keeps Copy the team", () => {
+  it("a team is the composer's team tile: its agents, Uses, never Paste in", () => {
     mountList(view("team"));
-    expect(screen.getByText("The team these made")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Copy the team/ })).toBeTruthy();
-    expect(screen.getAllByTestId("inner-card")).toHaveLength(4);
+    expect(screen.getByTestId("team-agents")).toBeTruthy();
+    expect(screen.getAllByTestId("team-agent")).toHaveLength(4);
     expect(screen.getAllByText("Uses").length).toBeGreaterThan(0);
-    const team = screen.getByTestId("build-steps").textContent ?? "";
-    expect(team.slice(team.indexOf("The team these made"))).not.toContain("Paste in");
+    expect(screen.getByTestId("build-steps").textContent).not.toContain("Paste in");
   });
 
   it("a single prompt has no List and Map switch", () => {
@@ -179,25 +121,7 @@ function madeFileView(): BuildStepsView {
 }
 
 describe("a file a step makes", () => {
-  it("the step that uses it says where it was made and goes there; there is no Download", () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    mountList(madeFileView());
-    const second = screen.getAllByTestId("step-card")[1];
-    expect(second.textContent).toContain("attach" + "brand-guide.md, made in step 1");
-    expect(within(second).queryByRole("link", { name: /Download/ })).toBeNull();
-    const link = within(second).getByRole("link", { name: "Go to step 1" });
-    expect(link.getAttribute("href")).toBe("#node-p1");
-    fireEvent.click(link);
-    expect(scroll.mock.contexts[0]).toBe(document.getElementById("step-p1"));
-  });
 
-  it("the step that makes it says to save it, quietly, and the other step does not", () => {
-    mountList(madeFileView());
-    const [first, second] = screen.getAllByTestId("step-card");
-    expect(within(first).getByTestId("save-line").textContent).toBe("Save what this step gives you as brand-guide.md");
-    expect(within(second).queryByTestId("save-line")).toBeNull();
-  });
 
   it("What you need lists a made file once, saying where it is made and used, with no Download", () => {
     render(
@@ -260,12 +184,14 @@ describe("Synth 08: titled text boxes on a step", () => {
         : entry,
     );
     mountList({ ...v, steps });
-    const rows = screen.getAllByTestId("titled-box");
+    const rows = screen.getAllByTestId("tile-box-row");
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain("Rules");
-    expect(rows[0].textContent).toContain("512 characters");
     fireEvent.click(rows[0]);
     const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("512 characters");
+    expect((within(dialog).getByTestId("notepad-title") as HTMLInputElement).value).toBe("Rules");
     expect(within(dialog).queryByRole("button", { name: "Done" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 });

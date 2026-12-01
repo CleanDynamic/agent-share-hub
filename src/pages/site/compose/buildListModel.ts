@@ -49,6 +49,7 @@ export function dividers(
   groups: readonly SessionGroup[],
   setupCounts: Readonly<Record<string, number>> = {},
   runsWhen: Readonly<Record<string, string>> = {},
+  audience: "maker" | "reader" = "maker",
 ): Map<string, SourceSession> {
   const out = new Map<string, SourceSession>();
   const shown = shownGroups(groups);
@@ -56,7 +57,7 @@ export function dividers(
   const says = (group: SessionGroup) => Boolean(setupCounts[groupKey(group)] || runsWhen[groupKey(group)] || group.goal || sessionFactsLine({ extras: group.extras, words: group.longWords }, "maker") || sessionDetailLines({ extras: group.extras, run: group.run }, "maker").length > 0 || togetherLine(group.extras, () => 0));
   // CA-12 P3: a session made here (Session 1 of a new post) always has its head, with its app or "No app chosen".
   if (shown.length === 0 || (shown.length === 1 && !says(shown[0]) && groupKind(shown[0]) !== "typed" && !shown[0].marked)) return out;
-  const sessions = new Map(sourceSessions(groups, steps, [], {}, setupCounts, runsWhen).map((session) => [session.key, session]));
+  const sessions = new Map(sourceSessions(groups, steps, [], {}, setupCounts, runsWhen, audience).map((session) => [session.key, session]));
   for (const group of shown) {
     const first = group.stepNumbers[0];
     const session = sessions.get(groupKey(group));

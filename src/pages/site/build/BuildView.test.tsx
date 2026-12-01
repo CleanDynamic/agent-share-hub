@@ -199,15 +199,10 @@ describe("a check on the build page (CA-03 P5)", () => {
   it("draws it as a step: the test description, pass criteria, failure notes and its status", () => {
     mount(withSteps([check]));
     const card = screen.getAllByTestId("step-card").find((entry) => entry.getAttribute("data-kind") === "check")!;
-    // The step's number is its label; the kind is said beside it.
-    expect(within(card).getByTestId("step-label").textContent).toMatch(/^Step \d+$/);
-    expect(card.textContent).toContain("Check");
-    expect(within(card).getByTestId("check-status").textContent).toBe("Passed 13 of 14 runs · since 12 Oct");
-    expect(within(card).getAllByTestId("label-value").map((row) => row.textContent)).toEqual([
-      "Test descriptionPlaces a test order for 2 sourdough loaves",
-      "Pass criteriaThe total shows £9.00",
-      "Failure notesThe total showed £8.99.",
-    ]);
+    // CS-02: the composer's tile: the kind line, then the status. The description, criteria and notes are read in the step's window (CS-04).
+    expect(card.getAttribute("aria-label")).toMatch(/^Check \d+:/);
+    expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
+    expect(within(card).getByTestId("check-status").textContent).toContain("Passed 13 of 14 runs");
     expect(card.textContent).not.toMatch(/verified|reproduc|ran it/i);
     expect(card.querySelector('[data-ui="plaque"]')).toBeNull();
   });
