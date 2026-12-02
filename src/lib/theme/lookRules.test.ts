@@ -1983,8 +1983,8 @@ export const ALLOWED: readonly { rule: string; text: string; why: string }[] = [
   },
   {
     rule: "no untouched shadcn",
-    text: `import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub,`,
-    why: "UX-06: Add to a draft is a DropdownMenu (the prompt names it), and a sub-menu of the same inside a step's DropdownMenu.",
+    text: `import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from`,
+    why: "UX-06: Add to a draft is a DropdownMenu (the prompt names it). CS-05: inside a piece, the same drafts are the piece menu's sub-menu.",
   },
   {
     rule: "spacing 10 is not in SPACE_REFINED",

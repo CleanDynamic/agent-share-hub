@@ -42,6 +42,8 @@ export interface PieceMenuProps {
   /** The button that opens the menu. Absent: the List's `···`. */
   trigger?: ReactElement;
   post?: PieceInPost;
+  /** A dev page draws the menu open. */
+  defaultOpen?: boolean;
 }
 
 export const LINK_COPIED = "Link copied.";
@@ -78,7 +80,7 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
-export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post }: PieceMenuProps) {
+export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, defaultOpen }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
   const from = build ?? actions.build;
@@ -112,7 +114,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
   if (shown.length === 0 && !post) return null;
 
   return (
-    <Menu.Root>
+    <Menu.Root defaultOpen={defaultOpen}>
       <Menu.Trigger asChild>{trigger ?? <TileOptions label={PIECE_MENU_COPY.options(piece.name)} phone={phone} onClick={(event) => event.stopPropagation()} />}</Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} aria-label={PIECE_MENU_COPY.options(piece.name)} onClick={(event) => event.stopPropagation()}>
