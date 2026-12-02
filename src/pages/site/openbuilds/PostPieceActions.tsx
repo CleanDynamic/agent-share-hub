@@ -1,0 +1,46 @@
+/* CS-05: what the piece menu does on an OpenBuilds post's step. Comment is the post's Reply (the post gives it to the menu); the
+   rest is what a reader of the post's build can do: copy the step's text, copy its link, suggest an edit (on the build page, where the
+   comment box is), add it to a draft, save it, rebuild from it. A build that is only a draft's copy has no address or Save. */
+
+import { useMemo, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSavedPieces } from "@/hooks/useSavedPieces";
+import { copyText } from "@/lib/connect/copyText";
+import type { CardNode } from "@/lib/openbuilds/cardWork";
+import type { PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
+
+export interface PostPieceBuild {
+  /** The published build the post is about; null for a draft's copy. */
+  buildId: string | null;
+  slug: string | null;
+  nodes: readonly CardNode[];
+  /** What Add to a draft copies for a step. */
+  toCopy: (nodeId: string) => PieceToCopy | null;
+}
+
+export function PostPieceActions({ build, children }: { build: PostPieceBuild; children: ReactNode }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isLoggedIn } = useAuth();
+  const saved = useSavedPieces(build.buildId, build.buildId !== null);
+  const value = useMemo<PieceActions>(() => {
+    const slug = build.slug;
+    const loginBack = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+    return {
+      ...(build.buildId ? { build: { id: build.buildId, slug } } : null),
+      copy: (_size, piece) => {
+        const text = build.nodes.find((node) => node.id === piece.id)?.text;
+        if (text) void copyText(text);
+      },
+      suggest: slug ? (_size, piece) => navigate(`/b2/${slug}#node-${piece.id}`) : undefined,
+      rebuild: slug ? (_size, piece) => navigate(isLoggedIn ? `/rebuild/${slug}#node-${piece.id}` : `/login?redirect=${encodeURIComponent(`/rebuild/${slug}#node-${piece.id}`)}`) : undefined,
+      save: build.buildId ? (saved ? { isSaved: (size, piece) => size === "step" && saved.isSaved("step", piece.id ?? ""), toggle: (size, piece) => size === "step" && saved.toggle("step", piece.id ?? "") } : null) : undefined,
+      signIn: isLoggedIn ? undefined : loginBack,
+      draft: (size, piece) => (size === "step" && piece.id ? build.toCopy(piece.id) : null),
+    };
+  }, [build, saved, isLoggedIn, navigate, location.pathname, location.search]);
+  return <PieceActionsProvider value={value}>{children}</PieceActionsProvider>;
+}

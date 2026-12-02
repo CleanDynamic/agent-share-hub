@@ -37,7 +37,8 @@ import { openTopicThread, type TopicShareState } from "@/lib/messaging/topics";
 import { siteHiddenPostsOf } from "@/lib/moderation/siteHidden";
 import { SiteHiddenNotice } from "./SiteHiddenNotice";
 
-import { AddToDraftButton, AddToDraftSub } from "./AddToDraft";
+import { AddToDraftButton } from "./AddToDraft";
+import { PostPieceActions } from "./PostPieceActions";
 import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
@@ -331,19 +332,26 @@ export default function PostPage() {
     return child ? { kind: "copy", snapshot: { ...child, source: { ...((copiedBuild?.source as Record<string, unknown> | undefined) ?? {}), nodeId } } } : null;
   };
 
+  const postPieces = {
+    buildId: postBuild.buildId,
+    slug: postBuild.buildId ? (data.work.builds.get(postBuild.buildId)?.slug ?? null) : null,
+    nodes: postBuild.buildId ? (data.work.nodes.get(postBuild.buildId) ?? []) : [],
+    toCopy: stepToCopy,
+  };
   const renderTile = (tile: StripTileData, inner: ReactNode) => (
-    <PostStepMenu
-      tile={tile}
-      inner={inner}
-      replies={byStep.get(tile.id) ?? 0}
-      onReplyOn={() => {
-        setAbout({ buildId: postBuild.buildId, nodeId: tile.id, label: stepLabels.get(tile.id) ?? `${tile.number} · ${tile.kind}` });
-        setReplyAt("foot");
-        move({ tab: "thread" });
-      }}
-      onShowReplies={() => move({ step: tile.id, reply: null })}
-      addToDraft={stepToCopy(tile.id) ? <AddToDraftSub step={stepToCopy(tile.id)!} /> : null}
-    />
+    <PostPieceActions build={postPieces}>
+      <PostStepMenu
+        tile={tile}
+        inner={inner}
+        replies={byStep.get(tile.id) ?? 0}
+        onReplyOn={() => {
+          setAbout({ buildId: postBuild.buildId, nodeId: tile.id, label: stepLabels.get(tile.id) ?? `${tile.number} · ${tile.kind}` });
+          setReplyAt("foot");
+          move({ tab: "thread" });
+        }}
+        onShowReplies={() => move({ step: tile.id, reply: null })}
+      />
+    </PostPieceActions>
   );
 
   // Part 6: offered only with two or more rebuilds of the post's build in replies, and only wide enough to read.

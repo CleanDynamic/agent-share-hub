@@ -39,7 +39,7 @@ import type { PartViewerMode } from "@/components/brand/PartViewer";
 import { AnatomyTree } from "@/components/build/AnatomyTree";
 import { BuildConnectionsProvider, inCollectionsText, type BuildConnections, type SaveKind } from "@/components/build/BuildConnections";
 import { inCollectionsCount, usedInCounts } from "@/lib/build/connections";
-import { saveItem, savedInBuild, unsaveItem } from "@/lib/library/savedItems";
+import { useSavedPieces } from "@/hooks/useSavedPieces";
 import { reportError } from "@/lib/errors/report";
 import { CreditLine } from "@/components/build/CreditLine";
 import { useForkBuild } from "@/components/build/ForkControl";
@@ -158,7 +158,7 @@ import { ReplayBody } from "./ReplayBody";
 import { ResultFrame } from "./ResultFrame";
 import { LayerSteps, RunBody } from "./RunBody";
 import { PageBreadcrumb } from "@/components/shell/Breadcrumb";
-import { SAVE_FAILED, FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
+import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
 
 /** A build record does not change while a reader is looking at it. */
 const STALE_TIME = 60_000;
@@ -498,13 +498,7 @@ function BuildPageBody() {
     enabled: published,
     staleTime: 60_000,
   });
-  const savedKey = ["library", "savedInBuild", buildId, user?.id ?? null];
-  const savedHere = useQuery<Map<string, string>>({
-    queryKey: savedKey,
-    queryFn: () => savedInBuild(buildId as string),
-    enabled: published && isLoggedIn,
-    staleTime: 60_000,
-  });
+  const savedPieces = useSavedPieces(buildId, published);
   /* UX-07 P2: where the build is discussed in OpenBuilds, read with the build's other reads (no round of its own). */
   const discussed = useQuery<TopicsAbout>({
     queryKey: ["openbuilds", "listTopicsAbout", buildId],
@@ -520,33 +514,9 @@ function BuildPageBody() {
     () => ({
       usedIn: new Map([...(usedIn.data ?? [])].filter(([, n]) => n > 0)),
       stepReplies: new Map([...(discussed.data?.stepReplies ?? [])].map(([step, entry]) => [step, { count: entry.count, to: `${topicHref(entry.rootId)}?step=${encodeURIComponent(step)}` }])),
-      save:
-        published && isLoggedIn && buildId
-          ? {
-              isSaved: (kind, ref) => savedHere.data?.has(`${kind}:${ref}`) ?? false,
-              toggle: (kind: SaveKind, ref: string) => {
-                const key = `${kind}:${ref}`;
-                const existing = savedHere.data?.get(key);
-                // The glyph changes on the press; a failure puts it back.
-                queryClient.setQueryData<Map<string, string>>(savedKey, (map) => {
-                  const next = new Map(map ?? []);
-                  if (existing) next.delete(key);
-                  else next.set(key, "pending");
-                  return next;
-                });
-                const write = existing ? unsaveItem(existing) : saveItem({ kind, buildId, ref });
-                void write
-                  .catch((error: unknown) => {
-                    reportError(error, { source: "query", context: existing ? "unsaveItem" : "saveItem" });
-                    toast({ title: existing ? "Couldn't remove it from your Library. Try again." : SAVE_FAILED, variant: "destructive" });
-                  })
-                  .finally(() => void queryClient.invalidateQueries({ queryKey: savedKey }));
-              },
-            }
-          : null,
+      save: savedPieces,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [usedIn.data, savedHere.data, discussed.data, published, isLoggedIn, buildId],
+    [usedIn.data, savedPieces, discussed.data],
   );
 
   /* ── lookups ── */
