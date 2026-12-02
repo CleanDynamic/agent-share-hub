@@ -87,6 +87,8 @@ export interface WorkstreamHeadProps {
   controls: string;
   onToggle: () => void;
   ops?: WorkstreamOps;
+  /** CS-05: a reader's piece menu, where the maker has the ··· of their own. */
+  readerMenu?: ReactNode;
   /** The sessions it may start after, as the menu lists them. */
   startsAfterChoices: readonly { key: string; label: string }[];
   /** Where its sessions go when it is removed: "Part A". */
@@ -337,7 +339,7 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
               </MenuContent>
             </Menu.Portal>
           </Menu.Root>
-        ) : null}
+        ) : props.readerMenu ?? null}
         <IconButton style={iconButtonSide(phone)}
           icon={ChevronRight}
           glyph={part.collapsed ? "chev" : "chevd"}

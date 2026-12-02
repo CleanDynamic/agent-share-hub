@@ -1,4 +1,4 @@
-/* CS-00 — /dev/kit/pages/connected?shot=list|post|prompt|editor|part|notepad|page&open=<id>&theme=noon|dusk.
+/* CS-00 — /dev/kit/pages/connected?shot=list|post|prompt|editor|part|notepad|page|menus&open=<id>&theme=noon|dusk.
 
    The bakery build (`src/dev/fixtures/connected.ts`) drawn with the real components, one state per `?shot=`, for the CS
    series to show its work on. Each later prompt adds its state here and screenshots it into its pull request.
@@ -27,6 +27,9 @@ import { useSearchParams } from "react-router-dom";
 import { Notepad } from "@/components/brand/Notepad";
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { PieceMenu } from "@/components/build/PieceMenu";
+import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
+import type { WorkSize } from "@/lib/openbuilds/types";
 import { PartWindow } from "@/components/build/PartWindow";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -57,8 +60,8 @@ import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -169,6 +172,10 @@ function ConnectedShots(_: DesignPageProps) {
     return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} />;
   }
 
+  if (shot === "menus") {
+    return page(<MenusShot view={pageView} phone={phone} open={params.get("open")} builder={params.get("as") === "builder"} />);
+  }
+
   if (shot === "post") {
     return page(
       <MediaViewerProvider>
@@ -226,6 +233,44 @@ function ConnectedShots(_: DesignPageProps) {
     <PartRegistryProvider registry={registry}>
       <PartWindow steps={steps} groups={groups} names={CONNECTED_NAMES} open={open ?? `session:${groupKey(groups[3])}`} onClose={none} onGo={none} audience="reader" />
     </PartRegistryProvider>
+  );
+}
+
+/** CS-05: the piece menu at each size, then in the places it appears: the List (tiles, session heads, part heads) and the map. `?open=step|session|part|build` draws that size's menu open. `&as=builder` sees Edit. */
+const MENU_SIZES: readonly { size: WorkSize; piece: { id?: string; key?: string; name: string; keys?: readonly string[] } }[] = [
+  { size: "build", piece: { name: "Bakery homepage" } },
+  { size: "part", piece: { key: "a", name: "Part A", keys: ["s1"] } },
+  { size: "session", piece: { key: "s1", name: "Session 1" } },
+  { size: "step", piece: { id: "b4", name: "Step 4" } },
+];
+
+function MenusShot({ view, phone, open, builder }: { view: BuildStepsView; phone: boolean; open: string | null; builder: boolean }) {
+  const actions = useMemo<PieceActions>(
+    () => ({
+      build: { id: DEMO_BUILD, slug: "bakery-homepage", title: "Bakery homepage" },
+      viewerIsBuilder: builder,
+      copy: none,
+      comment: none,
+      suggest: none,
+      edit: builder ? none : undefined,
+      rebuild: none,
+      save: { isSaved: () => false, toggle: none },
+      draft: () => ({ kind: "copy", snapshot: {} }),
+    }),
+    [builder],
+  );
+  return (
+    <PieceActionsProvider value={actions}>
+      <div data-testid="menus-sizes" style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "center", marginBottom: 24 }}>
+        {MENU_SIZES.map(({ size, piece }) => (
+          <div key={size} style={{ display: "flex", alignItems: "center", gap: 8, color: t.text, fontSize: 14 }}>
+            <span>{size}</span>
+            <PieceMenu size={size} piece={piece} phone={phone} defaultOpen={open === size} />
+          </div>
+        ))}
+      </div>
+      <StepsList view={view} phone={phone} announce={none} />
+    </PieceActionsProvider>
   );
 }
 

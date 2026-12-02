@@ -14,6 +14,9 @@ import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode } fro
 import { Link } from "react-router-dom";
 
 import { WaterField } from "@/components/brand/FluidField";
+import { PieceMenu } from "@/components/build/PieceMenu";
+import { PieceActionsProvider, type PieceActions, type PieceBuild, type PieceRef } from "@/components/build/pieceActions";
+import type { WorkSize } from "@/lib/openbuilds/types";
 import { PostCard } from "@/components/post/PostCard";
 import type { PostCardData } from "@/components/post/postCardModel";
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
@@ -133,6 +136,8 @@ interface SelectedBase {
   onCopy: () => void;
   copyLabel?: string;
   openHref?: string;
+  /** CS-05: the item's piece menu: what it is, where it came from and what its items do. Absent: none. */
+  piece?: { size: WorkSize; ref: PieceRef; build: PieceBuild; actions: PieceActions };
 }
 
 /** A step, a prompt or a part: its saved and current versions (SV-19), its note (SV-17). */
@@ -700,6 +705,11 @@ export function LibrarySelectedItem({ item }: { item: LibrarySelected }) {
         <LibraryControl onClick={item.onCopy}>{item.copyLabel ?? "Copy"}</LibraryControl>
         {item.kind === "step" && item.openHref ? <LibraryControl href={item.openHref}>Open source</LibraryControl> : null}
         {item.kind === "build" && item.onAddToCollection ? <LibraryControl onClick={item.onAddToCollection}>Add to a collection</LibraryControl> : null}
+        {item.piece ? (
+          <PieceActionsProvider value={item.piece.actions}>
+            <PieceMenu size={item.piece.size} piece={item.piece.ref} build={item.piece.build} phone={phone} />
+          </PieceActionsProvider>
+        ) : null}
       </div>
       {item.kind === "step" && item.onRemove ? (
         <div style={{ marginTop: 12 }}>

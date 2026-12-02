@@ -23,6 +23,7 @@
                       where next asks for nothing until the reader nears it */
 
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
+import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 
@@ -38,7 +39,7 @@ import type { PartViewerMode } from "@/components/brand/PartViewer";
 import { AnatomyTree } from "@/components/build/AnatomyTree";
 import { BuildConnectionsProvider, inCollectionsText, type BuildConnections, type SaveKind } from "@/components/build/BuildConnections";
 import { inCollectionsCount, usedInCounts } from "@/lib/build/connections";
-import { saveItem, savedInBuild, unsaveItem } from "@/lib/library/savedItems";
+import { useSavedPieces } from "@/hooks/useSavedPieces";
 import { reportError } from "@/lib/errors/report";
 import { CreditLine } from "@/components/build/CreditLine";
 import { useForkBuild } from "@/components/build/ForkControl";
@@ -157,7 +158,7 @@ import { ReplayBody } from "./ReplayBody";
 import { ResultFrame } from "./ResultFrame";
 import { LayerSteps, RunBody } from "./RunBody";
 import { PageBreadcrumb } from "@/components/shell/Breadcrumb";
-import { SAVE_FAILED, FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
+import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
 
 /** A build record does not change while a reader is looking at it. */
 const STALE_TIME = 60_000;
@@ -497,13 +498,7 @@ function BuildPageBody() {
     enabled: published,
     staleTime: 60_000,
   });
-  const savedKey = ["library", "savedInBuild", buildId, user?.id ?? null];
-  const savedHere = useQuery<Map<string, string>>({
-    queryKey: savedKey,
-    queryFn: () => savedInBuild(buildId as string),
-    enabled: published && isLoggedIn,
-    staleTime: 60_000,
-  });
+  const savedPieces = useSavedPieces(buildId, published);
   /* UX-07 P2: where the build is discussed in OpenBuilds, read with the build's other reads (no round of its own). */
   const discussed = useQuery<TopicsAbout>({
     queryKey: ["openbuilds", "listTopicsAbout", buildId],
@@ -519,33 +514,9 @@ function BuildPageBody() {
     () => ({
       usedIn: new Map([...(usedIn.data ?? [])].filter(([, n]) => n > 0)),
       stepReplies: new Map([...(discussed.data?.stepReplies ?? [])].map(([step, entry]) => [step, { count: entry.count, to: `${topicHref(entry.rootId)}?step=${encodeURIComponent(step)}` }])),
-      save:
-        published && isLoggedIn && buildId
-          ? {
-              isSaved: (kind, ref) => savedHere.data?.has(`${kind}:${ref}`) ?? false,
-              toggle: (kind: SaveKind, ref: string) => {
-                const key = `${kind}:${ref}`;
-                const existing = savedHere.data?.get(key);
-                // The glyph changes on the press; a failure puts it back.
-                queryClient.setQueryData<Map<string, string>>(savedKey, (map) => {
-                  const next = new Map(map ?? []);
-                  if (existing) next.delete(key);
-                  else next.set(key, "pending");
-                  return next;
-                });
-                const write = existing ? unsaveItem(existing) : saveItem({ kind, buildId, ref });
-                void write
-                  .catch((error: unknown) => {
-                    reportError(error, { source: "query", context: existing ? "unsaveItem" : "saveItem" });
-                    toast({ title: existing ? "Couldn't remove it from your Library. Try again." : SAVE_FAILED, variant: "destructive" });
-                  })
-                  .finally(() => void queryClient.invalidateQueries({ queryKey: savedKey }));
-              },
-            }
-          : null,
+      save: savedPieces,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [usedIn.data, savedHere.data, discussed.data, published, isLoggedIn, buildId],
+    [usedIn.data, savedPieces, discussed.data],
   );
 
   /* ── lookups ── */
@@ -650,8 +621,10 @@ function BuildPageBody() {
       return;
     }
     // CA-17 P5: #workstream-<key> is that part's head, centred and rung.
-    if (record && hash.startsWith("#workstream-") && reader) {
-      const key = decodeURIComponent(hash.slice("#workstream-".length));
+    // CS-05: the piece menu's Copy link writes #part-<key>; it lands the same way (CS-06 finishes the other addresses).
+    const partHash = hash.startsWith("#part-") ? "#part-" : "#workstream-";
+    if (record && hash.startsWith(partHash) && reader) {
+      const key = decodeURIComponent(hash.slice(partHash.length));
       if (key) {
         setTab("anatomy");
         setFocus((current) => ({ id: key, n: (current?.n ?? 0) + 1 }));
@@ -700,6 +673,40 @@ function BuildPageBody() {
       onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? `#session-${encodeURIComponent(key)}` : ""}`),
     };
   }, [build, viewerIsCreator, navigate]);
+
+  /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
+     page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
+  const pieceActions = useMemo<PieceActions | null>(() => {
+    if (!build) return null;
+    const first = (size: string, piece: { id?: string; firstStep?: string | null }) => (size === "step" ? piece.id ?? null : piece.firstStep ?? null);
+    return {
+      build: { id: build.id, slug: build.slug, title: build.title },
+      viewerIsBuilder: viewerIsCreator,
+      comment: (size, piece) => windowKit?.onComment(size === "step" && piece.id ? { kind: "step", id: piece.id } : { kind: "session", key: piece.key ?? "", firstStep: first(size, piece) }),
+      suggest: (size, piece) => {
+        const id = first(size, piece);
+        if (id) windowKit?.onSuggest(id);
+      },
+      edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
+      rebuild: (size, piece) => {
+        const to = `/rebuild/${build.slug}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+        navigate(isLoggedIn ? to : loginBack(to));
+      },
+      save:
+        published && connections.save
+          ? { isSaved: (size, piece) => (size === "step" || size === "session") && connections.save!.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && connections.save!.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") }
+          : null,
+      signIn: isLoggedIn ? undefined : () => navigate(loginBack(`${location.pathname}${location.search}`)),
+      draft: (size, piece) => {
+        if (!published) return null;
+        if (size === "step") return piece.id ? { kind: "published", buildId: build.id, nodeId: piece.id } : null;
+        if (size === "session") return piece.key ? { kind: "session", buildId: build.id, sessionKey: piece.key } : null;
+        if (size === "part") return piece.keys?.length ? { kind: "part", buildId: build.id, sessionKeys: piece.keys } : null;
+        return null;
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build, viewerIsCreator, windowKit, connections, published, isLoggedIn, navigate]);
 
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
@@ -1078,6 +1085,7 @@ function BuildPageBody() {
         />
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
+      <PieceActionsProvider value={pieceActions ?? {}}>
       <BuildView
         fit="content"
         discussed={
@@ -1210,6 +1218,7 @@ function BuildPageBody() {
         timeline={{ ...timeline, onPlay: () => setTab("watch") }}
         steps={stepsView}
       />
+      </PieceActionsProvider>
       </StepWindowKitProvider>
 
       {/* UI-P30 — under the first screen, in the order they always came: the

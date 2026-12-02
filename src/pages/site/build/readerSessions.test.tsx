@@ -50,7 +50,9 @@ describe("a reader's session head", () => {
     expect(within(head).getByTestId("session-title-text").textContent).toBe("Planning");
     expect(within(head).getByText(/12 Oct/)).toBeTruthy();
     expect(screen.queryAllByRole("textbox")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /^Session .* options$/ })).toBeNull();
+    // CS-05: the head's ··· is the piece menu (Copy here, with no page to give the rest), never the maker's.
+    fireEvent.keyDown(within(head).getByRole("button", { name: "Session 1 options" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy"]);
     expect(screen.queryByTestId("session-drag-handle")).toBeNull();
     expect(screen.queryByPlaceholderText("Add a title")).toBeNull();
   });

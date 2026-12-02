@@ -15,6 +15,8 @@
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
 import { NO_HARNESS } from "@/lib/build/harnessWords";
+import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
+import type { WorkSize } from "@/lib/openbuilds/types";
 import { Suspense, lazy, useState, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
@@ -715,6 +717,23 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (!entry) return;
     void view.onCopy(copyTextOf(entry)).then((done) => done && announce(DONE.copied));
   };
+  /* CS-05: Copy on a piece menu. A step is its own text; a session or a part is its steps' texts one after another, in the order the
+     List draws them (the order Copy for AI uses). */
+  const pieceCopy = useMemo(() => {
+    const bySession = new Map<string, ReaderStep[]>();
+    let current: string | null = null;
+    for (const entry of steps) {
+      if (entry.chat?.kind === "new") current = entry.chat.key;
+      if (current) bySession.set(current, [...(bySession.get(current) ?? []), entry]);
+    }
+    const textOf = (entries: readonly ReaderStep[]) => entries.map(copyTextOf).join("\n\n");
+    return {
+      copy: (size: WorkSize, piece: PieceRef) => {
+        const entries = size === "step" ? [flat.get(piece.id ?? "")].filter((entry): entry is ReaderStep => Boolean(entry)) : size === "session" ? (bySession.get(piece.key ?? "") ?? []) : (piece.keys ?? []).flatMap((key) => bySession.get(key) ?? []);
+        if (entries.length > 0) void view.onCopy(textOf(entries)).then((done) => done && announce(DONE.copied));
+      },
+    };
+  }, [steps, flat, view, announce]);
   const listProps: BuildListProps = {
     reader: true,
     openOnClick: !detailsShown,
@@ -750,6 +769,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   } as BuildListProps;
 
   return (
+    <PieceActionsProvider value={pieceCopy}>
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
       {/* Synth 08: the heading is the fact ("3 sessions · 12 steps"), 20/600, with List and Map as pills at its right. */}
@@ -840,6 +860,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
     </div>
     </TeamLinesContext.Provider>
+    </PieceActionsProvider>
   );
 }
 

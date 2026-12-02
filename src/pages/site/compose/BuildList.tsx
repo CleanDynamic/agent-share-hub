@@ -150,21 +150,14 @@ export const TileVariantContext = createContext<TileVariant>({ variant: "list" }
 /** CS-02: the List is the build page's, read only. Set by `BuildList` from `reader`. */
 const ReaderContext = createContext<{ reader: boolean; copy?: (id: string) => void }>({ reader: false });
 const useReader = () => useContext(ReaderContext);
-export const READER_COPY = { copy: "Copy" } as const;
-/** A reader's menu: Copy, and nothing a maker uses. */
+/** A reader's menu is the piece menu (CS-05): the same items as on every piece. The List's own Copy answers for a step. */
 function ReaderMenu({ step, noun, phone }: { step: Step; noun: string; phone: boolean }) {
   const { copy } = useReader();
+  const own = useMemo(() => (copy ? { copy: (_size: WorkSize, piece: PieceRef) => (piece.id ? copy(piece.id) : undefined) } : {}), [copy]);
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <TileOptions label={`${noun} ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
-          <MenuRow phone={phone} disabled={!copy} onSelect={() => copy?.(step.id)}>{READER_COPY.copy}</MenuRow>
-        </MenuContent>
-      </Menu.Portal>
-    </Menu.Root>
+    <PieceActionsProvider value={own}>
+      <PieceMenu size="step" piece={{ id: step.id, name: `${noun} ${step.number}` }} phone={phone} />
+    </PieceActionsProvider>
   );
 }
 const useTileVariant = (): TileVariant => useContext(TileVariantContext);
@@ -251,6 +244,10 @@ import {
 } from "./refinedStyles";
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
+import { MenuRow } from "./MenuRow";
+import { PieceMenu } from "@/components/build/PieceMenu";
+import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
+import type { WorkSize } from "@/lib/openbuilds/types";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
 import { canMove as canMoveIn, locate, moveBy, moveModelOf, spotOf, type MoveModel, type MoveNames } from "@/lib/build/moveRules";
 import { shortcutLabel, type ShortcutId } from "@/lib/build/shortcuts";
@@ -486,25 +483,6 @@ export const clamp2: CSSProperties = PREVIEW;
 const usePicked = (id: string): boolean => Boolean(useBuildSelectionContext()?.tiles.has(id));
 
 /* ── small pieces ── */
-
-function MenuRow({ children, disabled, onSelect, phone, reason, shortcut }: { children: ReactNode; disabled?: boolean; onSelect?: () => void; phone: boolean; reason?: string; shortcut?: ShortcutId }) {
-  const why = useReason(disabled ? reason : undefined);
-  return (
-    <>
-      <Menu.Item disabled={disabled} onSelect={onSelect} style={shortcut && !phone ? { ...menuItem(!disabled, phone), justifyContent: "space-between", gap: 12 } : menuItem(!disabled, phone)} {...why.props}>
-        {shortcut && !phone ? (
-          <>
-            <span>{children}</span>
-            <span aria-hidden="true" style={COUNT}>{shortcutLabel(shortcut)}</span>
-          </>
-        ) : (
-          children
-        )}
-      </Menu.Item>
-      {why.note}
-    </>
-  );
-}
 
 /** CA-20 P7: Duplicate, in every tile's menu after Move down. */
 function DuplicateRow({ step, phone }: { step: Step; phone: boolean }) {
@@ -2838,6 +2816,7 @@ export function BuildList(raw: BuildListProps) {
                 last={isLastHead}
                 canMove={editable ? (by) => canMoveIn(moveModel, run.head.key, by) : undefined}
                 ops={props.sessionOps}
+                readerMenu={props.reader ? <PieceMenu size="session" piece={{ key: run.head.key, name: `Session ${run.head.number}`, firstStep: run.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}
                 onOpenSetup={props.onOpenSetup}
@@ -2896,6 +2875,7 @@ export function BuildList(raw: BuildListProps) {
           controls={bodyId}
           onToggle={() => parts?.onToggle?.(view.key, !view.collapsed)}
           ops={parts?.ops}
+          readerMenu={props.reader ? <PieceMenu size="part" piece={{ key: view.key, name: part.title || view.label, keys: part.sessions, firstStep: mine[0]?.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
           startsAfterChoices={part.startsAfterChoices}
           joins={neighbour?.view.label ?? ""}
           onColour={parts?.onColour ? (anchor) => parts.onColour?.(view.key, anchor, part.title, view.colour ?? null) : undefined}

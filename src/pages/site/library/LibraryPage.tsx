@@ -483,6 +483,29 @@ export default function LibraryPage() {
         void copyToClipboard(itemCopyText(item)).then((ok) => toast(ok ? "Copied." : "Couldn't copy that. Try again.")),
       openHref: source.buildSlug ? `/b2/${source.buildSlug}` : undefined,
       onRemove: () => void removeItem(item),
+      piece: pieceOf(item, source.buildSlug ?? null),
+    };
+  };
+
+  /* CS-05: a saved step, part or session carries the piece menu of the published piece it came from. Save is not offered (it is in the
+     Library already; Remove from Library is its undo). A saved part is a group of steps with one node id, so it is addressed as a step. */
+  const pieceOf = (item: LibrarySavedItem, slug: string | null): LibrarySelected["piece"] => {
+    if (!item.buildId || !item.ref || (item.kind !== "step" && item.kind !== "part" && item.kind !== "session")) return undefined;
+    const size = item.kind === "session" ? "session" : "step";
+    const buildId = item.buildId;
+    const ref = item.ref;
+    const to = slug ? `/b2/${slug}${size === "session" ? `#session-${ref}` : `#node-${ref}`}` : null;
+    return {
+      size,
+      ref: size === "session" ? { key: ref, name: itemTitle(item) } : { id: ref, name: itemTitle(item) },
+      build: { id: buildId, slug },
+      actions: {
+        copy: () => void copyToClipboard(itemCopyText(item)).then((ok) => toast(ok ? "Copied." : "Couldn't copy that. Try again.")),
+        comment: to ? () => navigate(to) : undefined,
+        suggest: to ? () => navigate(to) : undefined,
+        rebuild: slug ? () => navigate(`/rebuild/${slug}${size === "session" ? `#session-${ref}` : `#node-${ref}`}`) : undefined,
+        draft: () => (size === "session" ? { kind: "session", buildId, sessionKey: ref } : { kind: "published", buildId, nodeId: ref }),
+      },
     };
   };
 
@@ -501,6 +524,7 @@ export default function LibraryPage() {
         openHref: `/b2/${chosenBuild.slug}`,
         onCopy: () => void copyLink(chosenBuild.slug),
         copyLabel: "Copy link",
+        piece: { size: "build", ref: { name: chosenBuild.title?.trim() || "Untitled build" }, build: { id: chosenBuild.id, slug: chosenBuild.slug }, actions: { comment: () => navigate(`/b2/${chosenBuild.slug}#comments`), rebuild: () => navigate(`/rebuild/${chosenBuild.slug}`) } },
         onAddToCollection: viewerId ? () => requestAddToCollection(chosenBuild.id) : undefined,
         onRemoveFromCollection:
           own && open
