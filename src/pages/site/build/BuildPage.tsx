@@ -22,6 +22,7 @@
      under it         the comments and where next, each a glass panel (UI-P30);
                       where next asks for nothing until the reader nears it */
 
+import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 
@@ -683,6 +684,23 @@ function BuildPageBody() {
     setTab("anatomy");
   }, []);
 
+  /* CS-04 P2: the windows' Comment on this step, Suggest an edit, Edit and Rebuild from here. A press sets the comment box to the piece. */
+  const [attachRequest, setAttachRequest] = useState<{ nodeId: string; at: number } | null>(null);
+  const windowKit = useMemo<StepWindowKit | null>(() => {
+    if (!build) return null;
+    const comment = (nodeId: string | null) => {
+      if (nodeId) setAttachRequest({ nodeId, at: Date.now() });
+    };
+    return {
+      buildId: build.id,
+      builder: viewerIsCreator,
+      onComment: (target) => comment(target.kind === "step" ? target.id : target.firstStep),
+      onSuggest: (id) => comment(id),
+      onEdit: viewerIsCreator ? (id) => navigate(`/compose/${build.id}?step=${encodeURIComponent(id)}`) : undefined,
+      onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? `#session-${encodeURIComponent(key)}` : ""}`),
+    };
+  }, [build, viewerIsCreator, navigate]);
+
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
       const next = landTab(asked, stepsOn);
@@ -1059,6 +1077,7 @@ function BuildPageBody() {
           onReopen={(win) => setStartingTopic(win.kind === "post" ? (win.draft ?? startingTopic) : startingTopic)}
         />
       ) : null}
+      <StepWindowKitProvider kit={windowKit}>
       <BuildView
         fit="content"
         discussed={
@@ -1191,6 +1210,7 @@ function BuildPageBody() {
         timeline={{ ...timeline, onPlay: () => setTab("watch") }}
         steps={stepsView}
       />
+      </StepWindowKitProvider>
 
       {/* UI-P30 — under the first screen, in the order they always came: the
           report control, the comments, where next. Each section a glass panel,
@@ -1207,7 +1227,7 @@ function BuildPageBody() {
             <Comments
               build={{ id: build.id, slug: build.slug }}
               parts={numberParts(tree)}
-              attachRequest={null}
+              attachRequest={attachRequest}
               onOpenPart={selectPart}
             />
           </CommentsPanel>

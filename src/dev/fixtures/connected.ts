@@ -103,14 +103,14 @@ export const connectedTree: NodeTree[] = [
       uses: [out("b2"), out("b3")],
       reply: "Built app/page.tsx with the hero, three sections and the opening hours, and the theme in app/globals.css.",
       settings: { model: "Sonnet 5.5", effort: "high", instructions: "Follow CLAUDE.md. No other UI libraries." },
-      context: { from: "harness", from_name: "Claude Code", project_files: true, connectors: ["Vercel"] },
+      context: { from: "harness", from_name: "Claude Code", project_files: true, earlier: 2, connectors: ["Vercel"] },
       box_titles: { Response: "What it built", "Model settings": "Project rules" },
     },
     4,
     "Build the homepage",
   ),
-  node("b7", "code", { source: CSS, language: "css", filename: "app/globals.css", tool: "claude-code", session: S[3], colour: CONNECTED_COLOURS.code }, 5, "app/globals.css"),
-  node("b5", "prompt", { text: "Put the palette in app/globals.css with @theme. Don't create tailwind.config.js.", tool: "claude-code", model: "Sonnet 5.5", session: S[3], reply: "Moved the palette into @theme and removed tailwind.config.js." }, 6, "Write the Tailwind 4 config"),
+  node("b7", "code", { source: CSS, language: "css", filename: "app/globals.css", tool: "claude-code", session: S[3], colour: CONNECTED_COLOURS.code, credit: { kind: "from", build: "Tailwind 4 starter", by: "ana" } }, 5, "app/globals.css"),
+  node("b5", "prompt", { text: "Put the palette in app/globals.css with @theme. Don't create tailwind.config.js.", tool: "claude-code", model: "Sonnet 5.5", session: S[3], reply: "Moved the palette into @theme and removed tailwind.config.js.", credit: { kind: "suggested", by: "kofi", at: "2026-12-02", reason: "Tailwind 4 has no config file, so the build fails without this.", was: "Put the palette in tailwind.config.js." } }, 6, "Write the Tailwind 4 config"),
   node(
     "b8",
     "eval_run",
@@ -179,3 +179,11 @@ export function connectedBuild(): { tree: NodeTree[]; steps: Step[]; groups: Ses
   const groups = sessionGroups(steps, connectedMaking.sessions, connectedMaking.session_tools ?? {}, sessionsMetaOf(connectedMaking), sessionOrderOf(connectedMaking), storedWorkstreamsOf(connectedMaking));
   return { tree: connectedTree, steps, groups, making: connectedMaking, post: connectedPost };
 }
+
+/** CS-04: the comments the build page's windows read: three on the homepage prompt, one on the deploy step. */
+export const CONNECTED_COMMENTS = [
+  { id: "k1", nodeId: "b4", handle: "sam", body: "Does this work with Tailwind 4?", at: "2026-11-20T09:00:00Z" },
+  { id: "k2", nodeId: "b4", handle: "maya", body: "It does now. See Step 6.", at: "2026-11-20T10:00:00Z" },
+  { id: "k3", nodeId: "b4", handle: "lee", body: "Deployed on Netlify instead, with my output attached.", at: "2026-11-21T09:00:00Z" },
+  { id: "k4", nodeId: "b6", handle: "sam", body: "The link works on my phone.", at: "2026-11-22T09:00:00Z" },
+] as const;

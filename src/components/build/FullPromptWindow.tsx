@@ -55,6 +55,8 @@ import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
 import { PromptContextFields } from "./PromptContextFields";
+import { ExpandButton, PromptReaderSections, boxTitleOf, readerSectionsOf, READER_SECTION_COPY } from "./readerSections";
+import { Notepad } from "@/components/brand/Notepad";
 import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
@@ -70,6 +72,7 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 
 import { JobFields, agentOfPrompt } from "./JobFields";
 import { FromPostNote } from "./PartWindow";
+import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
 import { PromptName } from "./tileBodies";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
@@ -386,12 +389,17 @@ function ReplyField({ step, onReply, phone }: { step: Step; onReply?: (id: strin
   const save = () => {
     if (draft.trim() !== (step.reply ?? "")) onReply?.(step.id, draft);
   };
+  const [expanded, setExpanded] = useState(false);
+  const expand = useRef<HTMLButtonElement | null>(null);
   if (!onReply) {
     if (!step.reply) return null;
+    /* CS-04 P1: a titled Response has Expand, which opens the read-only notepad (field name, title, text, count, Copy). */
+    const title = boxTitleOf(step, FULL_PROMPT_COPY.response);
     return (
       <Block testId="reply-read">
-        <BlockHead label={FULL_PROMPT_COPY.response} />
+        <BlockHead label={FULL_PROMPT_COPY.response}>{title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}</BlockHead>
         <p style={{ ...geist(13, 400, t.text2), margin: 0, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
+        {title ? <Notepad open={expanded} onClose={() => setExpanded(false)} field={READER_SECTION_COPY.response} value={step.reply} title={title} context={["Prompt", stepTitle(step)].join(" · ")} returnFocusTo={expand} /> : null}
       </Block>
     );
   }
@@ -434,35 +442,8 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
     onExtras?.(step.id, { variables: variables.map((variable) => ({ name: variable.name, description: (next[variable.name] ?? variable.description).trim() })) });
   const canMark = Boolean(onText) && picked !== null && picked.end > picked.start && markVariable(step.text, picked.start, picked.end) !== null;
 
-  if (!maker) {
-    if (!settingsHeld && variables.length === 0) return null;
-    return (
-      <OptionalRows>
-        {settingsHeld ? (
-          <OptionalRow name={FULL_PROMPT_COPY.modelSettings} summary={settingsLine} phone={phone}>
-            {shownModel ? (
-              <ReadLine label={FULL_PROMPT_COPY.model}>
-                <ModelTag tool={tool} model={model}>
-                  {shownModel}
-                </ModelTag>
-              </ReadLine>
-            ) : null}
-            {effortHeld ? <ReadLine label={FULL_PROMPT_COPY.effort}>{EFFORT_LABEL[settings.effort]}</ReadLine> : null}
-            {settings.instructions ? <ReadLine label={FULL_PROMPT_COPY.instructions}>{settings.instructions}</ReadLine> : null}
-          </OptionalRow>
-        ) : null}
-        {variables.length > 0 ? (
-          <OptionalRow name={FULL_PROMPT_COPY.variables} description={FULL_PROMPT_COPY.variablesLine} summary={variablesLine} phone={phone}>
-            {variables.map((variable) => (
-              <ReadLine key={variable.name} label={`{${variable.name}}`}>
-                {variable.description || "No description"}
-              </ReadLine>
-            ))}
-          </OptionalRow>
-        ) : null}
-      </OptionalRows>
-    );
-  }
+  // CS-04 P1: a reader reads every filled field as sections of the window (`PromptReaderSections`), never a summary line and a folded Optional.
+  if (!maker) return null;
 
   // SV-28 P3: a prompt inside an agent is a job: what it delivers, where, and whether a person approves it first.
   const agent = agentOfPrompt(props.steps, step.id);
@@ -563,7 +544,7 @@ function StepProgress({ at, total, where }: { at: number; total: number; where: 
   );
 }
 
-function RefinedBody({ props: given, step, prompts, phone }: { props: FullPromptWindowProps; step: Step; prompts: readonly Step[]; phone: boolean }) {
+function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: FullPromptWindowProps; step: Step; prompts: readonly Step[]; phone: boolean; leaving: React.RefObject<boolean> }) {
   /* F30: every write (the title, the text, the reply, a change, the extras, the edits) marks the window saved. */
   const [saved, setSaved] = useState(false);
   const mark = () => setSaved(true);
@@ -574,6 +555,14 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
   };
   const { mode, onTitle, onClose, onNavigate, onChanges, onReply, onText } = props;
   const [said, say] = useAnnouncer();
+  /** CS-04 P2: the build page's kit (credit, conversation, Suggest an edit or Edit); the composer has none. */
+  const kit = useStepWindowKit();
+  const readerKit = mode === "reader" ? kit : null;
+  /** CS-04 P2: an action that opens the page's comment box or the composer closes this window and leaves focus to that. */
+  const leave = () => {
+    leaving.current = true;
+    onClose();
+  };
   /** CA-05 P1: what is selected in the text (or the caret), while the maker can mark words. */
   const [picked, setPicked] = useState<ChangeRange | null>(null);
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
@@ -595,6 +584,8 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
   const attachable = mode === "maker" && step.kind === "prompt" && !isInstructions(step) && Boolean(props.onAttach);
   const filesOf = (list: DataTransfer | null): File[] => Array.from(list?.files ?? []);
   const maker = mode === "maker" && Boolean(onTitle) && !instructions;
+  /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
+  const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model).length > 0;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
 
   return (
@@ -635,6 +626,7 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             {/* Prompt 24: on a phone the progress under the header says the position, so the line leaves it out. */}
             {phone && sessionTotal > 0 && inSession > 0 ? placeLess || name : line}
           </p>
+          {readerKit ? <CreditLine credit={step.credit} /> : null}
         </div>
         <div style={HEADER_ICONS}>
           {onNavigate && !phone ? <NavSquare glyph="larr" phone={phone} label={previous ? `${FULL_PROMPT_COPY.previous}: ${stepTitle(previous)}` : FULL_PROMPT_COPY.previous} disabled={!previous} onClick={() => previous && onNavigate(previous.id)} /> : null}
@@ -691,9 +683,10 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             </BlockHead>
             <RefinedTextBox key={step.id} text={step.text} changes={step.changes} boxRef={textRef} phone={phone} onPick={mode === "maker" && (onChanges || onText) ? setPicked : undefined} />
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
-            {mode === "reader" && isMessage(step) ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
+            {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);
@@ -739,6 +732,9 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
               ))}
             </Block>
           ) : null}
+          {readerKit && !isInstructions(step) && step.kind === "prompt" ? (
+            <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
+          ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} /> : null}
         </div>
       </ModalInset.Provider>
@@ -754,6 +750,7 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             {STEP_SHEET_COPY.back}
           </RecipeButton>
         ) : null}
+        {readerKit && !isInstructions(step) ? <EditAction kit={readerKit} id={step.id} phone={phone} onLeave={leave} /> : null}
         {phone && onNavigate && next ? (
           <RecipeButton variant="primary" phone data-testid="prompt-next" aria-label={`${FULL_PROMPT_COPY.next}: ${stepTitle(next)}`} onClick={() => onNavigate(next.id)}>
             {STEP_SHEET_COPY.next}
@@ -791,7 +788,16 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
   /* G19: closed by Escape or Close, focus goes back to what opened the window (the tile, or its menu's button when the window
      came from Edit…), as the editor's other windows do; a window opened from a link in the post keeps its own way back
      (props.onCloseAutoFocus runs first and keeps the event). */
-  const windowFocus = useWindowFocus(Boolean(step), props.onCloseAutoFocus);
+  const leaving = useRef(false);
+  const windowFocus = useWindowFocus(Boolean(step), (event) => {
+    /* CS-04 P2: Comment, Suggest an edit and Edit send the reader elsewhere: focus is left to where they went. */
+    if (leaving.current) {
+      leaving.current = false;
+      event.preventDefault();
+      return;
+    }
+    props.onCloseAutoFocus?.(event);
+  });
 
   return (
     <Dialog.Root open={Boolean(step)} onOpenChange={(open) => !open && props.onClose()}>
@@ -815,7 +821,7 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
           }}
         >
           {step ? (
-            <RefinedBody key={step.id} props={props} step={step} prompts={prompts} phone={phone} />
+            <RefinedBody key={step.id} props={props} step={step} prompts={prompts} phone={phone} leaving={leaving} />
           ) : null}
         </Dialog.Content>
       </Dialog.Portal>

@@ -272,6 +272,8 @@ export const ALLOW: Record<string, Record<string, string>> = {
   },
   project: {
     "src/components/build/FullPromptWindow.tsx|Custom instructions or project knowledge that applied": "an AI provider's Projects feature; not a build",
+    "src/components/build/readerSections.tsx|Custom instructions or project knowledge that applied": "the composer's own name for the instructions box (an AI provider's Projects feature); read here to find the box's title",
+    "src/components/build/readerSections.tsx|Project files": "what the app could see, an AI provider's Projects feature; not a build",
     "src/pages/site/notfound/notFoundModel.ts|If you were looking for a project, it may have been removed.": "Synth 15: the 404's line for an old /project/ address, the same words ProjectDetail's own state says; not a build",
   },
   workflow: {

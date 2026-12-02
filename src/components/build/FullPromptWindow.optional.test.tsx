@@ -125,19 +125,71 @@ describe("the prompt window's Optional section (maker)", () => {
   });
 });
 
-describe("the prompt window's Optional section (reader)", () => {
-  it("shows only the rows that hold a value, closed, read-only", () => {
-    open({ model: "Fable 5.1", settings: { model: "", effort: "high", instructions: "Plain words only" } }, { mode: "reader", onTitle: undefined, onExtras: undefined });
-    expect(screen.getByTestId("optional-count").textContent).toBe("2 fields");
-    expect(head("Model settings").getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(head("Model settings"));
-    expect(screen.getByText("Plain words only")).toBeTruthy();
-    expect(screen.queryByRole("radiogroup", { name: "Reasoning effort" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark selection as a variable" })).toBeNull();
+describe("the prompt window's detail sections (reader, CS-04)", () => {
+  const reader = { mode: "reader", onTitle: undefined, onExtras: undefined } as const;
+  const FULL = {
+    reply: "Built it.",
+    box_titles: { Response: "What it built", "Custom instructions or project knowledge that applied": "Project rules" },
+    settings: { model: "", effort: "high", instructions: "Plain words only" },
+    model: "Fable 5.1",
+    context: { from: "harness", from_name: "Claude Code", web_search: true, project_files: true, earlier: 3, connectors: ["Vercel", "Linear"] },
+  };
+
+  it("draws Model settings, What the app added and Variables as sections of label and value, and no folded Optional", () => {
+    open(FULL, { ...reader });
+    expect(screen.queryByTestId("optional-count")).toBeNull();
+    expect(screen.queryByTestId("optional-section")).toBeNull();
+    expect(screen.queryByTestId("message-meta")).toBeNull();
+    const settings = screen.getByTestId("reader-section-settings");
+    expect(within(settings).getByRole("heading", { name: "Model settings" })).toBeTruthy();
+    expect(within(settings).getByText("Model")).toBeTruthy();
+    expect(within(settings).getByText("Effort").nextElementSibling?.textContent).toBe("High");
+    expect(within(settings).getByText("Instructions").nextElementSibling?.textContent).toBe("Plain words only");
+    const applied = screen.getByTestId("reader-section-applied");
+    expect(within(applied).getByText("Sent from").nextElementSibling?.textContent).toBe("A harness · Claude Code");
+    expect(within(applied).getByText("It could see").nextElementSibling?.textContent).toBe("Web search, Project files");
+    expect(within(applied).getByText("Earlier messages").nextElementSibling?.textContent).toBe("3");
+    expect(within(applied).getByText("Connectors used").nextElementSibling?.textContent).toBe("Vercel, Linear");
+    const variables = screen.getByTestId("reader-section-variables");
+    expect(within(variables).getByText("{customer}")).toBeTruthy();
+    expect(within(variables).getByText("{shop}")).toBeTruthy();
   });
 
-  it("draws no Optional section when nothing in it is held", () => {
-    open({ text: "Write a welcome email." }, { mode: "reader", onTitle: undefined, onExtras: undefined });
+  it("draws a section only when a field in it is filled", () => {
+    open({ context: { web_search: true }, text: "Write a welcome email." }, { ...reader });
+    expect(screen.queryByTestId("reader-section-settings")).toBeNull();
+    expect(screen.queryByTestId("reader-section-variables")).toBeNull();
+    expect(within(screen.getByTestId("reader-section-applied")).getByText("It could see")).toBeTruthy();
+  });
+
+  it("draws nothing for a prompt that holds none of it", () => {
+    open({ text: "Write a welcome email." }, { ...reader });
     expect(screen.queryByTestId("optional-section")).toBeNull();
+    expect(document.querySelector('[data-testid^="reader-section-"]')).toBeNull();
+  });
+
+  it("puts focus on the prompt box when it opens", () => {
+    open(FULL, { ...reader });
+    expect(document.activeElement).toBe(screen.getByTestId("full-prompt-text"));
+  });
+
+  it("a titled Response has Expand, which opens the read-only notepad with its title and a count", () => {
+    open(FULL, { ...reader });
+    const reply = screen.getByTestId("reply-read");
+    fireEvent.click(within(reply).getByRole("button", { name: "Open in the notepad" }));
+    const pad = screen.getByTestId("notepad");
+    expect((within(pad).getByTestId("notepad-title") as HTMLInputElement).value).toBe("What it built");
+    expect(within(pad).getByText("9 characters")).toBeTruthy();
+    expect(within(pad).getByRole("button", { name: "Copy" })).toBeTruthy();
+  });
+
+  it("an untitled Response has no Expand; titled instructions do", () => {
+    open({ ...FULL, box_titles: undefined }, { ...reader });
+    expect(screen.queryByRole("button", { name: "Open in the notepad" })).toBeNull();
+    cleanup();
+    open(FULL, { ...reader });
+    const row = within(screen.getByTestId("reader-section-settings")).getByText("Instructions").parentElement as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Open in the notepad" }));
+    expect((within(screen.getByTestId("notepad")).getByTestId("notepad-title") as HTMLInputElement).value).toBe("Project rules");
   });
 });

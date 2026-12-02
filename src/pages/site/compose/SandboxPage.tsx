@@ -27,7 +27,7 @@ import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, u
 import { usePageReady } from "@/lib/routing/pageReady";
 import { createPortal, flushSync } from "react-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { shortReason } from "@/lib/errors/code";
 
@@ -686,6 +686,15 @@ function SandboxPageBody() {
     setSelectedRaw(id);
     setReveal(id ? { id } : null);
   }, []);
+  /* CS-04 P2: Edit on a step in the build page's window opens the composer at it (`?step=<node id>`): selected once, then scrolled in. */
+  const [composeParams] = useSearchParams();
+  const wantedStep = composeParams.get("step");
+  const wantedDone = useRef(false);
+  useEffect(() => {
+    if (!wantedStep || wantedDone.current || steps.length === 0) return;
+    wantedDone.current = true;
+    select(wantedStep);
+  }, [wantedStep, steps, select]);
   /* The selected tile is brought into view, block "nearest": a tile that is already on screen does not move. A tile just added is
      not drawn until its write lands, so this waits for it and runs when the steps change. */
   useEffect(() => {
