@@ -90,7 +90,7 @@ describe("the step's conversation", () => {
   it("counts comments and a suggestion together", () => {
     expect(conversationHead(3, { kind: "suggested", by: "k" })).toBe("3 comments · 1 suggestion · Used");
     expect(conversationHead(1, null)).toBe("1 comment");
-    expect(conversationHead(0, null)).toBe("No comments yet");
+    expect(conversationHead(0, null)).toBe("No comments");
   });
 
   it("Comment on Step 1 sets the comment box to this step and closes the window", async () => {

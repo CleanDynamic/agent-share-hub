@@ -41,7 +41,7 @@ export const STEP_WINDOW_COPY = {
   suggest: "Suggest an edit",
   edit: "Edit",
   rebuild: "Rebuild from here",
-  none: "No comments yet",
+  none: "No comments",
   was: "Was",
   used: "Used",
   comments: (n: number) => `${n} ${n === 1 ? "comment" : "comments"}`,
