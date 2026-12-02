@@ -43,4 +43,4 @@ At 390 wide check each place in table 5: a Home card strip, a comment quote, a p
 
 ## Part 5: check
 
-Tests: the variant rule table; a snapshot of a group and of a group over the limit; an old one-tile snapshot; Copy order for a group; addresses of an instruction and of an inner tile. Dev page `?shot=everywhere&build=grouped`: every place in table 5 with Step 2 of the fixture. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-03/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: the variant rule table; a snapshot of a group and of a group over the limit; an old one-tile snapshot; Copy order for a group; addresses of an instruction and of an inner tile. Dev page `?shot=everywhere&build=grouped`: every place in table 5 with Step 1 of the fixture. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-03/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

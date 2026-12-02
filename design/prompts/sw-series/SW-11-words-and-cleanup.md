@@ -28,7 +28,7 @@ Playwright, beside the existing suites:
 
 1. Add a session from the grouped fixture export; Step 1 holds its four tiles; post the build; the build page shows the same groups.
 2. Group three tiles with Sent together, undo, then Send separately.
-3. Quote Step 2 in a comment; the quote shows the instruction and "3 sent with it"; its link opens Step 2.
+3. Quote Step 1 in a comment; the quote shows the prompt tile and "3 sent with it"; its link opens Step 1.
 4. Change the model on Step 2 of a session; Step 3 shows the change carried; Step 1 does not.
 5. Complete the Session, Agent and Check progressions with the keyboard only; edit one answer from each review.
 6. The same flows at 390 wide.
