@@ -31,6 +31,7 @@ const WRITERS: Record<string, string[]> = {
   "src/lib/build/buildsLayout.ts": ["builds:layout:v1"],
   "src/pages/site/builds/classificationModel.ts": ["builds:facets:v1"],
   "src/pages/site/compose/viewOptions.ts": ["bg-compose-view:"],
+  "src/pages/site/build/PostGroup.tsx": ["bg-post-fold:"],
   "src/lib/build/layers.ts": ["openbuilds.layer-review.declined."],
   "src/pages/site/home/homeModel.ts": ["bg-home-seen"],
   "src/pages/site/openbuilds/openBuildsFeedModel.ts": ["openbuilds:seen:"],

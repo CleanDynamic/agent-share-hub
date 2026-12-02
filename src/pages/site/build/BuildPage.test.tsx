@@ -550,8 +550,10 @@ describe("BuildPage with the maker's thread", () => {
     expect(hero.getAttribute("data-hero")).toBe("thread");
     expect(within(screen.getByTestId("build-author-row")).getByText("Maya Okafor")).toBeTruthy();
     expect(screen.getByTestId("build-author-row").textContent).toContain("@maya · published 1 Sep");
-    expect(within(hero).getByText("I built this over a weekend.")).toBeTruthy();
-    expect(within(hero).getByText("Here is what broke first.")).toBeTruthy();
+    /* CS-03: the post is a group beside the title block, every post shown. */
+    const group = screen.getByTestId("build-thread");
+    expect(within(group).getByText("I built this over a weekend.")).toBeTruthy();
+    expect(within(group).getByText("Here is what broke first.")).toBeTruthy();
     expect(within(hero).queryByRole("img", { name: /· Result$/ })).toBeNull();
     expect(getThreadMedia).toHaveBeenCalledWith("b");
   });

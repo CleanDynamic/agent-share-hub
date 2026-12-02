@@ -17,7 +17,7 @@
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Notepad } from "@/components/brand/Notepad";
@@ -32,7 +32,10 @@ import { CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_S
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
-import type { BuildStepsView } from "@/pages/site/build/buildModel";
+import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
+import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
+import { PostGroup, postFoldKey } from "@/pages/site/build/PostGroup";
+import { space } from "@/lib/theme/space";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 import { ReaderDetails } from "@/pages/site/build/ReaderDetails";
 import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
@@ -79,6 +82,22 @@ export default function ConnectedDemo(_: DesignPageProps) {
   const refs = useMemo(() => ({ lookup: refLookup(refGroups({ steps, groups, making })), onGo: none }), [steps, groups, making]);
   const posts = useMemo(() => splitThread(post), [post]);
   const tier = useWidthTier();
+  /** CS-03: the post's links go to their piece as they do on the build page: the page scrolls to it, selects it and opens its window. */
+  const [focus, setFocus] = useState<ReaderFocus | null>(null);
+  const links = useReaderPostLinks({ tree: build.tree, making, enabled: true, onFocus: setFocus });
+  /** CS-03: the bakery's post as the build page reads it, for the post group. */
+  const pageThread = useMemo<BuildThreadView>(
+    () => ({
+      posts,
+      mediaById: CONNECTED_MEDIA_BY_ID,
+      srcByPath: CONNECTED_SRC,
+      published: null,
+      build: { id: "connected-bakery", slug: "bakery-homepage", title: "Bakery homepage", rebuild_count: 0 },
+      engagement: { counts: { likes: 0, comments: 0 }, liked: false, saved: false },
+      refs: links ? { lookup: links.lookup, onGo: links.onGo } : refs,
+    }),
+    [posts, refs, links],
+  );
   /** The bakery as the build page reads it: the steps, the sessions, the parts, the Result and the Map's data. */
   const pageView = useMemo<BuildStepsView>(() => {
     const reading = readerSteps(build.tree, making, new Map());
@@ -95,9 +114,10 @@ export default function ConnectedDemo(_: DesignPageProps) {
       onCopy: async () => true,
       resolveMedia: () => undefined,
       otherBody: () => null,
-      focus: null,
+      focus,
+      ...(links ? { onBackToPost: links.onBackToPost, groups: links.groups } : null),
     };
-  }, [build, making]);
+  }, [build, making, focus, links]);
 
   const page = (children: React.ReactNode) => (
     <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? "16px 14px" : "32px 24px", boxSizing: "border-box" }}>
@@ -108,7 +128,7 @@ export default function ConnectedDemo(_: DesignPageProps) {
   );
 
   if (shot === "page") {
-    return <ConnectedPage view={pageView} phone={phone} tier={tier} />;
+    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} />;
   }
 
   if (shot === "post") {
@@ -172,8 +192,17 @@ export default function ConnectedDemo(_: DesignPageProps) {
 }
 
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
-function ConnectedPage({ view, phone, tier }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked" }) {
+function ConnectedPage({ view, phone, tier, thread, fold }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean }) {
   const side = !phone && tier !== "stacked";
+  /* The viewer's kept choice is read once, as the group mounts: the shot sets it first (`?post=fold`), else clears it for the default. */
+  useMemo(() => {
+    try {
+      if (fold) window.localStorage.setItem(postFoldKey(thread.build.id), "folded");
+      else window.localStorage.removeItem(postFoldKey(thread.build.id));
+    } catch {
+      /* A dev page: the default stands. */
+    }
+  }, [fold, thread.build.id]);
   return (
     <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? "16px 14px" : "24px", boxSizing: "border-box" }}>
       <ReaderSelectionProvider>
@@ -183,7 +212,10 @@ function ConnectedPage({ view, phone, tier }: { view: BuildStepsView; phone: boo
               <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>Bakery homepage</h1>
               <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>A homepage for Crumb, built in four sessions · @maya</p>
             </header>
-            <StepsList view={view} phone={phone} announce={none} />
+            <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
+              <PostGroup thread={thread} phone={phone} />
+              <StepsList view={view} phone={phone} announce={none} />
+            </div>
           </div>
           {side ? (
             <aside aria-label="Details" style={{ background: t.surface, borderRadius: 12, padding: 20, minWidth: 0, position: "sticky", top: 24 }}>

@@ -23,12 +23,10 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { StripedBar } from "@/components/brand/StripedBar";
-import { PostThread } from "@/components/post/PostThread";
-import { PostRefsProvider } from "@/components/post/RefLinks";
-import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/phone";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
+import { PostGroup } from "./PostGroup";
 import { EngagementRow } from "@/components/social/EngagementRow";
 import { creditLine } from "@/lib/build/contributors";
 import { mappedHarnesses } from "@/lib/build/harnessMap";
@@ -234,13 +232,16 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
 
 function PhonePost({ thread }: { thread: BuildThreadView }) {
   const engagement = <EngagementRow build={thread.build} counts={thread.engagement.counts} liked={thread.engagement.liked} saved={thread.engagement.saved} variant="page" compact />;
-  const posts = <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="page" phone resetKey={thread.build.id} footer={engagement} />;
   return (
-    <section data-testid="build-thread" aria-label="Post" style={{ ...side, paddingTop: 16, minWidth: 0 }}>
-      <div data-testid="build-posts" style={{ minWidth: 0 }}>
-        <MediaViewerProvider>{thread.refs ? <PostRefsProvider value={thread.refs}>{posts}</PostRefsProvider> : posts}</MediaViewerProvider>
-      </div>
-    </section>
+    <>
+      {/* CS-03: the engagement row stays with the title block; the post is a full-width group, folded by default. */}
+      <div data-testid="build-engagement" style={{ ...side, paddingTop: 8, minWidth: 0 }}>{engagement}</div>
+      {thread.posts.length > 0 ? (
+        <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
+          <PostGroup thread={thread} phone />
+        </div>
+      ) : null}
+    </>
   );
 }
 
