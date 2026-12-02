@@ -72,6 +72,7 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 
 import { JobFields, agentOfPrompt } from "./JobFields";
 import { FromPostNote } from "./PartWindow";
+import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
 import { PromptName } from "./tileBodies";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
@@ -543,7 +544,7 @@ function StepProgress({ at, total, where }: { at: number; total: number; where: 
   );
 }
 
-function RefinedBody({ props: given, step, prompts, phone }: { props: FullPromptWindowProps; step: Step; prompts: readonly Step[]; phone: boolean }) {
+function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: FullPromptWindowProps; step: Step; prompts: readonly Step[]; phone: boolean; leaving: React.RefObject<boolean> }) {
   /* F30: every write (the title, the text, the reply, a change, the extras, the edits) marks the window saved. */
   const [saved, setSaved] = useState(false);
   const mark = () => setSaved(true);
@@ -554,6 +555,14 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
   };
   const { mode, onTitle, onClose, onNavigate, onChanges, onReply, onText } = props;
   const [said, say] = useAnnouncer();
+  /** CS-04 P2: the build page's kit (credit, conversation, Suggest an edit or Edit); the composer has none. */
+  const kit = useStepWindowKit();
+  const readerKit = mode === "reader" ? kit : null;
+  /** CS-04 P2: an action that opens the page's comment box or the composer closes this window and leaves focus to that. */
+  const leave = () => {
+    leaving.current = true;
+    onClose();
+  };
   /** CA-05 P1: what is selected in the text (or the caret), while the maker can mark words. */
   const [picked, setPicked] = useState<ChangeRange | null>(null);
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
@@ -617,6 +626,7 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             {/* Prompt 24: on a phone the progress under the header says the position, so the line leaves it out. */}
             {phone && sessionTotal > 0 && inSession > 0 ? placeLess || name : line}
           </p>
+          {readerKit ? <CreditLine credit={step.credit} /> : null}
         </div>
         <div style={HEADER_ICONS}>
           {onNavigate && !phone ? <NavSquare glyph="larr" phone={phone} label={previous ? `${FULL_PROMPT_COPY.previous}: ${stepTitle(previous)}` : FULL_PROMPT_COPY.previous} disabled={!previous} onClick={() => previous && onNavigate(previous.id)} /> : null}
@@ -722,6 +732,9 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
               ))}
             </Block>
           ) : null}
+          {readerKit && !isInstructions(step) && step.kind === "prompt" ? (
+            <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
+          ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} /> : null}
         </div>
       </ModalInset.Provider>
@@ -737,6 +750,7 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             {STEP_SHEET_COPY.back}
           </RecipeButton>
         ) : null}
+        {readerKit && !isInstructions(step) ? <EditAction kit={readerKit} id={step.id} phone={phone} onLeave={leave} /> : null}
         {phone && onNavigate && next ? (
           <RecipeButton variant="primary" phone data-testid="prompt-next" aria-label={`${FULL_PROMPT_COPY.next}: ${stepTitle(next)}`} onClick={() => onNavigate(next.id)}>
             {STEP_SHEET_COPY.next}
@@ -774,7 +788,16 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
   /* G19: closed by Escape or Close, focus goes back to what opened the window (the tile, or its menu's button when the window
      came from Edit…), as the editor's other windows do; a window opened from a link in the post keeps its own way back
      (props.onCloseAutoFocus runs first and keeps the event). */
-  const windowFocus = useWindowFocus(Boolean(step), props.onCloseAutoFocus);
+  const leaving = useRef(false);
+  const windowFocus = useWindowFocus(Boolean(step), (event) => {
+    /* CS-04 P2: Comment, Suggest an edit and Edit send the reader elsewhere: focus is left to where they went. */
+    if (leaving.current) {
+      leaving.current = false;
+      event.preventDefault();
+      return;
+    }
+    props.onCloseAutoFocus?.(event);
+  });
 
   return (
     <Dialog.Root open={Boolean(step)} onOpenChange={(open) => !open && props.onClose()}>
@@ -798,7 +821,7 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
           }}
         >
           {step ? (
-            <RefinedBody key={step.id} props={props} step={step} prompts={prompts} phone={phone} />
+            <RefinedBody key={step.id} props={props} step={step} prompts={prompts} phone={phone} leaving={leaving} />
           ) : null}
         </Dialog.Content>
       </Dialog.Portal>

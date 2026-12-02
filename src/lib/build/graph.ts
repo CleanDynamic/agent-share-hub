@@ -82,6 +82,7 @@ import {
   type SystemPromptScope,
 } from "./sourceTiles";
 import { attachmentsTitle, type Attachment } from "./attachments";
+import { creditOf, type StepCredit } from "./credit";
 import { agentExtrasOf, attachmentsAtOf, checkExtrasOf, cleanExtras, contextOf, patternOf, settingsOf, toolExtrasOf, variablesOf, type PromptContext, type CheckEvidence, type CheckMethod, type CheckModelTested, type CheckReviewer, type CheckScoring, type AgentPattern, type PromptSettings, type PromptVariable, type ToolPermission } from "./tileExtras";
 import { canRunWhen, DECISION_TYPE, decisionOf, questionsRefusal, runsWhenOf, runsWhenRefusal, STATE_SAMPLE_MAX, takesOptions, type DecisionAnswer, type DecisionExample, type DecisionFacts, type DecisionQuestion, type DecisionRef, type LowConfidence, type RunsWhen } from "./decision";
 import { isSummaryPayload, SUMMARY_COPY } from "./summaryTurn";
@@ -216,6 +217,8 @@ export interface Step {
   colour?: string;
   /** Synth 09: the tile's titled text boxes (`payload.box_titles`), in the order they were saved. Absent when none has a title. */
   boxTitles?: BoxTitle[];
+  /** CS-04 P2: who the piece is credited to: a used suggestion (`payload.credit`) or the build it was copied from (`source_ref`). Absent when neither. */
+  credit?: StepCredit;
   /** CA-12 P7, a tool tile only: how it was connected and what it did. Its app is `tool`. */
   app?: ToolTileFacts;
   /** CA-12 P8, a file tile only: what kind of file it is, its size and a short preview. */
@@ -1074,6 +1077,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(normaliseHex(payload.colour) ? { colour: normaliseHex(payload.colour) as string } : null),
     // Synth 09: the text boxes the maker gave a title.
     ...(boxTitlesOf(payload).length > 0 ? { boxTitles: boxTitlesOf(payload) } : null),
+    ...(creditOf(payload, node.source_ref) ? { credit: creditOf(payload, node.source_ref) as StepCredit } : null),
   };
 }
 
