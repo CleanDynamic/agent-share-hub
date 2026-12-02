@@ -18,6 +18,8 @@ export interface PieceRef {
   name: string;
   /** A session's first step, where a comment on the session is attached until sessions hold their own. */
   firstStep?: string | null;
+  /** A part's sessions, in order. */
+  keys?: readonly string[];
 }
 
 /** The build the piece is in: where its address starts, and who built it. */

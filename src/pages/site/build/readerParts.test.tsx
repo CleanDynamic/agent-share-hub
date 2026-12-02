@@ -57,7 +57,12 @@ describe("the reader's List with parts", () => {
     expect(within(heads[0]).getByTestId("workstream-label").textContent).toContain("Part A");
     expect(within(heads[0]).getByTestId("workstream-name-text").textContent).toBe("Tenant portal");
     expect(within(heads[0]).getByTestId("workstream-count").textContent).toMatch(/^1 session$/);
-    expect(screen.queryByRole("button", { name: /^(Part|Session) .* options$/ })).toBeNull();
+    // CS-05: a head's ··· is the piece menu; nothing in it is a maker's (Rename, Move, Colour, Remove).
+    for (const button of screen.getAllByRole("button", { name: /^(Part|Session) .* options$/ })) {
+      fireEvent.keyDown(button, { key: "Enter" });
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy"]);
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    }
     expect(screen.queryByTestId("workstream-drag-handle")).toBeNull();
     expect(screen.queryByRole("textbox", { name: /^Name of/ })).toBeNull();
     const groups = screen.getAllByTestId("workstream-group");

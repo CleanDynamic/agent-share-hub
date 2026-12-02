@@ -23,6 +23,7 @@
                       where next asks for nothing until the reader nears it */
 
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
+import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 
@@ -701,6 +702,40 @@ function BuildPageBody() {
     };
   }, [build, viewerIsCreator, navigate]);
 
+  /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
+     page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
+  const pieceActions = useMemo<PieceActions | null>(() => {
+    if (!build) return null;
+    const first = (size: string, piece: { id?: string; firstStep?: string | null }) => (size === "step" ? piece.id ?? null : piece.firstStep ?? null);
+    return {
+      build: { id: build.id, slug: build.slug, title: build.title },
+      viewerIsBuilder: viewerIsCreator,
+      comment: (size, piece) => windowKit?.onComment(size === "step" && piece.id ? { kind: "step", id: piece.id } : { kind: "session", key: piece.key ?? "", firstStep: first(size, piece) }),
+      suggest: (size, piece) => {
+        const id = first(size, piece);
+        if (id) windowKit?.onSuggest(id);
+      },
+      edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
+      rebuild: (size, piece) => {
+        const to = `/rebuild/${build.slug}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+        navigate(isLoggedIn ? to : loginBack(to));
+      },
+      save:
+        published && connections.save
+          ? { isSaved: (size, piece) => (size === "step" || size === "session") && connections.save!.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && connections.save!.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") }
+          : null,
+      signIn: isLoggedIn ? undefined : () => navigate(loginBack(`${location.pathname}${location.search}`)),
+      draft: (size, piece) => {
+        if (!published) return null;
+        if (size === "step") return piece.id ? { kind: "published", buildId: build.id, nodeId: piece.id } : null;
+        if (size === "session") return piece.key ? { kind: "session", buildId: build.id, sessionKey: piece.key } : null;
+        if (size === "part") return piece.keys?.length ? { kind: "part", buildId: build.id, sessionKeys: piece.keys } : null;
+        return null;
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build, viewerIsCreator, windowKit, connections, published, isLoggedIn, navigate]);
+
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
       const next = landTab(asked, stepsOn);
@@ -1078,6 +1113,7 @@ function BuildPageBody() {
         />
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
+      <PieceActionsProvider value={pieceActions ?? {}}>
       <BuildView
         fit="content"
         discussed={
@@ -1210,6 +1246,7 @@ function BuildPageBody() {
         timeline={{ ...timeline, onPlay: () => setTab("watch") }}
         steps={stepsView}
       />
+      </PieceActionsProvider>
       </StepWindowKitProvider>
 
       {/* UI-P30 — under the first screen, in the order they always came: the

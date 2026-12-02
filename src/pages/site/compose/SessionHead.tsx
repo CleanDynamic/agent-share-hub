@@ -114,6 +114,8 @@ export interface SessionHeadProps {
   /** CA-21 P1: whether Move up or Move down can move it (only the very first and last place in the build say no). Absent: by `first` and `last`. */
   canMove?: (by: -1 | 1) => boolean;
   ops?: SessionOps;
+  /** CS-05: a reader's piece menu, where the maker has the ··· of their own. */
+  readerMenu?: ReactNode;
   onOpenSetup?: (key: string) => void;
   onPickApp?: (key: string, tool: string | null) => void;
   /** Opens the colour picker for the session, anchored to the element. Absent: no colour. */
@@ -235,7 +237,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   /* SV-05 P1: a number that changes where it stands crossfades, old over new; its slot is as wide as the build's widest number. */
@@ -478,6 +480,8 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
               </Menu.Portal>
             </Menu.Root>
           </span>
+        ) : readerMenu ? (
+          <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, marginLeft: session.date && !phone ? undefined : "auto", order: phone ? 2 : undefined }}>{readerMenu}</span>
         ) : null}
       </div>
       {maker && ops?.onOpen ? (
