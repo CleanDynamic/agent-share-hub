@@ -36,3 +36,13 @@ The fixture's `box_titles` has `Model settings` for the instructions box; the co
 - Part 3: `PartWindow` fields per kind, credit line, Comment on this step, Suggest an edit; session: Comment on this session, Rebuild from here, comment count -> verified by: `PartWindow.fields.test.tsx`.
 - Part 4: widths: the sheet on a phone carries the same sections, conversation and footer -> verified by: Playwright at 1180, 900, 390.
 - Part 5: dev states `?shot=prompt`, `?shot=part`, Playwright Tab and Escape, screenshots, `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## Differences from the prompt (found while building)
+
+- Composer `?step=<id>`: the composer did not read a step address, so `SandboxPage.tsx` now selects `?step=<node id>` once, which is what Edit opens.
+- "Comment on this session" has no stored session target before CS-06/CS-07; it sets the comment box to the session's first step.
+- "Rebuild from here" goes to `/rebuild/<slug>#session-<key>`; the rebuild route does not read the hash until CS-09.
+- Suggest an edit opens the comment box set to the step until CS-07, as the prompt says.
+- The part window's per-kind fields (`partFields.ts`) cover code, agent, team and check; tool, file, manual, decision, system prompt, dataset, repo and retrieval use their existing bodies (`tileBodies.tsx`). A Result is not a step kind the part window opens, so it has no window here.
+- `npx tsc --noEmit` checks nothing here (`files: []`); `npx tsc -p tsconfig.app.json --noEmit` shows 30 errors before and after, none in a file this prompt touches.
+- `src/pages/site/compose/ca21.p7.test.tsx` ("reduced motion") fails on main as well.

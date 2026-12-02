@@ -13,6 +13,10 @@
      composer's List, read only, with the List | Map switch), and Details beside it from 1024 up. Add `&fluid=1` so the page takes the
      window's width, then resize (or screenshot at 1440, 1180, 900 and 390) to see each tier.
 
+   - CS-04: `prompt` and `part` read the build page's kit (`StepWindowKitProvider`) and a seeded comment cache: the credit, the conversation,
+     Comment, Suggest an edit and Rebuild from here. `&as=builder` sees Edit. `?shot=prompt&open=b4` has every optional field filled;
+     `open=b5` a used suggestion; `?shot=part&open=node:b7` code, `node:b8` a check, `node:b9` a tool; `?shot=part` Session 4.
+
    `?w=<px>` sets the List's or the post's width; `?select=<id>` the selected tile (default b4).
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
@@ -24,11 +28,15 @@ import { Notepad } from "@/components/brand/Notepad";
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { PartWindow } from "@/components/build/PartWindow";
+import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { COMMENTS_KEY } from "@/hooks/useBuildComments";
+import { nestComments, type BuildComment } from "@/lib/social";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
 import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
-import { CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
+import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
@@ -66,7 +74,37 @@ const RESULTS: ListResult[] = [
   } as ListResult,
 ];
 
-export default function ConnectedDemo(_: DesignPageProps) {
+/** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
+const DEMO_BUILD = "connected-bakery";
+function demoRows(): BuildComment[] {
+  return CONNECTED_COMMENTS.map((entry) => ({ id: entry.id, buildId: DEMO_BUILD, nodeId: entry.nodeId, parentId: null, authorId: entry.handle, author: { id: entry.handle, username: entry.handle, displayName: entry.handle, avatarUrl: null }, body: entry.body, isHidden: false, createdAt: entry.at, editedAt: null }));
+}
+
+function WindowKitDemo({ builder, children }: { builder: boolean; children: React.ReactNode }) {
+  const client = useMemo(() => {
+    const made = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
+    const rows = demoRows();
+    made.setQueryData([COMMENTS_KEY, DEMO_BUILD], { pages: [{ rows, comments: nestComments(rows), nextAfter: null }], pageParams: [undefined] });
+    return made;
+  }, []);
+  const kit = useMemo<StepWindowKit>(() => ({ buildId: DEMO_BUILD, builder, onComment: none, onSuggest: none, onEdit: builder ? none : undefined, onRebuild: none }), [builder]);
+  return (
+    <QueryClientProvider client={client}>
+      <StepWindowKitProvider kit={kit}>{children}</StepWindowKitProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default function ConnectedDemo(props: DesignPageProps) {
+  const [params] = useSearchParams();
+  return (
+    <WindowKitDemo builder={params.get("as") === "builder"}>
+      <ConnectedShots {...props} />
+    </WindowKitDemo>
+  );
+}
+
+function ConnectedShots(_: DesignPageProps) {
   const [params] = useSearchParams();
   const asked = params.get("shot") as ConnectedShot | null;
   const shot: ConnectedShot = asked && CONNECTED_SHOTS.includes(asked) ? asked : "list";

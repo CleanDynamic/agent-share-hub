@@ -158,7 +158,7 @@ function FieldRows({ step, names }: { step: Step; names: Readonly<Record<string,
     <>
       {rows.map((row) => (
         <section key={row.key} data-testid="part-field" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <h3 style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{row.label}</h3>
+          <h3 style={{ ...text(textStep.meta, 500, t.text2), margin: 0 }}>{row.label}</h3>
           <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.value}</p>
         </section>
       ))}
