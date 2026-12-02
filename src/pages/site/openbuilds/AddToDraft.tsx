@@ -2,15 +2,15 @@
    it (`addStepToDraft`, SV-18's insert path), and the toast says `Added to <draft title>.` with Open draft. Signed out, it goes to
    sign in and back.
 
-   Two forms of the one menu: a text button in a reply's action row (`AddToDraftButton`), and a sub-menu inside a step's own menu
-   (`AddToDraftSub`). The drafts are read when the menu opens, on the key Drafts and Home read them on. */
+   Two forms of the one menu: a text button in a reply's action row (`AddToDraftButton`), and a sub-menu inside the piece menu
+   (`PieceMenu`, through `useAddToDraft`). The drafts are read when the menu opens, on the key Drafts and Home read them on. */
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { createBuild } from "@/lib/build/builds";
 import { listDraftsWithSessions } from "@/lib/build/drafts";
@@ -92,20 +92,5 @@ export function AddToDraftButton({ step }: { step: PieceToCopy }) {
         {menu.items}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/** Inside a step's menu. */
-export function AddToDraftSub({ step }: { step: PieceToCopy }) {
-  const [open, setOpen] = useState(false);
-  const menu = useAddToDraft(step, open);
-  if (!menu.signedIn) return <DropdownMenuItem onSelect={menu.signIn}>Add to a draft</DropdownMenuItem>;
-  return (
-    <DropdownMenuSub open={open} onOpenChange={setOpen}>
-      <DropdownMenuSubTrigger>Add to a draft</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent aria-label="Add to a draft" style={{ zIndex: MENU_Z }}>
-        {menu.items}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
   );
 }
