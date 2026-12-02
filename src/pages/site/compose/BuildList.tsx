@@ -251,6 +251,7 @@ import {
 } from "./refinedStyles";
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
+import { MenuRow } from "./MenuRow";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
 import { canMove as canMoveIn, locate, moveBy, moveModelOf, spotOf, type MoveModel, type MoveNames } from "@/lib/build/moveRules";
 import { shortcutLabel, type ShortcutId } from "@/lib/build/shortcuts";
@@ -486,25 +487,6 @@ export const clamp2: CSSProperties = PREVIEW;
 const usePicked = (id: string): boolean => Boolean(useBuildSelectionContext()?.tiles.has(id));
 
 /* ── small pieces ── */
-
-function MenuRow({ children, disabled, onSelect, phone, reason, shortcut }: { children: ReactNode; disabled?: boolean; onSelect?: () => void; phone: boolean; reason?: string; shortcut?: ShortcutId }) {
-  const why = useReason(disabled ? reason : undefined);
-  return (
-    <>
-      <Menu.Item disabled={disabled} onSelect={onSelect} style={shortcut && !phone ? { ...menuItem(!disabled, phone), justifyContent: "space-between", gap: 12 } : menuItem(!disabled, phone)} {...why.props}>
-        {shortcut && !phone ? (
-          <>
-            <span>{children}</span>
-            <span aria-hidden="true" style={COUNT}>{shortcutLabel(shortcut)}</span>
-          </>
-        ) : (
-          children
-        )}
-      </Menu.Item>
-      {why.note}
-    </>
-  );
-}
 
 /** CA-20 P7: Duplicate, in every tile's menu after Move down. */
 function DuplicateRow({ step, phone }: { step: Step; phone: boolean }) {

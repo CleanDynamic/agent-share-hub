@@ -1,0 +1,45 @@
+/* CS-05: the piece menu's items and their order, per size. Pure.
+
+   One menu, the same items in the same order, on every piece of every size. An item that does not apply to a size is left out
+   (never greyed); the builder sees Edit in place of Suggest an edit. */
+
+import type { WorkSize } from "@/lib/openbuilds/types";
+
+export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "addToDraft" | "save" | "rebuild";
+
+/** The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. */
+const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "addToDraft", "save", "rebuild"];
+
+/**
+ * What applies to each size. A build has no stored place for a suggestion (a suggestion edits one piece), so it has Edit for its
+ * builder and no Suggest an edit. A part (a group of sessions) has no saved form and no draft form of its own: Add to a draft
+ * copies its sessions, Save is left out.
+ */
+const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
+  step: new Set(ORDER),
+  session: new Set(ORDER),
+  part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "addToDraft", "rebuild"]),
+  build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "rebuild"]),
+};
+
+export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean): PieceItem[] {
+  return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : item !== "edit"));
+}
+
+export const PIECE_MENU_COPY = {
+  copy: "Copy",
+  copyLink: "Copy link",
+  /** "Comment on this step"; a build is only "Comment". */
+  comment: (size: WorkSize) => (size === "build" ? "Comment" : `Comment on this ${size}`),
+  /** In an OpenBuilds post the same item is a reply. */
+  reply: (size: WorkSize) => `Reply on this ${size}`,
+  suggest: "Suggest an edit",
+  edit: "Edit",
+  addToDraft: "Add to a draft",
+  save: "Save",
+  unsave: "Unsave",
+  rebuild: "Rebuild from here",
+  showReplies: "Show replies on this step",
+  newDraft: "New draft",
+  options: (name: string) => `${name} options`,
+} as const;

@@ -15,7 +15,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createBuild } from "@/lib/build/builds";
 import { listDraftsWithSessions } from "@/lib/build/drafts";
 import { reportError } from "@/lib/errors/report";
-import { addStepToDraft, stepSnapshotFor, type StepToCopy } from "@/lib/openbuilds/addToDraft";
+import { addSessionsToDraft, type PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
+import { addStepToDraft, stepSnapshotFor } from "@/lib/openbuilds/addToDraft";
 
 import { MENU_Z, TextButton } from "./PostReplies";
 import { couldntLoad } from "@/lib/copy/copy";
@@ -24,11 +25,12 @@ import { couldntLoad } from "@/lib/copy/copy";
 export const RECENT_DRAFTS = 8;
 export const UNTITLED_DRAFT = "Untitled build";
 export const ADD_FAILED = "That step didn't copy. Try again.";
+export const ADD_PIECE_FAILED = "That didn't copy. Try again.";
 
 const draftsKey = (userId: string | null) => ["build", "listDraftsWithSessions", userId] as const;
 
 /** The menu's state and its one action, shared by both forms. */
-function useAddToDraft(step: StepToCopy, open: boolean) {
+export function useAddToDraft(step: PieceToCopy, open: boolean) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,16 +41,18 @@ function useAddToDraft(step: StepToCopy, open: boolean) {
 
   const add = async (target: { id: string; title: string } | "new") => {
     try {
-      const snapshot = await stepSnapshotFor(step);
+      const snapshot = step.kind === "session" || step.kind === "part" ? null : await stepSnapshotFor(step);
       const draft = target === "new" ? await createBuild({ title: UNTITLED_DRAFT }) : null;
       const id = draft ? draft.id : (target as { id: string }).id;
       const title = draft ? (draft.title ?? UNTITLED_DRAFT) : (target as { title: string }).title;
-      await addStepToDraft(id, snapshot);
+      if (step.kind === "session") await addSessionsToDraft(id, step.buildId, [step.sessionKey]);
+      else if (step.kind === "part") await addSessionsToDraft(id, step.buildId, step.sessionKeys);
+      else await addStepToDraft(id, snapshot as Record<string, unknown>);
       void qc.invalidateQueries({ queryKey: ["build", "listDraftsWithSessions"] });
       toast(`Added to ${title}.`, { action: { label: "Open draft", onClick: () => navigate(`/compose/${id}`) } });
     } catch (error) {
       reportError(error, { source: "openbuilds", context: "addStepToDraft" });
-      toast.error(ADD_FAILED);
+      toast.error(step.kind === "session" || step.kind === "part" ? ADD_PIECE_FAILED : ADD_FAILED);
     }
   };
 
@@ -70,11 +74,12 @@ function useAddToDraft(step: StepToCopy, open: boolean) {
         <DropdownMenuItem onSelect={() => void add("new")}>New draft</DropdownMenuItem>
       </>
     );
-  return { signedIn: userId !== null, signIn, items };
+  const list = (drafts.data ?? []).slice(0, RECENT_DRAFTS).map((draft) => ({ id: draft.id, title: draft.title?.trim() || UNTITLED_DRAFT }));
+  return { signedIn: userId !== null, signIn, items, list, failed: drafts.isError, add };
 }
 
 /** In a reply's action row. */
-export function AddToDraftButton({ step }: { step: StepToCopy }) {
+export function AddToDraftButton({ step }: { step: PieceToCopy }) {
   const [open, setOpen] = useState(false);
   const menu = useAddToDraft(step, open);
   if (!menu.signedIn) return <TextButton icon="new" onClick={menu.signIn}>Add to a draft</TextButton>;
@@ -91,7 +96,7 @@ export function AddToDraftButton({ step }: { step: StepToCopy }) {
 }
 
 /** Inside a step's menu. */
-export function AddToDraftSub({ step }: { step: StepToCopy }) {
+export function AddToDraftSub({ step }: { step: PieceToCopy }) {
   const [open, setOpen] = useState(false);
   const menu = useAddToDraft(step, open);
   if (!menu.signedIn) return <DropdownMenuItem onSelect={menu.signIn}>Add to a draft</DropdownMenuItem>;
