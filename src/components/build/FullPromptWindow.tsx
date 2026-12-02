@@ -55,6 +55,8 @@ import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
 import { PromptContextFields } from "./PromptContextFields";
+import { ExpandButton, PromptReaderSections, boxTitleOf, readerSectionsOf, READER_SECTION_COPY } from "./readerSections";
+import { Notepad } from "@/components/brand/Notepad";
 import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
@@ -386,12 +388,17 @@ function ReplyField({ step, onReply, phone }: { step: Step; onReply?: (id: strin
   const save = () => {
     if (draft.trim() !== (step.reply ?? "")) onReply?.(step.id, draft);
   };
+  const [expanded, setExpanded] = useState(false);
+  const expand = useRef<HTMLButtonElement | null>(null);
   if (!onReply) {
     if (!step.reply) return null;
+    /* CS-04 P1: a titled Response has Expand, which opens the read-only notepad (field name, title, text, count, Copy). */
+    const title = boxTitleOf(step, FULL_PROMPT_COPY.response);
     return (
       <Block testId="reply-read">
-        <BlockHead label={FULL_PROMPT_COPY.response} />
+        <BlockHead label={FULL_PROMPT_COPY.response}>{title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}</BlockHead>
         <p style={{ ...geist(13, 400, t.text2), margin: 0, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
+        {title ? <Notepad open={expanded} onClose={() => setExpanded(false)} field={READER_SECTION_COPY.response} value={step.reply} title={title} context={["Prompt", stepTitle(step)].join(" · ")} returnFocusTo={expand} /> : null}
       </Block>
     );
   }
@@ -434,35 +441,8 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
     onExtras?.(step.id, { variables: variables.map((variable) => ({ name: variable.name, description: (next[variable.name] ?? variable.description).trim() })) });
   const canMark = Boolean(onText) && picked !== null && picked.end > picked.start && markVariable(step.text, picked.start, picked.end) !== null;
 
-  if (!maker) {
-    if (!settingsHeld && variables.length === 0) return null;
-    return (
-      <OptionalRows>
-        {settingsHeld ? (
-          <OptionalRow name={FULL_PROMPT_COPY.modelSettings} summary={settingsLine} phone={phone}>
-            {shownModel ? (
-              <ReadLine label={FULL_PROMPT_COPY.model}>
-                <ModelTag tool={tool} model={model}>
-                  {shownModel}
-                </ModelTag>
-              </ReadLine>
-            ) : null}
-            {effortHeld ? <ReadLine label={FULL_PROMPT_COPY.effort}>{EFFORT_LABEL[settings.effort]}</ReadLine> : null}
-            {settings.instructions ? <ReadLine label={FULL_PROMPT_COPY.instructions}>{settings.instructions}</ReadLine> : null}
-          </OptionalRow>
-        ) : null}
-        {variables.length > 0 ? (
-          <OptionalRow name={FULL_PROMPT_COPY.variables} description={FULL_PROMPT_COPY.variablesLine} summary={variablesLine} phone={phone}>
-            {variables.map((variable) => (
-              <ReadLine key={variable.name} label={`{${variable.name}}`}>
-                {variable.description || "No description"}
-              </ReadLine>
-            ))}
-          </OptionalRow>
-        ) : null}
-      </OptionalRows>
-    );
-  }
+  // CS-04 P1: a reader reads every filled field as sections of the window (`PromptReaderSections`), never a summary line and a folded Optional.
+  if (!maker) return null;
 
   // SV-28 P3: a prompt inside an agent is a job: what it delivers, where, and whether a person approves it first.
   const agent = agentOfPrompt(props.steps, step.id);
@@ -595,6 +575,8 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
   const attachable = mode === "maker" && step.kind === "prompt" && !isInstructions(step) && Boolean(props.onAttach);
   const filesOf = (list: DataTransfer | null): File[] => Array.from(list?.files ?? []);
   const maker = mode === "maker" && Boolean(onTitle) && !instructions;
+  /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
+  const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model).length > 0;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
 
   return (
@@ -691,9 +673,10 @@ function RefinedBody({ props: given, step, prompts, phone }: { props: FullPrompt
             </BlockHead>
             <RefinedTextBox key={step.id} text={step.text} changes={step.changes} boxRef={textRef} phone={phone} onPick={mode === "maker" && (onChanges || onText) ? setPicked : undefined} />
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
-            {mode === "reader" && isMessage(step) ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
+            {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);
