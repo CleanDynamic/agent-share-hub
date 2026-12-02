@@ -651,8 +651,10 @@ function BuildPageBody() {
       return;
     }
     // CA-17 P5: #workstream-<key> is that part's head, centred and rung.
-    if (record && hash.startsWith("#workstream-") && reader) {
-      const key = decodeURIComponent(hash.slice("#workstream-".length));
+    // CS-05: the piece menu's Copy link writes #part-<key>; it lands the same way (CS-06 finishes the other addresses).
+    const partHash = hash.startsWith("#part-") ? "#part-" : "#workstream-";
+    if (record && hash.startsWith(partHash) && reader) {
+      const key = decodeURIComponent(hash.slice(partHash.length));
       if (key) {
         setTab("anatomy");
         setFocus((current) => ({ id: key, n: (current?.n ?? 0) + 1 }));

@@ -20,7 +20,7 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { Fragment, memo, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, forwardRef, memo, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure, type Rect } from "@/lib/build/mapGeometry";
@@ -69,6 +69,8 @@ import { IconButton } from "@/components/brand/IconButton";
 import { t } from "@/lib/theme/tokens";
 import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
+import { PieceMenu } from "@/components/build/PieceMenu";
+import { MoreHorizontal } from "lucide-react";
 import { useMapNear } from "./useMapNear";
 
 /** Every string the canvas says. */
@@ -228,6 +230,8 @@ export function MapCanvas({
   view = null,
 }: MapCanvasProps) {
   const reader = mode === "reader";
+  /** CS-05: a reader's tiles and frame tabs carry the piece menu (it draws nothing where the page gives none). */
+  const pieces = reader;
   const editing = !reader && Boolean(onSelect);
   const markerId = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -635,6 +639,7 @@ export function MapCanvas({
           onExplain={editing ? onExplain : undefined}
           sessionOfTile={sessionOfTile}
           disclosureOf={disclosureOf}
+          reader={pieces}
         />
         <ul aria-label={MAP_CANVAS_COPY.canvas} style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {listOrder.map((box) =>
@@ -683,7 +688,7 @@ export function MapCanvas({
           {MAP_LINES_COPY.hiddenCounter(hidden)}
         </p>
       ) : null}
-      <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} words={words} />
+      <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} words={words} pieces={pieces} />
     </div>
   );
 }
@@ -715,7 +720,9 @@ function MeasuringLayer({
   badgeOf,
   scope,
   words,
+  pieces,
 }: {
+  pieces: boolean;
   layerRef: MutableRefObject<HTMLDivElement | null>;
   tiles: TileRequest[];
   heads: HeadRequest[];
@@ -736,7 +743,7 @@ function MeasuringLayer({
           <div key={request.key} data-measure={request.key} data-measure-tile="" style={{ width: request.width, position: "absolute" }}>
             {step ? (
               <>
-                <StepTile tile={{ step }} steps={steps} show={request.parts} badge={badgeOf(step.id)} />
+                <StepTile tile={{ step }} steps={steps} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} />
                 <TileWords words={words?.get(step.id)} />
               </>
             ) : result ? (
@@ -1091,7 +1098,7 @@ function BoxItemView({
                 >
                   {step ? (
                     <>
-                      <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} />
+                      <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} />
                       <TileWords words={tileWords?.get(id)} />
                     </>
                   ) : result ? (
@@ -1203,6 +1210,33 @@ function DisclosureButton({ name, disclosure }: { name: string; disclosure: Disc
 
 const Frames = memo(FramesView);
 
+/* CS-05: on a reader's map a tile and a frame's tab carry the piece menu, as the List's do. */
+const tileMenu = (step: Step, on: boolean) => (on ? <PieceMenu size="step" piece={{ id: step.id, name: `Step ${step.number}` }} /> : undefined);
+
+/** A frame tab's ··· : the menu of the session or part it names. */
+function FrameMenu({ region, name, model, sessionOfTile }: { region: MapRegion; name: string; model: ReturnType<typeof sessionMapFor>; sessionOfTile: ReadonlyMap<string, SessionGroup> }) {
+  const of = region.of;
+  if ("part" in of) {
+    const part = model.parts.find((entry) => entry.key === of.part);
+    return <PieceMenu size="part" piece={{ key: of.part, name, keys: part?.sessions ?? [], firstStep: firstStepOf(part?.sessions[0], sessionOfTile) }} trigger={<FrameMore label={`${name} options`} />} />;
+  }
+  return <PieceMenu size="session" piece={{ key: of.session, name, firstStep: firstStepOf(of.session, sessionOfTile) }} trigger={<FrameMore label={`${name} options`} />} />;
+}
+
+const firstStepOf = (session: string | undefined, sessionOfTile: ReadonlyMap<string, SessionGroup>): string | null => {
+  if (!session) return null;
+  for (const [id, group] of sessionOfTile) if (groupKey(group) === session) return id;
+  return null;
+};
+
+const FrameMore = forwardRef<HTMLButtonElement, { label: string }>(function FrameMore({ label, ...rest }, ref) {
+  return (
+    <button ref={ref} type="button" aria-label={label} data-hit="" {...rest} style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", marginLeft: 4, padding: 0, height: 18, width: 18, justifyContent: "center", background: "transparent", border: 0, borderRadius: 4, color: "inherit", cursor: "pointer", pointerEvents: "auto" }}>
+      <MoreHorizontal size={14} strokeWidth={1.5} aria-hidden />
+    </button>
+  );
+});
+
 function FramesView({
   layout,
   frames: drawn,
@@ -1217,7 +1251,10 @@ function FramesView({
   onExplain,
   sessionOfTile,
   disclosureOf,
+  reader,
 }: {
+  /** CS-05: a reader's frame tabs carry the piece menu. */
+  reader: boolean;
   layout: MapLayout;
   frames: DrawnFrame[];
   geometry: MapGeometry;
@@ -1305,6 +1342,7 @@ function FramesView({
                 >
                   {name}
                 </span>
+                {reader ? <FrameMenu region={region} name={name} model={model} sessionOfTile={sessionOfTile} /> : null}
               </Fragment>
             ))}
           </span>
