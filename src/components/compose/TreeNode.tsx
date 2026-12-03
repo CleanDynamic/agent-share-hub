@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NodeTree, NodeType } from "@/lib/build";
 import type { NodeTreatment } from "@/hooks/useRebuildDiff";
-import { DECISIONS_COPY, useRebuildDecisions } from "./rebuildDecisions";
+import { DECISIONS_COPY, useRebuildDecisions } from "./rebuildChoices";
 import { prefersReducedMotion } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t, tokenAlpha } from "@/lib/theme/tokens";

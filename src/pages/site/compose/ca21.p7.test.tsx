@@ -38,7 +38,12 @@ beforeEach(() => {
     scrolled.push(this);
   };
 });
-afterEach(() => {
+afterEach(async () => {
+  // A write the page began is still on its way when a test ends; the next test starts a new backend, which would take it as its own
+  // (and number its first session 2). Let what is in flight land on this one first.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  });
   delete (Element.prototype as { animate?: unknown }).animate;
   __resetMotionMediaCache();
   harnessAfter();
@@ -159,6 +164,8 @@ describe("the page is off screen", () => {
     fireEvent.click(within(await openRow()).getByRole("listitem", { name: / 1 prompt$/ }));
     await waitFor(() => expect(helper.mock.calls.some(([options]) => typeof options === "object" && (options as ScrollToOptions).top !== undefined && (options as ScrollToOptions).top !== 0)).toBe(true), { timeout: 10_000 });
     expect(scrolled).toEqual([]);
+    // The add is still on its way here; the next test starts on a fresh backend, so let it land first.
+    await finished();
   });
 });
 

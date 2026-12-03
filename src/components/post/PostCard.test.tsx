@@ -1,8 +1,12 @@
 // UX-05 Part 1: the post card. Each attachment kind renders; one heading link per card; the replies strip is absent at zero.
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+
+// CS-10: an attached step has the piece menu, which asks who is signed in.
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, isLoggedIn: false }) }));
 
 import { PostCard } from "./PostCard";
 import { PostControl } from "./postControls";
@@ -30,9 +34,11 @@ const base: PostCardData = {
 
 const draw = (card: Partial<PostCardData> = {}, clamp = true) =>
   render(
-    <MemoryRouter>
-      <PostCard card={{ ...base, ...card }} clamp={clamp} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <PostCard card={{ ...base, ...card }} clamp={clamp} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe("PostCard", () => {

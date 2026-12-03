@@ -40,6 +40,8 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "mark_depth_revealed",
   "record_daily_activity",
   "use_build_suggestion",
+  "use_post_suggestion",
+  "set_post_answered",
   "resolve_report",
   "respec_track",
   "save_profile",

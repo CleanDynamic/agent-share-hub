@@ -27,7 +27,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { matchNodes, rebuildPairsOf, withRebuildPair } from "@/lib/build";
-import { RebuildDecisionsContext, type RebuildDecisions } from "./rebuildDecisions";
+import { RebuildDecisionsContext, type RebuildDecisions } from "./rebuildChoices";
 import type { Build, NodeTree, RequirementKey } from "@/lib/build";
 import type { ComposeBuild } from "@/hooks/useComposeBuild";
 import { useRebuildDiff } from "@/hooks/useRebuildDiff";

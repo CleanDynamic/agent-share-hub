@@ -144,9 +144,12 @@ describe("G9: a click still selects, and a hold released in place puts back and 
     moveTo(260, 220);
     expect(held()).toBe(false);
     up();
-    act(() => {
-      fireEvent.keyDown(options, { key: "Enter" });
-    });
+    // A mouse press on the button opens its menu (Radix opens on pointer down); a key press opens it where the press did not.
+    if (!screen.queryByRole("menu")) {
+      act(() => {
+        fireEvent.keyDown(options, { key: "Enter" });
+      });
+    }
     const menu = screen.getByRole("menu");
     expect(card().contains(menu)).toBe(false);
     for (const target of [menu, within(menu).getAllByRole("menuitem")[0]]) {

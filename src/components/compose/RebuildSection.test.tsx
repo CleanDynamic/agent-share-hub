@@ -46,6 +46,12 @@ vi.mock("@/lib/build/builds", async (importOriginal) => {
   };
 });
 
+/** CS-09b: the first change and the light flag are written between the note and the status, straight to the table; here that write is a no-op. */
+vi.mock("@/lib/build/rebuildStored", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/build/rebuildStored")>()),
+  writeRebuildStored: async () => true,
+}));
+
 vi.mock("@/lib/build", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/build")>();
   return {
@@ -174,8 +180,9 @@ function serve(draft: ReturnType<typeof draftRecord>) {
 
 /** Press the pill and wait for the lazily-loaded sheet. */
 async function openSheet(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
-  return screen.findByTestId("publish-sheet");
+  fireEvent.click(await screen.findByRole("button", { name: "Publish" }, { timeout: 5000 }));
+  // The sheet is a lazy chunk: the first test of the file pays for loading it, which can take longer than the default second.
+  return screen.findByTestId("publish-sheet", undefined, { timeout: 5000 });
 }
 
 function closeSheet() {
@@ -195,6 +202,12 @@ beforeEach(() => {
   auth.isLoggedIn = true;
   auth.loading = false;
 });
+
+/** The review of the readings the build has not had yet comes up before the write (the layer lookup is not mocked here); post without them. */
+async function skipReview() {
+  const skip = await screen.findByRole("button", { name: "Publish without these" }, { timeout: 2000 }).catch(() => null);
+  if (skip) fireEvent.click(skip);
+}
 
 describe("the publish sheet, on a rebuild", () => {
   // ACCEPTANCE 1
@@ -276,6 +289,7 @@ describe("the publish sheet, on a rebuild", () => {
       target: { value: "  Swapped the second step for a shorter one.  " },
     });
     fireEvent.click(screen.getByTestId("publish-confirm"));
+    await skipReview();
 
     await waitFor(() => expect(updateBuild).toHaveBeenCalledTimes(2));
     // The note lands in its own statement, first. A reader can never meet a
