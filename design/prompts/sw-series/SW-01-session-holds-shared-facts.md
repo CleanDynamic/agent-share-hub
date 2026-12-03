@@ -32,7 +32,7 @@ The tile's place line and reader mode use it, so a reader sees the model each st
 
 ## Part 4: the chat order
 
-In a session whose harness is a chat app, Prompt 3 continues the chat after Prompt 2. The prompt window's "Earlier messages in that chat" number box is retired from maker mode. In its place a line: "Continues the chat after Step 2". A prompt that already holds a number keeps it, and reader mode shows it as today.
+In a session whose harness is a chat harness (Claude, ChatGPT), Prompt 3 continues the chat after Prompt 2. The prompt window's "Earlier messages in that chat" number box is retired from maker mode. In its place a line: "Continues the chat after Step 2". A prompt that already holds a number keeps it, and reader mode shows it as today.
 
 ## Part 5: phone
 
@@ -40,4 +40,4 @@ On a phone the same line sits under the prompt box in `FullPromptWindow`'s phone
 
 ## Part 6: check
 
-Tests: `effectiveSettings`; the prompt window draws "From Session 2" and not Model settings; a stored "What the app added" value still shows in reader mode; an old build with the access grid reads the same. Dev page: `?shot=windows&build=grouped` with the session and a prompt open. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-01/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: `effectiveSettings`; the prompt window draws "From Session 2" and not Model settings; a stored "What the app added" value still shows in reader mode; an old build with the access grid reads the same. Dev page: `?shot=windows&build=grouped` with the session and a prompt open. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-01/` (the place line and reader mode change on the build page; README, Every width). `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

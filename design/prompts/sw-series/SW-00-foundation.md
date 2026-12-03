@@ -34,7 +34,7 @@ Read the code; change nothing. Quote file and line for every answer.
 
 Add `groupedBuild()` beside `connectedBuild()` in `src/dev/fixtures/`, built the same way. Its content, using only kinds and fields Part 1 found:
 
-- **Part "Router"**, Session 1, Claude (chat app), Opus 5.5. Step: a prompt "Plan the ticket router" ("Here is a sample of our support tickets and the repository for our current bot. Propose how to route tickets to billing, delivery or product, and say which categories in the screenshot we can drop.") with tickets.csv (dataset, 1,200 records, CSV, columns id, subject, body, team), the repository owner/support-bot (usage: provided as model context) and categories.png sent with it; outputs: a reply and routing-plan.md.
+- **Part "Router"**, Session 1, Claude (the chat harness), Opus 5.5. Step: a prompt "Plan the ticket router" ("Here is a sample of our support tickets and the repository for our current bot. Propose how to route tickets to billing, delivery or product, and say which categories in the screenshot we can drop.") with tickets.csv (dataset, 1,200 records, CSV, columns id, subject, body, team), the repository owner/support-bot (usage: provided as model context) and categories.png sent with it; outputs: a reply and routing-plan.md.
 - Session 2, Claude Code, Sonnet 5.5, setup: worked in owner/support-bot, CLAUDE.md. Steps: a prompt "Build the router" that uses routing-plan.md and data/tickets.csv, with a pasted Python traceback sent with it; outputs: a commit and the agent "Ticket router"; then a check "Routing accuracy", 38 of 40.
 - Session 3, ChatGPT, image. Step: a prompt "Hero photo" with oven.jpg (role: thing to edit) and logo.png (role: style reference) sent with it; outputs: four pictures, the third picked.
 - A post with one reference to Step 1.
@@ -48,4 +48,4 @@ On the connected dev page (`ConnectedDemo.tsx`), add `?build=grouped` to every e
 
 ## Part 4: check
 
-Screenshots of each new state in both themes at 1440 and 390 into `design/audits/sw/sw-00/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Screenshots of each new state in both themes at 1440, 1180, 900 and 390 into `design/audits/sw/sw-00/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

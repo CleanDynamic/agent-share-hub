@@ -28,13 +28,13 @@ One rule per variant, in `tileRecipes.tsx` beside the variants map, so every pla
 - **A reference to a step is a reference to its group.** A quote, suggestion, attachment or saved item that names a step's instruction `node_id` reads the whole group from the live build. One that names a tile inside a group (Step 2.3) draws that tile, with its place line "Part of Step 2".
 - **Snapshots carry the group.** Where a piece is stored as a snapshot (comment suggestions, post attachments of a draft, Add to a draft), the snapshot of a step holds the instruction and the tiles sent with it, in order, within the existing size limits (`post_attachments_snapshot_size`). Outputs are referenced, not copied. If a snapshot would pass the limit, keep the instruction and name the rest ("and 3 more sent with it"). Old snapshots of one tile read as before.
 - **Suggest an edit** on a step lets the builder edit the instruction and the tiles sent with it, each in its own tile, as CS-07 draws one piece. A suggestion still covers one step.
-- **Use this, rebuilds** (CS-08, CS-09) apply a suggestion or rebuild from a step to the whole group.
+- **Use this, rebuilds** (CS-08, CS-09) apply a suggestion or rebuild from a step to the whole group, paired tile by tile through `matchNodes`. Credit follows README Decision 14: "Suggested by" on each tile the suggestion changed. In a rebuild, a tile that moves from one group to another is marked Moved.
 
 ## Part 3: menus and addresses
 
 - The piece menu (CS-05) on a group acts on the whole step: Copy copies the prompt, then each tile sent with it in order under its kind, in the order Copy for AI uses. Copy link copies the step's address.
-- A tile inside a group gets the piece menu with size `step` acting on that tile alone, plus "Open Step 2" after a separator.
-- Addresses (CS-06): `#node-<id>` of an instruction scrolls to the group and opens it. `#node-<id>` of a tile inside a group scrolls to the group, opens that tile's window, and its Back reads "Back to Step 2". No new address form.
+- A tile inside a group gets the piece menu with size `step` acting on that tile alone, plus "Open Step 2" after a separator. Add it to `pieceMenuModel.ts` and `PIECE_MENU_COPY` as a contextual extra, the way CS-05 adds "Show replies on this step" for posts, so the seven items keep their order.
+- Addresses (CS-06), by README Decision 12: `#node-<id>` of an instruction scrolls to the group and selects it, as CS-06 does for a step. `#node-<id>` of a tile inside a group scrolls to the group and selects that tile: at 1024 and up Details shows it; under 1024 its window opens, with Back reading "Back to Step 2". No new address form.
 - Comment counts: a step's footer counts are the sum for the group; each tile's window shows its own.
 
 ## Part 4: phone

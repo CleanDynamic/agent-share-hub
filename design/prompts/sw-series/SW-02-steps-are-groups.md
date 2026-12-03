@@ -16,12 +16,12 @@ The README's audit file and plan. Name the nesting store you will use (table 2) 
 
 A pure function in `src/lib/build/` beside `buildSteps`, `stepGroups(tree)`: for each top-level step of a session, the instruction tile, the tiles sent with it (its nested tiles and, for a prompt, its attachments in `attachments_at` order), and its outputs (its Result and the files it made), each with its number: the step's number for the group, and `n.k` for each tile in that order. A step with nothing sent with it and no outputs is a group of one and keeps its single number. Manual steps and checks are never grouped (`nestRefusal` refuses them as a parent; add that if it does not).
 
-Step numbers count groups, so a build whose four tiles become one step renumbers the steps after it. The map's numbering, `#node-<id>` addresses, "Step 6 · 2 of 3 in Session 4" place lines, What you need and every count read from `stepGroups`. Tests: a group of four, a group with outputs, a lone prompt, a manual step after a group, renumbering, an old build with no nesting reads as today.
+Step numbers count groups, so a build whose four tiles become one step renumbers the steps after it. The map's numbering, `#node-<id>` addresses, place lines (README Decision 10: "Step 6 · Prompt · 2 of 3 in Session 4 · …"), What you need and every count read from `stepGroups`. Tests: a group of four, a group with outputs, a lone prompt, a manual step after a group, renumbering, an old build with no nesting reads as today.
 
 ## Part 2: the List
 
 - **Numbers.** A group's head shows "Step 1" in the existing number badge. Each tile inside shows its `1.2` in the badge's text, the way an agent inside a team shows "3.1". A lone step is unchanged.
-- **The group's line.** Under the instruction tile's title, the place line gains "and 3 sent with it" (`t.text2`, the line's own type). Nothing else is added to the tile.
+- **The group's line.** The instruction tile's place line follows README Decision 10. It carries no "sent with it" count here: the tiles are drawn right under it (Decision 11). Nothing else is added to the tile.
 - **Order inside.** The instruction first, then the tiles sent with it, then the outputs, each as the inner tile CS-02 draws. A thin label in the existing inner-tile label style separates them: "Sent with it" and "Output", only when the group holds both.
 - **Selection.** Selecting the group selects the instruction tile (`SELECT_RING`). Selecting a tile inside selects that tile only. Enter or a double click opens that tile's own window.
 
@@ -37,10 +37,17 @@ Step numbers count groups, so a build whose four tiles become one step renumbers
 
 The instruction's window (`FullPromptWindow` in both modes, `PartWindow` for a trigger) gains a section after the prompt, in the window's own section recipe: "Sent with it", one row per tile (kind, name, its one-line fact), each opening that tile's window. The tile's window gains a place line row "Part of Step 2" that opens the instruction's window. Back and Next between steps (the phone sheet, the arrows in the composer) move between groups, not tiles.
 
-## Part 5: phone
+## Part 5: words
+
+In this pull request, not later (README Decision 9):
+
+- `design/prompts/cs-series/CONNECTIVITY.md`: the Step row in "A build and its pieces" reads "One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a tile inside it is Step 1.2 | A group of nodes, headed by the instruction's `node_id`". The README's vocabulary (Step 1.2, Sent with it, Output, Setup, Built in this session) joins its word tables, and "sub-step" and "attachments" (on screen) join "Words that are out".
+- The comment label (CS-07) and notification words (CS-11) say "Step 1.2" for a tile inside a group; both work the number out when shown.
+
+## Part 6: phone
 
 Under 768 the List's phone tiles hold the group the same way: the instruction tile, then its tiles as phone inner tiles, numbers as above. A tap opens the tapped tile's window as the phone sheet; its Back returns to the List at the group. A long press on a tile starts choosing as today, and the choosing bar offers Sent together. Check at 390 wide in both themes.
 
-## Part 6: check
+## Part 7: check
 
-Tests for every part. Dev page: `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 900 and 390 in both themes into `design/audits/sw/sw-02/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests for every part. Dev page: `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-02/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

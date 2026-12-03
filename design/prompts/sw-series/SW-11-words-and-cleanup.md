@@ -10,7 +10,7 @@ The README's audit file and plan, from each SW pull request's "Dead code seen" a
 
 ## Part 1: words
 
-- `design/prompts/cs-series/CONNECTIVITY.md` gains the README's vocabulary in its word table: step (one instruction and everything sent with it and back from it), Step 1.2, Sent with it, Output, Trigger (if SW-05 has not added it), Setup, Built in this session, Describe it. "progression" stays a code word and never shows on screen.
+- Check `design/prompts/cs-series/CONNECTIVITY.md` holds the README's vocabulary (SW-02 changed the Step row and added most words; SW-05 added Trigger). Add Describe it, and anything missing. "progression" stays a code word and never shows on screen.
 - CS-15's copy test scans every `*_COPY` added by this series. Fix what it finds.
 - Search the screen copy for words the series retired: "Send with the step above", "Make it its own step", "Step 3 of 7" in a progression, "What the app added" in maker mode, per-harness kind names outside `STEP_KIND_COPY`. List each place changed.
 

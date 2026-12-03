@@ -31,7 +31,7 @@ A manual step is never grouped (README Decision 3); its window gains nothing fro
 
 1. **What did it test?** New key `tests`: the step, session or part of this build it tested, picked from a list of the build's pieces with their numbers. Then the test description and pass criteria as today.
 2. **How was it tested?** Test method, then reviewer, then scoring method and target, each as today.
-3. **What happened?** Passed and total ("38 of 40"), with the rate shown beside them, worked out, never typed ("95% passed"); or From test cases (`CheckCasesField`). Then failure notes and the date.
+3. **What happened?** Passed and total ("38 of 40"), or From test cases (`CheckCasesField`). No worked-out rate or percentage: CONNECTIVITY.md rules out scores shown to readers, and readers see every filled detail. Then failure notes and the date.
 4. **Where can it be seen?** A log, a screenshot or a link, as today's fields. The word evidence never shows on screen (CONNECTIVITY.md, "Words that are out"): the label is "Where to see it" and the line "Log, screenshot or link". Today's "Runs" and "Last run date" labels take CS-15's replacements.
 5. **Which model and version?** Model tested and version, optional.
 
@@ -43,4 +43,4 @@ All three in the phone sheet at 390 wide in both themes: the team's agent list w
 
 ## Part 5: check
 
-Tests: each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; the check's rate is worked out from passed and total and never stored twice; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; no rate or percentage is drawn in either mode; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

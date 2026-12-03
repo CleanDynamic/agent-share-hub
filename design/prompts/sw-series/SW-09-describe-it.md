@@ -53,4 +53,4 @@ The screen in the phone sheet at 390 wide in both themes, keyboard open, with th
 
 Function tests above. Client tests: the flag off hides the screen everywhere; a found answer outside the option keys is never shown; an edit never shows Describe it. Dev page: the sandbox session progression with a fake function. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-09/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, and the edge bundle test.
 
-In the pull request description, under Questions: which provider Miles wants, and that the flag stays off until he says yes.
+In the pull request description, under Questions: which provider Miles wants, and that the flag stays off until he says yes. Under Done: `generate-build-layers` now imports the shared `resolveModel`, so Miles redeploys it along with `describe-step`; its behaviour is unchanged and its tests show it.
