@@ -30,6 +30,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
 
 /** Functions that change something: never cut by the read limit. */
 export const WRITE_RPCS: ReadonlySet<string> = new Set([
+  "delete_build_comment", // CS-07: the author's delete; keeps a comment's replies.
   "accept_legal_terms",
   "admin_set_curator",
   "create_post",
