@@ -43,6 +43,11 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "published",
 ];
 
+/** CS-11: the three kinds with no switch of their own are filtered with the one they belong to: a suggestion is a comment, and a used
+    step is a rebuild. */
+const FILTERED_WITH: Partial<Record<ActivityKind, ActivityKind>> = { suggestion: "comment", suggestion_used: "comment", piece_used: "rebuilt" };
+export const filterKindOf = (kind: ActivityKind): ActivityKind => FILTERED_WITH[kind] ?? kind;
+
 /** The phone's chips after "All": one kind each, as the mobile board draws them. */
 export const PHONE_CHIPS: ReadonlyArray<{ kind: ActivityKind; label: string }> = [
   { kind: "rebuilt", label: "Rebuilt" },
@@ -62,6 +67,9 @@ export const KIND_LABEL: Readonly<Record<ActivityKind, string>> = {
   like: "Likes",
   follow: "Follows",
   published: "Published",
+  suggestion: "Suggestions",
+  suggestion_used: "Suggestions used",
+  piece_used: "Steps used",
 };
 
 /** The square on a row's avatar: a kind, or a topic started from your build. */
@@ -90,13 +98,13 @@ export const NO_KIND_COUNTS: KindCounts = Object.fromEntries(
 /** How many of the loaded rows are of each kind. */
 export function countKinds(rows: ReadonlyArray<{ kind: ActivityKind | null }>): KindCounts {
   const counts: Record<ActivityKind, number> = { ...NO_KIND_COUNTS };
-  for (const row of rows) if (row.kind) counts[row.kind] += 1;
+  for (const row of rows) if (row.kind) counts[filterKindOf(row.kind)] += 1;
   return counts;
 }
 
 /** None chosen shows everything; otherwise a row shows when its kind is chosen. */
 export function matchesKinds(kind: ActivityKind | null, chosen: ReadonlySet<ActivityKind>): boolean {
-  return chosen.size === 0 || (kind !== null && chosen.has(kind));
+  return chosen.size === 0 || (kind !== null && chosen.has(filterKindOf(kind)));
 }
 
 /** The set with `kind` turned on or off. */
@@ -149,6 +157,13 @@ export interface ActivityRow {
   unread: boolean;
   /** Where the row leads, or null when it leads nowhere. */
   href: string | null;
+  /** CS-11: why the person got it: "Your build", "You commented on this build", "You saved this build"; null when no reason is drawn. */
+  why?: string | null;
+  /** CS-11: the build the row is about, for Mute; null when there is none. */
+  buildId?: string | null;
+  muted?: boolean;
+  /** CS-11: how many repeated events the row stands for. */
+  count?: number;
   /** CS-09b: the rebuild a `rebuilt` row is about, whose first change the row draws; null on every other row. */
   rebuildId?: string | null;
 }
@@ -162,6 +177,9 @@ const LEAD: Record<ActivityKind, string> = {
   like: "liked your build",
   follow: "started following you",
   published: "published a new build",
+  suggestion: "suggested an edit to",
+  suggestion_used: "used your suggestion in",
+  piece_used: "used a step of your build in",
 };
 
 /**
@@ -180,7 +198,52 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
   reply: { "replied to your comment": null },
   like: { "liked your build": null },
   follow: { "started following you": null },
+  suggestion: { "suggested an edit": null },
+  suggestion_used: { "used your suggestion": null },
+  piece_used: { "used a step of your build": null },
 };
+
+/** CS-11: the words a row says, from CONNECTIVITY.md section 9. A step number is worked out when the row is shown (`n.step`). */
+export const ACTIVITY_COPY = {
+  suggestionOn: (step: string | null) => (step ? `suggested an edit to Step ${step} of` : "suggested an edit to"),
+  suggestionUsed: "used your suggestion in",
+  pieceUsed: (step: string | null) => (step ? `used Step ${step} of your build in` : "used a step of your build in"),
+  postReply: "replied to your post",
+  whyBuild: "Your build",
+  whyCommented: "You commented on this build",
+  whySaved: "You saved this build",
+  whyPost: "Your post",
+  grouped: (n: number) => `${n} in the last day`,
+  mute: "Mute this build",
+  unmute: "Unmute this build",
+  rowOptions: "Options for this row",
+} as const;
+
+/** Why this person got the row. A saver of a build (a node or collection row) is told only what a saver hears. */
+export function whyLineOf(n: Pick<Notification, "kind" | "target_type">): string | null {
+  if (n.target_type === "node" || n.target_type === "collection") return ACTIVITY_COPY.whySaved;
+  switch (n.kind) {
+    case "comment":
+    case "suggestion":
+    case "rebuilt":
+    case "piece_used":
+    case "like":
+      return ACTIVITY_COPY.whyBuild;
+    case "reply":
+    case "suggestion_used":
+      return ACTIVITY_COPY.whyCommented;
+    case "post_reply":
+    case "post_thread":
+      return ACTIVITY_COPY.whyPost;
+    default:
+      return null;
+  }
+}
+
+/** Savers hear that a saved build changed, never what was said on it: a saver row of any comment kind is dropped. */
+export function isSaverComment(n: Pick<Notification, "kind" | "target_type">): boolean {
+  return (n.target_type === "node" || n.target_type === "collection") && ["comment", "reply", "suggestion", "suggestion_used"].includes(n.kind);
+}
 
 /** "@handle", else their name, else null. */
 function actorLabel(n: Pick<Notification, "actor">): string | null {
@@ -220,7 +283,8 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
       actorLabel: name,
       at: n.created_at,
       actor: { id: n.actor?.id ?? n.actor_id ?? n.id, name: n.actor?.display_name?.trim() || n.actor?.username?.trim() || "Someone", avatarUrl: n.actor?.avatar_url ?? null },
-      who: name ? `${name} ${message}` : capitalise(message),
+      who: name ? `${name} ${n.kind === "post_reply" ? ACTIVITY_COPY.postReply : message}` : capitalise(n.kind === "post_reply" ? ACTIVITY_COPY.postReply : message),
+      why: whyLineOf(n),
       title: n.kind === "post_started" ? n.build?.title?.trim() || null : n.target?.title?.trim() || null,
       detail: null,
       cover: n.kind === "post_started" && n.build ? { src: coverSrc, seed: n.build.id } : null,
@@ -237,7 +301,8 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     // happened, with nothing to hang a title on.
     who = name ? `${name} ${message}` : capitalise(message);
   } else {
-    who = `${name ?? "Someone"} ${LEAD[kind]}`;
+    const lead = kind === "suggestion" ? ACTIVITY_COPY.suggestionOn(n.step) : kind === "piece_used" ? ACTIVITY_COPY.pieceUsed(n.step) : LEAD[kind];
+    who = `${name ?? "Someone"} ${lead}`;
     detail = detailOf(kind, stored);
   }
 
@@ -254,7 +319,11 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     },
     who,
     title,
-    detail,
+    detail: (n.group_count ?? 1) > 1 ? ACTIVITY_COPY.grouped(n.group_count as number) : detail,
+    why: whyLineOf(n),
+    buildId: n.build?.id ?? null,
+    muted: n.muted,
+    count: n.group_count ?? 1,
     cover: n.build ? { src: coverSrc, seed: n.build.id } : null,
     unread: !n.is_read,
     href: notificationHref(n),

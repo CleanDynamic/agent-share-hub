@@ -92,6 +92,9 @@ const BUILD_MESSAGES: Record<BuildNotificationKind, string> = {
   reply: "replied to your comment",
   like: "liked your build",
   follow: "started following you",
+  suggestion: "suggested an edit",
+  suggestion_used: "used your suggestion",
+  piece_used: "used a step of your build",
 };
 
 export function isBuildNotificationKind(kind: string): kind is BuildNotificationKind {
@@ -100,7 +103,7 @@ export function isBuildNotificationKind(kind: string): kind is BuildNotification
 
 /** UX-07 P5: UX-04's kinds about topics and replies (20261107160000_ux04_notifications.sql), and the words each is written with. */
 export const POST_NOTIFICATION_MESSAGES = {
-  post_reply: "replied to your topic",
+  post_reply: "replied to your post",
   post_thread: "replied in your topic",
   post_mention: "mentioned you",
   post_like: "liked your topic",

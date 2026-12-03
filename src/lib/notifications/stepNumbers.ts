@@ -1,0 +1,49 @@
+import { buildSteps } from "@/lib/build/graph";
+import { NODE_COLUMNS, nestNodes } from "@/lib/build/nodes";
+import type { BuildNode } from "@/lib/build/types";
+import { supabase } from "@/integrations/supabase/client";
+import type { NotificationRow } from "./types";
+
+/* ── CS-11: the step a notification names ──────────────────────────────────
+
+   A notification stores the node's id (metadata.node_id), never "Step 4": the SW series renumbers steps when it
+   groups them. The number is worked out here, when the row is shown, from the build as it is now. */
+
+/** The kinds that name a step, and which build the step is in: the row's own build, or the source build for a used step. */
+export function stepRefOf(row: Pick<NotificationRow, "notification_type" | "metadata">): { buildId: string; nodeId: string } | null {
+  const nodeId = row.metadata?.node_id;
+  if (typeof nodeId !== "string" || !nodeId) return null;
+  const buildId =
+    row.notification_type === "piece_used"
+      ? row.metadata?.source_build_id
+      : row.metadata?.build_id;
+  if (typeof buildId !== "string" || !buildId) return null;
+  if (!["suggestion", "suggestion_used", "piece_used"].includes(row.notification_type)) return null;
+  return { buildId, nodeId };
+}
+
+/** A node's step number in a build as it is now, or null when it is not a top-level step of it. Pure. */
+export function stepNumberOf(rows: readonly BuildNode[], nodeId: string): string | null {
+  const placed = rows.filter((row) => row.position !== null);
+  const found = buildSteps(nestNodes(placed.map((row) => ({ ...row })))).find((step) => step.id === nodeId);
+  return found?.number ?? null;
+}
+
+/** Every step a page of notifications names, in one request: "<build id>:<node id>" to its number. */
+export async function resolveNotificationSteps(rows: readonly NotificationRow[]): Promise<Map<string, string>> {
+  const refs = rows.map((row) => stepRefOf(row)).filter((ref): ref is { buildId: string; nodeId: string } => ref !== null);
+  const out = new Map<string, string>();
+  if (refs.length === 0) return out;
+  const builds = [...new Set(refs.map((ref) => ref.buildId))];
+  const { data, error } = await supabase.from("build_nodes").select(NODE_COLUMNS).in("build_id", builds).limit(5000);
+  if (error) return out;
+  const byBuild = new Map<string, BuildNode[]>();
+  for (const node of (data ?? []) as unknown as BuildNode[]) {
+    byBuild.set(node.build_id, [...(byBuild.get(node.build_id) ?? []), node]);
+  }
+  for (const ref of refs) {
+    const number = stepNumberOf(byBuild.get(ref.buildId) ?? [], ref.nodeId);
+    if (number) out.set(`${ref.buildId}:${ref.nodeId}`, number);
+  }
+  return out;
+}

@@ -122,7 +122,9 @@ describe("the days", () => {
 
 describe("the kinds and the filter", () => {
   it("draws the six kinds the database writes other than runs, once each (Synth 12)", () => {
-    expect([...ACTIVITY_KINDS].sort()).toEqual([...BUILD_NOTIFICATION_KINDS].filter((kind) => kind !== "reproduced").sort());
+    // CS-11: a suggestion, a used suggestion and a used step are filtered with Comments and Rebuilt.
+    const own = (kind: string) => kind !== "reproduced" && !["suggestion", "suggestion_used", "piece_used"].includes(kind);
+    expect([...ACTIVITY_KINDS].sort()).toEqual([...BUILD_NOTIFICATION_KINDS].filter(own).sort());
     expect(new Set(ACTIVITY_KINDS).size).toBe(6);
   });
 
@@ -314,5 +316,70 @@ describe("the words around the list", () => {
     expect(runsLabel([1, 2, 3], 2)).toBe("6 runs of your builds in the last 3 days; a rebuild of your work went live today");
     expect(runsLabel([1, 2, 3], 1)).toContain("went live yesterday");
     expect(runsLabel([1, 2, 3], 0)).toContain("went live 2 days ago");
+  });
+});
+
+/* ── CS-11: the new kinds, their words and why-lines, grouping ── */
+
+import { ACTIVITY_COPY, isSaverComment, whyLineOf } from "./activityModel";
+
+describe("CS-11 words and why-lines", () => {
+  const n = (kind: string, over: Partial<Notification> = {}) =>
+    notification({ kind, notification_type: kind, body: null, target_type: kind === "suggestion" || kind === "suggestion_used" ? "build_comment" : "build", ...over });
+
+  it("says each kind's words from CONNECTIVITY.md section 9", () => {
+    expect(activityRowOf(n("comment"), null)).toMatchObject({ who: "@ada commented on your build", why: "Your build" });
+    expect(activityRowOf(n("reply"), null)).toMatchObject({ who: "@ada replied to your comment", why: "You commented on this build" });
+    expect(activityRowOf(n("suggestion", { step: "4" }), null)).toMatchObject({ who: "@ada suggested an edit to Step 4 of", title: "Invoice triage agent", why: "Your build" });
+    expect(activityRowOf(n("suggestion_used"), null)).toMatchObject({ who: "@ada used your suggestion in", title: "Invoice triage agent", why: "You commented on this build" });
+    expect(activityRowOf(n("piece_used", { step: "4" }), null)).toMatchObject({ who: "@ada used Step 4 of your build in", why: "Your build" });
+    expect(activityRowOf(n("rebuilt", { body: "rebuilt your build" }), null)).toMatchObject({ who: "@ada rebuilt your build", why: "Your build" });
+  });
+
+  it("falls back to no step number when the step cannot be found", () => {
+    expect(activityRowOf(n("suggestion", { step: null }), null).who).toBe("@ada suggested an edit to");
+    expect(activityRowOf(n("piece_used", { step: null }), null).who).toBe("@ada used a step of your build in");
+  });
+
+  it("writes the number it is given, so a renumbered build reads differently without a new row", () => {
+    expect(activityRowOf(n("suggestion", { step: "2" }), null).who).toContain("Step 2");
+    expect(activityRowOf(n("suggestion", { step: "4" }), null).who).toContain("Step 4");
+  });
+
+  it("says a reply to your post in the section's words whatever was stored, with the why-line Your post", () => {
+    const post = notification({ kind: "post_reply", notification_type: "post_reply", body: "replied to your topic", target_type: "post", target_id: "r1", target: { id: "r1", type: "post", title: "Topic", slug: null, extra: { root_id: "t1" } } });
+    expect(activityRowOf(post, null)).toMatchObject({ who: "@ada replied to your post", why: "Your post", href: "/openbuilds/topics/t1#reply-r1" });
+  });
+
+  it("tells a saver only that a saved build changed", () => {
+    expect(whyLineOf({ kind: "rebuilt", target_type: "node" })).toBe(ACTIVITY_COPY.whySaved);
+    expect(whyLineOf({ kind: "rebuilt", target_type: "collection" })).toBe("You saved this build");
+    expect(isSaverComment({ kind: "comment", target_type: "node" })).toBe(true);
+    expect(isSaverComment({ kind: "suggestion", target_type: "collection" })).toBe(true);
+    expect(isSaverComment({ kind: "rebuilt", target_type: "node" })).toBe(false);
+    expect(isSaverComment({ kind: "comment", target_type: "build_comment" })).toBe(false);
+  });
+
+  it("draws a grouped row's count, and a plain row's none", () => {
+    expect(activityRowOf(n("comment", { group_count: 3 }), null)).toMatchObject({ count: 3, detail: "3 in the last day" });
+    expect(activityRowOf(n("comment", { group_count: 1 }), null)).toMatchObject({ count: 1, detail: null });
+    expect(activityRowOf(n("comment"), null).count).toBe(1);
+  });
+
+  it("carries the build and whether it is muted, for the row menu", () => {
+    expect(activityRowOf(n("comment", { muted: true }), null)).toMatchObject({ buildId: "build-1", muted: true });
+  });
+
+  it("links a suggestion to its comment and a used step to the new build", () => {
+    expect(activityRowOf(n("suggestion", { target_id: "c9" }), null).href).toBe("/b2/invoice-triage-agent#comment-c9");
+    expect(activityRowOf(n("piece_used"), null).href).toBe("/b2/invoice-triage-agent");
+  });
+
+  it("filters the new kinds with the others", () => {
+    expect(matchesKinds("suggestion", new Set<ActivityKind>(["comment"]))).toBe(true);
+    expect(matchesKinds("suggestion_used", new Set<ActivityKind>(["comment"]))).toBe(true);
+    expect(matchesKinds("piece_used", new Set<ActivityKind>(["rebuilt"]))).toBe(true);
+    expect(matchesKinds("piece_used", new Set<ActivityKind>(["comment"]))).toBe(false);
+    expect(countKinds([{ kind: "suggestion" }, { kind: "comment" }]).comment).toBe(2);
   });
 });
