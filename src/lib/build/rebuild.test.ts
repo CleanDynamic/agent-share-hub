@@ -62,6 +62,7 @@ import {
   serialiseChangeSet,
   startRebuild,
 } from "./rebuild";
+import { rebuildPairsOf, withRebuildPair } from "./rebuildStored";
 import { publishReadiness } from "./publish";
 
 // =============================================================================
@@ -793,6 +794,69 @@ describe("rebuildReadiness", () => {
 // =============================================================================
 // Marks (CS-09)
 // =============================================================================
+
+describe("the builder's pairing decisions (CS-09b)", () => {
+  /** A fork whose wrapper was renamed and rewritten: matched by place alone, so not sure. */
+  const unsure = () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    const wrapper = draftNode(draft, "n-code");
+    wrapper.title = "Something else";
+    wrapper.payload = { language: "py", source: "other()" };
+    return { source, draft };
+  };
+  const withPairs = (draft: BuildRecord, pairs: Record<string, string | null>): BuildRecord => ({ ...draft, build: { ...draft.build, making: { rebuild_pairs: pairs, sessions_meta: { keep: { title: "x" } } } } as unknown as Build });
+
+  it("guesses by place, and says it is not sure, when nothing was decided", () => {
+    const { source, draft } = unsure();
+    expect(matchNodes(source.tree, draft.tree).pairs.find((pair) => pair.draft.id === "d:n-code")?.sure).toBe(false);
+  });
+
+  it("takes Pair it as fixed: the step is paired with the source step it was paired with, and is sure", () => {
+    const { source, draft } = unsure();
+    const decided = withPairs(draft, { "d:n-code": "n-code" });
+    const pair = matchNodes(source.tree, decided.tree, { "d:n-code": "n-code" }).pairs.find((p) => p.draft.id === "d:n-code");
+    expect(pair?.source.id).toBe("n-code");
+    expect(pair?.sure).toBe(true);
+    // changeSet and rebuildMarks read the decision from the draft's making on their own.
+    expect(rebuildMarks(source, decided).marks.get("d:n-code")).toEqual({ kind: "changed" });
+  });
+
+  it("takes Keep it as new as fixed: the step is added and its source step removed, never guessed back together", () => {
+    const { source, draft } = unsure();
+    const decided = withPairs(draft, { "d:n-code": null });
+    const matching = matchNodes(source.tree, decided.tree, { "d:n-code": null });
+    expect(matching.addedNodes.map((node) => node.id)).toEqual(["d:n-code"]);
+    expect(matching.removedNodes.map((node) => node.id)).toEqual(["n-code"]);
+    const marks = rebuildMarks(source, decided);
+    expect(marks.marks.get("d:n-code")).toEqual({ kind: "added" });
+    expect(marks.removed.map((step) => step.node_id)).toEqual(["n-code"]);
+  });
+
+  it("pairs across the guess: a decision beats where the step would have gone", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    // Pair the draft's prompt with the source's wrapper, against everything the matcher would have chosen.
+    const matching = matchNodes(source.tree, draft.tree, { "d:n-prompt": "n-code" });
+    expect(matching.pairs.find((p) => p.draft.id === "d:n-prompt")?.source.id).toBe("n-code");
+  });
+
+  it("ignores a decision about a step that is not there", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    expect(matchNodes(source.tree, draft.tree, { gone: "n-code", "d:n-code": "nope" }).pairs).toHaveLength(3);
+  });
+
+  it("reads and writes the decisions defensively, keeping every other key", () => {
+    expect(rebuildPairsOf({ rebuild_pairs: { a: "b", c: null, d: 5, e: {} } })).toEqual({ a: "b", c: null });
+    expect(rebuildPairsOf(null)).toEqual({});
+    expect(rebuildPairsOf({ rebuild_pairs: [1] })).toEqual({});
+    const made = withRebuildPair({ sessions: [1], mystery: true, rebuild_pairs: { a: "b" } }, "c", null);
+    expect(made).toEqual({ sessions: [1], mystery: true, rebuild_pairs: { a: "b", c: null } });
+    expect(withRebuildPair(made, "c", undefined)).toEqual({ sessions: [1], mystery: true, rebuild_pairs: { a: "b" } });
+    expect(withRebuildPair({ rebuild_pairs: { a: "b" } }, "a", undefined)).toEqual({});
+  });
+});
 
 describe("rebuildMarks", () => {
   const kinds = (source: BuildRecord, draft: BuildRecord) =>

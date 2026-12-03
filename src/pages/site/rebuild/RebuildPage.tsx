@@ -27,7 +27,7 @@ import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
-import { getBuild, getBuildHeaderBySlug, getRebuildDraft, matchNodes, startRebuild, type Build, type BuildRecord } from "@/lib/build";
+import { getBuild, getBuildHeaderBySlug, getRebuildDraft, matchNodes, rebuildPairsOf, startRebuild, type Build, type BuildRecord } from "@/lib/build";
 
 import { readOf } from "@/components/pagestate/pageStateModel";
 import { RebuildViewSkeleton, RebuildViewState } from "./RebuildView";
@@ -166,7 +166,7 @@ function RebuildPageBody() {
     return <RebuildViewSkeleton title="Rebuild" label={source ? `Setting up your rebuild of ${source.title}` : "Loading the rebuild"} />;
   }
 
-  const pair = sourceNodeId && records.data?.source && records.data.draft ? matchNodes(records.data.source.tree, records.data.draft.tree) : null;
+  const pair = sourceNodeId && records.data?.source && records.data.draft ? matchNodes(records.data.source.tree, records.data.draft.tree, rebuildPairsOf((records.data.draft.build as { making?: unknown }).making)) : null;
   const draftNodeId = sourceNodeId && pair ? (pair.draftBySource.get(sourceNodeId) ?? null) : null;
   return <Navigate to={composerAddress(draft.id, { draftNodeId, hash: location.hash })} replace />;
 }

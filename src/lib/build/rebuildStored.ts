@@ -172,3 +172,30 @@ export async function readRebuildStored(ids: readonly string[]): Promise<Map<str
   }
   return out;
 }
+
+// ── the builder's pairing decisions, kept on the draft's `making` ──
+
+/** Draft node id -> the source node it is paired with, or null for "keep it as new". */
+export type RebuildPairs = Record<string, string | null>;
+
+/** `making.rebuild_pairs`, read defensively: anything that is not a string or null is dropped. */
+export function rebuildPairsOf(making: unknown): RebuildPairs {
+  const raw = making && typeof making === "object" ? (making as Record<string, unknown>).rebuild_pairs : null;
+  const out: RebuildPairs = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [node, source] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof source === "string" || source === null) out[node] = source as string | null;
+  }
+  return out;
+}
+
+/** `making` with one decision set (or cleared, with `undefined`), every other key kept as it is. */
+export function withRebuildPair(making: unknown, draftNodeId: string, decision: string | null | undefined): Record<string, unknown> {
+  const base = making && typeof making === "object" && !Array.isArray(making) ? { ...(making as Record<string, unknown>) } : {};
+  const pairs = rebuildPairsOf(base);
+  if (decision === undefined) delete pairs[draftNodeId];
+  else pairs[draftNodeId] = decision;
+  if (Object.keys(pairs).length === 0) delete base.rebuild_pairs;
+  else base.rebuild_pairs = pairs;
+  return base;
+}

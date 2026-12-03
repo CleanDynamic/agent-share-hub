@@ -324,11 +324,14 @@ export {
   firstChangeOf,
   readFirstChange,
   readRebuildStored,
+  rebuildPairsOf,
   stepNumberOf,
   storedOf,
+  withRebuildPair,
   writeRebuildStored,
   type FirstChange,
   type FirstChangeKind,
+  type RebuildPairs,
   type RebuildStored,
 } from "./rebuildStored";
 export {
