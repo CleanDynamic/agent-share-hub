@@ -123,6 +123,8 @@ export interface BuildHeroView {
   credit: BuildCreditView;
   /** "Δ swapped model: …", or null when there is nothing worked out to say. */
   delta: string | null;
+  /** CS-09: a rebuild's note from its builder (what they changed and why). Absent or null: no line. */
+  note?: string | null;
   /** The maker's thread, every post open (PT-08). Null or absent: today's hero, unchanged. */
   thread?: BuildThreadView | null;
   /** Who made it: the thread's author row. */

@@ -18,6 +18,7 @@
    PHONE (prompt 22) is its own view, `PhoneBuild.tsx`: the head, the actions, the post, the sections as pills, the chosen
    section, then What you need and the lower sections, on the Page shade. */
 
+import { RebuildNote } from "@/components/build/RebuildNote";
 import { mappedHarnesses } from "@/lib/build/harnessMap";
 import { useRef, useState, type CSSProperties, type ReactNode, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -708,7 +709,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           {hero.outcome ? <p style={{ ...text(15, 400, t.text2), margin: 0, maxWidth: 680, lineHeight: "20px" }}>{hero.outcome}</p> : null}
           {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
           {rebuilt ? <p style={{ ...text(13, 400, t.label), margin: 0 }}><Credit credit={hero.credit} /></p> : null}
-          {hero.delta ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hero.delta}</p> : null}
+          <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
           {name || handle || published ? (
             <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
               {maker ? <Avatar size={20} userId={maker.userId} name={name || "Maker"} src={maker.avatarUrl} /> : null}

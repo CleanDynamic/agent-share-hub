@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   changeSet,
   rebuildReadiness,
@@ -219,17 +220,31 @@ describe("readiness", () => {
 
   it("is the share of the gate met, the count of what is left, and the first thing missing", () => {
     const changes = changeSet(source, draft);
-    const ready = readinessView(rebuildReadiness(source, draft, changes), changes);
+    const ready = readinessView(rebuildReadiness(source, draft, changes, 'Euros too.'), changes);
     // Evidence went with the result: one of the three base requirements is open, the rebuild changed things.
-    expect(ready).toEqual({ pct: 75, headline: "One thing before it can be published", next: expect.stringMatching(/^Add one piece of evidence/), ready: false });
+    expect(ready).toEqual({ pct: 80, headline: "One thing before it can be published", next: expect.stringMatching(/^Add one piece of evidence/), ready: false });
 
     const untouched = changeSet(source, source);
-    const same = readinessView(rebuildReadiness(source, source, untouched), untouched);
-    expect(same).toEqual({ pct: 75, headline: "One thing before it can be published", next: NO_CHANGES_REASON, ready: false });
+    const same = readinessView(rebuildReadiness(source, source, untouched, 'x'), untouched);
+    expect(same).toEqual({ pct: 80, headline: "One thing before it can be published", next: NO_CHANGES_REASON, ready: false });
 
     const empty = record("e", "Empty", "", []);
     const none = changeSet(empty, empty);
-    expect(readinessView(rebuildReadiness(empty, empty, none), none)).toMatchObject({ pct: 0, headline: "4 things before it can be published" });
+    expect(readinessView(rebuildReadiness(empty, empty, none, 'x'), none)).toMatchObject({ pct: 20, headline: "4 things before it can be published" });
+  });
+
+  it("counts the note as one more thing, and shows the gate's own sentence for it (CS-09)", () => {
+    const withEvidence = record("dr3", "Multi-currency triage", "Routes invoices.", [
+      ...draft.tree,
+      n("d5", "result", "Run log", { summary: "120 invoices." }),
+    ]);
+    const changes = changeSet(source, withEvidence);
+    expect(readinessView(rebuildReadiness(source, withEvidence, changes, null), changes)).toEqual({
+      pct: 80,
+      headline: "One thing before it can be published",
+      next: NOTE_REQUIRED_REASON,
+      ready: false,
+    });
   });
 
   it("says it is ready to publish only when the gate is open", () => {
@@ -238,7 +253,7 @@ describe("readiness", () => {
       n("d5", "result", "Run log", { summary: "120 invoices." }),
     ]);
     const changes = changeSet(source, withEvidence);
-    expect(readinessView(rebuildReadiness(source, withEvidence, changes), changes)).toEqual({
+    expect(readinessView(rebuildReadiness(source, withEvidence, changes, 'Euros too.'), changes)).toEqual({
       pct: 100,
       headline: "Ready to publish",
       next: null,

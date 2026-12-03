@@ -38,7 +38,7 @@ import { MapCard } from "@/pages/site/builds/BuildsMapsView";
 
 import { PAGE_TITLE } from "@/components/shell/PageHeader";
 
-import { FEED_COPY, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
+import { FEED_COPY, ProfileRebuildNote, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
 import { HEAD_COPY, type ProfileHeadProps } from "./ProfileHead";
 import { Progress, SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
 import { linkHostOf } from "./profileFeedModel";
@@ -197,7 +197,12 @@ function PhoneItemMenu({ entry, canPin, onPin, onUnpin, onDisplay }: { entry: Fe
 function PhoneCard({ entry, now }: { entry: FeedEntry; now: number }) {
   switch (entry.kind) {
     case "build":
-      return entry.display === "map" ? <MapCard card={entry.map} direction="horizontal" index={0} /> : <FeedPost {...entry.post} phoneFeed now={now} />;
+      return entry.display === "map" ? <MapCard card={entry.map} direction="horizontal" index={0} /> : (
+        <>
+          <ProfileRebuildNote entry={entry} />
+          <FeedPost {...entry.post} phoneFeed now={now} />
+        </>
+      );
     case "topic":
     case "reply":
       return <PostCard card={entry.card} headingLevel={2} phone="home" />;

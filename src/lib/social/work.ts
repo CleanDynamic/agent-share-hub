@@ -10,7 +10,7 @@
 
 import type { BuildComment } from "./types";
 
-export type WorkKind = "quote" | "suggestion" | "output";
+export type WorkKind = "quote" | "suggestion" | "output" | "rebuild";
 export type MediaKind = "image" | "video" | "file";
 
 /** The piece a comment is about: a step by its node, a session or a part by its key. */

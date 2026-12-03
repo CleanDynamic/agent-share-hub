@@ -26,7 +26,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import type { Build, RequirementKey } from "@/lib/build";
+import { matchNodes, rebuildPairsOf, withRebuildPair } from "@/lib/build";
+import { RebuildDecisionsContext, type RebuildDecisions } from "./rebuildDecisions";
+import type { Build, NodeTree, RequirementKey } from "@/lib/build";
 import type { ComposeBuild } from "@/hooks/useComposeBuild";
 import { useRebuildDiff } from "@/hooks/useRebuildDiff";
 import { MediaProvider, useComposeMedia } from "@/hooks/useComposeMedia";
@@ -272,6 +274,8 @@ interface ComposeFrameProps {
    * everything placed.
    */
   fromRebuild?: boolean;
+  /** CS-09: a step of the copy to open on in place of the first one. Ignored when the tree has no such step. */
+  focusNodeId?: string | null;
 }
 
 /**
@@ -286,6 +290,7 @@ function ComposeWorkspace({
   compose,
   justArrived,
   fromRebuild,
+  focusNodeId,
 }: ComposeFrameProps) {
   const isSingleColumn = useIsSingleColumn();
   const media = useComposeMedia();
@@ -300,6 +305,34 @@ function ComposeWorkspace({
     selectedNodeId: compose.selectedNodeId,
     onSelect: compose.setSelectedNodeId,
   });
+  /* CS-09b: Restore copies a removed step back from the source, under the draft's step that stands where its parent stood. */
+  const restoreRemoved = useCallback(
+    (sourceNodeId: string) => {
+      const source = rebuild.source;
+      if (!source) return;
+      const find = (nodes: NodeTree[]): NodeTree | null => {
+        for (const node of nodes) {
+          if (node.id === sourceNodeId) return node;
+          const inside = find(node.children);
+          if (inside) return inside;
+        }
+        return null;
+      };
+      const node = find(source.tree);
+      if (!node) return;
+      const pairs = matchNodes(source.tree, compose.tree, rebuildPairsOf((build as { making?: unknown }).making));
+      drag.restoreNode(node, node.parent_id ? (pairs.draftBySource.get(node.parent_id) ?? null) : null, (restoredId) => {
+        // A source step with no carried identity could not be found again by the matcher, so the pairing is written down.
+        compose.patchBuild({ making: withRebuildPair((build as { making?: unknown }).making, restoredId, node.id) } as never);
+      });
+    },
+    [rebuild.source, compose.tree, build, drag]
+  );
+  const decisions = useMemo<RebuildDecisions>(() => {
+    const write = (draftNodeId: string, decision: string | null) =>
+      compose.patchBuild({ making: withRebuildPair((build as { making?: unknown }).making, draftNodeId, decision) } as never);
+    return { pair: (draftNodeId, sourceNodeId) => write(draftNodeId, sourceNodeId), keepNew: (draftNodeId) => write(draftNodeId, null) };
+  }, [compose, build]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
@@ -413,12 +446,14 @@ function ComposeWorkspace({
   const focusedFirstRef = useRef(false);
   const selectNode = compose.setSelectedNodeId;
   const firstNodeId = compose.tree[0]?.id ?? null;
+  const hasNode = (nodes: NodeTree[], id: string): boolean => nodes.some((node) => node.id === id || hasNode(node.children, id));
+  const startNodeId = focusNodeId && hasNode(compose.tree, focusNodeId) ? focusNodeId : firstNodeId;
 
   useEffect(() => {
-    if (!fromRebuild || focusedFirstRef.current || !firstNodeId) return;
+    if (!fromRebuild || focusedFirstRef.current || !startNodeId) return;
     focusedFirstRef.current = true;
-    selectNode(firstNodeId);
-  }, [firstNodeId, fromRebuild, selectNode]);
+    selectNode(startNodeId);
+  }, [startNodeId, fromRebuild, selectNode]);
 
   // Widening past the breakpoint puts both panels back on screen, so a sheet
   // left open would be a second copy of a panel already visible.
@@ -432,6 +467,7 @@ function ComposeWorkspace({
   const railScroll: React.CSSProperties = { overflowY: "auto", overflowX: "hidden" };
 
   return (
+    <RebuildDecisionsContext.Provider value={fromRebuild ? decisions : null}>
     <DndContext
       sensors={drag.sensors}
       collisionDetection={drag.collisionDetection}
@@ -525,6 +561,8 @@ function ComposeWorkspace({
               compose={compose}
               drag={drag}
               rebuildNodes={rebuild.nodes}
+              rebuildRemoved={rebuild.removed}
+              onRestore={restoreRemoved}
             />
           </section>
 
@@ -599,6 +637,7 @@ function ComposeWorkspace({
         <DragGhost compose={compose} drag={drag} />
       </DragOverlay>
     </DndContext>
+    </RebuildDecisionsContext.Provider>
   );
 }
 
@@ -613,6 +652,7 @@ export function ComposeFrame({
   compose,
   justArrived,
   fromRebuild,
+  focusNodeId,
 }: ComposeFrameProps) {
   return (
     <MediaProvider buildId={build.id} nodeId={compose.selectedNodeId}>
@@ -621,6 +661,7 @@ export function ComposeFrame({
         compose={compose}
         justArrived={justArrived}
         fromRebuild={fromRebuild}
+        focusNodeId={focusNodeId}
       />
     </MediaProvider>
   );

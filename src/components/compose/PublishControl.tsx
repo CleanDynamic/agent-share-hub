@@ -52,6 +52,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { postRebuildReply, readAnsweredComment } from "@/lib/build/rebuildReply";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBuildLayers } from "@/hooks/useBuildLayers";
 import { LayerReview, type LayerReviewResult } from "@/components/compose/LayerReview";
@@ -60,12 +62,14 @@ import type { RebuildCreditSource } from "@/components/build/rebuildCredit";
 import type { RebuildDiff } from "@/hooks/useRebuildDiff";
 import { hasTitle, NO_TITLE } from "@/lib/build/publish";
 import {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   galleryShortfall,
   galleryThreshold,
   publishReadiness,
   readinessFrom,
   rebuildReadiness,
+  storedOf,
   type Build,
   type ChangeLine,
   type Completeness,
@@ -112,7 +116,7 @@ export interface PublishControlProps {
    * The workspace's publish path. The optional note is the rebuild variant —
    * see useComposeBuild. An ordinary draft is published with no argument.
    */
-  onPublish: (rebuildNote?: string | null) => Promise<Build>;
+  onPublish: (rebuildNote?: string | null, stored?: import("@/lib/build").RebuildStored) => Promise<Build>;
   isPublishing: boolean;
   publishError: Error | null;
   /**
@@ -192,6 +196,19 @@ export function PublishControl({
   const noteRef = useRef(note);
   noteRef.current = note;
 
+  /* CS-09b: the comment this rebuild answers (none until the migration is applied), and whether posting replies to it. On by default. */
+  const answered = useQuery({
+    queryKey: ["build", "answeredComment", build.id],
+    queryFn: () => readAnsweredComment(build.id),
+    enabled: Boolean(build.parent_build_id),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const [replyOn, setReplyOn] = useState(true);
+  const replyRef = useRef({ on: true, answered: answered.data ?? null });
+  replyRef.current = { on: replyOn, answered: answered.data ?? null };
+
   /** The spec is the column, not the hook: a draft with a parent is a rebuild
    *  whether or not its source is still readable. */
   const isRebuild = Boolean(build.parent_build_id);
@@ -247,8 +264,8 @@ export function PublishControl({
     // No source means no diff, and no diff means nothing can be PROVEN
     // unchanged. Publishing is never blocked on a question we cannot ask.
     if (!source || !draft || !changes) return null;
-    return rebuildReadiness(source, draft, changes);
-  }, [isRebuild, rebuild?.changes, rebuild?.draft, rebuild?.source]);
+    return rebuildReadiness(source, draft, changes, note);
+  }, [isRebuild, rebuild?.changes, rebuild?.draft, rebuild?.source, note]);
 
   /**
    * What the sheet gates on: the live base requirements, plus the divergence
@@ -264,7 +281,7 @@ export function PublishControl({
    * recognised by the reason it is exported with rather than re-derived here.
    */
   const gated =
-    readiness.ready && rebuildGate?.reason === NO_CHANGES_REASON
+    readiness.ready && (rebuildGate?.reason === NO_CHANGES_REASON || rebuildGate?.reason === NOTE_REQUIRED_REASON)
       ? rebuildGate
       : readiness;
   // SV-07 P8: the sheet's Publish waits for a title too, and says so.
@@ -305,14 +322,19 @@ export function PublishControl({
     // A rebuild passes its note — null included, which is a real answer — and
     // takes rebuild.ts's publish path. An ordinary draft passes nothing and
     // takes the path it always has.
-    void (isRebuild ? onPublish(noteRef.current) : onPublish())
-      .then((row) => {
+    void (isRebuild ? onPublish(noteRef.current, rebuild?.changes ? storedOf(rebuild.changes) : undefined) : onPublish())
+      .then(async (row) => {
+        const { on, answered: comment } = replyRef.current;
+        // The reply is written after the post and never stops it: a failure here leaves a posted rebuild.
+        if (isRebuild && on && comment && build.parent_build_id) {
+          await postRebuildReply({ sourceBuildId: build.parent_build_id, rebuildId: build.id, commentId: comment.commentId, note: noteRef.current }).catch(() => null);
+        }
         setConfirmation(row);
       })
       .catch(() => {
         /* surfaced through publishError, on the control itself */
       });
-  }, [isRebuild, onPublish]);
+  }, [isRebuild, onPublish, rebuild?.changes, build.id, build.parent_build_id]);
 
   /**
    * The publish path, exactly as it was: the review pass if there is something
@@ -446,6 +468,7 @@ export function PublishControl({
                   note={note}
                   onNoteChange={setNote}
                   source={credit}
+                  reply={answered.data ? { handle: answered.data.handle, on: replyOn, onChange: setReplyOn } : undefined}
                 />
               ) : undefined
             }

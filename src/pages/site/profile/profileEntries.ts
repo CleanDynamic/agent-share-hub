@@ -64,6 +64,7 @@ export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry
         pinned,
         display: buildDisplayOf(item.display, context.ownerDisplay, hasFirstPost(build)),
         rebuiltFrom: build.parent_build_id ? rebuiltFromLine(build.source_handle_at_fork ?? null, build.source_title_at_fork ?? null) : null,
+        rebuild: build.parent_build_id ? { id: build.id, note: build.rebuild_note ?? null } : null,
         post: {
           build,
           srcByPath: context.srcByPath,

@@ -149,6 +149,8 @@ export interface ActivityRow {
   unread: boolean;
   /** Where the row leads, or null when it leads nowhere. */
   href: string | null;
+  /** CS-09b: the rebuild a `rebuilt` row is about, whose first change the row draws; null on every other row. */
+  rebuildId?: string | null;
 }
 
 /** The words each kind is told with, before the build's title: `resolveTarget.ts`'s. */
@@ -256,6 +258,7 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     cover: n.build ? { src: coverSrc, seed: n.build.id } : null,
     unread: !n.is_read,
     href: notificationHref(n),
+    rebuildId: kind === "rebuilt" ? n.build?.id ?? null : null,
   };
 }
 

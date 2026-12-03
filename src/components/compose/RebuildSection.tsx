@@ -54,9 +54,9 @@ import {
  * belongs to the gate, in the gate's own words, beside the button.
  */
 const HEADING = "What this rebuild changes";
-const NOTE_LABEL =
-  "What did you change, and why? (optional — the list above is shown either way)";
-const NOTE_PLACEHOLDER = "Optional.";
+// CS-09: the note is required. It is shown beside the list on the rebuild's page and wherever the rebuild is listed.
+const NOTE_LABEL = "What you changed and why";
+const NOTE_PLACEHOLDER = "One line.";
 const NOTHING_YET = "Nothing yet. This list fills in as you change things.";
 const NO_DIFF =
   "The build this came from could not be read, so its changes cannot be listed.";
@@ -138,6 +138,8 @@ export interface RebuildSectionProps {
    * "Rebuilt from" trailing off.
    */
   source: RebuildCreditSource | null;
+  /** CS-09b: the comment this rebuild answers, with the box that decides whether posting replies to it. Absent: no comment. */
+  reply?: { handle: string | null; on: boolean; onChange: (on: boolean) => void };
 }
 
 export function RebuildSection({
@@ -146,6 +148,7 @@ export function RebuildSection({
   note,
   onNoteChange,
   source,
+  reply,
 }: RebuildSectionProps) {
   const [expanded, setExpanded] = useState(false);
   /** Generated rather than hardcoded: an id written by hand is an id that
@@ -220,9 +223,18 @@ export function RebuildSection({
         value={note}
         onChange={(event) => onNoteChange(event.target.value)}
         placeholder={NOTE_PLACEHOLDER}
-        rows={3}
+        rows={2}
+        required
+        aria-required="true"
         style={{ minWidth: 0, resize: "vertical" }}
       />
+
+      {reply ? (
+        <label data-testid="rebuild-reply" style={{ ...labelText, color: t.text, display: "flex", alignItems: "center", gap: 8 }}>
+          <input type="checkbox" checked={reply.on} onChange={(event) => reply.onChange(event.target.checked)} data-testid="rebuild-reply-toggle" />
+          {reply.handle ? `Reply to ${reply.handle}'s comment with this rebuild` : "Reply to the comment with this rebuild"}
+        </label>
+      ) : null}
 
       {/* `rebuildCreditLine` is asked here rather than by the caller, because
           this is where the answer is rendered: a fork taken before the

@@ -631,6 +631,7 @@ export type Database = {
           snapshot: Json | null
           used_at: string | null
           used_by: string | null
+          rebuild_build_id: string | null
           work_kind: string | null
         }
         ComputedFields: never
@@ -652,6 +653,7 @@ export type Database = {
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
+          rebuild_build_id?: string | null
           work_kind?: string | null
         }
         Update: {
@@ -672,6 +674,7 @@ export type Database = {
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
+          rebuild_build_id?: string | null
           work_kind?: string | null
         }
         Relationships: [
@@ -1255,6 +1258,9 @@ export type Database = {
           published_at: string | null
           rebuild_count: number
           rebuild_note: string | null
+          rebuild_first_change: Json | null
+          rebuild_light: boolean
+          answers_comment_id: string | null
           repo_url: string | null
           reproduction_count: number
           root_build_id: string | null
@@ -1319,6 +1325,9 @@ export type Database = {
           published_at?: string | null
           rebuild_count?: number
           rebuild_note?: string | null
+          rebuild_first_change?: Json | null
+          rebuild_light?: boolean
+          answers_comment_id?: string | null
           repo_url?: string | null
           reproduction_count?: number
           root_build_id?: string | null
@@ -1380,6 +1389,9 @@ export type Database = {
           published_at?: string | null
           rebuild_count?: number
           rebuild_note?: string | null
+          rebuild_first_change?: Json | null
+          rebuild_light?: boolean
+          answers_comment_id?: string | null
           repo_url?: string | null
           reproduction_count?: number
           root_build_id?: string | null

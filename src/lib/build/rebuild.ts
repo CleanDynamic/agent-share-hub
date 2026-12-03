@@ -63,6 +63,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, updateBuild } from "./builds";
 import { forkBuild } from "./fork";
 import { methodOf } from "./forkRules";
+import { writeAnswersComment } from "./rebuildReply";
+import { rebuildPairsOf, writeRebuildStored, type RebuildPairs, type RebuildStored } from "./rebuildStored";
 import {
   gallerySelect,
   toGalleryBuild,
@@ -164,6 +166,12 @@ export interface ChangeLine {
 export interface NodeMatch {
   source: BuildNode;
   draft: BuildNode;
+  /**
+   * False where the pair rests on place alone: same parent, same type, same
+   * position in the run, with a different title and no carried identity. The
+   * composer says so (CS-09) instead of guessing.
+   */
+  sure: boolean;
 }
 
 export interface NodeMatching {
@@ -180,6 +188,9 @@ export interface NodeMatching {
 export const NO_CHANGES_REASON =
   "A rebuild has to change something. Adjust a part, add one, or remove one — then publish.";
 
+/** What the gate says when a rebuild has changes but no note (CS-09). */
+export const NOTE_REQUIRED_REASON = "Say what you changed and why, in one line.";
+
 /** Longest a value may run inside a change line before it is clipped. */
 const LINE_VALUE_MAX = 60;
 
@@ -191,6 +202,8 @@ export interface StartRebuildInput {
   sourceBuildId: string;
   /** The moment to fork at. Passed straight through to forkBuild. */
   atEventOrdinal?: number;
+  /** CS-09b: the comment this rebuild answers, remembered on the draft. Skipped until the migration is applied. */
+  answersCommentId?: string;
 }
 
 /**
@@ -216,6 +229,7 @@ export interface StartRebuildInput {
 export async function startRebuild({
   sourceBuildId,
   atEventOrdinal,
+  answersCommentId,
 }: StartRebuildInput): Promise<Build> {
   const draft = await forkBuild({ sourceBuildId, atEventOrdinal });
 
@@ -228,10 +242,13 @@ export async function startRebuild({
       throw buildLayerError("startRebuild", new Error(`no build ${sourceBuildId}`));
     }
 
-    return await updateBuild(draft.id, {
+    const credited = await updateBuild(draft.id, {
       source_title_at_fork: source.title,
       source_handle_at_fork: await creatorHandle(source.creator_id),
     });
+    // The reply is a nicety: a draft that could not remember its comment is still a good draft.
+    if (answersCommentId) await writeAnswersComment(draft.id, answersCommentId).catch(() => false);
+    return credited;
   } catch (error) {
     await deleteBuild(draft.id).catch(() => undefined);
     throw error;
@@ -321,7 +338,9 @@ const ROOT = " root";
  */
 export function matchNodes(
   sourceTree: NodeTree[],
-  draftTree: NodeTree[]
+  draftTree: NodeTree[],
+  /** CS-09b: the builder's decisions, taken as fixed before anything is guessed (draft id -> source id, or null for new). */
+  fixed: RebuildPairs = {}
 ): NodeMatching {
   const sourceFlat = flattenTree(sourceTree);
   const draftFlat = flattenTree(draftTree);
@@ -330,20 +349,35 @@ export function matchNodes(
 
   const draftBySource = new Map<string, string>();
   const sourceByDraft = new Map<string, string>();
+  /** Draft steps the builder kept as new: never paired, so they read as added. */
+  const keptNew = new Set<string>();
   const pairs: NodeMatch[] = [];
 
   // The roots are a pair by definition: two trees always have a top.
   const queue: [string | null, string | null][] = [[null, null]];
 
   const free = (source: BuildNode, draft: BuildNode) =>
-    !draftBySource.has(source.id) && !sourceByDraft.has(draft.id);
+    !draftBySource.has(source.id) && !sourceByDraft.has(draft.id) && !keptNew.has(draft.id);
 
-  const pair = (source: BuildNode, draft: BuildNode) => {
+  const pair = (source: BuildNode, draft: BuildNode, sure = true) => {
     draftBySource.set(source.id, draft.id);
     sourceByDraft.set(draft.id, source.id);
-    pairs.push({ source, draft });
+    pairs.push({ source, draft, sure });
     queue.push([source.id, draft.id]);
   };
+
+  // Tier zero: what the builder decided. A pair they made is never guessed over, and a step they kept as new is never paired.
+  const sourceById = new Map(nodesOf(sourceFlat).map((node) => [node.id, node]));
+  const draftById = new Map(nodesOf(draftFlat).map((node) => [node.id, node]));
+  for (const [draftId, sourceId] of Object.entries(fixed)) {
+    const draftNode = draftById.get(draftId);
+    if (!draftNode) continue;
+    if (sourceId === null) keptNew.add(draftId);
+    else {
+      const sourceNode = sourceById.get(sourceId);
+      if (sourceNode && free(sourceNode, draftNode)) pair(sourceNode, draftNode, true);
+    }
+  }
 
   // Tier one: carried identity. Only where the key is unique on BOTH sides —
   // two nodes materialised from the same transcript turn identify a turn, not a
@@ -359,7 +393,7 @@ export function matchNodes(
   while (queue.length > 0) {
     const [sourceParent, draftParent] = queue.shift() as [string | null, string | null];
     const sourceLeft = unmatched(sourceKids.get(bucket(sourceParent)), draftBySource);
-    const draftLeft = unmatched(draftKids.get(bucket(draftParent)), sourceByDraft);
+    const draftLeft = unmatched(draftKids.get(bucket(draftParent)), sourceByDraft).filter((node) => !keptNew.has(node.id));
     if (sourceLeft.length === 0 || draftLeft.length === 0) continue;
 
     // Insertion order, so the walk is the same on every run.
@@ -383,9 +417,20 @@ export function matchNodes(
       // (b) What is left, in tree order. This is where a renamed node pairs:
       // same parent, same type, same place in the run.
       const sourceRun = unmatched(ofType(sourceLeft), draftBySource);
-      const draftRun = unmatched(ofType(draftLeft), sourceByDraft);
+      const draftRun = unmatched(ofType(draftLeft), sourceByDraft).filter((node) => !keptNew.has(node.id));
       const runs = Math.min(sourceRun.length, draftRun.length);
-      for (let i = 0; i < runs; i += 1) pair(sourceRun[i], draftRun[i]);
+      for (let i = 0; i < runs; i += 1) {
+        // A pair by place alone is sure while one cue still agrees: the title
+        // (an edited step) or the whole payload (a renamed step). With both
+        // gone there is nothing but position, and the composer asks.
+        const [before, after] = [sourceRun[i], draftRun[i]];
+        pair(
+          before,
+          after,
+          sameText(trimToNull(before.title), trimToNull(after.title)) ||
+            sameValue(payloadOf(before), payloadOf(after))
+        );
+      }
     }
   }
 
@@ -490,7 +535,7 @@ function uniqueBy(
  * counted them would report a change no reader can see.
  */
 export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
-  const matching = matchNodes(source.tree, draft.tree);
+  const matching = matchNodes(source.tree, draft.tree, rebuildPairsOf((draft.build as { making?: unknown }).making));
   const types = typeIndex(source.nodeTypes, draft.nodeTypes);
   const order = new Map(
     flattenTree(draft.tree).map(({ node }, index) => [node.id, index])
@@ -524,6 +569,92 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
     events_added: eventsAdded(source, draft),
     header: headerChanges(source, draft, matching.draftBySource),
   };
+}
+
+// =============================================================================
+// Marks (CS-09)
+// =============================================================================
+
+/** What one step is, against the build it was forked from. */
+export type StepMark =
+  | { kind: "unchanged" }
+  | { kind: "changed" }
+  | { kind: "added" }
+  | { kind: "moved"; from: number }
+  /** Paired by place alone. `sourceTitle` is the source step it was paired with. */
+  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null };
+
+export interface RebuildMarks {
+  /** Draft node id -> its mark. Every draft node has one. */
+  marks: Map<string, StepMark>;
+  /** Source steps with no draft counterpart: no tile, so they are listed. */
+  removed: NodeRef[];
+}
+
+/**
+ * The mark on every step of a rebuild's draft (CS-09). One model for every
+ * place that draws a rebuild, built from the same matching changeSet uses, so
+ * a mark and a Δ line can never disagree.
+ *
+ * Changed wins over Moved: a step that was edited and moved reads as edited,
+ * and the Δ line says the rest. Moved is a change of order among the steps that
+ * exist on both sides, so adding or removing a neighbour never moves anyone.
+ * "Moved from Step 5" counts from the source's own order, steps numbered from 1.
+ */
+export function rebuildMarks(source: BuildRecord, draft: BuildRecord): RebuildMarks {
+  const matching = matchNodes(source.tree, draft.tree, rebuildPairsOf((draft.build as { making?: unknown }).making));
+  const changes = changeSet(source, draft);
+  const changed = new Set(changes.changed.map((node) => node.node_id));
+
+  const sourceOrder = new Map(flattenTree(source.tree).map(({ node }, index) => [node.id, index]));
+  const draftOrder = new Map(flattenTree(draft.tree).map(({ node }, index) => [node.id, index]));
+  const bySource = [...matching.pairs].sort((a, b) => (sourceOrder.get(a.source.id) ?? 0) - (sourceOrder.get(b.source.id) ?? 0));
+  const byDraft = [...matching.pairs].sort((a, b) => (draftOrder.get(a.draft.id) ?? 0) - (draftOrder.get(b.draft.id) ?? 0));
+  const sourceRank = new Map(bySource.map((pair, rank) => [pair.draft.id, rank]));
+  // The steps that kept their order are the longest run that still reads in
+  // source order; only the others moved, so one step dragged across five does
+  // not mark the five it passed.
+  const stayed = new Set(
+    longestRun(byDraft.map((pair) => sourceRank.get(pair.draft.id) ?? 0)).map((index) => byDraft[index].draft.id)
+  );
+
+  const marks = new Map<string, StepMark>();
+  for (const node of matching.addedNodes) marks.set(node.id, { kind: "added" });
+  byDraft.forEach((pair) => {
+    const id = pair.draft.id;
+    if (!pair.sure) {
+      marks.set(id, { kind: "unsure", sourceNodeId: pair.source.id, sourceTitle: trimToNull(pair.source.title) });
+    } else if (changed.has(id)) {
+      marks.set(id, { kind: "changed" });
+    } else if (!stayed.has(id)) {
+      marks.set(id, { kind: "moved", from: (sourceOrder.get(pair.source.id) ?? 0) + 1 });
+    } else {
+      marks.set(id, { kind: "unchanged" });
+    }
+  });
+
+  return { marks, removed: changes.removed };
+}
+
+/** Indexes of one longest strictly increasing run of `values`, in order. */
+function longestRun(values: number[]): number[] {
+  const length: number[] = [];
+  const back: number[] = [];
+  let best = -1;
+  values.forEach((value, i) => {
+    length[i] = 1;
+    back[i] = -1;
+    for (let j = 0; j < i; j += 1) {
+      if (values[j] < value && length[j] + 1 > length[i]) {
+        length[i] = length[j] + 1;
+        back[i] = j;
+      }
+    }
+    if (best < 0 || length[i] > length[best]) best = i;
+  });
+  const out: number[] = [];
+  for (let at = best; at >= 0; at = back[at]) out.unshift(at);
+  return out;
 }
 
 /** added + removed + changed. The count the gate and the card both want. */
@@ -879,15 +1010,34 @@ function clip(value: string): string {
 export function rebuildReadiness(
   source: BuildRecord,
   draft: BuildRecord,
-  changes: ChangeSet
+  changes: ChangeSet,
+  note: string | null | undefined
 ): PublishReadiness {
   const base = publishReadiness(draft.build, draft.tree, draft.nodeTypes);
   if (!base.ready) return base;
 
-  const diverged = changeCount(changes) > 0 || changes.outcome_changed;
-  if (diverged) return base;
+  // CS-09: a new title or description counts as a change, so it can be posted
+  // (it is then left out of the feed and Builds: see isLightRebuild). The cover
+  // and a longer sequence still do not.
+  const diverged =
+    changeCount(changes) > 0 || changes.outcome_changed || changes.title_changed;
+  if (!diverged) return { ready: false, blocking: base.blocking, reason: NO_CHANGES_REASON };
 
-  return { ready: false, blocking: base.blocking, reason: NO_CHANGES_REASON };
+  // CS-09: a rebuild says what it changed and why. One line, required.
+  if (!trimToNull(note)) {
+    return { ready: false, blocking: base.blocking, reason: NOTE_REQUIRED_REASON };
+  }
+
+  return base;
+}
+
+/**
+ * A rebuild whose only changes are its title or its description (CS-09). It can
+ * be posted, but the feed and Builds leave it out: no step differs from its
+ * source, so there is nothing new to read.
+ */
+export function isLightRebuild(changes: ChangeSet): boolean {
+  return changeCount(changes) === 0;
 }
 
 // =============================================================================
@@ -916,9 +1066,12 @@ export function rebuildReadiness(
  */
 export async function publishRebuild(
   draft: PublishTarget,
-  note: string | null
+  note: string | null,
+  /** CS-09b: the first change and the light flag, written before the status. Skipped until the migration is applied. */
+  stored?: RebuildStored
 ): Promise<Build> {
   await updateBuild(draft.id, { rebuild_note: trimToNull(note) });
+  if (stored) await writeRebuildStored(draft.id, stored);
   return publishBuild(draft);
 }
 

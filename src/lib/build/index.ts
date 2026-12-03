@@ -286,6 +286,7 @@ export {
   type PublishTarget,
 } from "./publish";
 export {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   REBUILDS_PAGE_SIZE,
   REBUILD_LIST_COLUMNS,
@@ -293,10 +294,12 @@ export {
   changeSet,
   countRebuilds,
   getRebuildDraft,
+  isLightRebuild,
   listRebuildCards,
   listRebuilds,
   matchNodes,
   publishRebuild,
+  rebuildMarks,
   rebuildReadiness,
   serialiseChangeSet,
   startRebuild,
@@ -311,9 +314,26 @@ export {
   type NodeMatching,
   type NodeRef,
   type RebuildCreator,
+  type RebuildMarks,
   type RebuildSummary,
   type StartRebuildInput,
+  type StepMark,
 } from "./rebuild";
+export {
+  firstChangeLine,
+  firstChangeOf,
+  readFirstChange,
+  readRebuildStored,
+  rebuildPairsOf,
+  stepNumberOf,
+  storedOf,
+  withRebuildPair,
+  writeRebuildStored,
+  type FirstChange,
+  type FirstChangeKind,
+  type RebuildPairs,
+  type RebuildStored,
+} from "./rebuildStored";
 export {
   REBUILD_TREE_DEPTH_CAP,
   REBUILD_TREE_ROW_CAP,
@@ -415,3 +435,5 @@ export {
 } from "./readerSteps";
 export { suggestFromProposal, suggestUses, type Suggestion } from "./suggest";
 export { placeChildNode, syncThreadCover } from "./composeCover";
+
+export { postRebuildReply, readAnsweredComment, readRebuildReplyTarget, type RebuildReplyTarget, writeAnswersComment, type AnsweredComment, type RebuildReplyInput } from "./rebuildReply";

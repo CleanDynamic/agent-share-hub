@@ -302,10 +302,71 @@ describe("compose, on a rebuild", () => {
     await waitFor(() =>
       expect(screen.getByTestId("rebuild-change-count").textContent).toBe("1 change")
     );
-    // The deletion shows in the count and nowhere else: what was removed has no
-    // row in the draft to carry a mark.
+    // What was removed has no row in the draft to carry a mark, so one line names it (CS-09).
     expect(row(container, "d1n1").getAttribute("data-rebuild")).toBe("inherited");
     expect(screen.queryAllByTestId("rebuild-node-pill")).toHaveLength(0);
+    expect((await screen.findByTestId("rebuild-removed")).textContent).toMatch(/^1 step removed: Second prompt/);
+  });
+
+  it("marks a step that was dragged to another place as moved, from where it was (CS-09)", async () => {
+    serve(draftRecord([node("d1n2", "Second prompt", "Draft the reply.", 0), node("d1n1", "First prompt", "Classify the email.", 1)]));
+    const { container } = renderAt("/compose/d1?from=rebuild");
+
+    // Of two swapped steps one has moved: the one that was first, now second.
+    await waitFor(() => expect(row(container, "d1n1").getAttribute("data-rebuild")).toBe("moved"));
+    const pills = screen.getAllByTestId("rebuild-node-pill");
+    expect(pills).toHaveLength(1);
+    expect(pills[0].textContent).toBe("Moved from Step 1");
+    expect(row(container, "d1n2").getAttribute("data-rebuild")).toBe("inherited");
+  });
+
+  it("restores a removed step at its old place with its source set (CS-09b)", async () => {
+    serve(draftRecord([node("d1n1", "First prompt", "Classify the email.")]));
+    renderAt("/compose/d1?from=rebuild");
+
+    fireEvent.click(await screen.findByTestId("rebuild-restore"));
+
+    await waitFor(() => expect(upsertNode).toHaveBeenCalled());
+    const written = upsertNode.mock.calls.map((call) => call[0] as Record<string, unknown>).find((n) => n.title === "Second prompt");
+    expect(written).toBeTruthy();
+    expect(written?.source_ref).toEqual({ source: "rebuild", local_id: "s2" });
+    expect(written?.title).toBe("Second prompt");
+    expect(written?.position).toBe(1);
+    // The pairing is stored too, so the matcher finds the step again.
+    await waitFor(() => expect(updateBuild.mock.calls.some((call) => (call[1] as { making?: { rebuild_pairs?: Record<string, string> } }).making?.rebuild_pairs !== undefined)).toBe(true));
+  });
+
+  it("offers Pair it and Keep it as new on a step the matcher is unsure of, and stores the decision (CS-09b)", async () => {
+    serve(draftRecord([node("d1n1", "First prompt", "Classify the email."), node("d1n2", "A different name", "Draft the reply, politely.", 1)]));
+    renderAt("/compose/d1?from=rebuild");
+
+    const keep = await screen.findByTestId("rebuild-new");
+    expect(screen.getByTestId("rebuild-pair")).toBeTruthy();
+    fireEvent.click(keep);
+
+    await waitFor(() => expect(updateBuild).toHaveBeenCalled());
+    const patch = updateBuild.mock.calls.map((call) => call[1] as { making?: { rebuild_pairs?: Record<string, string | null> } }).find((p) => p.making?.rebuild_pairs);
+    expect(patch?.making?.rebuild_pairs).toEqual({ d1n2: null });
+  });
+
+  it("opens on the step the reader started from, when the address names one (CS-09)", async () => {
+    serve(draftRecord());
+    const { container } = renderAt("/compose/d1?from=rebuild&node=d1n2");
+
+    await waitFor(() =>
+      expect(row(container, "d1n2").parentElement?.getAttribute("aria-selected")).toBe("true")
+    );
+    expect(row(container, "d1n1").parentElement?.getAttribute("aria-selected")).toBe("false");
+    expect(await screen.findByDisplayValue("Draft the reply.")).toBeTruthy();
+  });
+
+  it("opens on the first step when the named step is not there (CS-09)", async () => {
+    serve(draftRecord());
+    const { container } = renderAt("/compose/d1?from=rebuild&node=nope");
+
+    await waitFor(() =>
+      expect(row(container, "d1n1").parentElement?.getAttribute("aria-selected")).toBe("true")
+    );
   });
 
   it("names a source that no longer resolves, without a link to it", async () => {

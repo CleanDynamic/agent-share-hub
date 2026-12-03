@@ -50,6 +50,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { data as dataText, eyebrow } from "@/lib/theme/type";
 import type { RebuildDiff } from "@/hooks/useRebuildDiff";
+import type { RebuildStored } from "@/lib/build";
 import type {
   Build,
   BuildPatch,
@@ -143,7 +144,7 @@ interface ComposeTopBarProps {
   /** The hook's answer. This bar does not compute a second one. */
   completeness: Completeness | null;
   /** Passed straight through. The optional note is the rebuild variant. */
-  onPublish: (rebuildNote?: string | null) => Promise<Build>;
+  onPublish: (rebuildNote?: string | null, stored?: RebuildStored) => Promise<Build>;
   isPublishing: boolean;
   publishError: Error | null;
   /** Passed straight to PublishControl for the publish sheet's checklist. */

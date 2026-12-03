@@ -24,6 +24,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { PostControl } from "@/components/post/postControls";
 import { PostCard } from "@/components/post/PostCard";
 import type { PostCardData } from "@/components/post/postCardModel";
+import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { FeedPost, type FeedPostProps } from "@/components/gallery/FeedPost";
 import { Segmented } from "@/components/brand/Segmented";
 import { DashedSlot } from "@/components/vision/DashedSlot";
@@ -56,6 +57,8 @@ export interface BuildEntry extends EntryBase {
   display: BuildDisplayValue;
   /** `Rebuilt from @maya` on a rebuild; null otherwise. */
   rebuiltFrom: string | null;
+  /** CS-09b: the rebuild's id and its note, whose first change the card draws under the note; null on a build that is not a rebuild. */
+  rebuild: { id: string; note: string | null } | null;
   post: Omit<FeedPostProps, "now">;
   map: MapCardView;
 }
@@ -160,6 +163,17 @@ function TopLine({ entry, menu }: { entry: FeedEntry; menu: ReactNode }) {
   );
 }
 
+/** CS-09b: a rebuild's note and first change, above its post. */
+export function ProfileRebuildNote({ entry }: { entry: BuildEntry }) {
+  const line = useRebuildLine(entry.rebuild?.id, null);
+  if (!entry.rebuild) return null;
+  return (
+    <div style={{ paddingTop: 12 }}>
+      <RebuildNote note={entry.rebuild.note} line={line} testId="profile-rebuild" />
+    </div>
+  );
+}
+
 function Card({ entry, now }: { entry: FeedEntry; now: number }) {
   switch (entry.kind) {
     case "build":
@@ -168,7 +182,10 @@ function Card({ entry, now }: { entry: FeedEntry; now: number }) {
           <MapCard card={entry.map} direction="horizontal" index={0} />
         </div>
       ) : (
-        <FeedPost {...entry.post} now={now} />
+        <>
+          <ProfileRebuildNote entry={entry} />
+          <FeedPost {...entry.post} now={now} />
+        </>
       );
     case "topic":
     case "reply":

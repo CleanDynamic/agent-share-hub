@@ -9,6 +9,7 @@ import type { CSSProperties } from "react";
 import { plaqueState } from "@/components/brand/Plaque";
 import {
   MINIMUM_PUBLISHABLE_KEYS,
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   changeCount,
   serialiseChangeSet,
@@ -421,15 +422,17 @@ const sentence = (copy: string): string => {
 
 /**
  * The gate rebuildReadiness() keeps, as a figure and a sentence: the three
- * minimum publish requirements, then the one a rebuild adds — it has to change
- * something (a part added, removed or edited, or the outcome rewritten: the
- * gate's own rule, read the same way). The base requirements come first, as
+ * minimum publish requirements, then the two a rebuild adds — it has to change
+ * something (a part added, removed or edited, or the title or outcome rewritten:
+ * the gate's own rule, read the same way) and say what and why in a note (CS-09). The base requirements come first, as
  * the gate reports them.
  */
 export function readinessView(readiness: PublishReadiness, changes: ChangeSet): ReadinessView {
-  const diverged = changeCount(changes) > 0 || changes.outcome_changed;
-  const total = MINIMUM_PUBLISHABLE_KEYS.length + 1;
-  const outstanding = Math.min(total, readiness.blocking.length + (diverged ? 0 : 1));
+  const diverged = changeCount(changes) > 0 || changes.outcome_changed || changes.title_changed;
+  const noteMissing = readiness.reason === NOTE_REQUIRED_REASON;
+  // The three minimum requirements, having changed something, and the note (CS-09).
+  const total = MINIMUM_PUBLISHABLE_KEYS.length + 2;
+  const outstanding = Math.min(total, readiness.blocking.length + (diverged ? 0 : 1) + (noteMissing ? 1 : 0));
   return {
     pct: Math.round(((total - outstanding) / total) * 100),
     headline:
@@ -438,7 +441,7 @@ export function readinessView(readiness: PublishReadiness, changes: ChangeSet): 
         : outstanding === 1
           ? "One thing before it can be published"
           : `${outstanding.toLocaleString("en-GB")} things before it can be published`,
-    next: readiness.blocking[0] ? sentence(readiness.blocking[0].copy) : diverged ? null : NO_CHANGES_REASON,
+    next: readiness.blocking[0] ? sentence(readiness.blocking[0].copy) : readiness.reason,
     ready: readiness.ready,
   };
 }

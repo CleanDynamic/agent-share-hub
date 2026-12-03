@@ -29,7 +29,7 @@ import { usePageReady } from "@/lib/routing/pageReady";
 
 import { AddressGone } from "./AddressGone";
 import { useReaderPostLinks, type ReaderFocus } from "./useReaderPostLinks";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { SeoHead } from "@/components/SeoHead";
@@ -61,6 +61,8 @@ import {
   LAYER_BLURB,
   MINIMUM_PUBLISHABLE_SCORE,
   changeSet,
+  firstChangeLine,
+  readRebuildStored,
   collectGaps,
   computeCompleteness,
   firstTool,
@@ -121,7 +123,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { BreakageBody } from "./BreakageBody";
-import { CommentsPanel, LowerBuildCard, LowerSections, WhereNextPanels } from "./BuildLower";
+import { CommentsPanel, LowerBuildCard, LowerPanel, LowerSections, WhereNextPanels } from "./BuildLower";
 import { PageEmpty, PageState } from "@/components/pagestate/PageState";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { BuildView, BuildViewSkeleton, BuildViewState } from "./BuildView";
@@ -160,11 +162,15 @@ import {
   type WhereNextRowView,
 } from "./buildModel";
 import { RebuildsBody, REBUILD_CARD } from "./RebuildsBody";
+import { RebuildsPanel, type RebuildCardView } from "./RebuildsPanel";
 import { ReplayBody } from "./ReplayBody";
 import { ResultFrame } from "./ResultFrame";
 import { LayerSteps, RunBody } from "./RunBody";
 import { PageBreadcrumb } from "@/components/shell/Breadcrumb";
 import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
+
+/** CS-09: how many of the newest rebuilds read their record for a first Δ line. */
+const REBUILD_DELTA_CARDS = 5;
 
 /** A build record does not change while a reader is looking at it. */
 const STALE_TIME = 60_000;
@@ -426,6 +432,48 @@ function BuildPageBody() {
     staleTime: 5 * STALE_TIME,
     refetchOnWindowFocus: false,
   });
+
+  /* CS-09 P5: each rebuild's first Δ line is computed from its record against this one. The newest few only: a record is
+     several reads, and the rest show their note without it. */
+  const deltaTargets = useMemo(() => (rebuilds.data ?? []).slice(0, REBUILD_DELTA_CARDS), [rebuilds.data]);
+  const rebuildDeltas = useQueries({
+    queries: deltaTargets.map((rebuild) => ({
+      queryKey: ["build", "getBuild", rebuild.id],
+      queryFn: () => getBuild(rebuild.id),
+      enabled: Boolean(record) && build?.status !== "draft",
+      staleTime: 5 * STALE_TIME,
+      refetchOnWindowFocus: false,
+    })),
+  });
+  /* CS-09b: the stored first change of this build (when it is a rebuild) and of its rebuilds, in one read. Empty until the
+     migration is applied: the cards then keep the line CS-09 worked out. */
+  const storedIds = useMemo(
+    () => [...(build?.parent_build_id ? [build.id] : []), ...(rebuilds.data ?? []).map((rebuild) => rebuild.id)],
+    [build?.id, build?.parent_build_id, rebuilds.data],
+  );
+  const stored = useQuery({
+    queryKey: ["build", "rebuildStoredMany", storedIds.join(",")],
+    queryFn: () => readRebuildStored(storedIds),
+    enabled: storedIds.length > 0 && build?.status !== "draft",
+    staleTime: 5 * STALE_TIME,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const rebuildCardViews = useMemo<RebuildCardView[]>(
+    () =>
+      (rebuilds.data ?? []).map((rebuild) => {
+        const theirs = rebuildDeltas[deltaTargets.findIndex((target) => target.id === rebuild.id)]?.data ?? null;
+        return {
+          id: rebuild.id,
+          slug: rebuild.slug,
+          title: rebuild.title,
+          handle: rebuild.creator?.username ?? null,
+          note: rebuild.rebuild_note?.trim() || null,
+          delta: firstChangeLine(stored.data?.get(rebuild.id)?.first ?? null, theirs?.tree ?? []) ?? (record && theirs ? deltaLine(serialiseChangeSet(changeSet(record, theirs))) : null),
+        };
+      }),
+    [rebuilds.data, rebuildDeltas, deltaTargets, record, stored.data],
+  );
 
   /* SV-16: who else made tiles or sessions. The ids ride in the record; only their handles are looked up. */
   const contributorIds = useMemo(() => {
@@ -724,8 +772,8 @@ function BuildPageBody() {
         if (key) ask(key, "suggest", piece.firstStep);
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
-      rebuild: (size, piece) => {
-        const to = `/rebuild/${build.slug}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+      rebuild: (size, piece, answers) => {
+        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
         navigate(isLoggedIn ? to : loginBack(to));
       },
       save:
@@ -899,7 +947,7 @@ function BuildPageBody() {
   });
 
   const completeness = viewerIsCreator ? computeCompleteness(build, tree, nodeTypes) : null;
-  const delta = source.data ? deltaLine(serialiseChangeSet(changeSet(source.data, record))) : null;
+  const delta = firstChangeLine(stored.data?.get(build.id)?.first ?? null, tree) ?? (source.data ? deltaLine(serialiseChangeSet(changeSet(source.data, record))) : null);
   const timeline = timelineFrom(record.events);
   const hasRebuilds = (rebuilds.data ?? []).length > 0;
   /* UX-03 follow-up P14: a tab is drawn only when its panel has something to show. */
@@ -1167,6 +1215,7 @@ function BuildPageBody() {
             madeBy: makerLabel(record.maker),
           },
           delta,
+          note: build.source_title_at_fork?.trim() ? build.rebuild_note?.trim() || null : null,
           thread: threaded
             ? {
                 posts: threadPosts,
@@ -1276,6 +1325,11 @@ function BuildPageBody() {
               <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} />
             </PieceActionsProvider>
           </CommentsPanel>
+        ) : null}
+        {build.status !== "draft" && rebuildCardViews.length > 0 ? (
+          <LowerPanel testId="build-rebuilds-panel">
+            <RebuildsPanel rebuilds={rebuildCardViews} sourceSlug={build.slug} />
+          </LowerPanel>
         ) : null}
         {whereNext.isError && whereNext.data === undefined ? (
           <PageState read={whereNext} thing="builds" region="Where next" skeleton={null} style={{ marginTop: 16 }}>

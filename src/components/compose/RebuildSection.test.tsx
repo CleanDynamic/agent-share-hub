@@ -63,7 +63,7 @@ const auth = { user: { id: "me" }, isLoggedIn: true, loading: false };
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 
 import Compose from "@/pages/Compose";
-import { NO_CHANGES_REASON } from "@/lib/build";
+import { NOTE_REQUIRED_REASON, NO_CHANGES_REASON } from "@/lib/build";
 import { RebuildSection } from "./RebuildSection";
 import { changeKindColour } from "@/components/brand/RebuildCredit";
 import { staticDoc, styleOf } from "@/test/tokenStyle";
@@ -232,6 +232,11 @@ describe("the publish sheet, on a rebuild", () => {
     expect(lines).toHaveTextContent("Changed the prompt 'Second prompt'");
     expect(within(lines).getAllByRole("listitem")).toHaveLength(1);
     expect(sheet).not.toHaveTextContent(NO_CHANGES_REASON);
+    // CS-09: changed, but the note is still required.
+    expect(screen.getByTestId("publish-confirm")).toBeDisabled();
+    expect(sheet).toHaveTextContent(NOTE_REQUIRED_REASON);
+    fireEvent.change(within(sheet).getByTestId("rebuild-note"), { target: { value: "Shorter reply." } });
+    expect(sheet).not.toHaveTextContent(NOTE_REQUIRED_REASON);
     expect(screen.getByTestId("publish-confirm")).toBeEnabled();
   });
 
@@ -283,7 +288,7 @@ describe("the publish sheet, on a rebuild", () => {
 
   });
 
-  it("publishes an untouched note as null, because nothing typed is a real answer", async () => {
+  it("needs the note before it posts, then posts it trimmed (CS-09)", async () => {
     serve(draftRecord([...inheritedTree(), node("d1n4", "A third prompt", { text: "Summarise." }, 3)]));
     renderCompose();
 
@@ -294,12 +299,13 @@ describe("the publish sheet, on a rebuild", () => {
 
     const sheet = await openSheet();
     expect(within(sheet).getByTestId("rebuild-note")).toHaveValue("");
+    expect(screen.getByTestId("publish-confirm")).toBeDisabled();
+    expect(sheet).toHaveTextContent(NOTE_REQUIRED_REASON);
+    fireEvent.change(within(sheet).getByTestId("rebuild-note"), { target: { value: "  Added a summary step.  " } });
     fireEvent.click(screen.getByTestId("publish-confirm"));
 
     await waitFor(() => expect(updateBuild).toHaveBeenCalled());
-    // null, not "": the column is nullable, and an empty string would be a
-    // rebuild claiming to have said something.
-    expect(updateBuild.mock.calls[0]).toEqual(["d1", { rebuild_note: null }]);
+    expect(updateBuild.mock.calls[0]).toEqual(["d1", { rebuild_note: "Added a summary step." }]);
   });
 
   it("says so plainly when the source cannot be read, rather than claiming nothing changed", async () => {
@@ -517,10 +523,23 @@ describe("the rebuild section itself", () => {
     expect(changeKindColour("header")).toBe("var(--lit-ink)");
   });
 
-  it("labels the note as optional, and says the list is shown either way", () => {
+  it("labels the note as required (CS-09)", () => {
     renderSection(2);
-    expect(screen.getByTestId("rebuild-note")).toHaveAccessibleName(
-      "What did you change, and why? (optional — the list above is shown either way)"
+    expect(screen.getByTestId("rebuild-note")).toHaveAccessibleName("What you changed and why");
+    expect(screen.getByTestId("rebuild-note")).toBeRequired();
+  });
+
+  it("offers to reply to the comment it answers, on by default, and says whose (CS-09b)", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RebuildSection lines={[]} diffed note="" onNoteChange={() => {}} source={null} reply={{ handle: "@sam", on: true, onChange }} />
     );
+    const box = screen.getByTestId("rebuild-reply-toggle") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByTestId("rebuild-reply").textContent).toBe("Reply to @sam's comment with this rebuild");
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith(false);
+    rerender(<RebuildSection lines={[]} diffed note="" onNoteChange={() => {}} source={null} />);
+    expect(screen.queryByTestId("rebuild-reply")).toBeNull();
   });
 });

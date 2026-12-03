@@ -304,6 +304,27 @@ describe("BuildPage (site frame)", () => {
     expect(recordSelfConfirmation).not.toHaveBeenCalled();
   });
 
+  it("lists the rebuilds under the comments with their note and first Δ line (CS-09)", async () => {
+    listRebuilds.mockResolvedValue([
+      {
+        id: "rb1", slug: "rb1", title: "Inbox triage, faster", creator: { id: "u2", username: "kofi", display_name: null, avatar_url: null },
+        rebuild_note: "Swapped the model.", created_at: "2026-09-20T00:00:00Z", forked_from_event_id: null, reproduction_count: 0,
+      },
+    ]);
+    // Its record differs from this one by a prompt, so there is a first Δ line to show.
+    getBuild.mockResolvedValue({ ...record, build: { ...header, id: "rb1", slug: "rb1" }, tree: [node("r1", "system_prompt", "Triage system prompt", { payload: { text: "Sort it faster." } })] });
+    renderAt();
+    await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
+    const panel = await screen.findByTestId("build-rebuilds-panel");
+    expect(within(panel).getByRole("heading", { level: 2 }).textContent).toBe("1 rebuild");
+    expect(within(panel).getByTestId("build-rebuild-note").textContent).toBe("Swapped the model.");
+    expect(within(panel).getByText("by @kofi")).toBeTruthy();
+    await waitFor(() => expect(within(panel).getByTestId("build-rebuild-line").textContent).toMatch(/^Δ /));
+    // It sits after the comments, not before.
+    const comments = screen.getByTestId("build-comments-panel");
+    expect(comments.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("credits a rebuild's source and says what changed against it", async () => {
     const source = {
       ...record,
@@ -312,12 +333,14 @@ describe("BuildPage (site frame)", () => {
     };
     getBuildBySlug.mockResolvedValue({
       ...record,
-      build: { ...header, parent_build_id: "src", source_title_at_fork: "Inbox sorter", source_handle_at_fork: "kofi" },
+      build: { ...header, parent_build_id: "src", source_title_at_fork: "Inbox sorter", source_handle_at_fork: "kofi", rebuild_note: "Added a triage step for invoices." },
     });
     getBuild.mockResolvedValue(source);
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
     const hero = screen.getByTestId("build-hero");
+    // CS-09: the builder's note sits with the credit and the Δ line.
+    expect(within(hero).getByTestId("build-rebuild-own-note").textContent).toBe("Added a triage step for invoices.");
     expect(hero.textContent).toContain("Rebuilt from Inbox sorter by @kofi · made by @maya");
     await waitFor(() => expect(hero.textContent).toMatch(/Δ .+/));
     expect(getBuild).toHaveBeenCalledWith("src");
