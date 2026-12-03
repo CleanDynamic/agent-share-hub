@@ -16,6 +16,7 @@
 
    THE ROW IS ONE LINK: the build's name inside it is type, not a second link. */
 
+import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { PageFailed, PageState, WriteFailed as MovedWriteFailed } from "@/components/pagestate/PageState";
 import { readOf, type ReadLike } from "@/components/pagestate/pageStateModel";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
@@ -236,6 +237,12 @@ const rowStyle: CSSProperties = {
   boxSizing: "border-box",
 };
 
+/** CS-09b: a rebuilt row's words, then the first change under them (as the rebuild's page and Home draw it). */
+function RebuiltDetail({ row }: { row: ActivityRow }) {
+  const line = useRebuildLine(row.rebuildId, null);
+  return <RebuildNote note={row.detail} line={line} noteStyle={text(13, 400, t.text2)} testId="activity-rebuild" />;
+}
+
 function Row({ row, now, onOpen, phone = false }: { row: ActivityRow; now: number; onOpen: (row: ActivityRow) => void; phone?: boolean }) {
   return (
     <RowFrame row={row} onOpen={onOpen} style={rowStyle}>
@@ -250,7 +257,7 @@ function Row({ row, now, onOpen, phone = false }: { row: ActivityRow; now: numbe
       <Who row={row} phone={phone} />
       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <Line row={row} phone={phone} />
-        {row.detail ? <span style={text(13, 400, t.text2, { overflowWrap: "anywhere" })}>{row.detail}</span> : null}
+        {row.rebuildId ? <RebuiltDetail row={row} /> : row.detail ? <span style={text(13, 400, t.text2, { overflowWrap: "anywhere" })}>{row.detail}</span> : null}
         <time dateTime={row.at} style={text(13, 400, t.label, tnum)}>
           {shortAgo(row.at, now)}
         </time>
