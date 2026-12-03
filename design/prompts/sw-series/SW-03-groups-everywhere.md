@@ -17,7 +17,7 @@ One rule per variant, in `tileRecipes.tsx` beside the variants map, so every pla
 | Variant | Shows |
 | --- | --- |
 | The List (`ListTile`), editor and build page | The whole group, as SW-02 draws it |
-| Map | The instruction tile only, with its number. Its footer counts gain "3 sent with it" and "2 outputs" in the footer's own style, nothing at zero |
+| Map | The instruction tile with its number, and "3 sent with it" and "2 outputs" in the footer's own style, nothing at zero. With Files ticked in MS-10's Show, the tiles sent with it and its outputs are drawn inside it, numbered (README Decision 19). On a phone the count is the default |
 | Strip (feed cards) | The instruction tile only, key text cut at one line, counts as the map |
 | Phone tile | The instruction tile, then its tiles as phone inner tiles, as SW-02 draws them in the List. In a feed card on a phone, as the strip |
 
@@ -52,7 +52,7 @@ One rule per variant, in `tileRecipes.tsx` beside the variants map, so every pla
 
 ## Part 5: phone
 
-At 390 wide check each place in table 5: a Home card strip, a comment quote, a post attachment, the Library row, the build page. A group on the build page List uses SW-02's phone tiles; everywhere else uses the strip with its counts, and a tap opens the step's window as the phone sheet, with "Sent with it" and "Output" as its sections. Nothing scrolls sideways and no inner tile is narrower than the phone tile's minimum.
+At 390 wide check each place in table 5: a Home card strip, a comment quote, a post attachment, the Library row, the build page. A group on the build page List uses SW-02's phone tiles; everywhere else uses the strip with its counts, and a tap opens the step's window as the phone sheet, with "Sent with it" and "Output" as its sections. Nothing scrolls sideways and no inner tile is narrower than the phone tile's minimum. Code inside an inner tile wraps or scrolls inside its own code block, never clipped at the tile's edge (today traceback and code tiles inside a group are cut off on a phone).
 
 ## Part 6: check
 

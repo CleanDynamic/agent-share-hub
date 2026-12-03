@@ -12,7 +12,7 @@ The README's audit file and plan. List every kind with where it sits today (a st
 
 ## Part 1: Setup on the session head
 
-Setup items are already kept on the session (`setup.ts`: instructions, skill, server, rule; no number, no place in the List). `SessionHead.tsx` gains one row under the session's facts line, in the head's own row recipe: "Setup" (label), then the items' names, cut with "and 3 more", each opening its window (`SetupPromptWindow.tsx` for instructions, the part window for the others). With no setup the row is not drawn. The build page draws the same row through CS-02's read-only head. Shared instructions and a system prompt set for the whole session are setup.
+Setup items are already kept on the session (`setup.ts`: instructions, skill, server, rule; no number, no place in the List). `SessionHead.tsx` gains one row under the session's facts line, in the head's own row recipe: "Setup" (label), then the items' names, cut with "and 3 more", each opening its window (`SetupPromptWindow.tsx` for instructions, the part window for the others). With no setup the row is not drawn. The build page draws the same row through CS-02's read-only head, and the map draws it on the session's frame (MS-09's frame tab and head), README Decision 19. Shared instructions and a system prompt set for the whole session are setup.
 
 ## Part 2: where each kind goes
 
@@ -31,7 +31,7 @@ A repository with no Usage stays where it is and Part 0 lists how many there are
 
 ## Part 3: Built in this session
 
-Below a session's last step, the List draws "Built in this session" as the label the List uses between a part's sessions, then each built piece as its tile, unnumbered, its place line "Made by Step 3" (or "Built in Session 2" when no step names it). Selecting "Made by Step 3" scrolls to that step. On the build page and in the map the same order holds; on the map the built pieces sit after the session's steps with no line drawn to them. Use `payload.made_by` for every kind; do not add a second field. Today `made_by` means "the step that makes this file" (`madeByOf` in `graph.ts`, `readerSteps.ts`, What you need). Part 0 lists every reader of it; each one learns the built kinds and keeps its file behaviour, so What you need never asks a reader to make an agent as it asks them to make a file. A test per reader.
+Below a session's last step, the List draws "Built in this session" as the label the List uses between a part's sessions, then each built piece as its tile, unnumbered, its place line "Made by Step 3" (or "Built in Session 2" when no step names it). Selecting "Made by Step 3" scrolls to that step. On the build page and in the map the same order holds; on the map the built pieces sit after the session's steps, and keep the "made by" line the map already draws from the step that made them (`mapLinks`). Use `payload.made_by` for every kind; do not add a second field. Today `made_by` means "the step that makes this file" (`madeByOf` in `graph.ts`, `readerSteps.ts`, What you need). Part 0 lists every reader of it; each one learns the built kinds and keeps its file behaviour, so What you need never asks a reader to make an agent as it asks them to make a file. A test per reader.
 
 ## Part 4: one word for the instruction
 
@@ -45,6 +45,7 @@ README Decisions 17 and 18.
 
 - **Names for pieces without a number.** Add `pieceLabel(tree, nodeId)`: "Step 4", "Step 4.2", "Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup". Comment labels (CS-07), notifications (CS-11), Δ lines (`serialiseChangeSet`), Line up steps, the attach picker (CS-10) and the output picker read it; Part 0 lists each. A comment on a built piece reads "on Ticket router · Built in Session 2".
 - **The piece menu on them.** A built piece gets the piece menu with size `step`. A setup item gets Copy, Copy link, Comment on this, Suggest an edit (Edit for its builder), Save; Add to a draft and Rebuild from here are left out, never greyed (CS-05).
+- **The map.** The map draws each tile where Part 2 places it, through the same function as the List: a repository the List draws inside a step is inside that step's map tile, and a setup item is on the session's frame, not a tile in a box.
 - **What you need and the setup folder.** `runtimeNeeds.ts` and `setupFolder.ts` read setup from the same placement the List draws (Part 2), so each item is listed once: a repository placed as setup by its Usage is a setup item there, and one sent with a step is a file the reader needs for that step.
 
 ## Part 6: phone

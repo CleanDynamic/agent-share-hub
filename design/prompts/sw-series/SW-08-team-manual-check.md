@@ -29,7 +29,7 @@ A manual step is never grouped (README Decision 3); its window gains nothing fro
 
 ## Part 3: the Check progression
 
-1. **What did it test?** New key `tests`: the step, session or part of this build it tested, picked from a list of the build's pieces with their numbers. Then the test description and pass criteria as today.
+1. **What did it test?** The step, session or part of this build it tested, picked from a list of the build's pieces with their numbers. A step is stored where a check already keeps what it tests: an output in `payload.uses`, which the map already draws as a dashed tests line (`sessionMap.ts`, `mapLines.ts`). No second key. A session or part is stored as a new key `tests_scope` (`{ session_key }` or `{ part_key }`), read defensively; the map draws its dashed line to that session's or part's frame. Then the test description and pass criteria as today.
 2. **How was it tested?** Test method, then reviewer, then scoring method and target, each as today.
 3. **What happened?** Passed and total ("38 of 40"), or From test cases (`CheckCasesField`). No worked-out rate or percentage: CONNECTIVITY.md rules out scores shown to readers, and readers see every filled detail. Then failure notes and the date.
 4. **Where can it be seen?** A log, a screenshot or a link, as today's fields. The word evidence never shows on screen (CONNECTIVITY.md, "Words that are out"): the label is "Where to see it" and the line "Log, screenshot or link". Today's "Runs" and "Last run date" labels take CS-15's replacements.
@@ -39,9 +39,9 @@ A check stays a step of its own. Its place line names what it tested ("Tests Ste
 
 ## Part 4: the rest of the site
 
-As SW-07's, for `on_finish`, `who`, `outcome` and `tests`: Copy for AI and the export, `changeSet` and `serialiseChangeSet`, and `matchNodes` read each one.
+As SW-07's, for `on_finish`, `who`, `outcome` and `tests_scope`: Copy for AI and the export, `changeSet` and `serialiseChangeSet`, and `matchNodes` read each one.
 
-- `tests` holds another piece's `node_id`. Rebuilds already rewrite every node reference in a payload when they copy a build (`fork.ts`, `remap`), so it survives. The export does not: register `tests` as a node reference (`format: "node_id"` in the field registry, read by `isNodeRefKey`'s caller in `portable.ts`), so it is written as the piece's path and its page number. Do the same for `made_by` if Part 0 finds it is not registered.
+- What a check tests is a `node_id` in `payload.uses`, which rebuilds remap (`fork.ts`, `remap`) and the export already writes as a path. `tests_scope` holds a session or part key, which rebuilds keep as it is. Register `made_by` as a node reference for the export (`format: "node_id"` in the field registry, read by `isNodeRefKey`'s caller in `portable.ts`) if Part 0 finds it is not.
 - "Tests Step 2" uses `pieceLabel` (SW-05), so a check that tests a built piece or a session reads "Tests Ticket router · Built in Session 2" or "Tests Session 2".
 
 ## Part 5: phone
@@ -50,4 +50,4 @@ All three in the phone sheet at 390 wide in both themes: the team's agent list w
 
 ## Part 6: check
 
-Tests: the export writes `tests` and `made_by` as paths; a rebuild keeps `tests` pointing at the copied piece; a suggestion changing only `outcome` shows a change; each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; no rate or percentage is drawn in either mode; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: a check that tests a step saves it in `payload.uses` and draws one dashed line on the map; one that tests a session draws its dashed line to the session's frame; the export writes `made_by` as a path; a rebuild keeps the tested step pointing at the copied piece; a suggestion changing only `outcome` shows a change; each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; no rate or percentage is drawn in either mode; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

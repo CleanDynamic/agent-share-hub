@@ -12,7 +12,7 @@ The README's audit file and plan, from each SW pull request's "Dead code seen" a
 
 - Check `design/prompts/cs-series/CONNECTIVITY.md` holds the README's vocabulary (SW-02 changed the Step row and added most words; SW-05 added Trigger). Add Describe it, and anything missing. "progression" stays a code word and never shows on screen.
 - CS-15's copy test scans every `*_COPY` added by this series. Fix what it finds.
-- Search the screen copy for words the series retired: "Send with the step above", "Make it its own step", "Step 3 of 7" in a progression, "What the app added" in maker mode, per-harness kind names outside `STEP_KIND_COPY`. List each place changed.
+- Search the screen copy for words the series retired: "Send with the step above", "Make it its own step", "Step 3 of 7" in a progression, "What the app added" in maker mode, per-harness kind names outside `STEP_KIND_COPY`, "Attached to the step above" inside a group, "runs" in a check's tile line ("Passed 38 of 40 runs"). List each place changed.
 
 ## Part 2: dead code
 
@@ -31,7 +31,8 @@ Playwright, beside the existing suites:
 3. Quote Step 2 in a comment; the quote shows the instruction and "3 sent with it"; its link opens Step 2.
 4. Change the model on Step 2 of a session; Step 3 shows the change carried; Step 1 does not; the Builds model filter finds the build under the new model; Copy for AI names it on Step 2 and Step 3.
 5. Complete the Session, Agent and Check progressions with the keyboard only; edit one answer from each review.
-6. The same flows at 390 wide.
+6. The map: group three tiles with Sent together; the map shows one tile with "2 sent with it"; tick Files and the tiles show inside it, numbered; Send separately and every tile is still on a reader's map; undo restores both.
+7. The same flows at 390 wide.
 
 ## Part 5: check
 
