@@ -42,7 +42,7 @@ const headerKey = (slug: string) => ["build", "getBuildHeaderBySlug", slug] as c
 const draftKey = (sourceId: string | undefined, userId: string | undefined) => ["build", "getRebuildDraft", sourceId, userId] as const;
 
 /** `#node-<id>` as the source's node id, or null for a session, a part or no piece. */
-export function sourceNodeOf(hash: string): string | null {
+function sourceNodeOf(hash: string): string | null {
   const match = /^#node-(.+)$/.exec(hash);
   if (!match) return null;
   try {
@@ -53,7 +53,7 @@ export function sourceNodeOf(hash: string): string | null {
 }
 
 /** The composer's address for a draft, with the piece the reader started from. */
-export function composerAddress(draftId: string, options: { draftNodeId: string | null; hash: string }): string {
+function composerAddress(draftId: string, options: { draftNodeId: string | null; hash: string }): string {
   const node = options.draftNodeId ? `&node=${encodeURIComponent(options.draftNodeId)}` : "";
   const hash = options.draftNodeId || !/^#(session|part)-/.test(options.hash) ? "" : options.hash;
   return `/compose/${draftId}?from=rebuild${node}${hash}`;

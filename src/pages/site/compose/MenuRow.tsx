@@ -9,12 +9,17 @@ import { menuItem } from "./refinedStyles";
 import { COUNT } from "./modalRecipes";
 import { useReason } from "./removePieces";
 
-export function MenuRow({ children, disabled, onSelect, phone, reason, shortcut }: { children: ReactNode; disabled?: boolean; onSelect?: () => void; phone: boolean; reason?: string; shortcut?: ShortcutId }) {
+export function MenuRow({ children, disabled, hint, onSelect, phone, reason, shortcut }: { children: ReactNode; disabled?: boolean; /** CS-09: a second line under the label. Read as the item's description, not part of its name. */ hint?: string; onSelect?: () => void; phone: boolean; reason?: string; shortcut?: ShortcutId }) {
   const why = useReason(disabled ? reason : undefined);
   return (
     <>
-      <Menu.Item disabled={disabled} onSelect={onSelect} style={shortcut && !phone ? { ...menuItem(!disabled, phone), justifyContent: "space-between", gap: 12 } : menuItem(!disabled, phone)} {...why.props}>
-        {shortcut && !phone ? (
+      <Menu.Item disabled={disabled} onSelect={onSelect} style={shortcut && !phone ? { ...menuItem(!disabled, phone), justifyContent: "space-between", gap: 12 } : menuItem(!disabled, phone)} {...(hint ? { "aria-description": hint } : null)} {...why.props}>
+        {hint ? (
+          <span style={{ display: "flex", flexDirection: "column" }}>
+            <span>{children}</span>
+            <span aria-hidden="true" style={COUNT}>{hint}</span>
+          </span>
+        ) : shortcut && !phone ? (
           <>
             <span>{children}</span>
             <span aria-hidden="true" style={COUNT}>{shortcutLabel(shortcut)}</span>

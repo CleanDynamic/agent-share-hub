@@ -333,12 +333,14 @@ describe("BuildPage (site frame)", () => {
     };
     getBuildBySlug.mockResolvedValue({
       ...record,
-      build: { ...header, parent_build_id: "src", source_title_at_fork: "Inbox sorter", source_handle_at_fork: "kofi" },
+      build: { ...header, parent_build_id: "src", source_title_at_fork: "Inbox sorter", source_handle_at_fork: "kofi", rebuild_note: "Added a triage step for invoices." },
     });
     getBuild.mockResolvedValue(source);
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
     const hero = screen.getByTestId("build-hero");
+    // CS-09: the builder's note sits with the credit and the Δ line.
+    expect(within(hero).getByTestId("build-rebuild-own-note").textContent).toBe("Added a triage step for invoices.");
     expect(hero.textContent).toContain("Rebuilt from Inbox sorter by @kofi · made by @maya");
     await waitFor(() => expect(hero.textContent).toMatch(/Δ .+/));
     expect(getBuild).toHaveBeenCalledWith("src");

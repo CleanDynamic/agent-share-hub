@@ -1199,6 +1199,7 @@ function BuildPageBody() {
             madeBy: makerLabel(record.maker),
           },
           delta,
+          note: build.source_title_at_fork?.trim() ? build.rebuild_note?.trim() || null : null,
           thread: threaded
             ? {
                 posts: threadPosts,

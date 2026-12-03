@@ -108,7 +108,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
       save !== undefined && (save !== null || actions.signIn)
         ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
-    rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} onSelect={() => actions.rebuild?.(size, piece)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
+    rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
   const shown = pieceMenuItems(size, builder).filter((item) => rows[item]);
   if (shown.length === 0 && !post) return null;

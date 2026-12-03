@@ -39,6 +39,8 @@ export const PIECE_MENU_COPY = {
   save: "Save",
   unsave: "Unsave",
   rebuild: "Rebuild from here",
+  /** CS-09: nobody should expect only the steps after this one. */
+  rebuildHint: "Copies the whole build",
   showReplies: "Show replies on this step",
   newDraft: "New draft",
   options: (name: string) => `${name} options`,

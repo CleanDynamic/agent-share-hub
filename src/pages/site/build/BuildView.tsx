@@ -708,6 +708,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           {hero.outcome ? <p style={{ ...text(15, 400, t.text2), margin: 0, maxWidth: 680, lineHeight: "20px" }}>{hero.outcome}</p> : null}
           {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
           {rebuilt ? <p style={{ ...text(13, 400, t.label), margin: 0 }}><Credit credit={hero.credit} /></p> : null}
+          {hero.note ? <p data-testid="build-rebuild-own-note" style={{ ...text(15, 400, t.text), margin: 0, maxWidth: 680, lineHeight: "20px", overflowWrap: "anywhere" }}>{hero.note}</p> : null}
           {hero.delta ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hero.delta}</p> : null}
           {name || handle || published ? (
             <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>

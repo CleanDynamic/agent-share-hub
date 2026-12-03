@@ -128,6 +128,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
           {rebuilt.handle ? ` by @${rebuilt.handle}` : ""}
         </p>
       ) : null}
+      {hero.note ? <p data-testid="build-rebuild-own-note" style={{ ...type(15, 400, t.text, "20px"), margin: 0, overflowWrap: "anywhere" }}>{hero.note}</p> : null}
       {hero.delta ? <p style={{ ...type(13, 400, t.label, "16px"), margin: 0 }}>{hero.delta}</p> : null}
     </div>
   );

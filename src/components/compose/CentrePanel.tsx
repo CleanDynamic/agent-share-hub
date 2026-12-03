@@ -49,7 +49,7 @@ const TABS: { view: CentreView; label: string; Icon: typeof GitBranch }[] = [
 ];
 
 /** "1 step removed: Draft the reply", "3 steps removed: Draft the reply, and 2 more". */
-export function removedLine(removed: readonly NodeRef[]): string {
+function removedLine(removed: readonly NodeRef[]): string {
   const name = (step: NodeRef) => step.title?.trim() || `Untitled ${step.type_label.toLowerCase()}`;
   const more = removed.length - 1;
   return `${removed.length} ${removed.length === 1 ? "step" : "steps"} removed: ${name(removed[0])}${more > 0 ? `, and ${more} more` : ""}`;

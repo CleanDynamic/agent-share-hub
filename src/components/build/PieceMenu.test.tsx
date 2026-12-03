@@ -19,7 +19,7 @@ import type { WorkSize } from "@/lib/openbuilds/types";
 
 import { PieceMenu } from "./PieceMenu";
 import { PieceActionsProvider, pieceAddress, type PieceActions } from "./pieceActions";
-import { pieceMenuItems } from "./pieceMenuModel";
+import { PIECE_MENU_COPY, pieceMenuItems } from "./pieceMenuModel";
 
 const noop = vi.fn();
 const everything = (over: Partial<PieceActions> = {}): PieceActions => ({
@@ -59,10 +59,18 @@ function open(size: WorkSize, { actions = everything(), builder = false, post }:
     </QueryClientProvider>,
   );
   fireEvent.keyDown(screen.getByRole("button", { name: `${PIECES[size].name} options` }), { key: "Enter" });
-  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  /* The hint is the item's description, not its label. */
+  return screen.getAllByRole("menuitem").map((item) => item.textContent?.replace(PIECE_MENU_COPY.rebuildHint, ""));
 }
 
 describe("the piece menu's items", () => {
+  it("says Rebuild from here copies the whole build, without changing the item's name (CS-09)", () => {
+    open("step");
+    const item = screen.getByRole("menuitem", { name: "Rebuild from here" });
+    expect(item.textContent).toContain(PIECE_MENU_COPY.rebuildHint);
+    expect(item.getAttribute("aria-description")).toBe("Copies the whole build");
+  });
+
   it("lists the spec's items in the spec's order on a step and on a session", () => {
     const all = ["Copy", "Copy link", "Comment on this step", "Suggest an edit", "Add to a draft", "Save", "Rebuild from here"];
     expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "addToDraft", "save", "rebuild"]);
