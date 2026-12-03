@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { step } from "@/dev/fixtures/sandbox";
 import { mapSandboxFixture } from "@/dev/fixtures/mapSandbox";
-import type { Step } from "@/lib/build/graph";
+import type { SessionGroup, Step } from "@/lib/build/graph";
+import type { MapPieceLike } from "@/lib/build/sessionMap";
 import { boxes, boxOfTile, MAP_LIMITS, nodeById, type MapBox, type MapLayout } from "@/lib/build/mapLayout";
 import { box, layout as made } from "@/lib/build/mapSandboxTestSupport";
 
@@ -46,8 +47,8 @@ const S2 = "m-box-typed-s2";
 
 interface Build {
   steps: Step[];
-  groups: ReturnType<typeof mapSandboxFixture>["groups"];
-  files: ReturnType<typeof mapSandboxFixture>["files"];
+  groups: SessionGroup[];
+  files: MapPieceLike[];
   making: unknown;
   results: ReturnType<typeof mapSandboxFixture>["results"];
 }

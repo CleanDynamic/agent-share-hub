@@ -91,7 +91,7 @@ export function framePlan(layout: MapLayout, of: Of, facts: RegionFacts, options
     const why = refusal(result.layout);
     return why ? { kind: "refused", reason: why } : { kind: "now", layout: result.layout };
   }
-  if (!("proposal" in result)) return { kind: "refused", reason: result.reason };
+  if (!("proposal" in result)) return { kind: "refused", reason: (result as { reason: string }).reason };
   const way = inTheWay(layout, set, facts);
   if ("part" in of && way?.framed) return { kind: "refused", reason: MAP_REGION_COPY.inTheWay(name, facts.sessionName(way.session)) };
   if (!result.proposal) {
@@ -100,7 +100,7 @@ export function framePlan(layout: MapLayout, of: Of, facts: RegionFacts, options
   }
   // The proposal makes the boxes one rectangle; framing it is then the next press, so the plan is the rearranged layout.
   const gathered = frameRegion(result.proposal, of, ids, options);
-  if (!gathered.ok) return { kind: "refused", reason: gathered.reason };
+  if (gathered.ok === false) return { kind: "refused", reason: gathered.reason };
   const why = refusal(gathered.layout);
   if (why) return { kind: "refused", reason: why };
   return { kind: "proposal", layout: gathered.layout, moved: result.moved };

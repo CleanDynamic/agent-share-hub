@@ -393,7 +393,7 @@ const judgeWith =
   (measure: Measure, facts: OrderFacts) =>
   (target: string, kind: Drop["kind"], side: MapSide | undefined, result: TreeResult): Drop => {
     const where = side ? { side } : {};
-    if (!result.ok) return { target, kind, ...where, allowed: false, reason: result.reason };
+    if (result.ok === false) return { target, kind, ...where, allowed: false, reason: result.reason };
     const reason = orderRefusal(result.layout, geometryOf(result.layout, measure), facts);
     return reason ? { target, kind, ...where, allowed: false, reason } : { target, kind, ...where, allowed: true, result: result.layout };
   };

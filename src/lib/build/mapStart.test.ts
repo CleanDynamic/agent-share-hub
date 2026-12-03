@@ -131,16 +131,16 @@ describe("restartFromBuild (MS-12 Part 6)", () => {
     // The maker's map: S2's box split in two, both dressed; S1 restyled with a note; Part A explained; a paper canvas.
     const ids = ["m-new", "m-new-split"];
     let made = splitBox(plain, S2, "down", 0.5, ["k6"], { newId: () => ids.shift() as string });
-    if (!made.ok) throw new Error(made.reason);
+    if (made.ok === false) throw new Error(made.reason);
     let old = made.layout;
     made = updateBox(old, S1, (each) => ({ ...each, title: "Classify first", explanation: "Sorted by intent.", style: { fill: "green", corners: 4 }, notes: { p1: "From March." }, notesSide: "left", show: { p1: ["text", "settings"] }, indent: { f2: 1 } }));
-    if (!made.ok) throw new Error(made.reason);
+    if (made.ok === false) throw new Error(made.reason);
     old = made.layout;
     made = updateBox(old, "m-new", (each) => ({ ...each, title: "The check", style: { border: "dashed" } }));
-    if (!made.ok) throw new Error(made.reason);
+    if (made.ok === false) throw new Error(made.reason);
     old = made.layout;
     made = setExplanation(old, "m-part-ws-a", "Two sessions side by side.");
-    if (!made.ok) throw new Error(made.reason);
+    if (made.ok === false) throw new Error(made.reason);
     old = { ...made.layout, background: "paper", dotGrid: true, numbers: "session", width: 1200, outlines: ["typed-s3"], hiddenLinks: ["p1>p4:uses"], linkGutters: { "p1>p4:uses": 1 } };
     const fresh = restartFromBuild(old, plain, measure, facts);
 

@@ -120,7 +120,7 @@ export function minBoxWidth(width: number): number {
 
 /** The narrowest a node may be: its boxes at their minimum, with the gutters and frames between them. */
 function minWidthOf(node: MapNode, boxMin: number): number {
-  if (node.kind === "box" || node.collapsed) return boxMin;
+  if (node.kind === "box" || (node as { collapsed?: boolean }).collapsed) return boxMin;
   if (node.kind === "region") return minWidthOf(node.child, boxMin) + 2 * REGION_INSET;
   const kids = node.children.map((kid) => minWidthOf(kid, boxMin));
   return node.dir === "across" ? sum(kids) + (kids.length - 1) * GUTTER : Math.max(...kids);
@@ -162,10 +162,10 @@ function widthsOf(layout: Pick<MapLayout, "root">, width: number): { spans: Map<
   let problem: string | null = rootMin > width + EPSILON ? MAP_GEOMETRY_COPY.canvasTooNarrow(Math.ceil(rootMin)) : null;
   /** MS-13: the first box that would be narrower than the minimum, for the refusal to name. */
   let narrow: string | null = null;
-  const firstBox = (node: MapNode): string => (node.kind === "box" || node.collapsed ? node.id : node.kind === "region" ? firstBox(node.child) : firstBox(node.children[0]));
+  const firstBox = (node: MapNode): string => (node.kind === "box" || (node as { collapsed?: boolean }).collapsed ? node.id : node.kind === "region" ? firstBox(node.child) : firstBox(node.children[0]));
   const place = (node: MapNode, x: number, w: number) => {
     spans.set(node.id, { x, width: w });
-    if (node.kind === "box" || node.collapsed) return;
+    if (node.kind === "box" || (node as { collapsed?: boolean }).collapsed) return;
     if (node.kind === "region") return place(node.child, x + REGION_INSET, w - 2 * REGION_INSET);
     if (node.dir === "down") return node.children.forEach((kid) => place(kid, x, w));
     const count = node.children.length;
@@ -315,7 +315,7 @@ export function geometryOf(layout: MapLayout, measure: Measure): MapGeometry {
     if (!inside.has(box.id)) {
       const width = (spans.get(box.id) as Span).width;
       let laid = slotsOf(box, width, measure);
-      if (!laid.ok) {
+      if (laid.ok === false) {
         narrow[box.id] = laid.needs;
         laid = slotsOf(box, width, measure, "stack");
       }
@@ -353,7 +353,7 @@ export function geometryOf(layout: MapLayout, measure: Measure): MapGeometry {
   const place = (node: MapNode, y: number, h: number) => {
     const { x, width } = spans.get(node.id) as Span;
     geometry.nodes[node.id] = { x, y, width, height: h };
-    if (node.kind === "box" || node.collapsed) geometry.leaves.push(node.id);
+    if (node.kind === "box" || (node as { collapsed?: boolean }).collapsed) geometry.leaves.push(node.id);
     if (node.kind === "box") {
       if (node.collapsed) return;
       const laid = contentsOf(node);

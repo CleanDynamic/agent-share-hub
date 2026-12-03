@@ -574,7 +574,7 @@ export function routeLines(geometry: MapGeometry, lines: readonly MapLine[], lay
   // like a gutter, at their middle. Its top holds the name tab and title, so it carries none.
   const frames: Rect[] = [];
   const walk = (node: MapNode) => {
-    if (node.kind === "box" || node.collapsed) return;
+    if (node.kind === "box" || (node as { collapsed?: boolean }).collapsed) return;
     if (node.kind === "region") {
       const rect = geometry.nodes[node.id];
       if (rect) frames.push(rect);

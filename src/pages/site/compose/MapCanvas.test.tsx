@@ -10,7 +10,7 @@ import { MAP_CANVAS_COPY, MapCanvas } from "./MapCanvas";
 function draw(name: MapSandboxName, mode: "maker" | "reader" = "maker", over: Partial<MapLayout> = {}) {
   const fixture = mapSandboxFixture(name);
   const layout = { ...(mapLayoutOf(fixture.making) ?? startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results)), ...over };
-  return render(<MapCanvas layout={layout} steps={fixture.steps} groups={fixture.groups} files={fixture.files} making={fixture.making} results={fixture.results} mode={mode} />);
+  return render(<MapCanvas layout={layout} steps={[...fixture.steps]} groups={[...fixture.groups]} files={[...fixture.files]} making={fixture.making} results={fixture.results} mode={mode} />);
 }
 
 const tileIds = () => screen.getAllByTestId("map-tile").map((tile) => tile.dataset.tileId);
@@ -138,10 +138,10 @@ describe("MapCanvas", () => {
     const fixture = mapSandboxFixture("supportInbox");
     const plain = startFromBuild(fixture.steps, fixture.groups, fixture.making, fixture.results);
     const folded = setCollapsed(plain, ["m-box-typed-s2", "m-part-ws-b"], true);
-    if (!folded.ok) throw new Error(folded.reason);
+    if (folded.ok === false) throw new Error(folded.reason);
     const stored = folded.layout;
     const frozen = JSON.stringify(stored);
-    render(<MapCanvas layout={stored} steps={fixture.steps} groups={fixture.groups} files={fixture.files} making={fixture.making} results={fixture.results} mode="reader" />);
+    render(<MapCanvas layout={stored} steps={[...fixture.steps]} groups={[...fixture.groups]} files={[...fixture.files]} making={fixture.making} results={fixture.results} mode="reader" />);
     // Collapsed: one line each, with the range and the count; their tiles aren't drawn.
     expect(screen.getAllByTestId("map-collapsed-facts").map((each) => each.textContent)).toEqual(["4–6 · 3 tiles", "7–8 · 3 tiles"]);
     expect(tileIds()).toEqual(["p1", "f2", "p3"]);

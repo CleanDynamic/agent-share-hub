@@ -33,7 +33,7 @@ describe("placesFor", () => {
 
   it("a tile from Sources: into its session's boxes, their right and bottom quarters, every edge", () => {
     const out = unplaceTile(inbox(), "c5");
-    if (!out.ok) throw new Error(out.reason);
+    if (out.ok === false) throw new Error(out.reason);
     const places = placesFor(out.layout, INBOX, FACTS, { source: "c5" });
     expect(find(places, "into", "m-s2")?.allowed).toBe(true);
     const split = find(places, "split", "m-s2", "right");

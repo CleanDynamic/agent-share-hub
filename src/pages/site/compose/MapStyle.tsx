@@ -210,7 +210,7 @@ export function useStyleTools({ editor, nameOf, announce, steps, files, results 
       fits: fitsOf,
       refusal: (next) => {
         const checked = editor.check({ ok: true, layout: next, changed: [] });
-        return checked.ok ? null : checked.reason;
+        return checked.ok === false ? checked.reason : null;
       },
       bends: routedBends,
     });

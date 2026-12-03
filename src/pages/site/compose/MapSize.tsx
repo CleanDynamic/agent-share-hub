@@ -43,7 +43,7 @@ export function useWidthHandle({ layout, apply, announce, nameOf, zoom }: WidthH
   const commit = useCallback(
     (asked: number, snap: boolean) => {
       const change = widthChange(layout, asked, nameOf, snap);
-      if (!change.ok) {
+      if (change.ok === false) {
         setRefused(change.reason);
         announce(change.reason);
         return false;
@@ -68,7 +68,7 @@ export function useWidthHandle({ layout, apply, announce, nameOf, zoom }: WidthH
     const start = from.current;
     if (!start) return;
     const change = widthChange(layout, start.width + (event.clientX - start.x) / zoom, nameOf);
-    setDrag({ width: change.width, reason: change.ok ? null : change.reason });
+    setDrag({ width: change.width, reason: change.ok === false ? change.reason : null });
   };
   const end = (event: PointerEvent<HTMLElement>) => {
     const start = from.current;

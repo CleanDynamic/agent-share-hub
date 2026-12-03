@@ -55,7 +55,7 @@ const finished = (over: Partial<MapLayout> = {}): MapLayout =>
 
 const geo = (map: MapLayout): MapGeometry => geometryOf(map, INBOX);
 const ok = <T extends { ok: boolean }>(result: T): Extract<T, { ok: true }> => {
-  if (!result.ok) throw new Error(`refused: ${(result as unknown as { reason: string }).reason}`);
+  if (result.ok === false) throw new Error(`refused: ${(result as unknown as { reason: string }).reason}`);
   return result as Extract<T, { ok: true }>;
 };
 
@@ -215,7 +215,7 @@ describe("allowedDrops", () => {
 
   it("MS-08: a tile from Sources goes into its session's boxes, splits their right or bottom quarter, or any edge", () => {
     const out = unplaceTile(finished(), "c5");
-    if (!out.ok) throw new Error(out.reason);
+    if (out.ok === false) throw new Error(out.reason);
     const drops = sourceDrops(out.layout, INBOX, FACTS, "c5");
     const into = drops.find((drop) => drop.kind === "into" && drop.target === "m-s2");
     expect(boxes(into?.result as MapLayout).find((one) => one.id === "m-s2")?.tiles).toEqual(["p4", "c5", "k6"]);
