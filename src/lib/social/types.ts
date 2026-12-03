@@ -124,7 +124,7 @@ export interface BuildComment {
   editedAt: string | null;
   /* CS-07: what the comment carries. All of these are absent (undefined) until the migration is applied, and null for a comment of words alone. */
   /** A quote of a piece, a suggested edit of one, or an output. */
-  workKind?: "quote" | "suggestion" | "output" | null;
+  workKind?: "quote" | "suggestion" | "output" | "rebuild" | null;
   /** The session or part the comment is about (a step is `nodeId`). */
   sessionKey?: string | null;
   partKey?: string | null;

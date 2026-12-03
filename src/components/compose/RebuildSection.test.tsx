@@ -528,4 +528,18 @@ describe("the rebuild section itself", () => {
     expect(screen.getByTestId("rebuild-note")).toHaveAccessibleName("What you changed and why");
     expect(screen.getByTestId("rebuild-note")).toBeRequired();
   });
+
+  it("offers to reply to the comment it answers, on by default, and says whose (CS-09b)", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RebuildSection lines={[]} diffed note="" onNoteChange={() => {}} source={null} reply={{ handle: "@sam", on: true, onChange }} />
+    );
+    const box = screen.getByTestId("rebuild-reply-toggle") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByTestId("rebuild-reply").textContent).toBe("Reply to @sam's comment with this rebuild");
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith(false);
+    rerender(<RebuildSection lines={[]} diffed note="" onNoteChange={() => {}} source={null} />);
+    expect(screen.queryByTestId("rebuild-reply")).toBeNull();
+  });
 });

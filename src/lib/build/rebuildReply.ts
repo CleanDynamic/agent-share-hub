@@ -101,3 +101,22 @@ export async function postRebuildReply(input: RebuildReplyInput): Promise<string
   if (inserted.error) throw inserted.error;
   return (inserted.data as { id: string }).id;
 }
+
+export interface RebuildReplyTarget {
+  rebuildId: string;
+  slug: string;
+  title: string;
+}
+
+/** The rebuild a reply carries, for drawing its card. Null when the column is not there, the reply carries none, or the rebuild cannot be read. */
+export async function readRebuildReplyTarget(commentId: string): Promise<RebuildReplyTarget | null> {
+  const link = await db.from("build_comments").select("rebuild_build_id").eq("id", commentId).maybeSingle();
+  if (missingColumn(link.error)) return null;
+  if (link.error) throw link.error;
+  const rebuildId = (link.data as { rebuild_build_id?: string | null } | null)?.rebuild_build_id ?? null;
+  if (!rebuildId) return null;
+  const built = await db.from("builds").select("id, slug, title").eq("id", rebuildId).maybeSingle();
+  if (built.error) throw built.error;
+  const row = built.data as { id: string; slug: string; title: string } | null;
+  return row ? { rebuildId: row.id, slug: row.slug, title: row.title } : null;
+}

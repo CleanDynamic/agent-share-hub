@@ -97,6 +97,7 @@ import {
   OutputActions,
   OutputView,
   WorkBox,
+  RebuildReplyCard,
   WorkTile,
   draftFor,
   emptyOutput,
@@ -802,7 +803,8 @@ function CommentItem({
           <>
             {/* CS-07: a quote or a suggestion shows the piece as the tile; an output shows under the words. */}
             {comment.workKind === "quote" || comment.workKind === "suggestion" ? <WorkTile comment={comment} directory={directory} slug={slug} phone={phone} /> : null}
-            {comment.body ? (
+            {comment.workKind === "rebuild" ? <RebuildReplyCard comment={comment} phone={phone} /> : null}
+            {comment.body && comment.workKind !== "rebuild" ? (
               // Plain text, line breaks kept. Never HTML.
               <p
                 data-testid="comment-body"

@@ -436,4 +436,4 @@ export {
 export { suggestFromProposal, suggestUses, type Suggestion } from "./suggest";
 export { placeChildNode, syncThreadCover } from "./composeCover";
 
-export { postRebuildReply, readAnsweredComment, writeAnswersComment, type AnsweredComment, type RebuildReplyInput } from "./rebuildReply";
+export { postRebuildReply, readAnsweredComment, readRebuildReplyTarget, type RebuildReplyTarget, writeAnswersComment, type AnsweredComment, type RebuildReplyInput } from "./rebuildReply";

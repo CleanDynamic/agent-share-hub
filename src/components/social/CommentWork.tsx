@@ -15,6 +15,8 @@ import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
+import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
+import { readRebuildReplyTarget } from "@/lib/build/rebuildReply";
 import { IMAGE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/media/uploadMedia";
 import { formatSize } from "@/lib/build/readerSteps";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -311,6 +313,38 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
       menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
       note={state === "changed" ? <ChangedSince name={name} to={to} /> : state === "gone" ? <PieceGone /> : null}
     />
+  );
+}
+
+/**
+ * CS-09b: a reply that carries a rebuild, drawn as the rebuild's card: its name as a link, the note (the reply's words) and the first
+ * change under it, and the piece menu a rebuild has. Nothing is drawn but the words until the rebuild can be read.
+ */
+export function RebuildReplyCard({ comment, phone }: { comment: BuildComment; phone: boolean }) {
+  const target = useQuery({
+    queryKey: ["build", "rebuildReply", comment.id],
+    queryFn: () => readRebuildReplyTarget(comment.id),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const found = target.data ?? null;
+  const line = useRebuildLine(found?.rebuildId, null);
+  if (comment.workKind !== "rebuild") return null;
+  return (
+    <div data-testid="comment-rebuild" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, padding: SPACE.sm, border: `1px solid ${t.line}`, borderRadius: 8, background: t.surface, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.xs }}>
+        {found ? (
+          <Link to={`/b2/${found.slug}`} data-testid="comment-rebuild-link" style={{ ...labelType, color: t.text, fontWeight: 600, textDecoration: "none" }}>
+            {found.title}
+          </Link>
+        ) : (
+          <span style={{ ...labelType, color: t.text2 }}>Rebuild</span>
+        )}
+        {found ? <PieceMenu size="build" piece={{ id: found.rebuildId, name: found.title }} build={{ id: found.rebuildId, slug: found.slug, title: found.title }} phone={phone} /> : null}
+      </div>
+      <RebuildNote note={comment.body} line={line} testId="comment-rebuild-note" />
+    </div>
   );
 }
 
