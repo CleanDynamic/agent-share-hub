@@ -31,7 +31,7 @@ vi.mock("@/lib/build", async (importOriginal) => ({
   publishRebuild: (draft: unknown, note: unknown) => publishRebuild(draft, note),
 }));
 
-import { serialiseChangeSet, changeSet, NO_CHANGES_REASON } from "@/lib/build";
+import { serialiseChangeSet, changeSet } from "@/lib/build";
 
 import { LineagePage } from "./LineagePage";
 import { RebuildPage } from "./RebuildPage";
@@ -92,7 +92,7 @@ const familyRow = (id: string, title: string, parent: string | null, depth: numb
 
 function LocationProbe() {
   const location = useLocation();
-  return <span data-testid="path">{`${location.pathname}${location.search}`}</span>;
+  return <span data-testid="path" data-hash={location.hash}>{`${location.pathname}${location.search}`}</span>;
 }
 
 function renderAt(path: string) {
@@ -127,85 +127,51 @@ beforeEach(() => {
   publishRebuild.mockResolvedValue({ ...DRAFT, status: "published" });
 });
 
-const settled = () => screen.findByTestId("rebuild-view");
+const arrived = (path: string) => waitFor(() => expect(screen.getByTestId("path").textContent).toBe(path));
 
 describe("RebuildPage (site frame)", () => {
-  it("sends a signed-out reader to sign in and back", async () => {
+  it("sends a signed-out reader to sign in and back, hash included", async () => {
     auth.isLoggedIn = false;
     auth.userId = null;
-    renderAt("/rebuild/invoice-triage");
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/login?redirect=%2Frebuild%2Finvoice-triage"));
+    renderAt("/rebuild/invoice-triage#session-s1");
+    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/login?redirect=%2Frebuild%2Finvoice-triage%23session-s1"));
     expect(startRebuild).not.toHaveBeenCalled();
   });
 
-  it("comes back to the reader's own draft rather than forking a second", async () => {
+  it("goes straight to the composer on the reader's own draft, with no page between (CS-09)", async () => {
     renderAt("/rebuild/invoice-triage");
-    await settled();
+    await arrived("/compose/draft?from=rebuild");
     expect(getRebuildDraft).toHaveBeenCalledWith({ sourceBuildId: "src", creatorId: "me" });
     expect(startRebuild).not.toHaveBeenCalled();
-    // Synth 14: the h1 is the family's fact; the draft and its source are said for screen readers.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("3 builds in this family");
-    expect(screen.getByText("Multi-currency triage: Rebuilding Invoice triage agent by @maya.")).toBeTruthy();
+    expect(screen.queryByTestId("rebuild-view")).toBeNull();
   });
 
-  it("starts one, once, when the reader has none", async () => {
+  it("starts one, once, when the reader has none, then goes to the composer", async () => {
     getRebuildDraft.mockResolvedValue(null);
     renderAt("/rebuild/invoice-triage");
-    await settled();
+    await arrived("/compose/draft?from=rebuild");
     expect(startRebuild).toHaveBeenCalledTimes(1);
     expect(startRebuild).toHaveBeenCalledWith({ sourceBuildId: "src" });
   });
 
-  it("lists what changed, line for line with serialiseChangeSet()", async () => {
-    renderAt("/rebuild/invoice-triage");
-    await settled();
-    const keys = screen.getAllByTestId("change-row").map((row) => row.getAttribute("data-change-key"));
-    expect(keys).toEqual(serialiseChangeSet(changeSet(sourceRecord as never, readyDraft as never)).map((line) => line.key));
-    expect(keys.length).toBeGreaterThan(0);
+  it("opens the composer on the copy of the step it started from (CS-09)", async () => {
+    // The copy's ids are new: s2 in the source is d2 in the draft.
+    renderAt("/rebuild/invoice-triage#node-s2");
+    await arrived("/compose/draft?from=rebuild&node=d2");
+    expect(getBuild).toHaveBeenCalledWith("src");
+    expect(getBuild).toHaveBeenCalledWith("draft");
   });
 
-  it("draws the family with the reader's draft, dashed, under its source", async () => {
-    renderAt("/rebuild/invoice-triage");
-    await settled();
-    await waitFor(() => expect(screen.getAllByTestId("family-node")).toHaveLength(3));
-    const draft = screen.getAllByTestId("family-node").find((element) => element.hasAttribute("data-draft"));
-    expect(draft?.getAttribute("href")).toBe("/b2/multi-currency-triage");
-    expect(screen.getByText("Your rebuild")).toBeTruthy();
-    expect(screen.queryByText(/reproduced/)).toBeNull();
-    expect(getBuildClocks).toHaveBeenCalledWith(["src", "other", "draft"]);
+  it("opens on the first step, keeping the hash, for a session or a part", async () => {
+    renderAt("/rebuild/invoice-triage#session-s1");
+    await arrived("/compose/draft?from=rebuild");
+    expect(screen.getByTestId("path").getAttribute("data-hash")).toBe("#session-s1");
+    expect(getBuild).not.toHaveBeenCalled();
   });
 
-  it("carries the credit the fork froze, and publishes through publishRebuild with the workspace's note", async () => {
-    renderAt("/rebuild/invoice-triage");
-    await settled();
-    expect(screen.getByTestId("rebuild-credit-line").textContent).toBe("Rebuilt from Invoice triage agent by @maya");
-    expect(screen.getByText("Ready to publish")).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Publish rebuild" }));
-    });
-    expect(publishRebuild).toHaveBeenCalledWith({ id: "draft", status: "draft", published_at: null }, "Euros too.");
-    await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/b2/multi-currency-triage"));
-  });
-
-  it("will not publish an untouched fork, and says why", async () => {
-    getBuild.mockImplementation(async (id: string) => (id === "src" ? sourceRecord : freshDraft));
-    renderAt("/rebuild/invoice-triage");
-    await settled();
-    const publish = screen.getByRole("button", { name: "Publish rebuild" }) as HTMLButtonElement;
-    expect(publish.disabled).toBe(true);
-    expect(screen.getByText("One thing before it can be published")).toBeTruthy();
-    expect(publish.getAttribute("aria-describedby")).toBe(screen.getByTestId("rebuild-publish-reason").id);
-    expect(screen.getByTestId("rebuild-next").textContent).toBe(NO_CHANGES_REASON);
-    fireEvent.click(publish);
-    expect(publishRebuild).not.toHaveBeenCalled();
-  });
-
-  it("keeps the draft by going back to its workspace", async () => {
-    renderAt("/rebuild/invoice-triage");
-    await settled();
-    fireEvent.click(screen.getByRole("button", { name: "Keep as draft" }));
-    expect(screen.getByTestId("path").textContent).toBe("/compose/draft?from=rebuild");
+  it("opens on the first step when a step cannot be paired", async () => {
+    renderAt("/rebuild/invoice-triage#node-gone");
+    await arrived("/compose/draft?from=rebuild");
   });
 
   it("says so when the slug names no build, and forks nothing", async () => {

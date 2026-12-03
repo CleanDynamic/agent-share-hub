@@ -322,6 +322,8 @@ export default function Compose() {
   // creator's attention lands rather than anything about the record.
   const fromRebuild =
     new URLSearchParams(location.search).get("from") === "rebuild";
+  // CS-09: the step of the copy the creator started from ("Rebuild from here" on a step).
+  const focusNodeId = new URLSearchParams(location.search).get("node");
 
   return (
     <>
@@ -330,6 +332,7 @@ export default function Compose() {
         compose={compose}
         justArrived={routed?.justArrived}
         fromRebuild={fromRebuild}
+        focusNodeId={focusNodeId}
       />
       {arrival ? <ArrivalNotice arrival={arrival} /> : null}
     </>
