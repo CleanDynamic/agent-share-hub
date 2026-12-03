@@ -15,7 +15,7 @@ import { Link } from "react-router-dom";
 
 import { WaterField } from "@/components/brand/FluidField";
 import { PieceMenu } from "@/components/build/PieceMenu";
-import { PieceTile } from "@/components/social/PieceTile";
+import { PieceView } from "@/components/build/PieceView";
 import { PieceActionsProvider, type PieceActions, type PieceBuild, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { PostCard } from "@/components/post/PostCard";
@@ -385,37 +385,61 @@ export function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; 
     const link = row.tile ? (row.tile.href ? { to: row.tile.href, label: row.tile.from ? LIBRARY_COPY.openIn(row.tile.from) : LIBRARY_COPY.openPiece } : null) : row.card ? { to: row.card.href, label: LIBRARY_COPY.openBuild } : null;
     return (
       <li data-testid="library-row" style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
-        <button
-          type="button"
-          aria-pressed={selected}
-          onClick={onSelect}
-          {...handlers}
-          style={{ display: "block", width: "100%", padding: 0, border: 0, background: "transparent", textAlign: "left", cursor: "pointer", borderRadius: 12, boxShadow: selected ? `0 0 0 2px ${t.selectedEdge}` : "none", ...ring(state.focusVisible) }}
-        >
-          {row.tile ? (
-            <PieceTile testId="library-tile" badge={row.tile.badge} name={row.tile.name} snapshot={row.tile.snapshot} phone={phone} />
-          ) : row.card ? (
+        {row.tile ? (
+          /* CS-13b: a piece is drawn in full, with menus and links of its own, so it cannot sit inside a button: the facts line below it selects. */
+          <div data-testid="library-tile-frame" style={{ borderRadius: 12, boxShadow: selected ? `0 0 0 2px ${t.selectedEdge}` : "none" }}>
+            <PieceView
+              testId="library-tile"
+              piece={row.tile.piece}
+              build={{ id: row.tile.buildId, slug: row.tile.slug, title: row.tile.from }}
+              saved={row.tile.saved}
+              prefer={row.tile.fromCopy ? "saved" : "live"}
+              badge={row.tile.badge}
+              name={row.tile.name}
+              phone={phone}
+              noLink
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={selected}
+            onClick={onSelect}
+            {...handlers}
+            style={{ display: "block", width: "100%", padding: 0, border: 0, background: "transparent", textAlign: "left", cursor: "pointer", borderRadius: 12, boxShadow: selected ? `0 0 0 2px ${t.selectedEdge}` : "none", ...ring(state.focusVisible) }}
+          >
             <div data-testid="library-build-card" style={tileStyle(false, phone)}>
               <div style={TILE_HEAD}>
                 <div style={TILE_TEXT}>
                   <span style={TILE_EYEBROW}>{LIBRARY_COPY.build}</span>
-                  <p style={TILE_TITLE}>{row.card.title}</p>
+                  <p style={TILE_TITLE}>{row.card?.title}</p>
                 </div>
               </div>
-              {row.card.outcome ? <p style={{ ...TILE_BODY, margin: 0, paddingLeft: 0, color: t.text2 }}>{row.card.outcome}</p> : null}
+              {row.card?.outcome ? <p style={{ ...TILE_BODY, margin: 0, paddingLeft: 0, color: t.text2 }}>{row.card.outcome}</p> : null}
               <div style={{ ...TILE_BODY, paddingLeft: 0 }}>
                 <span style={FOOT_FACTS}>{row.type}</span>
               </div>
             </div>
-          ) : null}
-        </button>
+          </button>
+        )}
         <span style={{ ...small, display: "block", lineHeight: "16px", padding: "0 4px" }}>
-          {facts.map((fact, index) => (
-            <span key={index}>
-              {index > 0 ? " · " : null}
-              <span style={{ color: row.state !== "same" && fact === STATE_WORD[row.state] ? STATE_COLOUR[row.state] : undefined }}>{fact}</span>
-            </span>
-          ))}
+          {row.tile ? (
+            <button type="button" data-testid="library-row-select" aria-pressed={selected} onClick={onSelect} {...handlers} style={{ ...small, lineHeight: "16px", padding: 0, border: 0, background: "transparent", cursor: "pointer", textAlign: "left", ...ring(state.focusVisible) }}>
+              {facts.map((fact, index) => (
+                <span key={index}>
+                  {index > 0 ? " · " : null}
+                  <span style={{ color: row.state !== "same" && fact === STATE_WORD[row.state] ? STATE_COLOUR[row.state] : undefined }}>{fact}</span>
+                </span>
+              ))}
+            </button>
+          ) : (
+            facts.map((fact, index) => (
+              <span key={index}>
+                {index > 0 ? " · " : null}
+                <span style={{ color: row.state !== "same" && fact === STATE_WORD[row.state] ? STATE_COLOUR[row.state] : undefined }}>{fact}</span>
+              </span>
+            ))
+          )}
           {link ? (
             <>
               {" · "}

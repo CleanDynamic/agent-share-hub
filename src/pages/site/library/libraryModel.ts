@@ -6,7 +6,7 @@
 
 import { pieceAddress } from "@/lib/build/addresses";
 import type { LibrarySavedItem, SavedKind } from "@/lib/library/savedItems";
-import type { PieceSnapshot } from "@/lib/social";
+import type { PieceKey } from "@/lib/social";
 import type { SourceStatus } from "@/lib/library/sourceVersions";
 import type { SavedBuild } from "@/lib/social";
 import type { ActivityEvent } from "@/lib/feed/activity";
@@ -83,13 +83,19 @@ export interface LibraryRow {
   card?: LibraryCard;
 }
 
-/** The tile a saved piece is drawn as, and the address of the piece it came from (null when the build is not known). */
+/** What a saved piece is drawn from (`PieceView`): the piece, its saved copy, and the build it came from (null when it is not known). */
 export interface LibraryTile {
-  snapshot: PieceSnapshot;
+  piece: PieceKey;
+  /** The copy as it was saved. */
+  saved: unknown;
+  /** A saved part is a tile with its steps kept inside it: it is drawn from its copy, never read from the build. */
+  fromCopy: boolean;
   badge: string;
   name: string;
-  /** "Café homepage": the build it came from, for the link under the tile. */
+  /** "Café homepage": the build it came from. */
   from: string | null;
+  buildId: string | null;
+  slug: string | null;
   href: string | null;
 }
 
@@ -203,31 +209,18 @@ export function savedItemRow(item: LibrarySavedItem, usedIn: ReadonlyMap<string,
   };
 }
 
-const methodText = (payload: Record<string, unknown>): string => text(payload.text) || text(payload.instructions) || text(payload.system_prompt);
 
-/** CS-13: a saved step, part or session as the shared tile, from its snapshot: the key text, the model and the tool, or the steps
-    a part or session holds. The snapshot is what was saved, so a source that is gone or edited still draws. */
-export function tileOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "snapshot">): LibraryTile | undefined {
+/** CS-13, CS-13b: what a saved step, part or session is drawn from. The copy is what was saved, so a source that is gone or edited still draws. */
+export function tileOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "snapshot" | "buildId">): LibraryTile | undefined {
   if (item.kind !== "step" && item.kind !== "part" && item.kind !== "session") return undefined;
-  const snap = item.snapshot;
-  const source = asRecord(snap.source);
-  const slug = text(source.buildSlug);
+  const source = asRecord(item.snapshot.source);
+  const slug = text(source.buildSlug) || null;
+  const ref = item.ref ?? "";
   const href = slug && item.ref ? pieceAddress(slug, { kind: item.kind === "session" ? "session" : "node", id: item.ref }) : null;
-  const from = text(source.buildTitle) || null;
-  const payload = asRecord(snap.payload);
-  const model = text(item.kind === "session" ? snap.model : payload.model) || null;
-  const tool = text(payload.tool) || text(source.tool) || null;
-  if (item.kind === "session") {
-    const prompts = Array.isArray(snap.prompts) ? (snap.prompts as { text?: unknown }[]) : [];
-    const steps = prompts.map((prompt, at) => ({ number: String(at + 1), title: text(prompt.text).split(/\s+/).slice(0, 8).join(" ") || "Prompt" }));
-    return { snapshot: { type: "session", title: text(snap.title) || null, payload: { model, tool }, steps }, badge: "S", name: "Session", from, href };
-  }
-  if (item.kind === "part") {
-    const children = Array.isArray(snap.children) ? (snap.children as { title?: unknown; type?: unknown }[]) : [];
-    const steps = children.map((child, at) => ({ number: String(at + 1), title: text(child.title) || text(child.type) || "Step" }));
-    return { snapshot: { type: text(snap.type) || "part", title: text(snap.title) || null, payload: { text: methodText(payload), model, tool }, ...(steps.length > 0 ? { steps } : null) }, badge: "P", name: "Part", from, href };
-  }
-  return { snapshot: { type: text(snap.type) || "prompt", title: text(snap.title) || null, payload: { text: methodText(payload), model, tool } }, badge: "·", name: "Step", from, href };
+  const common = { saved: item.snapshot, from: text(source.buildTitle) || null, buildId: item.buildId ?? (text(source.buildId) || null), slug, href };
+  if (item.kind === "session") return { ...common, piece: { kind: "session", key: ref }, fromCopy: false, badge: "S", name: "Session" };
+  if (item.kind === "part") return { ...common, piece: { kind: "part", key: ref }, fromCopy: true, badge: "P", name: "Part" };
+  return { ...common, piece: { kind: "step", id: ref }, fromCopy: false, badge: "·", name: "Step" };
 }
 
 /** What Copy puts on the clipboard for a saved item: its text, with a prompt per line for a session. */
