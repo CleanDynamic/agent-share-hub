@@ -2,6 +2,7 @@
    rest is what a reader of the post's build can do: copy the step's text, copy its link, suggest an edit (on the build page, where the
    comment box is), add it to a draft, save it, rebuild from it. A build that is only a draft's copy has no address or Save. */
 
+import { pieceAddress } from "@/lib/build/addresses";
 import { useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -35,7 +36,7 @@ export function PostPieceActions({ build, children }: { build: PostPieceBuild; c
         const text = build.nodes.find((node) => node.id === piece.id)?.text;
         if (text) void copyText(text);
       },
-      suggest: slug ? (_size, piece) => navigate(`/b2/${slug}#node-${piece.id}`) : undefined,
+      suggest: slug ? (_size, piece) => navigate(pieceAddress(slug, { kind: "node", id: piece.id ?? "" }) ?? `/b2/${slug}`) : undefined,
       rebuild: slug ? (_size, piece) => navigate(isLoggedIn ? `/rebuild/${slug}#node-${piece.id}` : `/login?redirect=${encodeURIComponent(`/rebuild/${slug}#node-${piece.id}`)}`) : undefined,
       save: build.buildId ? (saved ? { isSaved: (size, piece) => size === "step" && saved.isSaved("step", piece.id ?? ""), toggle: (size, piece) => size === "step" && saved.toggle("step", piece.id ?? "") } : null) : undefined,
       signIn: isLoggedIn ? undefined : loginBack,

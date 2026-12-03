@@ -28,3 +28,22 @@ Checked on disk at `d4f4d7e` on main (CS-05 merged).
 - Part 2: `BuildPage` reads through `parseAddress`; `StepsList` opens, scrolls and focuses a session or part head; `Comments` scrolls to and rings `#comment-`; the map selects the piece; a removed piece shows the one line -> verified by: `BuildSteps.reader.test.tsx`, `Comments.test.tsx`, `BuildPage.test.tsx`.
 - Part 3: writers call `pieceAddress` -> verified by: the notification, Library and post suites.
 - Part 4: Playwright `e2e/tier3/addresses.spec.ts`, `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## Found while building
+
+- The reader effect in `BuildPage.tsx` depended on `postLinks`, which `useReaderPostLinks` returns as a new object every render. Any `#node-`, `#session-` or `#part-` address on a build with parts or sessions made the effect call `setFocus` on every render (the focus counter reached 180 within a second). It now depends on `postLinks.firstStep`, which changes only with the build.
+- `Comments` reports a missing comment through `onCommentGone`; the page keeps that line until the hash changes.
+
+## Where each link is written now
+
+| Place | File | Writes |
+| --- | --- | --- |
+| Copy link in the piece menu | `pieceActions.tsx` | `pieceAddress` for step, session, part |
+| A comment notification | `resolveTarget.ts` | `#comment-<id>` (was `#comments`); `#comments` without an id |
+| A step notification | `resolveTarget.ts` | `#node-<id>` through `pieceAddress` |
+| The admin Reports list, a comment report | `reports.ts` | `#comment-<id>` (was `#comments`) |
+| A Library item's Open, and its menu's Comment and Suggest | `LibraryPage.tsx` | the piece's address (was the build's top, or a hand-built string) |
+| A post attachment's Suggest an edit | `PostPieceActions.tsx` | `#node-<id>` through `pieceAddress` |
+| A post's "From step" line on the build page | `PostBody.tsx` | `pieceHash` |
+| The phone What you need row, the List's file row | `PhoneBuild.tsx`, `BuildSteps.tsx` | `pieceHash` |
+| Feed items (`FeedPost.tsx`), Home and Activity cards | no change | they point at a whole build and carry no piece |

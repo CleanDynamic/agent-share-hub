@@ -14,6 +14,7 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
+import { pieceHash } from "@/lib/build/addresses";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
@@ -36,7 +37,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { SectionHead } from "@/components/vision/SectionHead";
-import { focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { borderFor } from "@/lib/theme/partColour";
 import { groupKey, groupKind, resultHoldsWord, shownGroups, type SessionGroup } from "@/lib/build/graph";
@@ -191,7 +192,8 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   /* `#node-{id}` in the address: the step's card, rung. A part that is not a step is What you need's row. */
   const focusKey = view.focus ? `${view.focus.id}:${view.focus.n}` : null;
   useEffect(() => {
-    if (!view.focus) return;
+    // CS-06: a session or a part is opened and its head focused by `StepsList`, not rung here.
+    if (!view.focus || view.focus.head) return;
     if (document.getElementById(stepDomId(view.focus.id))) go(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
@@ -220,6 +222,10 @@ export interface NeedPanelProps {
 
 /** The Map is loaded when a reader first chooses it, and not before (UI-P74). UI-P91: its refined fork. */
 const ReaderMap = lazy(() => import("./ReaderMap"));
+
+/** CS-06: what an address selects on the map: the step's tile, a session's first tile and box, a part's frame. */
+const selectedOnMap = (focus: BuildStepsView["focus"]): readonly string[] =>
+  !focus ? [] : focus.head === "session" ? [focus.id, ...(focus.key ? [focus.key] : [])] : [focus.id];
 
 /* ── type ── */
 
@@ -614,6 +620,33 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
 
+  /* CS-06: `#session-<key>` and `#part-<key>`: the session (and the part holding it) opens, its head comes to the middle and takes focus. */
+  const headKey = view.focus?.head ? `${view.focus.head}:${view.focus.key ?? view.focus.id}:${view.focus.n}` : null;
+  useEffect(() => {
+    const at = view.focus;
+    if (!at?.head) return;
+    const key = at.head === "session" ? (at.key ?? "") : at.id;
+    const partKey = at.head === "session" ? partsModel?.partOf.get(key) : key;
+    if (at.head === "session") setFolded((before) => (before.has(key) ? new Set([...before].filter((entry) => entry !== key)) : before));
+    if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
+    // A folded part or session draws its head a frame or two after it opens: look for it until it is there.
+    let frame = 0;
+    let tries = 0;
+    const land = () => {
+      const head = at.head === "session" ? headOf(key) : document.querySelector<HTMLElement>(`[data-workstream-group="${CSS.escape(key)}"] [data-testid="workstream-head"]`);
+      if (!head) {
+        if (++tries < 30) frame = window.requestAnimationFrame(land);
+        return;
+      }
+      centre(head);
+      head.focus({ preventScroll: true });
+      flashOutline(head);
+    };
+    frame = window.requestAnimationFrame(land);
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headKey]);
+
   /** A step's window: a prompt's own, any other step's part window. Selects the step, and remembers it for the way back. */
   const openStep = (id: string) => {
     opener.current = id;
@@ -809,7 +842,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => jumpTo(headOf(key))} /> : null}
       {map ? (
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
-          <ReaderMap view={view} announce={announce} onRead={openStep} phone={phone} />
+          <ReaderMap view={view} announce={announce} onRead={openStep} phone={phone} selected={selectedOnMap(view.focus)} />
         </Suspense>
       ) : (
         <PartRegistryProvider registry={registry}>
@@ -939,7 +972,7 @@ function ListRow({ row }: { row: NeedRow }) {
   return (
     <div data-testid="need-row" style={frame}>
       {file && stepsOfFile.length > 0 ? (
-        <Link to={{ hash: `#node-${stepsOfFile[0].id}` }} style={{ ...frame, flexGrow: 1 }}>
+        <Link to={{ hash: pieceHash({ kind: "node", id: stepsOfFile[0].id }) }} style={{ ...frame, flexGrow: 1 }}>
           {body}
         </Link>
       ) : (

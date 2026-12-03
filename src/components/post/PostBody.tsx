@@ -17,6 +17,7 @@
 // Heading in a post is a p with the heading style. `realHeadings` turns them
 // into h2 and h3 for a surface that wants an outline; it never emits an h1.
 
+import { pieceHash } from "@/lib/build/addresses";
 import { Fragment, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
@@ -263,7 +264,7 @@ function StepLine({ step, phone }: { step: unknown; phone: boolean }) {
   if (!refs || !entry || !target) return null;
   return (
     <a
-      href={`#node-${target.id}`}
+      href={pieceHash({ kind: "node", id: target.id })}
       data-post-step=""
       onClick={(event) => {
         event.preventDefault();

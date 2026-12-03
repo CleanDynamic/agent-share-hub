@@ -18,6 +18,7 @@
 
    A build from before the steps keeps today's phone pieces (the anatomy, the viewer and the timeline) on the Page shade. */
 
+import { pieceHash } from "@/lib/build/addresses";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
@@ -318,7 +319,7 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
                     title={needRow.title}
                     line={[line, needRow.extra].filter(Boolean).join(" · ") || undefined}
                     trail={file && needRow.download ? { kind: "node", node: <SmallDownload href={needRow.download} name={needRow.title} /> } : undefined}
-                    to={file && needRow.steps?.length ? `#node-${needRow.steps[0].id}` : undefined}
+                    to={file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
                   />
                 </div>
               );

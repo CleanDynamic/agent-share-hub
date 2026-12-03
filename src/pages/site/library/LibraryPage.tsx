@@ -16,6 +16,7 @@
    Use in a build; the Changed and Removed tabs;
    In collections (SV-25); the Filters and Sort controls (SV-24). */
 
+import { pieceAddress } from "@/lib/build/addresses";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -115,6 +116,10 @@ const regionOf = (reads: readonly ReadLike[], isMissing?: (data: unknown[]) => b
 
 
 
+
+/** CS-06: a saved step, part or session opens its build at that piece, never at the top of the page. */
+const savedPieceAddress = (item: LibrarySavedItem, slug: string): string | null =>
+  item.ref && (item.kind === "step" || item.kind === "part" || item.kind === "session") ? pieceAddress(slug, { kind: item.kind === "session" ? "session" : "node", id: item.ref }) : null;
 
 export default function LibraryPage() {
   const qc = useQueryClient();
@@ -481,7 +486,7 @@ export default function LibraryPage() {
       note: { value: drafts[item.id] ?? item.note ?? "", onChange: (value) => setDrafts((current) => ({ ...current, [item.id]: value })), onCommit: () => void commitNote(item) },
       onCopy: () =>
         void copyToClipboard(itemCopyText(item)).then((ok) => toast(ok ? "Copied." : "Couldn't copy that. Try again.")),
-      openHref: source.buildSlug ? `/b2/${source.buildSlug}` : undefined,
+      openHref: source.buildSlug ? (savedPieceAddress(item, source.buildSlug) ?? `/b2/${source.buildSlug}`) : undefined,
       onRemove: () => void removeItem(item),
       piece: pieceOf(item, source.buildSlug ?? null),
     };
@@ -494,7 +499,7 @@ export default function LibraryPage() {
     const size = item.kind === "session" ? "session" : "step";
     const buildId = item.buildId;
     const ref = item.ref;
-    const to = slug ? `/b2/${slug}${size === "session" ? `#session-${ref}` : `#node-${ref}`}` : null;
+    const to = pieceAddress(slug, { kind: size === "session" ? "session" : "node", id: ref });
     return {
       size,
       ref: size === "session" ? { key: ref, name: itemTitle(item) } : { id: ref, name: itemTitle(item) },

@@ -123,11 +123,12 @@ describe("getNotifications", () => {
 });
 
 describe("notificationHref", () => {
-  it("leads a build to the build, a comment to its comments", () => {
+  it("leads a build to the build, a comment to that comment", () => {
     expect(notificationHref(notification())).toBe("/b2/invoice-reader");
     expect(notificationHref(notification({ kind: "reply", target_type: "build_comment", target_id: "comment-1" }))).toBe(
-      "/b2/invoice-reader#comments",
+      "/b2/invoice-reader#comment-comment-1",
     );
+    expect(notificationHref(notification({ kind: "reply", target_type: "build_comment", target_id: null }))).toBe("/b2/invoice-reader#comments");
   });
 
   it("leads a follow to the follower, and a build the reader cannot read nowhere", () => {

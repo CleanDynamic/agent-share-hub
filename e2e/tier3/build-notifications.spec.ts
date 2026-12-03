@@ -21,8 +21,8 @@ const KINDS = [
   { kind: "rebuilt", body: "rebuilt your build", targetType: "build", build: 1, href: "/b2/build-1" },
   { kind: "published", body: "published a new build", targetType: "build", build: 2, href: "/b2/build-2" },
   { kind: "reproduced", body: "ran your build and it worked", targetType: "build", build: 1, href: "/b2/build-1" },
-  { kind: "comment", body: "commented on your build", targetType: "build_comment", build: 1, href: "/b2/build-1#comments" },
-  { kind: "reply", body: "replied to your comment", targetType: "build_comment", build: 2, href: "/b2/build-2#comments" },
+  { kind: "comment", body: "commented on your build", targetType: "build_comment", build: 1, href: `/b2/build-1#comment-${id(803)}` },
+  { kind: "reply", body: "replied to your comment", targetType: "build_comment", build: 2, href: `/b2/build-2#comment-${id(804)}` },
   { kind: "like", body: "liked your build", targetType: "build", build: 1, href: "/b2/build-1" },
   { kind: "follow", body: "started following you", targetType: "profile", build: null, href: `/profile/${THEM.username}` },
 ] as const;

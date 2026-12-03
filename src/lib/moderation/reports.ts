@@ -14,6 +14,7 @@
 // the one-line target summaries in at most two requests, one for the builds
 // and one for the comments, each only when the page holds a target of its kind.
 
+import { pieceAddress } from "@/lib/build/addresses";
 import {
   SocialError,
   currentUserId,
@@ -211,7 +212,7 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
       summary = comment
         ? {
             text: `“${excerpt(comment.body)}”${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
-            href: on ? `/b2/${on.slug}#comments` : null,
+            href: on ? pieceAddress(on.slug, { kind: "comment", id: row.target_id }) : null,
           }
         : { text: "A comment that is no longer there", href: null };
     }

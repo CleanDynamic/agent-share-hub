@@ -18,7 +18,8 @@ import { focusRing } from "@/lib/theme/focus";
 import { t } from "@/lib/theme/tokens";
 import type { NodeTree } from "@/lib/build/types";
 
-export type ReaderFocus = { id: string; n: number; open?: string; fromPost?: boolean };
+/** `head`: CS-06, an address named a session (`id` is its first step, `key` its key) or a part (`id` is its key): open it, scroll to its head and focus it. */
+export type ReaderFocus = { id: string; n: number; open?: string; fromPost?: boolean; head?: "session" | "part"; key?: string };
 
 export function useReaderPostLinks({
   tree,

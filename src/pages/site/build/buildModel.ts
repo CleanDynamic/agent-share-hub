@@ -267,7 +267,7 @@ export interface BuildStepsView {
    * `n` changes on every visit. CA-06 P3: a link in the post also opens the part's window (`open`, its `to`), and
    * `fromPost` has the window offer Back to the post.
    */
-  focus: { id: string; n: number; open?: string; fromPost?: boolean } | null;
+  focus: { id: string; n: number; open?: string; fromPost?: boolean; head?: "session" | "part"; key?: string } | null;
   /** CA-06 P3: Back to the post, from a window a link opened. */
   onBackToPost?: () => void;
   /** CA-06 P3: the build's sessions, for the session window. */
