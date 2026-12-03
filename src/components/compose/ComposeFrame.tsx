@@ -26,6 +26,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { matchNodes, rebuildPairsOf, withRebuildPair } from "@/lib/build";
+import { RebuildDecisionsContext, type RebuildDecisions } from "./rebuildDecisions";
 import type { Build, NodeTree, RequirementKey } from "@/lib/build";
 import type { ComposeBuild } from "@/hooks/useComposeBuild";
 import { useRebuildDiff } from "@/hooks/useRebuildDiff";
@@ -303,6 +305,34 @@ function ComposeWorkspace({
     selectedNodeId: compose.selectedNodeId,
     onSelect: compose.setSelectedNodeId,
   });
+  /* CS-09b: Restore copies a removed step back from the source, under the draft's step that stands where its parent stood. */
+  const restoreRemoved = useCallback(
+    (sourceNodeId: string) => {
+      const source = rebuild.source;
+      if (!source) return;
+      const find = (nodes: NodeTree[]): NodeTree | null => {
+        for (const node of nodes) {
+          if (node.id === sourceNodeId) return node;
+          const inside = find(node.children);
+          if (inside) return inside;
+        }
+        return null;
+      };
+      const node = find(source.tree);
+      if (!node) return;
+      const pairs = matchNodes(source.tree, compose.tree, rebuildPairsOf((build as { making?: unknown }).making));
+      drag.restoreNode(node, node.parent_id ? (pairs.draftBySource.get(node.parent_id) ?? null) : null, (restoredId) => {
+        // A source step with no carried identity could not be found again by the matcher, so the pairing is written down.
+        compose.patchBuild({ making: withRebuildPair((build as { making?: unknown }).making, restoredId, node.id) } as never);
+      });
+    },
+    [rebuild.source, compose.tree, build, drag]
+  );
+  const decisions = useMemo<RebuildDecisions>(() => {
+    const write = (draftNodeId: string, decision: string | null) =>
+      compose.patchBuild({ making: withRebuildPair((build as { making?: unknown }).making, draftNodeId, decision) } as never);
+    return { pair: (draftNodeId, sourceNodeId) => write(draftNodeId, sourceNodeId), keepNew: (draftNodeId) => write(draftNodeId, null) };
+  }, [compose, build]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
@@ -437,6 +467,7 @@ function ComposeWorkspace({
   const railScroll: React.CSSProperties = { overflowY: "auto", overflowX: "hidden" };
 
   return (
+    <RebuildDecisionsContext.Provider value={fromRebuild ? decisions : null}>
     <DndContext
       sensors={drag.sensors}
       collisionDetection={drag.collisionDetection}
@@ -531,6 +562,7 @@ function ComposeWorkspace({
               drag={drag}
               rebuildNodes={rebuild.nodes}
               rebuildRemoved={rebuild.removed}
+              onRestore={restoreRemoved}
             />
           </section>
 
@@ -605,6 +637,7 @@ function ComposeWorkspace({
         <DragGhost compose={compose} drag={drag} />
       </DragOverlay>
     </DndContext>
+    </RebuildDecisionsContext.Provider>
   );
 }
 

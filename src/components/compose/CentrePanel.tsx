@@ -48,9 +48,29 @@ const TABS: { view: CentreView; label: string; Icon: typeof GitBranch }[] = [
   { view: "sequence", label: "Sequence", Icon: ListOrdered },
 ];
 
+const stepName = (step: NodeRef) => step.title?.trim() || `Untitled ${step.type_label.toLowerCase()}`;
+
+/** " · Restore": copies the step back from the source, at its old place. */
+function RestoreButton({ step, onRestore }: { step: NodeRef; onRestore: (sourceNodeId: string) => void }) {
+  return (
+    <>
+      {" · "}
+      <button
+        type="button"
+        data-testid="rebuild-restore"
+        aria-label={`Restore ${stepName(step)}`}
+        onClick={() => onRestore(step.node_id)}
+        style={{ background: "none", border: 0, padding: 0, font: "inherit", color: t.action, textDecoration: "underline", cursor: "pointer" }}
+      >
+        Restore
+      </button>
+    </>
+  );
+}
+
 /** "1 step removed: Draft the reply", "3 steps removed: Draft the reply, and 2 more". */
 function removedLine(removed: readonly NodeRef[]): string {
-  const name = (step: NodeRef) => step.title?.trim() || `Untitled ${step.type_label.toLowerCase()}`;
+  const name = stepName;
   const more = removed.length - 1;
   return `${removed.length} ${removed.length === 1 ? "step" : "steps"} removed: ${name(removed[0])}${more > 0 ? `, and ${more} more` : ""}`;
 }
@@ -63,6 +83,8 @@ interface CentrePanelProps {
   rebuildNodes?: Map<string, NodeTreatment> | null;
   /** CS-09: source steps the rebuild no longer has. They have no row, so one line names them. */
   rebuildRemoved?: NodeRef[];
+  /** CS-09b: put a removed step back. Absent: the line names them and offers nothing. */
+  onRestore?: (sourceNodeId: string) => void;
 }
 
 export function CentrePanel({
@@ -71,6 +93,7 @@ export function CentrePanel({
   drag,
   rebuildNodes,
   rebuildRemoved,
+  onRestore,
 }: CentrePanelProps) {
   const [view, setView] = useState<CentreView>("anatomy");
   /** Once true it stays true: leaving the tab must not throw the query away and
@@ -170,9 +193,22 @@ export function CentrePanel({
         style={{ display: view === "anatomy" ? "block" : "none" }}
       >
         {rebuildRemoved && rebuildRemoved.length > 0 ? (
-          <p data-testid="rebuild-removed" style={{ fontSize: 12, color: t.text2, margin: "8px 12px" }}>
-            {removedLine(rebuildRemoved)}
-          </p>
+          <div data-testid="rebuild-removed" style={{ fontSize: 12, color: t.text2, margin: "8px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
+            <p style={{ margin: 0 }}>
+              {removedLine(rebuildRemoved)}
+              {onRestore && rebuildRemoved.length === 1 ? <RestoreButton step={rebuildRemoved[0]} onRestore={onRestore} /> : null}
+            </p>
+            {onRestore && rebuildRemoved.length > 1 ? (
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {rebuildRemoved.map((step) => (
+                  <li key={step.node_id}>
+                    {stepName(step)}
+                    <RestoreButton step={step} onRestore={onRestore} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         ) : null}
         <NodeTree
           tree={compose.tree}

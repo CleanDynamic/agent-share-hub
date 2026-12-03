@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NodeTree, NodeType } from "@/lib/build";
 import type { NodeTreatment } from "@/hooks/useRebuildDiff";
+import { DECISIONS_COPY, useRebuildDecisions } from "./rebuildDecisions";
 import { prefersReducedMotion } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t, tokenAlpha } from "@/lib/theme/tokens";
@@ -232,6 +233,7 @@ export function TreeNode({
   const nestRefused = isNestTarget && drag.hoverRejection !== null;
 
   const treatment: NodeTreatment | null = rebuildNodes ? (rebuildNodes.get(node.id) ?? null) : null;
+  const decisions = useRebuildDecisions();
   const treatmentKey = rebuildNodes ? (treatment?.kind ?? "inherited") : null;
 
 
@@ -368,6 +370,27 @@ export function TreeNode({
 
 
         {treatment ? <TreatmentPill treatment={treatment} /> : null}
+        {treatment?.kind === "unsure" && decisions ? (
+          <span data-testid="rebuild-decisions" role="group" aria-label={DECISIONS_COPY.unsure(treatment.sourceTitle)} style={{ display: "inline-flex", gap: 6, flexShrink: 0 }}>
+            {[
+              { key: "pair", label: DECISIONS_COPY.pair, run: () => decisions.pair(node.id, treatment.sourceNodeId) },
+              { key: "new", label: DECISIONS_COPY.keepNew, run: () => decisions.keepNew(node.id) },
+            ].map((action) => (
+              <button
+                key={action.key}
+                type="button"
+                data-testid={`rebuild-${action.key}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  action.run();
+                }}
+                style={{ background: "none", border: 0, padding: 0, font: "inherit", fontSize: 11, color: t.lit, textDecoration: "underline", cursor: "pointer" }}
+              >
+                {action.label}
+              </button>
+            ))}
+          </span>
+        ) : null}
 
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>

@@ -397,6 +397,12 @@ export interface NodeDrag {
   onDragEnd: (event: DragEndEvent) => void;
   /** Appends a node of `typeKey` at the end of the selected node's level. */
   addNode: (typeKey: string) => void;
+  /**
+   * CS-09b: copy a step the rebuild removed back from its source, at its old place, with `source_ref` set. One write, so one undo
+   * for anything that undoes writes; once it is back `changeSet` no longer lists it as removed. `parentId` is the draft's step
+   * that stands where the source's parent was (null: the top level).
+   */
+  restoreNode: (source: BuildNode, parentId: string | null, after?: (restoredId: string) => void) => void;
   isAdding: boolean;
   moveToTray: (nodeId: string) => void;
   removeNode: (nodeId: string) => void;
@@ -639,6 +645,51 @@ export function useNodeDrag({
     [buildId, onSelect, queryClient, queryKey, selectedNodeId]
   );
 
+  const restoreNode = useCallback(
+    (source: BuildNode, parentId: string | null, after?: (restoredId: string) => void) => {
+      setIsAdding(true);
+      chainRef.current = chainRef.current.then(async () => {
+        try {
+          const current = queryClient.getQueryData<BuildRecord | null>(queryKey);
+          const currentTree = current?.tree ?? [];
+          const list = listFor(currentTree, parentId) ?? currentTree;
+          const position = Math.min(Math.max(source.position, 0), list.length);
+          // The siblings from its old place on make room: one reorder, closed by the same call that writes the node.
+          const shifted = list.filter((node) => node.position >= position).map((node) => ({ id: node.id, parent_id: parentId, position: node.position + 1 }));
+          if (shifted.length > 0) await reorderNodes(buildId, shifted);
+          const created = await upsertNode({
+            build_id: buildId,
+            type: source.type,
+            title: source.title,
+            note: source.note,
+            payload: source.payload,
+            parent_id: parentId,
+            position,
+            source_ref: source.source_ref ?? { source: "rebuild", local_id: source.id },
+          } as never);
+          if (!mountedRef.current) return;
+          queryClient.setQueryData<BuildRecord | null>(queryKey, (record) => {
+            if (!record) return record;
+            const next = cloneTree(record.tree);
+            const siblings = listFor(next, parentId);
+            if (!siblings) return record;
+            for (const node of siblings) if (node.position >= position) node.position += 1;
+            siblings.push({ ...created, children: [] });
+            siblings.sort((a, b) => a.position - b.position);
+            return { ...record, tree: next };
+          });
+          onSelect(created.id);
+          after?.(created.id);
+        } catch (cause) {
+          toast.error(screenError(cause, "That step could not be restored", { source: "compose", context: "restoreNode" }));
+        } finally {
+          if (mountedRef.current) setIsAdding(false);
+        }
+      });
+    },
+    [buildId, onSelect, queryClient, queryKey]
+  );
+
   const activeNode = useMemo<BuildNode | null>(() => {
     if (!activeId) return null;
     const placed = findNode(tree, activeId);
@@ -665,6 +716,7 @@ export function useNodeDrag({
     onDragCancel,
     onDragEnd,
     addNode,
+    restoreNode,
     isAdding,
     moveToTray,
     removeNode,
