@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.4"
   }
   public: {
     Tables: {
@@ -618,11 +618,20 @@ export type Database = {
           body: string
           build_id: string
           created_at: string
+          deleted_at: string | null
           edited_at: string | null
           id: string
           is_hidden: boolean
+          media_kind: string | null
+          media_path: string | null
           node_id: string | null
           parent_id: string | null
+          part_key: string | null
+          session_key: string | null
+          snapshot: Json | null
+          used_at: string | null
+          used_by: string | null
+          work_kind: string | null
         }
         ComputedFields: never
         Insert: {
@@ -630,22 +639,40 @@ export type Database = {
           body: string
           build_id: string
           created_at?: string
+          deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_hidden?: boolean
+          media_kind?: string | null
+          media_path?: string | null
           node_id?: string | null
           parent_id?: string | null
+          part_key?: string | null
+          session_key?: string | null
+          snapshot?: Json | null
+          used_at?: string | null
+          used_by?: string | null
+          work_kind?: string | null
         }
         Update: {
           author_id?: string
           body?: string
           build_id?: string
           created_at?: string
+          deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_hidden?: boolean
+          media_kind?: string | null
+          media_path?: string | null
           node_id?: string | null
           parent_id?: string | null
+          part_key?: string | null
+          session_key?: string | null
+          snapshot?: Json | null
+          used_at?: string | null
+          used_by?: string | null
+          work_kind?: string | null
         }
         Relationships: [
           {
@@ -681,6 +708,20 @@ export type Database = {
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "build_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "build_comments_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "build_comments_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -7057,6 +7098,7 @@ export type Database = {
         Returns: number
       }
       delete_account_rows: { Args: { _uid: string }; Returns: undefined }
+      delete_build_comment: { Args: { _comment_id: string }; Returns: string }
       edge_rate_limit_hit: {
         Args: { _bucket: string; _limit: number; _window_seconds: number }
         Returns: boolean
