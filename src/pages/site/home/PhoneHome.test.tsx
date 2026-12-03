@@ -59,7 +59,7 @@ describe("PhoneHome", () => {
   });
 
   it("puts the one 'open in your spaces' row inside the feed, linking to the open topics", () => {
-    mount({ requests: { status: "ready", data: [{ id: "a", title: "A", detail: "", reward: null, href: "/x" }, { id: "b", title: "B", detail: "", reward: null, href: "/y" }] } });
+    mount({ requests: { status: "ready", data: [{ id: "a", title: "A", detail: "", href: "/x" }, { id: "b", title: "B", detail: "", href: "/y" }] } });
     const rows = screen.getAllByTestId("home-open-row");
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain("2 open in your spaces");

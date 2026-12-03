@@ -7,7 +7,9 @@ import { storedWorkstreamsOf, partLabelsOf, sessionsMetaOf, toolLabel } from "@/
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamsOf, workstreamMark } from "@/lib/build/workstreams";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
+import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
+import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
 /** The most characters the heading takes from the body's first line. */
@@ -25,16 +27,6 @@ export function splitBody(body: string): { heading: string; text: string } {
   const cut = first.lastIndexOf(" ", HEADING_MAX);
   const at = cut > 40 ? cut : HEADING_MAX;
   return { heading: first.slice(0, at).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
-}
-
-/** "£40", "£12.50". */
-export const rewardWords = (gbp: number): string => `£${Number.isInteger(gbp) ? gbp : gbp.toFixed(2)}`;
-
-/** "Closes 20 Nov". */
-export function closesWords(iso: string | null): string | null {
-  const at = iso ? new Date(iso) : null;
-  if (!at || Number.isNaN(at.getTime())) return null;
-  return `Closes ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
 }
 
 export const stepsWords = (n: number): string => `${n} ${n === 1 ? "step" : "steps"}`;
@@ -57,10 +49,33 @@ export function repliesDetail(digest: ReplyDigest | undefined, now: number): str
 
 export type CardAttachment =
   | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; plaque: PlaqueBuild | null; tiles: StripTileData[]; to: string | null }
-  | { kind: "step"; key: string; head: string; text: string }
+  | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
   | { kind: "line"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
+
+/** CS-10: a step attached to a post or reply, as the composer's tile and its menu draw it. */
+export interface AttachedPiece {
+  postId: string;
+  position: number;
+  buildId: string | null;
+  nodeId: string | null;
+  slug: string | null;
+  builderId: string | null;
+  /** The number badge: "4", or "·" when the step's place is not known. */
+  badge: string;
+  /** "Step 4 · Prompt". */
+  place: string;
+  snapshot: PieceSnapshot;
+  /** "from Café homepage by @ana"; null when the build is not known. */
+  origin: string | null;
+  /** A reply's suggested edit of the step: `snapshot` is the edit and keeps the piece as it was in `was`. */
+  suggestion: boolean;
+}
+
+export const PIECE_COPY = {
+  origin: (title: string, handle: string | null) => `from ${title}${handle ? ` by @${handle}` : ""}`,
+} as const;
 
 export interface PostCardData {
   id: string;
@@ -68,13 +83,11 @@ export interface PostCardData {
   author: { id: string; name: string; handle: string | null; avatarUrl: string | null };
   age: string;
   spaces: { slug: string; name: string }[];
-  reward: string | null;
   heading: string;
   text: string;
   attachments: CardAttachment[];
   stillOpen: boolean;
   tags: string[];
-  closes: string | null;
   replies: { count: number; people: { id: string; name: string; avatarUrl: string | null }[]; detail: string; to: string } | null;
   pinned: boolean;
   /** Shown to moderators only: the post is hidden. */
@@ -154,7 +167,35 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? node.title ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
-    return { kind: "step", key, head: `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· "), text };
+    const head = `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· ");
+    const suggestion = isSuggestionSnapshot(attachment.snapshot);
+    // The tile's words: a reply's suggestion is the edit; a published step is read as it is now; a draft's copy is as it was copied.
+    const read = suggestion
+      ? readSnapshot(attachment.snapshot)
+      : node
+        ? readSnapshot({ type: node.type, title: node.title, payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
+        : readSnapshot({ ...snapshot, payload: { ...payload, text: textOf(payload.text) || textOf(payload.source) } });
+    const copiedFrom = sourceOf(snapshot);
+    const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();
+    return {
+      kind: "step",
+      key,
+      head,
+      text,
+      piece: {
+        postId: post.id,
+        position: attachment.position,
+        buildId: attachment.buildId,
+        nodeId: attachment.nodeId,
+        slug: facts?.slug && facts.status !== "draft" ? facts.slug : null,
+        builderId: facts?.builderId ?? null,
+        badge: place >= 0 ? String(place + 1) : "·",
+        place: head,
+        snapshot: read ?? { type: type || "step", title: null, payload: { text } },
+        origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
+        suggestion,
+      },
+    };
   }
 
   if (attachment.kind === "session") {
@@ -217,13 +258,11 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),
-    reward: post.rewardGbp !== null && post.rewardGbp > 0 ? rewardWords(post.rewardGbp) : null,
     heading,
     text,
     attachments,
     stillOpen: post.stillOpen,
     tags: post.tags,
-    closes: closesWords(post.closesAt),
     replies: context.strip !== false && post.replyCount > 0 ? { count: post.replyCount, people: digest?.people ?? [], detail: repliesDetail(digest, context.now), to: href } : null,
     pinned: post.pinnedBy !== null,
     hidden: post.hiddenBy !== null && context.moderator?.(post) ? { by: context.handleOf?.(post.hiddenBy) ? `@${context.handleOf(post.hiddenBy)}` : "a moderator", reason: post.hiddenReason } : null,

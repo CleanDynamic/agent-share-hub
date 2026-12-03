@@ -26,6 +26,8 @@ import { radiusVar } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
+import { AttachedStep } from "./AttachedStep";
+import { usePieceState } from "./pieceStateContext";
 import { PostControl } from "./postControls";
 import { repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
 
@@ -122,15 +124,6 @@ function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: E
   );
 }
 
-function StepAttachment({ attachment }: { attachment: Extract<CardAttachment, { kind: "step" }> }) {
-  return (
-    <div style={{ ...tileBox, padding: "12px 14px", borderRadius: 12, border: 0, background: t.module }}>
-      <div style={{ ...plain, fontSize: 13, color: t.label }}>{attachment.head}</div>
-      <div style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", whiteSpace: "pre-wrap", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{attachment.text}</div>
-    </div>
-  );
-}
-
 /** One attachment as the card draws it. The New post window draws the same, with a way to mark a step of a build still open. */
 /** A topic's pictures and videos, exactly as a build's posts draw them: the post media grid, opening full size in the viewer. Nothing here is drawn another way. */
 export function PicturesBlock({ pictures }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[] }) {
@@ -148,7 +141,7 @@ export function PicturesBlock({ pictures }: { pictures: readonly Extract<CardAtt
 
 export function AttachmentView({ attachment, onPickTile, renderTile }: { attachment: CardAttachment; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
   if (attachment.kind === "build") return <BuildAttachment attachment={attachment} onPickTile={onPickTile} renderTile={renderTile} />;
-  if (attachment.kind === "step") return <StepAttachment attachment={attachment} />;
+  if (attachment.kind === "step") return <AttachedStep attachment={attachment} />;
   if (attachment.kind === "picture") return <PicturesBlock pictures={[attachment]} />;
   if (attachment.kind === "line") {
     return (
@@ -212,11 +205,14 @@ function HideReason({ onHide, onCancel }: { onHide: (reason: string) => void; on
   );
 }
 
+export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
+
 export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, reactions, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
+  const answered = usePieceState().answered.has(full.id);
   // The compact card keeps the head, the heading and the first attachment (all of a topic's pictures are one attachment there).
   const card: PostCardData = compact
-    ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, tags: [], closes: null, replies: null }
+    ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, tags: [], replies: null }
     : full;
   const [asking, setAsking] = useState(false);
   const [more, setMore] = useState(false);
@@ -257,7 +253,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
       <div style={{ gridColumn: 2, minWidth: 0 }}>
         {/* Synth 11: a pinned card says so above the author line, 13 in Text 2. */}
         {card.pinned ? <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.text2, marginBottom: 4 }}>Pinned</div> : null}
-        {/* Head: name, @handle · age · in spaces; the reward at the right end. */}
+        {/* Head: name, @handle · age · in spaces. */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, minHeight: xm ? xm.line : phone ? 20 : 24, marginBottom: x ? X_ROW_GAP : 4 }}>
           <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexWrap: phone || x ? "nowrap" : "wrap", alignItems: "baseline", columnGap: phone || x ? 4 : 6 }}>
             {phone ? (
@@ -276,7 +272,6 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               ))}
             </span>
           </div>
-          {card.reward ? <span style={{ ...plain, flex: "none", fontSize: 13, fontWeight: 500 }}>{card.reward}</span> : null}
           {phone ? (
             <PhoneMore onPress={() => setMore(true)} />
           ) : moderation || onReport || onMessage || onBlock ? (
@@ -345,13 +340,14 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
           </div>
         ) : null}
 
-        {card.stillOpen || card.tags.length > 0 || card.closes ? (
+        {card.stillOpen || card.tags.length > 0 || answered ? (
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 12 }}>
-            {card.stillOpen ? (
+            {answered ? (
+              <DashedSlot data-testid="post-answered" style={{ height: 22, padding: "0 8px", display: "inline-flex", alignItems: "center", ...plain, fontSize: 13, color: t.text2 }}>{ANSWERED_COPY.state}</DashedSlot>
+            ) : card.stillOpen ? (
               <DashedSlot style={{ height: 22, padding: "0 8px", display: "inline-flex", alignItems: "center", ...plain, fontSize: 13, color: t.text2 }}>Still open</DashedSlot>
             ) : null}
             {card.tags.length > 0 ? <span style={{ ...plain, fontSize: 13, color: label }}>{card.tags.map((tag) => `#${tag}`).join(" ")}</span> : null}
-            {card.closes ? <span style={{ ...plain, fontSize: 13, color: label }}>{card.closes}</span> : null}
           </div>
         ) : null}
 

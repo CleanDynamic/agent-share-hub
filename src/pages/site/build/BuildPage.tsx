@@ -162,6 +162,7 @@ import {
   type WhereNextRowView,
 } from "./buildModel";
 import { RebuildsBody, REBUILD_CARD } from "./RebuildsBody";
+import { DiscussedPosts, type DiscussedPostRow } from "./DiscussedPosts";
 import { RebuildsPanel, type RebuildCardView } from "./RebuildsPanel";
 import { ReplayBody } from "./ReplayBody";
 import { ResultFrame } from "./ResultFrame";
@@ -563,6 +564,12 @@ function BuildPageBody() {
   /* The New post window's content while it is open: the build attached (Start a topic about this build), or a breakage's words
      too (UX-09 P1, Where it broke). */
   const [startingTopic, setStartingTopic] = useState<NewPostDraft | null>(null);
+
+  /* CS-10: the posts that attach or link this build, once each, newest first, for "Discussed in 3 posts" under the rebuilds. */
+  const discussedPosts = useMemo<DiscussedPostRow[]>(
+    () => (discussed.data?.topics ?? []).map((post) => ({ id: post.id, heading: splitBody(post.body).heading, to: topicHref(post.id), handle: post.author?.handle ?? null })),
+    [discussed.data],
+  );
 
   const connections = useMemo<BuildConnections>(
     () => ({
@@ -1329,6 +1336,11 @@ function BuildPageBody() {
         {build.status !== "draft" && rebuildCardViews.length > 0 ? (
           <LowerPanel testId="build-rebuilds-panel">
             <RebuildsPanel rebuilds={rebuildCardViews} sourceSlug={build.slug} />
+          </LowerPanel>
+        ) : null}
+        {build.status !== "draft" && discussedPosts.length > 0 ? (
+          <LowerPanel testId="build-discussed-panel">
+            <DiscussedPosts posts={discussedPosts} />
           </LowerPanel>
         ) : null}
         {whereNext.isError && whereNext.data === undefined ? (

@@ -37,7 +37,6 @@ import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO } from "@/lib/theme/type";
 
 import { PhoneHome } from "./PhoneHome";
 import { RebuildPost } from "./RebuildPost";
@@ -789,7 +788,6 @@ export function RequestsSection({ requests, scope = "spaces" }: { requests: Home
               <span style={{ display: "block", ...rowTitle(), ...ellipsis }}>{row.title}</span>
               <span style={{ display: "block", ...rowMeta(), ...ellipsis }}>{row.detail}</span>
             </span>
-            {row.reward ? <span style={{ fontFamily: DM_MONO, fontSize: 15, fontWeight: 500, lineHeight: "20px", color: t.text, whiteSpace: "nowrap" }}>{row.reward}</span> : null}
           </RowLink>
         ))
       }

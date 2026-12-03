@@ -9,6 +9,7 @@
 import { toolName } from "@/lib/tools/registry";
 
 import { signEntryMedia } from "./media";
+import { isSuggestionSnapshot } from "./pieceState";
 import { listPosts, type ListPostsOptions, type PostsPage } from "./posts";
 import { db, AUTHOR_EMBED, postLayerError, unique, type Post } from "./types";
 
@@ -26,6 +27,9 @@ export interface CardBuildFacts {
   last_confirmed_at: string | null;
   last_confirmed_model: string | null;
   published_at: string | null;
+  /** CS-10: who built it, for a piece's origin line ("from Café homepage by @ana"). */
+  builderId?: string | null;
+  builder?: string | null;
   /** Only for a build with a session or a part attached. */
   making?: unknown;
 }
@@ -45,6 +49,9 @@ export interface CardNode {
   text: string | null;
   /** The session a top-level prompt belongs to. */
   session: string | null;
+  /** CS-10: the model and harness a step names, for its tile's footer. */
+  model?: string | null;
+  tool?: string | null;
 }
 
 export interface CardWork {
@@ -54,9 +61,9 @@ export interface CardWork {
 
 export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
 
-const BUILD_FACTS = "id, slug, title, made_with, status, reproduction_count, last_confirmed_at, last_confirmed_model, published_at";
+const BUILD_FACTS = "id, slug, title, made_with, status, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
 const NODE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session";
+  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool";
 
 interface BuildRow {
   id: string;
@@ -69,6 +76,8 @@ interface BuildRow {
   last_confirmed_at: string | null;
   last_confirmed_model: string | null;
   published_at: string | null;
+  creator_id?: string | null;
+  creator?: { username: string | null } | { username: string | null }[] | null;
 }
 
 /** UX-06: a build's harness from `made_with`: the first tool, by its name. */
@@ -87,7 +96,8 @@ export function workNamedBy(posts: readonly Post[]): { builds: string[]; strips:
     if (post.aboutBuildId) builds.push(post.aboutBuildId);
     if (post.aboutNodeId) steps.push(post.aboutNodeId);
     for (const attachment of post.attachments) {
-      if (attachment.kind === "media" || !attachment.buildId || attachment.snapshot) continue;
+      // A copy from a draft carries its own words; a reply's suggestion still names a published step, which is read for its place.
+      if (attachment.kind === "media" || !attachment.buildId || (attachment.snapshot && !isSuggestionSnapshot(attachment.snapshot))) continue;
       builds.push(attachment.buildId);
       if (attachment.kind === "build" || attachment.kind === "session" || attachment.kind === "step") strips.push(attachment.buildId);
       if (attachment.kind === "step" && attachment.nodeId) steps.push(attachment.nodeId);
@@ -129,7 +139,9 @@ export async function readNamedWork(named: ReturnType<typeof workNamedBy>): Prom
 
   const facts = new Map<string, CardBuildFacts>();
   for (const row of (builds.data ?? []) as BuildRow[]) {
-    facts.set(row.id, { ...row, madeWith: harnessOf(row.made_with) });
+    const { creator, creator_id: builderId, ...rest } = row;
+    const profile = Array.isArray(creator) ? creator[0] : creator;
+    facts.set(row.id, { ...rest, madeWith: harnessOf(row.made_with), builderId: builderId ?? null, builder: profile?.username ?? null });
   }
   for (const row of (making.data ?? []) as { id: string; making: unknown }[]) {
     const known = facts.get(row.id);

@@ -15,7 +15,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { FilterChip } from "@/components/brand/FilterChip";
 import { PhonePills } from "@/components/phone/PhonePills";
-import { PostCard } from "@/components/post/PostCard";
+import { ANSWERED_COPY, PostCard } from "@/components/post/PostCard";
 import { PostControl } from "@/components/post/postControls";
 import type { PostCardData } from "@/components/post/postCardModel";
 import type { RowEngagement } from "@/components/social/EngagementRow";
@@ -86,6 +86,8 @@ export interface PostViewProps {
   actions: ReplyActions;
   /** The one open reply box: at the foot of the Thread, or under the reply it answers. */
   replyBox?: { at: "foot" | string; node: ReactNode };
+  /** CS-10: the post's one state, set and undone by the person who started it. Absent: not theirs, or not available yet. */
+  answered?: { on: boolean; onToggle: () => void };
   /** Part 5: the Wall, drawn when `tab` is wall. */
   wall?: ReactNode;
   /** Part 6: what the Wall puts on the switch's row (Line up steps). */
@@ -211,6 +213,11 @@ export function PostView(view: PostViewProps) {
           ))}
         </div>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 16, marginLeft: "auto" }}>
+          {view.answered ? (
+            <PostControl aria-pressed={view.answered.on} onClick={view.answered.onToggle}>
+              {view.answered.on ? ANSWERED_COPY.undo : ANSWERED_COPY.mark}
+            </PostControl>
+          ) : null}
           {tab === "wall" ? view.wallRow : null}
           <span style={words(13, t.label)}>Oldest first</span>
         </span>

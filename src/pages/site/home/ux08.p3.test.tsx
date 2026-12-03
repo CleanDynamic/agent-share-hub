@@ -48,11 +48,11 @@ const mount = (over: Partial<HomeViewProps>) =>
   );
 
 describe("UX-08 P3 · stillOpenRows", () => {
-  it("is the heading, `@maya · in Claude Code`, the reward and the topic's address, three at most", () => {
+  it("is the heading, `@maya · in Claude Code` and the topic's address, three at most, and never a reward", () => {
     const rows = stillOpenRows(POSTS);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toEqual({ id: "p1", title: "Session 3 is missing", detail: "@maya · in Claude Code", reward: "£40", href: "/openbuilds/topics/p1" });
-    expect(rows[1]).toMatchObject({ detail: "@maya", reward: null });
+    expect(rows[0]).toEqual({ id: "p1", title: "Session 3 is missing", detail: "@maya · in Claude Code", href: "/openbuilds/topics/p1" });
+    expect(rows[1]).toMatchObject({ detail: "@maya" });
     expect(rows[2]).toMatchObject({ detail: "in Claude Code" });
   });
 });
@@ -70,7 +70,7 @@ describe("UX-08 P3 · Home's Still open section", () => {
     expect(rows[0].getAttribute("href")).toBe("/openbuilds/topics/p1");
     expect(rows[0].textContent).toContain("Session 3 is missing");
     expect(rows[0].textContent).toContain("@maya · in Claude Code");
-    expect(rows[0].textContent).toContain("£40");
+    expect(rows[0].textContent).not.toContain("£");
     expect(screen.queryByText(/Open requests/)).toBeNull();
   });
 

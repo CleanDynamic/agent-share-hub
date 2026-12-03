@@ -78,7 +78,7 @@ describe("Home hides what has nothing to show", () => {
 
   it("with an open topic, the right panel shows it and not the published builds", () => {
     width = 1000;
-    mount({ ...NOTHING, requests: { status: "ready", data: [{ id: "r1", title: "Make it work offline", detail: "@maya · in Bakery site", reward: "£40", href: "/bounties/r1/solve" }] } });
+    mount({ ...NOTHING, requests: { status: "ready", data: [{ id: "r1", title: "Make it work offline", detail: "@maya · in Bakery site", href: "/bounties/r1/solve" }] } });
     expect(headings(room())).toEqual(["1 open in your spaces"]);
     expect(screen.queryByRole("region", { name: "Your published builds" })).toBeNull();
   });

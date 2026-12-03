@@ -136,7 +136,7 @@ describe("NewPostWindow", () => {
     draw();
     fireEvent.click(await screen.findByRole("button", { name: "Attach work" }));
     fireEvent.click(await screen.findByRole("button", { name: /Scorer/ }));
-    expect(await screen.findByText("Step 2 · Prompt")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Step 2 · Prompt" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Step 2 · Prompt" })).toBeInTheDocument();
   });
 
@@ -148,7 +148,7 @@ describe("NewPostWindow", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Post" }), { target: { value: "Can @kit make this faster?\nIt takes four seconds." } });
     fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
     fireEvent.click(await screen.findByRole("button", { name: /Scorer/ }));
-    await screen.findByText("Step 2 · Prompt");
+    await screen.findByRole("group", { name: "Step 2 · Prompt" });
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     expect(onClose).toHaveBeenCalled();
     // At the top of the list before the database has answered.

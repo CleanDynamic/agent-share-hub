@@ -22,7 +22,7 @@ export interface World {
   posts: Row[];
   /** UX-07: the signed-in reader's notifications, as rc_notify writes them. */
   notifications: Row[];
-  created: { rpc: Row[]; spaces: Row[]; patches: Row[] };
+  created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[] };
   seq: number;
   /** Requests the feed made, for specs that look at what was asked. */
   asked: string[];
@@ -71,7 +71,7 @@ export function newWorld(): World {
     members: [{ space_id: claude.id, user_id: KIT.id, role: "moderator" }],
     posts: [post(1), post(2), post(3), post(4)],
     notifications: [],
-    created: { rpc: [], spaces: [], patches: [] },
+    created: { rpc: [], spaces: [], patches: [], answered: [] },
     seq: 0,
     asked: [],
     hold: { release: null, armed: false },
@@ -247,6 +247,16 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         post_spaces: spaces.map((space) => ({ space: { id: space.id, slug: space.slug, name: space.name } })),
       });
       return reply(route, id, 200);
+    }
+
+    // CS-10: Answered, set and undone by the person who started the post (supabase/migrations/20261205120000_cs10_post_pieces.sql).
+    if (table === "rpc/set_post_answered" && method === "POST") {
+      const input = body() as Row;
+      world.created.answered.push(input);
+      const post = world.posts.find((entry) => entry.id === input._post_id && entry.author_id === ME.id);
+      if (!post) return reply(route, { code: "42501", message: "only the person who started a post marks it Answered" }, 403);
+      post.answered_at = input._answered ? new Date().toISOString() : null;
+      return reply(route, post.answered_at);
     }
 
     // UX-07: the reader's notifications; opening one marks it read.

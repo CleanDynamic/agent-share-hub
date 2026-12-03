@@ -127,7 +127,17 @@ export interface TileOptionsProps extends Omit<ButtonHTMLAttributes<HTMLButtonEl
 
 /** The options button: 26 square, transparent, radius 6, the `more` glyph in `--label`; hover the control and `--text`. */
 export function TileOptions({ label, phone = false, style, ...rest }: TileOptionsProps) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  // The menu this opens (Radix `Trigger asChild`) hands its own pointer and focus handlers in `rest`; they run first, as in `TextButton`,
+  // so the press that opens the menu is not replaced by the press that paints the button.
+  const { state, handlers } = useInteractive<HTMLButtonElement>({
+    onMouseEnter: rest.onMouseEnter,
+    onMouseLeave: rest.onMouseLeave,
+    onFocus: rest.onFocus,
+    onBlur: rest.onBlur,
+    onPointerDown: rest.onPointerDown,
+    onPointerUp: rest.onPointerUp,
+    onPointerCancel: rest.onPointerCancel,
+  });
   const side = phone ? size.touch : size.controlSmall;
   return (
     <button

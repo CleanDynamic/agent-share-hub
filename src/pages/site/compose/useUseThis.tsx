@@ -14,6 +14,7 @@ import type { NodeTree } from "@/lib/build";
 import type { Step } from "@/lib/build/graph";
 import { creditOf } from "@/lib/build/credit";
 import { USE_THIS_COPY, creditPayload, pairSuggestion, resultOf, versionsOf, type Choice } from "@/lib/build/useThis";
+import { parseReplyUseId, markReplySuggestionUsed, replySuggestionAsComment } from "@/lib/openbuilds/pieceState";
 import { getComment, markSuggestionUsed } from "@/lib/social";
 
 import { UseThisPanel } from "./UseThisPanel";
@@ -38,7 +39,7 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, current }
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<string | null>(null);
-  const comment = useQuery({ queryKey: ["use-this-comment", wanted], queryFn: () => getComment(wanted as string), enabled: Boolean(wanted && buildId), staleTime: 0 });
+  const comment = useQuery({ queryKey: ["use-this-comment", wanted], queryFn: () => (parseReplyUseId(wanted) ? replySuggestionAsComment(wanted as string) : getComment(wanted as string)), enabled: Boolean(wanted && buildId), staleTime: 0 });
 
   const close = useCallback(() => {
     const next = new URLSearchParams(params);
@@ -69,8 +70,9 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, current }
           setGone(USE_THIS_COPY.failed);
           return;
         }
-        await markSuggestionUsed(row.id).catch(() => null);
+        await (parseReplyUseId(row.id) ? markReplySuggestionUsed(row.id) : markSuggestionUsed(row.id)).catch(() => null);
         await queryClient.invalidateQueries({ queryKey: [COMMENTS_KEY, buildId] });
+        await queryClient.invalidateQueries({ queryKey: ["posts", "pieceState"] });
         close();
       } finally {
         setBusy(false);
