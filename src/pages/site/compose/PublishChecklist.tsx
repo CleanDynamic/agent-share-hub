@@ -35,6 +35,7 @@ export function PublishFrame({
   body,
   footer,
   closeFocus,
+  after,
 }: {
   open: boolean;
   onClose: () => void;
@@ -45,6 +46,8 @@ export function PublishFrame({
   footer: ReactNode;
   /** Called as the window closes: true keeps focus where it is, so an action's target can take it. */
   closeFocus?: () => boolean;
+  /** Under the button row: a line that goes with the footer's action. */
+  after?: ReactNode;
 }) {
   const phone = useIsPhone();
   const focus = useWindowFocus(open, (event) => {
@@ -56,6 +59,7 @@ export function PublishFrame({
         <div data-testid={testId} style={{ display: "flex", flexDirection: "column", minWidth: 0, padding: "0 16px" }}>
           {body}
           <div style={footerStyle(true)}>{footer}</div>
+          {after}
         </div>
       </BottomSheet>
     );
@@ -76,6 +80,7 @@ export function PublishFrame({
             {body}
           </div>
           <div style={footerStyle(false)}>{footer}</div>
+          {after}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

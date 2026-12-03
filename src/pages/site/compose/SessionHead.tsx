@@ -8,6 +8,7 @@
    The head writes nothing. Its callbacks (`ops`) are the maker's; a reader's build page draws its own head. */
 
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { useRemovedKeysLine } from "./removedKeys";
 import { FindHit } from "@/components/build/FindHit";
 import { useAnnounce } from "./BuildAnnouncer";
 import { useItemRing } from "./buildFocus";
@@ -242,6 +243,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
+  const keysRemoved = useRemovedKeysLine(session.key);
   /* SV-05 P1: a number that changes where it stands crossfades, old over new; its slot is as wide as the build's widest number. */
   const numberRef = useCrossfade<HTMLSpanElement>(session.number, undefined, true);
   const drop = useNestSession(session.key);
@@ -310,6 +312,12 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         {conversation ? (
           <span data-testid="session-conversation" style={quiet(t.text2)}>
             {conversation}
+          </span>
+        ) : null}
+        {/* CS-12: the connector took keys out of this session's import. */}
+        {keysRemoved ? (
+          <span data-testid="session-keys-removed" style={quiet(t.text2)}>
+            {keysRemoved}
           </span>
         ) : null}
         {/* F50: the date at the right, at least 12 from what stands before it (the row's 8 and 4 more). */}

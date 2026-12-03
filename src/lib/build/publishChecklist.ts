@@ -11,6 +11,7 @@ import { PUBLISH_ORDER, type PublishKey } from "@/pages/site/compose/composeMode
 
 import { canSucceedLater } from "@/lib/errors/code";
 
+import { POSTING_COPY } from "./secretScan";
 import { postPlainText, splitThread, type ThreadDoc } from "./thread";
 
 export type ChecklistAction = "add_cover" | "add_title" | "add_description" | "add_prompt" | "go_to" | "show_apps" | "open_card" | "add_unsent" | "discard_unsent" | "remove_session";
@@ -238,6 +239,8 @@ export interface ConfirmRow {
 export const CONFIRM_COPY = {
   title: (title: string): string => `Publish ${title}?`,
   line: "Visible to anyone with the link.",
+  /** CS-12: what posting allows, in one line under the button row. */
+  reuse: POSTING_COPY.reuse,
   public: "Public",
   private: "Private",
   privateRow: "Your sessions not in the build, Recently removed",

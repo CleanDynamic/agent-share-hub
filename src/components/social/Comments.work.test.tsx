@@ -118,3 +118,77 @@ describe("comments that carry work", () => {
     expect(screen.getByText("I still say this.")).toBeTruthy();
   });
 });
+
+/* CS-12: a comment with a key in it can't be posted: its words, a pasted output, a file, a suggestion's edit, a reply. */
+describe("a comment that holds a key", () => {
+  const TOKEN = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+  const LINE = (where: string) => `${where} contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting.`;
+
+  function showSignedIn(request: { piece: PieceView["key"]; mode: "quote" | "suggest"; at: number } | null = null) {
+    auth.user = { id: "me" };
+    listComments.mockResolvedValue({ comments: [], rows: [], nextAfter: null, workAvailable: true });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/b2/invoice-reader"]}>
+          <Comments build={{ id: "b1", slug: "invoice-reader" }} pieces={directory} request={request as never} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+  const postButton = () => screen.getByRole("button", { name: "Post" }) as HTMLButtonElement;
+
+  it("holds Post on its words, with the masked line", async () => {
+    showSignedIn();
+    fireEvent.change(await screen.findByRole("textbox", { name: "Add a comment" }), { target: { value: `deploy with ${TOKEN}` } });
+    expect(screen.getByTestId("work-secret")).toHaveTextContent(LINE("Your comment"));
+    expect(postButton().disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment" }), { target: { value: "deploy with the token from settings" } });
+    expect(screen.queryByTestId("work-secret")).toBeNull();
+    expect(postButton().disabled).toBe(false);
+  });
+
+  it("holds Post on a pasted output", async () => {
+    showSignedIn();
+    fireEvent.click(await screen.findByTestId("attach-text"));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Paste the text" }), { target: { value: `$ env\n${TOKEN}` } });
+    expect(screen.getByTestId("work-secret")).toHaveTextContent(LINE("The output"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a comment" }), { target: { value: "here it is" } });
+    expect(postButton().disabled).toBe(true);
+  });
+
+  it("holds Post on an attached text file, and never shows the file's value", async () => {
+    showSignedIn();
+    await screen.findByTestId("attach-file");
+    const input = screen.getByTestId("work-file-input") as HTMLInputElement;
+    const file = new File([`A=1\n${TOKEN}\n`], ".env", { type: "text/plain" });
+    fireEvent.change(input, { target: { files: [file] } });
+    const line = await screen.findByTestId("work-secret");
+    expect(line).toHaveTextContent(LINE("The output"));
+    expect(line.textContent).not.toContain("1234567890abcdefghij");
+    expect(postButton().disabled).toBe(true);
+  });
+
+  it("holds Post on a suggestion whose edited text has a key", async () => {
+    showSignedIn({ piece: { kind: "step", id: "n4" }, mode: "suggest", at: 1 });
+    const box = await screen.findByRole("textbox", { name: /text/i });
+    fireEvent.change(box, { target: { value: `Build the homepage.\n${TOKEN}` } });
+    expect(screen.getByTestId("work-secret")).toHaveTextContent(LINE("Your suggestion"));
+    expect(postButton().disabled).toBe(true);
+  });
+
+  it("holds a reply", async () => {
+    auth.user = { id: "me" };
+    const rows = [comment("a")];
+    listComments.mockResolvedValue({ comments: nestComments(rows), rows, nextAfter: null, workAvailable: true });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><Comments build={{ id: "b1", slug: "invoice-reader" }} pieces={directory} request={null} /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /reply/i }));
+    fireEvent.change(await screen.findByRole("textbox", { name: /Reply to/ }), { target: { value: TOKEN } });
+    expect(screen.getByTestId("work-secret")).toHaveTextContent(LINE("Your comment"));
+    expect((screen.getByRole("button", { name: "Post reply" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

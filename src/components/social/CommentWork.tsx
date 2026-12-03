@@ -11,7 +11,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useEffect, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
@@ -21,7 +21,7 @@ import { IMAGE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/media/uploadMedia";
 import { formatSize } from "@/lib/build/readerSteps";
 import { pieceAddress } from "@/lib/build/addresses";
 import { signEntryMedia } from "@/lib/openbuilds/media";
-import { isReadableAsText, scanForSecrets } from "@/lib/secrets/scan";
+import { isReadableAsText, locateSecrets } from "@/lib/secrets/scan";
 import {
   OUTPUT_FILE_MAX_BYTES,
   WORK_COPY,
@@ -202,6 +202,40 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
   );
 }
 
+/* ── Keys in what is about to be posted (CS-12) ── */
+
+export interface CommentSecret {
+  /** "Your comment", "Your suggestion", "The output". */
+  where: string;
+  /** Masked: "nfp_…4f2a". */
+  preview: string;
+}
+
+/**
+ * Every key in the comment as it stands: its words, a suggestion's edited text, model and tool, an output's pasted text, and (for a
+ * file) what was found when it was picked. Post is held while there is any. Pure; the previews are masked.
+ */
+export function commentSecrets(words: string, work: WorkDraft | null): CommentSecret[] {
+  const found = (where: string, text: string): CommentSecret[] => locateSecrets(text).map((hit) => ({ where, preview: hit.preview }));
+  const out = found(WORK_COPY.secretWhere.words, words);
+  if (work?.kind === "suggestion") out.push(...found(WORK_COPY.secretWhere.suggestion, [work.text, work.model, work.tool].join("\n")));
+  if (work?.kind === "output") out.push(...(work.mode === "text" ? found(WORK_COPY.secretWhere.output, work.text) : work.findings.map((preview) => ({ where: WORK_COPY.secretWhere.output, preview }))));
+  return out;
+}
+
+/** One alert line for each, in the words the Post step uses. */
+export function SecretLines({ secrets }: { secrets: readonly CommentSecret[] }) {
+  return (
+    <>
+      {secrets.map((secret, index) => (
+        <p key={`${secret.where}-${secret.preview}-${index}`} role="alert" data-testid="work-secret" style={{ ...QUIET_LINE, color: t.text }}>
+          {WORK_COPY.secretFound(secret.where, secret.preview)}
+        </p>
+      ))}
+    </>
+  );
+}
+
 /* ── An output, in the box ── */
 
 /**
@@ -211,7 +245,7 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
 export async function pickedOutput(file: File, from: string): Promise<{ draft: Extract<WorkDraft, { kind: "output" }> } | { problem: string }> {
   const kind = mediaKindOf(file.type);
   if (file.size > limitFor(kind)) return { problem: WORK_COPY.tooBig(formatSize(limitFor(kind)) ?? "") };
-  const findings = isReadableAsText(file) ? scanForSecrets(await file.text()).map((finding) => finding.kind) : [];
+  const findings = isReadableAsText(file) ? locateSecrets(await file.text()).map((finding) => finding.preview) : [];
   return { draft: { kind: "output", mode: "file", file, text: "", from, findings } };
 }
 
@@ -223,15 +257,6 @@ function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkD
       <X size={14} strokeWidth={1.5} aria-hidden />
     </IconAction>
   );
-
-  // The text a person pastes is scanned as they type.
-  useEffect(() => {
-    if (draft.mode !== "text") return;
-    const kinds = scanForSecrets(draft.text).map((finding) => finding.kind);
-    if (kinds.join("|") !== draft.findings.join("|")) onChange({ ...draft, findings: kinds });
-    // `draft` changes with every keystroke; the comparison above stops the loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.text, draft.mode]);
 
   return (
     <div data-testid="work-output" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
@@ -248,11 +273,6 @@ function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkD
           {remove}
         </div>
       )}
-      {draft.findings.map((kind) => (
-        <p key={kind} role="alert" data-testid="work-secret" style={{ ...QUIET_LINE, color: t.text }}>
-          {WORK_COPY.secretFound(kind)}
-        </p>
-      ))}
       {directory && directory.steps.length > 0 ? (
         <label style={{ display: "flex", alignItems: "center", gap: SPACE.xs, minWidth: 0 }}>
           <span style={{ ...labelType, color: t.text2, flexShrink: 0 }}>{WORK_COPY.fromStep}</span>

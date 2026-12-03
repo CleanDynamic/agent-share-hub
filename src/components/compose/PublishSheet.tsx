@@ -64,6 +64,7 @@ import {
   type RequirementKey,
 } from "@/lib/build";
 import { Button } from "@/components/ui/button";
+import { POSTING_COPY, type StepSecret } from "@/lib/build/secretScan";
 
 import { elevation } from "@/lib/theme/elevation";
 import { r } from "@/lib/theme/radius";
@@ -301,6 +302,10 @@ export interface PublishSheetProps {
    * rows simply close the sheet.
    */
   onFocusRequirement?: (key: RequirementKey) => void;
+  /** CS-12: what looks like a key in any step. Any here holds Post, even on a live build. */
+  secrets?: readonly StepSecret[];
+  /** Selects the step a secret is in; the sheet closes first. */
+  onFocusStep?: (nodeId: string) => void;
 }
 
 export function PublishSheet({
@@ -315,6 +320,8 @@ export function PublishSheet({
   publishError,
   sections,
   onFocusRequirement,
+  secrets = [],
+  onFocusStep,
 }: PublishSheetProps) {
   const narrow = useIsNarrow();
   const media = useComposeMedia();
@@ -339,7 +346,7 @@ export function PublishSheet({
   const srcByPath = useSignedMedia(rows);
 
   const isLive = build.status === "published" || build.status === "gallery";
-  const canPublish = (readiness.ready || isLive) && !isPublishing;
+  const canPublish = (readiness.ready || isLive) && !isPublishing && secrets.length === 0;
   const missing = completeness?.missing ?? [];
   const blocking = useMemo(
     () => new Set(readiness.blocking.map((item) => item.key)),
@@ -555,6 +562,22 @@ export function PublishSheet({
               >
                 {publishError.message}
               </p>
+            ) : secrets.length > 0 ? (
+              secrets.map((secret, index) => (
+                <p key={`${secret.nodeId}-${secret.field}-${index}`} role="alert" data-testid="publish-secret" style={{ ...dataText, margin: 0, color: t.text }}>
+                  {POSTING_COPY.secretFound(secret)}{" "}
+                  {secret.nodeId ? (
+                  <button
+                    type="button"
+                    data-testid="publish-secret-link"
+                    onClick={() => goTo(() => onFocusStep?.(secret.nodeId as string))}
+                    style={{ ...dataText, padding: 0, background: "transparent", borderWidth: 0, borderStyle: "none", color: t.action, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
+                  >
+                    {POSTING_COPY.goToStep(secret)}
+                  </button>
+                  ) : null}
+                </p>
+              ))
             ) : !canPublish && readiness.reason ? (
               <p data-testid="publish-blocked-reason" style={{ ...dataText, margin: 0, color: t.text2 }}>
                 {readiness.reason}
@@ -577,6 +600,7 @@ export function PublishSheet({
               {isPublishing ? "Publishing…" : "Publish"}
             </Button>
 
+            <span data-testid="publish-reuse" style={{ ...labelText, color: t.text2 }}>{POSTING_COPY.reuse}</span>
             <span style={{ ...labelText, color: t.text2 }}>{KEEP_EDITING}</span>
           </div>
         </div>

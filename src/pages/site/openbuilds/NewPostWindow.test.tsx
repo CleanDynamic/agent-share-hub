@@ -77,6 +77,16 @@ describe("NewPostWindow", () => {
     expect(screen.getByRole("button", { name: "Post" })).toBeInTheDocument();
   });
 
+  it("refuses a post whose words hold a key, and keeps the window open", async () => {
+    const { onClose } = draw();
+    const box = (await screen.findByRole("textbox", { name: "Post" })) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Deploy with NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a" } });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    expect(await screen.findByText(/looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a/)).toBeInTheDocument();
+    expect(createPost).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("says Write something or attach work at once, under the box, and sends nothing", async () => {
     const { onClose } = draw();
     fireEvent.click(await screen.findByRole("button", { name: "Post" }));

@@ -226,6 +226,38 @@ function importSessions(): ImportSessionsTable {
   ).from(IMPORTS_TABLE);
 }
 
+/**
+ * CS-12: how many keys the connector removed from each import a draft took in, by the import's id (the key of its session).
+ * Read from the claimed rows' `secret_findings`; empty when none was removed or the rows can't be read. Never throws.
+ */
+export async function readRemovedKeys(buildId: string): Promise<Record<string, number>> {
+  try {
+    const { data, error } = await (
+      supabase as unknown as {
+        from: (table: string) => {
+          select: (columns: string) => { eq: (column: string, value: string) => { limit: (count: number) => RowResult<{ id: string; secret_findings: unknown }> } };
+        };
+      }
+    )
+      .from(IMPORTS_TABLE)
+      .select("id, secret_findings")
+      .eq("build_id", buildId)
+      .limit(200);
+    if (error || !data) return {};
+    const out: Record<string, number> = {};
+    for (const row of data) {
+      const total = asFindings(row.secret_findings).reduce((sum, finding) => sum + finding.count, 0);
+      if (total > 0) out[row.id] = total;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** "1 key removed on import", "3 keys removed on import". The words of the Sessions row and of the waiting list. */
+export const keysRemovedLine = (count: number): string => `${count} ${count === 1 ? "key" : "keys"} removed on import`;
+
 function asCount(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

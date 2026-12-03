@@ -517,6 +517,7 @@ function ComposeWorkspace({
           onOpenTray={isSingleColumn ? () => setTrayOpen(true) : undefined}
           onOpenInspector={isSingleColumn ? () => setInspectorOpen(true) : undefined}
           onFocusRequirement={focusRequirement}
+          onFocusStep={compose.setSelectedNodeId}
           rebuild={rebuild}
         />
 

@@ -166,6 +166,8 @@ import type { Drawn } from "@/lib/build/buildSelection";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { GroupLabelsProvider } from "./groupLabels";
+import { RemovedKeysProvider } from "./removedKeys";
+import { POSTING_COPY, scanBuildForSecrets, type BuildTexts } from "@/lib/build/secretScan";
 import { useReferenceActions } from "./useReferenceActions";
 import { DetailsReferencesProvider, type DetailsReferencesValue } from "./DetailsReferences";
 import type { ReferenceWindows as ReferenceWindowsImpl } from "./ReferenceWindows";
@@ -1890,6 +1892,11 @@ function SandboxPageBody() {
     const visit = (list: readonly Step[]): Attachment[] => list.flatMap((step) => [...(step.attachments ?? []).filter((attachment) => attachment.kind === "picture" && attachment.mediaId), ...visit([...step.children, ...(step.sentWith ?? [])])]);
     return visit(steps);
   }, [steps]);
+  /* CS-12: a key in any step, the title, the description, the post or a session stops Publish, with the same masked line as the sheet. */
+  const secretBlockers = useMemo(
+    () => scanBuildForSecrets({ ...((build ?? {}) as unknown as BuildTexts), title: viewProps.title, outcome: viewProps.description }, tree).map((secret) => ({ line: POSTING_COPY.secretFound(secret), stepId: secret.nodeId })),
+    [build, viewProps.title, viewProps.description, tree],
+  );
   const checklist = useMemo(
     () =>
       publishChecklist({
@@ -1898,7 +1905,7 @@ function SandboxPageBody() {
         description: viewProps.description,
         cover: viewProps.cover?.kind ?? null,
         tiles: tileCount,
-        blockers: runtimeFound.blockers,
+        blockers: [...runtimeFound.blockers, ...secretBlockers],
         threadHold,
         reminders: runtimeFound.reminders,
         appless: appless,
@@ -1908,7 +1915,7 @@ function SandboxPageBody() {
         empty: emptyToPublish,
         opens: stillOpenCount,
       }),
-    [stillOpenCount, missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
+    [stillOpenCount, missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, secretBlockers, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
   );
   /* CA-25 P2: what Confirm lists, read when it opens: the post as it stands, and the parts, sessions, tiles and files. */
   const confirmInput = useCallback(
@@ -3001,6 +3008,7 @@ function SandboxPageBody() {
           }
         }}
       />
+      <RemovedKeysProvider buildId={buildId}>
       <PartRegistryProvider registry={registry}>
       <GroupLabelsProvider making={makingDrawn} onOpen={referenceActions.openGroup}>
       <DetailsReferencesProvider value={detailsRefs}>
@@ -3224,6 +3232,7 @@ function SandboxPageBody() {
       </DetailsReferencesProvider>
       </GroupLabelsProvider>
       </PartRegistryProvider>
+      </RemovedKeysProvider>
       {library ? (
         <Suspense fallback={null}>
           <AddFromLibrary
