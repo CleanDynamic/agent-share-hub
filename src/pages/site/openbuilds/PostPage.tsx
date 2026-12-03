@@ -22,6 +22,7 @@ import { crumbHeading } from "@/components/shell/breadcrumbTrail";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { centre } from "@/components/build/partNav";
 import { PageArrival } from "@/components/shell/PageArrival";
+import { PieceStateProvider } from "@/components/post/pieceStateContext";
 import { PostControl } from "@/components/post/postControls";
 import { splitBody, toCardData } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
@@ -31,6 +32,7 @@ import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
 import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, reactToPost, removeReaction, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
+import { NO_PIECE_STATE, readPieceState, setPostAnswered, type PieceState } from "@/lib/openbuilds/pieceState";
 import { NO_REACTIONS, readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { openTopicThread, type TopicShareState } from "@/lib/messaging/topics";
@@ -43,7 +45,7 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
 import { ReactionRow } from "./ReactionRow";
-import { REPLY_BOX_ID, ReplyBox } from "./ReplyBox";
+import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
 import { PostView, type PostSideBuild } from "./PostView";
@@ -72,6 +74,9 @@ import { screenError } from "@/lib/auth/authMessages";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const EMPTY_EXTRAS: PostPageExtras = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), steps: new Map(), liked: new Set(), crowd: null };
+
+/** Every post of the thread, at every depth it holds. */
+const idsOf = (thread: PostThread): string[] => [thread.id, ...thread.replies.flatMap(idsOf)];
 
 /** A post in the thread with this change, at whatever depth it is. */
 function patchThread(thread: PostThread, id: string, change: (post: PostThread) => PostThread): PostThread {
@@ -260,6 +265,11 @@ export default function PostPage() {
   const shown = thread ? withoutHidden(thread) : null;
   const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
+  /* CS-10: Answered, and the suggestions the builder took. Two columns the migration adds: until it is applied this reads `ready: false`
+     and neither is offered. Read beside the thread; it needs only the posts' ids. */
+  const pieceKey = ["posts", "pieceState", id, viewerId] as const;
+  const pieceRead = useQuery({ queryKey: pieceKey, queryFn: () => readPieceState(idsOf(thread!)), enabled: thread !== null && !authLoading, staleTime: 30_000 });
+  const pieces: PieceState = pieceRead.data ?? NO_PIECE_STATE;
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
@@ -312,6 +322,38 @@ export default function PostPage() {
     items = [replyItem(root, 0, context)];
     filter = { label: `Replies to ${root.author?.handle ? `@${root.author.handle}` : "this reply"}`, onShowAll: () => move({ reply: null }) };
   }
+
+  /* CS-10: Answered is set and undone by the person who started the post, on the post itself, and shows at once. */
+  const toggleAnswered = async () => {
+    if (!shown || shown.authorId !== viewerId) return;
+    const on = !pieces.answered.has(shown.id);
+    const was = qc.getQueryData<PieceState>(pieceKey);
+    const answered = new Set(pieces.answered);
+    if (on) answered.add(shown.id);
+    else answered.delete(shown.id);
+    qc.setQueryData(pieceKey, { ...pieces, answered });
+    try {
+      if (!(await setPostAnswered(shown.id, on))) qc.setQueryData(pieceKey, was);
+    } catch (error) {
+      qc.setQueryData(pieceKey, was);
+      refused(error, "setPostAnswered", SAVE_FAILED);
+    }
+  };
+
+  /* CS-10: the step the reply is about, when a reader may suggest an edit to it: published, with words, and the database can keep one. */
+  const suggestTarget: SuggestTarget | null = (() => {
+    if (!pieces.ready || !viewerId || !about?.buildId) return null;
+    const facts = data.work.builds.get(about.buildId);
+    const node = data.work.nodes.get(about.buildId)?.find((candidate) => candidate.id === about.nodeId);
+    if (!facts || facts.status === "draft" || !node?.text) return null;
+    return {
+      buildId: about.buildId,
+      nodeId: node.id,
+      badge: /^Step (\d+)/.exec(about.label)?.[1] ?? "·",
+      place: about.label,
+      snapshot: { type: node.type, title: node.title, payload: { text: node.text, ...(node.model ? { model: node.model } : null), ...(node.tool ? { tool: node.tool } : null) }, source: { build_id: facts.id, build_title: facts.title, build_slug: facts.slug } },
+    };
+  })();
 
   const builds = shown ? buildReplies(shown).length : 0;
   // Synth 11: the side panel lists the builds in the replies, as the Wall draws them.
@@ -372,6 +414,7 @@ export default function PostPage() {
             onRemoveAbout={() => setAbout(null)}
             signInTo={signInTo}
             draftTitle={replyDraftTitle(shown)}
+            suggest={at === "foot" ? suggestTarget : null}
             bar={phone}
             onSent={() => {
               setReplyAt("foot");
@@ -401,10 +444,11 @@ export default function PostPage() {
         {arriving || !shown || !card ? (
           <PostLoadingView />
         ) : (
-          <>
+          <PieceStateProvider value={pieces}>
             {/* UX-09 Q5: the reader's own replies here that the site's moderators hid. */}
             <SiteHiddenNotice entries={ownHidden} />
             <PostView
+              answered={pieces.ready && shown.parentId === null && shown.authorId === viewerId ? { on: pieces.answered.has(shown.id), onToggle: () => void toggleAnswered() } : undefined}
               crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }, ...(crowd ? [{ label: crowd.space.name, to: `/openbuilds/spaces/${crowd.space.slug}` }] : [])]}
               card={card}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
@@ -460,7 +504,7 @@ export default function PostPage() {
               }}
               side={{ space, builds: sideBuilds }}
             />
-          </>
+          </PieceStateProvider>
         )}
       </PageArrival>
       <ReportDialog target={reporting} onClose={() => setReporting(null)} />

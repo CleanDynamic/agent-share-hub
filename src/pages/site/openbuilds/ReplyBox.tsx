@@ -29,7 +29,11 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
+import { suggestionChangesPiece, suggestionSnapshotOf } from "@/lib/openbuilds/pieceState";
+import type { PieceSnapshot } from "@/lib/social/work";
+
 import { AttachPicker } from "./AttachPicker";
+import { SUGGEST_COPY, SuggestionEditor } from "./SuggestionEditor";
 import { makeReplyDraft, replyTileInput, type ReplyStepTile } from "@/lib/openbuilds/replyDraft";
 
 import { EMPTY_REPLY, replyHasContent, sendReply, type ReplyDraft } from "./sendReply";
@@ -61,6 +65,17 @@ export interface ReplyBoxProps {
   onSent?: () => void;
   /** Prompt 21: the phone's pinned reply bar, in place of the Card. The logic below is the same. */
   bar?: boolean;
+  /** CS-10: the step the reply is about, when a reader may suggest an edit to it (a published step, and the database can keep one). */
+  suggest?: SuggestTarget | null;
+}
+
+/** CS-10: a step a reply can suggest an edit to. `snapshot` is the step as it is now. */
+export interface SuggestTarget {
+  buildId: string;
+  nodeId: string;
+  badge: string;
+  place: string;
+  snapshot: PieceSnapshot;
 }
 
 const textLine = (size: 13 | 15, color: string): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0 });
@@ -76,7 +91,7 @@ function RemoveLink({ onClick, label }: { onClick: () => void; label: string }) 
 
 const EMPTY_TILE: ReplyStepTile = { kind: "prompt", text: "", tool: null, model: null };
 
-export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, pick, onSent, bar = false }: ReplyBoxProps) {
+export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, pick, onSent, bar = false, suggest = null }: ReplyBoxProps) {
   const qc = useQueryClient();
   const { user, profile } = useAuth();
   const viewerId = user?.id ?? null;
@@ -87,6 +102,8 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
   const [preview, setPreview] = useState<string | null>(null);
   // Part 3: the step tile being made, or null. It is the reply's one attachment while it is open.
   const [tile, setTile] = useState<ReplyStepTile | null>(null);
+  // CS-10: the words of a suggested edit being written, or null while none is. It is the reply's one attachment while it is open.
+  const [edit, setEdit] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const field = useInteractive<HTMLTextAreaElement>();
@@ -137,11 +154,19 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
 
   const send = async () => {
     const made = tile && tile.text.trim() ? tile : null;
-    // A step tile stands for the reply's one attachment until its draft is made.
-    const sent: ReplyDraft = { ...draft, about, ...(made ? { attachment: { input: { kind: "step", buildId: "pending", nodeId: "pending" } } } : null) };
+    const edited = suggest && edit !== null ? { title: suggest.snapshot.title, payload: { ...suggest.snapshot.payload, text: edit } } : null;
+    if (suggest && edited && !suggestionChangesPiece(suggest.snapshot, edited)) return setNotice(SUGGEST_COPY.noChange);
+    // A step tile stands for the reply's one attachment until its draft is made; a suggestion is one whole.
+    const sent: ReplyDraft = {
+      ...draft,
+      about,
+      ...(made ? { attachment: { input: { kind: "step", buildId: "pending", nodeId: "pending" } } } : null),
+      ...(suggest && edited ? { attachment: { input: { kind: "suggestion", buildId: suggest.buildId, nodeId: suggest.nodeId, snapshot: suggestionSnapshotOf(suggest.snapshot, edited) } } } : null),
+    };
     if (!replyHasContent(sent)) return setNotice(EMPTY_REPLY_SEND);
     setDraft(EMPTY_REPLY);
     setTile(null);
+    setEdit(null);
     setNotice(null);
     const snapshot = made ? { type: made.kind, title: null, note: null, payload: made.kind === "code" ? { source: made.text } : { text: made.text }, source: { buildId: null, buildTitle: draftTitle, buildSlug: null, makerId: viewerId } } : null;
     const refused = await sendReply({
@@ -158,6 +183,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
       // The content comes back as it was, with the words under the box.
       setDraft((current) => (replyHasContent(current) ? current : { ...sent, attachment: made ? null : sent.attachment, about: null }));
       if (made) setTile(made);
+      if (edited) setEdit(edited.payload.text ?? "");
       setNotice(refused);
       return;
     }
@@ -177,6 +203,15 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
         : { kind: "picture", key: "reply-picture", path: input.mediaPath, mediaKind: input.mediaKind, src: preview }
       : cardAttachment({ id: "reply", stillOpen: false, aboutNodeId: null }, attachmentOf(input, 0), work, new Map());
   const name = profile?.display_name?.trim() || profile?.username || "You";
+  const suggestionEditor =
+    suggest && edit !== null ? <SuggestionEditor live={suggest.snapshot} badge={suggest.badge} place={suggest.place} text={edit} onText={(text) => (setNotice(null), setEdit(text))} id={`reply-suggest-${parentId}`} phone={bar} /> : null;
+  const toggleSuggestion = () => {
+    if (!suggest) return;
+    if (edit !== null) return setEdit(null);
+    setTile(null);
+    change({ attachment: null });
+    setEdit(suggest.snapshot.payload.text ?? "");
+  };
 
   if (bar) {
     return (
@@ -190,7 +225,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           area={area}
           viewerId={viewerId}
           signInTo={signInTo}
-          hasContent={replyHasContent({ ...draft, about }) || Boolean(tile && tile.text.trim())}
+          hasContent={replyHasContent({ ...draft, about }) || Boolean(tile && tile.text.trim()) || edit !== null}
           uploading={uploading}
           onSend={() => void send()}
           onPick={(picked) => void attach(picked)}
@@ -201,10 +236,11 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
             setTile(EMPTY_TILE);
           }}
           tileOpen={tile !== null}
+          suggestion={suggest ? { label: edit !== null ? SUGGEST_COPY.close : SUGGEST_COPY.open(suggest.place), onSelect: toggleSuggestion } : undefined}
           about={about}
           onRemoveAbout={onRemoveAbout}
           attachment={drawn ? { label: attachmentLabel(drawn), onRemove: () => change({ attachment: null }) } : null}
-          tile={tile ? <div style={{ maxHeight: "40dvh", overflowY: "auto" }}><StepTileEditor tile={tile} onChange={setTile} idPrefix={`reply-tile-${parentId}`} /></div> : null}
+          tile={tile ? <div style={{ maxHeight: "40dvh", overflowY: "auto" }}><StepTileEditor tile={tile} onChange={setTile} idPrefix={`reply-tile-${parentId}`} /></div> : suggestionEditor ? <div style={{ maxHeight: "40dvh", overflowY: "auto" }}>{suggestionEditor}</div> : null}
           notice={notice}
         />
         <input ref={file} type="file" aria-label="Choose an image or file" hidden onChange={(event) => void addFile(event.target.files?.[0])} />
@@ -237,6 +273,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           style={{ boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state, "area"), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}
         />
         {tile ? <StepTileEditor tile={tile} onChange={setTile} idPrefix={`reply-tile-${parentId}`} /> : null}
+        {suggestionEditor}
         {drawn ? (
           <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>{drawn.kind === "picture" ? <PicturesBlock pictures={[drawn]} /> : <AttachmentView attachment={drawn} />}</div>
@@ -258,11 +295,17 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
                 onClick={() => {
                   if (tile) return setTile(null);
                   change({ attachment: null });
+                  setEdit(null);
                   setTile(EMPTY_TILE);
                 }}
               >
                 Make a step tile
               </PostControl>
+              {suggest ? (
+                <PostControl aria-pressed={edit !== null} onClick={toggleSuggestion}>
+                  {edit !== null ? SUGGEST_COPY.close : SUGGEST_COPY.open(suggest.place)}
+                </PostControl>
+              ) : null}
             </>
           ) : null}
           <span style={{ flexGrow: 1 }} />

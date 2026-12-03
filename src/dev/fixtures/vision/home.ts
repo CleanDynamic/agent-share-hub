@@ -225,9 +225,9 @@ export function visionHomeProps(state: DesignState = "populated"): HomeViewProps
     requests: {
       status: "ready",
       data: [
-        { id: "b1", title: "Handle paywalled sources", detail: "Research brief · 5 days left", reward: "£40", href: "/openbuilds/topics/b1" },
-        { id: "b2", title: "Speaker names from audio", detail: "Call notes · 9 days left", reward: "£35", href: "/openbuilds/topics/b2" },
-        { id: "b3", title: "Export to Keynote", detail: "Pitch deck · 2 weeks left", reward: "£25", href: "/openbuilds/topics/b3" },
+        { id: "b1", title: "Handle paywalled sources", detail: "Research brief · 5 days left", href: "/openbuilds/topics/b1" },
+        { id: "b2", title: "Speaker names from audio", detail: "Call notes · 9 days left", href: "/openbuilds/topics/b2" },
+        { id: "b3", title: "Export to Keynote", detail: "Pitch deck · 2 weeks left", href: "/openbuilds/topics/b3" },
       ],
     },
     published: {

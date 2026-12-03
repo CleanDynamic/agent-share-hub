@@ -140,6 +140,8 @@ export interface PhoneReplyBarProps {
   onFile: () => void;
   onTile: () => void;
   tileOpen: boolean;
+  /** CS-10: Suggest an edit to the step the reply is about. Absent: not offered. */
+  suggestion?: { label: string; onSelect: () => void };
   /** "On Step 4 · Prompt" with its Remove. */
   about: { label: string } | null;
   onRemoveAbout: () => void;
@@ -255,6 +257,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
             <>
               <PhoneRow title="Add image or file" lead={{ kind: "icon", icon: "image" }} onSelect={() => { setSheet(false); props.onFile(); }} />
               <PhoneRow title={props.tileOpen ? "Close the step tile" : "Make a step tile"} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.onTile(); }} />
+              {props.suggestion ? <PhoneRow title={props.suggestion.label} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.suggestion?.onSelect(); }} /> : null}
             </>
           }
         />

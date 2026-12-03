@@ -50,7 +50,7 @@ const topicItems = [
   homePostItemOf({ kind: "reply_group", key: "reply_group:p2", at: "2026-11-04T11:00:00Z", postId: "p2", root: { author: PERSON, body: "Another topic", createdAt: "2026-11-04T09:00:00Z", replyCount: 3 }, reply: { id: "r1", author: PERSON, body: "A reply", at: "2026-11-04T11:00:00Z" }, newReplyCount: 1 }, undefined, NOW),
 ];
 const feed = (items: HomeViewProps["feed"]["items"]): HomeViewProps["feed"] => ({ status: "ready", items, hasMore: false, loadingMore: false, onMore: () => undefined, onRetry: () => undefined });
-const CARD: PostCardData = { id: "t1", to: "/openbuilds/topics/t1", author: { id: "maya", name: "Maya Chen", handle: "maya", avatarUrl: null }, age: "2h", spaces: [], reward: null, heading: "A topic", text: "", attachments: [], stillOpen: false, tags: [], closes: null, replies: null, pinned: false, hidden: null, engagementBuild: null };
+const CARD: PostCardData = { id: "t1", to: "/openbuilds/topics/t1", author: { id: "maya", name: "Maya Chen", handle: "maya", avatarUrl: null }, age: "2h", spaces: [], heading: "A topic", text: "", attachments: [], stillOpen: false, tags: [], replies: null, pinned: false, hidden: null, engagementBuild: null };
 
 describe("UX-07 P8: the counts", () => {
   it("keeps Home's filters at four", () => {

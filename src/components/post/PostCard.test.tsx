@@ -17,14 +17,12 @@ const base: PostCardData = {
     { slug: "claude-code", name: "Claude Code" },
     { slug: "hiring-tools", name: "Hiring tools" },
   ],
-  reward: "£40",
   heading: "Can anyone make the scorer faster?",
   text: "It takes four seconds a CV.",
   attachments: [],
   stillOpen: false,
   tags: [],
-  closes: null,
-  replies: null,
+    replies: null,
   pinned: false,
   hidden: null,
   engagementBuild: null,
@@ -51,7 +49,7 @@ describe("PostCard", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
-  it("draws the head: name, handle, age, the spaces as links, and the reward", () => {
+  it("draws the head: name, handle, age, and the spaces as links", () => {
     draw();
     const article = screen.getByRole("article");
     expect(within(article).getByText("Sam Ellis")).toBeInTheDocument();
@@ -60,7 +58,7 @@ describe("PostCard", () => {
     expect(within(article).getByRole("link", { name: "Hiring tools" })).toHaveAttribute("href", "/openbuilds/spaces/hiring-tools");
     // G11: a link in the meta line is underlined at rest, not by colour alone.
     expect((within(article).getByRole("link", { name: "Claude Code" }) as HTMLElement).style.textDecoration).toBe("underline");
-    expect(within(article).getByText("£40")).toBeInTheDocument();
+    expect(within(article).queryByText(/£/)).toBeNull();
   });
 
   it("has one heading link to the post, and the replies strip as the only other link to it", () => {
@@ -116,13 +114,15 @@ describe("PostCard", () => {
   it("draws a step, a session and a part", () => {
     draw({
       attachments: [
-        { kind: "step", key: "a", head: "Step 4 · Prompt", text: "Score each CV from 1 to 5." },
+        { kind: "step", key: "a", head: "Step 4 · Prompt", text: "Score each CV from 1 to 5.", piece: { postId: "p1", position: 0, buildId: null, nodeId: null, slug: null, builderId: null, badge: "4", place: "Step 4 · Prompt", snapshot: { type: "prompt", title: null, payload: { text: "Score each CV from 1 to 5." } }, origin: "from Hiring tool by @sam", suggestion: false } },
         { kind: "line", key: "b", text: "Session 3 · Claude Code · 6 prompts" },
         { kind: "line", key: "c", text: "Part B · 3 sessions" },
       ],
     });
-    expect(screen.getByText("Step 4 · Prompt")).toBeInTheDocument();
+    // CS-10: the composer's tile, with its origin line.
+    expect(screen.getByRole("group", { name: "Step 4 · Prompt" })).toBeInTheDocument();
     expect(screen.getByText("Score each CV from 1 to 5.")).toBeInTheDocument();
+    expect(screen.getByTestId("piece-origin")).toHaveTextContent("from Hiring tool by @sam");
     expect(screen.getByText("Session 3 · Claude Code · 6 prompts")).toBeInTheDocument();
     expect(screen.getByText("Part B · 3 sessions")).toBeInTheDocument();
   });
@@ -162,11 +162,11 @@ describe("PostCard", () => {
     expect(h1.style.fontWeight).toBe("600");
   });
 
-  it("draws the properties: Still open, tags, and the closing date", () => {
-    draw({ stillOpen: true, tags: ["scoring", "cv"], closes: "Closes 20 Nov" });
+  it("draws the properties: Still open and tags, and no closing date", () => {
+    draw({ stillOpen: true, tags: ["scoring", "cv"] });
     expect(screen.getByText("Still open")).toBeInTheDocument();
     expect(screen.getByText("#scoring #cv")).toBeInTheDocument();
-    expect(screen.getByText("Closes 20 Nov")).toBeInTheDocument();
+    expect(screen.queryByText(/Closes/)).toBeNull();
   });
 
   it("shows Pinned above the author line in Text 2, and a moderator's greyed card for a hidden post", () => {
@@ -179,7 +179,7 @@ describe("PostCard", () => {
   });
 
   it("uses no em dash in any copy it draws", () => {
-    draw({ stillOpen: true, tags: ["a"], closes: "Closes 20 Nov", pinned: true, replies: { count: 1, people: [], detail: "latest from @kit 2m ago", to: "/x" } });
+    draw({ stillOpen: true, tags: ["a"], pinned: true, replies: { count: 1, people: [], detail: "latest from @kit 2m ago", to: "/x" } });
     expect(document.body.textContent).not.toContain(String.fromCharCode(8212));
   });
 });

@@ -143,4 +143,42 @@ describe("the reply box", () => {
     expect(makeReplyDraft).toHaveBeenCalledWith("Reply: Post number 1", { kind: "prompt", text: "Score each CV against the rubric", tool: "claude-code", model: null });
     expect(createReply).toHaveBeenCalledWith(expect.objectContaining({ attachments: [{ kind: "step", buildId: "d-new", nodeId: "tile-1" }] }));
   });
+
+  describe("CS-10: suggesting an edit to the step the reply is about", () => {
+    const suggest = { buildId: "b-post", nodeId: "n4", badge: "4", place: "Step 4 · Prompt", snapshot: { type: "prompt", title: "Score the CVs", payload: { text: "Score each CV from 1 to 5." } } };
+
+    it("is not offered when the reply is about no step the database can keep a suggestion for", () => {
+      draw();
+      expect(screen.queryByRole("button", { name: /Suggest an edit/ })).toBeNull();
+    });
+
+    it("opens the composer's tile with the step's words to edit, marked Suggestion", () => {
+      draw({ suggest });
+      fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
+      const tile = screen.getByTestId("reply-suggestion-editor");
+      expect(within(tile).getByTestId("piece-tile-kind")).toHaveTextContent("Prompt · Suggestion");
+      expect((within(tile).getByLabelText("Your edit of Step 4 · Prompt") as HTMLTextAreaElement).value).toBe("Score each CV from 1 to 5.");
+      expect(screen.getByRole("button", { name: "Drop the suggestion" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("sends the edited copy as the reply's attachment, keeping the step as it was", async () => {
+      draw({ suggest });
+      fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
+      fireEvent.change(screen.getByLabelText("Your edit of Step 4 · Prompt"), { target: { value: "Score each CV from 1 to 10." } });
+      fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+      await waitFor(() => expect(createReply).toHaveBeenCalled());
+      const attachment = (createReply.mock.calls[0][0] as { attachments: { kind: string; buildId: string; nodeId: string; snapshot: Record<string, unknown> }[] }).attachments[0];
+      expect(attachment).toMatchObject({ kind: "suggestion", buildId: "b-post", nodeId: "n4", snapshot: { payload: { text: "Score each CV from 1 to 10." }, was: { payload: { text: "Score each CV from 1 to 5." } } } });
+      // Drawn in the thread at once, as a suggestion.
+      expect((client.getQueryData(postPageKey("p1")) as PostThread).replies[0]?.attachments[0]).toMatchObject({ kind: "step", nodeId: "n4", snapshot: { suggestion: true } });
+    });
+
+    it("does not send a suggestion that changes nothing", () => {
+      draw({ suggest });
+      fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Change the step's words first.");
+      expect(createReply).not.toHaveBeenCalled();
+    });
+  });
 });

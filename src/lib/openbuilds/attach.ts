@@ -17,7 +17,9 @@ export type AttachmentInput =
   | { kind: "part"; buildId: string; partKey: string }
   | { kind: "session"; buildId: string; sessionKey: string }
   | { kind: "step"; buildId: string; nodeId: string }
-  | { kind: "media"; mediaPath: string; mediaKind: "image" | "video" | "file" };
+  | { kind: "media"; mediaPath: string; mediaKind: "image" | "video" | "file" }
+  /** CS-10: a reply's suggested edit of one step of a published build. `snapshot` is the edited copy and keeps the piece as it was. */
+  | { kind: "suggestion"; buildId: string; nodeId: string; snapshot: Record<string, unknown> };
 
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
   for (const node of tree) {
@@ -31,6 +33,8 @@ const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
 /** One attachment as create_post takes it. Reads the build only for work, and builds a copy only when the build is a draft. */
 export async function attachmentPayload(input: AttachmentInput): Promise<Record<string, unknown>> {
   if (input.kind === "media") return { kind: "media", media_path: input.mediaPath, media_kind: input.mediaKind };
+  // The database knows it by `"suggestion": true` in the snapshot (supabase/migrations/20261205120000_cs10_post_pieces.sql).
+  if (input.kind === "suggestion") return { kind: "step", build_id: input.buildId, node_id: input.nodeId, snapshot: { ...input.snapshot, suggestion: true } };
 
   const reference = {
     kind: input.kind,

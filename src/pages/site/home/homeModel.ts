@@ -6,7 +6,7 @@
 
 import type { PlaqueBuild } from "@/components/brand/Plaque";
 import type { RowEngagement } from "@/components/social/EngagementRow";
-import { rewardWords, splitBody, topicHref } from "@/components/post/postCardModel";
+import { splitBody, topicHref } from "@/components/post/postCardModel";
 import type { GalleryBuild } from "@/lib/build/gallery";
 import type { Post } from "@/lib/openbuilds";
 import type { Classification } from "@/lib/classify/types";
@@ -185,11 +185,10 @@ export interface HomeRequestRow {
   title: string;
   /** UX-08 P3: "@maya · in Claude Code". */
   detail: string;
-  reward: string | null;
   href: string;
 }
 
-/** UX-08 P3: the still-open topics as Home's rows: the topic's heading, `@maya · in Claude Code`, and the reward when there is one. */
+/** UX-08 P3: the still-open topics as Home's rows: the topic's heading, and `@maya · in Claude Code`. A post carries no reward (CS-10). */
 export function stillOpenRows(posts: readonly Post[], limit: number = STILL_OPEN_SHOWN): HomeRequestRow[] {
   return posts.slice(0, limit).map((post) => {
     const by = post.author?.handle ? `@${post.author.handle}` : null;
@@ -198,7 +197,6 @@ export function stillOpenRows(posts: readonly Post[], limit: number = STILL_OPEN
       id: post.id,
       title: splitBody(post.body).heading || "A topic",
       detail: [by, space ? `in ${space}` : null].filter(Boolean).join(" · "),
-      reward: post.rewardGbp === null ? null : rewardWords(post.rewardGbp),
       href: topicHref(post.id),
     };
   });

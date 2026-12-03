@@ -25,6 +25,7 @@
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
+import { ConnectedPostShot } from "./ConnectedPost";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -187,6 +188,10 @@ function ConnectedShots(_: DesignPageProps) {
 
   if (shot === "menus") {
     return page(<MenusShot view={pageView} phone={phone} open={params.get("open")} builder={params.get("as") === "builder"} />);
+  }
+
+  if (shot === "post" && params.get("view") === "openbuilds") {
+    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} />);
   }
 
   if (shot === "post") {

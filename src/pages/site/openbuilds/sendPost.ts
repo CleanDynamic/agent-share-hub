@@ -60,14 +60,14 @@ export function inputOf(work: LabelledWork): AttachmentInput {
 
 export const attachmentOf = (input: AttachmentInput, position: number): PostAttachment => ({
   position,
-  kind: input.kind,
+  kind: input.kind === "suggestion" ? "step" : input.kind,
   buildId: "buildId" in input ? input.buildId : null,
-  nodeId: input.kind === "step" ? input.nodeId : null,
+  nodeId: input.kind === "step" || input.kind === "suggestion" ? input.nodeId : null,
   partKey: input.kind === "part" ? input.partKey : null,
   sessionKey: input.kind === "session" ? input.sessionKey : null,
   mediaPath: input.kind === "media" ? input.mediaPath : null,
   mediaKind: input.kind === "media" ? input.mediaKind : null,
-  snapshot: null,
+  snapshot: input.kind === "suggestion" ? { ...input.snapshot, suggestion: true } : null,
 });
 
 export interface Sender {

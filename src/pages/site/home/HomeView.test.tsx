@@ -128,12 +128,10 @@ describe("HomeView · the three columns", () => {
     expect(page).not.toContain(String.fromCharCode(8212));
   });
 
-  it("draws the open topic's lead line, who and where, and the reward at the right in mono", () => {
+  it("draws the open topic's lead line, who and where, and no reward (CS-10)", () => {
     mount();
     const row = screen.getAllByTestId("home-request-row")[0];
-    expect(row.textContent).toBe("Handle paywalled sourcesResearch brief · 5 days left£40");
-    const reward = within(row).getByText("£40");
-    expect([reward.style.fontSize, reward.style.fontWeight]).toEqual(["15px", "500"]);
+    expect(row.textContent).toBe("Handle paywalled sourcesResearch brief · 5 days left");
   });
 
   it("leaves Since you were last here out when it has no data (the live page until SV-15)", () => {

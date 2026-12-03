@@ -30,7 +30,7 @@ export const replyHasContent = (draft: ReplyDraft): boolean => draft.body.trim()
 
 /** The reply as the thread draws it until the server answers. A copy a step tile made is drawn from `snapshot`. */
 export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string, sender: Sender, now: Date = new Date(), snapshot: Record<string, unknown> | null = null): PostThread {
-  const attachments: PostAttachment[] = draft.attachment ? [{ ...attachmentOf(draft.attachment.input, 0), snapshot }] : [];
+  const attachments: PostAttachment[] = draft.attachment ? [{ ...attachmentOf(draft.attachment.input, 0), ...(snapshot ? { snapshot } : null) }] : [];
   return {
     id: `pending-${now.getTime()}`,
     authorId: sender.id,
