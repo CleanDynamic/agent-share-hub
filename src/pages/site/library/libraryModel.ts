@@ -4,7 +4,9 @@
    so Back and a shared link land where the reader was. Every value is read from it during render; nothing is copied
    into state (`rerender-derived-state-no-effect`). */
 
+import { pieceAddress } from "@/lib/build/addresses";
 import type { LibrarySavedItem, SavedKind } from "@/lib/library/savedItems";
+import type { PieceSnapshot } from "@/lib/social";
 import type { SourceStatus } from "@/lib/library/sourceVersions";
 import type { SavedBuild } from "@/lib/social";
 import type { ActivityEvent } from "@/lib/feed/activity";
@@ -75,6 +77,27 @@ export interface LibraryRow {
   usedIn?: number;
   /** "today", "yesterday", "3d ago", "1w ago", "1mo ago". */
   lastUsed: string;
+  /** CS-13: a saved step, part or session, drawn as the shared tile from the snapshot it kept. Absent for the other kinds. */
+  tile?: LibraryTile;
+  /** CS-13: a saved build, drawn as the build card. */
+  card?: LibraryCard;
+}
+
+/** The tile a saved piece is drawn as, and the address of the piece it came from (null when the build is not known). */
+export interface LibraryTile {
+  snapshot: PieceSnapshot;
+  badge: string;
+  name: string;
+  /** "Café homepage": the build it came from, for the link under the tile. */
+  from: string | null;
+  href: string | null;
+}
+
+/** The build card a saved build is drawn as, linking to its address. */
+export interface LibraryCard {
+  title: string;
+  outcome: string | null;
+  href: string;
 }
 
 export type ChangeTag = "EDITED" | "REMOVED" | "REBUILD";
@@ -119,6 +142,7 @@ export function savedBuildRow({ savedAt, build }: SavedBuild, now: number, edite
     title: build.title?.trim() || "Untitled build",
     detail: build.outcome?.trim() || null,
     type: capital(build.shape ?? "other"),
+    card: { title: build.title?.trim() || "Untitled build", outcome: build.outcome?.trim() || null, href: `/b2/${build.slug}` },
     /* CS-13: a saved build whose steps changed after it was saved says so. */
     state: edited ? "edited" : "same",
     lastUsed: ageWords(savedAt, now),
@@ -175,7 +199,35 @@ export function savedItemRow(item: LibrarySavedItem, usedIn: ReadonlyMap<string,
     state: sources.get(item.id)?.state ?? "same",
     ...(counted ? { usedIn: usedIn.get(item.id) ?? 0 } : null),
     lastUsed: ageWords(item.lastUsedAt, now),
+    ...(tileOf(item) ? { tile: tileOf(item) } : null),
   };
+}
+
+const methodText = (payload: Record<string, unknown>): string => text(payload.text) || text(payload.instructions) || text(payload.system_prompt);
+
+/** CS-13: a saved step, part or session as the shared tile, from its snapshot: the key text, the model and the tool, or the steps
+    a part or session holds. The snapshot is what was saved, so a source that is gone or edited still draws. */
+export function tileOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "snapshot">): LibraryTile | undefined {
+  if (item.kind !== "step" && item.kind !== "part" && item.kind !== "session") return undefined;
+  const snap = item.snapshot;
+  const source = asRecord(snap.source);
+  const slug = text(source.buildSlug);
+  const href = slug && item.ref ? pieceAddress(slug, { kind: item.kind === "session" ? "session" : "node", id: item.ref }) : null;
+  const from = text(source.buildTitle) || null;
+  const payload = asRecord(snap.payload);
+  const model = text(item.kind === "session" ? snap.model : payload.model) || null;
+  const tool = text(payload.tool) || text(source.tool) || null;
+  if (item.kind === "session") {
+    const prompts = Array.isArray(snap.prompts) ? (snap.prompts as { text?: unknown }[]) : [];
+    const steps = prompts.map((prompt, at) => ({ number: String(at + 1), title: text(prompt.text).split(/\s+/).slice(0, 8).join(" ") || "Prompt" }));
+    return { snapshot: { type: "session", title: text(snap.title) || null, payload: { model, tool }, steps }, badge: "S", name: "Session", from, href };
+  }
+  if (item.kind === "part") {
+    const children = Array.isArray(snap.children) ? (snap.children as { title?: unknown; type?: unknown }[]) : [];
+    const steps = children.map((child, at) => ({ number: String(at + 1), title: text(child.title) || text(child.type) || "Step" }));
+    return { snapshot: { type: text(snap.type) || "part", title: text(snap.title) || null, payload: { text: methodText(payload), model, tool }, ...(steps.length > 0 ? { steps } : null) }, badge: "P", name: "Part", from, href };
+  }
+  return { snapshot: { type: text(snap.type) || "prompt", title: text(snap.title) || null, payload: { text: methodText(payload), model, tool } }, badge: "·", name: "Step", from, href };
 }
 
 /** What Copy puts on the clipboard for a saved item: its text, with a prompt per line for a session. */

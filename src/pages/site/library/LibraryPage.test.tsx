@@ -140,7 +140,12 @@ function renderAt(path: string) {
   );
 }
 
-const rowTitles = () => screen.getAllByTestId("library-row").map((row) => within(row).getByRole("button").firstChild?.textContent);
+/* CS-13: a saved piece or build is a tile or a card, so its title is the tile's title line; any other row's is its button's first line. */
+const rowTitles = () =>
+  screen.getAllByTestId("library-row").map((row) => {
+    const drawn = row.querySelector('[data-testid="library-tile"] p, [data-testid="library-build-card"] p');
+    return drawn ? drawn.textContent : within(row).getByRole("button").firstChild?.textContent;
+  });
 const where = () => screen.getByTestId("where").textContent;
 
 beforeEach(() => {
@@ -332,6 +337,9 @@ describe("Library", () => {
     await waitFor(() => expect(rowTitles()).toEqual(["Kept step 1", "Clean-up agent"]));
     expect(listSavedItems).toHaveBeenCalledWith({ kind: "step", after: undefined });
     expect(screen.getAllByTestId("library-row")[0].textContent).toContain("Used in 4");
+    /* CS-13: the kept step is the shared tile, with a link under it to the step in its build. */
+    expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-tile")).toBeInTheDocument();
+    expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-row-link").getAttribute("href")).toContain("/b2/call-notes");
     const panel = screen.getByTestId("library-selected");
     expect(within(panel).getByText("4 builds")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Open source" })).toHaveAttribute("href", "/b2/call-notes#node-node-1");

@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 
 import { WaterField } from "@/components/brand/FluidField";
 import { PieceMenu } from "@/components/build/PieceMenu";
+import { PieceTile } from "@/components/social/PieceTile";
 import { PieceActionsProvider, type PieceActions, type PieceBuild, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { PostCard } from "@/components/post/PostCard";
@@ -48,6 +49,7 @@ import {
   TableRowSkeletons,
   useLibraryLayout,
 } from "./LibraryFrame";
+import { FOOT_FACTS, TILE_BODY, TILE_EYEBROW, TILE_HEAD, TILE_TEXT, TILE_TITLE, tileStyle } from "@/pages/site/compose/tileRecipes";
 import { STATE_WORD, type ChangeTag, type CollectionEntry, type ItemState, type LibraryChange, type LibraryKind, type LibraryRow } from "./libraryModel";
 
 /* ── props ── */
@@ -360,6 +362,14 @@ export function LibraryChanges({ figure, parts, to, rows }: LibraryChangesProps)
 
 /* ── main: the saved things, as Cards ── */
 
+/** CS-13: the words of a Library item's tile and its address link. */
+export const LIBRARY_COPY = {
+  build: "Build",
+  openBuild: "Open build",
+  openPiece: "Open piece",
+  openIn: (title: string): string => `Open in ${title}`,
+} as const;
+
 /* G6: words, so the legible inks: --lit-ink and --breakage-ink reach 4.5:1 on Noon's rows; Dusk's read as before. */
 const STATE_COLOUR: Record<ItemState, string> = { same: t.text2, edited: t.litInk, removed: t.breakageInk };
 
@@ -369,6 +379,55 @@ function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; selecte
   /* Facts are plain text joined by " · ": what it is, what happened to it (only when something did), where it is used,
      when it was last used. */
   const facts = [row.type, row.state === "same" ? null : STATE_WORD[row.state], usedIn && row.usedIn ? `Used in ${row.usedIn}` : null, row.lastUsed].filter(Boolean);
+  /* CS-13: a saved piece is the shared tile, a saved build the build card, each from what was saved, with the facts and the address
+     of what it came from under it. The button is the tile, so the address link sits beside it, never inside it. */
+  if (row.tile || row.card) {
+    const link = row.tile ? (row.tile.href ? { to: row.tile.href, label: row.tile.from ? LIBRARY_COPY.openIn(row.tile.from) : LIBRARY_COPY.openPiece } : null) : row.card ? { to: row.card.href, label: LIBRARY_COPY.openBuild } : null;
+    return (
+      <li data-testid="library-row" style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+        <button
+          type="button"
+          aria-pressed={selected}
+          onClick={onSelect}
+          {...handlers}
+          style={{ display: "block", width: "100%", padding: 0, border: 0, background: "transparent", textAlign: "left", cursor: "pointer", borderRadius: 12, boxShadow: selected ? `0 0 0 2px ${t.selectedEdge}` : "none", ...ring(state.focusVisible) }}
+        >
+          {row.tile ? (
+            <PieceTile testId="library-tile" badge={row.tile.badge} name={row.tile.name} snapshot={row.tile.snapshot} phone={phone} />
+          ) : row.card ? (
+            <div data-testid="library-build-card" style={tileStyle(false, phone)}>
+              <div style={TILE_HEAD}>
+                <div style={TILE_TEXT}>
+                  <span style={TILE_EYEBROW}>{LIBRARY_COPY.build}</span>
+                  <p style={TILE_TITLE}>{row.card.title}</p>
+                </div>
+              </div>
+              {row.card.outcome ? <p style={{ ...TILE_BODY, margin: 0, paddingLeft: 0, color: t.text2 }}>{row.card.outcome}</p> : null}
+              <div style={{ ...TILE_BODY, paddingLeft: 0 }}>
+                <span style={FOOT_FACTS}>{row.type}</span>
+              </div>
+            </div>
+          ) : null}
+        </button>
+        <span style={{ ...small, display: "block", lineHeight: "16px", padding: "0 4px" }}>
+          {facts.map((fact, index) => (
+            <span key={index}>
+              {index > 0 ? " · " : null}
+              <span style={{ color: row.state !== "same" && fact === STATE_WORD[row.state] ? STATE_COLOUR[row.state] : undefined }}>{fact}</span>
+            </span>
+          ))}
+          {link ? (
+            <>
+              {" · "}
+              <Link to={link.to} data-testid="library-row-link" style={{ color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                {link.label}
+              </Link>
+            </>
+          ) : null}
+        </span>
+      </li>
+    );
+  }
   return (
     /* G21: the row is not in a grid, so its selected state is aria-pressed on its button, which fills the row. */
     <li data-testid="library-row" style={{ listStyle: "none" }}>
