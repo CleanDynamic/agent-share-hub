@@ -15,6 +15,7 @@ import { type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
+import { PieceView as PieceDrawing } from "@/components/build/PieceView";
 import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { readRebuildReplyTarget } from "@/lib/build/rebuildReply";
 import { IMAGE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/media/uploadMedia";
@@ -44,7 +45,7 @@ import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 
 import { IconAction, TextAction, TextBox, target } from "./commentControls";
 import type { PieceDirectory, PieceView } from "./pieces";
-import { ChangedSince, PieceGone, PieceTile, MarkedText } from "./PieceTile";
+import { ChangedSince, PieceGone, MarkedText } from "@/components/build/pieceParts";
 
 /* ── The draft ── */
 
@@ -165,7 +166,7 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
   if (!view) return null;
 
   if (draft.kind === "quote") {
-    return <PieceTile testId="work-quote" badge={view.badge} name={view.name} snapshot={view.snapshot} phone={phone} menu={remove} />;
+    return <PieceDrawing testId="work-quote" piece={draft.piece} build={build} saved={view.snapshot} prefer="saved" badge={view.badge} name={view.name} phone={phone} menu={remove} noLink />;
   }
 
   const edited = suggestionSnapshot(view.snapshot, draft);
@@ -173,14 +174,18 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
   const hasModel = view.snapshot.payload.model !== undefined && view.snapshot.payload.model !== null;
   const hasTool = view.snapshot.payload.tool !== undefined && view.snapshot.payload.tool !== null;
   return (
-    <PieceTile
+    <PieceDrawing
       testId="work-suggestion"
+      piece={draft.piece}
+      build={build}
+      saved={{ ...view.snapshot, payload: { ...view.snapshot.payload, model: undefined, tool: undefined } }}
+      prefer="saved"
       badge={view.badge}
       name={view.name}
-      snapshot={{ ...view.snapshot, payload: { ...view.snapshot.payload, model: undefined, tool: undefined } }}
       mark={WORK_COPY.suggestion}
       phone={phone}
       menu={remove}
+      noLink
       editor={<NotepadInput label={`${WORK_COPY.suggestText}, ${view.name}`} value={draft.text} onChange={(text) => onChange({ ...draft, text })} />}
       controls={
         hasModel || hasTool ? (
@@ -321,14 +326,18 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
   const name = view?.name ?? (snapshot.title ?? "this piece");
   const marked = suggestion ? markChanges(snapshot.was?.payload.text ?? "", snapshot.payload.text ?? "") : null;
   const to = key ? pieceAddress(slug, key.kind === "step" ? { kind: "node", id: key.id } : { kind: key.kind, id: key.key }) : null;
+  const source = (comment.snapshot as { source?: { build_id?: string; build_title?: string | null } } | null)?.source;
   return (
-    <PieceTile
+    <PieceDrawing
       testId={suggestion ? "comment-suggestion" : "comment-quote"}
+      piece={key ?? { kind: "step", id: "" }}
+      build={{ id: source?.build_id ?? null, slug, title: source?.build_title ?? null }}
+      saved={comment.snapshot}
+      prefer="saved"
       badge={view?.badge ?? (snapshot.type === "session" ? "S" : snapshot.type === "part" ? "P" : "·")}
       name={view?.name ?? name}
-      snapshot={snapshot}
-      mark={suggestion ? (comment.usedAt ? WORK_COPY.used : WORK_COPY.suggestion) : null}
-      marked={marked}
+      mark={suggestion ? (comment.usedAt ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
+      marked={suggestion ? marked : undefined}
       phone={phone}
       menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
       note={state === "changed" ? <ChangedSince name={name} to={to} /> : state === "gone" ? <PieceGone /> : null}

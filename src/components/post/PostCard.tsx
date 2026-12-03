@@ -141,7 +141,7 @@ export function PicturesBlock({ pictures }: { pictures: readonly Extract<CardAtt
 
 export function AttachmentView({ attachment, onPickTile, renderTile }: { attachment: CardAttachment; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
   if (attachment.kind === "build") return <BuildAttachment attachment={attachment} onPickTile={onPickTile} renderTile={renderTile} />;
-  if (attachment.kind === "step") return <AttachedStep attachment={attachment} />;
+  if (attachment.kind === "step" || attachment.kind === "piece") return <AttachedStep attachment={attachment} />;
   if (attachment.kind === "picture") return <PicturesBlock pictures={[attachment]} />;
   if (attachment.kind === "line") {
     return (

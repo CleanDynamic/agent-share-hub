@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 
 import { PieceActionsProvider } from "@/components/build/pieceActions";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { EditedStepTile } from "@/components/build/pieceParts";
 import { sliceOf, type PieceSlice } from "@/components/build/pieceSlice";
 import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
 import { useBuildReader } from "@/components/build/useBuildReader";
@@ -24,7 +25,7 @@ import { pieceAddress } from "@/lib/build/addresses";
 import { groupKey } from "@/lib/build/graph";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { copyText } from "@/lib/connect/copyText";
-import type { PieceKey } from "@/lib/social";
+import { readSnapshot, type MarkedWord, type PieceKey, type PieceSnapshot } from "@/lib/social";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
@@ -58,8 +59,15 @@ export interface PieceViewProps {
   menu?: ReactNode;
   /** A line under the piece: "Changed since this comment", or anything else the place says. */
   note?: ReactNode;
-  /** Under the steps, on the notepad layer: the words being written, or the changes marked. */
+  /** Under the steps: whatever the place adds. */
   extra?: ReactNode;
+  /** A step being suggested or shown as suggested: the word after its kind ("Suggestion", "Used"), the words marked against the original, or the field the words are written in (CS-07), and the controls under them. The key text is then the place's, in the notepad layer. */
+  mark?: string | null;
+  marked?: readonly MarkedWord[] | null;
+  editor?: ReactNode;
+  controls?: ReactNode;
+  /** The number badge when the build cannot give the step's number. */
+  badge?: string;
   /** A view already read (a dev page, a test). Replaces the read. */
   reader?: ReaderBuildView | null;
   testId?: string;
@@ -134,7 +142,7 @@ interface Drawn {
   copy: SavedCopy | null;
 }
 
-export function PieceView({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, reader, testId = "piece-view", noLink = false }: PieceViewProps) {
+export function PieceView({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, testId = "piece-view", noLink = false }: PieceViewProps) {
   const theme = useResolvedTheme();
   const reading = useBuildReader(build.slug, !reader && !(prefer === "saved" && saved));
   const live = reader ?? reading.view;
@@ -158,6 +166,7 @@ export function PieceView({ piece, build, saved, prefer = "live", name, phone = 
 
   if (!drawn) return reading.state === "loading" ? <div data-testid={testId} aria-busy="true" style={{ minHeight: 48 }} /> : null;
   const { slice, view, source, copy } = drawn;
+  const editing = piece.kind === "step" && (mark !== undefined || marked !== undefined || editor !== undefined || controls !== undefined);
   const keys = slice.groups.map((group) => groupKey(group));
   const shut = open ? folded : new Set(keys);
   const flat = new Map<string, ReaderStep>();
@@ -183,7 +192,12 @@ export function PieceView({ piece, build, saved, prefer = "live", name, phone = 
   const longer = piece.kind !== "step" && slice.count > 1;
   const gone = source === "saved" && prefer !== "saved";
   const label = copy?.old ? PIECE_VIEW_COPY.old : null;
-  const body = (
+  const entry = slice.steps[0];
+  const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
+  const own = saved ? readSnapshot(saved) : null;
+  const body = editing ? (
+    <EditedStepTile testId={`${testId}-tile`} badge={entry?.step.number ?? badge ?? "·"} name={name ?? "Step"} snapshot={own ?? derived} mark={mark} marked={marked} editor={editor} controls={controls} menu={menu} phone={phone} />
+  ) : (
     <PieceActionsProvider value={{ build: { id: build.id ?? "", slug: build.slug, title: build.title ?? null } }}>
       <PartRegistryProvider registry={registry}>
         <GroupLabelsProvider making={view.making}>
@@ -195,7 +209,7 @@ export function PieceView({ piece, build, saved, prefer = "live", name, phone = 
 
   return (
     <section data-testid={testId} data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={name ?? piece.kind} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
-      {menu || longer ? (
+      {!editing && (menu || longer) ? (
         <div data-testid="piece-view-head" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: space[2], minWidth: 0 }}>
           {longer ? (
             <button type="button" data-testid="piece-view-toggle" aria-expanded={open} onClick={toggle} style={{ ...words(textStep.meta, 500, t.text, 20), background: "none", border: 0, padding: "4px 0", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
