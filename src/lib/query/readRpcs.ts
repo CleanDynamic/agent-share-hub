@@ -25,7 +25,6 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "saved_items_used_in",
   "search_build_ids",
   "site_hidden_posts_of",
-  "works_on_model_counts",
 ]);
 
 /** Functions that change something: never cut by the read limit. */
