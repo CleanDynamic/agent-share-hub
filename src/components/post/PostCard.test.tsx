@@ -1,5 +1,8 @@
 // UX-05 Part 1: the post card. Each attachment kind renders; one heading link per card; the replies strip is absent at zero.
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, isLoggedIn: false, loading: false }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/hooks/useSavedPieces", () => ({ useSavedPieces: () => null }));
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";

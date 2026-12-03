@@ -25,7 +25,7 @@ function mount() {
 describe("TileOptions as a menu trigger", () => {
   it("opens the menu on a mouse press", () => {
     mount();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Step 4 options" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent(screen.getByRole("button", { name: "Step 4 options" }), new MouseEvent("pointerdown", { button: 0, bubbles: true, cancelable: true }));
     expect(screen.getByRole("menuitem", { name: "Copy link" })).toBeInTheDocument();
   });
 

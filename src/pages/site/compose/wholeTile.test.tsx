@@ -144,9 +144,12 @@ describe("G9: a click still selects, and a hold released in place puts back and 
     moveTo(260, 220);
     expect(held()).toBe(false);
     up();
-    act(() => {
-      fireEvent.keyDown(options, { key: "Enter" });
-    });
+    // The press itself opens the menu (the options button hands Radix's pointer handler through); Enter opens it when it is shut.
+    if (!screen.queryByRole("menu")) {
+      act(() => {
+        fireEvent.keyDown(options, { key: "Enter" });
+      });
+    }
     const menu = screen.getByRole("menu");
     expect(card().contains(menu)).toBe(false);
     for (const target of [menu, within(menu).getAllByRole("menuitem")[0]]) {
