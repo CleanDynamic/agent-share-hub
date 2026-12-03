@@ -37,6 +37,5 @@ export function useBuildReader(slug: string | null | undefined, enabled = true):
       published: data.build.status !== "draft",
       build: { id: data.build.id, slug: data.build.slug ?? null, title: data.build.title ?? null, builderId: data.build.creator_id ?? null },
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, data, files, record.isPending, media.isPending]);
 }
