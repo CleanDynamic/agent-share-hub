@@ -295,6 +295,8 @@ export interface BuildListProps {
    * click, opens the step's window (`onOpenPrompt` for a prompt, `onEditTile` for any other tile).
    */
   reader?: boolean;
+  /** CS-13b: drawn inside a piece (`PieceView`): no hint line above, and a single part still has its head. */
+  piece?: boolean;
   /** Reader, 768 to 1023 wide and phones: no Details beside the List, so a click or tap opens the step's window at once. */
   openOnClick?: boolean;
   /** Reader: the outside tools an agent can use, by step id, as the build's own record says (the List's `names` hold no tool nodes there). */
@@ -2790,7 +2792,7 @@ export function BuildList(raw: BuildListProps) {
   const headOrder = runs.flatMap((run) => (run.head && !run.head.key.startsWith("typed-legacy-") ? [run.head.key] : []));
   const headed = runs.some((run) => run.head);
   /* CA-17 P2: with two or more parts the sessions stand in part groups; with one, nothing about parts is drawn. */
-  const parts = props.parts && props.parts.parts.length >= 2 ? props.parts : null;
+  const parts = props.parts && (props.parts.parts.length >= 2 || (props.piece && props.parts.parts.length >= 1)) ? props.parts : null;
   const partOfSession = new Map<string, ListPart>();
   if (parts) for (const part of parts.parts) for (const key of part.sessions) partOfSession.set(key, part);
   const numberByKey = new Map(runs.flatMap((run) => (run.head ? [[run.head.key, run.head.number] as const] : [])));
@@ -2974,7 +2976,7 @@ export function BuildList(raw: BuildListProps) {
      fields' type is set here, where they inherit it. */
     <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
       {sorting.skeleton ? <SkeletonLayer skeleton={sorting.skeleton} shown={sorting.skeletonShown} /> : arrival.skeleton ? <SkeletonLayer skeleton={arrival.skeleton} shown={arrival.shown} fadeIn={arrival.fadeIn} opening={arrival.opening} fadeAfter={arrival.fadeAfter} onGone={arrival.gone} /> : director.skeleton ? <SkeletonLayer skeleton={director.skeleton} shown={director.shown} fadeAfter={FADE_AFTER_MS} onGone={director.gone} /> : null}
-      {props.phone ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
+      {props.phone && !props.piece ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
       {props.costGroups ? <CostStrip steps={steps} groups={props.costGroups} audience="maker" /> : null}
       {parts ? (
         <>

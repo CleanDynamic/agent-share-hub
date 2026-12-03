@@ -1,0 +1,235 @@
+/* CS-13b: a step, a session or a part drawn in full, wherever it appears.
+
+   It draws through the build page's own List (`BuildList`, read only: CS-02), given the piece's slice of the build, so a piece looks as
+   it does on the build page: a part's outline, each session's frame, every step's tile with its number and the notepad layer. Nothing
+   is shortened. A long piece can be hidden ("Hide steps" / "Show 12 steps"); hiding never shortens what is shown when it is open.
+
+   WHAT IT DRAWS FROM. Published work is read live (`useBuildReader`: one read per build per page). A draft's piece, or a piece the
+   build no longer has, draws from the saved copy that came with it (a comment's, a post's, Library's), and says so beside the
+   "Open in" line. A caller that holds a copy it wants drawn as it was (a quote, a suggestion) passes `prefer="saved"`.
+
+   The head carries the piece menu the caller gives (`menu`, CS-05, for the piece's size); each step keeps its own. The only line of
+   words is "Open in <build>", linking to the piece's address (CS-06). */
+
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import { PieceActionsProvider } from "@/components/build/pieceActions";
+import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { sliceOf, type PieceSlice } from "@/components/build/pieceSlice";
+import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
+import { useBuildReader } from "@/components/build/useBuildReader";
+import { useResolvedTheme } from "@/contexts/ThemeContext";
+import { pieceAddress } from "@/lib/build/addresses";
+import { groupKey } from "@/lib/build/graph";
+import type { ReaderStep } from "@/lib/build/readerSteps";
+import { copyText } from "@/lib/connect/copyText";
+import type { PieceKey } from "@/lib/social";
+import { space } from "@/lib/theme/space";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE, textStep } from "@/lib/theme/type";
+import { copyTextOf, namesIn } from "@/pages/site/build/BuildSteps";
+import { readerViewOf, type ReaderBuildView } from "@/pages/site/build/readerView";
+import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
+import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
+import { sourceSessions } from "@/pages/site/compose/sourcesModel";
+import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
+
+export const PIECE_VIEW_COPY = {
+  hide: "Hide steps",
+  show: (n: number) => `Show ${n} ${n === 1 ? "step" : "steps"}`,
+  openIn: (title: string) => `Open in ${title}`,
+  openInBuild: "Open in the build",
+  gone: "No longer in the build",
+  old: "Saved before full copies were kept",
+} as const;
+
+export interface PieceViewProps {
+  piece: PieceKey;
+  build: { id?: string | null; slug: string | null; title?: string | null };
+  /** The copy that came with the place (a comment's snapshot, a post's, Library's), drawn when the build cannot give the piece. */
+  saved?: unknown;
+  /** `saved`: draw the copy even when the build is there (a quote or suggestion keeps the piece as it was). */
+  prefer?: "live" | "saved";
+  /** A name for the piece when its copy has one ("Design"), for a part's outline. */
+  name?: string | null;
+  phone?: boolean;
+  /** The piece menu for this piece's size, in its head. */
+  menu?: ReactNode;
+  /** A line under the piece: "Changed since this comment", or anything else the place says. */
+  note?: ReactNode;
+  /** Under the steps, on the notepad layer: the words being written, or the changes marked. */
+  extra?: ReactNode;
+  /** A view already read (a dev page, a test). Replaces the read. */
+  reader?: ReaderBuildView | null;
+  testId?: string;
+  /** Draws no "Open in" line (the place has the link already). */
+  noLink?: boolean;
+}
+
+const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
+
+const none = () => undefined;
+const no = async () => false;
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** The List's props for a slice: read only, no maker callbacks (the same set `StepsList` gives it). */
+function listPropsOf(slice: PieceSlice, phone: boolean, shut: ReadonlySet<string>, open: boolean, onFold: (key: string) => void, onPart: () => void, onCopy: (id: string) => void): BuildListProps {
+  const raw = slice.steps.map((entry) => entry.step);
+  const groups = slice.groups;
+  const setup: Record<string, number> = {};
+  const when: Record<string, string> = {};
+  for (const entry of slice.steps) {
+    if (entry.chat?.kind !== "new") continue;
+    if (entry.chat.setup?.length) setup[entry.chat.key] = entry.chat.setup.length;
+    if (entry.chat.runsWhen) when[entry.chat.key] = entry.chat.runsWhen;
+  }
+  /* A session piece always has its head, even a lone session with nothing to say there (`dividers` leaves that one out). */
+  const heads = new Map(sourceSessions(groups, raw, [], {}, setup, when, "reader").flatMap((session) => {
+    const first = groups.find((group) => groupKey(group) === session.key)?.stepNumbers[0];
+    return first ? [[first, session] as const] : [];
+  }));
+  const withTiles = new Set(groups.filter((group) => group.stepNumbers.length > 0).map((group) => groupKey(group)));
+  const flat = new Map<string, ReaderStep>();
+  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children)));
+  visit(slice.steps);
+  const part = slice.part ? { parts: [{ ...slice.part, view: { ...slice.part.view, collapsed: !open } }], withAbove: new Set<string>(), onToggle: onPart } : undefined;
+  return {
+    reader: true,
+    piece: true,
+    openOnClick: false,
+    onCopyStep: onCopy,
+    outside: (id) => (flat.get(id)?.outside.length ? flat.get(id)?.outside : undefined),
+    phone,
+    steps: raw,
+    groups,
+    costGroups: undefined,
+    dividers: heads,
+    emptySessions: sourceSessions(groups, raw, [], {}, setup, when, "reader").filter((row) => !withTiles.has(row.key)),
+    names: namesIn(slice.steps),
+    suggestions: [],
+    intoResult: NO_IDS,
+    results: [],
+    selectedId: null,
+    onSelect: none,
+    collapsed: part ? new Set<string>() : shut,
+    onToggleCollapsed: onFold,
+    parts: part,
+    onRename: none,
+    onMove: none,
+    onRemove: none,
+    onAccept: none,
+    onDismiss: none,
+    onAddPrompt: no,
+    onAddAgentPrompt: no,
+    onAddAgentTo: none,
+  } as BuildListProps;
+}
+
+/** What is drawn and where it came from. */
+interface Drawn {
+  slice: PieceSlice;
+  view: ReaderBuildView;
+  source: "live" | "saved";
+  copy: SavedCopy | null;
+}
+
+export function PieceView({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, reader, testId = "piece-view", noLink = false }: PieceViewProps) {
+  const theme = useResolvedTheme();
+  const reading = useBuildReader(build.slug, !reader && !(prefer === "saved" && saved));
+  const live = reader ?? reading.view;
+  const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
+
+  const drawn = useMemo<Drawn | null>(() => {
+    const keep = prefer === "saved" || !liveSlice;
+    if (!keep && liveSlice && live) return { slice: liveSlice, view: live, source: "live", copy: null };
+    const copy = saved ? copyOf(saved, piece) : null;
+    if (!copy) return liveSlice && live ? { slice: liveSlice, view: live, source: "live", copy: null } : null;
+    const { tree, making } = treeOf(copy);
+    const view = readerViewOf({ making: making as never }, tree, new Map());
+    const slice = view ? sliceOf(view, copy.kind === "step" ? { kind: "step", id: copy.step?.id ?? "" } : piece.kind === "session" ? { kind: "session", key: copy.sessions[0]?.key ?? piece.key } : { kind: "part", key: piece.kind === "part" ? piece.key : "" }, theme, copy.title ?? name) : null;
+    return view && slice ? { slice, view, source: "saved", copy } : null;
+  }, [liveSlice, live, saved, piece, prefer, theme, name]);
+
+  /* The state of the fold is the visit's: it is not stored. */
+  const [open, setOpen] = useState(true);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const registry = useMemo<PartRegistry>(() => new Map(), []);
+
+  if (!drawn) return reading.state === "loading" ? <div data-testid={testId} aria-busy="true" style={{ minHeight: 48 }} /> : null;
+  const { slice, view, source, copy } = drawn;
+  const keys = slice.groups.map((group) => groupKey(group));
+  const shut = open ? folded : new Set(keys);
+  const flat = new Map<string, ReaderStep>();
+  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children)));
+  visit(slice.steps);
+  const copyStep = (id: string) => {
+    const entry = flat.get(id);
+    if (entry) void copyText(copyTextOf(entry));
+  };
+  const toggle = () => setOpen((was) => !was);
+  const props = listPropsOf(
+    slice,
+    phone,
+    shut,
+    open,
+    (key) => setFolded((before) => { const next = new Set(before); if (next.has(key)) next.delete(key); else next.add(key); return next; }),
+    toggle,
+    copyStep,
+  );
+
+  const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
+  const title = build.title?.trim() || null;
+  const longer = piece.kind !== "step" && slice.count > 1;
+  const gone = source === "saved" && prefer !== "saved";
+  const label = copy?.old ? PIECE_VIEW_COPY.old : null;
+  const body = (
+    <PieceActionsProvider value={{ build: { id: build.id ?? "", slug: build.slug, title: build.title ?? null } }}>
+      <PartRegistryProvider registry={registry}>
+        <GroupLabelsProvider making={view.making}>
+          <BuildList {...props} />
+        </GroupLabelsProvider>
+      </PartRegistryProvider>
+    </PieceActionsProvider>
+  );
+
+  return (
+    <section data-testid={testId} data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={name ?? piece.kind} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
+      {menu || longer ? (
+        <div data-testid="piece-view-head" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: space[2], minWidth: 0 }}>
+          {longer ? (
+            <button type="button" data-testid="piece-view-toggle" aria-expanded={open} onClick={toggle} style={{ ...words(textStep.meta, 500, t.text, 20), background: "none", border: 0, padding: "4px 0", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
+              {open ? PIECE_VIEW_COPY.hide : PIECE_VIEW_COPY.show(slice.count)}
+            </button>
+          ) : null}
+          {menu}
+        </div>
+      ) : null}
+      {body}
+      {extra}
+      {label ? (
+        <p data-testid="piece-view-old" style={{ ...words(textStep.meta, 400, t.label, 17), margin: 0 }}>
+          {label}
+        </p>
+      ) : null}
+      {note}
+      {!noLink && address ? (
+        <p data-testid="piece-view-open" style={{ ...QUIET_LINE, display: "flex", flexWrap: "wrap", gap: space[2] }}>
+          <Link to={address} style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            {title ? PIECE_VIEW_COPY.openIn(title) : PIECE_VIEW_COPY.openInBuild}
+          </Link>
+          {gone ? (
+            <span data-testid="piece-view-gone" style={{ color: t.lit }}>
+              {PIECE_VIEW_COPY.gone}
+            </span>
+          ) : null}
+        </p>
+      ) : gone ? (
+        <p data-testid="piece-view-gone" style={{ ...QUIET_LINE, color: t.lit }}>
+          {PIECE_VIEW_COPY.gone}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
