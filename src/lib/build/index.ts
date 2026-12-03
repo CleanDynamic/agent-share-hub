@@ -320,6 +320,18 @@ export {
   type StepMark,
 } from "./rebuild";
 export {
+  firstChangeLine,
+  firstChangeOf,
+  readFirstChange,
+  readRebuildStored,
+  stepNumberOf,
+  storedOf,
+  writeRebuildStored,
+  type FirstChange,
+  type FirstChangeKind,
+  type RebuildStored,
+} from "./rebuildStored";
+export {
   REBUILD_TREE_DEPTH_CAP,
   REBUILD_TREE_ROW_CAP,
   buildTree,

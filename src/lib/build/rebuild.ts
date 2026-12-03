@@ -63,6 +63,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, updateBuild } from "./builds";
 import { forkBuild } from "./fork";
 import { methodOf } from "./forkRules";
+import { writeRebuildStored, type RebuildStored } from "./rebuildStored";
 import {
   gallerySelect,
   toGalleryBuild,
@@ -1041,9 +1042,12 @@ export function isLightRebuild(changes: ChangeSet): boolean {
  */
 export async function publishRebuild(
   draft: PublishTarget,
-  note: string | null
+  note: string | null,
+  /** CS-09b: the first change and the light flag, written before the status. Skipped until the migration is applied. */
+  stored?: RebuildStored
 ): Promise<Build> {
   await updateBuild(draft.id, { rebuild_note: trimToNull(note) });
+  if (stored) await writeRebuildStored(draft.id, stored);
   return publishBuild(draft);
 }
 

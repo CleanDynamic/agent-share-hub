@@ -67,6 +67,7 @@ import {
   publishReadiness,
   readinessFrom,
   rebuildReadiness,
+  storedOf,
   type Build,
   type ChangeLine,
   type Completeness,
@@ -113,7 +114,7 @@ export interface PublishControlProps {
    * The workspace's publish path. The optional note is the rebuild variant —
    * see useComposeBuild. An ordinary draft is published with no argument.
    */
-  onPublish: (rebuildNote?: string | null) => Promise<Build>;
+  onPublish: (rebuildNote?: string | null, stored?: import("@/lib/build").RebuildStored) => Promise<Build>;
   isPublishing: boolean;
   publishError: Error | null;
   /**
@@ -306,14 +307,14 @@ export function PublishControl({
     // A rebuild passes its note — null included, which is a real answer — and
     // takes rebuild.ts's publish path. An ordinary draft passes nothing and
     // takes the path it always has.
-    void (isRebuild ? onPublish(noteRef.current) : onPublish())
+    void (isRebuild ? onPublish(noteRef.current, rebuild?.changes ? storedOf(rebuild.changes) : undefined) : onPublish())
       .then((row) => {
         setConfirmation(row);
       })
       .catch(() => {
         /* surfaced through publishError, on the control itself */
       });
-  }, [isRebuild, onPublish]);
+  }, [isRebuild, onPublish, rebuild?.changes]);
 
   /**
    * The publish path, exactly as it was: the review pass if there is something

@@ -43,6 +43,7 @@ import type {
   NodeType,
 } from "@/lib/build";
 import { onBuildWritten } from "@/lib/build/builds";
+import type { RebuildStored } from "@/lib/build/rebuildStored";
 import { hasTitle, NO_TITLE, refusesLiveTitle } from "@/lib/build/publish";
 import { connection, isNetworkFailure } from "@/lib/build/connection";
 import { pendingWrites } from "@/lib/build/pendingWrites";
@@ -105,7 +106,7 @@ export interface ComposeBuild {
    * the whole of the difference, and `undefined` is not the same answer as
    * `null`: null is a rebuild whose creator wrote nothing.
    */
-  publish: (rebuildNote?: string | null) => Promise<Build>;
+  publish: (rebuildNote?: string | null, stored?: RebuildStored) => Promise<Build>;
   /**
    * CA-25: take a published build back to a draft (`status` draft, `published_at` cleared), through `updateBuild`, with any unsaved
    * header edits in the same write as `publish` does. Throws what the database answers: a refusal (row-level security, a trigger)
@@ -432,7 +433,7 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
    * case, not a corner. Here the pending patch and the publish columns go out
    * together, after whatever write is already in flight has landed.
    */
-  const publish = useCallback(async (rebuildNote?: string | null): Promise<Build> => {
+  const publish = useCallback(async (rebuildNote?: string | null, stored?: RebuildStored): Promise<Build> => {
     const id = buildIdRef.current;
     const current = buildRef.current;
     if (!id || !current) throw new Error("There is no build to publish.");
@@ -490,7 +491,8 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
           if (Object.keys(pending).length > 0) await updateBuild(id, pending);
           row = await publishRebuild(
             { id, status: current.status, published_at: current.published_at, title: current.title },
-            rebuildNote ?? null
+            rebuildNote ?? null,
+            stored
           );
         } else {
           row = await updateBuild(id, patch);
