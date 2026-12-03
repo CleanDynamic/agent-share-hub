@@ -28,7 +28,9 @@ const SLUG = "bakery-homepage";
 const none = () => undefined;
 
 /** A small picture to stand in for an uploaded image: the dev page asks for no signed address. */
-const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#e8dcc8"/><rect x="40" y="40" width="560" height="60" fill="#c9a96e"/><rect x="40" y="130" width="360" height="24" fill="#8a6d3b"/><rect x="40" y="170" width="440" height="24" fill="#8a6d3b"/></svg>')}`;
+const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="gainsboro"/><rect x="40" y="40" width="560" height="60" fill="silver"/><rect x="40" y="130" width="360" height="24" fill="gray"/><rect x="40" y="170" width="440" height="24" fill="gray"/></svg>`,
+)}`;
 
 function row(id: string, over: Partial<BuildComment>): BuildComment {
   return {
