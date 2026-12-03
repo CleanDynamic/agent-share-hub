@@ -21,6 +21,7 @@ Step numbers count groups, so a build whose four tiles become one step renumbers
 ## Part 2: the List
 
 - **Numbers.** A group's head shows "Step 1" in the existing number badge. Each tile inside shows its `1.2` in the badge's text, the way an agent inside a team shows "3.1". A lone step is unchanged.
+- **No line per tile.** Today each tile inside a step reads "Attached to the step above" (`NEST_LIST_COPY.sentWith`), the same line on every tile. Inside a group it goes: the number badge (1.2) and the "Sent with it" and "Output" labels say it once. A tile's window keeps "Part of Step 2" (Part 4).
 - **The group's line.** The instruction tile's place line follows README Decision 10. It carries no "sent with it" count here: the tiles are drawn right under it (Decision 11). Nothing else is added to the tile.
 - **Order inside.** The instruction first, then the tiles sent with it, then the outputs, each as the inner tile CS-02 draws. A thin label in the existing inner-tile label style separates them: "Sent with it" and "Output", only when the group holds both.
 - **Selection.** Selecting the group selects the instruction tile (`SELECT_RING`). Selecting a tile inside selects that tile only. Enter or a double click opens that tile's own window.
@@ -44,10 +45,21 @@ In this pull request, not later (README Decision 9):
 - `design/prompts/cs-series/CONNECTIVITY.md`: the Step row in "A build and its pieces" reads "One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a tile inside it is Step 1.2 | A group of nodes, headed by the instruction's `node_id`". The README's vocabulary (Step 1.2, Sent with it, Output, Setup, Built in this session) joins its word tables, and "sub-step" and "attachments" (on screen) join "Words that are out".
 - The comment label (CS-07) and notification words (CS-11) say "Step 1.2" for a tile inside a group; both work the number out when shown.
 
-## Part 6: phone
+## Part 6: the map
+
+README Decision 19.
+
+- Send with Step n, Sent together, Send separately and a drop write `making.map_layout` in the same save and the same undo step as the List: the grouped tile's id leaves its box; freed tiles join the group's box after the instruction, in order.
+- `mapLayoutOf` reads a stored id that is now inside a group as its group's tile. It is never drawn as "Removed from the build" and never left unplaced, so a reader never loses a tile.
+- The map numbers groups and their tiles from `stepGroups`, in its own forms ("S2·3", "S2·3.1", README Decision 11 of the MS series).
+- MS-10's Show: Files draws the tiles sent with a prompt and its outputs inside its map tile, numbered, as the List draws them (`tilePartsOf` offers Files when a step has any). Without Files the tile shows its counts (SW-03).
+- The map file (`mapFile.ts`) writes each tile's id beside its number and reads by id first; a file whose ids don't match reads by number and adds one line: "The steps were renumbered since this file was made."
+- Tests: grouping and separating keep every tile on a reader's map; one undo restores both the List and the map; an old layout naming a now-grouped id; an old map file read by number with the line.
+
+## Part 7: phone
 
 Under 768 the List's phone tiles hold the group the same way: the instruction tile, then its tiles as phone inner tiles, numbers as above. A tap opens the tapped tile's window as the phone sheet; its Back returns to the List at the group. A long press on a tile starts choosing as today, and the choosing bar offers Sent together. Check at 390 wide in both themes.
 
-## Part 7: check
+## Part 8: check
 
-Tests for every part. Dev page: an agent's instructions and a team's agents keep the numbers they have today; a prompt with tiles sent with it inside a team's agent numbers one level further; `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-02/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests for every part. Dev page: an agent's instructions and a team's agents keep the numbers they have today; a prompt with tiles sent with it inside a team's agent numbers one level further; `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-02/`, and the map (`/dev/map-sandbox`, a grouped fixture added beside `supportInbox` in `src/dev/fixtures/mapSandbox.ts`) before and after Sent together. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
