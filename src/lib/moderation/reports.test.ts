@@ -213,7 +213,7 @@ describe("listOpenReports", () => {
 
     expect(page.reports.map((report) => report.summary)).toEqual([
       { text: "Invoice reader", href: "/b2/invoice-reader" },
-      { text: "“This is rude” on Invoice reader", href: "/b2/invoice-reader#comments" },
+      { text: "“This is rude” on Invoice reader", href: "/b2/invoice-reader#comment-comment-1" },
       { text: "Invoice reader", href: "/b2/invoice-reader" },
       { text: "A build that is no longer there", href: null },
     ]);

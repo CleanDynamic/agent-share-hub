@@ -27,6 +27,7 @@ import { PieceActionsProvider, type PieceActions } from "@/components/build/piec
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 
+import { AddressGone } from "./AddressGone";
 import { useReaderPostLinks, type ReaderFocus } from "./useReaderPostLinks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -99,7 +100,8 @@ import { runtimeFolder } from "@/lib/build/runtimeFolder";
 import { hasRuntimeFacts } from "@/lib/build/runSequence";
 import { shownGroups, type Step } from "@/lib/build/graph";
 import { sessionContributorIds, tallyContributors } from "@/lib/build/contributors";
-import { readerSeesMap, sessionsMetaOf } from "@/lib/build/making";
+import { parseAddress, type AddressKind } from "@/lib/build/addresses";
+import { readerSeesMap, sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { toast } from "sonner";
@@ -607,47 +609,65 @@ function BuildPageBody() {
     }, []),
   });
 
-  /* #node-<id> in the address selects that part, as the old page scrolled to it. With the steps drawn it
-     scrolls to that step's card and rings it, or to the part's row in What you need. */
+  /* CS-06: the address names a piece (`parseAddress`, src/lib/build/addresses.ts): a step is selected and scrolled to, a session
+     or a part is opened with its head focused, a comment is the comments' (they read `address` below). A piece that is no longer
+     in the build opens the page at the top with one line. */
   const { hash } = location;
+  const address = useMemo(() => parseAddress(hash), [hash]);
+  /* `postLinks` is a new object every render; its `firstStep` changes only with the build, so the effect below reads that. */
+  const firstStep = postLinks?.firstStep;
+  const [gone, setGone] = useState<AddressKind | null>(null);
+  // A new address starts clear; a comment is found (or not) by the comments, which say so through `commentGone`.
+  useEffect(() => setGone(null), [hash]);
   useEffect(() => {
-    // CA-06 P3: #session-<key> is that session's first step, where its head is.
-    if (record && hash.startsWith("#session-") && postLinks) {
-      const id = postLinks.firstStep(decodeURIComponent(hash.slice("#session-".length)));
-      if (id) {
-        setTab("anatomy");
-        setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
-      }
+    if (!record || address?.kind === "comment") return;
+    if (!address || address.kind === "comments") {
+      setGone(null);
       return;
     }
-    // CA-17 P5: #workstream-<key> is that part's head, centred and rung.
-    // CS-05: the piece menu's Copy link writes #part-<key>; it lands the same way (CS-06 finishes the other addresses).
-    const partHash = hash.startsWith("#part-") ? "#part-" : "#workstream-";
-    if (record && hash.startsWith(partHash) && reader) {
-      const key = decodeURIComponent(hash.slice(partHash.length));
-      if (key) {
+    const found = (): boolean => {
+      if (address.kind === "session") {
+        if (!reader) return true;
+        const id = firstStep?.(address.id);
+        if (!id) return false;
         setTab("anatomy");
-        setFocus((current) => ({ id: key, n: (current?.n ?? 0) + 1 }));
+        setFocus((current) => ({ id, n: (current?.n ?? 0) + 1, head: "session", key: address.id }));
+        return true;
       }
-      return;
-    }
-    if (!record || !hash.startsWith("#node-")) return;
-    const id = hash.slice("#node-".length);
-    if (reader) {
-      const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[] }[]): boolean =>
-        list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list));
-      const inNeed = reader.need.some((group) => group.rows.some((row) => row.id === id));
-      if (inSteps(reader.steps) || inNeed) {
+      if (address.kind === "part") {
+        if (!reader) return true;
+        const key = address.id;
+        if (!storedWorkstreamsOf(postMaking).some((part) => part.key === key)) return false;
         setTab("anatomy");
-        setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
-        return;
+        setFocus((current) => ({ id: key, n: (current?.n ?? 0) + 1, head: "part" }));
+        return true;
       }
-    }
-    if (nodesById.has(id)) {
-      setSelectedId(id);
-      setTab("anatomy");
-    }
-  }, [record, hash, nodesById, reader, postLinks]);
+      const id = address.id;
+      if (reader) {
+        const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[] }[]): boolean =>
+          list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list));
+        const inNeed = reader.need.some((group) => group.rows.some((row) => row.id === id));
+        if (inSteps(reader.steps) || inNeed) {
+          setTab("anatomy");
+          setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
+          return true;
+        }
+      }
+      if (nodesById.has(id)) {
+        setSelectedId(id);
+        setTab("anatomy");
+        return true;
+      }
+      return false;
+    };
+    const ok = found();
+    setGone(ok ? null : address.kind);
+    if (!ok) window.scrollTo?.(0, 0);
+  }, [record, address, nodesById, reader, firstStep, postMaking]);
+  const commentGone = useCallback(() => {
+    setGone("comment");
+    window.scrollTo?.(0, 0);
+  }, []);
 
   const ordered = useMemo(() => partsInOrder(tree), [tree]);
   const selected = (selectedId ? nodesById.get(selectedId) : undefined) ?? ordered[0] ?? null;
@@ -1064,6 +1084,7 @@ function BuildPageBody() {
         image={coverSrc ?? undefined}
         noIndex={build.status === "draft"}
       />
+      {gone ? <AddressGone kind={gone} /> : null}
       {hidden.data ? (
         <div
           role="status"
@@ -1238,6 +1259,7 @@ function BuildPageBody() {
               parts={numberParts(tree)}
               attachRequest={attachRequest}
               onOpenPart={selectPart}
+              onCommentGone={commentGone}
             />
           </CommentsPanel>
         ) : null}

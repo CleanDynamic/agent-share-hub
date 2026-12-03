@@ -375,7 +375,7 @@ test("the Reports tab lists open reports and resolves them", async ({ page }) =>
   await expect(rows.nth(0)).toContainText("Sam");
   await expect(rows.nth(0).getByRole("link", { name: TITLE })).toHaveAttribute("href", `/b2/${SLUG}`);
   await expect(rows.nth(1)).toContainText("Comment · Harmful");
-  await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", `/b2/${SLUG}#comments`);
+  await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", `/b2/${SLUG}#comment-${RAE_COMMENT}`);
   await expect(rows.nth(2)).toContainText("@kit");
 
   // Hide asks first, and its one filled button names the act.

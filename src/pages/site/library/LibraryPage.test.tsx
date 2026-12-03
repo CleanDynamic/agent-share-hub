@@ -334,7 +334,7 @@ describe("Library", () => {
     expect(screen.getAllByTestId("library-row")[0].textContent).toContain("Used in 4");
     const panel = screen.getByTestId("library-selected");
     expect(within(panel).getByText("4 builds")).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Open source" })).toHaveAttribute("href", "/b2/call-notes");
+    expect(within(panel).getByRole("link", { name: "Open source" })).toHaveAttribute("href", "/b2/call-notes#node-node-1");
     expect(within(panel).queryByRole("button", { name: "Use in a build" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Start a build from this collection" })).toBeNull();
 

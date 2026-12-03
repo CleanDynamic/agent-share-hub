@@ -61,16 +61,17 @@ function page(rows: BuildComment[]) {
   return { comments: nestComments(rows), rows, nextAfter: null };
 }
 
-function renderSection() {
+function renderSection(hash = "", onCommentGone?: () => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/b2/invoice-reader"]}>
+      <MemoryRouter initialEntries={[`/b2/invoice-reader${hash}`]}>
         <Comments
           build={{ id: "b1", slug: "invoice-reader" }}
           parts={new Map([["n3", { position: 3, title: "Parse the invoice" }]])}
           attachRequest={null}
           onOpenPart={vi.fn()}
+          onCommentGone={onCommentGone}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -88,6 +89,46 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.user = { id: ME };
   listPartCommentCounts.mockResolvedValue({});
+});
+
+describe("Comments: #comment-<id> (CS-06)", () => {
+  it("scrolls to the comment a link names and marks it for a moment", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    listComments.mockResolvedValue(page([comment("c1"), comment("c22")]));
+    renderSection("#comment-c22");
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    const target = screen.getAllByTestId("comment").find((row) => row.getAttribute("data-comment-id") === "c22");
+    await waitFor(() => expect(target?.getAttribute("data-lit")).toBe("true"));
+    expect(screen.getAllByTestId("comment").find((row) => row.getAttribute("data-comment-id") === "c1")?.getAttribute("data-lit")).toBeNull();
+  });
+
+  it("finds a reply inside its thread", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    listComments.mockResolvedValue(page([comment("c1"), comment("r1", { parentId: "c1", createdAt: "2026-09-29T09:00:00.000Z" })]));
+    renderSection("#comment-r1");
+    await waitFor(() => expect(within(screen.getByTestId("comment-replies")).getByTestId("comment").getAttribute("data-lit")).toBe("true"));
+  });
+
+  it("says so when the comment is not there", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const gone = vi.fn();
+    listComments.mockResolvedValue(page([comment("c1")]));
+    renderSection("#comment-nope", gone);
+    await waitFor(() => expect(gone).toHaveBeenCalledTimes(1));
+  });
+
+  it("reads the next page before saying it is gone", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const gone = vi.fn();
+    listComments
+      .mockResolvedValueOnce({ comments: nestComments([comment("c1")]), rows: [comment("c1")], nextAfter: "cursor" })
+      .mockResolvedValueOnce(page([comment("c22")]));
+    renderSection("#comment-c22", gone);
+    await waitFor(() => expect(screen.getAllByTestId("comment").some((row) => row.getAttribute("data-lit") === "true")).toBe(true));
+    expect(gone).not.toHaveBeenCalled();
+    expect(listComments).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Comments", () => {

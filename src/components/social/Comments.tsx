@@ -77,6 +77,7 @@ import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { body, data as dataText, label as labelType, measure, FIGTREE } from "@/lib/theme/type";
 import { signInButton } from "@/lib/copy/copy";
+import { parseAddress } from "@/lib/build/addresses";
 
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
@@ -94,9 +95,14 @@ export interface CommentsProps {
   attachRequest: { nodeId: string; at: number } | null;
   /** Show a part in the Anatomy: the chip on a comment about it. */
   onOpenPart: (nodeId: string) => void;
+  /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
+  onCommentGone?: () => void;
 }
 
-export function Comments({ build, parts, attachRequest, onOpenPart }: CommentsProps) {
+/** CS-06: how long the comment a link named keeps the selection ring. */
+const RING_MS = 1200;
+
+export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGone }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -109,8 +115,10 @@ export function Comments({ build, parts, attachRequest, onOpenPart }: CommentsPr
 
   /* ── When to ask ─────────────────────────────────────────────────────────── */
 
-  const wantsComments = location.hash === "#comments";
-  const [near, setNear] = useState(wantsComments);
+  const address = parseAddress(location.hash);
+  const wantsComments = address?.kind === "comments";
+  const wantedComment = address?.kind === "comment" ? address.id : null;
+  const [near, setNear] = useState(wantsComments || wantedComment !== null);
 
   useEffect(() => {
     if (near) return;
@@ -173,6 +181,36 @@ export function Comments({ build, parts, attachRequest, onOpenPart }: CommentsPr
 
   const rows = useMemo(() => pages.data?.pages.flatMap((page) => page.rows) ?? [], [pages.data]);
   const threads = useMemo(() => nestComments(rows), [rows]);
+
+  /* CS-06: `#comment-<id>`: the comment is scrolled to and marked with the selection ring for a moment. Pages are read until it is
+     found; if the last page does not hold it, it is gone. */
+  const [rung, setRung] = useState<string | null>(null);
+  const landed = useRef<string | null>(null);
+  const ringTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(ringTimer.current), []);
+  useEffect(() => {
+    if (!wantedComment) return;
+    const at = `${location.key}:${wantedComment}`;
+    if (landed.current === at || pages.isPending) return;
+    if (rows.some((row) => row.id === wantedComment)) {
+      landed.current = at;
+      const frame = window.requestAnimationFrame(() => {
+        const row = sectionRef.current?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(wantedComment)}"]`);
+        row?.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });
+        clearTimeout(ringTimer.current);
+        setRung(wantedComment);
+        ringTimer.current = setTimeout(() => setRung(null), RING_MS);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    if (pages.hasNextPage) {
+      if (!pages.isFetchingNextPage) void pages.fetchNextPage();
+    } else if (!pages.isError) {
+      landed.current = at;
+      onCommentGone?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedComment, location.key, rows, pages.isPending, pages.hasNextPage, pages.isFetchingNextPage, pages.isError]);
 
   /* ── Writing ──────────────────────────────────────────────────────────────── */
 
@@ -262,6 +300,7 @@ export function Comments({ build, parts, attachRequest, onOpenPart }: CommentsPr
         onDelete={(comment) => setConfirming(comment)}
         onReport={(comment) => setReporting({ type: "comment", id: comment.id })}
         onRefused={refused}
+        ringedId={rung}
       />
 
       {pages.hasNextPage ? (
@@ -428,6 +467,8 @@ interface ListProps {
   /** RC-P17b: report somebody else's comment. */
   onReport: (comment: BuildComment) => void;
   onRefused: (error: unknown) => void;
+  /** CS-06: the comment a link named, ringed for a moment. */
+  ringedId?: string | null;
 }
 
 function CommentList(props: ListProps) {
@@ -557,11 +598,12 @@ function CommentItem({
   onReport,
   onRefused,
   onReplyPress,
+  ringedId,
 }: {
   comment: BuildComment;
   onReplyPress?: () => void;
   onDelete: () => void;
-} & Pick<ListProps, "parts" | "viewerId" | "canWrite" | "onOpenPart" | "onEdit" | "onReport" | "onRefused">) {
+} & Pick<ListProps, "parts" | "viewerId" | "canWrite" | "onOpenPart" | "onEdit" | "onReport" | "onRefused" | "ringedId">) {
   const [editing, setEditing] = useState(false);
   const phone = useIsPhone();
   const own = viewerId !== null && viewerId === comment.authorId;
@@ -577,7 +619,8 @@ function CommentItem({
       data-testid="comment"
       data-comment-id={comment.id}
       aria-label={`Comment by ${name}`}
-      style={{ display: "flex", gap: SPACE.xs, alignItems: "flex-start" }}
+      data-lit={ringedId === comment.id || undefined}
+      style={{ display: "flex", gap: SPACE.xs, alignItems: "flex-start", ...(ringedId === comment.id ? ring(true) : null) }}
     >
       <Avatar style={{ width: 26, height: 26, flexShrink: 0 }}>
         {comment.author?.avatarUrl ? <AvatarImage src={comment.author.avatarUrl} alt="" /> : null}

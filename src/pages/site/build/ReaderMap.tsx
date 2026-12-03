@@ -35,9 +35,11 @@ export interface ReaderMapProps {
   start?: { selected: string | null } | null;
   /** Below 768 wide: the map is the stack. */
   phone?: boolean;
+  /** CS-06: what an address selected (tile and box ids), drawn with the map's selection ring. */
+  selected?: readonly string[];
 }
 
-export default function ReaderMap({ view, start, onRead, phone = false }: ReaderMapProps) {
+export default function ReaderMap({ view, start, onRead, phone = false, selected }: ReaderMapProps) {
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const model = useMemo(() => sessionMapFor({ groups: view.map.groups, steps, files: view.map.files, making: view.making ?? {} }), [view.map, steps, view.making]);
   const stacked = !useMinWidth(BETWEEN.stack);
@@ -68,7 +70,7 @@ export default function ReaderMap({ view, start, onRead, phone = false }: Reader
           model={model}
           canvas={{
             width: layout.width,
-            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} />,
+            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} selected={selected} />,
           }}
         />
       </div>

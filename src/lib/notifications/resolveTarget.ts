@@ -1,3 +1,4 @@
+import { pieceAddress } from "@/lib/build/addresses";
 import { supabase } from "@/integrations/supabase/client";
 import { replyHref, topicHref } from "@/components/post/postCardModel";
 import {
@@ -41,8 +42,8 @@ export async function resolveNotificationBuilds(rows: NotificationRow[]): Promis
 
 /**
  * Where a notification leads, or null when it leads nowhere. A build target is
- * the build's page: build to /b2/<slug>, build_comment to its
- * comments (/b2/<slug>#comments), node to its tile (/b2/<slug>#node-<id>),
+ * the build's page: build to /b2/<slug>, build_comment to the comment
+ * (/b2/<slug>#comment-<id>, or #comments without an id), node to its tile (/b2/<slug>#node-<id>),
  * collection to the reader's collection page. A kind this page does not know leads
  * nowhere: it shows its stored message and nothing else.
  */
@@ -51,9 +52,10 @@ export function notificationHref(n: Notification): string | null {
     case "build":
       return n.build ? `/b2/${n.build.slug}` : null;
     case "build_comment":
-      return n.build ? `/b2/${n.build.slug}#comments` : null;
+      if (!n.build) return null;
+      return n.target_id ? pieceAddress(n.build.slug, { kind: "comment", id: n.target_id }) : pieceAddress(n.build.slug, { kind: "comments" });
     case "node":
-      return n.build && n.target_id ? `/b2/${n.build.slug}#node-${n.target_id}` : null;
+      return n.build && n.target_id ? pieceAddress(n.build.slug, { kind: "node", id: n.target_id }) : null;
     case "collection":
       return n.target_id ? `/library/collections/${n.target_id}` : null;
     // UX-07 P5: a topic opens at its page; a reply opens its topic at that reply.

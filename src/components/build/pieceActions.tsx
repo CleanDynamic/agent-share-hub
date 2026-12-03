@@ -5,6 +5,7 @@
    the page does not give is left out, never greyed. A provider inside another one adds to it, so the build page's list can
    add Copy (which it alone can word) to what the page gave. */
 
+import { buildPath, pieceAddress as addressOf } from "@/lib/build/addresses";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import type { PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
@@ -67,12 +68,9 @@ export function PieceActionsProvider({ value, children }: { value: PieceActions;
 /** The page's actions, or null where there are none (the composer). */
 export const usePieceActions = (): PieceActions | null => useContext(Context);
 
-/** A piece's address (CONNECTIVITY.md section 4). */
+/** A piece's address (CONNECTIVITY.md section 4). CS-06: written by `src/lib/build/addresses.ts`, read by `parseAddress`. */
 export function pieceAddress(size: WorkSize, build: Pick<PieceBuild, "slug">, piece: Pick<PieceRef, "id" | "key">): string | null {
   if (!build.slug) return null;
-  const base = `/b2/${build.slug}`;
-  if (size === "build") return base;
-  if (size === "step") return piece.id ? `${base}#node-${piece.id}` : null;
-  if (size === "session") return piece.key ? `${base}#session-${piece.key}` : null;
-  return piece.key ? `${base}#part-${piece.key}` : null;
+  if (size === "build") return buildPath(build.slug);
+  return addressOf(build.slug, { kind: size === "step" ? "node" : size, id: (size === "step" ? piece.id : piece.key) ?? "" });
 }
