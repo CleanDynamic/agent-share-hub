@@ -16,7 +16,7 @@ describe("Harness", () => {
   });
 
   it("names the panel section Harness", () => {
-    const names = panelSections({ facets: [], shapes: [], open: false, counts: {}, order: "count" }).map((section) => section.name);
+    const names = panelSections({ facets: [], shapes: [], open: false, counts: {}, patterns: null, order: "count" }).map((section) => section.name);
     expect(names).toContain("Harness");
     expect(names).not.toContain("Tools and stack");
   });

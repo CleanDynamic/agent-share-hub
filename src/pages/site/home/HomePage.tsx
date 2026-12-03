@@ -37,6 +37,7 @@ import { listDraftFirstPrompts, listDraftsWithSessions } from "@/lib/build/draft
 import { copyToClipboard } from "@/lib/deepLink";
 import { getGalleryBuildsByIds, listGallery } from "@/lib/build/gallery";
 import { attachSession } from "@/lib/build/sessions";
+import { listCommentItems } from "@/lib/feed/commentItems";
 import { listActivityFor } from "@/lib/feed/activity";
 import { getBuildFeed, type FeedItem, type PostFeedEntry } from "@/lib/feed/getBuildFeed";
 import { likePost, unlikePost } from "@/lib/openbuilds";
@@ -68,6 +69,7 @@ import {
   readHomeSeen,
   shownItems,
   sinceSection,
+  commentSection,
   writeHomeSeen,
   type HomeFilter,
   type HomePostDetail,
@@ -212,6 +214,14 @@ export function HomePage() {
   const activity = useQuery({
     queryKey: ["feed", "listActivityFor", userId, seenAt],
     queryFn: () => listActivityFor({ userId: userId!, since: seenAt!, limit: 5 }),
+    enabled: userId !== null && seenAt !== null,
+    staleTime: STALE_MS,
+  });
+
+  /* CS-13: the builds with new comments since the previous visit: the reader's own and the ones they commented on, one row each. */
+  const comments = useQuery({
+    queryKey: ["feed", "listCommentItems", userId, seenAt],
+    queryFn: () => listCommentItems(userId!, new Date(seenAt!).toISOString()),
     enabled: userId !== null && seenAt !== null,
     staleTime: STALE_MS,
   });
@@ -439,6 +449,7 @@ export function HomePage() {
         <HomeView
           now={now}
           since={seenAt !== null && activity.data ? sinceSection(activity.data, seenAt, now) : null}
+          comments={seenAt !== null && comments.data ? commentSection(comments.data) : null}
           drafts={loadable(signedIn, drafts, (rows) => ({
             total: rows.length,
             rows: rows
