@@ -3,7 +3,7 @@
    Stored on the build that took the piece, in the node's payload (`payload.credit`), by CS-07 (a used suggestion) and CS-08
    (Use this). Until those merge, nothing writes it, and a piece copied from another build is read from `source_ref`:
 
-     payload.credit = { kind: "suggested", by: "kofi", at: "2026-12-02", reason?: "...", was?: "..." }
+     payload.credit = { kind: "suggested", by: "kofi", at: "2026-12-02", reason?: "...", was?: "...", by_id?: "<user id>", comment_id?: "<comment id>" }
      payload.credit = { kind: "from", build: "Tailwind 4 starter", by: "ana" }
      source_ref     = { build: "Tailwind 4 starter", by: "ana" }   (`build_title` and `builder` are read too)
 
@@ -19,6 +19,9 @@ export interface StepCredit {
   /** "suggested": the suggester's reason, and the line the suggestion replaced. */
   reason?: string;
   was?: string;
+  /** "suggested", written by Use this (CS-08): the suggester's user id and the comment, kept on the build so deleting the comment never removes the credit. */
+  byId?: string;
+  commentId?: string;
 }
 
 export const CREDIT_COPY = {
@@ -45,7 +48,7 @@ export function creditOf(payload: Record<string, unknown>, sourceRef: unknown): 
   if (isRecord(own)) {
     const by = handle(own.by);
     if (own.kind === "suggested" && by) {
-      return { kind: "suggested", by, ...(str(own.at) ? { at: str(own.at) } : null), ...(str(own.reason) ? { reason: str(own.reason) } : null), ...(str(own.was) ? { was: str(own.was) } : null) };
+      return { kind: "suggested", by, ...(str(own.at) ? { at: str(own.at) } : null), ...(str(own.reason) ? { reason: str(own.reason) } : null), ...(str(own.was) ? { was: str(own.was) } : null), ...(str(own.by_id) ? { byId: str(own.by_id) } : null), ...(str(own.comment_id) ? { commentId: str(own.comment_id) } : null) };
     }
     if (own.kind === "from" && by && str(own.build)) return { kind: "from", by, build: str(own.build) };
   }

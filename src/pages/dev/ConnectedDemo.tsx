@@ -24,6 +24,7 @@
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
+import { UseThisShot } from "./ConnectedUseThis";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -64,8 +65,8 @@ import { listPartsOf } from "@/pages/site/compose/partsModel";
 import type { DesignPageProps } from "./KitPages";
 import { CommentsShot } from "./ConnectedComments";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -178,6 +179,10 @@ function ConnectedShots(_: DesignPageProps) {
 
   if (shot === "comments") {
     return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
+  }
+
+  if (shot === "use-this") {
+    return page(<UseThisShot versions={params.get("versions") === "2" ? 2 : 3} merge={params.get("merge") !== "0"} phone={phone} />);
   }
 
   if (shot === "menus") {
