@@ -122,6 +122,15 @@ async function twoParts() {
   await screen.findAllByTestId("workstream-head", undefined, { timeout: 10_000 });
 }
 
+/** A 2D context that takes any drawing call and does nothing: the page's dot field keeps drawing after the test body, and a context with only two methods threw in its frame. */
+const fakeContext = () => {
+  if (!("Path2D" in globalThis)) {
+    vi.stubGlobal("Path2D", class { constructor() { return new Proxy(this, { get: (target, key) => (key in target ? (target as never)[key] : () => undefined) }); } });
+  }
+  const own: Record<string | symbol, unknown> = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() };
+  return new Proxy(own, { get: (target, key) => (key in target ? target[key] : (target[key] = vi.fn())), set: (target, key, value) => ((target[key] = value), true) });
+};
+
 describe("CA-17 P2 · Add a part", () => {
   it("a build with one part has no head and no outline; Add a part is under Add a session", async () => {
     await twoSessions();
@@ -356,7 +365,7 @@ describe("CA-17 P4 · the map in the composer", () => {
 
 describe("CA-17 P5 · a part's colour", () => {
   it("is given from Colour… in the part's menu, kept on Done, and given to its uncoloured sessions only when asked", async () => {
-    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() })) as never;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => fakeContext()) as never;
     await twoParts();
     const [first] = storedWorkstreamsOf(draftRow()?.making);
     fireEvent.keyDown(screen.getByRole("button", { name: "Part 1 options" }), { key: "Enter" });
@@ -373,7 +382,7 @@ describe("CA-17 P5 · a part's colour", () => {
   });
 
   it("is kept alone with the box off", async () => {
-    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() })) as never;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => fakeContext()) as never;
     await twoParts();
     fireEvent.keyDown(screen.getByRole("button", { name: "Part 1 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Colour…" }));
