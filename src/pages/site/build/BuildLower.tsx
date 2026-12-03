@@ -37,14 +37,19 @@ export function LowerSections({ children }: { children: ReactNode }) {
   );
 }
 
-/** The discussion, in a panel. */
-export function CommentsPanel({ children }: { children: ReactNode }) {
+/** One panel of the column under the page's panels (CS-09: the comments, and the rebuilds under them). */
+export function LowerPanel({ children, testId }: { children: ReactNode; testId: string }) {
   const phone = useIsPhone();
   return (
     <section style={phone ? { ...phoneSection, paddingTop: 20 } : panel}>
-      <div data-testid="build-comments-panel">{children}</div>
+      <div data-testid={testId}>{children}</div>
     </section>
   );
+}
+
+/** The discussion, in a panel. */
+export function CommentsPanel({ children }: { children: ReactNode }) {
+  return <LowerPanel testId="build-comments-panel">{children}</LowerPanel>;
 }
 
 /** A build in the lower rows: on Card, its name 15/600 as the link, "@maker" 13 Text 3 under it when it is known. */
