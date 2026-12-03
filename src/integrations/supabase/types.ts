@@ -4642,6 +4642,7 @@ export type Database = {
         Row: {
           about_build_id: string | null
           about_node_id: string | null
+          answered_at: string | null
           author_id: string | null
           body: string
           closes_at: string | null
@@ -4665,6 +4666,7 @@ export type Database = {
         Insert: {
           about_build_id?: string | null
           about_node_id?: string | null
+          answered_at?: string | null
           author_id?: string | null
           body?: string
           closes_at?: string | null
@@ -4687,6 +4689,7 @@ export type Database = {
         Update: {
           about_build_id?: string | null
           about_node_id?: string | null
+          answered_at?: string | null
           author_id?: string | null
           body?: string
           closes_at?: string | null
@@ -4825,6 +4828,8 @@ export type Database = {
           post_id: string
           session_key: string | null
           snapshot: Json | null
+          used_at: string | null
+          used_by: string | null
         }
         ComputedFields: never
         Insert: {
@@ -4838,6 +4843,8 @@ export type Database = {
           post_id: string
           session_key?: string | null
           snapshot?: Json | null
+          used_at?: string | null
+          used_by?: string | null
         }
         Update: {
           build_id?: string | null
@@ -4850,6 +4857,8 @@ export type Database = {
           post_id?: string
           session_key?: string | null
           snapshot?: Json | null
+          used_at?: string | null
+          used_by?: string | null
         }
         Relationships: [
           {
@@ -4871,6 +4880,20 @@ export type Database = {
             columns: ["post_id"]
             isOneToOne: false
             referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_attachments_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "post_attachments_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -7469,6 +7492,10 @@ export type Database = {
         Args: { _key: string; _on: boolean }
         Returns: undefined
       }
+      set_post_answered: {
+        Args: { _answered: boolean; _post_id: string }
+        Returns: string
+      }
       set_user_track: { Args: { _track: string }; Returns: undefined }
       soft_delete_primitive_comment: {
         Args: { _comment_id: string }
@@ -7497,6 +7524,10 @@ export type Database = {
         }[]
       }
       use_build_suggestion: { Args: { _comment_id: string }; Returns: string }
+      use_post_suggestion: {
+        Args: { _position: number; _post_id: string }
+        Returns: string
+      }
       viewer_can_post_in: { Args: { _space: string }; Returns: boolean }
       viewer_can_reply_in: { Args: { _root: string }; Returns: boolean }
       viewer_moderates_post: { Args: { _root: string }; Returns: boolean }
