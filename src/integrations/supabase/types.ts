@@ -627,6 +627,7 @@ export type Database = {
           node_id: string | null
           parent_id: string | null
           part_key: string | null
+          rebuild_build_id: string | null
           session_key: string | null
           snapshot: Json | null
           used_at: string | null
@@ -648,6 +649,7 @@ export type Database = {
           node_id?: string | null
           parent_id?: string | null
           part_key?: string | null
+          rebuild_build_id?: string | null
           session_key?: string | null
           snapshot?: Json | null
           used_at?: string | null
@@ -668,6 +670,7 @@ export type Database = {
           node_id?: string | null
           parent_id?: string | null
           part_key?: string | null
+          rebuild_build_id?: string | null
           session_key?: string | null
           snapshot?: Json | null
           used_at?: string | null
@@ -708,6 +711,13 @@ export type Database = {
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "build_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "build_comments_rebuild_build_id_fkey"
+            columns: ["rebuild_build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
             referencedColumns: ["id"]
           },
           {
@@ -1216,6 +1226,7 @@ export type Database = {
           agent_count: number | null
           ai_turn_count: number
           allow_as_post_source: boolean
+          answers_comment_id: string | null
           classification: NonNullable<Json>
           comment_count: number
           completeness: number | null
@@ -1254,6 +1265,8 @@ export type Database = {
           prompt_count: number
           published_at: string | null
           rebuild_count: number
+          rebuild_first_change: Json | null
+          rebuild_light: boolean
           rebuild_note: string | null
           repo_url: string | null
           reproduction_count: number
@@ -1280,6 +1293,7 @@ export type Database = {
           agent_count?: number | null
           ai_turn_count?: number
           allow_as_post_source?: boolean
+          answers_comment_id?: string | null
           classification?: NonNullable<Json>
           comment_count?: number
           completeness?: number | null
@@ -1318,6 +1332,8 @@ export type Database = {
           prompt_count?: number
           published_at?: string | null
           rebuild_count?: number
+          rebuild_first_change?: Json | null
+          rebuild_light?: boolean
           rebuild_note?: string | null
           repo_url?: string | null
           reproduction_count?: number
@@ -1341,6 +1357,7 @@ export type Database = {
           agent_count?: number | null
           ai_turn_count?: number
           allow_as_post_source?: boolean
+          answers_comment_id?: string | null
           classification?: NonNullable<Json>
           comment_count?: number
           completeness?: number | null
@@ -1379,6 +1396,8 @@ export type Database = {
           prompt_count?: number
           published_at?: string | null
           rebuild_count?: number
+          rebuild_first_change?: Json | null
+          rebuild_light?: boolean
           rebuild_note?: string | null
           repo_url?: string | null
           reproduction_count?: number
@@ -1399,6 +1418,13 @@ export type Database = {
           worked_models?: string[]
         }
         Relationships: [
+          {
+            foreignKeyName: "builds_answers_comment_id_fkey"
+            columns: ["answers_comment_id"]
+            isOneToOne: false
+            referencedRelation: "build_comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "builds_cover_media_id_fkey"
             columns: ["cover_media_id"]

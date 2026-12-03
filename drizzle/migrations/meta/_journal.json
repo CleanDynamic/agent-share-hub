@@ -470,6 +470,13 @@
       "when": 1796304899658,
       "tag": "0066_cs08_use_suggestion",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796315377784,
+      "tag": "0067_cs09b_rebuilds_stored",
+      "breakpoints": true
     }
   ]
 }
