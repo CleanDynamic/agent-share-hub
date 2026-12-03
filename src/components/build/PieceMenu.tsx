@@ -42,6 +42,8 @@ export interface PieceMenuProps {
   /** The button that opens the menu. Absent: the List's `···`. */
   trigger?: ReactElement;
   post?: PieceInPost;
+  /** CS-09b: the comment this piece is the quote or suggestion of; Rebuild from here then answers it. */
+  answersCommentId?: string;
   /** A dev page draws the menu open. */
   defaultOpen?: boolean;
 }
@@ -80,7 +82,7 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
-export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, defaultOpen }: PieceMenuProps) {
+export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
   const from = build ?? actions.build;
@@ -108,7 +110,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
       save !== undefined && (save !== null || actions.signIn)
         ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
-    rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
+    rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
   const shown = pieceMenuItems(size, builder).filter((item) => rows[item]);
   if (shown.length === 0 && !post) return null;

@@ -27,7 +27,7 @@ import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
-import { getBuild, getBuildHeaderBySlug, getRebuildDraft, matchNodes, rebuildPairsOf, startRebuild, type Build, type BuildRecord } from "@/lib/build";
+import { getBuild, getBuildHeaderBySlug, getRebuildDraft, matchNodes, rebuildPairsOf, startRebuild, writeAnswersComment, type Build, type BuildRecord } from "@/lib/build";
 
 import { readOf } from "@/components/pagestate/pageStateModel";
 import { RebuildViewSkeleton, RebuildViewState } from "./RebuildView";
@@ -106,18 +106,28 @@ function RebuildPageBody() {
     refetchOnWindowFocus: false,
   });
 
+  const answersComment = new URLSearchParams(location.search).get("answers");
   const started = useRef(false);
   const [startError, setStartError] = useState<Error | null>(null);
   useEffect(() => {
     if (!source || !user || started.current) return;
     if (draftHeader.isPending || draftHeader.isError || draftHeader.data) return;
     started.current = true;
-    startRebuild({ sourceBuildId: source.id })
+    startRebuild({ sourceBuildId: source.id, answersCommentId: answersComment ?? undefined })
       .then((draft) => queryClient.setQueryData(draftKey(source.id, user.id), draft))
       .catch((cause: unknown) => setStartError(cause instanceof Error ? cause : new Error(String(cause))));
   }, [source, user, draftHeader.isPending, draftHeader.isError, draftHeader.data, queryClient]);
 
   const draft = draftHeader.data ?? null;
+
+  /* CS-09b: a draft the reader already had answers the comment they came from now (a new fork was told at the start). */
+  const answeredOnce = useRef(false);
+  const draftId = draft?.id ?? null;
+  useEffect(() => {
+    if (!draftId || !answersComment || answeredOnce.current) return;
+    answeredOnce.current = true;
+    writeAnswersComment(draftId, answersComment).catch(() => undefined);
+  }, [draftId, answersComment]);
 
   /* ── 3. the copy's id for the step the reader started from (only for a step; both records, once) ── */
 

@@ -48,7 +48,8 @@ export interface PieceActions {
   suggest?: Act;
   /** The builder's Edit, in place of Suggest an edit. */
   edit?: Act;
-  rebuild?: Act;
+  /** `answers`: the comment whose quote or suggestion this is, so the rebuild can reply to it (CS-09b). */
+  rebuild?: (size: WorkSize, piece: PieceRef, answers?: string) => void;
   /** Null: the page can save, but this reader cannot (signed out): Save asks to sign in. Absent: no Save. */
   save?: PieceSave | null;
   /** What Add to a draft copies, or null when the piece cannot be added. */

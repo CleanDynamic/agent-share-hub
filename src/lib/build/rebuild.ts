@@ -63,6 +63,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, updateBuild } from "./builds";
 import { forkBuild } from "./fork";
 import { methodOf } from "./forkRules";
+import { writeAnswersComment } from "./rebuildReply";
 import { rebuildPairsOf, writeRebuildStored, type RebuildPairs, type RebuildStored } from "./rebuildStored";
 import {
   gallerySelect,
@@ -201,6 +202,8 @@ export interface StartRebuildInput {
   sourceBuildId: string;
   /** The moment to fork at. Passed straight through to forkBuild. */
   atEventOrdinal?: number;
+  /** CS-09b: the comment this rebuild answers, remembered on the draft. Skipped until the migration is applied. */
+  answersCommentId?: string;
 }
 
 /**
@@ -226,6 +229,7 @@ export interface StartRebuildInput {
 export async function startRebuild({
   sourceBuildId,
   atEventOrdinal,
+  answersCommentId,
 }: StartRebuildInput): Promise<Build> {
   const draft = await forkBuild({ sourceBuildId, atEventOrdinal });
 
@@ -238,10 +242,13 @@ export async function startRebuild({
       throw buildLayerError("startRebuild", new Error(`no build ${sourceBuildId}`));
     }
 
-    return await updateBuild(draft.id, {
+    const credited = await updateBuild(draft.id, {
       source_title_at_fork: source.title,
       source_handle_at_fork: await creatorHandle(source.creator_id),
     });
+    // The reply is a nicety: a draft that could not remember its comment is still a good draft.
+    if (answersCommentId) await writeAnswersComment(draft.id, answersCommentId).catch(() => false);
+    return credited;
   } catch (error) {
     await deleteBuild(draft.id).catch(() => undefined);
     throw error;

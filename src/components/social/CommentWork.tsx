@@ -308,7 +308,7 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
       mark={suggestion ? (comment.usedAt ? WORK_COPY.used : WORK_COPY.suggestion) : null}
       marked={marked}
       phone={phone}
-      menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} /> : null}
+      menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
       note={state === "changed" ? <ChangedSince name={name} to={to} /> : state === "gone" ? <PieceGone /> : null}
     />
   );

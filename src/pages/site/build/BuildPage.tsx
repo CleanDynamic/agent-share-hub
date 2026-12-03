@@ -772,8 +772,8 @@ function BuildPageBody() {
         if (key) ask(key, "suggest", piece.firstStep);
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
-      rebuild: (size, piece) => {
-        const to = `/rebuild/${build.slug}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+      rebuild: (size, piece, answers) => {
+        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
         navigate(isLoggedIn ? to : loginBack(to));
       },
       save:
