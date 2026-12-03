@@ -61,6 +61,8 @@ import {
   LAYER_BLURB,
   MINIMUM_PUBLISHABLE_SCORE,
   changeSet,
+  firstChangeLine,
+  readRebuildStored,
   collectGaps,
   computeCompleteness,
   firstTool,
@@ -443,6 +445,20 @@ function BuildPageBody() {
       refetchOnWindowFocus: false,
     })),
   });
+  /* CS-09b: the stored first change of this build (when it is a rebuild) and of its rebuilds, in one read. Empty until the
+     migration is applied: the cards then keep the line CS-09 worked out. */
+  const storedIds = useMemo(
+    () => [...(build?.parent_build_id ? [build.id] : []), ...(rebuilds.data ?? []).map((rebuild) => rebuild.id)],
+    [build?.id, build?.parent_build_id, rebuilds.data],
+  );
+  const stored = useQuery({
+    queryKey: ["build", "rebuildStoredMany", storedIds.join(",")],
+    queryFn: () => readRebuildStored(storedIds),
+    enabled: storedIds.length > 0 && build?.status !== "draft",
+    staleTime: 5 * STALE_TIME,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
   const rebuildCardViews = useMemo<RebuildCardView[]>(
     () =>
       (rebuilds.data ?? []).map((rebuild) => {
@@ -453,10 +469,10 @@ function BuildPageBody() {
           title: rebuild.title,
           handle: rebuild.creator?.username ?? null,
           note: rebuild.rebuild_note?.trim() || null,
-          delta: record && theirs ? deltaLine(serialiseChangeSet(changeSet(record, theirs))) : null,
+          delta: firstChangeLine(stored.data?.get(rebuild.id)?.first ?? null, theirs?.tree ?? []) ?? (record && theirs ? deltaLine(serialiseChangeSet(changeSet(record, theirs))) : null),
         };
       }),
-    [rebuilds.data, rebuildDeltas, deltaTargets, record],
+    [rebuilds.data, rebuildDeltas, deltaTargets, record, stored.data],
   );
 
   /* SV-16: who else made tiles or sessions. The ids ride in the record; only their handles are looked up. */
@@ -931,7 +947,7 @@ function BuildPageBody() {
   });
 
   const completeness = viewerIsCreator ? computeCompleteness(build, tree, nodeTypes) : null;
-  const delta = source.data ? deltaLine(serialiseChangeSet(changeSet(source.data, record))) : null;
+  const delta = firstChangeLine(stored.data?.get(build.id)?.first ?? null, tree) ?? (source.data ? deltaLine(serialiseChangeSet(changeSet(source.data, record))) : null);
   const timeline = timelineFrom(record.events);
   const hasRebuilds = (rebuilds.data ?? []).length > 0;
   /* UX-03 follow-up P14: a tab is drawn only when its panel has something to show. */

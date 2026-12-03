@@ -37,10 +37,10 @@ describe("RebuildsPanel (CS-09)", () => {
     expect(within(cards[0]).getByTestId("build-rebuild-title").getAttribute("href")).toBe("/b2/invoice-eu");
     expect(within(cards[0]).getByText("by @sam")).toBeTruthy();
     expect(within(cards[0]).getByTestId("build-rebuild-note").textContent).toBe("Swapped the model to run locally.");
-    expect(within(cards[0]).getByTestId("build-rebuild-delta").textContent).toBe("Δ swapped model: Sonnet → Llama");
+    expect(within(cards[0]).getByTestId("build-rebuild-line").textContent).toBe("Δ swapped model: Sonnet → Llama");
     // A card with no note, builder or Δ line yet draws only what it has.
     expect(within(cards[1]).queryByTestId("build-rebuild-note")).toBeNull();
-    expect(within(cards[1]).queryByTestId("build-rebuild-delta")).toBeNull();
+    expect(within(cards[1]).queryByTestId("build-rebuild-line")).toBeNull();
     expect(within(cards[1]).queryByText(/^by @/)).toBeNull();
   });
 

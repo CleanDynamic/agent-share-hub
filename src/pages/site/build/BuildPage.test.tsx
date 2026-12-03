@@ -319,7 +319,7 @@ describe("BuildPage (site frame)", () => {
     expect(within(panel).getByRole("heading", { level: 2 }).textContent).toBe("1 rebuild");
     expect(within(panel).getByTestId("build-rebuild-note").textContent).toBe("Swapped the model.");
     expect(within(panel).getByText("by @kofi")).toBeTruthy();
-    await waitFor(() => expect(within(panel).getByTestId("build-rebuild-delta").textContent).toMatch(/^Δ /));
+    await waitFor(() => expect(within(panel).getByTestId("build-rebuild-line").textContent).toMatch(/^Δ /));
     // It sits after the comments, not before.
     const comments = screen.getByTestId("build-comments-panel");
     expect(comments.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

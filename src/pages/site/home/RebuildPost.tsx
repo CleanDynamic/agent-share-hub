@@ -14,6 +14,7 @@ import { MoreButton } from "@/components/gallery/FeedPost";
 import { useThreadRest } from "@/components/gallery/useThreadRest";
 import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
+import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { PostThread } from "@/components/post/PostThread";
 import { EngagementRow } from "@/components/social/EngagementRow";
 import { splitThread, threadOf, type GalleryMedia } from "@/lib/build";
@@ -58,11 +59,12 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
   }, [item.build.media, rest]);
   const srcAll = useMemo<MediaSrcMap>(() => (rest && rest.src.size > 0 ? new Map([...srcByPath, ...rest.src]) : srcByPath), [srcByPath, rest]);
 
+  const firstLine = useRebuildLine(item.build.id, null);
   const textStyle: CSSProperties = { fontFamily: FIGTREE, fontSize: m.text, lineHeight: `${m.line}px`, color: t.text };
   const start = (
     <>
-      {item.note ? <p style={{ ...textStyle, margin: 0, overflowWrap: "anywhere" }}>{item.note}</p> : null}
-      <div data-testid="rebuilt-from" style={{ marginTop: item.note ? m.gap : 0, padding: m.rebuildPad, background: t.module, borderRadius: m.rebuildRadius }}>
+      <RebuildNote note={item.note} line={firstLine} noteStyle={textStyle} testId="home-rebuild-note" />
+      <div data-testid="rebuilt-from" style={{ marginTop: item.note || firstLine ? m.gap : 0, padding: m.rebuildPad, background: t.module, borderRadius: m.rebuildRadius }}>
         <span style={{ display: "block", ...meta13 }}>Rebuilt from</span>
         {source ? (
           <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, minWidth: 0 }}>
