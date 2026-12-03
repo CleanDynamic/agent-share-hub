@@ -224,6 +224,8 @@ Every page shows the same piece the same way and links to its address.
 
 Counts shown anywhere are social counts only: comments, suggestions, rebuilds, saves, likes, followers. Each shows on the thing it counts, in the same words on every page, and only when it's above zero.
 
+One exception: a Library item says "Used in n" (the builds, and topics, a saved piece has been put into). It is about the saver's own work, not how popular a thing is, so it stays.
+
 The build page and the composer share components, tiles and ids. They don't have to share a layout: the build page is for reading and reusing, the composer for making. Show enough of each step on the build page to follow the build without selecting anything.
 
 ## 9. Notifications

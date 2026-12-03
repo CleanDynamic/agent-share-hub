@@ -65,9 +65,10 @@ import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
 import { CommentsShot } from "./ConnectedComments";
+import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -181,6 +182,9 @@ function ConnectedShots(_: DesignPageProps) {
   if (shot === "comments") {
     return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
   }
+
+  if (shot === "home") return page(<HomeSitesShot as={params.get("as")} />);
+  if (shot === "library") return page(<LibrarySitesShot />);
 
   if (shot === "use-this") {
     return page(<UseThisShot versions={params.get("versions") === "2" ? 2 : 3} merge={params.get("merge") !== "0"} phone={phone} />);

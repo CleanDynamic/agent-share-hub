@@ -56,16 +56,16 @@ describe("the meta line", () => {
 });
 
 describe("the record line", () => {
-  it("reads 14 builds · rebuilt from 6 times · 31 topics and replies, with no reproduction count (Synth 12)", () => {
+  it("reads rebuilt from 6 times, with no reproduction count (Synth 12) and no count of builds or topics (CS-13)", () => {
     mount();
     const record = screen.getByTestId("profile-record");
-    expect(record.textContent).toBe("14 builds · rebuilt from 6 times · 31 topics and replies");
+    expect(record.textContent).toBe("rebuilt from 6 times");
     const links = within(record).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/profile/maya?show=builds", "/b2/inbox-sorter-2", "/profile/maya?show=topics"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/b2/inbox-sorter-2"]);
   });
 
   it("drops a zero part, and is absent when every part is zero", () => {
-    expect(recordParts("maya", { builds: 1, rebuiltFrom: 0, firstRebuildSlug: null, topicsAndReplies: 0 }).map((part) => part.text)).toEqual(["1 build"]);
+    expect(recordParts("maya", { builds: 1, rebuiltFrom: 2, firstRebuildSlug: null, topicsAndReplies: 3 }).map((part) => part.text)).toEqual(["rebuilt from 2 times"]);
     mount({ record: recordParts("maya", { builds: 0, rebuiltFrom: 0, firstRebuildSlug: null, topicsAndReplies: 0 }) });
     expect(screen.queryByTestId("profile-record")).toBeNull();
   });

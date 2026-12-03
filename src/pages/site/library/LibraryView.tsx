@@ -373,7 +373,7 @@ export const LIBRARY_COPY = {
 /* G6: words, so the legible inks: --lit-ink and --breakage-ink reach 4.5:1 on Noon's rows; Dusk's read as before. */
 const STATE_COLOUR: Record<ItemState, string> = { same: t.text2, edited: t.litInk, removed: t.breakageInk };
 
-function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; selected: boolean; usedIn: boolean; onSelect: () => void }) {
+export function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; selected: boolean; usedIn: boolean; onSelect: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const phone = useIsPhone();
   /* Facts are plain text joined by " · ": what it is, what happened to it (only when something did), where it is used,
