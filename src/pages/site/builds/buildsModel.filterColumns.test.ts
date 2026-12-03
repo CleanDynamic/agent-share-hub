@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_GALLERY_SORT, type GalleryParams } from "@/lib/build/galleryParams";
-import { GALLERY_SHAPES, type CountSpread, type WorksOnModelCount } from "@/lib/build/gallery";
+import { GALLERY_SHAPES, type CountSpread, type ModelCount } from "@/lib/build/gallery";
 import { MODEL_VERSIONS } from "@/lib/models/registry";
 import { AUTONOMY_VALUES } from "@/lib/classify/taxonomy";
 
@@ -15,7 +15,7 @@ const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: nul
 describe("BF-11 filter columns", () => {
   it("FILTER_COLUMN names a column for every filter id panelSections can emit", () => {
     const spread: CountSpread = { steps: new Map(), sessions: new Map(), reproductions: new Map(), rebuilds: new Map(), likes: new Map() };
-    const worksOn: WorksOnModelCount[] = [{ model: MODEL_VERSIONS[0], builds: 1 }];
+    const worksOn: ModelCount[] = [{ model: MODEL_VERSIONS[0], builds: 1 }];
     const ids = panelSections({
       facets: [],
       shapes: [],
@@ -62,7 +62,7 @@ describe("BF-11 filter columns", () => {
   });
 
   it("drawnColumns: a filtered column that is not available (Steps without the stored counts) is left out", () => {
-    expect(drawnColumns(["build"], ["steps", "works", "shape"], true, false)).toEqual(["build", "shape"]);
+    expect(drawnColumns(["build"], ["steps", "works", "shape"], true, false)).toEqual(["build", "shape", "works"]);
     expect(drawnColumns(["build"], ["steps", "works", "shape"], true, true)).toEqual(["build", "steps", "shape", "works"]);
   });
 

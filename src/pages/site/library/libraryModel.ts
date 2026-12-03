@@ -113,13 +113,14 @@ export function ageWords(iso: string, now: number): string {
 const capital = (word: string) => (word ? word[0].toUpperCase() + word.slice(1) : word);
 
 /** A saved build as a table row: its shape as Type, Same or Stale, last used when it was saved. */
-export function savedBuildRow({ savedAt, build }: SavedBuild, now: number): LibraryRow {
+export function savedBuildRow({ savedAt, build }: SavedBuild, now: number, edited = false): LibraryRow {
   return {
     id: build.id,
     title: build.title?.trim() || "Untitled build",
     detail: build.outcome?.trim() || null,
     type: capital(build.shape ?? "other"),
-    state: "same",
+    /* CS-13: a saved build whose steps changed after it was saved says so. */
+    state: edited ? "edited" : "same",
     lastUsed: ageWords(savedAt, now),
   };
 }

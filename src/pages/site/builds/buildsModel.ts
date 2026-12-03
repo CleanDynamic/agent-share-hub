@@ -1,6 +1,6 @@
 /* SV-11: Builds' words and shapes, pure: what the list is asked for, and how a row, a filter and the head are put. */
 
-import { BUILDS_TABLE_PAGE_SIZE, GALLERY_SHAPES, confirmedCutoff, hasFilters, madeWithSpellings, type LensCountFilters, type BuildsTableBuild, type CountSpread, type WorksOnModelCount, type BuildsTableOptions, type BuildsTablePage, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
+import { BUILDS_TABLE_PAGE_SIZE, GALLERY_SHAPES, confirmedCutoff, hasFilters, madeWithSpellings, type LensCountFilters, type BuildsTableBuild, type CountSpread, type ModelCount, type BuildsTableOptions, type BuildsTablePage, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
 import { DEFAULT_GALLERY_SORT, type ConfirmedState, type ConfirmedWithin, type GalleryParams } from "@/lib/build/galleryParams";
 import { RANGE_FILTERS, RANGE_KEYS, rangeWords, type NumberRange, type RangeKey } from "@/lib/build/galleryRanges";
 import { PATTERN_LABEL, type Pattern } from "@/lib/build/patterns";
@@ -8,7 +8,7 @@ import { STALE_AFTER_DAYS, isStale } from "@/lib/build/signals";
 import { shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
 import { FACET_LABEL, TAXONOMY, valueOf, type Facet } from "@/lib/classify/taxonomy";
-import { modelById, modelKeysOf, modelLabel } from "@/lib/models/registry";
+import { modelById, modelLabel, normaliseModel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 import { shortAgo } from "@/pages/site/home/homeModel";
 
@@ -54,6 +54,9 @@ export function nextTableOffset(last: BuildsTablePage, pages: readonly BuildsTab
 
 /** Facets whose values are a scale: kept in the taxonomy's order, "Scale order". */
 export const SCALE_FACETS: readonly Facet[] = ["autonomy", "age", "skill", "cost"];
+
+/** CS-13: the filter on `made_with`, whose values are harness names ("Claude Code"), is called Harness on every surface of Builds. */
+export const HARNESS_LABEL = "Harness";
 
 /** The facets drawn as filters, in the board's order. Tools and stack is its own filter. */
 const PANEL_FACETS: readonly Facet[] = ["field", "task", "setting", "built", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "cost"];
@@ -102,11 +105,11 @@ export interface PanelState {
   /** SV-23: the number filters, drawn once their spread has answered (the stored counts are live). */
   ranges?: Partial<Record<RangeKey, NumberRange>>;
   spread?: CountSpread | null;
-  /** SV-23 P2: the proof filters in the address, and the models with a worked run (null: the count is not live, so no Works on model). */
+  /** SV-23 P2: the proof filters in the address. CS-13: and the models the builds' steps used (null: not counted yet, so no Model). */
   within?: ConfirmedWithin;
   confirmState?: ConfirmedState;
   model?: string;
-  worksOn?: readonly WorksOnModelCount[] | null;
+  worksOn?: readonly ModelCount[] | null;
 }
 
 /* ── the number filters (SV-23) ── */
@@ -156,7 +159,7 @@ export function withRange(params: GalleryParams, key: RangeKey, value: readonly 
 
 /**
  * The live panel, every filter drawn in its group: the classification filters once their counts have answered, the proof (the
- * number filters once their spread has answered, Works on model once its counts have), Shape, Steps and Sessions, Patterns once
+ * number filters once their spread has answered, Model once its counts have), Shape, Steps and Sessions, Patterns once
  * the column is live, and Still open.
  */
 export function panelSections(state: PanelState): FilterSection[] {
@@ -164,7 +167,7 @@ export function panelSections(state: PanelState): FilterSection[] {
   if (state.counts) {
     const counts = state.counts;
     for (const facet of [...PANEL_FACETS.slice(0, 9), "stack" as Facet, ...PANEL_FACETS.slice(9)]) {
-      const name = FACET_LABEL[facet];
+      const name = facet === "stack" ? HARNESS_LABEL : FACET_LABEL[facet];
       if (facet === "autonomy") {
         const chosen = keysOf(state.facets, facet);
         sections.push({
@@ -184,12 +187,12 @@ export function panelSections(state: PanelState): FilterSection[] {
     if (!state.spread) return;
     for (const key of keys) sections.push(rangeSection(key, state.spread, state.ranges?.[key], group));
   };
-  /* SV-23 P2, the proof: Reproductions, Works on model, Last confirmed, Confirmed or stale, Rebuilds, Likes. */
+  /* SV-23 P2, the proof, now Rebuilds and Likes; CS-13: Model is a classification, read from the models the steps used. */
   if (state.worksOn) {
     const chosen = state.model ? modelById(state.model) : null;
     const options = state.worksOn.map((entry) => ({ key: entry.model.id, label: entry.model.name, count: entry.builds, checked: entry.model.id === state.model }));
     if (chosen && !options.some((option) => option.checked)) options.push({ key: chosen.id, label: chosen.name, count: 0, checked: true });
-    sections.push({ kind: "word", id: "model", name: "Works on model", group: "Proof", order: state.order, value: chosen?.name ?? "Any", options: inOrder(options, state.order) });
+    sections.push({ kind: "word", id: "model", name: "Model", group: "Classification", order: state.order, value: chosen?.name ?? "Any", options: inOrder(options, state.order) });
   }
   rangeSections(["rebuilds", "likes"], "Proof");
   const shapeValue = state.shapes.length === 1 ? shapeWord(state.shapes[0]) : state.shapes.length > 1 ? `${state.shapes.length} chosen` : "Any";
@@ -219,14 +222,14 @@ export function activeChips(params: GalleryParams): TableChip[] {
   for (const key of params.facets ?? []) {
     const at = key.indexOf(":");
     const facet = key.slice(0, at) as Facet;
-    chips.push({ key: `f:${key}`, name: facet === "stack" ? "Tools" : FACET_LABEL[facet], value: valueOf(facet, key.slice(at + 1))?.label ?? key });
+    chips.push({ key: `f:${key}`, name: facet === "stack" ? HARNESS_LABEL : FACET_LABEL[facet], value: valueOf(facet, key.slice(at + 1))?.label ?? key });
   }
-  if (params.tool) chips.push({ key: "tool", name: "Tools", value: toolFor(params.tool)?.name ?? params.tool });
+  if (params.tool) chips.push({ key: "tool", name: HARNESS_LABEL, value: toolFor(params.tool)?.name ?? params.tool });
   for (const shape of params.shapes ?? []) chips.push({ key: `shape:${shape}`, name: "Shape", value: shapeWord(shape) });
   if (params.pattern) chips.push({ key: "pattern", name: "Patterns", value: PATTERN_LABEL[params.pattern] });
   if (params.open) chips.push({ key: "open", name: "Still open", value: "Has one" });
   const model = params.model ? modelById(params.model) : null;
-  if (model) chips.push({ key: "model", name: "Works on", value: model.name });
+  if (model) chips.push({ key: "model", name: "Model", value: model.name });
   for (const key of RANGE_KEYS) {
     const range = params.ranges?.[key];
     if (range) chips.push({ key: `range:${key}`, name: RANGE_FILTERS[key].name, value: rangeWords(range) });
@@ -300,9 +303,8 @@ const inRange = (value: number | null | undefined, range: NumberRange | undefine
   typeof value === "number" && (range?.min === undefined || value >= range.min) && (range?.max === undefined || value <= range.max);
 
 /**
- * Whether a build meets one countable filter, by the same rule the database applies (`applyTableFilters`). The ranges and Works on
- * model are asked only while the list carries the stored counts (`countsLive`); without them the database applies none of them,
- * so neither does this.
+ * Whether a build meets one countable filter, by the same rule the database applies (`applyTableFilters`). The ranges are asked only
+ * while the list carries the stored counts (`countsLive`); without them the database applies none of them, so neither does this.
  */
 export function meets(build: BuildsTableBuild, id: string, params: GalleryParams, now: number, countsLive = true): boolean {
   const confirmed = build.lastConfirmedAt ? Date.parse(build.lastConfirmedAt) : NaN;
@@ -316,9 +318,8 @@ export function meets(build: BuildsTableBuild, id: string, params: GalleryParams
       return params.pattern !== undefined && (build.patterns ?? []).includes(params.pattern);
     case "model": {
       const model = params.model ? modelById(params.model) : null;
-      if (!countsLive || !model) return true;
-      const keys = modelKeysOf(model);
-      return (build.workedModels ?? []).some((key) => keys.includes(key));
+      if (!model) return true;
+      return (build.modelsUsed ?? []).some((used) => normaliseModel(used)?.id === model.id);
     }
     case "within":
       return params.within !== undefined && !Number.isNaN(confirmed) && confirmed >= since(params.within);
@@ -398,7 +399,7 @@ export function toggled(params: GalleryParams, sectionId: string, key: string): 
   if (sectionId === "shape") return { ...params, shapes: flip(params.shapes ?? []) };
   if (sectionId === "pattern") return { ...params, pattern: params.pattern === key ? undefined : (key as Pattern) };
   if (sectionId === "open") return { ...params, open: params.open ? undefined : true };
-  // SV-23 P2: Works on model, Last confirmed and Confirmed or stale are each a choice of one: choosing the one held clears it.
+  // SV-23 P2: Model, Last confirmed and Confirmed or stale are each a choice of one: choosing the one held clears it.
   if (sectionId === "model") return { ...params, model: params.model === key ? undefined : key };
   if (sectionId === "within") return { ...params, within: params.within === Number(key.slice(7)) ? undefined : (Number(key.slice(7)) as ConfirmedWithin) };
   if (sectionId === "state") return { ...params, state: params.state === key.slice(6) ? undefined : (key.slice(6) as ConfirmedState) };
@@ -438,7 +439,7 @@ export function tableRow(build: BuildsTableBuild, now: number, extras: readonly 
   const ago = build.lastConfirmedAt ? shortAgo(build.lastConfirmedAt, now) : "";
   const model = modelLabel(build.lastConfirmedModel);
   /* BF-10: the four columns the filters had without one. */
-  const works = [...new Set((build.workedModels ?? []).map(modelLabel).filter(Boolean))];
+  const works = [...new Set((build.modelsUsed ?? []).map(modelLabel).filter(Boolean))];
   const patterns = (build.patterns ?? []).map((pattern) => PATTERN_LABEL[pattern as Pattern] ?? pattern);
   const published = build.publishedAt ? agoWords(shortAgo(build.publishedAt, now)) : "";
   const extraOf = (id: ExtraColumnId): string => {
@@ -561,9 +562,9 @@ export function columnsFor(countsLive: boolean): readonly ColumnId[] {
 /** Synth 08: the columns that are no longer drawn or offered: Tools and the three about reproductions and runs. */
 export const REMOVED_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["tools", "reproductions", "confirmed", "runs"]);
 
-/** The columns the chooser offers: all 28, less Steps, Sessions and Works on model until the list carries the stored counts. */
+/** The columns the chooser offers: all 28, less Steps and Sessions until the list carries the stored counts. */
 export function availableColumns(countsLive: boolean): ColumnId[] {
-  return ALL_COLUMNS.filter((id) => !REMOVED_COLUMNS.has(id) && (countsLive || (id !== "steps" && id !== "sessions" && id !== "works")));
+  return ALL_COLUMNS.filter((id) => !REMOVED_COLUMNS.has(id) && (countsLive || (id !== "steps" && id !== "sessions")));
 }
 
 /** The columns drawn: the default twelve, or the ones the reader kept, always with Build first. BF-13 (C6): in the reader's order. */
@@ -598,8 +599,8 @@ export const columnsLabel = (chosen: readonly ColumnId[], countsLive: boolean): 
 export type ColumnGroup = "Identity" | "Classification" | "Proof" | "Structure" | "OpenBuilds";
 const COLUMN_GROUPS: readonly (readonly [ColumnGroup, readonly ColumnId[]])[] = [
   ["Identity", ["build", "published"]],
-  ["Classification", ["built", "field", "cost", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill"]],
-  ["Proof", ["works", "rebuilds", "likes"]],
+  ["Classification", ["built", "field", "works", "cost", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill"]],
+  ["Proof", ["rebuilds", "likes"]],
   ["Structure", ["shape", "steps", "sessions", "patterns"]],
   ["OpenBuilds", ["open"]],
 ];

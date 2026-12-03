@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-import { getCountSpread, getWorksOnModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
+import { getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
 import { MODEL_VERSIONS, modelKeysOf, modelLabel } from "@/lib/models/registry";
 
 const call = (method: string) => calls.filter((entry) => entry.method === method);
@@ -256,16 +256,16 @@ describe("the proof (SV-23 P2)", () => {
     expect(Date.parse(String(call("lt")[0].args[1]))).toBe(midnight - 120 * 86_400_000);
   });
 
-  it("reads Works on model as a run that worked on any spelling of the model", async () => {
+  it("reads Model as the models the steps used: models_used holds any spelling of the model, with or without the stored counts (CS-13)", async () => {
     await listBuildsTable({ worksOn: "opus-5-5" });
-    const [call0] = call("overlaps").filter((entry) => entry.args[0] === "worked_models");
+    const [call0] = call("overlaps").filter((entry) => entry.args[0] === "models_used");
     expect(call0).toBeDefined();
-    const keys = call0.args[1] as string[];
-    expect(keys.length).toBeGreaterThan(0);
-    expect(keys.every((key) => key === key.toLowerCase() && !/[\s._]/.test(key))).toBe(true);
+    const spellings = call0.args[1] as string[];
+    expect(spellings).toContain("Opus 5.5");
+    expect(call("overlaps").filter((entry) => entry.args[0] === "worked_models")).toEqual([]);
     calls = [];
     await listBuildsTable({ worksOn: "no-such-model" });
-    expect(call("overlaps").filter((entry) => entry.args[0] === "worked_models")).toEqual([]);
+    expect(call("overlaps").filter((entry) => entry.args[0] === "models_used")).toEqual([]);
   });
 
   it("embeds the last twelve weeks of runs in the same request, and counts them by week", async () => {
@@ -315,30 +315,27 @@ describe("getCountSpread", () => {
   });
 });
 
-describe("getWorksOnModelCounts", () => {
-  it("is null when the function is not there yet", async () => {
-    const { supabase } = await import("@/integrations/supabase/client");
-    (supabase as unknown as { rpc: unknown }).rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST202" } });
-    expect(await getWorksOnModelCounts()).toBeNull();
+describe("getModelCounts (CS-13)", () => {
+  it("is null when the read fails", async () => {
+    response = { data: null, error: { code: "XX000" }, count: null };
+    expect(await getModelCounts()).toBeNull();
   });
 
-  it("names each model the registry knows, most builds first, and leaves out a key it does not", async () => {
-    const { supabase } = await import("@/integrations/supabase/client");
-    const rpc = vi.fn().mockResolvedValue({
+  it("counts each model the registry knows once per build, most builds first, and leaves out a name it does not", async () => {
+    response = {
       data: [
-        { model_key: "opus-5-5", builds: 4 },
-        { model_key: "sonnet-5-5", builds: 9 },
-        { model_key: "some-model-nobody-named", builds: 50 },
-        { model_key: 7, builds: 1 },
+        { models_used: ["Sonnet 5.5", "Opus 5.5"] },
+        { models_used: ["Sonnet 5.5", "sonnet-5-5"] },
+        { models_used: ["some model nobody named"] },
+        { models_used: null },
       ],
       error: null,
-    });
-    (supabase as unknown as { rpc: unknown }).rpc = rpc;
-    const counts = await getWorksOnModelCounts();
-    expect(rpc).toHaveBeenCalledWith("works_on_model_counts");
+      count: null,
+    };
+    const counts = await getModelCounts();
     expect(counts?.map((entry) => [entry.model.id, entry.builds])).toEqual([
-      ["sonnet-5-5", 9],
-      ["opus-5-5", 4],
+      ["sonnet-5-5", 2],
+      ["opus-5-5", 1],
     ]);
   });
 });
@@ -348,27 +345,27 @@ describe("getWorksOnModelCounts", () => {
 describe("the four new columns' data", () => {
   const row = { id: "a", slug: "a", title: "A", shape: "app", made_with: [], reproduction_count: 1, rebuild_count: 0, maker: null };
 
-  it("a row carries its likes, its patterns and the models it worked on", async () => {
-    const key = modelKeysOf(MODEL_VERSIONS[0])[0];
-    response = { data: [{ ...row, step_count: 3, session_count: 1, like_count: 4, patterns: ["router"], worked_models: [key] }], error: null, count: 1 };
+  it("a row carries its likes, its patterns and the models its steps used", async () => {
+    const key = MODEL_VERSIONS[0].name;
+    response = { data: [{ ...row, step_count: 3, session_count: 1, like_count: 4, patterns: ["router"], models_used: [key] }], error: null, count: 1 };
     const page = await listBuildsTable();
     const select = call("select")[0].args[0] as string;
     expect(select).toContain("like_count, patterns");
-    expect(select).toContain("step_count, session_count, worked_models");
+    expect(select).toContain("models_used");
+    expect(select).toContain("step_count, session_count");
     expect(call("select")).toHaveLength(1);
-    expect(page.builds[0]).toMatchObject({ likeCount: 4, patterns: ["router"], workedModels: [key] });
+    expect(page.builds[0]).toMatchObject({ likeCount: 4, patterns: ["router"], modelsUsed: [key] });
     expect(modelLabel(key)).toBe(MODEL_VERSIONS[0].name);
   });
 
-  it("a row read without the stored counts has no worked models", async () => {
+  it("a row read without the stored counts still has its models, and no counts", async () => {
     queue = [
-      { data: [], error: { code: "42703", message: "column builds.worked_models does not exist" }, count: null },
+      { data: [], error: { code: "42703", message: "column builds.step_count does not exist" }, count: null },
       { data: [{ ...row, like_count: 2, patterns: null }], error: null, count: 1 },
     ];
     const page = await listBuildsTable();
-    expect(call("select")[1].args[0]).not.toContain("worked_models");
+    expect(call("select")[1].args[0]).not.toContain("step_count");
     expect(page.countsLive).toBe(false);
-    expect(page.builds[0].workedModels).toBeUndefined();
-    expect(page.builds[0]).toMatchObject({ likeCount: 2, patterns: [] });
+        expect(page.builds[0]).toMatchObject({ likeCount: 2, patterns: [] });
   });
 });

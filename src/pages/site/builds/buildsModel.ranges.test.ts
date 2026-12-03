@@ -94,7 +94,7 @@ describe("the proof (SV-23 P2)", () => {
   const ids = (state: object) => panelSections({ ...STATE, ...state }).map((section) => section.id);
 
   // Synth 08: Reproductions, Last confirmed and Confirmed or stale are no longer in the panel.
-  it("draws Works on model and the number filters once their counts have answered, and never a run filter", () => {
+  it("draws Model and the number filters once their counts have answered, and never a run filter", () => {
     expect(ids({ spread: null, worksOn: null })).toEqual(expect.arrayContaining(["shape"]));
     for (const gone of ["within", "state", "reproductions"]) expect(ids({ spread: SPREAD, worksOn: [OPUS] })).not.toContain(gone);
     expect(ids({ spread: null, worksOn: null })).not.toContain("model");
@@ -121,7 +121,7 @@ describe("the proof (SV-23 P2)", () => {
   it("has a chip for each, in words, and removing it clears only it", () => {
     const chosen = params("model=opus-5-5&within=30&state=stale&reps=2");
     // An address from before Synth 08 may still carry the run filters; they have no chip, and the page reads them away (`withoutRunFilters`).
-    expect(activeChips(chosen).map((chip) => [chip.name, chip.value])).toEqual([["Works on", "Opus 5.5"]]);
+    expect(activeChips(chosen).map((chip) => [chip.name, chip.value])).toEqual([["Model", "Opus 5.5"]]);
     expect(withoutRunFilters(chosen)).toMatchObject({ within: undefined, state: undefined, ranges: undefined, model: "opus-5-5" });
     expect(withoutChip(chosen, "model").model).toBeUndefined();
     expect(withoutChip(chosen, "within").within).toBeUndefined();
@@ -141,9 +141,10 @@ describe("the groups", () => {
     const groups = sections.map((section) => section.group);
     expect([...new Set(groups)]).toEqual(["Classification", "Proof", "Structure", "OpenBuilds"]);
     const of = (group: string) => sections.filter((section) => section.group === group).map((section) => section.id);
-    expect(of("Classification")).toHaveLength(15);
+    expect(of("Classification")).toHaveLength(16);
+    expect(of("Classification")).toContain("model");
     expect(of("Classification")).toContain("stack");
-    expect(of("Proof")).toEqual(["model", "rebuilds", "likes"]);
+    expect(of("Proof")).toEqual(["rebuilds", "likes"]);
     /* Patterns has no value yet, so it follows the rest of Structure (Part 2). */
     expect(of("Structure")).toEqual(["shape", "steps", "sessions", "pattern"]);
     expect(of("OpenBuilds")).toEqual(["open"]);

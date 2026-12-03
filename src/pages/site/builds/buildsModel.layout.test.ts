@@ -24,19 +24,19 @@ describe("the columns", () => {
     expect(new Set(ALL_COLUMNS).size).toBe(28);
   });
 
-  // Synth 08: Tools, Reproductions, Confirmed and Runs are no longer offered, so 24 of the 28, and 21 until the counts are live.
-  it("offer 24 once the stored counts are live, and 21 until then (no Steps, Sessions or Works on model)", () => {
+  // Synth 08: Tools, Reproductions, Confirmed and Runs are no longer offered, so 24 of the 28, and 22 until the counts are live (Model reads `models_used`).
+  it("offer 24 once the stored counts are live, and 22 until then (no Steps or Sessions)", () => {
     expect(availableColumns(true)).toHaveLength(24);
-    expect(availableColumns(false)).toHaveLength(21);
+    expect(availableColumns(false)).toHaveLength(22);
     for (const gone of ["tools", "reproductions", "confirmed", "runs"] as const) expect(availableColumns(true)).not.toContain(gone);
     expect(availableColumns(false)).not.toContain("steps");
-    expect(availableColumns(false)).not.toContain("works");
+    expect(availableColumns(false)).toContain("works");
   });
 
   it("are the default eight until the reader chooses", () => {
     expect(chosenColumns(null, true)).toEqual(DEFAULT_COLUMNS);
     expect(columnsLabel(chosenColumns(null, true), true)).toBe("8 of 24");
-    expect(columnsLabel(chosenColumns(null, false), false)).toBe("6 of 21");
+    expect(columnsLabel(chosenColumns(null, false), false)).toBe("6 of 22");
   });
 
   // BF-13 (C6): the reader's order is kept; it used to be put back in the table's own order.
@@ -125,15 +125,15 @@ describe("the four new columns", () => {
     id: "b1", slug: "b1", title: "T", shape: "agent", madeWith: [], reproductionCount: 0, lastConfirmedAt: null, lastConfirmedModel: null, publishedAt: null, rebuildCount: 0,
     maker: null, open: { count: 0 },
   };
-  const keyOf = (index: number) => modelKeysOf(MODEL_VERSIONS[index])[0];
+  const keyOf = (index: number) => MODEL_VERSIONS[index].name;
   const extra = (over: object) => tableRow({ ...base, ...over }, NOW, ["works", "likes", "patterns", "published"]).extra!;
 
-  it('Works on model lists up to two model names and "+ n" for the rest; none is empty', () => {
+  it('Model lists up to two model names and "+ n" for the rest; none is empty', () => {
     const names = [0, 1, 2, 3].map((index) => MODEL_VERSIONS[index].name);
-    expect(extra({ workedModels: [keyOf(0)] }).works).toBe(names[0]);
-    expect(extra({ workedModels: [keyOf(0), keyOf(0), keyOf(1)] }).works).toBe(`${names[0]}, ${names[1]}`);
-    expect(extra({ workedModels: [keyOf(0), keyOf(1), keyOf(2), keyOf(3)] }).works).toBe(`${names[0]}, ${names[1]} + 2`);
-    expect(extra({ workedModels: [] }).works).toBe("");
+    expect(extra({ modelsUsed: [keyOf(0)] }).works).toBe(names[0]);
+    expect(extra({ modelsUsed: [keyOf(0), keyOf(0), keyOf(1)] }).works).toBe(`${names[0]}, ${names[1]}`);
+    expect(extra({ modelsUsed: [keyOf(0), keyOf(1), keyOf(2), keyOf(3)] }).works).toBe(`${names[0]}, ${names[1]} + 2`);
+    expect(extra({ modelsUsed: [] }).works).toBe("");
     expect(extra({}).works).toBe("");
   });
 
@@ -155,7 +155,7 @@ describe("the four new columns", () => {
   });
 
   it("the calculations read the lists and the number, not the joined cell", () => {
-    const rows = [tableRow({ ...base, likeCount: 3, patterns: ["router"], workedModels: [keyOf(0), keyOf(1)] }, NOW, ["works", "likes", "patterns"]), tableRow({ ...base, likeCount: 5, workedModels: [keyOf(1)] }, NOW, ["works", "likes", "patterns"])];
+    const rows = [tableRow({ ...base, likeCount: 3, patterns: ["router"], modelsUsed: [keyOf(0), keyOf(1)] }, NOW, ["works", "likes", "patterns"]), tableRow({ ...base, likeCount: 5, modelsUsed: [keyOf(1)] }, NOW, ["works", "likes", "patterns"])];
     expect(calculate({ column: "likes", kind: "sum" }, rows)).toBe("8");
     expect(calculate({ column: "works", kind: "common" }, rows)).toBe(MODEL_VERSIONS[1].name);
     expect(calculate({ column: "patterns", kind: "common" }, rows)).toBe("Uses a router");
