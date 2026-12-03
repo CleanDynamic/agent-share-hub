@@ -105,7 +105,7 @@ describe("resolveNotificationBuilds", () => {
 });
 
 describe("getNotifications", () => {
-  it("reads a page of build notifications in three requests: the rows, their actors, their builds", async () => {
+  it("reads a page of build notifications in four requests: the rows, their actors, their builds, the builds the reader muted", async () => {
     answer = (table) => {
       if (table === "notifications") return { data: Array.from({ length: 20 }, (_, index) => row(index)), error: null, count: 20 };
       if (table === "profiles") return { data: [{ id: "actor-1", username: "maya", display_name: "Maya", avatar_url: null }], error: null };
@@ -114,7 +114,7 @@ describe("getNotifications", () => {
 
     const page = await getNotifications({ userId: "me", limit: 20 });
 
-    expect(requests()).toHaveLength(3);
+    expect(requests()).toHaveLength(4);
     expect(requests("builds")).toHaveLength(1);
     const first = page.notifications.find((item) => item.id === "n-1");
     expect(first?.build).toEqual({ id: "build-1", slug: "invoice-reader", title: "Invoice reader" });
@@ -155,7 +155,7 @@ describe("notificationHref", () => {
 
 describe("notificationMessage", () => {
   it("says each build kind's stored message", () => {
-    expect(BUILD_NOTIFICATION_KINDS).toHaveLength(7);
+    expect(BUILD_NOTIFICATION_KINDS).toHaveLength(10);
     expect(notificationMessage(notification({ kind: "reproduced", body: "ran your build and it did not work" }))).toBe(
       "ran your build and it did not work",
     );

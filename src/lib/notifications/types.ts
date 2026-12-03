@@ -13,6 +13,10 @@ export const BUILD_NOTIFICATION_KINDS = [
   "reply",
   "like",
   "follow",
+  // CS-11 (20261206120000_cs11_notifications.sql): a suggestion on your build, your suggestion used, a step of yours used.
+  "suggestion",
+  "suggestion_used",
+  "piece_used",
 ] as const;
 
 export type BuildNotificationKind = (typeof BUILD_NOTIFICATION_KINDS)[number];
@@ -84,6 +88,8 @@ export interface NotificationRow {
   is_read: boolean;
   read_at: string | null;
   created_at: string;
+  /** CS-11: how many repeated events this row stands for (1 until the migration is applied). */
+  group_count?: number | null;
 
   // Legacy quick-link columns still used by the app.
   content_id?: string | null;
@@ -97,6 +103,10 @@ export interface Notification extends NotificationRow {
   target: NotificationTargetPreview | null;
   /** RC-P19: the build it is about, when there is one and the reader can read it. */
   build: NotificationBuild | null;
+  /** CS-11: the step number a suggestion or a used step names, worked out from the build as it is now; null when it cannot be. */
+  step?: string | null;
+  /** CS-11: the reader has muted this notification's build. */
+  muted?: boolean;
 }
 
 export interface CreateNotificationInput {

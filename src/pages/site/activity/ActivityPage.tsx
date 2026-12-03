@@ -42,13 +42,14 @@ import {
   type Notification,
   type NotificationRow,
 } from "@/lib/notifications";
+import { muteBuild, unmuteBuild } from "@/lib/notifications/mutes";
 import { resolveNotificationCovers } from "@/lib/notifications/covers";
 import type { GetNotificationsResult } from "@/lib/notifications/getNotifications";
 
 import { useLoadingCeiling } from "@/components/shell/PageArrival";
 import { useRegisterPageBar } from "@/components/shell/phoneBarRegistry";
 import { ActivityView, type ActivityListProps, type ActivityLoad, type ActivityRuns } from "./ActivityView";
-import { activityRowOf, countKinds, groupByDay, runsLabel, scaleSeries, type ActivityRow } from "./activityModel";
+import { isSaverComment, activityRowOf, countKinds, groupByDay, runsLabel, scaleSeries, type ActivityRow } from "./activityModel";
 
 /** Notifications per page. */
 const PAGE_SIZE = 50;
@@ -106,7 +107,8 @@ export function ActivityPage() {
       last.notifications.length >= PAGE_SIZE ? pages.reduce((sum, page) => sum + page.notifications.length, 0) : undefined,
     staleTime: STALE_MS,
   });
-  const notifications = useMemo(() => flatten(listQuery.data), [listQuery.data]);
+  // CS-11: a saver hears that a saved build changed, never what was said on it.
+  const notifications = useMemo(() => flatten(listQuery.data).filter((item) => !isSaverComment(item)), [listQuery.data]);
 
   const unreadKey = useMemo(() => ["notifications", "getUnreadCount", userId] as const, [userId]);
   const unreadQuery = useQuery({
@@ -207,6 +209,26 @@ export function ActivityPage() {
     [qc, listKey, unreadKey, resync, say],
   );
 
+  /* CS-11: Mute on a build's row menu. Every row of that build changes at once; a write the server refuses is rolled back with the
+     same line the read writes use. */
+  const mute = useCallback(
+    (row: ActivityRow, on: boolean) => {
+      if (!userId || !row.buildId) return;
+      const buildId = row.buildId;
+      const set = (muted: boolean) =>
+        qc.setQueryData<Pages>(listKey, (data) =>
+          data ? { ...data, pages: data.pages.map((page) => ({ ...page, notifications: page.notifications.map((item) => (item.build?.id === buildId ? { ...item, muted } : item)) })) } : data,
+        );
+      say(on ? "Muted" : "Unmuted");
+      set(on);
+      (on ? muteBuild : unmuteBuild)(userId, buildId).catch((error: unknown) => {
+        set(!on);
+        setWriteFailure({ again: () => mute(row, on), error });
+      });
+    },
+    [qc, userId, listKey, say],
+  );
+
   const markAll = useCallback(() => {
     if (!userId) return;
     say("Marked read");
@@ -293,6 +315,7 @@ export function ActivityPage() {
         writeError={writeError}
         onOpen={open}
         onMarkAllRead={markAll}
+        onMute={mute}
       />
     </>
   );

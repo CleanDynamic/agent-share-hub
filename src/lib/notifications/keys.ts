@@ -26,6 +26,10 @@ export const NOTIFICATION_KEYS = [
   { key: "reply", tells: "Someone replied to your comment on a build", since: "20261001200000_rc_build_notifications" },
   { key: "like", tells: "Someone liked your build", since: "20261001200000_rc_build_notifications" },
   { key: "follow", tells: "Someone followed you", since: "20261001200000_rc_build_notifications" },
+  // CS-11, 20261206120000_cs11_notifications
+  { key: "suggestion", tells: "Someone suggested an edit to a step of your build", since: "20261206120000_cs11_notifications" },
+  { key: "suggestion_used", tells: "The builder used your suggestion", since: "20261206120000_cs11_notifications" },
+  { key: "piece_used", tells: "A step of your build was used in a build someone posted", since: "20261206120000_cs11_notifications" },
   // Topics and replies (UX-04, 20261107160000)
   { key: "post_reply", tells: "Someone replied to your topic or your reply", since: "20261107160000_ux04_notifications" },
   { key: "post_thread", tells: "Someone replied in a topic you started", since: "20261107160000_ux04_notifications" },

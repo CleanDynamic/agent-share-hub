@@ -52,7 +52,8 @@ describe("the switches and the database", () => {
   });
 
   it("holds the kind to key map to notification_pref_key in the migration", () => {
-    const file = sql.find((text) => text.includes("FUNCTION public.notification_pref_key"));
+    // The newest definition is the one the database uses (CS-11 redefines it to add its kinds).
+    const file = sql.filter((text) => text.includes("FUNCTION public.notification_pref_key")).at(-1);
     expect(file, "the migration defines notification_pref_key").toBeDefined();
     const body = file!.slice(file!.indexOf("FUNCTION public.notification_pref_key"));
     const pairs = [...body.slice(0, body.indexOf("$$;", body.indexOf("$$") + 2)).matchAll(/WHEN '([a-z_]+)'\s+THEN '([a-z_]+)'/g)].map((m) => [m[1], m[2]]);

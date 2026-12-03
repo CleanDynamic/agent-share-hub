@@ -33,7 +33,7 @@ const row = (kind: string, body: string, target: { id: string; root: string }, b
 });
 
 const KINDS: [string, Notification, string, string][] = [
-  ["a reply", row("post_reply", "replied to your topic", { id: "r1", root: "t1" }), "Maya Okafor replied to your topic", "/openbuilds/topics/t1#reply-r1"],
+  ["a reply", row("post_reply", "replied to your topic", { id: "r1", root: "t1" }), "Maya Okafor replied to your post", "/openbuilds/topics/t1#reply-r1"],
   ["a reply in a topic", row("post_thread", "replied in your topic", { id: "r2", root: "t1" }), "Maya Okafor replied in your topic", "/openbuilds/topics/t1#reply-r2"],
   ["a mention", row("post_mention", "mentioned you", { id: "t1", root: "t1" }), "Maya Okafor mentioned you", "/openbuilds/topics/t1"],
   ["a like", row("post_like", "liked your reply", { id: "r1", root: "t1" }), "Maya Okafor liked your reply", "/openbuilds/topics/t1#reply-r1"],
