@@ -36,6 +36,7 @@ import {
   setPromptChanges,
   setPromptReply,
   setPromptModel,
+  takeSuggestion,
 } from "@/lib/build/composePrompts";
 import { addAttachmentUses, addFile, orderAttachments, setFileMedia } from "@/lib/build/graph";
 import { ATTACHMENTS_MAX, namedFilesOf } from "@/lib/build/attachments";
@@ -250,6 +251,8 @@ export interface ComposePrompts {
   setRuns: (id: string, runs: Runs | null) => void;
   /** UI-P66: name the model of a prompt written by hand; null clears it. */
   setModel: (id: string, model: string | null) => void;
+  /** CS-08: take a suggestion into a step: its words, model and tool, and the credit. Resolves once written. */
+  takeSuggestion: (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) => Promise<void>;
   /** UI-P66: change the text fields of a file, a tool or a result. */
   setFields: (id: string, fields: Record<string, string | null>) => void;
   /** CA-06 P4: a tile's colour, "#RRGGBB", or null to take it off. */
@@ -691,6 +694,8 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't change the run method. Try again.", (node) => setRuns(node, runs));
   const setModelOf = (id: string, model: string | null) =>
     void writeStep(id, "Couldn't change the model. Try again.", (node) => setPromptModel(node, model));
+  const takeSuggestionOf = (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) =>
+    writeStep(id, "Couldn't use the suggestion. Try again.", (node) => takeSuggestion(node, words, credit));
   const setFields = (id: string, fields: Record<string, string | null>) =>
     void writeStep(id, "Couldn't save the fields. Try again.", (node) => setNodeFields(node, fields));
   const setColour = (id: string, colour: string | null) => void writeStep(id, "Couldn't save the colour. Try again.", (node) => setNodeColour(node, colour));
@@ -1009,5 +1014,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, keepSentWith, ignoreSentWith, setConnection };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, keepSentWith, ignoreSentWith, setConnection };
 }

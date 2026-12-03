@@ -176,6 +176,30 @@ export async function savePromptText(node: BuildNode, text: string): Promise<Bui
   return upsertNode({ ...nodeRow(node), payload: payload as Json });
 }
 
+/**
+ * CS-08: take a suggestion into a step in one write: its words, model and tool,
+ * and `payload.credit`, which stays on the build whatever happens to the comment. The words a reader changes move with the text.
+ */
+export async function takeSuggestion(node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>): Promise<BuildNode> {
+  const payload: Payload = { ...payloadOf(node) };
+  {
+    if (typeof words.text === "string") {
+      if (!words.text.trim()) throw buildLayerError("takeSuggestion", new Error("A suggestion needs its text."));
+      const before = typeof payload.text === "string" ? payload.text : "";
+      payload.text = words.text;
+      const kept = shiftRanges(before, words.text, changesOf(payload, before));
+      if (kept.length > 0) payload.changes = kept as unknown as Json;
+      else delete payload.changes;
+    }
+    if (words.model) payload.model = words.model;
+    else if (words.model === null) delete payload.model;
+    if (words.tool) payload.tool = words.tool;
+    else if (words.tool === null) delete payload.tool;
+  }
+  payload.credit = credit as unknown as Json;
+  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+}
+
 /** CA-05 P1: say which words of a prompt a reader changes (`payload.changes`); none takes the key off. */
 export async function setPromptChanges(node: BuildNode, ranges: readonly ChangeRange[]): Promise<BuildNode> {
   if (node.type !== PROMPT_TYPE) throw buildLayerError("setPromptChanges", new Error("Only a prompt has words a reader changes."));

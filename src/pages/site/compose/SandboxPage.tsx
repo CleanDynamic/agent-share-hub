@@ -140,6 +140,7 @@ import { useTwoTabs, type ClashDescription } from "./useTwoTabs";
 import { useReferences } from "./useReferences";
 import { BoxTitleSinkContext } from "./modalRecipes";
 import { BuildHistoryContext, useBuildHistory } from "./useBuildHistory";
+import { useUseThis } from "./useUseThis";
 import { rowOf } from "./useComposeNodes";
 import { ComposeDnd } from "./ComposeDnd";
 import type { IncomingAdd } from "./useBuildSorting";
@@ -390,14 +391,6 @@ function SandboxPageBody() {
   useReconnected((count) => buildHistory.notify(RECONNECTED.saved(count), { undo: false }));
   /* G21: the session ended here: the editor's own banner (no dialog until Sign in is pressed), and saving reads as paused. */
   const sessionEnded = useSessionPhase() === "ended";
-  const strips =
-    sessionEnded || offline || twoTabs.changedElsewhere ? (
-      <Strips>
-        {sessionEnded ? <SignedOutStrip /> : null}
-        {offline ? <OfflineStrip /> : null}
-        {twoTabs.changedElsewhere ? <OtherTabStrip onShow={() => void twoTabs.showChanges()} /> : null}
-      </Strips>
-    ) : null;
   /* Retry sends every write that stopped, in order: the header's, the post's, and the node queue's and the rest of the tasks'. */
   const onRetrySave = useCallback(() => {
     if (thread.save === "error") thread.retry();
@@ -437,6 +430,17 @@ function SandboxPageBody() {
     };
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
   }, [tree, made, order, arriving]);
+  /* CS-08: `?use=<comment id>` opens the suggestion beside the builder's step, at the top of the Build column. */
+  const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, current: nodes.current });
+  const strips =
+    sessionEnded || offline || twoTabs.changedElsewhere || useThis ? (
+      <Strips>
+        {sessionEnded ? <SignedOutStrip /> : null}
+        {offline ? <OfflineStrip /> : null}
+        {twoTabs.changedElsewhere ? <OtherTabStrip onShow={() => void twoTabs.showChanges()} /> : null}
+        {useThis}
+      </Strips>
+    ) : null;
   /* CA-17 P5: the sessions of a part, for its picker's "Also colour its sessions that have no colour", and the parts with the previewed colour on. */
   const sessionsOfPart = useCallback((workstream: string): readonly string[] => workstreamsOf(made, orderKeys(savedGroups)).find((part) => part.key === workstream)?.sessions ?? [], [made, savedGroups]);
   /* CA-19: single colours and reference groups, the one history of colour and link steps, and what is written but not yet saved. */

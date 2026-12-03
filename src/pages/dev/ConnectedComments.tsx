@@ -27,8 +27,17 @@ const BUILD = "connected-bakery";
 const SLUG = "bakery-homepage";
 const none = () => undefined;
 
+/** The theme's colour for a token, read where the page is drawn: an image cannot carry `var()`, so its fills are resolved here, not written as hex. */
+const resolved = (token: string): string => {
+  const name = token.replace(/^var\(/, "").replace(/\).*$/, "");
+  return (typeof document !== "undefined" && getComputedStyle(document.documentElement).getPropertyValue(name).trim()) || "currentColor";
+};
+
 /** A small picture to stand in for an uploaded image: the dev page asks for no signed address. */
-const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#e8dcc8"/><rect x="40" y="40" width="560" height="60" fill="#c9a96e"/><rect x="40" y="130" width="360" height="24" fill="#8a6d3b"/><rect x="40" y="170" width="440" height="24" fill="#8a6d3b"/></svg>')}`;
+const picture = (): string => {
+  const [ground, band, ink] = [resolved(t.module), resolved(t.line), resolved(t.text2)];
+  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="${ground}"/><rect x="40" y="40" width="560" height="60" fill="${band}"/><rect x="40" y="130" width="360" height="24" fill="${ink}"/><rect x="40" y="170" width="440" height="24" fill="${ink}"/></svg>`)}`;
+};
 
 function row(id: string, over: Partial<BuildComment>): BuildComment {
   return {
@@ -89,7 +98,7 @@ export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsVi
     const made = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, staleTime: Infinity } } });
     made.setQueryData([COMMENTS_KEY, BUILD], { pages: [{ rows, comments: nestComments(rows), nextAfter: null, workAvailable: true }], pageParams: [undefined] });
     made.setQueryData([PART_COUNTS_KEY, BUILD], counts);
-    for (const entry of rows) if (entry.mediaPath) made.setQueryData(["comment-output", entry.mediaPath], entry.mediaKind === "image" ? PICTURE : null);
+    for (const entry of rows) if (entry.mediaPath) made.setQueryData(["comment-output", entry.mediaPath], entry.mediaKind === "image" ? picture() : null);
     return made;
   }, [rows, counts]);
 

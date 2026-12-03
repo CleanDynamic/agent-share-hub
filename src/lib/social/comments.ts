@@ -375,3 +375,23 @@ export async function deleteComment(commentId: string): Promise<DeleteResult> {
   }
   return "deleted";
 }
+
+/**
+ * CS-08: the builder marks a suggestion used, through `use_build_suggestion`. Resolves with when it was used; null until the
+ * migration is applied (the function is not there), when the credit on the step still stands and the comment stays open.
+ */
+export async function markSuggestionUsed(commentId: string): Promise<string | null> {
+  const userId = await currentUserId();
+  if (!userId) throw signedOutError("markSuggestionUsed", { commentId });
+  const called = await db.rpc("use_build_suggestion", { _comment_id: commentId });
+  if (!called || missingFunction(called.error, called.status)) return null;
+  if (called.error) throw socialError("markSuggestionUsed", called, { commentId });
+  return typeof called.data === "string" ? called.data : null;
+}
+
+/** CS-08: one comment, to open its suggestion in the composer. Null when it is gone or not visible to this reader. */
+export async function getComment(commentId: string): Promise<BuildComment | null> {
+  const response = await db.from("build_comments").select(COMMENT_SELECT).eq("id", commentId).maybeSingle();
+  if (response.error || !response.data) return null;
+  return toBuildComment(response.data as unknown as BuildCommentRow);
+}

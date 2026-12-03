@@ -44,7 +44,7 @@
 // this." (row 21) — and keeps what the reader typed in its box.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { toast } from "sonner";
@@ -91,6 +91,7 @@ import { body, data as dataText, measure, FIGTREE } from "@/lib/theme/type";
 import { signInButton } from "@/lib/copy/copy";
 import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
+import { USE_THIS_COPY } from "@/lib/build/useThis";
 import { IconAction, TextAction, TextBox, secondary, target } from "./commentControls";
 import {
   OutputActions,
@@ -113,6 +114,8 @@ const NEAR_MARGIN = "400px 0px";
 
 export interface CommentsProps {
   build: { id: string; slug: string };
+  /** CS-08: the builder's user id. Only the builder is shown Use this on an open suggestion. */
+  builderId?: string | null;
   /** CS-07: what each step, session and part is called and looks like now. Absent: a comment about a piece says "on a piece" and its tile is not compared. */
   pieces?: PieceDirectory | null;
   /** A press of Comment or Suggest an edit (the piece menu, a window): the box opens for that piece. `at` makes a repeat press new. */
@@ -124,12 +127,13 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, pieces = null, request, onCommentGone }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
   const location = useLocation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -348,6 +352,7 @@ export function Comments({ build, pieces = null, request, onCommentGone }: Comme
         directory={pieces}
         slug={build.slug}
         viewerId={viewerId}
+        onUseThis={viewerId !== null && viewerId === builderId ? (comment) => navigate(`/compose/${build.id}?use=${comment.id}`) : undefined}
         canWrite={isLoggedIn}
         onReply={async (parent, text) => posted(await addComment({ buildId: build.id, parentId: parent.id, body: text }))}
         onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text))}
@@ -563,6 +568,8 @@ interface ListProps {
   directory: PieceDirectory | null;
   slug: string;
   viewerId: string | null;
+  /** CS-08: the builder's Use this on an open suggestion; absent for everyone else. */
+  onUseThis?: (comment: BuildComment) => void;
   canWrite: boolean;
   onReply: (parent: CommentThread, text: string) => Promise<void>;
   onEdit: (comment: BuildComment, text: string) => Promise<void>;
@@ -697,18 +704,21 @@ function CommentItem({
   onReport,
   onRefused,
   onReplyPress,
+  onUseThis,
   ringedId,
 }: {
   comment: BuildComment;
   onReplyPress?: () => void;
   onDelete: () => void;
-} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId">) {
+} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis">) {
   const [editing, setEditing] = useState(false);
   const phone = useIsPhone();
   const own = viewerId !== null && viewerId === comment.authorId;
   // RC-P17b: a signed-in reader may report somebody else's comment, unless an
   // admin has already hidden it.
   const canReport = canWrite && !own && !comment.isHidden;
+  /* CS-08: Use this, to the builder only, on a suggestion not yet used. */
+  const canUse = Boolean(onUseThis) && comment.workKind === "suggestion" && !comment.usedAt && !comment.isHidden;
   const name = nameOf(comment);
   const username = comment.author?.username ?? null;
   /* CS-07: the piece it is about: "on Step 4", "on Session 2", "on Part 1 · Design". */
@@ -805,12 +815,13 @@ function CommentItem({
           </>
         )}
 
-        {!editing && (onReplyPress || own || canReport) ? (
+        {!editing && (onReplyPress || own || canReport || canUse) ? (
           <div
             data-testid="comment-actions"
             style={{ display: "flex", alignItems: "center", flexWrap: "wrap", marginInlineStart: -SPACE.xs }}
           >
             {onReplyPress && comment.parentId === null ? <TextAction label="Reply" onPress={onReplyPress} phone={phone} /> : null}
+            {canUse ? <TextAction label={USE_THIS_COPY.button} onPress={() => onUseThis?.(comment)} phone={phone} /> : null}
             {/* RC-P17b: somebody else's comment can be reported, after Reply. */}
             {canReport ? <TextAction label="Report" onPress={() => onReport(comment)} phone={phone} /> : null}
             {own ? <TextAction label="Edit" onPress={() => setEditing(true)} phone={phone} /> : null}

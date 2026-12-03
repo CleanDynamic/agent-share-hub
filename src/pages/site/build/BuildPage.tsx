@@ -1273,7 +1273,7 @@ function BuildPageBody() {
         {build.status !== "draft" ? (
           <CommentsPanel>
             <PieceActionsProvider value={pieceActions ?? {}}>
-              <Comments build={{ id: build.id, slug: build.slug }} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} />
+              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} />
             </PieceActionsProvider>
           </CommentsPanel>
         ) : null}

@@ -79,6 +79,7 @@ import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { usedFooter } from "@/lib/build/useThis";
 import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
@@ -1343,6 +1344,9 @@ function numberIn(steps: readonly Step[], id: string): Step["number"] | undefine
 }
 
 /** The facts a foot has room for are three: the conversation count takes the last place, and the step's own facts the two before it. */
+/** CS-08: after a conversation count that already names suggestions. */
+const STEP_USED = "Used";
+
 const withCounts = (facts: readonly string[], counts: string | null): readonly string[] => (counts ? [...facts.slice(0, 2), counts] : facts);
 
 /**
@@ -1354,7 +1358,9 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const nest = useNestAvailable(step);
   const onMap = useOnMap();
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
-  const counts = usePieceCountsLine("node", step.id);
+  const conversation = usePieceCountsLine("node", step.id);
+  /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted. */
+  const counts = step.credit?.kind === "suggested" ? (conversation ? `${conversation} · ${STEP_USED}` : usedFooter(1)) : conversation;
   return (
     <>
       <MapSettingsRows step={step} />
