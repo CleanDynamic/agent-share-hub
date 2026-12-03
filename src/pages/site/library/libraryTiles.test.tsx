@@ -27,16 +27,21 @@ const item = (over: Partial<LibrarySavedItem> = {}): LibrarySavedItem => ({
 describe("tileOf", () => {
   it("draws a step from its snapshot: its words, its model, and the address of the step", () => {
     const tile = tileOf(item());
-    expect(tile?.snapshot).toMatchObject({ type: "prompt", title: "Write the Tailwind 4 config", payload: { text: "Set up Tailwind 4 with the Vite plugin.", model: "Sonnet 5.5" } });
+    expect(tile?.piece).toEqual({ kind: "step", id: "n1" });
+    expect(tile?.saved).toMatchObject({ type: "prompt", title: "Write the Tailwind 4 config", payload: { text: "Set up Tailwind 4 with the Vite plugin.", model: "Sonnet 5.5" } });
     expect(tile?.from).toBe("Café homepage");
     expect(tile?.href).toBe("/b2/cafe#node-n1");
   });
 
-  it("draws a part by the steps it holds, and a session by its prompts", () => {
-    const part = tileOf(item({ kind: "part", snapshot: { type: "part", title: "Design", payload: {}, children: [{ title: "Theme" }, { title: "Layout" }], source: { buildSlug: "cafe" } } }));
-    expect(part?.snapshot.steps).toEqual([{ number: "1", title: "Theme" }, { number: "2", title: "Layout" }]);
-    const session = tileOf(item({ kind: "session", ref: "s1", snapshot: { title: "Theme, then page", model: "Opus 5.5", prompts: [{ text: "Start with the theme tokens" }], source: { buildSlug: "cafe" } } }));
-    expect(session?.snapshot.steps).toEqual([{ number: "1", title: "Start with the theme tokens" }]);
+  it("draws a part and a session from what was saved: the whole copy goes to PieceView, nothing is cut down here", () => {
+    const children = [{ id: "c1", type: "prompt", title: "Theme", note: null, payload: { text: "Set the tokens" }, children: [] }, { id: "c2", type: "prompt", title: "Layout", note: null, payload: {}, children: [] }];
+    const part = tileOf(item({ kind: "part", ref: "p1", snapshot: { type: "part", title: "Design", payload: {}, children, source: { buildSlug: "cafe" } } }));
+    expect(part).toMatchObject({ piece: { kind: "part", key: "p1" }, fromCopy: true });
+    expect((part?.saved as { children: unknown[] }).children).toHaveLength(2);
+    const nodes = [{ id: "n1", type: "prompt", title: null, note: null, payload: { text: "Start with the theme tokens" }, children: [] }];
+    const session = tileOf(item({ kind: "session", ref: "s1", snapshot: { title: "Theme, then page", model: "Opus 5.5", prompts: [{ text: "Start with the theme tokens" }], nodes, source: { buildSlug: "cafe" } } }));
+    expect(session?.piece).toEqual({ kind: "session", key: "s1" });
+    expect((session?.saved as { nodes: unknown[] }).nodes).toHaveLength(1);
     expect(session?.href).toContain("/b2/cafe");
   });
 
@@ -62,6 +67,6 @@ describe("saved rows", () => {
   it("a saved piece whose source is gone says No longer in the build and still has its tile", () => {
     const row = savedItemRow(item(), new Map(), NOW, new Map([["si-1", { state: "removed" as const, version: null }]]));
     expect(STATE_WORD[row.state]).toBe("No longer in the build");
-    expect(row.tile?.snapshot.payload.text).toContain("Tailwind 4");
+    expect(JSON.stringify(row.tile?.saved)).toContain("Tailwind 4");
   });
 });

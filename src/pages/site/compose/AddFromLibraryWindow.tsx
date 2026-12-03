@@ -12,7 +12,7 @@
    row shows it and cannot choose it. The saved version is the default. */
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, type CSSProperties, type KeyboardEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Segmented } from "@/components/brand/Segmented";
@@ -89,6 +89,8 @@ export interface AddFromLibraryWindowProps {
   version: LibraryVersion;
   /** The footer's sentence about the selected item. */
   footer: string;
+  /** CS-13b: the selected item drawn in full (`PieceView`), under the list and above Insert. */
+  preview?: ReactNode;
   /** An insert is on its way: Insert waits. */
   inserting?: boolean;
   onTab: (tab: LibraryTab) => void;
@@ -180,7 +182,7 @@ function SearchField({ label, value, phone, onChange }: { label: string; value: 
 
 /** The window's inside: head, tabs, search, the list, the footer. */
 function Body(props: AddFromLibraryWindowProps) {
-  const { phone, place, fits, noun, tab, counts, missing, query, status, rows, selectedId, version, footer, inserting, onTab, onQuery, onSelect, onVersion, onInsert, onClose, onRetry } = props;
+  const { phone, place, fits, noun, tab, counts, missing, query, status, rows, selectedId, version, footer, preview, inserting, onTab, onQuery, onSelect, onVersion, onInsert, onClose, onRetry } = props;
   const shown = matchingRows(rows, query);
   const group = useRef<HTMLDivElement>(null);
   const selectedShown = shown.find((row) => row.id === selectedId) ?? null;
@@ -276,6 +278,12 @@ function Body(props: AddFromLibraryWindowProps) {
           </div>
         )}
       </div>
+
+      {selectedShown && preview ? (
+        <div data-testid="library-preview" style={{ marginTop: 8, padding: phone ? "0 16px" : "0 20px", maxHeight: phone ? "none" : "40vh", overflowY: "auto", minWidth: 0 }}>
+          {preview}
+        </div>
+      ) : null}
 
       <div style={phone ? { display: "flex", alignItems: "center", gap: 8, position: "sticky", bottom: 0, zIndex: 1, marginTop: 8, padding: "12px 16px calc(12px + env(safe-area-inset-bottom))", background: t.surface } : { display: "flex", alignItems: "center", gap: 12, marginTop: 8, padding: "16px 20px", borderTop: `1px solid ${t.hairline}`, flexWrap: "nowrap" }}>
         <p style={{ ...line(textStep.meta, 400, t.label, 17), margin: 0, flex: 1, minWidth: 0 }}>
