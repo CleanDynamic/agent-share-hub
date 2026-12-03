@@ -32,12 +32,18 @@
 // ends #comments. Then the first page of comments and the parts' counts, one
 // request each (useBuildComments). "Show more comments" asks for the next 50.
 //
+// CS-07, COMMENTS CARRY WORK. A comment can carry a quote of a piece, a suggested edit of one, or an output (CommentWork.tsx). The box
+// is given the piece it was opened for (a `CommentRequest`, from the piece menu or a window's Comment on Step 4) and draws it as the
+// composer's tile above the box; a posted comment draws it again, as the comment kept it, with "Changed since this comment" when the
+// live piece differs. Deleting a comment that has replies keeps them under "Comment deleted". Until the database has the columns
+// (`CommentPage.workAvailable`) the work controls are hidden, a piece is attached by its step as before, and Delete is the old one.
+//
 // A COMMENT'S WORDS NEVER REACH AN ERROR OR A LOG ⟦neoscale-error-monitoring
 // › Privacy⟧: a refusal is reported by the data layer with ids and a code, and
 // this section says only "Something went wrong." or "You don't have access to
 // this." (row 21) — and keeps what the reader typed in its box.
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -51,6 +57,7 @@ import { ReportDialog } from "@/components/moderation/ReportDialog";
 import {
   appendComment,
   bumpPartCount,
+  markCommentDeleted,
   removeComment,
   replaceComment,
   useCommentPages,
@@ -58,43 +65,58 @@ import {
 } from "@/hooks/useBuildComments";
 import { isPermissionError } from "@/lib/errors/permission";
 import {
-  COMMENT_MAX,
+  WORK_COPY,
   addComment,
   commentTime,
   deleteComment,
   editComment,
+  isDeleted,
   nestComments,
+  pieceKeyOf,
+  placeLabel,
+  type AddCommentInput,
   type BuildComment,
   type CommentThread,
-  type PartLabel,
+  type PieceKey,
 } from "@/lib/social";
-import { buttonStyle, chipStyle, fieldStyle, ring, skeletonStyle } from "@/lib/theme/controls";
+import { uploadEntryMedia } from "@/lib/openbuilds/media";
+import { buttonStyle, chipStyle, ring, skeletonStyle } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { body, data as dataText, label as labelType, measure, FIGTREE } from "@/lib/theme/type";
+import { body, data as dataText, measure, FIGTREE } from "@/lib/theme/type";
 import { signInButton } from "@/lib/copy/copy";
-import { parseAddress } from "@/lib/build/addresses";
+import { parseAddress, pieceAddress } from "@/lib/build/addresses";
+
+import { IconAction, TextAction, TextBox, secondary, target } from "./commentControls";
+import {
+  OutputActions,
+  OutputView,
+  WorkBox,
+  WorkTile,
+  draftFor,
+  emptyOutput,
+  outputFile,
+  pickedOutput,
+  suggestionIsChange,
+  suggestionSnapshot,
+  mediaKindOf,
+  type WorkDraft,
+} from "./CommentWork";
+import type { CommentRequest, PieceDirectory } from "./pieces";
 
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
 
-/** The secondary treatment: transparent, a --line border (STATES.md row 2). */
-/* UI-P59 (density): a control drawn 44 tall is 36 through the table, and keeps 44 on a phone, the touch target. */
-const target = (phone: boolean) => (phone ? 44 : 36);
-const secondary = (phone: boolean): CSSProperties => ({ background: "transparent", borderRadius: r.control, minHeight: target(phone) });
-
 export interface CommentsProps {
   build: { id: string; slug: string };
-  /** The build's parts, numbered as the Anatomy draws them. */
-  parts: Map<string, PartLabel>;
-  /** A part to attach, from its marker in the Anatomy; `at` makes a repeat press new. */
-  attachRequest: { nodeId: string; at: number } | null;
-  /** Show a part in the Anatomy: the chip on a comment about it. */
-  onOpenPart: (nodeId: string) => void;
+  /** CS-07: what each step, session and part is called and looks like now. Absent: a comment about a piece says "on a piece" and its tile is not compared. */
+  pieces?: PieceDirectory | null;
+  /** A press of Comment or Suggest an edit (the piece menu, a window): the box opens for that piece. `at` makes a repeat press new. */
+  request: CommentRequest | null;
   /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
   onCommentGone?: () => void;
 }
@@ -102,7 +124,7 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGone }: CommentsProps) {
+export function Comments({ build, pieces = null, request, onCommentGone }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -146,7 +168,10 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
 
   /* ── Arriving here on purpose ─────────────────────────────────────────────── */
 
+  /** A step the comment is about, before the database can hold work: the old chip. */
   const [attached, setAttached] = useState<string | null>(null);
+  /** What the comment will carry. */
+  const [work, setWork] = useState<WorkDraft | null>(null);
 
   const bringIntoView = () => {
     const element = sectionRef.current;
@@ -167,20 +192,37 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsComments]);
 
-  // A part's marker was pressed: attach it (signed in) and bring the box here.
+  /* Does the database carry work? Known once the first page is read. */
+  const workOn = pages.data?.pages[0]?.workAvailable === true;
+
+  // Comment on this piece, or Suggest an edit: the box opens for it. The first page is waited for, because it says whether the database
+  // can carry the piece (a quote or a suggestion) or only the step it is on (the old chip).
+  const handled = useRef<number | null>(null);
   useEffect(() => {
-    if (!attachRequest) return;
+    if (!request || handled.current === request.at) return;
     setNear(true);
-    if (isLoggedIn) setAttached(attachRequest.nodeId);
+    if (!isLoggedIn) {
+      handled.current = request.at;
+      const frame = window.requestAnimationFrame(bringIntoView);
+      return () => window.cancelAnimationFrame(frame);
+    }
+    if (pages.isPending && !pages.isError) return;
+    handled.current = request.at;
+    const view = workOn ? pieces?.get(request.piece) ?? null : null;
+    if (view) setWork(draftFor(request.mode, view));
+    else setAttached(request.piece.kind === "step" ? request.piece.id : request.firstStep ?? null);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
+    // bringIntoView reads refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attachRequest]);
+  }, [request, isLoggedIn, pages.isPending, pages.isError, workOn, pieces]);
 
   /* ── The list ─────────────────────────────────────────────────────────────── */
 
   const rows = useMemo(() => pages.data?.pages.flatMap((page) => page.rows) ?? [], [pages.data]);
   const threads = useMemo(() => nestComments(rows), [rows]);
+  /** The heading counts the comments that are there: one deleted but kept for its replies is not one. */
+  const shown = useMemo(() => rows.filter((row) => !isDeleted(row)).length, [rows]);
 
   /* CS-06: `#comment-<id>`: the comment is scrolled to and marked with the selection ring for a moment. Pages are read until it is
      found; if the last page does not hold it, it is gone. */
@@ -220,13 +262,13 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
   const posted = (comment: BuildComment) => {
     appendComment(queryClient, build.id, comment);
     if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
-    if (comment.nodeId) bumpPartCount(queryClient, build.id, comment.nodeId, 1);
+    bumpPartCount(queryClient, build.id, comment, 1);
   };
 
   const removed = (gone: BuildComment[]) => {
-    const visible = gone.filter((row) => !row.isHidden).length;
+    const visible = gone.filter((row) => !row.isHidden && !isDeleted(row)).length;
     if (visible > 0) updateEngagement(queryClient, build.id, { comments: -visible });
-    for (const row of gone) if (row.nodeId) bumpPartCount(queryClient, build.id, row.nodeId, -1);
+    for (const row of gone) bumpPartCount(queryClient, build.id, row, -1);
   };
 
   const [confirming, setConfirming] = useState<CommentThread | BuildComment | null>(null);
@@ -238,8 +280,14 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
     if (!confirming) return;
     setDeleting(true);
     try {
-      await deleteComment(confirming.id);
-      removed(removeComment(queryClient, build.id, confirming.id));
+      const result = await deleteComment(confirming.id);
+      if (result === "kept") {
+        // CS-07: it has replies, so it stays as "Comment deleted"; only its own words and work are gone.
+        const before = markCommentDeleted(queryClient, build.id, confirming.id, new Date().toISOString());
+        if (before) removed([before]);
+      } else {
+        removed(removeComment(queryClient, build.id, confirming.id));
+      }
       setConfirming(null);
     } catch (error) {
       refused(error);
@@ -260,18 +308,24 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
     >
       {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. */}
       <h2 id="comments-heading" style={{ fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text, margin: 0 }}>
-        {pages.data ? (rows.length === 0 ? "No comments yet" : `${rows.length} ${rows.length === 1 ? "comment" : "comments"}`) : "Comments"}
+        {pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments"}
       </h2>
 
       {isLoggedIn ? (
         <Composer
           boxRef={composerRef}
-          attached={attached ? { id: attached, label: parts.get(attached) ?? null } : null}
+          attached={attached ? { id: attached, name: pieces?.get({ kind: "step", id: attached })?.name ?? null } : null}
           onDetach={() => setAttached(null)}
-          onSubmit={async (text) => {
-            const comment = await addComment({ buildId: build.id, nodeId: attached, body: text });
+          work={work}
+          onWork={setWork}
+          workOn={workOn}
+          directory={pieces}
+          build={build}
+          onSubmit={async (input) => {
+            const comment = await addComment({ buildId: build.id, nodeId: attached, ...input });
             posted(comment);
             setAttached(null);
+            setWork(null);
           }}
           onRefused={refused}
         />
@@ -291,10 +345,10 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
         error={pages.isError ? pages.error : null}
         onRetry={() => void pages.refetch()}
         threads={threads}
-        parts={parts}
+        directory={pieces}
+        slug={build.slug}
         viewerId={viewerId}
         canWrite={isLoggedIn}
-        onOpenPart={onOpenPart}
         onReply={async (parent, text) => posted(await addComment({ buildId: build.id, parentId: parent.id, body: text }))}
         onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text))}
         onDelete={(comment) => setConfirming(comment)}
@@ -323,7 +377,9 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
           <DialogTitle style={{ ...body, fontWeight: 600, fontSize: 15 }}>Delete this comment?</DialogTitle>
           <DialogDescription style={{ ...body, color: t.text2 }}>
             {confirming && "replies" in confirming && confirming.replies.length > 0
-              ? "Its replies go with it. This cannot be undone."
+              ? workOn
+                ? "Your words go. Its replies stay."
+                : "Its replies go with it. This cannot be undone."
               : "This cannot be undone."}
           </DialogDescription>
           <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: SPACE.xs }}>
@@ -344,33 +400,102 @@ export function Comments({ build, parts, attachRequest, onOpenPart, onCommentGon
    The composer
    ──────────────────────────────────────────────────────────────────────────── */
 
+/** What the comment box sends to be posted: the words, the piece it is about, and what it carries. */
+type ComposerPost = Pick<AddCommentInput, "body" | "sessionKey" | "partKey" | "work"> & { nodeId?: string | null };
+
 function Composer({
   boxRef,
   attached,
   onDetach,
+  work,
+  onWork,
+  workOn,
+  directory,
+  build,
   onSubmit,
   onRefused,
 }: {
   boxRef: React.MutableRefObject<HTMLTextAreaElement | null>;
-  attached: { id: string; label: PartLabel | null } | null;
+  /** The old chip: the step the comment is about, when the database cannot hold a quote or a suggestion. */
+  attached: { id: string; name: string | null } | null;
   onDetach: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  work: WorkDraft | null;
+  onWork: (draft: WorkDraft | null) => void;
+  /** The database has the work columns: the work controls are drawn. */
+  workOn: boolean;
+  directory: PieceDirectory | null;
+  build: { id: string; slug: string };
+  onSubmit: (input: ComposerPost) => Promise<void>;
   onRefused: (error: unknown) => void;
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
   const phone = useIsPhone();
-  const empty = text.trim().length === 0;
+  const words = text.trim().length > 0;
+
+  const live = work && work.kind !== "output" ? directory?.get(work.piece) ?? null : null;
+  const blocked = work?.kind === "output" && work.findings.length > 0;
+  const ready =
+    !work || work.kind === "quote" || work.kind === "offer"
+      ? words
+      : work.kind === "suggestion"
+        ? live !== null && suggestionIsChange(live.snapshot, work)
+        : outputFile(work) !== null && !blocked;
+
+  const attach = (how: "image" | "file" | "text") => {
+    setProblem(null);
+    if (how === "text") {
+      onWork(emptyOutput("text"));
+      return;
+    }
+    if (!picker.current) return;
+    picker.current.accept = how === "image" ? "image/*,video/*" : "";
+    picker.current.click();
+  };
+
+  const chosen = async (file: File | undefined) => {
+    if (!file) return;
+    const picked = await pickedOutput(file, work?.kind === "output" ? work.from : "");
+    if ("problem" in picked) setProblem(picked.problem);
+    else {
+      setProblem(null);
+      onWork(picked.draft);
+    }
+  };
+
+  /** The piece the comment is about, as the columns say it. */
+  const aboutPiece = (key: PieceKey) => ({ nodeId: key.kind === "step" ? key.id : null, sessionKey: key.kind === "session" ? key.key : null, partKey: key.kind === "part" ? key.key : null });
+
+  const toPost = async (): Promise<ComposerPost> => {
+    if (!work) return { body: text };
+    if (work.kind === "output") {
+      const file = outputFile(work) as File;
+      try {
+        const uploaded = await uploadEntryMedia(file);
+        return { body: text, nodeId: work.from || null, work: { workKind: "output", mediaPath: uploaded.path, mediaKind: uploaded.mediaKind ?? mediaKindOf(file.type) } };
+      } catch {
+        toast(WORK_COPY.uploadFailed);
+        throw new Error("upload");
+      }
+    }
+    const about = aboutPiece(work.piece);
+    if (work.kind === "offer") return { body: text, ...about };
+    const view = directory?.get(work.piece) as NonNullable<typeof live>;
+    return { body: text, ...about, work: { workKind: work.kind, snapshot: (work.kind === "quote" ? view.snapshot : suggestionSnapshot(view.snapshot, work)) as unknown as Record<string, unknown> } };
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (empty || sending) return;
+    if (!ready || sending) return;
     setSending(true);
     try {
-      await onSubmit(text);
+      await onSubmit(await toPost());
       setText("");
     } catch (error) {
-      onRefused(error);
+      // An upload that did not go has told the reader already; what they typed stays in the box.
+      if (!(error instanceof Error && error.message === "upload")) onRefused(error);
     } finally {
       setSending(false);
     }
@@ -385,66 +510,43 @@ function Composer({
       {attached ? (
         <span style={{ display: "inline-flex", alignItems: "center", alignSelf: "flex-start", gap: 0 }}>
           <span data-testid="comments-attached-part" style={{ ...chipStyle("outline"), padding: "2px 6px" }}>
-            {partText(attached.label)}
+            {placeLabel(attached.name)}
           </span>
           <IconAction label="Remove the part" onPress={onDetach} phone={phone}>
             <X size={14} strokeWidth={1.5} aria-hidden />
           </IconAction>
         </span>
       ) : null}
+      {work ? <WorkBox draft={work} directory={directory} build={build} onChange={onWork} phone={phone} /> : null}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        data-testid="work-file-input"
+        onChange={(event) => {
+          void chosen(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.xs }}>
         <TextBox
           boxRef={boxRef}
           label="Add a comment"
           value={text}
           onChange={setText}
-          placeholder="Add a comment"
+          placeholder={work?.kind === "suggestion" ? "Add a note" : "Add a comment"}
         />
-        <Button type="submit" variant="outline" disabled={empty || sending} style={secondary(phone)}>
+        <Button type="submit" variant="outline" disabled={!ready || sending} style={secondary(phone)}>
           Post
         </Button>
       </div>
+      {workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
+      {problem ? (
+        <p role="alert" data-testid="work-problem" style={{ ...body, color: t.text, margin: 0 }}>
+          {problem}
+        </p>
+      ) : null}
     </form>
-  );
-}
-
-/** The one text field treatment: --recess, --line, --r-control, 16px text. */
-function TextBox({
-  boxRef,
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  boxRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-}) {
-  const { state, handlers } = useInteractive<HTMLTextAreaElement>();
-  const phone = useIsPhone();
-  return (
-    <textarea
-      ref={boxRef}
-      aria-label={label}
-      placeholder={placeholder}
-      value={value}
-      maxLength={COMMENT_MAX}
-      rows={2}
-      onChange={(event) => onChange(event.target.value)}
-      {...handlers}
-      style={{
-        ...fieldStyle(state),
-        ...body,
-        flex: 1,
-        minWidth: 0,
-        width: "100%",
-        minHeight: target(phone),
-        padding: "7px 9px",
-        resize: "vertical",
-      }}
-    />
   );
 }
 
@@ -457,10 +559,11 @@ interface ListProps {
   error: unknown;
   onRetry: () => void;
   threads: CommentThread[];
-  parts: Map<string, PartLabel>;
+  /** CS-07: what each piece is called and looks like now. */
+  directory: PieceDirectory | null;
+  slug: string;
   viewerId: string | null;
   canWrite: boolean;
-  onOpenPart: (nodeId: string) => void;
   onReply: (parent: CommentThread, text: string) => Promise<void>;
   onEdit: (comment: BuildComment, text: string) => Promise<void>;
   onDelete: (comment: CommentThread | BuildComment) => void;
@@ -583,16 +686,12 @@ function nameOf(comment: BuildComment): string {
   return comment.author?.displayName?.trim() || (comment.author?.username ? `@${comment.author.username}` : "Someone");
 }
 
-function partText(label: PartLabel | null): string {
-  return label ? `on part ${label.position} · ${label.title}` : "on a part";
-}
-
 function CommentItem({
   comment,
-  parts,
+  directory,
+  slug,
   viewerId,
   canWrite,
-  onOpenPart,
   onEdit,
   onDelete,
   onReport,
@@ -603,7 +702,7 @@ function CommentItem({
   comment: BuildComment;
   onReplyPress?: () => void;
   onDelete: () => void;
-} & Pick<ListProps, "parts" | "viewerId" | "canWrite" | "onOpenPart" | "onEdit" | "onReport" | "onRefused" | "ringedId">) {
+} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId">) {
   const [editing, setEditing] = useState(false);
   const phone = useIsPhone();
   const own = viewerId !== null && viewerId === comment.authorId;
@@ -612,7 +711,21 @@ function CommentItem({
   const canReport = canWrite && !own && !comment.isHidden;
   const name = nameOf(comment);
   const username = comment.author?.username ?? null;
-  const part = comment.nodeId ? parts.get(comment.nodeId) ?? null : null;
+  /* CS-07: the piece it is about: "on Step 4", "on Session 2", "on Part 1 · Design". */
+  const piece = pieceKeyOf(comment);
+  const view = piece && directory ? directory.get(piece) : null;
+  const pieceTo = piece ? pieceAddress(slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key }) : null;
+
+  // CS-07: the author deleted it and it has replies: its words and work are gone, and the replies stand under this line.
+  if (isDeleted(comment)) {
+    return (
+      <article data-testid="comment" data-comment-id={comment.id} data-deleted="" aria-label={WORK_COPY.deleted} style={{ display: "flex", ...(ringedId === comment.id ? ring(true) : null) }}>
+        <p data-testid="comment-deleted" style={{ ...body, color: t.text2, margin: 0 }}>
+          {WORK_COPY.deleted}
+        </p>
+      </article>
+    );
+  }
 
   return (
     <article
@@ -647,24 +760,20 @@ function CommentItem({
           </time>
         </div>
 
-        {comment.nodeId ? (
-          <button
-            type="button"
-            data-testid="comment-part"
-            onClick={() => onOpenPart(comment.nodeId as string)}
-            style={{
-              alignSelf: "flex-start",
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: target(phone),
-              padding: 0,
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            <span style={{ ...chipStyle("outline"), padding: "2px 6px" }}>{partText(part)}</span>
-          </button>
+        {piece ? (
+          pieceTo ? (
+            <Link
+              to={pieceTo}
+              data-testid="comment-part"
+              style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone), textDecoration: "none" }}
+            >
+              <span style={{ ...chipStyle("outline"), padding: "2px 6px" }}>{placeLabel(view?.name)}</span>
+            </Link>
+          ) : (
+            <span data-testid="comment-part" style={{ ...chipStyle("outline"), alignSelf: "flex-start", padding: "2px 6px" }}>
+              {placeLabel(view?.name)}
+            </span>
+          )
         ) : null}
 
         {editing ? (
@@ -680,13 +789,20 @@ function CommentItem({
             onRefused={onRefused}
           />
         ) : (
-          // Plain text, line breaks kept. Never HTML.
-          <p
-            data-testid="comment-body"
-            style={{ ...body, ...measure, color: t.text, margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-          >
-            {comment.body}
-          </p>
+          <>
+            {/* CS-07: a quote or a suggestion shows the piece as the tile; an output shows under the words. */}
+            {comment.workKind === "quote" || comment.workKind === "suggestion" ? <WorkTile comment={comment} directory={directory} slug={slug} phone={phone} /> : null}
+            {comment.body ? (
+              // Plain text, line breaks kept. Never HTML.
+              <p
+                data-testid="comment-body"
+                style={{ ...body, ...measure, color: t.text, margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {comment.body}
+              </p>
+            ) : null}
+            {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} /> : null}
+          </>
         )}
 
         {!editing && (onReplyPress || own || canReport) ? (
@@ -762,50 +878,6 @@ function InlineBox({
         </Button>
       </div>
     </form>
-  );
-}
-
-/** A tertiary text action on a comment: --text2, no fill, 36 tall (44 on a phone). */
-function TextAction({ label, onPress, phone }: { label: string; onPress: () => void; phone: boolean }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      {...handlers}
-      style={{
-        ...buttonStyle("ghost", state),
-        ...labelType,
-        minHeight: target(phone),
-        padding: `0 ${SPACE.xs}px`,
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
-/** A tertiary icon-only action, 36 by 36 (44 by 44 on a phone). */
-function IconAction({ label, onPress, phone, children }: { label: string; onPress: () => void; phone: boolean; children: ReactNode }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onPress}
-      {...handlers}
-      style={{
-        ...buttonStyle("ghost", state),
-        minWidth: target(phone),
-        minHeight: target(phone),
-        padding: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {children}
-    </button>
   );
 }
 

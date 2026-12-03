@@ -36,13 +36,61 @@ import {
   type CommentPage,
   type CommentThread,
 } from "./types";
+import { countsOf, emptyCounts, workProblem, type MediaKind, type PieceCounts, type WorkKind } from "./work";
 
-/** The columns a comment is drawn from. Never `*`. */
-export const COMMENT_COLUMNS =
+/** The columns a comment is drawn from before CS-07's migration is applied. Never `*`. */
+export const TEXT_COMMENT_COLUMNS =
   "id, build_id, node_id, parent_id, author_id, body, is_hidden, created_at, edited_at";
 
+/** CS-07: the columns the migration adds (supabase/migrations/20261203120000_cs07_comment_work.sql). */
+export const WORK_COMMENT_COLUMNS = "work_kind, session_key, part_key, snapshot, media_path, media_kind, used_at, used_by, deleted_at";
+
+/** The columns a comment is drawn from. Never `*`. */
+export const COMMENT_COLUMNS = `${TEXT_COMMENT_COLUMNS}, ${WORK_COMMENT_COLUMNS}`;
+
+const AUTHOR_EMBED = "author:profiles!build_comments_author_profile_fkey(id, username, display_name, avatar_url)";
+
 /** The comment and its author, in one request. */
-export const COMMENT_SELECT = `${COMMENT_COLUMNS}, author:profiles!build_comments_author_profile_fkey(id, username, display_name, avatar_url)`;
+export const COMMENT_SELECT = `${COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
+
+/** The same without the work columns: what the database answers until the CS-07 migration is applied. */
+export const TEXT_COMMENT_SELECT = `${TEXT_COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
+
+/**
+ * Does the database have the work columns? Unknown until the first read. A read that is told a column does not exist asks again
+ * without them and remembers, so a build page before the migration reads text-only comments and says nothing about it.
+ */
+let workColumns: boolean | null = null;
+
+/** Forget what was learned (a test, or a deploy that applied the migration while the page was open). */
+export function resetWorkColumns(): void {
+  workColumns = null;
+}
+
+/** True once a read has shown the columns are there; false once one showed they are not; null before either. */
+export const workColumnsAvailable = (): boolean | null => workColumns;
+
+const selectNow = (): string => (workColumns === false ? TEXT_COMMENT_SELECT : COMMENT_SELECT);
+
+/** PostgREST says 42703 (Postgres undefined_column) or PGRST204 (no such column in the schema cache) for a column that is not there. */
+function missingColumn(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  return code === "42703" || code === "PGRST204" || code === "PGRST200";
+}
+
+/**
+ * Run a read that names columns; if the work columns are not there, run it again without them. `run` receives the select to use.
+ * The first success with the work columns settles the question the other way.
+ */
+async function withWorkColumns<R extends { error: unknown }>(run: (select: string) => PromiseLike<R>): Promise<R> {
+  const first = await run(selectNow());
+  if (workColumns !== false && first.error && missingColumn(first.error)) {
+    workColumns = false;
+    return run(TEXT_COMMENT_SELECT);
+  }
+  if (!first.error && workColumns === null) workColumns = true;
+  return first;
+}
 
 function authorOf(embed: BuildCommentRow["author"]): BuildComment["author"] {
   const row: CommentAuthorRow | null = Array.isArray(embed) ? (embed[0] ?? null) : (embed ?? null);
@@ -68,6 +116,20 @@ export function toBuildComment(row: BuildCommentRow): BuildComment {
     isHidden: row.is_hidden,
     createdAt: row.created_at,
     editedAt: row.edited_at,
+    // CS-07: only when the database sent them, so a row from before the migration reads as it always did.
+    ...(row.work_kind !== undefined || row.deleted_at !== undefined
+      ? {
+          workKind: (row.work_kind as WorkKind | null | undefined) ?? null,
+          sessionKey: row.session_key ?? null,
+          partKey: row.part_key ?? null,
+          snapshot: row.snapshot ?? null,
+          mediaPath: row.media_path ?? null,
+          mediaKind: (row.media_kind as MediaKind | null | undefined) ?? null,
+          usedAt: row.used_at ?? null,
+          usedBy: row.used_by ?? null,
+          deletedAt: row.deleted_at ?? null,
+        }
+      : null),
   };
 }
 
@@ -119,49 +181,57 @@ export interface ListCommentsOptions {
 export async function listComments(buildId: string, options: ListCommentsOptions = {}): Promise<CommentPage> {
   const limit = Math.max(1, Math.min(options.limit ?? COMMENTS_PAGE_SIZE, 200));
 
-  let query = db
-    .from("build_comments")
-    .select(COMMENT_SELECT)
-    .eq("build_id", buildId)
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true })
-    .limit(limit);
-  if (options.after) query = query.gt("created_at", options.after);
-
-  const response = await query;
+  const response = await withWorkColumns((select) => {
+    let query = db
+      .from("build_comments")
+      .select(select)
+      .eq("build_id", buildId)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(limit);
+    if (options.after) query = query.gt("created_at", options.after);
+    return query;
+  });
   if (response.error) throw socialError("listComments", response, { buildId });
 
-  const rows = ((response.data ?? []) as BuildCommentRow[]).map(toBuildComment);
+  const rows = ((response.data ?? []) as unknown as BuildCommentRow[]).map(toBuildComment);
   return {
     comments: nestComments(rows),
     rows,
     nextAfter: rows.length < limit ? null : (rows[rows.length - 1]?.createdAt ?? null),
+    workAvailable: workColumns === true,
   };
 }
 
-/** The most node-attached comments one count read looks at. */
+/** The most piece-attached comments one count read looks at. */
 export const PART_COUNT_LIMIT = 1000;
 
 /**
- * How many comments each part of a build carries, in ONE request: the node id
- * of every comment on the build that names a part, counted here. A part with
- * none is absent. Hidden comments are counted only for the readers who can
- * see them, because row-level security decides which rows come back.
+ * How many comments and suggestions each piece of a build carries, in ONE request: the references of every comment on the build
+ * that names a step, a session or a part, counted here. A piece with none is absent. Hidden comments are counted only for the
+ * readers who can see them, because row-level security decides which rows come back. A comment that was deleted but kept counts
+ * for nothing. Before the migration only steps can carry comments, and `suggestions` is always 0.
  */
-export async function listPartCommentCounts(buildId: string): Promise<Record<string, number>> {
-  const response = await db
-    .from("build_comments")
-    .select("node_id")
-    .eq("build_id", buildId)
-    .not("node_id", "is", null)
-    .limit(PART_COUNT_LIMIT);
+export async function listPartCommentCounts(buildId: string): Promise<PieceCounts> {
+  const response = await withWorkColumns((select) => {
+    const columns = select === TEXT_COMMENT_SELECT ? "node_id" : "node_id, session_key, part_key, work_kind, deleted_at";
+    return db
+      .from("build_comments")
+      .select(columns)
+      .eq("build_id", buildId)
+      .or(select === TEXT_COMMENT_SELECT ? "node_id.not.is.null" : "node_id.not.is.null,session_key.not.is.null,part_key.not.is.null")
+      .limit(PART_COUNT_LIMIT);
+  });
   if (response.error) throw socialError("listPartCommentCounts", response, { buildId });
 
-  const counts: Record<string, number> = {};
-  for (const row of (response.data ?? []) as { node_id: string | null }[]) {
-    if (row.node_id) counts[row.node_id] = (counts[row.node_id] ?? 0) + 1;
-  }
-  return counts;
+  const rows = ((response.data ?? []) as unknown as { node_id: string | null; session_key?: string | null; part_key?: string | null; work_kind?: string | null; deleted_at?: string | null }[]).map((row) => ({
+    nodeId: row.node_id,
+    sessionKey: row.session_key ?? null,
+    partKey: row.part_key ?? null,
+    workKind: (row.work_kind as WorkKind | null | undefined) ?? null,
+    deletedAt: row.deleted_at ?? null,
+  }));
+  return rows.length ? countsOf(rows) : emptyCounts();
 }
 
 /** Characters as Postgres counts them (char_length), not UTF-16 units. */
@@ -181,13 +251,28 @@ function tidyBody(operation: string, body: string, ids: { buildId?: string; comm
   return text;
 }
 
+/** CS-07: what a comment carries beside its words. */
+export interface CommentWorkInput {
+  workKind: WorkKind;
+  /** A quote or suggestion: the piece (a suggestion: as edited). */
+  snapshot?: Record<string, unknown> | null;
+  /** An output: the uploaded file, and what kind it is. */
+  mediaPath?: string | null;
+  mediaKind?: MediaKind | null;
+}
+
 export interface AddCommentInput {
   buildId: string;
-  /** The part the comment is about. */
+  /** The step the comment is about. */
   nodeId?: string | null;
+  /** CS-07: the session or part it is about. Needs the migration. */
+  sessionKey?: string | null;
+  partKey?: string | null;
   /** The top-level comment this one answers. */
   parentId?: string | null;
   body: string;
+  /** CS-07: a quote, a suggestion or an output. Needs the migration; without it the comment is refused as invalid, before any request. */
+  work?: CommentWorkInput;
 }
 
 /**
@@ -197,25 +282,41 @@ export interface AddCommentInput {
  */
 export async function addComment(input: AddCommentInput): Promise<BuildComment> {
   const ids = { buildId: input.buildId, nodeId: input.nodeId ?? null, parentId: input.parentId ?? null };
-  const body = tidyBody("addComment", input.body, { buildId: input.buildId });
+  const work = input.work ?? null;
+  // Words are required for a comment of words alone; a comment that carries work may have none (the work is the comment).
+  const body = work && (input.body ?? "").trim() === "" ? "" : tidyBody("addComment", input.body, { buildId: input.buildId });
 
   const userId = await currentUserId();
   if (!userId) throw signedOutError("addComment", ids);
 
-  const response = await db
-    .from("build_comments")
-    .insert({
-      build_id: input.buildId,
-      author_id: userId,
-      body,
-      node_id: input.nodeId ?? null,
-      parent_id: input.parentId ?? null,
-    })
-    .select(COMMENT_SELECT)
-    .single();
+  if (work) {
+    const problem = workProblem({ workKind: work.workKind, nodeId: input.nodeId, sessionKey: input.sessionKey, partKey: input.partKey, snapshot: work.snapshot, mediaPath: work.mediaPath, mediaKind: work.mediaKind }, userId);
+    if (problem) throw new SocialError("addComment", "invalid", ids);
+  }
+  // Work, and a session or part, need columns that are not there until the migration is applied.
+  if ((work || input.sessionKey || input.partKey) && workColumns === false) throw new SocialError("addComment", "invalid", ids);
+
+  const row = {
+    build_id: input.buildId,
+    author_id: userId,
+    body,
+    node_id: input.nodeId ?? null,
+    parent_id: input.parentId ?? null,
+    ...(input.sessionKey ? { session_key: input.sessionKey } : null),
+    ...(input.partKey ? { part_key: input.partKey } : null),
+    ...(work
+      ? {
+          work_kind: work.workKind,
+          snapshot: work.snapshot ?? null,
+          media_path: work.mediaPath ?? null,
+          media_kind: work.mediaKind ?? null,
+        }
+      : null),
+  };
+  const response = await withWorkColumns((select) => db.from("build_comments").insert(row).select(select).single());
   if (response.error) throw socialError("addComment", response, ids);
 
-  return toBuildComment(response.data as BuildCommentRow);
+  return toBuildComment(response.data as unknown as BuildCommentRow);
 }
 
 /**
@@ -228,30 +329,49 @@ export async function editComment(commentId: string, body: string): Promise<Buil
   const userId = await currentUserId();
   if (!userId) throw signedOutError("editComment", { commentId });
 
-  const response = await db
-    .from("build_comments")
-    .update({ body: text, edited_at: new Date().toISOString() })
-    .eq("id", commentId)
-    .select(COMMENT_SELECT)
-    .maybeSingle();
+  const response = await withWorkColumns((select) =>
+    db
+      .from("build_comments")
+      .update({ body: text, edited_at: new Date().toISOString() })
+      .eq("id", commentId)
+      .select(select)
+      .maybeSingle(),
+  );
   if (response.error) throw socialError("editComment", response, { commentId });
   // No row back: not this reader's comment, or gone. Either way, not theirs to edit.
   if (!response.data) throw new SocialError("editComment", "no_access", { commentId });
 
-  return toBuildComment(response.data as BuildCommentRow);
+  return toBuildComment(response.data as unknown as BuildCommentRow);
+}
+
+/** What a delete did: the comment had replies, so it stays as "Comment deleted"; or it had none, and it is gone. */
+export type DeleteResult = "kept" | "deleted";
+
+/** PostgREST answers a function that is not in the schema with PGRST202 (or 404, or Postgres 42883). */
+function missingFunction(error: unknown, status?: number | null): boolean {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  return code === "PGRST202" || code === "42883" || status === 404;
 }
 
 /**
- * Delete a comment as its author or as an admin. Its replies go with it, and
- * the build's count falls by trigger.
+ * Delete a comment as its author or as an admin. CS-07: through `delete_build_comment`, which keeps the replies of a comment that
+ * has any (its words and work are cleared and it reads "Comment deleted") and deletes one that has none. Until the migration is
+ * applied the function is not there, and this deletes the row as it always did: its replies go with it.
  */
-export async function deleteComment(commentId: string): Promise<void> {
+export async function deleteComment(commentId: string): Promise<DeleteResult> {
   const userId = await currentUserId();
   if (!userId) throw signedOutError("deleteComment", { commentId });
+
+  const called = await db.rpc("delete_build_comment", { _comment_id: commentId });
+  if (called && !missingFunction(called.error, called.status)) {
+    if (called.error) throw socialError("deleteComment", called, { commentId });
+    return called.data === "kept" ? "kept" : "deleted";
+  }
 
   const response = await db.from("build_comments").delete().eq("id", commentId).select("id");
   if (response.error) throw socialError("deleteComment", response, { commentId });
   if (((response.data ?? []) as { id: string }[]).length === 0) {
     throw new SocialError("deleteComment", "no_access", { commentId });
   }
+  return "deleted";
 }

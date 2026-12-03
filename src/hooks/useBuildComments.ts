@@ -13,11 +13,13 @@
 
 import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import {
-  listComments,
+  countComment,
+    listComments,
   listPartCommentCounts,
   nestComments,
   type BuildComment,
   type CommentPage,
+  type PieceCounts,
 } from "@/lib/social";
 
 export const COMMENTS_KEY = "build-comments";
@@ -42,8 +44,9 @@ export function useCommentPages(buildId: string, enabled: boolean) {
 }
 
 /**
- * Each part's comment count. `enabled` false reads the cache only: the
- * anatomy's markers show what the comments section asked for, and ask nothing.
+ * Each piece's comments and suggestions (CS-07: steps, sessions and parts). `enabled` false reads the cache only: the tiles and heads
+ * show what the comments section asked for, and ask nothing. The counts are always whole: a cache holding the old shape (a map of
+ * step ids) reads as no counts.
  */
 export function usePartCommentCounts(buildId: string | undefined, enabled: boolean) {
   return useQuery({
@@ -52,7 +55,13 @@ export function usePartCommentCounts(buildId: string | undefined, enabled: boole
     enabled: enabled && Boolean(buildId),
     staleTime: COMMENTS_STALE_MS,
     refetchOnWindowFocus: false,
+    select: whole,
   });
+}
+
+function whole(counts: unknown): PieceCounts {
+  const value = (counts ?? {}) as Partial<PieceCounts>;
+  return { node: value.node ?? {}, session: value.session ?? {}, part: value.part ?? {} };
 }
 
 function withRows(page: CommentPage, rows: BuildComment[]): CommentPage {
@@ -107,14 +116,29 @@ export function removeComment(queryClient: QueryClient, buildId: string, comment
   return removed;
 }
 
-/** A part gained or lost comments. */
-export function bumpPartCount(queryClient: QueryClient, buildId: string, nodeId: string, delta: number): void {
-  queryClient.setQueryData<Record<string, number>>([PART_COUNTS_KEY, buildId], (counts) => {
-    if (!counts) return counts;
-    const next = Math.max(0, (counts[nodeId] ?? 0) + delta);
-    const copy = { ...counts };
-    if (next === 0) delete copy[nodeId];
-    else copy[nodeId] = next;
-    return copy;
+/** A piece gained or lost a comment or a suggestion. A comment about no piece, or one that was deleted but kept, moves nothing. */
+export function bumpPartCount(queryClient: QueryClient, buildId: string, comment: Parameters<typeof countComment>[1], delta: number): void {
+  queryClient.setQueryData<PieceCounts>([PART_COUNTS_KEY, buildId], (counts) => (counts ? countComment(whole(counts), comment, delta) : counts));
+}
+
+/**
+ * A comment its author deleted that has replies: it stays as "Comment deleted", its words and work cleared, its replies standing.
+ * Returns the row as it was, so the caller can move the counts. Null when it is not in the pages held.
+ */
+export function markCommentDeleted(queryClient: QueryClient, buildId: string, commentId: string, at: string): BuildComment | null {
+  let before: BuildComment | null = null;
+  queryClient.setQueryData<Pages>([COMMENTS_KEY, buildId], (data) => {
+    if (!data) return data;
+    return {
+      ...data,
+      pages: data.pages.map((page) => {
+        const row = page.rows.find((candidate) => candidate.id === commentId);
+        if (!row) return page;
+        before = row;
+        const cleared: BuildComment = { ...row, body: "", nodeId: null, sessionKey: null, partKey: null, workKind: null, snapshot: null, mediaPath: null, mediaKind: null, usedAt: null, usedBy: null, deletedAt: at };
+        return withRows(page, page.rows.map((candidate) => (candidate.id === commentId ? cleared : candidate)));
+      }),
+    };
   });
+  return before;
 }

@@ -74,6 +74,16 @@ export interface BuildCommentRow {
   is_hidden: boolean;
   created_at: string;
   edited_at: string | null;
+  /** CS-07 (supabase/migrations/20261203120000_cs07_comment_work.sql). Absent from the row until that migration is applied. */
+  work_kind?: string | null;
+  session_key?: string | null;
+  part_key?: string | null;
+  snapshot?: Record<string, unknown> | null;
+  media_path?: string | null;
+  media_kind?: string | null;
+  used_at?: string | null;
+  used_by?: string | null;
+  deleted_at?: string | null;
   author?: CommentAuthorRow | CommentAuthorRow[] | null;
 }
 
@@ -112,6 +122,22 @@ export interface BuildComment {
   isHidden: boolean;
   createdAt: string;
   editedAt: string | null;
+  /* CS-07: what the comment carries. All of these are absent (undefined) until the migration is applied, and null for a comment of words alone. */
+  /** A quote of a piece, a suggested edit of one, or an output. */
+  workKind?: "quote" | "suggestion" | "output" | null;
+  /** The session or part the comment is about (a step is `nodeId`). */
+  sessionKey?: string | null;
+  partKey?: string | null;
+  /** A quote or suggestion: the piece as it was when the comment was posted (a suggestion: as the commenter edited it). */
+  snapshot?: Record<string, unknown> | null;
+  /** An output: the file in the entries bucket, and what kind of file it is. */
+  mediaPath?: string | null;
+  mediaKind?: "image" | "video" | "file" | null;
+  /** A suggestion the builder took (CS-08). */
+  usedAt?: string | null;
+  usedBy?: string | null;
+  /** Set when the author deleted a comment that has replies: its words and work are gone and the replies stay. */
+  deletedAt?: string | null;
 }
 
 /** A top-level comment and the replies to it, both oldest first. */
@@ -131,6 +157,8 @@ export interface CommentPage {
   rows: BuildComment[];
   /** created_at of the last row read, or null when this was the last page. */
   nextAfter: string | null;
+  /** CS-07: true when the database has the work columns (the migration is applied). Absent or false: text-only comments. */
+  workAvailable?: boolean;
 }
 
 export interface SavedBuild {

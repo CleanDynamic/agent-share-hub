@@ -68,9 +68,7 @@ function renderSection(hash = "", onCommentGone?: () => void) {
       <MemoryRouter initialEntries={[`/b2/invoice-reader${hash}`]}>
         <Comments
           build={{ id: "b1", slug: "invoice-reader" }}
-          parts={new Map([["n3", { position: 3, title: "Parse the invoice" }]])}
-          attachRequest={null}
-          onOpenPart={vi.fn()}
+          request={null}
           onCommentGone={onCommentGone}
         />
       </MemoryRouter>

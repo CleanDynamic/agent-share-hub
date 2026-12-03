@@ -1,0 +1,357 @@
+/* CS-07: what a comment carries, in the comment box and in a posted comment.
+
+   IN THE BOX (`WorkBox`): a quote (the piece as the composer's tile, with × to take it off), a suggested edit (the piece's key text in the
+   notepad layer as an input, its model and tool as fields; changes marked against the original, struck words in `t.lit`, added words in
+   `t.evidence`), an offer of Rebuild from here where an edit would span more than one piece, or an output (an image, a file or text,
+   with the step it came from; files show name, size and kind before upload and are scanned for keys and tokens).
+
+   IN A COMMENT (`WorkTile`, `OutputView`): the quote or suggestion as the tile with its piece menu, "Changed since this comment" when the
+   piece no longer matches what the comment kept, and an output under the words. Nothing here reads the database: the page gives
+   the directory of pieces and the comment gives its snapshot. */
+
+import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
+import { useEffect, type CSSProperties } from "react";
+import { Link } from "react-router-dom";
+
+import { PieceMenu } from "@/components/build/PieceMenu";
+import { IMAGE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/media/uploadMedia";
+import { formatSize } from "@/lib/build/readerSteps";
+import { pieceAddress } from "@/lib/build/addresses";
+import { signEntryMedia } from "@/lib/openbuilds/media";
+import { isReadableAsText, scanForSecrets } from "@/lib/secrets/scan";
+import {
+  OUTPUT_FILE_MAX_BYTES,
+  WORK_COPY,
+  changedSince,
+  markChanges,
+  readSnapshot,
+  suggestionChanged,
+  type BuildComment,
+  type MediaKind,
+  type PieceKey,
+  type PieceSnapshot,
+} from "@/lib/social";
+import { fieldStyle, ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
+import { t } from "@/lib/theme/tokens";
+import { body, label as labelType } from "@/lib/theme/type";
+import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
+
+import { IconAction, TextAction, TextBox, target } from "./commentControls";
+import type { PieceDirectory, PieceView } from "./pieces";
+import { ChangedSince, PieceGone, PieceTile, MarkedText } from "./PieceTile";
+
+/* ── The draft ── */
+
+export type WorkDraft =
+  | { kind: "quote"; piece: PieceKey }
+  | { kind: "suggestion"; piece: PieceKey; text: string; model: string; tool: string }
+  /** The edit would span more than one piece: the box offers Rebuild from here instead of a suggestion. */
+  | { kind: "offer"; piece: PieceKey }
+  | { kind: "output"; mode: "file" | "text"; file: File | null; text: string; from: string; findings: readonly string[] };
+
+export const emptyOutput = (mode: "file" | "text"): Extract<WorkDraft, { kind: "output" }> => ({ kind: "output", mode, file: null, text: "", from: "", findings: [] });
+
+/** What kind of file it is, as the entries bucket records it. */
+export const mediaKindOf = (mime: string): MediaKind => (mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "file");
+
+/** The file an output uploads: the chosen file, or the pasted text as a text file. Null when there is nothing yet. */
+export function outputFile(draft: Extract<WorkDraft, { kind: "output" }>): File | null {
+  if (draft.mode === "file") return draft.file;
+  return draft.text.trim() ? new File([draft.text], WORK_COPY.outputTextName, { type: "text/plain" }) : null;
+}
+
+/** The most a file of this kind may weigh. */
+const limitFor = (kind: MediaKind): number => (kind === "image" ? IMAGE_MAX_BYTES : kind === "video" ? VIDEO_MAX_BYTES : OUTPUT_FILE_MAX_BYTES);
+
+/** The edit's snapshot as posted: the piece with the commenter's text, model and tool, and the piece as it was beside it. */
+export function suggestionSnapshot(live: PieceSnapshot, draft: Extract<WorkDraft, { kind: "suggestion" }>): PieceSnapshot {
+  return {
+    ...live,
+    payload: { ...live.payload, text: draft.text, ...(live.payload.model !== undefined || draft.model ? { model: draft.model || null } : null), ...(live.payload.tool !== undefined || draft.tool ? { tool: draft.tool || null } : null) },
+    was: { title: live.title, payload: live.payload },
+  };
+}
+
+/** Has the commenter changed anything a suggestion can change? */
+export function suggestionIsChange(live: PieceSnapshot, draft: Extract<WorkDraft, { kind: "suggestion" }>): boolean {
+  return suggestionChanged(live, suggestionSnapshot(live, draft));
+}
+
+/** The draft as the box opens it for a request. */
+export function draftFor(mode: "quote" | "suggest", view: PieceView): WorkDraft {
+  if (mode === "quote") return { kind: "quote", piece: view.key };
+  if (view.key.kind !== "step") return { kind: "offer", piece: view.key };
+  const { text = "", model, tool } = view.snapshot.payload;
+  return { kind: "suggestion", piece: view.key, text, model: model ?? "", tool: tool ?? "" };
+}
+
+/* ── The notepad input ── */
+
+/** The key text as an input: the notepad layer is its surface (`KeyText` draws the layer; this is the field inside it). */
+function NotepadInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const { state, handlers } = useInteractive<HTMLTextAreaElement>();
+  return (
+    <textarea
+      aria-label={label}
+      value={value}
+      rows={4}
+      onChange={(event) => onChange(event.target.value)}
+      {...handlers}
+      style={{ ...body, display: "block", width: "100%", boxSizing: "border-box", resize: "vertical", background: "transparent", color: t.text, border: "none", padding: 0, margin: 0, borderRadius: 4, ...ring(state.focusVisible) }}
+    />
+  );
+}
+
+/** One small text field with its name beside it: the suggestion's model and tool. */
+function ControlField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const { state, handlers } = useInteractive<HTMLInputElement>();
+  const phone = useIsPhone();
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: SPACE.xs, minWidth: 0 }}>
+      <span style={{ ...labelType, color: t.text2, flexShrink: 0 }}>{label}</span>
+      <input
+        type="text"
+        value={value}
+        maxLength={120}
+        onChange={(event) => onChange(event.target.value)}
+        {...handlers}
+        style={{ ...fieldStyle(state), ...body, flex: 1, minWidth: 0, minHeight: target(phone), padding: "0 9px" }}
+      />
+    </label>
+  );
+}
+
+/* ── In the box ── */
+
+export interface WorkBoxProps {
+  draft: WorkDraft;
+  directory: PieceDirectory | null;
+  build: { id: string; slug: string };
+  onChange: (draft: WorkDraft | null) => void;
+  phone: boolean;
+}
+
+export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxProps) {
+  if (draft.kind === "output") return <OutputBox draft={draft} directory={directory} onChange={onChange} phone={phone} />;
+
+  const view = directory?.get(draft.piece) ?? null;
+  const remove = (
+    <IconAction label={draft.kind === "quote" ? WORK_COPY.quoteRemove : WORK_COPY.removeOutput} onPress={() => onChange(null)} phone={phone} testId="work-remove">
+      <X size={14} strokeWidth={1.5} aria-hidden />
+    </IconAction>
+  );
+
+  if (draft.kind === "offer") {
+    const to = `/rebuild/${build.slug}#${draft.piece.kind}-${encodeURIComponent(draft.piece.kind === "step" ? draft.piece.id : draft.piece.key)}`;
+    return (
+      <div data-testid="work-offer" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE.xs }}>
+        <span style={{ ...body, color: t.text2 }}>{WORK_COPY.spansMore}</span>
+        <Link to={to} style={{ ...body, color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
+          {WORK_COPY.rebuildHere}
+        </Link>
+        <IconAction label={WORK_COPY.quoteRemove} onPress={() => onChange(null)} phone={phone} testId="work-remove">
+          <X size={14} strokeWidth={1.5} aria-hidden />
+        </IconAction>
+      </div>
+    );
+  }
+
+  if (!view) return null;
+
+  if (draft.kind === "quote") {
+    return <PieceTile testId="work-quote" badge={view.badge} name={view.name} snapshot={view.snapshot} phone={phone} menu={remove} />;
+  }
+
+  const edited = suggestionSnapshot(view.snapshot, draft);
+  const changed = suggestionIsChange(view.snapshot, draft);
+  const hasModel = view.snapshot.payload.model !== undefined && view.snapshot.payload.model !== null;
+  const hasTool = view.snapshot.payload.tool !== undefined && view.snapshot.payload.tool !== null;
+  return (
+    <PieceTile
+      testId="work-suggestion"
+      badge={view.badge}
+      name={view.name}
+      snapshot={{ ...view.snapshot, payload: { ...view.snapshot.payload, model: undefined, tool: undefined } }}
+      mark={WORK_COPY.suggestion}
+      phone={phone}
+      menu={remove}
+      editor={<NotepadInput label={`${WORK_COPY.suggestText}, ${view.name}`} value={draft.text} onChange={(text) => onChange({ ...draft, text })} />}
+      controls={
+        hasModel || hasTool ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
+            {hasModel ? <ControlField label={WORK_COPY.suggestModel} value={draft.model} onChange={(model) => onChange({ ...draft, model })} /> : null}
+            {hasTool ? <ControlField label={WORK_COPY.suggestTool} value={draft.tool} onChange={(tool) => onChange({ ...draft, tool })} /> : null}
+          </div>
+        ) : null
+      }
+      note={
+        <>
+          <p data-testid="work-note" style={QUIET_LINE}>
+            {changed ? WORK_COPY.suggestingNote : WORK_COPY.suggestingNoChange}
+          </p>
+          {changed ? <MarkedText words={markChanges(view.snapshot.payload.text ?? "", edited.payload.text ?? "")} /> : null}
+        </>
+      }
+    />
+  );
+}
+
+/* ── An output, in the box ── */
+
+/**
+ * A file the person picked, as an output draft, or why it was not taken: too big for its kind. Text-like files are read for keys and
+ * tokens (CS-12 shares `scanForSecrets`), and the findings are on the draft: Post is held until they are taken out.
+ */
+export async function pickedOutput(file: File, from: string): Promise<{ draft: Extract<WorkDraft, { kind: "output" }> } | { problem: string }> {
+  const kind = mediaKindOf(file.type);
+  if (file.size > limitFor(kind)) return { problem: WORK_COPY.tooBig(formatSize(limitFor(kind)) ?? "") };
+  const findings = isReadableAsText(file) ? scanForSecrets(await file.text()).map((finding) => finding.kind) : [];
+  return { draft: { kind: "output", mode: "file", file, text: "", from, findings } };
+}
+
+function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkDraft, { kind: "output" }>; directory: PieceDirectory | null; onChange: (draft: WorkDraft | null) => void; phone: boolean }) {
+  const { state, handlers } = useInteractive<HTMLSelectElement>();
+  const file = draft.mode === "file" ? draft.file : null;
+  const remove = (
+    <IconAction label={WORK_COPY.removeOutput} onPress={() => onChange(null)} phone={phone} testId="work-remove">
+      <X size={14} strokeWidth={1.5} aria-hidden />
+    </IconAction>
+  );
+
+  // The text a person pastes is scanned as they type.
+  useEffect(() => {
+    if (draft.mode !== "text") return;
+    const kinds = scanForSecrets(draft.text).map((finding) => finding.kind);
+    if (kinds.join("|") !== draft.findings.join("|")) onChange({ ...draft, findings: kinds });
+    // `draft` changes with every keystroke; the comparison above stops the loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.text, draft.mode]);
+
+  return (
+    <div data-testid="work-output" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+      {file ? (
+        // Name, size and kind, before anything is uploaded.
+        <div data-testid="work-file" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE.xs }}>
+          <span style={{ ...body, color: t.text, overflowWrap: "anywhere" }}>{file.name}</span>
+          <span style={{ ...body, color: t.text2 }}>{[formatSize(file.size), WORK_COPY.fileKind[mediaKindOf(file.type)]].filter(Boolean).join(" · ")}</span>
+          {remove}
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: SPACE.xs }}>
+          <TextBox label={WORK_COPY.outputText} placeholder={WORK_COPY.outputText} value={draft.text} onChange={(text) => onChange({ ...draft, text })} rows={4} maxLength={100_000} />
+          {remove}
+        </div>
+      )}
+      {draft.findings.map((kind) => (
+        <p key={kind} role="alert" data-testid="work-secret" style={{ ...QUIET_LINE, color: t.text }}>
+          {WORK_COPY.secretFound(kind)}
+        </p>
+      ))}
+      {directory && directory.steps.length > 0 ? (
+        <label style={{ display: "flex", alignItems: "center", gap: SPACE.xs, minWidth: 0 }}>
+          <span style={{ ...labelType, color: t.text2, flexShrink: 0 }}>{WORK_COPY.fromStep}</span>
+          <select
+            value={draft.from}
+            data-testid="work-from"
+            onChange={(event) => onChange({ ...draft, from: event.target.value })}
+            {...handlers}
+            style={{ ...fieldStyle(state), ...body, flex: 1, minWidth: 0, minHeight: target(phone), padding: "0 9px" }}
+          >
+            <option value="">{WORK_COPY.noStep}</option>
+            {directory.steps.map((view) => (
+              <option key={view.key.kind === "step" ? view.key.id : view.name} value={view.key.kind === "step" ? view.key.id : ""}>
+                {view.title ? `${view.name} · ${view.title}` : view.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
+/** The three ways to attach an output, as text actions beside Post: an image, a file, or pasted text. */
+export function OutputActions({ onPick, phone }: { onPick: (how: "image" | "file" | "text") => void; phone: boolean }) {
+  return (
+    <div data-testid="work-attach" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", marginInlineStart: -SPACE.xs }}>
+      <TextAction label={WORK_COPY.attachImage} phone={phone} testId="attach-image" onPress={() => onPick("image")} />
+      <TextAction label={WORK_COPY.attachFile} phone={phone} testId="attach-file" onPress={() => onPick("file")} />
+      <TextAction label={WORK_COPY.attachText} phone={phone} testId="attach-text" onPress={() => onPick("text")} />
+    </div>
+  );
+}
+
+/* ── In a posted comment ── */
+
+/** A quote or a suggestion in a comment: the piece as the comment kept it, with its piece menu, "Suggestion" or "Used", and "Changed since this comment". */
+export function WorkTile({ comment, directory, slug, phone }: { comment: BuildComment; directory: PieceDirectory | null; slug: string; phone: boolean }) {
+  const snapshot = readSnapshot(comment.snapshot);
+  if (!snapshot || (comment.workKind !== "quote" && comment.workKind !== "suggestion")) return null;
+  const key: PieceKey | null = comment.nodeId ? { kind: "step", id: comment.nodeId } : comment.sessionKey ? { kind: "session", key: comment.sessionKey } : comment.partKey ? { kind: "part", key: comment.partKey } : null;
+  const view = key && directory ? directory.get(key) : null;
+  const suggestion = comment.workKind === "suggestion";
+  // The piece the comment was made from, to compare with the piece as it is: a suggestion kept it in `was`.
+  const state = directory && key ? changedSince(snapshot, view?.snapshot ?? null) : "same";
+  const name = view?.name ?? (snapshot.title ?? "this piece");
+  const marked = suggestion ? markChanges(snapshot.was?.payload.text ?? "", snapshot.payload.text ?? "") : null;
+  const to = key ? pieceAddress(slug, key.kind === "step" ? { kind: "node", id: key.id } : { kind: key.kind, id: key.key }) : null;
+  return (
+    <PieceTile
+      testId={suggestion ? "comment-suggestion" : "comment-quote"}
+      badge={view?.badge ?? (snapshot.type === "session" ? "S" : snapshot.type === "part" ? "P" : "·")}
+      name={view?.name ?? name}
+      snapshot={snapshot}
+      mark={suggestion ? (comment.usedAt ? WORK_COPY.used : WORK_COPY.suggestion) : null}
+      marked={marked}
+      phone={phone}
+      menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} /> : null}
+      note={state === "changed" ? <ChangedSince name={name} to={to} /> : state === "gone" ? <PieceGone /> : null}
+    />
+  );
+}
+
+/** The kind of file and its ending, for a file whose own name was not kept: "File · .pdf". */
+const endingOf = (path: string): string => (path.includes(".") ? `.${path.split(".").pop()}` : "");
+
+const OUTPUT_IMAGE: CSSProperties = { display: "block", maxWidth: "100%", maxHeight: 360, borderRadius: 8, objectFit: "contain", alignSelf: "flex-start" };
+
+/** An output under the comment's words, with "from Step 6 · Deploy" when a step was picked. */
+export function OutputView({ comment, directory }: { comment: BuildComment; directory: PieceDirectory | null }) {
+  const path = comment.mediaPath ?? "";
+  const kind = comment.mediaKind ?? "file";
+  const signed = useQuery({
+    queryKey: ["comment-output", path],
+    queryFn: async () => (await signEntryMedia([{ path, mediaKind: kind }])).get(path) ?? null,
+    enabled: Boolean(path),
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  if (!path) return null;
+  const from = comment.nodeId && directory ? directory.get({ kind: "step", id: comment.nodeId }) : null;
+  const url = signed.data ?? null;
+  const name = `${WORK_COPY.fileKind[kind]}${endingOf(path) ? ` · ${endingOf(path)}` : ""}`;
+  return (
+    <div data-testid="comment-output" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
+      {kind === "image" && url ? <img src={url} alt={name} data-testid="comment-output-image" style={OUTPUT_IMAGE} /> : null}
+      {kind === "video" && url ? <video src={url} controls aria-label={name} style={OUTPUT_IMAGE} /> : null}
+      {kind === "file" || !url ? (
+        url ? (
+          <a href={url} target="_blank" rel="noreferrer" data-testid="comment-output-file" style={{ ...body, color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            {name}
+          </a>
+        ) : (
+          <span style={{ ...body, color: t.text2 }}>{name}</span>
+        )
+      ) : null}
+      {from ? (
+        <span data-testid="comment-output-from" style={{ ...QUIET_LINE }}>
+          {WORK_COPY.outputFrom(from.title ? `${from.name} · ${from.title}` : from.name)}
+        </span>
+      ) : null}
+    </div>
+  );
+}

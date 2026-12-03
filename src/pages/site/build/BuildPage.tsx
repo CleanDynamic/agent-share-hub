@@ -111,7 +111,11 @@ import { shareDescription, shareTitle } from "@/lib/build/shareMeta";
 import { isBuildHidden } from "@/lib/moderation";
 import { followMaker, isFollowingMaker, unfollowMaker } from "@/lib/profile/follow";
 import { getMakerName } from "@/lib/profile/makerName";
-import { numberParts } from "@/lib/social";
+import type { PieceKey } from "@/lib/social";
+import { usePartCommentCounts } from "@/hooks/useBuildComments";
+import { PieceCountsProvider } from "@/components/social/pieceCounts";
+import type { CommentRequest } from "@/components/social/pieces";
+import { buildPieceDirectory } from "./commentPieces";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -677,35 +681,47 @@ function BuildPageBody() {
     setTab("anatomy");
   }, []);
 
-  /* CS-04 P2: the windows' Comment on this step, Suggest an edit, Edit and Rebuild from here. A press sets the comment box to the piece. */
-  const [attachRequest, setAttachRequest] = useState<{ nodeId: string; at: number } | null>(null);
+  /* CS-04 P2: the windows' Comment on this step, Suggest an edit, Edit and Rebuild from here. CS-07: a press opens the comment box for the piece:
+     Comment quotes it, Suggest an edit opens it editable. */
+  const [commentRequest, setCommentRequest] = useState<CommentRequest | null>(null);
+  const ask = useCallback((piece: PieceKey, mode: CommentRequest["mode"], firstStep?: string | null) => setCommentRequest({ at: Date.now(), piece, mode, firstStep }), []);
   const windowKit = useMemo<StepWindowKit | null>(() => {
     if (!build) return null;
-    const comment = (nodeId: string | null) => {
-      if (nodeId) setAttachRequest({ nodeId, at: Date.now() });
-    };
     return {
       buildId: build.id,
       builder: viewerIsCreator,
-      onComment: (target) => comment(target.kind === "step" ? target.id : target.firstStep),
-      onSuggest: (id) => comment(id),
+      onComment: (target) => ask(target.kind === "step" ? { kind: "step", id: target.id } : { kind: "session", key: target.key }, "quote", target.kind === "session" ? target.firstStep : null),
+      onSuggest: (id) => ask({ kind: "step", id }, "suggest"),
       onEdit: viewerIsCreator ? (id) => navigate(`/compose/${build.id}?step=${encodeURIComponent(id)}`) : undefined,
       onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? `#session-${encodeURIComponent(key)}` : ""}`),
     };
-  }, [build, viewerIsCreator, navigate]);
+  }, [build, viewerIsCreator, navigate, ask]);
+
+  /* CS-07: what each step, session and part is called and looks like now, for the comment box; and every piece's conversation count,
+     for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
+     section is near). */
+  const pieceDirectory = useMemo(
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug } }) : null),
+    [build, reader],
+  );
+  const pieceCounts = usePartCommentCounts(build?.id, published);
 
   /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
      page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
   const pieceActions = useMemo<PieceActions | null>(() => {
     if (!build) return null;
-    const first = (size: string, piece: { id?: string; firstStep?: string | null }) => (size === "step" ? piece.id ?? null : piece.firstStep ?? null);
+    const pieceKeyFor = (size: string, piece: { id?: string; key?: string }): PieceKey | null =>
+      size === "step" ? (piece.id ? { kind: "step", id: piece.id } : null) : piece.key && (size === "session" || size === "part") ? { kind: size, key: piece.key } : null;
     return {
       build: { id: build.id, slug: build.slug, title: build.title },
       viewerIsBuilder: viewerIsCreator,
-      comment: (size, piece) => windowKit?.onComment(size === "step" && piece.id ? { kind: "step", id: piece.id } : { kind: "session", key: piece.key ?? "", firstStep: first(size, piece) }),
+      comment: (size, piece) => {
+        const key = pieceKeyFor(size, piece);
+        if (key) ask(key, "quote", piece.firstStep);
+      },
       suggest: (size, piece) => {
-        const id = first(size, piece);
-        if (id) windowKit?.onSuggest(id);
+        const key = pieceKeyFor(size, piece);
+        if (key) ask(key, "suggest", piece.firstStep);
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
       rebuild: (size, piece) => {
@@ -726,7 +742,7 @@ function BuildPageBody() {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build, viewerIsCreator, windowKit, connections, published, isLoggedIn, navigate]);
+  }, [build, viewerIsCreator, ask, connections, published, isLoggedIn, navigate]);
 
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
@@ -1106,6 +1122,7 @@ function BuildPageBody() {
         />
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
+      <PieceCountsProvider counts={pieceCounts.data}>
       <PieceActionsProvider value={pieceActions ?? {}}>
       <BuildView
         fit="content"
@@ -1240,6 +1257,7 @@ function BuildPageBody() {
         steps={stepsView}
       />
       </PieceActionsProvider>
+      </PieceCountsProvider>
       </StepWindowKitProvider>
 
       {/* UI-P30 — under the first screen, in the order they always came: the
@@ -1254,13 +1272,9 @@ function BuildPageBody() {
         ) : null}
         {build.status !== "draft" ? (
           <CommentsPanel>
-            <Comments
-              build={{ id: build.id, slug: build.slug }}
-              parts={numberParts(tree)}
-              attachRequest={attachRequest}
-              onOpenPart={selectPart}
-              onCommentGone={commentGone}
-            />
+            <PieceActionsProvider value={pieceActions ?? {}}>
+              <Comments build={{ id: build.id, slug: build.slug }} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} />
+            </PieceActionsProvider>
           </CommentsPanel>
         ) : null}
         {whereNext.isError && whereNext.data === undefined ? (

@@ -11,7 +11,7 @@ import { createContext, useContext, useMemo, type CSSProperties, type ReactNode 
 
 import { useCommentPages } from "@/hooks/useBuildComments";
 import { creditDay, creditLine, type StepCredit } from "@/lib/build/credit";
-import { commentTime, type BuildComment } from "@/lib/social";
+import { WORK_COPY, commentTime, type BuildComment } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { space } from "@/lib/theme/space";
@@ -61,12 +61,13 @@ export function useStepWindowKit(): StepWindowKit | null {
   return useContext(Context);
 }
 
-/** "3 comments · 1 suggestion": each part only when it is more than none; a used suggestion says "· Used" after it. */
-export function conversationHead(comments: number, credit: StepCredit | null | undefined): string {
-  const suggested = credit?.kind === "suggested";
-  const parts = [comments > 0 ? STEP_WINDOW_COPY.comments(comments) : null, suggested ? STEP_WINDOW_COPY.suggestions(1) : null].filter((part): part is string => Boolean(part));
+/** "3 comments · 1 suggestion": each part only when it is more than none; a used suggestion says "· Used" after it. `suggestionRows` is how many suggestions the comments hold (CS-07); left out, a used suggestion stands for the one. */
+export function conversationHead(comments: number, credit: StepCredit | null | undefined, suggestionRows?: number): string {
+  const used = credit?.kind === "suggested";
+  const suggestions = Math.max(suggestionRows ?? 0, used ? 1 : 0);
+  const parts = [comments > 0 ? STEP_WINDOW_COPY.comments(comments) : null, suggestions > 0 ? STEP_WINDOW_COPY.suggestions(suggestions) : null].filter((part): part is string => Boolean(part));
   if (parts.length === 0) return STEP_WINDOW_COPY.none;
-  return suggested && comments === 0 ? `${parts[0]} · ${STEP_WINDOW_COPY.used}` : suggested ? `${parts.join(" · ")} · ${STEP_WINDOW_COPY.used}` : parts.join(" · ");
+  return used ? `${parts.join(" · ")} · ${STEP_WINDOW_COPY.used}` : parts.join(" · ");
 }
 
 const quiet: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.text2, margin: 0, overflowWrap: "anywhere" };
@@ -83,13 +84,16 @@ export function CreditLine({ credit }: { credit: StepCredit | null | undefined }
 }
 
 /** The comments about these steps, oldest first. Reads the cache the Comments section fills; asks for the pages only while `enabled`. */
-export function useWindowComments(buildId: string, nodeIds: readonly string[], enabled: boolean): { rows: BuildComment[]; pending: boolean; failed: boolean } {
+export function useWindowComments(buildId: string, nodeIds: readonly string[], enabled: boolean, sessionKey?: string): { rows: BuildComment[]; pending: boolean; failed: boolean } {
   const pages = useCommentPages(buildId, enabled);
   const key = nodeIds.join("|");
   const rows = useMemo(() => {
     const wanted = new Set(key ? key.split("|") : []);
-    return (pages.data?.pages.flatMap((page) => page.rows) ?? []).filter((row) => row.nodeId !== null && wanted.has(row.nodeId) && !row.isHidden).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  }, [pages.data, key]);
+    /* CS-07: a comment about the session itself (its `sessionKey`) counts with its steps'. A comment deleted but kept says nothing of its own. */
+    return (pages.data?.pages.flatMap((page) => page.rows) ?? [])
+      .filter((row) => !row.deletedAt && !row.isHidden && ((row.nodeId !== null && wanted.has(row.nodeId)) || (sessionKey !== undefined && row.sessionKey === sessionKey)))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }, [pages.data, key, sessionKey]);
   return { rows, pending: pages.isPending, failed: pages.isError };
 }
 
@@ -99,9 +103,10 @@ const handleOf = (comment: BuildComment): string => comment.author?.username || 
 export function StepConversation({ kit, nodeIds, place, button, credit, phone }: { kit: StepWindowKit; nodeIds: readonly string[]; place: string; button: { label: string; onClick: () => void }; credit?: StepCredit | null; phone: boolean }) {
   const { rows, pending, failed } = useWindowComments(kit.buildId, nodeIds, true);
   const used = credit?.kind === "suggested" ? credit : null;
+  const suggested = rows.filter((row) => row.workKind === "suggestion").length;
   return (
     <Block testId="step-conversation">
-      <BlockHead label={pending ? "Comments" : conversationHead(rows.length, credit)} heading>
+      <BlockHead label={pending ? "Comments" : conversationHead(rows.length - suggested, credit, suggested)} heading>
         <RecipeButton small phone={phone} data-testid="window-comment" onClick={button.onClick}>
           {button.label}
         </RecipeButton>
@@ -132,7 +137,8 @@ export function StepConversation({ kit, nodeIds, place, button, credit, phone }:
         <ul data-testid="step-comments" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: space[3] }}>
           {rows.map((row) => (
             <li key={row.id} data-testid="step-comment" style={{ ...quiet, color: t.text }}>
-              <strong style={{ fontWeight: 500 }}>@{handleOf(row)}</strong> {row.body}
+              <strong style={{ fontWeight: 500 }}>@{handleOf(row)}</strong> {row.workKind === "suggestion" ? <span style={{ color: t.text2 }}>{`${WORK_COPY.suggestion} · `}</span> : null}
+              {row.body}
               <span style={{ color: t.label }}>{` · ${commentTime(row.createdAt)}`}</span>
             </li>
           ))}
