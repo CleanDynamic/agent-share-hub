@@ -26,6 +26,8 @@ Each row: who, what, the piece's name, the why-line ("Your build", "You commente
 
 Words, from `CONNECTIVITY.md` section 9: "commented on your build", "replied to your comment", "suggested an edit to Step 4 of <build>", "used your suggestion in <build>", "rebuilt your build" with its note, "used Step 4 of your build in <build>", "replied to your post".
 
+A step number in these words is worked out when the row is shown, from the stored `node_id` and the build as it is now (`resolveTarget.ts`), never stored as text: the SW series renumbers steps when it groups them (SW-02). A test: a notification about a step still names the right number after the steps before it are renumbered.
+
 ## Part 3: check
 
 Tests for each kind's words and why-line, grouping, Mute. `npm test`, `npm run lint`, `npx tsc --noEmit`.

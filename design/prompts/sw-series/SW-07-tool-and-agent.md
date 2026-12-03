@@ -15,7 +15,7 @@ The README's audit file and plan. For both windows: every field, its stored key,
 1. **Which app?** The app, from the existing picker (`Select an app`). Required.
 2. **How was it connected?** `CONNECTION_LABEL`'s nine ways, the six most used first and "Show all 9" for the rest, in the choice grid. For MCP server, a second control on the same screen: "Local (stdio)" or "Remote (HTTP)", a new key `app.transport`, optional.
 3. **What did it do?** Actions (`did`), then what it could do: "Read only" or "Read and write" (`permissions` read and write).
-4. **Whose account did it use?** New key `account`: "The builder's own account", "A shared or team account", "A separate service account", "No account". A tool stored with `permissions: "delegated"` ("Acts as the maker") reads as Read and write with "The builder's own account". The stored key is never rewritten; it is read through one mapping function with a test.
+4. **Whose account did it use?** New key `account`: "The builder's own account", "A shared or team account", "A separate service account", "No account". A tool stored with `permissions: "delegated"` (its label in `TOOL_PERMISSION_LABEL`, `tileExtras.ts`, which CS-15 rewords) reads as Read and write with "The builder's own account". The stored key is never rewritten; it is read through one mapping function with a test.
 5. **What does it need?** Required plan, setup steps (key names only, as `setupKeyHint` says) and alternatives, each optional.
 
 The review lists the five. The tile's line and reader mode (CS-04) read the new keys and the mapped old one.

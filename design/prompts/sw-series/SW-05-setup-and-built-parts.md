@@ -4,7 +4,7 @@ One Claude Code session on `CleanDynamic/agent-share-hub`, default branch.
 
 **Order.** After SW-02 has merged. Read the README (Decisions 3 and 4) and `design/audits/sw/inventory.md` tables 2 and 4. Pull main. Branch `sw-05-setup-built`. Open one pull request titled `SW-05 setup and built parts`.
 
-Some tiles are not steps of a session but facts about it: what was in place before the first prompt, and what the session made. A repository tile has no clear meaning as a step: it is setup, something sent with a prompt, or what the session worked in, depending on how it was used. After this prompt each sits where it belongs, and the instruction has one name.
+Where each tile sits is worked out when the List is drawn; no node moves and no id changes (README Decision 13). Some tiles are not steps of a session but facts about it: what was in place before the first prompt, and what the session made. A repository tile has no clear meaning as a step: it is setup, something sent with a prompt, or what the session worked in, depending on how it was used. After this prompt each sits where it belongs, and the instruction has one name.
 
 ## Part 0: plan
 
@@ -30,11 +30,11 @@ A repository with no Usage stays where it is and Part 0 lists how many there are
 
 ## Part 3: Built in this session
 
-Below a session's last step, the List draws "Built in this session" as the label the List uses between a part's sessions, then each built piece as its tile, unnumbered, its place line "Made by Step 3" (or "Built in Session 2" when no step names it). Selecting "Made by Step 3" scrolls to that step. On the build page and in the map the same order holds; on the map the built pieces sit after the session's steps with no line drawn to them. Use `payload.made_by` for every kind; do not add a second field.
+Below a session's last step, the List draws "Built in this session" as the label the List uses between a part's sessions, then each built piece as its tile, unnumbered, its place line "Made by Step 3" (or "Built in Session 2" when no step names it). Selecting "Made by Step 3" scrolls to that step. On the build page and in the map the same order holds; on the map the built pieces sit after the session's steps with no line drawn to them. Use `payload.made_by` for every kind; do not add a second field. Today `made_by` means "the step that makes this file" (`madeByOf` in `graph.ts`, `readerSteps.ts`, What you need). Part 0 lists every reader of it; each one learns the built kinds and keeps its file behaviour, so What you need never asks a reader to make an agent as it asks them to make a file. A test per reader.
 
 ## Part 4: one word for the instruction
 
-- The instruction tile's kind reads Prompt for every harness. Its place line names the harness: "Step 3 · Prompt · Claude Code". A step started by an event, with no words, reads Trigger, with the event as its title ("New ticket in Zendesk"). Today's per-harness kind names (`BACK_KIND` and similar) are retired from the screen.
+- The instruction tile's kind reads Prompt for every harness. Its place line follows README Decision 10: "Step 3 · Prompt · 2 of 4 in Session 2 · Claude Code · 7 Oct 2026". A step started by an event, with no words, reads Trigger, with the event as its title ("New ticket in Zendesk"). Part 0 finds where the screen names the instruction differently by harness today (none was found when this prompt was written; `BACK_KIND` does not exist); any it finds are retired from the screen. If there are none, say so and only add the constant.
 - The names live in one constant, `STEP_KIND_COPY` in `src/lib/build/`, so that Miles can later choose a name per harness kind with a one-line change.
 - CONNECTIVITY.md gains Trigger in its word table: "Trigger: the event that started a step with no words. Not: run."
 
@@ -44,4 +44,4 @@ At 390 wide in both themes: the session head's Setup row is one line, cut with a
 
 ## Part 6: check
 
-Tests: the placement table, kind by kind, including each repository Usage; Setup row with none, one and many; Made by on each built kind; the kind word for each harness and for a trigger. Dev page `?build=grouped` (Session 2 has setup and a built agent). Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-05/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: the placement table, kind by kind, including each repository Usage; Setup row with none, one and many; Made by on each built kind; the kind word for each harness and for a trigger. Dev page `?build=grouped` (Session 2 has setup and a built agent). Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-05/` (the session head and Built in this session show on the build page). `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
