@@ -81,6 +81,7 @@ import {
 } from "@/lib/build";
 import { chipStyle } from "@/lib/theme/controls";
 import { SCRIM, elevation } from "@/lib/theme/elevation";
+import { POSTING_COPY, scanTreeForSecrets } from "@/lib/build/secretScan";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { data as dataText } from "@/lib/theme/type";
@@ -125,6 +126,8 @@ export interface PublishControlProps {
    * right rail. Optional; without it those rows only close the sheet.
    */
   onFocusRequirement?: (key: RequirementKey) => void;
+  /** CS-12: selects the step a found secret is in. */
+  onFocusStep?: (nodeId: string) => void;
   /**
    * What the workspace knows about being a rebuild (NS-P38's hook).
    *
@@ -175,6 +178,7 @@ export function PublishControl({
   isPublishing,
   publishError,
   onFocusRequirement,
+  onFocusStep,
   rebuild,
 }: PublishControlProps) {
   const [confirmation, setConfirmation] = useState<Build | null>(null);
@@ -285,7 +289,10 @@ export function PublishControl({
       ? rebuildGate
       : readiness;
   // SV-07 P8: the sheet's Publish waits for a title too, and says so.
-  const sheetReadiness = titled ? gated : { ...gated, ready: false, reason: NO_TITLE };
+  const titledReadiness = titled ? gated : { ...gated, ready: false, reason: NO_TITLE };
+  // CS-12: a step that holds something that looks like a key blocks Post, in every step's every text. Live builds too.
+  const secrets = useMemo(() => scanTreeForSecrets(tree), [tree]);
+  const sheetReadiness = secrets.length > 0 ? { ...titledReadiness, ready: false, reason: POSTING_COPY.secretFound(secrets[0]) } : titledReadiness;
 
   /**
    * Frozen at the fork, and handed to the section as the SOURCE rather than as
@@ -369,9 +376,10 @@ export function PublishControl({
    * read their way out of.
    */
   const confirm = useCallback(() => {
+    if (secrets.length > 0) return;
     setSheetOpen(false);
     startPublish();
-  }, [startPublish]);
+  }, [startPublish, secrets.length]);
 
   /** Either control on the review pass: write what it decided, then publish. */
   const onReviewed = useCallback(
@@ -473,6 +481,8 @@ export function PublishControl({
               ) : undefined
             }
             onFocusRequirement={onFocusRequirement}
+            secrets={secrets}
+            onFocusStep={onFocusStep}
           />
         </Suspense>
       ) : null}

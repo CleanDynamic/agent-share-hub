@@ -149,6 +149,8 @@ interface ComposeTopBarProps {
   publishError: Error | null;
   /** Passed straight to PublishControl for the publish sheet's checklist. */
   onFocusRequirement?: (key: RequirementKey) => void;
+  /** CS-12: selects a step, for the link on a blocked Post that names it. */
+  onFocusStep?: (nodeId: string) => void;
   /**
    * What the workspace knows about being a rebuild. Absent, or carrying
    * isRebuild: false, on an ordinary draft — which renders exactly the bar that
@@ -410,6 +412,7 @@ export function ComposeTopBar({
   isPublishing,
   publishError,
   onFocusRequirement,
+  onFocusStep,
   rebuild,
 }: ComposeTopBarProps) {
   // The count waits for the diff rather than guessing at it. A rebuild whose
@@ -514,6 +517,7 @@ export function ComposeTopBar({
         isPublishing={isPublishing}
         publishError={publishError}
         onFocusRequirement={onFocusRequirement}
+        onFocusStep={onFocusStep}
         rebuild={rebuild}
       />
         </>

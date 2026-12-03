@@ -26,6 +26,8 @@ import { FIGTREE } from "@/lib/theme/type";
 import { FOOT_NOTE, FieldInput, HINT, RecipeButton, Row, areaStyle } from "../compose/modalRecipes";
 import { PublishFrame } from "../compose/PublishChecklist";
 import { AttachPicker } from "./AttachPicker";
+import { POSTING_COPY } from "@/lib/build/secretScan";
+import { isReadableAsText, locateSecrets } from "@/lib/secrets/scan";
 import { EMPTY_DRAFT, attachmentOf, hasContent, inputOf, sendPost, type NewPostDraft } from "./sendPost";
 import { postableKey } from "./spaceModel";
 
@@ -146,6 +148,14 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     const kind = fileKindFor(picked);
     if ("refused" in kind) return setNotice(kind.refused);
     if (picked.size > MEDIA_MAX_BYTES) return setNotice(`${picked.name} is over 25 MB.`);
+    // CS-12: a text file with a key in it can't be attached. The kind is named, never the value.
+    if (isReadableAsText(picked)) {
+      const [found] = locateSecrets(await picked.text());
+      if (found) {
+        if (file.current) file.current.value = "";
+        return setNotice(POSTING_COPY.fileHasSecret(picked.name, found.preview));
+      }
+    }
     setUploading(true);
     try {
       const up = await uploadEntryMedia(picked);
@@ -172,6 +182,8 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
       box.current?.focus();
       return;
     }
+    const [secret] = locateSecrets(draft.body);
+    if (secret) return setNotice(POSTING_COPY.postHasSecret(secret.preview));
     const sent = draft;
     onClose();
     void sendPost({

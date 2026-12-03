@@ -296,6 +296,30 @@ describe("the publish sheet", () => {
     expect(sheet).toHaveTextContent("You can keep editing after publishing.");
   });
 
+  // CS-12
+  it("states what posting allows, in one line under the button", async () => {
+    getBuild.mockResolvedValue(publishable());
+    renderCompose();
+    const sheet = await openSheet();
+    expect(within(sheet).getByTestId("publish-reuse")).toHaveTextContent("Anyone can copy, quote, suggest edits to and rebuild this, with credit.");
+  });
+
+  it("holds Post while a step holds a token, names the step with a masked value", async () => {
+    const token = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+    const tree = [
+      { ...node("n1", "prompt", "The triage prompt"), position: 1 },
+      { ...node("n2", "prompt", "Deploy it"), position: 2, note: `deploy with ${token}` },
+      { ...node("n3", "result", "What it did"), position: 3 },
+    ];
+    getBuild.mockResolvedValue(record(draft(), tree));
+    renderCompose();
+    const sheet = await openSheet();
+    expect(within(sheet).getByTestId("publish-secret")).toHaveTextContent("Step 2 contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting.");
+    expect(sheet.textContent).not.toContain("1234567890abcdefghij");
+    expect(within(sheet).getByTestId("publish-confirm")).toBeDisabled();
+    expect(within(sheet).getByTestId("publish-secret-link")).toHaveTextContent("Go to step 2");
+  });
+
   // The extension slot NS-P39 and NS-P51 plug into. Rendered directly: the
   // point of the assertion is the contract, not the route.
   it("renders an extension section between the checklist and the primary action", () => {
