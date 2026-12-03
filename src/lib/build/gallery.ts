@@ -512,12 +512,16 @@ export const resetReviewColumn = (): void => {
 };
 
 interface ReviewQuery {
-  eq(column: string, value: boolean): unknown;
+  eq(column: string, value: boolean): ReviewQuery;
 }
 
-/** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends. */
+/** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends.
+    CS-13: so is a rebuild that changed only its title or description (`rebuild_light`, CS-09b), as it is from the feed. Both columns
+    come from migrations, so a read that finds either missing is run again without both, through the same fallback. */
 function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
-  return reviews ? ((query as unknown as ReviewQuery).eq("in_review", false) as Q) : query;
+  if (!reviews) return query;
+  const held = (query as unknown as ReviewQuery).eq("in_review", false) as ReviewQuery;
+  return held.eq("rebuild_light", false) as Q;
 }
 
 /** Runs `read` with the review filter, and again without it once if the column turns out to be missing. */

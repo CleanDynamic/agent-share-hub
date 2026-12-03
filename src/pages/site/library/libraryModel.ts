@@ -60,7 +60,8 @@ export function kindTabs(kind: LibraryKind): { value: string; label: string }[] 
 
 export type ItemState = "same" | "edited" | "removed";
 
-export const STATE_WORD: Record<ItemState, string> = { same: "Same", edited: "Edited", removed: "Removed" };
+/** CS-13: a saved piece whose source is gone says so in these words, and the snapshot is still shown. */
+export const STATE_WORD: Record<ItemState, string> = { same: "Same", edited: "Edited", removed: "No longer in the build" };
 
 export interface LibraryRow {
   id: string;

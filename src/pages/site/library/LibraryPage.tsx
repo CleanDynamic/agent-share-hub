@@ -72,6 +72,7 @@ import { LibraryColumns, LibraryHead, LibraryLoadingView, useLibraryLayout } fro
 import { LibraryView, type LibraryPreviewProps, type LibrarySelected, type LibraryTopic } from "./LibraryView";
 import {
   CHANGES_WINDOW_DAYS,
+  STATE_WORD,
   LIBRARY_KINDS,
   LIVE_KINDS,
   addressSearch,
@@ -465,7 +466,7 @@ export default function LibraryPage() {
         status?.state === "edited"
           ? { text: `Edited ${ageWords(status.version ?? "", now)}`, tone: "lit" }
           : status?.state === "removed"
-            ? { text: "Removed", tone: "breakage" }
+            ? { text: STATE_WORD.removed, tone: "breakage" }
             : { text: `Saved ${ageWords(item.savedAt, now)}` },
       versions: lines
         ? {

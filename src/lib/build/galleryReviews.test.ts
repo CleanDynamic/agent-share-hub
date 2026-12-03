@@ -65,6 +65,16 @@ describe("builds in review", () => {
     expect(reviewFilters()).toHaveLength(1);
   });
 
+  it("leave out a rebuild that changed only its title, wherever the review filter goes (CS-13)", async () => {
+    await listGallery();
+    await listBuildsTable();
+    await countGalleryLenses();
+    const light = calls.filter((call) => call.method === "eq" && call.args[0] === "rebuild_light");
+    expect(light.length).toBeGreaterThanOrEqual(3);
+    expect(light.every((call) => call.args[1] === false)).toBe(true);
+    expect(light.length).toBe(reviewFilters().length);
+  });
+
   it("are read without the filter, once, while the column is missing", async () => {
     failWith = { code: "42703", message: "column builds.in_review does not exist" };
     await expect(listGallery()).resolves.toEqual({ builds: [], total: 0 });
