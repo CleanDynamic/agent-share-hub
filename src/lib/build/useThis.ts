@@ -24,7 +24,7 @@ export const USE_THIS_COPY = {
   threeLine: (place: string, who: string) => `${place} changed after @${who} suggested this, so all three are shown. Pick one, or edit.`,
   now: (place: string) => `${place} now`,
   suggestionOf: (who: string) => `@${who}'s suggestion`,
-  asSuggested: (who: string) => `Prompt · when @${who} suggested`,
+  asSuggested: (who: string) => `when @${who} suggested`,
   yourEdit: (day: string) => (day ? `Your edit, ${day}` : "Your edit"),
   keepMine: "Keep mine",
   suggestionOnly: "Use the suggestion only",

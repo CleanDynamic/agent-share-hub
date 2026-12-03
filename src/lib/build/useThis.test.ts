@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { matchNodes } from "./rebuild";
 import { creditOf, creditLine } from "./credit";
 import { choicesOf, creditPayload, isEdit, mergeText, pairSuggestion, resultOf, versionsOf } from "./useThis";
 import type { NodeTree } from "@/lib/build";
@@ -92,5 +93,21 @@ describe("credit", () => {
     const deletedComment = { ...(comment() as object), deletedAt: "2026-12-05T00:00:00Z", workKind: null, snapshot: null, usedAt: null };
     expect(deletedComment.snapshot).toBeNull();
     expect(creditLine(creditOf({ text: "x", credit: payload }, null))).toBe("Suggested by @kofi · used 2 Dec");
+  });
+});
+
+describe("the title-or-text rule belongs to Use this, not to matchNodes", () => {
+  const source = [node("s1", "Plan", "one"), node("s2", "Build the homepage", WAS)];
+  const draft = [node("d1", "Plan", "one"), node("d2", "Make the landing page", "Something else entirely")];
+
+  it("a rebuild still pairs a renamed step, by its place in the run", () => {
+    const { pairs, addedNodes, removedNodes } = matchNodes(source, draft);
+    expect(pairs.map((p) => [p.source.id, p.draft.id])).toContainEqual(["s2", "d2"]);
+    expect(addedNodes).toHaveLength(0);
+    expect(removedNodes).toHaveLength(0);
+  });
+
+  it("Use this does not take that guess for the same trees", () => {
+    expect(pairSuggestion(comment("s2"), [node("d1", "Plan", "one"), node("d2", "Make the landing page", "Something else entirely")])).toBeNull();
   });
 });
