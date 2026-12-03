@@ -951,6 +951,47 @@ export type Database = {
           },
         ]
       }
+      build_mutes: {
+        Row: {
+          build_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          build_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          build_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "build_mutes_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "build_mutes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "build_mutes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       build_nodes: {
         Row: {
           build_id: string
@@ -4419,6 +4460,8 @@ export type Database = {
           collection_id: string | null
           content_id: string | null
           created_at: string
+          group_count: number
+          group_key: string | null
           id: string
           is_read: boolean
           metadata: Json | null
@@ -4437,6 +4480,8 @@ export type Database = {
           collection_id?: string | null
           content_id?: string | null
           created_at?: string
+          group_count?: number
+          group_key?: string | null
           id?: string
           is_read?: boolean
           metadata?: Json | null
@@ -4454,6 +4499,8 @@ export type Database = {
           collection_id?: string | null
           content_id?: string | null
           created_at?: string
+          group_count?: number
+          group_key?: string | null
           id?: string
           is_read?: boolean
           metadata?: Json | null
@@ -7382,6 +7429,7 @@ export type Database = {
           build: string
           kind: string
           message: string
+          meta?: Json
           recipient: string
           target: string
           target_type: string
