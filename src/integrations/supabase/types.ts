@@ -7470,6 +7470,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      use_build_suggestion: { Args: { _comment_id: string }; Returns: string }
       viewer_can_post_in: { Args: { _space: string }; Returns: boolean }
       viewer_can_reply_in: { Args: { _root: string }; Returns: boolean }
       viewer_moderates_post: { Args: { _root: string }; Returns: boolean }

@@ -463,6 +463,13 @@
       "when": 1796301264208,
       "tag": "0065_cs07_comment_work",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796304899658,
+      "tag": "0066_cs08_use_suggestion",
+      "breakpoints": true
     }
   ]
 }
