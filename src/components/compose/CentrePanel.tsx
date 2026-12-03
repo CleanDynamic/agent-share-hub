@@ -24,6 +24,7 @@ import { useMemo, useState } from "react";
 import { GitBranch, ListOrdered } from "lucide-react";
 import type { ComposeBuild } from "@/hooks/useComposeBuild";
 import type { NodeTreatment } from "@/hooks/useRebuildDiff";
+import type { NodeRef } from "@/lib/build";
 import {
   FONT_STACK,
   TEAL,
@@ -47,12 +48,21 @@ const TABS: { view: CentreView; label: string; Icon: typeof GitBranch }[] = [
   { view: "sequence", label: "Sequence", Icon: ListOrdered },
 ];
 
+/** "1 step removed: Draft the reply", "3 steps removed: Draft the reply, and 2 more". */
+export function removedLine(removed: readonly NodeRef[]): string {
+  const name = (step: NodeRef) => step.title?.trim() || `Untitled ${step.type_label.toLowerCase()}`;
+  const more = removed.length - 1;
+  return `${removed.length} ${removed.length === 1 ? "step" : "steps"} removed: ${name(removed[0])}${more > 0 ? `, and ${more} more` : ""}`;
+}
+
 interface CentrePanelProps {
   buildId: string;
   compose: ComposeBuild;
   drag: NodeDrag;
   /** The rebuild treatment for the anatomy's rows. Null on an ordinary draft. */
   rebuildNodes?: Map<string, NodeTreatment> | null;
+  /** CS-09: source steps the rebuild no longer has. They have no row, so one line names them. */
+  rebuildRemoved?: NodeRef[];
 }
 
 export function CentrePanel({
@@ -60,6 +70,7 @@ export function CentrePanel({
   compose,
   drag,
   rebuildNodes,
+  rebuildRemoved,
 }: CentrePanelProps) {
   const [view, setView] = useState<CentreView>("anatomy");
   /** Once true it stays true: leaving the tab must not throw the query away and
@@ -158,6 +169,11 @@ export function CentrePanel({
         hidden={view !== "anatomy"}
         style={{ display: view === "anatomy" ? "block" : "none" }}
       >
+        {rebuildRemoved && rebuildRemoved.length > 0 ? (
+          <p data-testid="rebuild-removed" style={{ fontSize: 12, color: t.text2, margin: "8px 12px" }}>
+            {removedLine(rebuildRemoved)}
+          </p>
+        ) : null}
         <NodeTree
           tree={compose.tree}
           nodeTypes={compose.nodeTypes}

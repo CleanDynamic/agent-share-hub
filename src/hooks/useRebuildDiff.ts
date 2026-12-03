@@ -36,18 +36,23 @@ import { useQuery } from "@tanstack/react-query";
 import {
   changeSet,
   getBuild,
+  rebuildMarks,
   serialiseChangeSet,
   type BuildRecord,
   type ChangeLine,
   type ChangeSet,
+  type NodeRef,
+  type StepMark,
 } from "@/lib/build";
 import { SAVE_DEBOUNCE_MS, type ComposeBuild } from "@/hooks/useComposeBuild";
 
-/** What one node is, measured against the build it was forked from. */
-export type NodeTreatment = "inherited" | "changed" | "added";
+/** What one node is, measured against the build it was forked from: the shared mark (CS-09), so the tree, the Δ lines and
+ *  every other place that draws a rebuild read one model. Unchanged steps are left out of the map. */
+export type NodeTreatment = Exclude<StepMark, { kind: "unchanged" }>;
 
 /** Stable identity for the empty case, so a consumer's memo does not re-run. */
 const NO_LINES: ChangeLine[] = [];
+const NO_REMOVED: NodeRef[] = [];
 
 export interface RebuildDiff {
   /** The draft has a parent. True the moment the header loads. */
@@ -82,6 +87,8 @@ export interface RebuildDiff {
    * calling every node inherited on no evidence.
    */
   nodes: Map<string, NodeTreatment> | null;
+  /** CS-09: source steps the draft no longer has. They have no tile, so the composer lists them. Empty when not a rebuild. */
+  removed: NodeRef[];
 }
 
 export function useRebuildDiff(compose: ComposeBuild): RebuildDiff {
@@ -151,15 +158,18 @@ export function useRebuildDiff(compose: ComposeBuild): RebuildDiff {
     [changes]
   );
 
-  const nodes = useMemo<Map<string, NodeTreatment> | null>(() => {
-    if (!isRebuild || !changes) return null;
-    const map = new Map<string, NodeTreatment>();
-    // Everything else in the tree is inherited by elimination, which is why
-    // this map holds only the two positive answers.
-    for (const node of changes.changed) map.set(node.node_id, "changed");
-    for (const node of changes.added) map.set(node.node_id, "added");
-    return map;
-  }, [changes, isRebuild]);
+  const marked = useMemo(
+    () => (isRebuild && source && settled ? rebuildMarks(source, settled) : null),
+    [isRebuild, settled, source]
+  );
 
-  return { isRebuild, source: source ?? null, draft: settled, changes, lines, nodes };
+  const nodes = useMemo<Map<string, NodeTreatment> | null>(() => {
+    if (!marked) return null;
+    const map = new Map<string, NodeTreatment>();
+    // Unchanged is the absence of an entry: the tree's silence is the answer.
+    for (const [id, mark] of marked.marks) if (mark.kind !== "unchanged") map.set(id, mark);
+    return map;
+  }, [marked]);
+
+  return { isRebuild, source: source ?? null, draft: settled, changes, lines, nodes, removed: marked?.removed ?? NO_REMOVED };
 }

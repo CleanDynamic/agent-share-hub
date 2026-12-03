@@ -302,10 +302,42 @@ describe("compose, on a rebuild", () => {
     await waitFor(() =>
       expect(screen.getByTestId("rebuild-change-count").textContent).toBe("1 change")
     );
-    // The deletion shows in the count and nowhere else: what was removed has no
-    // row in the draft to carry a mark.
+    // What was removed has no row in the draft to carry a mark, so one line names it (CS-09).
     expect(row(container, "d1n1").getAttribute("data-rebuild")).toBe("inherited");
     expect(screen.queryAllByTestId("rebuild-node-pill")).toHaveLength(0);
+    expect((await screen.findByTestId("rebuild-removed")).textContent).toBe("1 step removed: Second prompt");
+  });
+
+  it("marks a step that was dragged to another place as moved, from where it was (CS-09)", async () => {
+    serve(draftRecord([node("d1n2", "Second prompt", "Draft the reply.", 0), node("d1n1", "First prompt", "Classify the email.", 1)]));
+    const { container } = renderAt("/compose/d1?from=rebuild");
+
+    // Of two swapped steps one has moved: the one that was first, now second.
+    await waitFor(() => expect(row(container, "d1n1").getAttribute("data-rebuild")).toBe("moved"));
+    const pills = screen.getAllByTestId("rebuild-node-pill");
+    expect(pills).toHaveLength(1);
+    expect(pills[0].textContent).toBe("Moved from Step 1");
+    expect(row(container, "d1n2").getAttribute("data-rebuild")).toBe("inherited");
+  });
+
+  it("opens on the step the reader started from, when the address names one (CS-09)", async () => {
+    serve(draftRecord());
+    const { container } = renderAt("/compose/d1?from=rebuild&node=d1n2");
+
+    await waitFor(() =>
+      expect(row(container, "d1n2").parentElement?.getAttribute("aria-selected")).toBe("true")
+    );
+    expect(row(container, "d1n1").parentElement?.getAttribute("aria-selected")).toBe("false");
+    expect(await screen.findByDisplayValue("Draft the reply.")).toBeTruthy();
+  });
+
+  it("opens on the first step when the named step is not there (CS-09)", async () => {
+    serve(draftRecord());
+    const { container } = renderAt("/compose/d1?from=rebuild&node=nope");
+
+    await waitFor(() =>
+      expect(row(container, "d1n1").parentElement?.getAttribute("aria-selected")).toBe("true")
+    );
   });
 
   it("names a source that no longer resolves, without a link to it", async () => {

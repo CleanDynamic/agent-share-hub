@@ -74,19 +74,29 @@ function rowTransition(): string | undefined {
  * majority of the tree, and its silence is already the answer.
  */
 const REBUILD_TREATMENT: Record<
-  NodeTreatment,
+  "inherited" | NodeTreatment["kind"],
   { accent: string; pill: string | null; colour: string }
 > = {
   inherited: { accent: t.line, pill: null, colour: t.text2 },
   changed: { accent: t.action, pill: "changed", colour: t.action },
   added: { accent: t.evidence, pill: "new", colour: t.evidence },
+  // CS-09: a step that moved reads as a place, a pair that rests on place alone says it is not sure (`t.lit`).
+  moved: { accent: t.line, pill: "moved", colour: t.text2 },
+  unsure: { accent: t.lit, pill: "not sure", colour: t.lit },
 };
 
 /** The 10px marker a touched row carries. Inline, like everything on this
  *  route: a class would not survive the build. */
-function TreatmentPill({ treatment }: { treatment: NodeTreatment }) {
-  const { pill, colour } = REBUILD_TREATMENT[treatment];
+function TreatmentPill({ treatment }: { treatment: NodeTreatment | null }) {
+  if (!treatment) return null;
+  const { pill, colour } = REBUILD_TREATMENT[treatment.kind];
   if (!pill) return null;
+  const words =
+    treatment.kind === "moved"
+      ? `Moved from Step ${treatment.from}`
+      : treatment.kind === "unsure"
+        ? "Not sure it is the same step"
+        : pill;
 
   return (
     <span
@@ -107,7 +117,7 @@ function TreatmentPill({ treatment }: { treatment: NodeTreatment }) {
         whiteSpace: "nowrap",
       }}
     >
-      {pill}
+      {treatment.kind === "moved" ? words : pill}
     </span>
   );
 }
@@ -221,9 +231,8 @@ export function TreeNode({
     drag.overTarget?.kind === "inside" && drag.overTarget.nodeId === node.id;
   const nestRefused = isNestTarget && drag.hoverRejection !== null;
 
-  const treatment: NodeTreatment | null = rebuildNodes
-    ? (rebuildNodes.get(node.id) ?? "inherited")
-    : null;
+  const treatment: NodeTreatment | null = rebuildNodes ? (rebuildNodes.get(node.id) ?? null) : null;
+  const treatmentKey = rebuildNodes ? (treatment?.kind ?? "inherited") : null;
 
 
   // The selected treatment wins over the gap treatment: a creator who has just
@@ -235,8 +244,8 @@ export function TreeNode({
     ? t.action
     : node.is_gap
       ? t.catBreakage
-      : treatment
-        ? REBUILD_TREATMENT[treatment].accent
+      : treatmentKey
+        ? REBUILD_TREATMENT[treatmentKey].accent
         : "transparent";
 
   /* A GAP'S EDGE IS DASHED, and that is the whole difference between a hole and
@@ -298,7 +307,7 @@ export function TreeNode({
         ref={setDropRef}
         style={rowStyle}
         data-node-id={node.id}
-        data-rebuild={treatment ?? undefined}
+        data-rebuild={treatmentKey ?? undefined}
       >
         <button
           type="button"

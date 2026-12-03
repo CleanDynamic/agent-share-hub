@@ -530,6 +530,7 @@ function ComposeWorkspace({
               compose={compose}
               drag={drag}
               rebuildNodes={rebuild.nodes}
+              rebuildRemoved={rebuild.removed}
             />
           </section>
 
