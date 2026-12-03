@@ -3,7 +3,7 @@
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { TileOptions } from "./tileRecipes";
 
@@ -21,6 +21,13 @@ function mount() {
     </Menu.Root>,
   );
 }
+
+/* jsdom 20 has no PointerEvent, so a pointer press made by `fireEvent` would be a plain Event with no `button`, which Radix ignores. */
+beforeAll(() => {
+  if (typeof window.PointerEvent === "undefined") {
+    Object.defineProperty(window, "PointerEvent", { configurable: true, writable: true, value: class extends MouseEvent {} });
+  }
+});
 
 describe("TileOptions as a menu trigger", () => {
   it("opens the menu on a mouse press", () => {

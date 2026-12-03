@@ -36,26 +36,3 @@ for (const [name, read] of [
     });
   }
 }
-
-/* jsdom 20 has no PointerEvent, so `fireEvent.pointerDown(el, { button: 0 })` made a plain Event that lost `button`, `ctrlKey` and the rest,
-   and a Radix menu (which opens on a left-button pointer down) never opened. A MouseEvent carries those fields; this adds the pointer ones. */
-if (typeof window !== "undefined" && typeof (window as unknown as { PointerEvent?: unknown }).PointerEvent === "undefined") {
-  class PointerEventStandIn extends MouseEvent {
-    pointerId: number;
-    pointerType: string;
-    isPrimary: boolean;
-    width: number;
-    height: number;
-    pressure: number;
-    constructor(type: string, init: PointerEventInit = {}) {
-      super(type, init);
-      this.pointerId = init.pointerId ?? 0;
-      this.pointerType = init.pointerType ?? "";
-      this.isPrimary = init.isPrimary ?? false;
-      this.width = init.width ?? 1;
-      this.height = init.height ?? 1;
-      this.pressure = init.pressure ?? 0;
-    }
-  }
-  Object.defineProperty(window, "PointerEvent", { configurable: true, writable: true, value: PointerEventStandIn });
-}
