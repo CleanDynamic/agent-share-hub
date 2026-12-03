@@ -39,7 +39,7 @@ With the flag on, every progression from SW-06 to SW-08 gains an optional first 
 - While waiting, the footer's primary shows the button's existing busy state. No new spinner.
 - **What was found.** The next screen lists each answer found, as review rows with "From your description" after the value in `t.label`, then the required questions still to answer. Next goes through those questions only, then to the review.
 - Errors (no key, the limit, a failure) show as one line under the text box and leave the questions open as normal.
-- The description is saved as the step's note (the place Part 0 names). Answers from the description are saved as ordinary answers once the builder presses Save; the "From your description" marker is not stored.
+- The description is saved as the step's note (the place Part 0 names). The secret scanner before Post (`secretScan.ts`, CS-12) scans that note as it scans the step's other text; Part 0 checks it does, and adds the note if not. Answers from the description are saved as ordinary answers once the builder presses Save; the "From your description" marker is not stored.
 
 ## Part 3: readers
 
@@ -51,6 +51,6 @@ The screen in the phone sheet at 390 wide in both themes, keyboard open, with th
 
 ## Part 5: check
 
-Function tests above. Client tests: the flag off hides the screen everywhere; a found answer outside the option keys is never shown; an edit never shows Describe it. Dev page: the sandbox session progression with a fake function. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-09/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, and the edge bundle test.
+Function tests above. Client tests: a key typed into a saved description blocks Post; the flag off hides the screen everywhere; a found answer outside the option keys is never shown; an edit never shows Describe it. Dev page: the sandbox session progression with a fake function. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-09/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, and the edge bundle test.
 
 In the pull request description, under Questions: which provider Miles wants, and that the flag stays off until he says yes. Under Done: `generate-build-layers` now imports the shared `resolveModel`, so Miles redeploys it along with `describe-step`; its behaviour is unchanged and its tests show it.

@@ -37,10 +37,17 @@ A manual step is never grouped (README Decision 3); its window gains nothing fro
 
 A check stays a step of its own. Its place line names what it tested ("Tests Step 2").
 
-## Part 4: phone
+## Part 4: the rest of the site
+
+As SW-07's, for `on_finish`, `who`, `outcome` and `tests`: Copy for AI and the export, `changeSet` and `serialiseChangeSet`, and `matchNodes` read each one.
+
+- `tests` holds another piece's `node_id`. Rebuilds already rewrite every node reference in a payload when they copy a build (`fork.ts`, `remap`), so it survives. The export does not: register `tests` as a node reference (`format: "node_id"` in the field registry, read by `isNodeRefKey`'s caller in `portable.ts`), so it is written as the piece's path and its page number. Do the same for `made_by` if Part 0 finds it is not registered.
+- "Tests Step 2" uses `pieceLabel` (SW-05), so a check that tests a built piece or a session reads "Tests Ticket router · Built in Session 2" or "Tests Session 2".
+
+## Part 5: phone
 
 All three in the phone sheet at 390 wide in both themes: the team's agent list with its numbers, the manual step's lines in the notepad layer with the keyboard open, the check's passed and total boxes side by side.
 
-## Part 5: check
+## Part 6: check
 
-Tests: each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; no rate or percentage is drawn in either mode; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: the export writes `tests` and `made_by` as paths; a rebuild keeps `tests` pointing at the copied piece; a suggestion changing only `outcome` shows a change; each progression saves today's payload for the answers today's dialog can give, plus the new keys; old steps open on the review; no rate or percentage is drawn in either mode; "Tests Step 2" follows the step's number after renumbering (SW-02). Playwright: each progression with the keyboard only. Dev page `?window=check`, `?window=manual`, `edit-team`, `edit-manual`, `edit-check`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-08/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.

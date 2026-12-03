@@ -14,7 +14,7 @@ The README's audit file and plan. Read `publishReadiness`, the composer's Post s
 
 ## Part 2: where it runs
 
-- The composer's Post step and the rebuild's Post step: a found secret blocks Post with "Step 6 contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting." and a link to the step.
+- The composer's Post step and the rebuild's Post step scan every text a step holds, its note and every optional detail included, not only its prompt. A found secret blocks Post with "Step 6 contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting." and a link to the step.
 - Connector and Build File imports: found secrets are listed on the draft's Sessions row before anything is posted.
 - Comment outputs and post attachments (CS-07, CS-10): a text or file with a secret can't be posted.
 

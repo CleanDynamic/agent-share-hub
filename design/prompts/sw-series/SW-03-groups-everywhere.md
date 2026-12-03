@@ -37,6 +37,7 @@ One rule per variant, in `tileRecipes.tsx` beside the variants map, so every pla
 ## Part 3: menus and addresses
 
 - The piece menu (CS-05) on a group acts on the whole step: Copy copies the prompt, then each tile sent with it in order under its kind, in the order Copy for AI uses. Copy link copies the step's address.
+- **Copy for AI uses the page's numbers.** `toMarkdown` in `portable.ts` labels each piece with the number the page shows ("Step 2.3", README Decision 15) or its `pieceLabel` (Decision 17), never its storage path. The JSON keeps its path indices, since programs read them, and gains a `step` field with the page's number beside each path. A test: the markdown's "Step 2.3" is the piece the page calls Step 2.3.
 - A tile inside a group gets the piece menu with size `step` acting on that tile alone, plus "Open Step 2" after a separator. Add it to `pieceMenuModel.ts` and `PIECE_MENU_COPY` as a contextual extra, the way CS-05 adds "Show replies on this step" for posts, so the seven items keep their order.
 - Addresses (CS-06), by README Decision 12: `#node-<id>` of an instruction scrolls to the group and selects it, as CS-06 does for a step. `#node-<id>` of a tile inside a group scrolls to the group and selects that tile: at 1024 and up Details shows it; under 1024 its window opens, with Back reading "Back to Step 2". No new address form.
 - Comment counts: a step's footer counts are the sum for the group; each tile's window shows its own.

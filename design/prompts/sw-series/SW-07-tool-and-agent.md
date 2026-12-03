@@ -38,10 +38,20 @@ No label uses run or runs. Where today's copy does ("Sample run", "Stored betwee
 
 An agent inside a team (Step 3.1) uses the same progression; its questions 2 to 4 open on the team's answers with Change, as the session's approvals do.
 
-## Part 4: phone
+## Part 4: the rest of the site
+
+README Decision 18. The new keys (`app.transport`, `account`, `purpose`, `starts`, `finishes`) and the mapped old ones (`permissions: "delegated"`, `runs`) are read through their mapping functions everywhere:
+
+- **Activity** (`activityModel.ts`, `ActivityPage.tsx`) reads `starts` and `finishes` through `runsLabel`, falling back to `runs` for older agents. Its run wording takes CS-15's replacement.
+- **The trust line** (`trustBoundary.ts`) reads `account` beside the permission: Read and write with "The builder's own account" is what `delegated` means today.
+- **Copy for AI and the export** (`portable.ts`, `toMarkdown`, `copyText.ts`) write each new key under its label.
+- **Comparing** (`changeSet`, `serialiseChangeSet`, `matchNodes`). A change to any new key is a change to the step, with its own Δ line ("Δ Changed when Ticket router starts"). A suggestion that changes only one new key shows that change, and Use this keeps it.
+- **Builds filters** (BF series), if they filter by tool connection or agent behaviour, read the new keys.
+
+## Part 5: phone
 
 Both progressions in the phone sheet (SW-06 Part 3) at 390 wide in both themes: the app picker, "Show all 9", the five start checkboxes and the At most number with the keyboard open.
 
-## Part 5: check
+## Part 6: check
 
-Tests: the permission mapping; the `runs` mapping; both progressions save the same payload as today's dialogs for the answers both can give, plus the new keys; an old agent and an old tool open on the review with every answer filled. Playwright: add a tool and an agent with the keyboard only. Dev page `?window=tool` and `?window=agent`, and `edit-tool`, `edit-agent`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-07/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests: Activity for an old and a new agent; the trust line for each account; the export for each new key; a suggestion changing only `starts` shows a change and survives Use this; the permission mapping; the `runs` mapping; both progressions save the same payload as today's dialogs for the answers both can give, plus the new keys; an old agent and an old tool open on the review with every answer filled. Playwright: add a tool and an agent with the keyboard only. Dev page `?window=tool` and `?window=agent`, and `edit-tool`, `edit-agent`. Screenshots at 1440 and 390 in both themes into `design/audits/sw/sw-07/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
