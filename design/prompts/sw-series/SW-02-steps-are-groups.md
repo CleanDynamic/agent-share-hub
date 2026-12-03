@@ -14,7 +14,7 @@ The README's audit file and plan. Name the nesting store you will use (table 2) 
 
 ## Part 1: the model
 
-A pure function in `src/lib/build/` beside `buildSteps`, `stepGroups(tree)`: for each top-level step of a session, the instruction tile, the tiles sent with it (its nested tiles and, for a prompt, its attachments in `attachments_at` order), and its outputs (its Result and the files it made), each with its number: the step's number for the group, and `n.k` for each tile in that order. A step with nothing sent with it and no outputs is a group of one and keeps its single number. Manual steps and checks are never grouped (`nestRefusal` refuses them as a parent; add that if it does not).
+A pure function in `src/lib/build/` beside `buildSteps`, `stepGroups(tree)`: for each top-level step of a session, the instruction tile, the tiles sent with it (its nested tiles and, for a prompt, its attachments in `attachments_at` order), and its outputs (its Result and the files it made), each with its number: the step's number for the group, and `n.k` for each tile in that order, by README Decision 15: the same scheme agents, teams and their prompts already use, so `stepGroups` and `graph.ts`'s `readStep` give one number to each piece and never two. A step with nothing sent with it and no outputs is a group of one and keeps its single number. Manual steps and checks are never grouped (`nestRefusal` refuses them as a parent; add that if it does not).
 
 Step numbers count groups, so a build whose four tiles become one step renumbers the steps after it. The map's numbering, `#node-<id>` addresses, place lines (README Decision 10: "Step 6 · Prompt · 2 of 3 in Session 4 · …"), What you need and every count read from `stepGroups`. Tests: a group of four, a group with outputs, a lone prompt, a manual step after a group, renumbering, an old build with no nesting reads as today.
 
@@ -50,4 +50,4 @@ Under 768 the List's phone tiles hold the group the same way: the instruction ti
 
 ## Part 7: check
 
-Tests for every part. Dev page: `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-02/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+Tests for every part. Dev page: an agent's instructions and a team's agents keep the numbers they have today; a prompt with tiles sent with it inside a team's agent numbers one level further; `?shot=groups&build=grouped` before and after Sent together. Playwright: group four tiles with the keyboard, undo, Send separately. Screenshots at 1440, 1180, 900 and 390 in both themes into `design/audits/sw/sw-02/`. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
