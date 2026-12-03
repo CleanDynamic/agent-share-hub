@@ -286,6 +286,7 @@ export {
   type PublishTarget,
 } from "./publish";
 export {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   REBUILDS_PAGE_SIZE,
   REBUILD_LIST_COLUMNS,
@@ -293,10 +294,12 @@ export {
   changeSet,
   countRebuilds,
   getRebuildDraft,
+  isLightRebuild,
   listRebuildCards,
   listRebuilds,
   matchNodes,
   publishRebuild,
+  rebuildMarks,
   rebuildReadiness,
   serialiseChangeSet,
   startRebuild,
@@ -311,8 +314,10 @@ export {
   type NodeMatching,
   type NodeRef,
   type RebuildCreator,
+  type RebuildMarks,
   type RebuildSummary,
   type StartRebuildInput,
+  type StepMark,
 } from "./rebuild";
 export {
   REBUILD_TREE_DEPTH_CAP,

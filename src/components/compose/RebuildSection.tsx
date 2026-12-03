@@ -54,9 +54,9 @@ import {
  * belongs to the gate, in the gate's own words, beside the button.
  */
 const HEADING = "What this rebuild changes";
-const NOTE_LABEL =
-  "What did you change, and why? (optional — the list above is shown either way)";
-const NOTE_PLACEHOLDER = "Optional.";
+// CS-09: the note is required. It is shown beside the list on the rebuild's page and wherever the rebuild is listed.
+const NOTE_LABEL = "What you changed and why";
+const NOTE_PLACEHOLDER = "One line.";
 const NOTHING_YET = "Nothing yet. This list fills in as you change things.";
 const NO_DIFF =
   "The build this came from could not be read, so its changes cannot be listed.";
@@ -220,7 +220,9 @@ export function RebuildSection({
         value={note}
         onChange={(event) => onNoteChange(event.target.value)}
         placeholder={NOTE_PLACEHOLDER}
-        rows={3}
+        rows={2}
+        required
+        aria-required="true"
         style={{ minWidth: 0, resize: "vertical" }}
       />
 

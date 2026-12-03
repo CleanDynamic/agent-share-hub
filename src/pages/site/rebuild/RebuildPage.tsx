@@ -185,7 +185,7 @@ function RebuildPageBody() {
       changes,
       groups: changeGroups(before, after, changes),
       delta: deltaLine(serialiseChangeSet(changes)),
-      readiness: readinessView(rebuildReadiness(before, after, changes), changes),
+      readiness: readinessView(rebuildReadiness(before, after, changes, after.build.rebuild_note), changes),
     };
   }, [sourceRecord.data, draftRecord.data]);
 

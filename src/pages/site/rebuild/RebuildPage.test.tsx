@@ -79,7 +79,7 @@ const readyDraft = {
 };
 /** A fresh fork: nothing changed yet. */
 const freshDraft = {
-  build: DRAFT,
+  build: { ...DRAFT, title: SOURCE.title, outcome: SOURCE.outcome },
   tree: [node("d1", "system_prompt", "System prompt", { text: "You triage invoices." }), node("d2", "result", "Run log", { summary: "Worked." })],
   tray: [], events: [], nodeTypes,
 };

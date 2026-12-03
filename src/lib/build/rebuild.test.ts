@@ -50,11 +50,14 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
+  isLightRebuild,
   changeCount,
   changeSet,
   matchNodes,
   publishRebuild,
+  rebuildMarks,
   rebuildReadiness,
   serialiseChangeSet,
   startRebuild,
@@ -669,6 +672,8 @@ describe("serialiseChangeSet", () => {
 // The gate
 // =============================================================================
 
+const NOTE = "Swapped the model to run locally.";
+
 describe("rebuildReadiness", () => {
   it("refuses a fork that changed nothing, and says what to do about it", () => {
     const source = sourceRecord();
@@ -679,7 +684,7 @@ describe("rebuildReadiness", () => {
     // thing standing between it and a live page.
     expect(publishReadiness(draft.build, draft.tree, draft.nodeTypes).ready).toBe(true);
 
-    expect(rebuildReadiness(source, draft, changes)).toEqual({
+    expect(rebuildReadiness(source, draft, changes, NOTE)).toEqual({
       ready: false,
       blocking: [],
       reason: NO_CHANGES_REASON,
@@ -694,7 +699,7 @@ describe("rebuildReadiness", () => {
       model: "Llama 3 70B",
     };
 
-    expect(rebuildReadiness(source, draft, changeSet(source, draft))).toEqual({
+    expect(rebuildReadiness(source, draft, changeSet(source, draft), NOTE)).toEqual({
       ready: true,
       blocking: [],
       reason: null,
@@ -711,29 +716,61 @@ describe("rebuildReadiness", () => {
     const changes = changeSet(source, draft);
 
     expect(changeCount(changes)).toBe(0);
-    expect(rebuildReadiness(source, draft, changes).ready).toBe(true);
+    expect(rebuildReadiness(source, draft, changes, NOTE).ready).toBe(true);
   });
 
-  it("does not open on a rename, a cover or a longer sequence", () => {
+  it("does not open on a cover or a longer sequence", () => {
     const source = sourceRecord();
     const draft = forkOf(source);
-    draft.build = {
-      ...draft.build,
-      title: "Inbox Triage Agent (mine)",
-      cover_media_id: "media-9",
-    } as Build;
+    draft.build = { ...draft.build, cover_media_id: "media-9" } as Build;
     draft.events = [...draft.events, event(4, { id: "d:e4", build_id: "b-draft" })];
 
     const changes = changeSet(source, draft);
-    expect(changes.title_changed).toBe(true);
     expect(changes.cover_changed).toBe(true);
     expect(changes.events_added).toBe(1);
 
-    expect(rebuildReadiness(source, draft, changes)).toEqual({
+    expect(rebuildReadiness(source, draft, changes, NOTE)).toEqual({
       ready: false,
       blocking: [],
       reason: NO_CHANGES_REASON,
     });
+  });
+
+  it("opens on a new title alone, and calls it light so the feed can leave it out (CS-09)", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draft.build = { ...draft.build, title: "Inbox Triage Agent (mine)" } as Build;
+    const changes = changeSet(source, draft);
+
+    expect(changes.title_changed).toBe(true);
+    expect(rebuildReadiness(source, draft, changes, NOTE).ready).toBe(true);
+    expect(isLightRebuild(changes)).toBe(true);
+  });
+
+  it("is not light once a step differs (CS-09)", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draftNode(draft, "n-prompt").payload = { text: "Write a short reply", model: "Llama 3 70B" };
+    expect(isLightRebuild(changeSet(source, draft))).toBe(false);
+  });
+
+  it("needs the note: blank, whitespace or missing all say so (CS-09)", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draftNode(draft, "n-prompt").payload = { text: "Write a short reply", model: "Llama 3 70B" };
+    const changes = changeSet(source, draft);
+    const refused = { ready: false, blocking: [], reason: NOTE_REQUIRED_REASON };
+
+    expect(rebuildReadiness(source, draft, changes, null)).toEqual(refused);
+    expect(rebuildReadiness(source, draft, changes, undefined)).toEqual(refused);
+    expect(rebuildReadiness(source, draft, changes, "   ")).toEqual(refused);
+    expect(rebuildReadiness(source, draft, changes, NOTE).ready).toBe(true);
+  });
+
+  it("asks for a change before the note (CS-09)", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    expect(rebuildReadiness(source, draft, changeSet(source, draft), "").reason).toBe(NO_CHANGES_REASON);
   });
 
   it("asks for the missing publish requirement first when both are outstanding", () => {
@@ -743,13 +780,87 @@ describe("rebuildReadiness", () => {
     // of the minimum record.
     draftNode(draft, "n-prompt").children = [];
 
-    const readiness = rebuildReadiness(source, draft, changeSet(source, draft));
+    const readiness = rebuildReadiness(source, draft, changeSet(source, draft), NOTE);
 
     expect(readiness.ready).toBe(false);
     expect(readiness.blocking.map((item) => item.key)).toEqual(["evidence"]);
     expect(readiness.reason).toBe(
       "To publish, add one piece of evidence, such as a result, a screenshot or an eval run."
     );
+  });
+});
+
+// =============================================================================
+// Marks (CS-09)
+// =============================================================================
+
+describe("rebuildMarks", () => {
+  const kinds = (source: BuildRecord, draft: BuildRecord) =>
+    Object.fromEntries([...rebuildMarks(source, draft).marks].map(([id, mark]) => [id, mark.kind]));
+
+  it("marks every step of an untouched fork Unchanged and lists nothing removed", () => {
+    const source = sourceRecord();
+    const marks = rebuildMarks(source, forkOf(source));
+    expect([...marks.marks.values()].every((mark) => mark.kind === "unchanged")).toBe(true);
+    expect(marks.marks.size).toBe(3);
+    expect(marks.removed).toEqual([]);
+  });
+
+  it("marks an edited step Changed, and agrees with the Δ lines", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draftNode(draft, "n-prompt").payload = { text: "Write a short reply", model: "Llama 3 70B" };
+    expect(kinds(source, draft)).toEqual({ "d:n-prompt": "changed", "d:n-result": "unchanged", "d:n-code": "unchanged" });
+    expect(changeSet(source, draft).changed.map((change) => change.node_id)).toEqual(["d:n-prompt"]);
+  });
+
+  it("marks a new step Added and lists a missing one as Removed", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draft.tree.push(node({ id: "d:new", type: "prompt", title: "Summarise", payload: { text: "Summarise it" } }, null, 2));
+    draft.tree = draft.tree.filter((root) => root.id !== "d:n-code");
+    const marks = rebuildMarks(source, draft);
+    expect(marks.marks.get("d:new")).toEqual({ kind: "added" });
+    expect(marks.removed.map((step) => step.node_id)).toEqual(["n-code"]);
+  });
+
+  it("marks only the step that moved, from its place in the source", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    const [prompt, code] = draft.tree;
+    draft.tree = [code, prompt];
+    // Source order: n-prompt 1, n-result 2, n-code 3. Only the wrapper was dragged.
+    expect(rebuildMarks(source, draft).marks.get("d:n-code")).toEqual({ kind: "moved", from: 3 });
+    expect(kinds(source, draft)).toEqual({ "d:n-prompt": "unchanged", "d:n-result": "unchanged", "d:n-code": "moved" });
+  });
+
+  it("says a step is edited, not moved, when it was both", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    const [prompt, code] = draft.tree;
+    code.payload = { language: "py", source: "run()" };
+    draft.tree = [code, prompt];
+    expect(rebuildMarks(source, draft).marks.get("d:n-code")).toEqual({ kind: "changed" });
+  });
+
+  it("says so, instead of guessing, when a pair rests on place alone", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    const wrapper = draftNode(draft, "n-code");
+    wrapper.title = "Something else";
+    wrapper.payload = { language: "py", source: "other()" };
+    expect(rebuildMarks(source, draft).marks.get("d:n-code")).toEqual({
+      kind: "unsure",
+      sourceNodeId: "n-code",
+      sourceTitle: "The wrapper",
+    });
+  });
+
+  it("calls a plain rename a change, not a doubt: the payload still agrees", () => {
+    const source = sourceRecord();
+    const draft = forkOf(source);
+    draftNode(draft, "n-code").title = "The wrapper, renamed";
+    expect(rebuildMarks(source, draft).marks.get("d:n-code")?.kind).toBe("changed");
   });
 });
 

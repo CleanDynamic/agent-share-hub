@@ -164,6 +164,12 @@ export interface ChangeLine {
 export interface NodeMatch {
   source: BuildNode;
   draft: BuildNode;
+  /**
+   * False where the pair rests on place alone: same parent, same type, same
+   * position in the run, with a different title and no carried identity. The
+   * composer says so (CS-09) instead of guessing.
+   */
+  sure: boolean;
 }
 
 export interface NodeMatching {
@@ -179,6 +185,9 @@ export interface NodeMatching {
 /** What the gate says when a fork has been published untouched. */
 export const NO_CHANGES_REASON =
   "A rebuild has to change something. Adjust a part, add one, or remove one — then publish.";
+
+/** What the gate says when a rebuild has changes but no note (CS-09). */
+export const NOTE_REQUIRED_REASON = "Say what you changed and why, in one line.";
 
 /** Longest a value may run inside a change line before it is clipped. */
 const LINE_VALUE_MAX = 60;
@@ -338,10 +347,10 @@ export function matchNodes(
   const free = (source: BuildNode, draft: BuildNode) =>
     !draftBySource.has(source.id) && !sourceByDraft.has(draft.id);
 
-  const pair = (source: BuildNode, draft: BuildNode) => {
+  const pair = (source: BuildNode, draft: BuildNode, sure = true) => {
     draftBySource.set(source.id, draft.id);
     sourceByDraft.set(draft.id, source.id);
-    pairs.push({ source, draft });
+    pairs.push({ source, draft, sure });
     queue.push([source.id, draft.id]);
   };
 
@@ -385,7 +394,18 @@ export function matchNodes(
       const sourceRun = unmatched(ofType(sourceLeft), draftBySource);
       const draftRun = unmatched(ofType(draftLeft), sourceByDraft);
       const runs = Math.min(sourceRun.length, draftRun.length);
-      for (let i = 0; i < runs; i += 1) pair(sourceRun[i], draftRun[i]);
+      for (let i = 0; i < runs; i += 1) {
+        // A pair by place alone is sure while one cue still agrees: the title
+        // (an edited step) or the whole payload (a renamed step). With both
+        // gone there is nothing but position, and the composer asks.
+        const [before, after] = [sourceRun[i], draftRun[i]];
+        pair(
+          before,
+          after,
+          sameText(trimToNull(before.title), trimToNull(after.title)) ||
+            sameValue(payloadOf(before), payloadOf(after))
+        );
+      }
     }
   }
 
@@ -524,6 +544,92 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
     events_added: eventsAdded(source, draft),
     header: headerChanges(source, draft, matching.draftBySource),
   };
+}
+
+// =============================================================================
+// Marks (CS-09)
+// =============================================================================
+
+/** What one step is, against the build it was forked from. */
+export type StepMark =
+  | { kind: "unchanged" }
+  | { kind: "changed" }
+  | { kind: "added" }
+  | { kind: "moved"; from: number }
+  /** Paired by place alone. `sourceTitle` is the source step it was paired with. */
+  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null };
+
+export interface RebuildMarks {
+  /** Draft node id -> its mark. Every draft node has one. */
+  marks: Map<string, StepMark>;
+  /** Source steps with no draft counterpart: no tile, so they are listed. */
+  removed: NodeRef[];
+}
+
+/**
+ * The mark on every step of a rebuild's draft (CS-09). One model for every
+ * place that draws a rebuild, built from the same matching changeSet uses, so
+ * a mark and a Δ line can never disagree.
+ *
+ * Changed wins over Moved: a step that was edited and moved reads as edited,
+ * and the Δ line says the rest. Moved is a change of order among the steps that
+ * exist on both sides, so adding or removing a neighbour never moves anyone.
+ * "Moved from Step 5" counts from the source's own order, steps numbered from 1.
+ */
+export function rebuildMarks(source: BuildRecord, draft: BuildRecord): RebuildMarks {
+  const matching = matchNodes(source.tree, draft.tree);
+  const changes = changeSet(source, draft);
+  const changed = new Set(changes.changed.map((node) => node.node_id));
+
+  const sourceOrder = new Map(flattenTree(source.tree).map(({ node }, index) => [node.id, index]));
+  const draftOrder = new Map(flattenTree(draft.tree).map(({ node }, index) => [node.id, index]));
+  const bySource = [...matching.pairs].sort((a, b) => (sourceOrder.get(a.source.id) ?? 0) - (sourceOrder.get(b.source.id) ?? 0));
+  const byDraft = [...matching.pairs].sort((a, b) => (draftOrder.get(a.draft.id) ?? 0) - (draftOrder.get(b.draft.id) ?? 0));
+  const sourceRank = new Map(bySource.map((pair, rank) => [pair.draft.id, rank]));
+  // The steps that kept their order are the longest run that still reads in
+  // source order; only the others moved, so one step dragged across five does
+  // not mark the five it passed.
+  const stayed = new Set(
+    longestRun(byDraft.map((pair) => sourceRank.get(pair.draft.id) ?? 0)).map((index) => byDraft[index].draft.id)
+  );
+
+  const marks = new Map<string, StepMark>();
+  for (const node of matching.addedNodes) marks.set(node.id, { kind: "added" });
+  byDraft.forEach((pair) => {
+    const id = pair.draft.id;
+    if (!pair.sure) {
+      marks.set(id, { kind: "unsure", sourceNodeId: pair.source.id, sourceTitle: trimToNull(pair.source.title) });
+    } else if (changed.has(id)) {
+      marks.set(id, { kind: "changed" });
+    } else if (!stayed.has(id)) {
+      marks.set(id, { kind: "moved", from: (sourceOrder.get(pair.source.id) ?? 0) + 1 });
+    } else {
+      marks.set(id, { kind: "unchanged" });
+    }
+  });
+
+  return { marks, removed: changes.removed };
+}
+
+/** Indexes of one longest strictly increasing run of `values`, in order. */
+function longestRun(values: number[]): number[] {
+  const length: number[] = [];
+  const back: number[] = [];
+  let best = -1;
+  values.forEach((value, i) => {
+    length[i] = 1;
+    back[i] = -1;
+    for (let j = 0; j < i; j += 1) {
+      if (values[j] < value && length[j] + 1 > length[i]) {
+        length[i] = length[j] + 1;
+        back[i] = j;
+      }
+    }
+    if (best < 0 || length[i] > length[best]) best = i;
+  });
+  const out: number[] = [];
+  for (let at = best; at >= 0; at = back[at]) out.unshift(at);
+  return out;
 }
 
 /** added + removed + changed. The count the gate and the card both want. */
@@ -879,15 +985,34 @@ function clip(value: string): string {
 export function rebuildReadiness(
   source: BuildRecord,
   draft: BuildRecord,
-  changes: ChangeSet
+  changes: ChangeSet,
+  note: string | null | undefined
 ): PublishReadiness {
   const base = publishReadiness(draft.build, draft.tree, draft.nodeTypes);
   if (!base.ready) return base;
 
-  const diverged = changeCount(changes) > 0 || changes.outcome_changed;
-  if (diverged) return base;
+  // CS-09: a new title or description counts as a change, so it can be posted
+  // (it is then left out of the feed and Builds: see isLightRebuild). The cover
+  // and a longer sequence still do not.
+  const diverged =
+    changeCount(changes) > 0 || changes.outcome_changed || changes.title_changed;
+  if (!diverged) return { ready: false, blocking: base.blocking, reason: NO_CHANGES_REASON };
 
-  return { ready: false, blocking: base.blocking, reason: NO_CHANGES_REASON };
+  // CS-09: a rebuild says what it changed and why. One line, required.
+  if (!trimToNull(note)) {
+    return { ready: false, blocking: base.blocking, reason: NOTE_REQUIRED_REASON };
+  }
+
+  return base;
+}
+
+/**
+ * A rebuild whose only changes are its title or its description (CS-09). It can
+ * be posted, but the feed and Builds leave it out: no step differs from its
+ * source, so there is nothing new to read.
+ */
+export function isLightRebuild(changes: ChangeSet): boolean {
+  return changeCount(changes) === 0;
 }
 
 // =============================================================================

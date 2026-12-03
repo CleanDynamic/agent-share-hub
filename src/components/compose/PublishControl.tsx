@@ -60,6 +60,7 @@ import type { RebuildCreditSource } from "@/components/build/rebuildCredit";
 import type { RebuildDiff } from "@/hooks/useRebuildDiff";
 import { hasTitle, NO_TITLE } from "@/lib/build/publish";
 import {
+  NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   galleryShortfall,
   galleryThreshold,
@@ -247,8 +248,8 @@ export function PublishControl({
     // No source means no diff, and no diff means nothing can be PROVEN
     // unchanged. Publishing is never blocked on a question we cannot ask.
     if (!source || !draft || !changes) return null;
-    return rebuildReadiness(source, draft, changes);
-  }, [isRebuild, rebuild?.changes, rebuild?.draft, rebuild?.source]);
+    return rebuildReadiness(source, draft, changes, note);
+  }, [isRebuild, rebuild?.changes, rebuild?.draft, rebuild?.source, note]);
 
   /**
    * What the sheet gates on: the live base requirements, plus the divergence
@@ -264,7 +265,7 @@ export function PublishControl({
    * recognised by the reason it is exported with rather than re-derived here.
    */
   const gated =
-    readiness.ready && rebuildGate?.reason === NO_CHANGES_REASON
+    readiness.ready && (rebuildGate?.reason === NO_CHANGES_REASON || rebuildGate?.reason === NOTE_REQUIRED_REASON)
       ? rebuildGate
       : readiness;
   // SV-07 P8: the sheet's Publish waits for a title too, and says so.
