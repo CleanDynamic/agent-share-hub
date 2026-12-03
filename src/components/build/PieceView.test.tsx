@@ -86,4 +86,33 @@ describe("PieceView", () => {
     const link = screen.getByRole("link", { name: "Open in Bakery homepage" });
     expect(link.getAttribute("href")).toBe("/b2/bakery#session-s2");
   });
+
+  it("draws the saved copy of a piece the build no longer has, with 'No longer in the build' beside the link", () => {
+    const saved = { title: "Gone", model: null, prompts: [{ text: "First saved words" }], nodes: [{ id: "x1", type: "prompt", title: null, note: null, payload: { text: "First saved words" }, children: [] }, { id: "x2", type: "prompt", title: null, note: null, payload: { text: "Second saved words" }, children: [] }], source: {} };
+    draw(<PieceView piece={{ kind: "session", key: "gone" }} build={build} reader={view} saved={saved} />);
+    const piece = screen.getByTestId("piece-view");
+    expect(piece.getAttribute("data-source")).toBe("saved");
+    expect(has(piece, "First saved words")).toBe(true);
+    expect(has(piece, "Second saved words")).toBe(true);
+    expect(screen.getByTestId("piece-view-gone").textContent).toBe("No longer in the build");
+    expect(screen.queryByTestId("piece-view-old")).toBeNull();
+  });
+
+  it("draws an old session copy (prompt text only) as prompt tiles, with 'Saved before full copies were kept'", () => {
+    const old = { title: "Old", model: null, prompts: [{ text: "Only the words" }, { text: "And these" }], source: {} };
+    draw(<PieceView piece={{ kind: "session", key: "gone" }} build={build} reader={view} saved={old} />);
+    const piece = screen.getByTestId("piece-view");
+    expect(has(piece, "Only the words")).toBe(true);
+    expect(has(piece, "And these")).toBe(true);
+    expect(screen.getByTestId("piece-view-old").textContent).toBe("Saved before full copies were kept");
+  });
+
+  it("draws a quote's saved copy even when the build still has the piece", () => {
+    const quoted = { type: "session", title: "As quoted", payload: {}, steps: [], nodes: [{ id: "q1", type: "prompt", title: null, note: null, payload: { text: "As it was when quoted" }, children: [] }], source: {} };
+    draw(<PieceView piece={{ kind: "session", key: "s1" }} build={build} reader={view} saved={quoted} prefer="saved" />);
+    const piece = screen.getByTestId("piece-view");
+    expect(has(piece, "As it was when quoted")).toBe(true);
+    expect(has(piece, "Write the brief")).toBe(false);
+    expect(screen.queryByTestId("piece-view-gone")).toBeNull();
+  });
 });

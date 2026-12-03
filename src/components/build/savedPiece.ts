@@ -56,13 +56,14 @@ function sessionOf(value: unknown, key: string): CopySession | null {
   if (!isRecord(value)) return null;
   const source = isRecord(value.source) ? value.source : {};
   const facts = isRecord(value.facts) ? value.facts : {};
+  const own = isRecord(value.payload) ? value.payload : {};
   // A copy that keeps its nodes is read as they are; an older one holds the prompts' text, one tile each.
   const nodes = Array.isArray(value.nodes) ? nodesOf(value.nodes, key) : nodesOf(Array.isArray(value.prompts) ? value.prompts.map((prompt) => (isRecord(prompt) ? { type: "prompt", payload: { text: prompt.text, ...(prompt.sent_by ? { sent_by: prompt.sent_by } : null) } } : prompt)) : [], key);
   return {
     key,
     title: str(value.title),
-    model: str(value.model) ?? str(facts.model),
-    tool: str(source.tool),
+    model: str(value.model) ?? str(own.model) ?? str(facts.model),
+    tool: str(source.tool) ?? str(own.tool),
     date: str(source.date),
     nodes,
   };
