@@ -25,6 +25,7 @@ import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type 
 import { DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
+import { countsLine } from "@/lib/social";
 import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
@@ -522,12 +523,14 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
 }
 
 /** CS-04 P3: the session's comment count with its facts: its steps' comments, together; nothing when there are none. */
-function SessionCommentFact({ kit, ids }: { kit: StepWindowKit; ids: readonly string[] }) {
-  const { rows } = useWindowComments(kit.buildId, ids, true);
-  if (rows.length === 0) return null;
+function SessionCommentFact({ kit, ids, sessionKey }: { kit: StepWindowKit; ids: readonly string[]; sessionKey: string }) {
+  const { rows } = useWindowComments(kit.buildId, ids, true, sessionKey);
+  const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
+  const line = countsLine({ comments: rows.length - suggestions, suggestions });
+  if (!line) return null;
   return (
     <span data-testid="session-comment-count" style={factTag}>
-      {STEP_WINDOW_COPY.comments(rows.length)}
+      {line}
     </span>
   );
 }
@@ -539,7 +542,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
   const facts = [group.tool, group.model, groupKind(group) === "legacy" ? null : shortDay(group.startedAt)].filter((fact): fact is string => Boolean(fact));
   return (
     <>
-      <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} /> : null}</Facts>
+      <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
       {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
       <Section label={PART_WINDOW_COPY.tiles}>

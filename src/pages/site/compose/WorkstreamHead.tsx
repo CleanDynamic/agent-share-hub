@@ -7,6 +7,7 @@
    In code a part is a "workstream", because "part" already means a tile or a session here. The head writes nothing: its
    callbacks (`ops`) are the maker's, and a reader's head is drawn without them. */
 
+import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { FindHit } from "@/components/build/FindHit";
 import { NO_SHRINK, TITLE_LINE, fullText } from "@/lib/theme/truncate";
 import { useItemRing } from "./buildFocus";
@@ -235,6 +236,7 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
   const { part, phone, first, last, controls, onToggle, ops, onColour } = props;
   /* CA-22 P4: the count ("2 sessions" to "1 session") crossfades when a session joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(part.sessions);
+  const conversation = usePieceCountsLine("part", part.key);
   const drop = useNestWorkstream(part.key);
   const drag = useNestWorkstreamDrag(part.key);
   const [hovered, setHovered] = useState(false);
@@ -322,6 +324,12 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
         ) : (
           <span style={{ flex: "1 1 0", minWidth: 0 }} />
         )}
+        {/* CS-07: the part's own conversation, "3 comments · 1 suggestion"; nothing at zero. */}
+        {conversation ? (
+          <span data-testid="workstream-conversation" style={{ ...quiet, userSelect: "none" }}>
+            {conversation}
+          </span>
+        ) : null}
         <span ref={countRef} data-testid="workstream-count" style={{ ...quiet, userSelect: "none", ...(phone ? { fontFamily: DM_MONO, fontSize: 13, color: t.label } : null) }}>
           {WORKSTREAM_HEAD_COPY.count(part.sessions)}
         </span>

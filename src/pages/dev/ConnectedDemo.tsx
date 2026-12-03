@@ -17,6 +17,9 @@
      Comment, Suggest an edit and Rebuild from here. `&as=builder` sees Edit. `?shot=prompt&open=b4` has every optional field filled;
      `open=b5` a used suggestion; `?shot=part&open=node:b7` code, `node:b8` a check, `node:b9` a tool; `?shot=part` Session 4.
 
+   - CS-07 `comments`: a comment of each kind (a quote, a quote the piece changed since, a suggestion, a used suggestion, outputs, a deleted comment with
+     replies), the box open in a mode (`&box=quote|suggest|output|secret|offer`), and the List with each piece's conversation count.
+
    `?w=<px>` sets the List's or the post's width; `?select=<id>` the selected tile (default b4).
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
@@ -59,9 +62,10 @@ import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
+import { CommentsShot } from "./ConnectedComments";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -170,6 +174,10 @@ function ConnectedShots(_: DesignPageProps) {
 
   if (shot === "page") {
     return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} />;
+  }
+
+  if (shot === "comments") {
+    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
   }
 
   if (shot === "menus") {

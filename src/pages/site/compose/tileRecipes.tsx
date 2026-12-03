@@ -168,6 +168,28 @@ export const FOOT_LINK: CSSProperties = { ...type(textStep.meta, 500, t.text2), 
 
 /* ── what a tile holds ── */
 
+/** CS-07 (the recipe CS-01 Part 1 specifies; CS-01 itself has not run on this branch's main): the notepad layer, the surface a step's
+    key text sits on. `t.notepad` with the `t.notepadEdge` ring, radius `r.card`, padded 10 12 (8 10 on a phone), its left edge in line
+    with the number badge. Nowhere else draws its own. */
+export const KEY_TEXT_LAYER = (phone = false): CSSProperties => ({
+  background: t.notepad,
+  boxShadow: `inset 0 0 0 1px ${t.notepadEdge}`,
+  borderRadius: r.card,
+  padding: phone ? "8px 10px" : "10px 12px",
+  marginLeft: TILE_INDENT,
+  boxSizing: "border-box",
+  minWidth: 0,
+});
+
+/** The key text's layer around whatever draws the text. */
+export function KeyText({ children, phone = false, testId = "key-text" }: { children: ReactNode; phone?: boolean; testId?: string }) {
+  return (
+    <div data-testid={testId} style={KEY_TEXT_LAYER(phone)}>
+      {children}
+    </div>
+  );
+}
+
 /** Synth 09: a tile's text, 15 Text 2. */
 export const PROMPT_TEXT: CSSProperties = { ...type(textStep.body, 400, t.text2, 22), margin: 0, ...PREVIEW };
 export const BODY_LINE: CSSProperties = { ...type(textStep.body, 400, t.text, 22), margin: 0, overflowWrap: "anywhere" };

@@ -78,6 +78,7 @@ import { MenuButton } from "@/components/brand/MenuButton";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
+import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
@@ -1341,6 +1342,9 @@ function numberIn(steps: readonly Step[], id: string): Step["number"] | undefine
   return undefined;
 }
 
+/** The facts a foot has room for are three: the conversation count takes the last place, and the step's own facts the two before it. */
+const withCounts = (facts: readonly string[], counts: string | null): readonly string[] => (counts ? [...facts.slice(0, 2), counts] : facts);
+
 /**
  * The foot of every tile: its "Uses" chips, then one mono line of at most three counted facts with at most one link. "Send
  * with the step above" shares that line, so a tile that can take it needs no row of its own.
@@ -1349,12 +1353,14 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const INDENT = useTileIndent();
   const nest = useNestAvailable(step);
   const onMap = useOnMap();
+  /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
+  const counts = usePieceCountsLine("node", step.id);
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false })} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
     </>
   );
 }
