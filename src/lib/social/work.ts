@@ -67,7 +67,8 @@ export const WORK_COPY = {
   removeOutput: "Remove the output",
   outputFrom: (place: string) => `from ${place}`,
   fileKind: { image: "Image", video: "Video", file: "File" } as Record<MediaKind, string>,
-  secretFound: (kind: string) => `This looks like ${kind}. Take it out before you attach it.`,
+  secretFound: (where: string, preview: string) => `${where} contains something that looks like a key: ${preview}. Remove it before posting.`,
+  secretWhere: { words: "Your comment", suggestion: "Your suggestion", output: "The output" },
   tooBig: (limit: string) => `Too big. ${limit} max.`,
   uploadFailed: "The file didn't upload.",
   /** Counts on tiles and heads. */

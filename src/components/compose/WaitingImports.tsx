@@ -19,7 +19,7 @@
 
 import { useState } from "react";
 import type { CSSProperties } from "react";
-import type { WaitingImport } from "@/lib/build/imports";
+import { keysRemovedLine, type WaitingImport } from "@/lib/build/imports";
 import { bodyText, labelText } from "@/components/build/tokens";
 import { workspaceCard } from "@/components/shell/WorkspaceBar";
 import { r } from "@/lib/theme/radius";
@@ -129,9 +129,7 @@ function countsLine(item: WaitingImport): string {
 function secretsLine(item: WaitingImport): string | null {
   const total = item.secret_findings.reduce((sum, finding) => sum + finding.count, 0);
   if (total === 0) return null;
-  return total === 1
-    ? "1 secret was removed before it arrived."
-    : `${total} secrets were removed before they arrived.`;
+  return keysRemovedLine(total);
 }
 
 /** Secondary: a hairline on the glass-2 ground, the page's own treatment. */

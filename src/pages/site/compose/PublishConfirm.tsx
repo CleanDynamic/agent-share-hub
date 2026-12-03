@@ -66,6 +66,9 @@ export function PublishConfirm({ open, title, rows, onCancel, onPublish }: Publi
           <p data-testid="confirm-private" style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>
             {CONFIRM_COPY.privateRow}
           </p>
+          <p data-testid="confirm-reuse" style={{ ...text(textStep.meta, 400, t.text2), margin: "12px 0 0" }}>
+            {CONFIRM_COPY.reuse}
+          </p>
         </section>
       </ActionSheet>
     );
@@ -77,6 +80,11 @@ export function PublishConfirm({ open, title, rows, onCancel, onPublish }: Publi
       title={CONFIRM_COPY.title(title)}
       width={MODAL_WIDTH.standard}
       testId="publish-confirm"
+      after={
+        <p data-testid="confirm-reuse" style={{ ...text(textStep.meta, 400, t.text2), margin: 0, padding: "0 20px 14px" }}>
+          {CONFIRM_COPY.reuse}
+        </p>
+      }
       body={
         <>
           <p data-testid="confirm-line" style={LINE}>

@@ -566,14 +566,16 @@ export function PublishSheet({
               secrets.map((secret, index) => (
                 <p key={`${secret.nodeId}-${secret.field}-${index}`} role="alert" data-testid="publish-secret" style={{ ...dataText, margin: 0, color: t.text }}>
                   {POSTING_COPY.secretFound(secret)}{" "}
+                  {secret.nodeId ? (
                   <button
                     type="button"
                     data-testid="publish-secret-link"
-                    onClick={() => goTo(() => onFocusStep?.(secret.nodeId))}
+                    onClick={() => goTo(() => onFocusStep?.(secret.nodeId as string))}
                     style={{ ...dataText, padding: 0, background: "transparent", borderWidth: 0, borderStyle: "none", color: t.action, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
                   >
                     {POSTING_COPY.goToStep(secret)}
                   </button>
+                  ) : null}
                 </p>
               ))
             ) : !canPublish && readiness.reason ? (

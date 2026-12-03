@@ -9,8 +9,10 @@ import type { NodeTree } from "./types";
 import { locateSecrets } from "@/lib/secrets/scan";
 
 export interface StepSecret {
-  /** The node the text is in. Link to this one. */
-  nodeId: string;
+  /** The node the text is in. Link to this one. Null for text kept on the build itself (its title, description, post or sessions). */
+  nodeId: string | null;
+  /** Where it is, as the sentence names it: "Step 6", "A tile", "The build's title". */
+  where: string;
   /** The top-level step it belongs to: "6", or "3.1". Null when the node is in no step (a setup tile). */
   stepNumber: string | null;
   /** The field it is in: "title", "note", or the payload key with a dot for each level in. */
@@ -42,7 +44,7 @@ export function scanTreeForSecrets(tree: readonly NodeTree[]): StepSecret[] {
       ...stringsOf(node.payload, ""),
     ];
     for (const { field, text } of texts) {
-      for (const hit of locateSecrets(text)) found.push({ nodeId: node.id, stepNumber: number, field, kind: hit.kind, preview: hit.preview });
+      for (const hit of locateSecrets(text)) found.push({ nodeId: node.id, where: number ? `Step ${number}` : node.type === "result" ? "The result" : "A tile", stepNumber: number, field, kind: hit.kind, preview: hit.preview });
     }
     for (const child of node.children ?? []) visit(child, number);
   };
@@ -54,11 +56,55 @@ export function scanTreeForSecrets(tree: readonly NodeTree[]): StepSecret[] {
     .map(({ s }) => s);
 }
 
+/** What a build keeps on itself, outside its steps: the columns a reader sees, and the JSON a post and the sessions are drawn from. */
+export interface BuildTexts {
+  title?: string | null;
+  outcome?: string | null;
+  rebuild_note?: string | null;
+  live_url?: string | null;
+  repo_url?: string | null;
+  post_doc?: unknown;
+  making?: unknown;
+}
+
+/** A picture or file of the post: its caption and the words set beside it. */
+export interface MediaTexts {
+  caption?: string | null;
+  post_text?: string | null;
+}
+
+const BUILD_PLACES: { key: keyof BuildTexts; where: string }[] = [
+  { key: "title", where: "The build's title" },
+  { key: "outcome", where: "The build's description" },
+  { key: "rebuild_note", where: "The rebuild note" },
+  { key: "live_url", where: "The live link" },
+  { key: "repo_url", where: "The repository link" },
+  { key: "post_doc", where: "The post" },
+  { key: "making", where: "A session" },
+];
+
+/**
+ * Everything the build holds that a reader can see: every step (`scanTreeForSecrets`), then the build's own title, description,
+ * links, rebuild note, the post above it (its document and the words set beside its pictures) and its sessions (titles, notes,
+ * setup lines). Steps first, in order.
+ */
+export function scanBuildForSecrets(build: BuildTexts, tree: readonly NodeTree[], media: readonly MediaTexts[] = []): StepSecret[] {
+  const found = scanTreeForSecrets(tree);
+  const add = (where: string, field: string, text: string) => {
+    for (const hit of locateSecrets(text)) found.push({ nodeId: null, where, stepNumber: null, field, kind: hit.kind, preview: hit.preview });
+  };
+  for (const { key, where } of BUILD_PLACES) for (const { field, text } of stringsOf(build[key], "")) add(where, field, text);
+  media.forEach((row, index) => {
+    if (row.caption) add("The post", `media.${index}.caption`, row.caption);
+    if (row.post_text) add("The post", `media.${index}.post_text`, row.post_text);
+  });
+  return found;
+}
+
 export const POSTING_COPY = {
   /** The line beside a blocked Post: names the step, shows the masked value, says what to do. */
-  secretFound: (secret: Pick<StepSecret, "stepNumber" | "preview">): string =>
-    `${secret.stepNumber ? `Step ${secret.stepNumber}` : "A tile"} contains something that looks like a key: ${secret.preview}. Remove it before posting.`,
-  /** The link on that line. */
+  secretFound: (secret: Pick<StepSecret, "where" | "preview">): string => `${secret.where} contains something that looks like a key: ${secret.preview}. Remove it before posting.`,
+  /** The link on that line, for a secret in a step or tile. */
   goToStep: (secret: Pick<StepSecret, "stepNumber">): string => (secret.stepNumber ? `Go to step ${secret.stepNumber}` : "Go to the tile"),
   /** A file with a key in it, refused before it is attached to a post or comment. */
   fileHasSecret: (name: string, preview: string): string => `${name} contains something that looks like a key: ${preview}. Remove it before attaching.`,

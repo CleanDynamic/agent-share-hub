@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { locateSecrets } from "@/lib/secrets/scan";
 import type { NodeTree } from "./types";
-import { POSTING_COPY, scanTreeForSecrets } from "./secretScan";
+import { POSTING_COPY, scanBuildForSecrets, scanTreeForSecrets } from "./secretScan";
 
 const node = (id: string, position: number, over: Record<string, unknown> = {}): NodeTree =>
   ({ id, build_id: "b1", parent_id: null, position, type: "prompt", title: null, note: null, payload: { text: `Prompt ${id}` }, source_ref: null, event_id: null, is_gap: false, created_at: "2026-12-01T09:00:00.000Z", children: [], ...over }) as unknown as NodeTree;
@@ -57,5 +57,52 @@ describe("scanTreeForSecrets", () => {
     expect(scanTreeForSecrets([node("a", 1), node("b", 2)])).toEqual([]);
     const child = node("k", 1, { parent_id: "a", payload: { text: NFP } });
     expect(scanTreeForSecrets([node("a", 1, { children: [child] })]).map((s) => [s.nodeId, s.stepNumber])).toEqual([["k", "1"]]);
+  });
+});
+
+/* The fields a build holds that a reader can see: one test each, so a field added later that nobody scans is a failing test, not a leak. */
+describe("scanBuildForSecrets reads", () => {
+  const key = `NETLIFY_AUTH_TOKEN=${NFP}`;
+  const hits = (build: Parameters<typeof scanBuildForSecrets>[0], tree: NodeTree[] = [], media: Parameters<typeof scanBuildForSecrets>[2] = []) => scanBuildForSecrets(build, tree, media);
+
+  it("the prompt's own words", () => {
+    expect(hits({}, [node("a", 1, { payload: { text: key } })]).map((s) => [s.where, s.field])).toEqual([["Step 1", "text"]]);
+  });
+  it("a code tile's body", () => {
+    expect(hits({}, [node("a", 1, { type: "code", payload: { code: `export ${key}\nnpm run deploy`, language: "bash" } })]).map((s) => [s.where, s.field])).toEqual([["Step 1", "code"]]);
+  });
+  it("the text of a file sent with a step", () => {
+    const file = node("f", 1, { type: "file", parent_id: "a", payload: { file_name: ".env", lines: ["A=1", key], preview: key } });
+    const found = hits({}, [node("a", 1, { children: [file] })]);
+    expect(found.map((s) => [s.nodeId, s.where])).toEqual([["f", "Step 1"], ["f", "Step 1"]]);
+    expect(found.map((s) => s.field).sort()).toEqual(["lines.1", "preview"]);
+  });
+  it("a session's notes", () => {
+    const making = { sessions_meta: { "typed-1": { tool: "claude-code", date: "", title: "Deploy", startedWith: key, ownCopy: "branch deploy" } } };
+    expect(hits({ making }).map((s) => [s.where, s.field])).toEqual([["A session", "sessions_meta.typed-1.startedWith"]]);
+  });
+  it("the setup text", () => {
+    const setup = node("s", 1, { type: "setup", payload: { setup: true, text: `Set up\n${key}`, variables: [{ name: "X", value: key }] } });
+    expect(hits({}, [setup]).map((s) => s.field).sort()).toEqual(["text", "variables.0.value"]);
+  });
+  it("the build's title and description", () => {
+    expect(hits({ title: `Deploy ${key}` }).map((s) => [s.where, s.field])).toEqual([["The build's title", ""]]);
+    expect(hits({ outcome: `Ships with ${key}` }).map((s) => s.where)).toEqual(["The build's description"]);
+  });
+  it("the post group above the build: its document, and the words beside its pictures", () => {
+    const post_doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Use ${key}` }] }] };
+    expect(hits({ post_doc }).map((s) => [s.where, s.field])).toEqual([["The post", "content.0.content.0.text"]]);
+    expect(hits({}, [], [{ caption: "a screenshot", post_text: key }, { caption: key }]).map((s) => [s.where, s.field])).toEqual([["The post", "media.0.post_text"], ["The post", "media.1.caption"]]);
+  });
+  it("the result", () => {
+    expect(hits({}, [node("a", 1), node("r", 2, { type: "result", payload: { summary: `Deployed with ${key}` } })]).map((s) => [s.where, s.field])).toEqual([["The result", "summary"]]);
+  });
+  it("and says nothing for a clean build", () => {
+    expect(hits({ title: "Inbox triage agent", outcome: "Sorts a full inbox.", making: { sessions: [{ client: "claude-code", model: "x", prompts: 3, turns: 9 }] } }, [node("a", 1)])).toEqual([]);
+  });
+  it("names the place in the sentence, with no link for the build's own text", () => {
+    const [hit] = hits({ title: key });
+    expect(hit.nodeId).toBeNull();
+    expect(POSTING_COPY.secretFound(hit)).toBe("The build's title contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting.");
   });
 });

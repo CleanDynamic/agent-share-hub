@@ -81,7 +81,8 @@ import {
 } from "@/lib/build";
 import { chipStyle } from "@/lib/theme/controls";
 import { SCRIM, elevation } from "@/lib/theme/elevation";
-import { POSTING_COPY, scanTreeForSecrets } from "@/lib/build/secretScan";
+import { useComposeMedia } from "@/hooks/useComposeMedia";
+import { POSTING_COPY, scanBuildForSecrets } from "@/lib/build/secretScan";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { data as dataText } from "@/lib/theme/type";
@@ -291,7 +292,8 @@ export function PublishControl({
   // SV-07 P8: the sheet's Publish waits for a title too, and says so.
   const titledReadiness = titled ? gated : { ...gated, ready: false, reason: NO_TITLE };
   // CS-12: a step that holds something that looks like a key blocks Post, in every step's every text. Live builds too.
-  const secrets = useMemo(() => scanTreeForSecrets(tree), [tree]);
+  const media = useComposeMedia();
+  const secrets = useMemo(() => scanBuildForSecrets(build, tree, media?.media ?? []), [build, tree, media?.media]);
   const sheetReadiness = secrets.length > 0 ? { ...titledReadiness, ready: false, reason: POSTING_COPY.secretFound(secrets[0]) } : titledReadiness;
 
   /**

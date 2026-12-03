@@ -96,6 +96,8 @@ import { IconAction, TextAction, TextBox, secondary, target } from "./commentCon
 import {
   OutputActions,
   OutputView,
+  SecretLines,
+  commentSecrets,
   WorkBox,
   RebuildReplyCard,
   WorkTile,
@@ -442,13 +444,15 @@ function Composer({
   const words = text.trim().length > 0;
 
   const live = work && work.kind !== "output" ? directory?.get(work.piece) ?? null : null;
-  const blocked = work?.kind === "output" && work.findings.length > 0;
+  const secrets = commentSecrets(text, work);
   const ready =
-    !work || work.kind === "quote" || work.kind === "offer"
+    secrets.length > 0
+      ? false
+      : !work || work.kind === "quote" || work.kind === "offer"
       ? words
       : work.kind === "suggestion"
         ? live !== null && suggestionIsChange(live.snapshot, work)
-        : outputFile(work) !== null && !blocked;
+        : outputFile(work) !== null;
 
   const attach = (how: "image" | "file" | "text") => {
     setProblem(null);
@@ -546,6 +550,7 @@ function Composer({
           Post
         </Button>
       </div>
+      <SecretLines secrets={secrets} />
       {workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
       {problem ? (
         <p role="alert" data-testid="work-problem" style={{ ...body, color: t.text, margin: 0 }}>
@@ -860,7 +865,8 @@ function InlineBox({
   const [sending, setSending] = useState(false);
   const phone = useIsPhone();
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
-  const empty = text.trim().length === 0;
+  const secrets = commentSecrets(text, null);
+  const empty = text.trim().length === 0 || secrets.length > 0;
 
   useEffect(() => {
     boxRef.current?.focus();
@@ -882,6 +888,7 @@ function InlineBox({
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <TextBox boxRef={boxRef} label={label} value={text} onChange={setText} />
+      <SecretLines secrets={secrets} />
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs }}>
         <Button type="submit" variant="outline" disabled={empty || sending} style={secondary(phone)}>
           {submitLabel}
