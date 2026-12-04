@@ -27,8 +27,6 @@ const SHOWN_DIRS = ["src/pages", "src/components"];
 const SHOWN_FILES = ["index.html", "public/ai.txt", "src/lib/build/buildfile.ts", "src/lib/build/layers.ts", "src/lib/build/shareMeta.ts", "src/lib/connect/connector.ts"];
 const EDGE_SHOWN = [
   "supabase/functions/generate-ai-pdf/index.ts",
-  "supabase/functions/create-donation-session/handler.ts",
-  "supabase/functions/create-project-package-session/index.ts",
   "supabase/functions/generate-build-layers/model.ts",
 ];
 const CONNECTOR = ["supabase/functions/mcp/index.ts", "supabase/functions/mcp/extract.ts", "supabase/functions/mcp/constants.ts", "supabase/functions/mcp/vocabulary.ts"];

@@ -11,17 +11,6 @@ verify_jwt = true
 # does not carry the CRON_SECRET secret in the `x-cron-secret` header.
 verify_jwt = false
 
-[functions.create-split-checkout-session]
-# SV-01: now true. A split checkout needs a signed-in buyer, and the price and
-# the splits are read from the database, never from the body.
-verify_jwt = true
-
-[functions.create-pwyw-checkout-session]
-# Still false: the buyer may be anonymous, as before. SV-01: the amount is held
-# between the item's floor and 1,000 pounds, the return addresses are checked,
-# and nothing is written to the item when a checkout starts.
-verify_jwt = false
-
 [functions.import-github-readme]
 # Still false. SV-01: the function only fetches api.github.com, built from a
 # checked github.com address, and refuses any other.

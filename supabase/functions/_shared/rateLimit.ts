@@ -27,9 +27,6 @@ export interface RateStore {
 
 /** The agreed limits, per caller address, one entry per function (G10). */
 export const RATE_RULES: Record<string, RateRule> = {
-  "create-pwyw-checkout-session": { limit: 10, windowSeconds: 600 },
-  "create-checkout-session": { limit: 10, windowSeconds: 600 },
-  "create-donation-session": { limit: 10, windowSeconds: 600 },
   "import-github-readme": { limit: 20, windowSeconds: 3600 },
   "generate-ai-pdf": { limit: 30, windowSeconds: 3600 },
 };
