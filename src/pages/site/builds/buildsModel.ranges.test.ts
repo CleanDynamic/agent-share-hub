@@ -131,12 +131,12 @@ describe("the groups", () => {
   it("every section carries its group, and the groups are Classification, Use, Structure and OpenBuilds in that order", () => {
     const sections = panelSections(ALL);
     const groups = sections.map((section) => section.group);
-    expect([...new Set(groups)]).toEqual(["Classification", "Use", "Structure", "OpenBuilds"]);
+    expect([...new Set(groups)]).toEqual(["Classification", "Rebuilds and likes", "Structure", "OpenBuilds"]);
     const of = (group: string) => sections.filter((section) => section.group === group).map((section) => section.id);
     expect(of("Classification")).toHaveLength(16);
     expect(of("Classification")).toContain("model");
     expect(of("Classification")).toContain("stack");
-    expect(of("Use")).toEqual(["rebuilds", "likes"]);
+    expect(of("Rebuilds and likes")).toEqual(["rebuilds", "likes"]);
     /* Patterns has no value yet, so it follows the rest of Structure (Part 2). */
     expect(of("Structure")).toEqual(["shape", "steps", "sessions", "pattern"]);
     expect(of("OpenBuilds")).toEqual(["open"]);

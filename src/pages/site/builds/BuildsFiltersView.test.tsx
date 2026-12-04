@@ -38,29 +38,29 @@ describe("groups and a name search", () => {
   it("the groups are buttons; Classification is current at first; each shows how many filters it holds", () => {
     draw((p) => ({ ...p, sections: p.sections.map((section) => (section.kind === "word" ? { ...section, options: section.options.map((option) => ({ ...option, checked: false })) } : section.kind === "scale" ? { ...section, segments: section.segments.map((segment) => ({ ...segment, on: false })) } : { ...section, value: [section.min, section.max] })) }));
     /* BF-09: a signed-in reader's saved sets are listed first, as Saved. */
-    expect(groups().map((button) => button.textContent)).toEqual(["Saved2", "Classification7", "Use2", "Structure1", "OpenBuilds1"]);
+    expect(groups().map((button) => button.textContent)).toEqual(["Saved2", "Classification7", "Rebuilds and likes2", "Structure1", "OpenBuilds1"]);
     expect(screen.getByRole("button", { name: /^Classification/ }).getAttribute("aria-current")).toBe("true");
-    expect(screen.getByRole("button", { name: /^Use/ }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Rebuilds and likes/ }).getAttribute("aria-current")).toBeNull();
   });
 
   it('a group with two filters holding a value shows "2 on"', () => {
     draw();
-    expect(screen.getByRole("button", { name: /^Use/ }).textContent).toBe("Use2 on");
+    expect(screen.getByRole("button", { name: /^Rebuilds and likes/ }).textContent).toBe("Rebuilds and likes2 on");
   });
 
-  it("choosing Use shows Use's filters and none of Classification's", () => {
+  it("choosing Rebuilds and likes shows its filters and none of Classification's", () => {
     draw();
     expect(shownNames()).toContain("Field");
-    fireEvent.click(screen.getByRole("button", { name: /^Use/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rebuilds and likes/ }));
     expect(shownNames()).toEqual(["Rebuilds", "Works on model"]);
-    expect(screen.getByRole("button", { name: /^Use/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Rebuilds and likes/ }).getAttribute("aria-current")).toBe("true");
   });
 
   it('typing "model" in Find a filter shows Works on model only, labelled with its group, and no group is current', () => {
     draw();
     fireEvent.change(screen.getByRole("searchbox", { name: "Find a filter" }), { target: { value: "model" } });
     expect(shownNames()).toEqual(["Works on model"]);
-    for (const name of ["Works on model"]) expect(within(screen.getByRole("region", { name })).getByText("Use")).toBeTruthy();
+    for (const name of ["Works on model"]) expect(within(screen.getByRole("region", { name })).getByText("Rebuilds and likes")).toBeTruthy();
     expect(groups().some((button) => button.getAttribute("aria-current") === "true")).toBe(false);
   });
 
@@ -219,10 +219,10 @@ describe("Autonomy", () => {
 /* ── BF-09 P2 (A10) ── */
 
 describe("number fields", () => {
-  /** Use's Rebuilds: 0 to 40, chosen 3 to no limit, 164 counted. */
+  /** the Rebuilds: 0 to 40, chosen 3 to no limit, 164 counted. */
   const reproductions = (onRange = vi.fn(), change: (props: BuildsFiltersViewProps) => BuildsFiltersViewProps = (p) => p) => {
     draw((p) => change({ ...p, onRange }));
-    fireEvent.click(screen.getByRole("button", { name: /^Use/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rebuilds and likes/ }));
     return { onRange, region: within(screen.getByRole("region", { name: "Rebuilds" })) };
   };
 

@@ -60,7 +60,7 @@ describe("the filter panel", () => {
 
   it("draws a number filter as two sliders that move with the keyboard and say what they hold", () => {
     const onRange = vi.fn();
-    drawFilters((p) => ({ ...p, filters: { ...p.filters, onRange } }), "Use");
+    drawFilters((p) => ({ ...p, filters: { ...p.filters, onRange } }), "Rebuilds and likes");
     const from = screen.getByRole("slider", { name: "Rebuilds from" });
     expect(from.getAttribute("aria-valuetext")).toBe("3 or more");
     expect(screen.getByRole("slider", { name: "Rebuilds to" }).getAttribute("aria-valuetext")).toBe("40 or more");
@@ -70,7 +70,7 @@ describe("the filter panel", () => {
   });
 
   it("hides the histogram from screen readers and gives the group its words", () => {
-    drawFilters(undefined, "Use");
+    drawFilters(undefined, "Rebuilds and likes");
     expect(screen.getByRole("group", { name: "Rebuilds, 3 or more" })).toBeTruthy();
   });
 
@@ -475,7 +475,7 @@ describe("the grouped chooser", () => {
   // with nothing left (OpenBuilds, with Open shown) is not drawn.
   it("the chooser groups its columns under Identity, Classification, Use, Structure and OpenBuilds, in that order", () => {
     const chooser = openChooser();
-    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "Classification", "Use", "Structure"]);
+    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "Classification", "Rebuilds and likes", "Structure"]);
   });
 
   // The names are today's: BF-10 Part 1 (one set of names) stopped at A5, so Confirmed, Open and Tools keep theirs.
@@ -484,7 +484,7 @@ describe("the grouped chooser", () => {
     expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to run"]);
     expect((within(screen.getByRole("group", { name: "Shown, in order" })).getByRole("checkbox", { name: "Build" }) as HTMLInputElement).disabled).toBe(true);
     expect(namesIn("Identity")).toEqual(["Published"]);
-    expect(namesIn("Use")).toEqual(["Likes"]);
+    expect(namesIn("Rebuilds and likes")).toEqual(["Likes"]);
     expect(namesIn("Structure")).toEqual(["Shape", "Patterns"]);
     expect(screen.queryByRole("group", { name: "OpenBuilds" })).toBeNull();
     expect(namesIn("Classification")).toHaveLength(12);

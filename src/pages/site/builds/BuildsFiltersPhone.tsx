@@ -1,6 +1,6 @@
 /* Prompt 21: the Filters dialog and the saved filter sets on a phone, as sheets from the bottom. The behaviour is the dialog's: the
    choices are a draft, Done applies it once, and closing drops it. What changes is the shape. A full sheet holds the "Find a filter"
-   field and "Order values", then the groups (Classification, Use, Structure, OpenBuilds) with each filter a 52-tall row; a row opens
+   field and "Order values", then the groups (Classification, Rebuilds and likes, Structure, OpenBuilds) with each filter a 52-tall row; a row opens
    in place into its choices or its two fields. The saved sets are a content sheet of their own, reached from the footer. Pure. */
 
 import { useState, type ReactNode } from "react";

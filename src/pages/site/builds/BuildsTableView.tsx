@@ -581,7 +581,7 @@ function Footer({ columns, footer, scrolled }: { columns: readonly ColumnId[]; f
 /** The columns whose value is a number the cards can show. The first three of these the reader chose, in their order. */
 const CARD_NUMBERS: ReadonlySet<ColumnId> = new Set(["steps", "rebuilds", "likes", "cost"]);
 
-const GROUP_ORDER = ["Identity", "Classification", "Use", "Structure", "OpenBuilds"] as const;
+const GROUP_ORDER = ["Identity", "Classification", "Rebuilds and likes", "Structure", "OpenBuilds"] as const;
 
 function numbersOf(columns: readonly ColumnId[], row: TableRowView): PhoneNumber[] {
   return columns
