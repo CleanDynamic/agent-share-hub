@@ -3,7 +3,7 @@
 // Two claims, both about what happens after a click. Every row names something
 // in plain language and puts the creator in front of the thing that would tick
 // it — a focused field, a selected node, or a node created and handed to the
-// inspector. And filling two of those rows in raises builds.completeness in the
+// inspector. And filling two of those rows in writes those two columns in the
 // row, through the same debounced write as a title.
 //
 // Rendered through the compose route so the write path is the real one: the
@@ -229,7 +229,7 @@ describe("CompletenessPanel", () => {
     expect(title.value).toBe("91% agreement");
   });
 
-  it("raises builds.completeness when cost and made_for are filled in", async () => {
+  it("writes the two columns, and no figure, when cost and made_for are filled in", async () => {
     getBuild.mockResolvedValue(record(emptyDraft()));
 
     renderCompose();
@@ -256,9 +256,8 @@ describe("CompletenessPanel", () => {
     const patch = calls[calls.length - 1][1] as Record<string, unknown>;
     expect(patch.made_for).toEqual(["founders", "solo developers"]);
     expect(patch.cost_setup).toBe(40);
-    expect(patch.completeness).toBeGreaterThan(0);
-    // Two of an app's nine rules, weighted 6 each out of 100.
-    expect(patch.completeness).toBe(12);
+    // CS-14b: the list shortens, and nothing is scored or stored.
+    expect(patch).not.toHaveProperty("completeness");
     await waitFor(() =>
       expect(screen.getByText("7 things left to add")).toBeTruthy()
     );
