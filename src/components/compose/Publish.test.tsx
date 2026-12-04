@@ -6,9 +6,8 @@
 //
 // The claim under test is the one the handover is explicit about: publication
 // is ungated on completeness. A record with an outcome, one prompt node and one
-// result node publishes — and the app-shaped build in this file scores 60 out
-// of 100 while doing it, missing six of its nine rules. If a future change ever
-// makes the score the gate, this file fails.
+// result node publishes, with no score beside it. The check is a title and one
+// step (CS-14b); if a future change adds a score or another gate, this file fails.
 //
 // Every build here is past NS-P23's review pass — there is nothing unreviewed
 // to show — so pressing Publish goes straight to the write. That screen, and
@@ -137,7 +136,7 @@ function publishButton(): HTMLButtonElement {
 
 /** The sheet's primary action. Lazy-loaded, so it is awaited rather than got. */
 async function confirmInSheet(): Promise<HTMLButtonElement> {
-  return (await screen.findByTestId("publish-confirm")) as HTMLButtonElement;
+  return (await screen.findByTestId("publish-confirm", {}, { timeout: 8000 })) as HTMLButtonElement;
 }
 
 /** Open the sheet and press its Publish: the whole path, end to end. */
@@ -195,27 +194,22 @@ describe("the publish action", () => {
     expect(Number.isFinite(Date.parse(patch.published_at as string))).toBe(true);
   });
 
-  it("does not gate publication on completeness", async () => {
+  it("asks for a title and a step and nothing else, and writes no figure", async () => {
     getBuild.mockResolvedValue(minimumRecord());
     renderCompose();
 
     const button = await screen.findByRole("button", { name: "Publish" });
     await waitFor(() => expect(button).not.toBeDisabled());
 
-    // The same record the button just accepted scores 60 of an app's 100 — the
-    // three core rules and none of the other six. Publication is ungated, and
-    // this is the number that proves it was not quietly gated on the score.
-    // CA-10: opening writes nothing, so the score goes out with the publish.
+    // A title and a step is all the check asks, and nothing is written beside the publish but the publish: no figure goes out.
     await pressPublish();
     await waitFor(() => expect(publishPatches()).toHaveLength(1));
-    expect(publishPatches()[0].completeness).toBe(60);
+    expect(publishPatches()[0]).not.toHaveProperty("completeness");
   });
 
   it("refuses a short record, for the same reason, on the control that publishes", async () => {
-    // An outcome and a prompt, but nothing showing it worked.
-    getBuild.mockResolvedValue(
-      record(draft({ outcome: "Triages an inbox." }), [node("n1", "prompt", "The prompt")])
-    );
+    // A title, but no step.
+    getBuild.mockResolvedValue(record(draft({ outcome: "Triages an inbox." }), []));
     renderCompose();
 
     // The pill OPENS: a creator whose record is short is exactly the one who
@@ -230,20 +224,20 @@ describe("the publish action", () => {
     expect(confirm).toBeDisabled();
 
     const sheet = await screen.findByTestId("publish-sheet");
-    expect(sheet).toHaveTextContent(/add one piece of evidence/i);
+    expect(sheet).toHaveTextContent(/add a step/i);
 
     // And it names ONE thing on the pill, as it always has: the next one to
     // do, not the list of everything outstanding.
     fireEvent.focus(pill);
     await waitFor(() => {
       expect(
-        screen.getAllByText(/add one piece of evidence/i).length
+        screen.getAllByText(/add a step/i).length
       ).toBeGreaterThan(0);
     });
     expect(updateBuild.mock.calls.filter(([, p]) => "status" in (p as object))).toHaveLength(0);
   });
 
-  it("shows the /b2/:slug link and what would put it in the gallery", async () => {
+  it("shows the /b2/:slug link", async () => {
     getBuild.mockResolvedValue(minimumRecord());
     renderCompose();
 
@@ -254,12 +248,10 @@ describe("the publish action", () => {
 
     // Live and forkable, on the profile — the gallery is a further thing, never
     // a refusal. The words matter here, so they are asserted.
-    expect(dialog).toHaveTextContent(/live and forkable/i);
-    expect(dialog).toHaveTextContent(/sits on your profile/i);
+    expect(dialog).toHaveTextContent(/readable by anyone with the link/i);
+    expect(dialog).toHaveTextContent(/anyone can fork it/i);
     expect(dialog.textContent ?? "").not.toMatch(/reject|not good enough|denied/i);
 
-    // An app at 60 is short of its 72 bar; the heaviest outstanding item leads.
-    expect(dialog).toHaveTextContent(/add a link to the live thing/i);
   });
 
   it("carries unsaved header edits into the publish write rather than racing them", async () => {

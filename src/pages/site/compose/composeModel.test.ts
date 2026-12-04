@@ -39,7 +39,7 @@ describe("missingForPublish", () => {
 
 describe("missingList", () => {
   it("joins with commas", () => {
-    expect(missingList(["title", "step"])).toBe("a title, a step");
+    expect(missingList(["title", "step"])).toBe("Add a title, Add a step");
   });
 });
 

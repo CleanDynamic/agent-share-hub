@@ -23,36 +23,31 @@ const base: ChecklistInput = {
 const keys = (items: readonly { key: string }[]) => items.map((item) => item.key);
 
 describe("publishChecklist required items", () => {
-  it("lists the four in PUBLISH_ORDER with their words, details and actions when all are open", () => {
+  it("lists the two in PUBLISH_ORDER with their words, details and actions when both are open", () => {
     const out = publishChecklist({ ...base, missing: [...PUBLISH_ORDER] });
     expect(keys(out.required)).toEqual([...PUBLISH_ORDER]);
     expect(out.required.map((item) => [item.words, item.detail, item.action?.label])).toEqual([
-      ["Cover picture or video", "None added", "Add cover"],
       ["Title", "None added", "Add title"],
-      ["Description", "None added", "Add description"],
-      ["Prompt", "None added", "Add prompt"],
+      ["Step", "None added", "Add step"],
     ]);
-    expect(out.required.map((item) => item.action?.id)).toEqual(["add_cover", "add_title", "add_description", "add_prompt"]);
+    expect(out.required.map((item) => item.action?.id)).toEqual(["add_title", "add_prompt"]);
     expect(out.canPublish).toBe(false);
-    expect(out.note).toBe("Complete 4 required items to publish");
+    expect(out.note).toBe("Complete 2 required items to publish");
   });
 
   it("shows the value of a done item, and gives it no action", () => {
     const out = publishChecklist(base);
     expect(out.required.map((item) => [item.done, item.detail, item.action])).toEqual([
-      [true, "Picture", undefined],
       [true, "Bakery homepage", undefined],
-      [true, "A warm homepage for a bakery.", undefined],
       [true, "18 steps", undefined],
     ]);
     expect(out.canPublish).toBe(true);
     expect(out.note).toBeNull();
   });
 
-  it("reads a video cover, and one tile, in the singular", () => {
-    const out = publishChecklist({ ...base, cover: "video", tiles: 1 });
-    expect(out.required[0].detail).toBe("Video");
-    expect(out.required[3].detail).toBe("1 step");
+  it("reads one step in the singular, and one open item in the note", () => {
+    const out = publishChecklist({ ...base, tiles: 1 });
+    expect(out.required[1].detail).toBe("1 step");
     expect(publishChecklist({ ...base, missing: ["title"] }).note).toBe("Complete 1 required item to publish");
   });
 
@@ -62,9 +57,9 @@ describe("publishChecklist required items", () => {
       blockers: [{ line: "Decision 'Pick' needs at least two options for 'a'", stepId: "n1" }],
       threadHold: "Post 3 is over 1,000 characters",
     });
-    expect(keys(out.required).slice(4)).toEqual(["blocker-0", "thread"]);
-    expect(out.required[4]).toMatchObject({ words: "Decision 'Pick' needs at least two options for 'a'", detail: null, done: false, stepId: "n1", action: { id: "go_to", label: "Go to it" } });
-    expect(out.required[5]).toMatchObject({ words: "Post text", detail: "Post 3 is over 1,000 characters", action: { id: "go_to", label: "Go to it" }, stepId: null });
+    expect(keys(out.required).slice(2)).toEqual(["blocker-0", "thread"]);
+    expect(out.required[2]).toMatchObject({ words: "Decision 'Pick' needs at least two options for 'a'", detail: null, done: false, stepId: "n1", action: { id: "go_to", label: "Go to it" } });
+    expect(out.required[3]).toMatchObject({ words: "Post text", detail: "Post 3 is over 1,000 characters", action: { id: "go_to", label: "Go to it" }, stepId: null });
     expect(out.openRequired).toBe(2);
     expect(out.canPublish).toBe(false);
   });

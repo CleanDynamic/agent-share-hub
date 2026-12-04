@@ -777,17 +777,15 @@ describe("rebuildReadiness", () => {
   it("asks for the missing publish requirement first when both are outstanding", () => {
     const source = sourceRecord();
     const draft = forkOf(source);
-    // Removing the only evidence node is a change — and leaves the draft short
-    // of the minimum record.
-    draftNode(draft, "n-prompt").children = [];
+    // Taking away the title and every step is a change, and leaves the draft short of a title and a step.
+    draft.build.title = "";
+    draft.tree = [];
 
     const readiness = rebuildReadiness(source, draft, changeSet(source, draft), NOTE);
 
     expect(readiness.ready).toBe(false);
-    expect(readiness.blocking.map((item) => item.key)).toEqual(["evidence"]);
-    expect(readiness.reason).toBe(
-      "To publish, add one piece of evidence, such as a result, a screenshot or an eval run."
-    );
+    expect(readiness.blocking.map((item) => item.key)).toEqual(["title", "step"]);
+    expect(readiness.reason).toBe("Add a title. Then 1 more thing to go.");
   });
 });
 
