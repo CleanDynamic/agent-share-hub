@@ -2271,7 +2271,7 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
         <ResultTileBody facts={result.facts} />
         {/* UX-02 P5: a result has no menu: its one link opens its window, where it is read and changed. */}
         <TileFooter
-          facts={[resultHolds(result.facts) ? result.holds : null, result.from ? `from prompt ${result.from}` : null]}
+          facts={[resultHolds(result.facts) ? result.holds : null, result.from ? `from ${stepLabel(result.from).toLowerCase()}` : null]}
           link={
             onEdit ? (
               <TextButton
