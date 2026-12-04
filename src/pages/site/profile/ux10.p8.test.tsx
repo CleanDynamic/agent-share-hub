@@ -38,7 +38,7 @@ function mount(initial: ProfileDraft = draft()) {
         open
         onClose={onClose}
         initial={initial}
-        pinLabels={new Map([["post:t1", "How do you score a call summary?"], ["build:b1", "Call notes"]])}
+        pinLabels={new Map([["topic:t1", "How do you score a call summary?"], ["build:b1", "Call notes"]])}
         pictures={{ avatar: { url: null }, header: { url: null } }}
         onPicture={vi.fn()}
         onSave={onSave}

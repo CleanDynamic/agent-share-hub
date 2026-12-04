@@ -60,7 +60,7 @@ Replace {audience} before running."
 exports[`setupPromptOf: the fixtures > the assistant 1`] = `
 "Use OpenClaw on an always-on machine (Mac Mini).
 
-Model: Opus 5.5. The maker reports it also works with GPT and Gemini.
+Model: Opus 5.5. The builder reports it also works with GPT and Gemini.
 
 Give it these instructions:
 
