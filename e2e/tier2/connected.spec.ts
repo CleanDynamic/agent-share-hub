@@ -232,6 +232,9 @@ test.describe("the connected site (CS-16)", () => {
     const article = page.getByRole("article", { name: "Which rubric works best for screening CVs?" });
     await expect(article.getByRole("heading", { name: "Rubric" }).first()).toBeVisible();
     await expect(article.getByRole("link", { name: "Open in Resume screener" }).first()).toHaveAttribute("href", "/b2/resume-screener#node-n2");
+    // CS-16: freshly attached, it reads live (never "No longer in the build"), and a code step shows its lines as the build page does.
+    await expect(article.getByText("score = 0").first()).toBeVisible();
+    await expect(article.getByTestId("piece-view-gone")).toHaveCount(0);
 
     // A reply with a session.
     const thread = page.getByRole("region", { name: "Thread" });

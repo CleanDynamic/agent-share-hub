@@ -173,7 +173,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
-    const text = node ? (node.text ?? node.title ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
+    const text = node ? (node.text ?? (textOf(node.payload?.source) || node.title) ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
     const head = `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· ");
     const suggestion = isSuggestionSnapshot(attachment.snapshot);
     // The tile's words: a reply's suggestion is the edit; a published step is read as it is now; a draft's copy is as it was copied.
@@ -203,6 +203,8 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         suggestion,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
+        // CS-16: the step whole, for the tile drawn before (or without) the live read: a code step keeps its lines, as on the build page.
+        raw: suggestion ? null : node ? { type: node.type, title: node.title, payload: node.payload ?? { text: node.text ?? "" } } : attachment.snapshot ? snapshot : null,
       },
     };
   }

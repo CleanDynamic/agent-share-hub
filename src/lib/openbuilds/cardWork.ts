@@ -49,6 +49,8 @@ export interface CardNode {
   /** CS-10: the model and harness a step names, for its tile's footer. */
   model?: string | null;
   tool?: string | null;
+  /** CS-16: a step attached on its own is read whole, as the build page reads it (a code step's lines are in `payload.source`). */
+  payload?: Record<string, unknown> | null;
 }
 
 export interface CardWork {
@@ -125,7 +127,7 @@ export async function readNamedWork(named: ReturnType<typeof workNamedBy>): Prom
         .limit(NODE_ROWS_PER_BUILD * named.strips.length)
     : Promise.resolve({ data: [], error: null });
   const stepsRead = named.steps.length
-    ? db.from("build_nodes").select(NODE_COLUMNS).in("id", named.steps).limit(named.steps.length)
+    ? db.from("build_nodes").select(`${NODE_COLUMNS}, payload`).in("id", named.steps).limit(named.steps.length)
     : Promise.resolve({ data: [], error: null });
 
   const [builds, making, strips, steps] = await Promise.all([buildsRead, makingRead, stripsRead, stepsRead]);
