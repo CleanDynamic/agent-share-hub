@@ -27,8 +27,6 @@ vi.mock("@/lib/social/types", () => {
       limit: async () => {
         stand.reads.push(table);
         if (table === "build_profile_display") return { data: [{ build_id: "b1", display: "map" }], error: null };
-        if (table === "build_reproductions")
-          return { data: [{ id: "n1", build_id: "kb", model_used: "Opus 5.5", worked: true, note: " Ran clean ", build: { id: "kb", slug: "podcast-clipper", title: "Podcast clipper", maker: { username: "kit" } } }], error: null };
         return { data: [], error: null };
       },
     };
@@ -74,17 +72,15 @@ describe("getProfileFeed", () => {
     stand.rows = [
       row("topic", "t1", "2026-11-01T00:00:00Z", 1),
       row("build", "b1", "2026-11-05T00:00:00Z"),
-      row("repro_note", "n1", "2026-11-04T00:00:00Z"),
       row("reply", "r1", "2026-11-03T00:00:00Z"),
       row("build", "b2", "2026-11-02T00:00:00Z"),
     ];
     const page = await getProfileFeed("maya");
-    expect(page.items.map((item) => item.key)).toEqual(["topic:t1", "build:b1", "repro_note:n1", "reply:r1", "build:b2"]);
+    expect(page.items.map((item) => item.key)).toEqual(["topic:t1", "build:b1", "reply:r1", "build:b2"]);
     expect(page.items[0].pinned).toBe(1);
     expect(page.items[1]).toMatchObject({ kind: "build", display: "map" });
-    expect(page.items[4]).toMatchObject({ kind: "build", display: null });
-    expect(page.items[2]).toMatchObject({ kind: "repro_note", note: { title: "Podcast clipper", makerHandle: "kit", model: "Opus 5.5", worked: true, note: "Ran clean" } });
-    expect(page.items[3]).toMatchObject({ kind: "reply", root: { id: "t9" } });
+    expect(page.items[3]).toMatchObject({ kind: "build", display: null });
+    expect(page.items[2]).toMatchObject({ kind: "reply", root: { id: "t9" } });
   });
 
   it("asks the function for the filter and the cursor", async () => {

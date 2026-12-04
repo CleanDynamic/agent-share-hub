@@ -46,9 +46,9 @@ describe("parsePreferences", () => {
 });
 
 describe("the switches and the database", () => {
-  it("gives every key exactly one row", () => {
+  it("gives every key exactly one row, except build_reproduced, which CS-14 took off the page (the database still keeps it)", () => {
     const rowKeys = PREFERENCE_GROUPS.flatMap((g) => g.rows.map((r) => r.key));
-    expect([...rowKeys].sort()).toEqual([...PREFERENCE_KEYS].sort());
+    expect([...rowKeys].sort()).toEqual(PREFERENCE_KEYS.filter((key) => key !== "build_reproduced").sort());
   });
 
   it("holds the kind to key map to notification_pref_key in the migration", () => {

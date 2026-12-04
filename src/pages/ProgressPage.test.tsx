@@ -3,7 +3,7 @@
 // The claims: /analytics draws, under the h1, Needs you (only when something
 // needs the maker) and the builds table headed by its fact, in that order; XP,
 // "Level", challenges and badges are nowhere on it; no text on it is drawn in
-// --lit; it asks for three things and none is a parked feature's table or function.
+// --lit; it asks for one thing and none is a parked feature's table or function.
 //
 // Two renderings, because jsdom drops var() from a style object but keeps the
 // attribute text: behaviour runs through the real data layer over a recording
@@ -244,15 +244,11 @@ describe("the sections", () => {
 });
 
 describe("the page's reads", () => {
-  it("ask for three things, and none of them is a parked feature's table or function", async () => {
+  it("ask for one thing, and none of them is a parked feature's table or function", async () => {
     renderPage();
     await settled();
 
-    expect([...stand.requests].sort()).toEqual([
-      "builds",
-      "rpc:maker_build_metrics",
-      "rpc:maker_stats",
-    ]);
+    expect([...stand.requests].sort()).toEqual(["builds"]);
     expect(stand.requests.filter((request) => PARKED.includes(request))).toEqual([]);
   });
 

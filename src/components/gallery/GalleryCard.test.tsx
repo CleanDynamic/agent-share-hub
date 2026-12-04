@@ -77,22 +77,6 @@ describe("the card", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("puts the lamp above the card, and the lamp follows the data", () => {
-    const fresh = renderCard(build());
-    expect(fresh.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "on");
-    expect(
-      fresh.container.querySelector('[data-ui="build-card"]')!.firstElementChild,
-    ).toHaveAttribute("data-ui", "picture-lamp");
-    fresh.unmount();
-
-    const stale = renderCard(build({ }));
-    expect(stale.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "dim");
-    stale.unmount();
-
-    const never = renderCard(build({ }));
-    expect(never.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "off");
-  });
-
   it("renders title, then plaque, then chips — and the credit between them on a rebuild", () => {
     const plain = renderCard(build({ nodes: [node({ type: "prompt" })] as GalleryBuild["nodes"] }));
     expect(parts(plain.container)).toEqual(["title", "plaque", "chips"]);

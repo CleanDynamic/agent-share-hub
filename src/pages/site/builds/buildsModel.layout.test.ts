@@ -13,15 +13,15 @@ const row = (over: Partial<TableRowView> = {}): TableRowView => ({
 });
 
 describe("the columns", () => {
-  // BF-10: four more, 28 in all.
-  it("are 28: the board's twelve and sixteen more, the extras after", () => {
-    expect(COLUMN_ORDER).toHaveLength(12);
+  // BF-10: four more; CS-14 took the proof columns away, so 25 in all.
+  it("are 25: the board's nine and sixteen more, the extras after", () => {
+    expect(COLUMN_ORDER).toHaveLength(9);
     expect(EXTRA_COLUMNS).toHaveLength(16);
-    expect(ALL_COLUMNS).toHaveLength(28);
-    expect(ALL_COLUMNS.slice(0, 12)).toEqual(COLUMN_ORDER);
+    expect(ALL_COLUMNS).toHaveLength(25);
+    expect(ALL_COLUMNS.slice(0, 9)).toEqual(COLUMN_ORDER);
     // BF-12: the list kept in src/lib is the view's own, in the same order.
     expect(ALL_COLUMNS).toEqual([...COLUMN_ORDER, ...EXTRA_COLUMNS]);
-    expect(new Set(ALL_COLUMNS).size).toBe(28);
+    expect(new Set(ALL_COLUMNS).size).toBe(25);
   });
 
   // Synth 08: Tools, Reproductions, Confirmed and Runs are no longer offered, so 24 of the 28, and 22 until the counts are live (Model reads `models_used`).
@@ -193,8 +193,8 @@ describe("BF-13 the reader's order", () => {
 
   it("placedColumn: a column dropped at an index lands there among the reader's columns", () => {
     const chosen = ["build", "field", "tools", "steps", "rebuilds"] as const;
-    expect(placedColumn(chosen, "field", 3)).toEqual(["build", "tools", "steps", "field", "reproductions"]);
-    expect(placedColumn(chosen, "steps", 1)).toEqual(["build", "steps", "field", "tools", "reproductions"]);
+    expect(placedColumn(chosen, "field", 3)).toEqual(["build", "tools", "steps", "field", "rebuilds"]);
+    expect(placedColumn(chosen, "steps", 1)).toEqual(["build", "steps", "field", "tools", "rebuilds"]);
     expect(placedColumn(chosen, "tools", 0)).toEqual(["build", "tools", "field", "steps", "rebuilds"]);
     expect(placedColumn(chosen, "field", 99)).toEqual(["build", "tools", "steps", "rebuilds", "field"]);
     expect(placedColumn(chosen, "build", 3)).toEqual([...chosen]);

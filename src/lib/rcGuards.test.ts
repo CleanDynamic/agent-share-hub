@@ -40,7 +40,6 @@ const ROTATION = join(MIGRATIONS, "20261001123000_rc_rotate_demo_passwords.sql")
 const CLEAR = join(MIGRATIONS, "20261001130000_rc_clear_legacy_posts.sql");
 const XP_CLOSE = join(MIGRATIONS, "20261001230000_rc_xp_close.sql");
 const XP_EVENTS = join(MIGRATIONS, "20261001240000_rc_xp_build_events.sql");
-const SIGNALS = join("src", "lib", "build", "signals.ts");
 
 /** The only files that may still open the type picker, until RC-P08b removes it. */
 const PICKER_FILES = [
@@ -130,25 +129,6 @@ describe("RC decisions", () => {
     expect(html).not.toContain("twitter:site");
     expect(seoHead).toContain("siteUrl(path)");
     expect(seoHead).toContain("SITE_NAME");
-  });
-
-  // RC-P25: "stale" is decided in SQL as well as in signals.ts, because the
-  // database has to know when a re-confirmation is worth XP. Two numbers for one
-  // fact drift apart without anyone noticing, so this reads both.
-  it("the stale window in the XP migration equals STALE_AFTER_DAYS", () => {
-    const declared = /export const STALE_AFTER_DAYS\s*=\s*(\d+)\s*;/.exec(readFileSync(SIGNALS, "utf8"));
-    expect(declared, "STALE_AFTER_DAYS is declared in signals.ts").not.toBeNull();
-
-    expect(readFileSync(XP_EVENTS, "utf8")).toContain("STALE_AFTER_DAYS in src/lib/build/signals.ts");
-
-    // Read without comments, so a comment quoting a number cannot stand in for the code.
-    const sql = statements(XP_EVENTS);
-    const windows = [...sql.matchAll(/\bstale_days\s+constant\s+integer\s*:=\s*(\d+)\s*;/gi)];
-    expect(windows).toHaveLength(1);
-    expect(Number(windows[0][1])).toBe(Number(declared?.[1]));
-
-    // The window is written once. A literal interval would be a second, unchecked copy.
-    expect(sql.match(/interval\s+'\s*\d+\s*days?\s*'/gi) ?? []).toEqual([]);
   });
 
   it("the XP migrations leave award_xp and rc_grant_xp executable by no client role", () => {

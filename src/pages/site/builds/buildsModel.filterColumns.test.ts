@@ -41,8 +41,6 @@ describe("BF-11 filter columns", () => {
     expect(activeFilterIds({ ...base, facets: [`autonomy:${autonomy}`] })).toEqual(["autonomy"]);
     expect(activeFilterIds({ ...base, tool: "claude-code" })).toEqual(["stack"]);
     expect(activeFilterIds({ ...base, ranges: { steps: { min: 5 } } })).toEqual(["steps"]);
-    expect(activeFilterIds({ ...base, })).toEqual(["within"]);
-    expect(activeFilterIds({ ...base, })).toEqual(["state"]);
     expect(activeFilterIds({ ...base, model: MODEL_VERSIONS[0].id })).toEqual(["model"]);
     expect(activeFilterIds({ ...base, pattern: "router" })).toEqual(["pattern"]);
     expect(activeFilterIds({ ...base, open: true })).toEqual(["open"]);
@@ -66,8 +64,7 @@ describe("BF-11 filter columns", () => {
     expect(drawnColumns(["build"], ["steps", "works", "shape"], true, true)).toEqual(["build", "steps", "shape", "works"]);
   });
 
-  it("filteredColumns: Last confirmed and Confirmed or stale both mark the one column", () => {
-    expect(filteredColumns({ ...base, })).toEqual(["confirmed"]);
+  it("filteredColumns: a filter marks its own column", () => {
     expect(filteredColumns({ ...base, tool: "claude-code", facets: ["stack:claude-code"] })).toEqual(["tools"]);
   });
 

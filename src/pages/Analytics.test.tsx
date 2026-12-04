@@ -1,6 +1,6 @@
 // RC-P23 — analytics on builds, rendered.
 //
-// The claims: the page asks for its build numbers in three requests and never
+// The claims: the page asks for its build numbers in one request and never
 // for a legacy post (and no module it imports can); NEEDS YOU lists the open
 // topics (Synth 15: no run-based reason), one line per build, and is absent when nothing needs the maker;
 // the builds table (Synth 15) is headed by its fact and has four columns,
@@ -119,14 +119,14 @@ beforeEach(() => {
 });
 
 describe("Analytics on builds", () => {
-  it("asks for its build numbers in three requests, and never for a legacy post", async () => {
+  it("asks for its build numbers in one request, and never for a legacy post", async () => {
     answers.builds.data = [build(1)];
     answers.metrics.data = [metrics(1)];
     renderPage();
 
     await screen.findByTestId("build-stats-table");
     const buildNumbers = recorded.requests.filter((request) => request === "builds" || request.startsWith("rpc:maker_"));
-    expect([...buildNumbers].sort()).toEqual(["builds", "rpc:maker_build_metrics", "rpc:maker_stats"]);
+    expect([...buildNumbers].sort()).toEqual(["builds"]);
     expect(recorded.requests.filter((request) => request.includes("content_items"))).toEqual([]);
   });
 

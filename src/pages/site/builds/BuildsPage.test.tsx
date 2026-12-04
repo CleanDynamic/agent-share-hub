@@ -381,13 +381,13 @@ describe("SV-24 P1: saved filter sets", () => {
   it("saves the current filters under a name, and opens the new set", async () => {
     auth.user = { id: "reader-1" };
     sets.createFilterSet.mockResolvedValue(mine);
-    renderAt("/builds?view=maps&f=field%3Alaw&sort=newest");
+    renderAt("/builds?view=maps&f=field%3Alaw&sort=steps");
     await openFilters("Saved");
     fireEvent.click(await screen.findByRole("button", { name: "Save current" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Law, newest" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /Public/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sets.createFilterSet).toHaveBeenCalledWith({ name: "Law, newest", search: "f=field%3Alaw&sort=newest", isPublic: true }));
+    await waitFor(() => expect(sets.createFilterSet).toHaveBeenCalledWith({ name: "Law, newest", search: "f=field%3Alaw&sort=steps", isPublic: true }));
     await waitFor(() => expect(address).toBe(`/builds?view=maps&shape=agent&pattern=router&set=${SET_ID}`));
   });
 
@@ -615,18 +615,18 @@ describe("BF-02 one Clear all", () => {
   const SET = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
   it("Clear all in the chip row keeps the lens and the sort and drops every filter and the open set", async () => {
-    renderAt(`/builds?lens=rebuilt&f=field%3Alaw&open=1&within=30&sort=newest&q=notes&set=${SET}`);
+    renderAt(`/builds?lens=rebuilt&f=field%3Alaw&open=1&within=30&sort=steps&q=notes&set=${SET}`);
     const chips = await screen.findByRole("group", { name: "Active filters" });
     fireEvent.click(within(chips).getByRole("button", { name: "Clear all" }));
-    await waitFor(() => expect(address).toBe("/builds?lens=rebuilt&sort=newest"));
+    await waitFor(() => expect(address).toBe("/builds?lens=rebuilt&sort=steps"));
   });
 
   for (const view of ["maps", "classification"] as const) {
     it(`Classification and Maps: Clear all keeps the view and drops every filter (${view})`, async () => {
-      renderAt(`/builds?view=${view}&lens=rebuilt&f=field%3Alaw&open=1&within=30&sort=newest&q=notes&set=${SET}`);
+      renderAt(`/builds?view=${view}&lens=rebuilt&f=field%3Alaw&open=1&within=30&sort=steps&q=notes&set=${SET}`);
       const chips = await screen.findByRole("group", { name: "Active filters" });
       fireEvent.click(within(chips).getByRole("button", { name: "Clear all" }));
-      await waitFor(() => expect(address).toBe(`/builds?view=${view}&lens=rebuilt&sort=newest`));
+      await waitFor(() => expect(address).toBe(`/builds?view=${view}&lens=rebuilt&sort=steps`));
     });
 
     it(`removing a chip in ${view} drops only that filter and keeps the view`, async () => {
@@ -643,12 +643,12 @@ describe("BF-02 one Clear all", () => {
 
     it(`empty state with filters on (${where}): the button is Clear all, and it keeps the lens and the sort`, async () => {
       listBuildsTable.mockResolvedValue({ builds: [], total: 0 });
-      renderAt(`/builds?${on}lens=rebuilt&sort=newest&f=field%3Alaw`);
+      renderAt(`/builds?${on}lens=rebuilt&sort=steps&f=field%3Alaw`);
       const empty = await screen.findByTestId("builds-empty");
       expect(within(empty).getByText("No builds match these filters.")).toBeTruthy();
       expect(within(empty).queryByRole("button", { name: "Show all builds" })).toBeNull();
       fireEvent.click(within(empty).getByRole("button", { name: "Clear all" }));
-      await waitFor(() => expect(address).toBe(`/builds?${on}lens=rebuilt&sort=newest`));
+      await waitFor(() => expect(address).toBe(`/builds?${on}lens=rebuilt&sort=steps`));
     });
 
     it(`empty state with no filter on a lens other than All (${where}): the sentence is "No builds here yet." and the button is Show all builds, which opens /builds with the same view`, async () => {
@@ -675,7 +675,7 @@ describe("BF-02 one Clear all", () => {
 
 describe("BF-08 draft and Apply", () => {
   it("ticking values in the dialog does not change the address or ask for the list", async () => {
-    renderAt("/builds?sort=newest");
+    renderAt("/builds?sort=steps");
     await screen.findByRole("link", { name: "Build 1" });
     const asked = listBuildsTable.mock.calls.length;
     await openFilters();
@@ -683,7 +683,7 @@ describe("BF-08 draft and Apply", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Law/ }));
     expect((screen.getByRole("checkbox", { name: /Education/ }) as HTMLInputElement).checked).toBe(true);
     await waitFor(() => expect(countBuildsTable).toHaveBeenCalled());
-    expect(address).toBe("/builds?sort=newest");
+    expect(address).toBe("/builds?sort=steps");
     expect(listBuildsTable).toHaveBeenCalledTimes(asked);
     expect(entries).toHaveLength(1);
   });
@@ -700,7 +700,7 @@ describe("BF-08 draft and Apply", () => {
   });
 
   it("Apply navigates once with every draft filter, keeps the view and the sort, and closes the dialog", async () => {
-    renderAt("/builds?view=classification&sort=newest");
+    renderAt("/builds?view=classification&sort=steps");
     await screen.findByTestId("builds-classification");
     const asked = listBuildsTable.mock.calls.length;
     await openFilters();
@@ -709,7 +709,7 @@ describe("BF-08 draft and Apply", () => {
     applyFilters();
     await waitFor(() => expect(new URLSearchParams(address.split("?")[1]).getAll("f")).toEqual(["field:education", "field:law"]));
     const query = new URLSearchParams(address.split("?")[1]);
-    expect([query.get("view"), query.get("sort")]).toEqual(["classification", "newest"]);
+    expect([query.get("view"), query.get("sort")]).toEqual(["classification", "steps"]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(entries).toHaveLength(2);
     await waitFor(() => expect(listBuildsTable).toHaveBeenCalledTimes(asked + 1));
@@ -747,14 +747,14 @@ describe("BF-08 draft and Apply", () => {
   });
 
   it("Clear all in the dialog clears the draft only; the address changes on Apply", async () => {
-    renderAt("/builds?f=field%3Alaw&sort=newest");
+    renderAt("/builds?f=field%3Alaw&sort=steps");
     await openFilters();
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Clear all" }));
     expect((screen.getByRole("checkbox", { name: /Law/ }) as HTMLInputElement).checked).toBe(false);
-    expect(address).toBe("/builds?f=field%3Alaw&sort=newest");
+    expect(address).toBe("/builds?f=field%3Alaw&sort=steps");
     applyFilters();
-    await waitFor(() => expect(address).toBe("/builds?sort=newest"));
+    await waitFor(() => expect(address).toBe("/builds?sort=steps"));
   });
 
   it("with no change, Apply is disabled", async () => {
@@ -1009,17 +1009,12 @@ describe("BF-12 every head sorts when its answer is true", () => {
     await screen.findByRole("link", { name: "Build 1" });
     expect(head(/^Field/).getAttribute("aria-sort")).toBeNull();
     expect(head(/^Field/).querySelector("svg")).toBeNull();
-    // The default order is by reproductions, a column that is not drawn: no head carries the sort.
+    // The default order is newest, and Published is not a default column: no head carries the sort.
     for (const cell of screen.getAllByRole("columnheader")) expect(cell.getAttribute("aria-sort")).toBeNull();
     expect(titles().slice(0, 3)).toEqual(["Build 1", "Build 2", "Build 3"]);
-    expect(listBuildsTable).toHaveBeenLastCalledWith(expect.objectContaining({ sort: "reproduced", ascending: false }));
+    expect(listBuildsTable).toHaveBeenLastCalledWith(expect.objectContaining({ sort: "newest", ascending: false }));
   });
 
-  it("with sort=newest and no Published column chosen, the Published column is drawn", async () => {
-    renderAt("/builds?sort=newest");
-    await screen.findByRole("link", { name: "Build 1" });
-    expect(head(/^Published/).getAttribute("aria-sort")).toBe("descending");
-  });
 });
 
 describe("BF-12 one sort control on the page", () => {
@@ -1137,7 +1132,7 @@ describe("BF-14 match some conditions", () => {
     expect(listBuildsTable).toHaveBeenCalledTimes(1);
     expect(listBuildsTable.mock.calls[0][0]).toEqual({
       lens: "all", facets: [], tool: undefined, shapes: ["app"], pattern: "router", stillOpen: false, query: undefined, ranges: { rebuilds: { min: 1 } },
-      confirmedWithin: undefined, confirmedState: undefined, worksOn: undefined, sort: "reproduced", ascending: false, offset: 0,
+      worksOn: undefined, sort: "newest", ascending: false, offset: 0,
     });
     expect(titles()).toEqual(["Build 1", "Build 2", "Build 3", "Build 4"]);
   });
@@ -1147,7 +1142,7 @@ describe("BF-14 match some conditions", () => {
     renderAt(`${THREE}&match=2`);
     await screen.findByRole("link", { name: "Build 1" });
     expect(listBuildsTable).toHaveBeenCalledTimes(1);
-    expect(listBuildsTable.mock.calls[0][0]).toMatchObject({ shapes: [], pattern: undefined, ranges: undefined, sort: "reproduced" });
+    expect(listBuildsTable.mock.calls[0][0]).toMatchObject({ shapes: [], pattern: undefined, ranges: undefined, sort: "newest" });
     expect(titles()).toEqual(["Build 1", "Build 3"]);
   });
 

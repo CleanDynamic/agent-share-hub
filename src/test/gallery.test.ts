@@ -93,7 +93,6 @@ describe("the gallery query", () => {
 
     const [columns, options] = call("select")[0].args as [string, { count: string }];
     expect(columns).not.toContain("*");
-    expect(columns).toContain("reproduction_count");
     expect(columns).toContain("completeness");
     // Monetisation is on the table and not on a card.
     expect(columns).not.toContain("monetisation_type");
@@ -144,21 +143,14 @@ describe("the gallery query", () => {
     }
   });
 
-  it("orders by reproductions, then freshness with nulls last, then published", async () => {
+  it("orders by newest published", async () => {
     await listGallery();
 
     const orders = call("order").filter(
       (entry) => !(entry.args[1] as { referencedTable?: string })?.referencedTable
     );
-    expect(orders.map((entry) => entry.args[0])).toEqual([
-      "reproduction_count",
-      "last_confirmed_at",
-      "published_at",
-    ]);
-
-    // The staleness down-weight IS the second key: among builds of equal
-    // reproduction count, the one confirmed most recently leads.
-    expect(orders[1].args[1]).toMatchObject({ ascending: false, nullsFirst: false });
+    expect(orders.map((entry) => entry.args[0])).toEqual(["published_at"]);
+    expect(orders[0].args[1]).toMatchObject({ ascending: false, nullsFirst: false });
   });
 
   // ACCEPTANCE 4

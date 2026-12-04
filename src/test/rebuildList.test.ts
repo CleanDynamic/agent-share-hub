@@ -72,7 +72,6 @@ describe("listRebuilds", () => {
       "rebuild_note",
       "created_at",
       "forked_from_event_id",
-      "reproduction_count",
     ]) {
       expect(columns).toContain(column);
     }
@@ -118,9 +117,9 @@ describe("listRebuilds", () => {
     const creator = { id: "u2", username: "sam", display_name: "Sam", avatar_url: null };
     response = {
       data: [
-        { id: "r1", slug: "a", title: "A", creator, rebuild_note: null, created_at: "", forked_from_event_id: null, reproduction_count: 0 },
-        { id: "r2", slug: "b", title: "B", creator: [creator], rebuild_note: null, created_at: "", forked_from_event_id: null, reproduction_count: 0 },
-        { id: "r3", slug: "c", title: "C", creator: null, rebuild_note: null, created_at: "", forked_from_event_id: null, reproduction_count: 0 },
+        { id: "r1", slug: "a", title: "A", creator, rebuild_note: null, created_at: "", forked_from_event_id: null },
+        { id: "r2", slug: "b", title: "B", creator: [creator], rebuild_note: null, created_at: "", forked_from_event_id: null },
+        { id: "r3", slug: "c", title: "C", creator: null, rebuild_note: null, created_at: "", forked_from_event_id: null },
       ],
       error: null,
       count: 3,

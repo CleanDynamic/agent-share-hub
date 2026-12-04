@@ -20,8 +20,8 @@ const build = (over: Partial<BuildsTableBuild> = {}): BuildsTableBuild => ({
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 
 describe("BF-14 meets: one evaluator per countable filter", () => {
-  it("COUNTABLE holds the ten filters A1 proved", () => {
-    expect([...COUNTABLE].sort()).toEqual(["likes", "model", "pattern", "rebuilds", "reproductions", "shape", "stack", "state", "steps", "within"]);
+  it("COUNTABLE holds the seven filters left after CS-14", () => {
+    expect([...COUNTABLE].sort()).toEqual(["likes", "model", "pattern", "rebuilds", "shape", "stack", "steps"]);
   });
 
   it("shape: shape IN the chosen shapes", () => {

@@ -42,15 +42,15 @@ describe("BuildCard", () => {
     expect(html).not.toMatch(/backdrop|blur/i);
   });
 
-  it("orders the lamp, the cover with its tag, the title, the credit and Δ, the plaque, and the chips", () => {
+  it("orders the cover with its tag, the title, the credit and Δ, the plaque, and the chips", () => {
     const html = markup({
       credit: <CardCredit rebuiltFrom="Inbox sorter" by="@maya" />,
       delta: "swapped model",
+      plaqueTrailing: <span>2 rebuilds</span>,
       categories: ["instruction", "data"],
     });
     const at = (needle: string) => html.indexOf(needle);
     const order = [
-      'data-ui="picture-lamp"',
       'data-testid="cover"',
       'data-ui="shape-tag"',
       "<h3",
@@ -108,13 +108,6 @@ describe("BuildCard", () => {
     expect(html).not.toContain("height:92px");
   });
 
-  it("reads the lamp off the plaque's own state, so they cannot disagree", () => {
-    expect(markup()).toContain('data-variant="on"');
-    expect(markup({ })).toContain('data-variant="off"');
-    expect(markup({ })).toContain(
-      'data-variant="dim"',
-    );
-  });
 });
 
 describe("CardCredit", () => {

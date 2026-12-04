@@ -48,7 +48,6 @@ describe("the view", () => {
     expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-labelledby")).length).toBe(labels.length);
     for (const label of [
       "Someone rebuilds one of your builds",
-      "Someone reproduces one of your builds",
       "Someone comments on one of your builds",
       "Someone likes one of your builds",
       "Someone replies to your topic or reply",
@@ -85,7 +84,7 @@ describe("the container", () => {
     const like = await screen.findByRole("switch", { name: "Someone likes your topic or reply" });
     expect(like.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("switch", { name: "Someone mentions you" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getAllByRole("switch").filter((s) => s.getAttribute("aria-checked") === "true")).toHaveLength(PREFERENCE_KEYS.length - 1);
+    expect(screen.getAllByRole("switch").filter((s) => s.getAttribute("aria-checked") === "true")).toHaveLength(PREFERENCE_KEYS.length - 2); // one off, and build_reproduced has no switch (CS-14)
   });
 
   it("writes the key of the switch pressed, once, and says Saved quietly", async () => {

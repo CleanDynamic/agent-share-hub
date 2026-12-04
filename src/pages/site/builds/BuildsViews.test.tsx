@@ -320,7 +320,7 @@ describe("BF-01 headers on one line", () => {
   it("every column head has white-space nowrap", () => {
     drawTable([blankRow], ALL_COLUMNS);
     const heads = screen.getAllByRole("columnheader");
-    expect(heads).toHaveLength(28);
+    expect(heads).toHaveLength(25);
     for (const head of heads) expect(head.style.whiteSpace).toBe("nowrap");
   });
 
