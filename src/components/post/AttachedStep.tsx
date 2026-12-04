@@ -56,6 +56,7 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
         testId={piece.suggestion ? "attached-suggestion" : size === "step" ? "attached-step-tile" : `attached-${size}`}
         piece={size === "step" ? { kind: "step", id: piece.nodeId ?? "" } : { kind: size, key: piece.pieceKey ?? "" }}
         build={{ id: piece.buildId, slug: piece.slug, title: piece.buildTitle ?? null }}
+        by={piece.builder ?? null}
         saved={size === "step" ? piece.snapshot : piece.raw}
         prefer={piece.suggestion ? "saved" : "live"}
         badge={piece.badge}

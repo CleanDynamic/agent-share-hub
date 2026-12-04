@@ -81,6 +81,8 @@ export interface AttachedPiece {
   raw?: unknown;
   /** CS-13b: the build's title as the card knows it, for "Open in". */
   buildTitle?: string | null;
+  /** The builder's handle, for the credit line. */
+  builder?: string | null;
 }
 
 export const PIECE_COPY = {
@@ -205,6 +207,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
         suggestion,
         buildTitle: title || null,
+        builder: facts?.builder ?? null,
       },
     };
   }
@@ -236,6 +239,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         pieceKey: pieceKey ?? null,
         raw: attachment.snapshot ? snapshot : null,
         buildTitle: title || null,
+        builder: facts?.builder ?? null,
       },
     };
   }

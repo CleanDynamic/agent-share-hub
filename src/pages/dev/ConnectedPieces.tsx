@@ -38,6 +38,29 @@ const COMMENT = { id: "c1", workKind: "quote", partKey: "design", nodeId: null, 
 
 const ITEM: LibrarySavedItem = { id: "p1", kind: "part", buildId: "b1", ref: "design", snapshot: LONG_PART as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 300 * 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 48 * 3_600_000).toISOString() };
 
+/* A saved step, with a title and without one (the key text must show once), in Library and as a post attachment. */
+const STEPS = [
+  { id: "s1", title: "Name the colours", text: "Name the colours by job, not by hue, and keep each name to one word." },
+  { id: "s2", title: null, text: "Add the dark theme and check contrast on both themes." },
+];
+const stepItem = (one: (typeof STEPS)[number]): LibrarySavedItem => ({ id: `i-${one.id}`, kind: "step", buildId: "b1", ref: one.id, snapshot: { type: "prompt", title: one.title, note: null, payload: { text: one.text }, source: { ...SOURCE, number: 3 } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 300 * 3_600_000).toISOString(), lastUsedAt: null });
+
+function StepsShot({ phone, from }: { phone: boolean; from: "library" | "post" }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      {STEPS.map((one) =>
+        from === "library" ? (
+          <ul key={one.id} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            <ItemRow row={savedItemRow(stepItem(one), new Map(), NOW)} selected={false} usedIn onSelect={none} />
+          </ul>
+        ) : (
+          <AttachedStep key={one.id} attachment={{ kind: "step", key: `p:${one.id}`, piece: { postId: "p", position: 0, buildId: "b1", nodeId: one.id, slug: null, builderId: null, badge: "3", place: "Step 3", snapshot: { type: "prompt", title: one.title, payload: { text: one.text } }, origin: null, suggestion: false, buildTitle: "Café homepage" } } as never} phone={phone} />
+        ),
+      )}
+    </div>
+  );
+}
+
 export function PiecesShot({ place, collapsed, phone }: { place: string | null; collapsed: boolean; phone: boolean }) {
   useEffect(() => {
     if (!collapsed) return;
@@ -46,7 +69,9 @@ export function PiecesShot({ place, collapsed, phone }: { place: string | null; 
   const row = savedItemRow(ITEM, new Map(), NOW);
   return (
     <div data-testid="pieces-shot" data-place={place ?? "library"} style={{ width: 876, maxWidth: "100%", background: t.surface }}>
-      {place === "comment" ? (
+      {place === "library-steps" || place === "post-steps" ? (
+        <StepsShot phone={phone} from={place === "library-steps" ? "library" : "post"} />
+      ) : place === "comment" ? (
         <WorkTile comment={COMMENT} directory={null} slug="cafe-homepage" phone={phone} />
       ) : place === "post" ? (
         <AttachedStep attachment={{ kind: "piece", key: "p:0", piece: { postId: "p", position: 0, buildId: "b1", nodeId: null, slug: null, builderId: null, badge: "P", place: "Part", snapshot: { type: "part", title: "Design", payload: {} }, origin: null, suggestion: false, size: "part", pieceKey: "design", raw: LONG_PART, buildTitle: "Café homepage" } }} phone={phone} />

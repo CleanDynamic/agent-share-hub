@@ -40,6 +40,7 @@ export const PIECE_VIEW_COPY = {
   hide: "Hide steps",
   show: (n: number) => `Show ${n} ${n === 1 ? "step" : "steps"}`,
   openIn: (title: string) => `Open in ${title}`,
+  from: (title: string, handle: string) => `From ${title} by @${handle}`,
   openInBuild: "Open in the build",
   gone: "No longer in the build",
   old: "Saved before full copies were kept",
@@ -71,6 +72,8 @@ export interface PieceViewProps {
   /** A view already read (a dev page, a test). Replaces the read. */
   reader?: ReaderBuildView | null;
   testId?: string;
+  /** The builder's handle: with the build's title it makes the credit, "From <build> by @<builder>", before "Open in". */
+  by?: string | null;
   /** Draws no "Open in" line (the place has the link already). */
   noLink?: boolean;
 }
@@ -155,7 +158,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -168,8 +171,10 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     const { tree, making } = treeOf(copy);
     const view = readerViewOf({ making: making as never }, tree, new Map());
     const slice = view ? sliceOf(view, copy.kind === "step" ? { kind: "step", id: copy.step?.id ?? "" } : piece.kind === "session" ? { kind: "session", key: copy.sessions[0]?.key ?? piece.key } : { kind: "part", key: piece.kind === "part" ? piece.key : "" }, theme, copy.title ?? name) : null;
-    return view && slice ? { slice, view, source: "saved", copy } : null;
-  }, [liveSlice, live, saved, piece, prefer, theme, name]);
+    /* A lone step's copy has no place in a build: it keeps the number it had, when the place says one. */
+    const numbered = slice && copy.kind === "step" && badge ? { ...slice, steps: slice.steps.map((entry) => ({ ...entry, step: { ...entry.step, number: badge } })) } : slice;
+    return view && numbered ? { slice: numbered, view, source: "saved", copy } : null;
+  }, [liveSlice, live, saved, piece, prefer, theme, name, badge]);
 
   /* The state of the fold is the visit's: it is not stored. */
   const [open, setOpen] = useState(true);
@@ -189,6 +194,13 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     if (entry) void copyText(copyTextOf(entry));
   };
   const toggle = () => setOpen((was) => !was);
+  const longer = piece.kind !== "step" && slice.count > 1;
+  /* On a phone the head has no room for the words: the head's own chevron folds the piece. */
+  const hideToggle = longer && !phone ? (
+    <button type="button" data-testid="piece-view-toggle" aria-expanded={open} onClick={toggle} style={{ ...words(textStep.meta, 500, t.text, 20), background: "none", border: 0, padding: "4px 0", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line, whiteSpace: "nowrap" }}>
+      {open ? PIECE_VIEW_COPY.hide : PIECE_VIEW_COPY.show(slice.count)}
+    </button>
+  ) : undefined;
   const props = listPropsOf(
     slice,
     phone,
@@ -198,10 +210,11 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     toggle,
     copyStep,
   );
+  props.pieceHead = hideToggle;
 
   const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
   const title = build.title?.trim() || null;
-  const longer = piece.kind !== "step" && slice.count > 1;
+  const credit = by && title ? PIECE_VIEW_COPY.from(title, by) : null;
   const gone = source === "saved" && prefer !== "saved" && reading.state !== "failed";
   const label = copy?.old ? PIECE_VIEW_COPY.old : null;
   const entry = slice.steps[0];
@@ -221,16 +234,6 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
 
   return (
     <section data-testid={testId} role="group" data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
-      {!editing && (menu || longer) ? (
-        <div data-testid="piece-view-head" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: space[2], minWidth: 0 }}>
-          {longer ? (
-            <button type="button" data-testid="piece-view-toggle" aria-expanded={open} onClick={toggle} style={{ ...words(textStep.meta, 500, t.text, 20), background: "none", border: 0, padding: "4px 0", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
-              {open ? PIECE_VIEW_COPY.hide : PIECE_VIEW_COPY.show(slice.count)}
-            </button>
-          ) : null}
-          {menu}
-        </div>
-      ) : null}
       {body}
       {extra}
       {label ? (
@@ -239,11 +242,12 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
         </p>
       ) : null}
       {note}
-      {!noLink && address ? (
+      {(!noLink && address) || credit ? (
         <p data-testid="piece-view-open" style={{ ...QUIET_LINE, display: "flex", flexWrap: "wrap", gap: space[2] }}>
-          <Link to={address} style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
+          {credit ? <span data-testid="piece-view-credit">{credit}{!noLink && address ? " ·" : ""}</span> : null}
+          {!noLink && address ? <Link to={address} style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
             {title ? PIECE_VIEW_COPY.openIn(title) : PIECE_VIEW_COPY.openInBuild}
-          </Link>
+          </Link> : null}
           {gone ? (
             <span data-testid="piece-view-gone" style={{ color: t.lit }}>
               {PIECE_VIEW_COPY.gone}
