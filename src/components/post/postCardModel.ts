@@ -2,9 +2,7 @@
 
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, topSteps } from "@/lib/build/graph";
-import { storedWorkstreamsOf, partLabelsOf, sessionsMetaOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { workstreamsOf, workstreamMark } from "@/lib/build/workstreams";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
@@ -29,7 +27,6 @@ export function splitBody(body: string): { heading: string; text: string } {
 }
 
 export const stepsWords = (n: number): string => `${n} ${n === 1 ? "step" : "steps"}`;
-export const promptsWords = (n: number): string => `${n} ${n === 1 ? "prompt" : "prompts"}`;
 export const sessionsWords = (n: number): string => `${n} ${n === 1 ? "session" : "sessions"}`;
 export const repliesWords = (n: number): string => `${n} ${n === 1 ? "reply" : "replies"}`;
 const buildsWords = (n: number): string => `${n} ${n === 1 ? "build" : "builds"}`;

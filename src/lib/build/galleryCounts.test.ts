@@ -49,14 +49,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import {
   GALLERY_LENSES,
-  GALLERY_THRESHOLD,
-  GALLERY_SHAPES,
   countBuildsTable,
   countGalleryLenses,
   listBuildsTable,
   resetBuildsCountColumns,
   resetReviewColumn,
-  getGalleryShapeFacets,
   getGalleryStats,
   listGallery,
   type GalleryLens,

@@ -39,7 +39,7 @@ import type { NodeLinkOption } from "./EventNodeLink";
 import { flattenNodes, useSequence } from "./useSequence";
 import type { NodeDrag } from "./useNodeDrag";
 import { r } from "@/lib/theme/radius";
-import { t, tokenAlpha } from "@/lib/theme/tokens";
+import { t } from "@/lib/theme/tokens";
 
 export type CentreView = "anatomy" | "sequence";
 

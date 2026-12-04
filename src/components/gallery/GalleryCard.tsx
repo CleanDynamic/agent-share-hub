@@ -59,7 +59,7 @@ import type { Pattern } from "@/lib/build/patterns";
 import type { Classification } from "@/lib/classify/types";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { gapEdge } from "@/components/brand/GapMarker";
-import { Plaque, type PlaqueBuild } from "@/components/brand/Plaque";
+import { Plaque } from "@/components/brand/Plaque";
 import { BranchIcon } from "@/components/build/BranchIcon";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { modelLabel } from "@/lib/models/registry";

@@ -56,7 +56,6 @@ import type {
   BuildPatch,
   BuildShape,
   NodeTree,
-  NodeType,
   RequirementKey,
 } from "@/lib/build";
 

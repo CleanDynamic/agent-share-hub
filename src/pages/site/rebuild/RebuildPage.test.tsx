@@ -4,7 +4,7 @@
 
 import { HelmetProvider } from "react-helmet-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,12 +75,6 @@ const sourceRecord = {
 const readyDraft = {
   build: DRAFT,
   tree: [node("d1", "system_prompt", "System prompt", { text: "You triage invoices in any currency." }), node("d2", "result", "Run log", { summary: "Worked." })],
-  tray: [], events: [], nodeTypes,
-};
-/** A fresh fork: nothing changed yet. */
-const freshDraft = {
-  build: { ...DRAFT, title: SOURCE.title, outcome: SOURCE.outcome },
-  tree: [node("d1", "system_prompt", "System prompt", { text: "You triage invoices." }), node("d2", "result", "Run log", { summary: "Worked." })],
   tray: [], events: [], nodeTypes,
 };
 

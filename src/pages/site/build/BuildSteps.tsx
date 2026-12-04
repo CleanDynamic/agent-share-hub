@@ -74,9 +74,6 @@ import { DONE } from "@/lib/copy/copy";
 /** How long the step a chip or an address named stays ringed. */
 export const RING_MS = 1200;
 
-/** How long Copy says it worked. */
-export const COPIED_MS = 1500;
-
 /** At most this many rows in a What you need group, then "Show {n} more". */
 export const NEED_ROWS = 6;
 
@@ -110,18 +107,6 @@ export function teamText(entry: ReaderStep): string {
 
 /** The words a copy puts on the clipboard for a step: CA-04 P2, a step and what is sent with it, together. */
 export const copyTextOf = (entry: ReaderStep): string => (isContainer(entry) ? teamText(entry) : copiesTogether(entry.step) ? copyTogether(entry.step) : bracketed(entry.step.text, entry.step.changes));
-
-export function useConfirmed(): [boolean, () => void] {
-  const [on, setOn] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const confirm = useCallback(() => {
-    setOn(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOn(false), COPIED_MS);
-  }, []);
-  return [on, confirm];
-}
 
 export const modelOf = (step: Step): string => (step.model ? modelRunLine(modelLabel(step.model) || step.model, step.modelRun) : "");
 

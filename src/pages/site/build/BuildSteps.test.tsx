@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture, type BuildStepsSample } from "@/dev/fixtures/buildSteps";
 import { SHAPES } from "@/dev/fixtures/shapes";
-import { buildCounts, readerSteps, whatYouNeed, type ReaderFile } from "@/lib/build/readerSteps";
+import { readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 
 import { MISSING, type BuildStepsView } from "./buildModel";

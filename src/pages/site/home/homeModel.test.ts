@@ -79,7 +79,6 @@ describe("matchesFilter", () => {
   });
 });
 
-const DAY = 86_400_000;
 const none: HomeItemContext = { details: new Map(), engagement: () => undefined };
 /** A feed row Home draws. */
 const feedRow = (over: Partial<BuildFeedRow> = {}): HomeFeedRow => {

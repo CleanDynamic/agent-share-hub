@@ -23,7 +23,6 @@ import { couldntLoad } from "@/lib/copy/copy";
 import { pieceAddress, usePieceActions, type PieceActions, type PieceBuild, type PieceRef } from "./pieceActions";
 import { PIECE_MENU_COPY, pieceMenuItems } from "./pieceMenuModel";
 
-export { PIECE_MENU_COPY } from "./pieceMenuModel";
 
 /** In an OpenBuilds post the menu says Reply, and has one extra item after a separator. */
 export interface PieceInPost {

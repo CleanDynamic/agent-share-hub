@@ -53,7 +53,6 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
-import { isPermissionError } from "@/lib/errors/permission";
 import { FollowError, followMaker, unfollowMaker } from "./follow";
 
 const MAKER = "maker-1";

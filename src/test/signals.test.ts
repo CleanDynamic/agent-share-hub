@@ -8,7 +8,7 @@
 // categories, because computeCompleteness classifies nodes THROUGH the
 // registry — a fixture that invented categories would prove nothing.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 // The file's own text, imported rather than read off disk, so the vocabulary
 // check below runs through the same resolver as everything else here.
 import signalsSource from "@/lib/build/signals.ts?raw";

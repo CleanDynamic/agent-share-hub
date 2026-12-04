@@ -67,9 +67,6 @@ export function resetWorkColumns(): void {
   workColumns = null;
 }
 
-/** True once a read has shown the columns are there; false once one showed they are not; null before either. */
-export const workColumnsAvailable = (): boolean | null => workColumns;
-
 const selectNow = (): string => (workColumns === false ? TEXT_COMMENT_SELECT : COMMENT_SELECT);
 
 /** PostgREST says 42703 (Postgres undefined_column) or PGRST204 (no such column in the schema cache) for a column that is not there. */

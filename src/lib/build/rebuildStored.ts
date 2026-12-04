@@ -138,7 +138,6 @@ function missingColumn(error: { code?: string; message?: string } | null): boole
 
 /** Whether the database has CS-09b's builds columns: null until a read or write has shown it. */
 let storedColumns: boolean | null = null;
-export const rebuildStoredColumns = (): boolean | null => storedColumns;
 export function resetRebuildStoredColumns(): void {
   storedColumns = null;
 }

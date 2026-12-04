@@ -24,7 +24,6 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
-import { StripedBar } from "@/components/brand/StripedBar";
 import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/phone";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
@@ -40,7 +39,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE, SENTIENT } from "@/lib/theme/type";
+import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 
 import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
 import { MISSING } from "./buildModel";

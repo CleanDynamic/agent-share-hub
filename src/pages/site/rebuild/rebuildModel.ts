@@ -8,7 +8,6 @@ import type { CSSProperties } from "react";
 
 import {
   NOTE_REQUIRED_REASON,
-  NO_CHANGES_REASON,
   changeCount,
   serialiseChangeSet,
   type BuildClock,

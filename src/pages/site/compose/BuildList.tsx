@@ -48,7 +48,7 @@ import {
 import { Button } from "@/components/brand/Button";
 import { drawBranches } from "@/components/build/BranchRows";
 import { LinkLines } from "@/components/build/LinkLines";
-import { HelperChips, ShapeChip } from "@/components/build/RuntimeChips";
+import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
 import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
@@ -74,7 +74,6 @@ import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
 import { Glyph } from "@/components/brand/Glyph";
-import { MenuButton } from "@/components/brand/MenuButton";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
@@ -89,7 +88,6 @@ import { toast } from "sonner";
 import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
 import { codeInPrompt, SENT_WITH_COPY, type CodeSuggestion } from "@/lib/build/sentWithSuggest";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
-import { markFor } from "@/lib/models/marks";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { ring } from "@/lib/theme/controls";
@@ -99,11 +97,8 @@ import { t } from "@/lib/theme/tokens";
 import { DM_MONO, textStep } from "@/lib/theme/type";
 
 import {
-  agentEyebrow,
   inputLabel,
   TEAM_COPY,
-  teamEyebrow,
-  madeIn,
   madeLine,
   stepModel,
   suggestionKey,
@@ -112,7 +107,7 @@ import {
   type ListSuggestion,
 } from "./buildListModel";
 import { TextButton } from "./composeControls";
-import { CODE_COPY, firstLines, lineCount, looksLikeCode } from "./codeModel";
+import { CODE_COPY, lineCount, looksLikeCode } from "./codeModel";
 import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { ManualThumb } from "./ManualThumb";
 import { OutsideWarning } from "./OutsideWarning";
@@ -124,7 +119,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
+import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -214,7 +209,7 @@ import { FramePieces } from "./framePieces";
 import { AskNextSessionRow } from "./AskNextSessionRow";
 import { StillOpenLine, useStillOpenTile } from "./StillOpenTile";
 import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type WorkstreamOps } from "./WorkstreamHead";
-import { FLOATING_Z, ToolPicker } from "./ToolPicker";
+import { ToolPicker } from "./ToolPicker";
 import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
 import { EmptyPlace, SkeletonLayer } from "./skeleton";
 import { useBuildSorting, viewOf, type Commit, type IncomingAdd } from "./useBuildSorting";
@@ -252,9 +247,9 @@ import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceAct
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
 import { canMove as canMoveIn, locate, moveBy, moveModelOf, spotOf, type MoveModel, type MoveNames } from "@/lib/build/moveRules";
-import { shortcutLabel, type ShortcutId } from "@/lib/build/shortcuts";
+import { shortcutLabel } from "@/lib/build/shortcuts";
 import { COUNT, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT } from "./modalRecipes";
-import { RemoveRow, useReason } from "./removePieces";
+import { RemoveRow } from "./removePieces";
 import { useBuildActionsContext } from "./useBuildActions";
 import { useBuildSelectionContext } from "./useBuildSelection";
 import { size, space } from "@/lib/theme/space";
@@ -1129,16 +1124,6 @@ function RenameField({ label, draft, placeholder, phone, onDraft, onFinish }: { 
   );
 }
 
-function StepTitle({ title, isDefault }: { title: string; isDefault: boolean }) {
-  return (
-    <h3
-      data-default-title={isDefault ? "true" : undefined}
-      style={{ ...text(textStep.body, 500, isDefault ? t.text2 : t.text), margin: 0, flexGrow: 1, minWidth: 0, letterSpacing: "-0.005em", ...ellipsis }}
-    >
-      {title}
-    </h3>
-  );
-}
 
 /** "Makes brand-guide.md", quiet, under a step's text. */
 function MadeLine({ names }: { names: readonly string[] | undefined }) {
@@ -1770,7 +1755,6 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const noun = isTeam ? "Team" : "Agent";
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
-  const made = madeIn(step, props.steps);
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
   const unsentStore = useContext(UnsentContext);
   const [adding, setAdding] = useState(() => Boolean(unsentStore?.get(`agent:${step.id}`)));
@@ -1919,19 +1903,6 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   );
 }
 
-/** The keyboard's way to move a tile, on its own row, when there is one. */
-function NestFoot({ step, phone }: { step: Step; phone: boolean }) {
-  const INDENT = useTileIndent();
-  const nest = useContext(ListNestContext);
-  if (!nest) return null;
-  const above = nest.above(step.id);
-  if (!above || !nest.canNest(step.id, above.id)) return null;
-  return (
-    <div style={footRow(INDENT)}>
-      <NestButtons step={step} phone={phone} />
-    </div>
-  );
-}
 
 /** Work done outside AI (UI-P70): a module like a prompt's, its eyebrow saying so; no new colour. */
 /**
@@ -3063,10 +3034,6 @@ export function BuildList(raw: BuildListProps) {
     onSplitHere: props.onSplitHere,
     canMove: (id, by) => canMoveIn(moveModel, id, by),
     hidden: sorting.hidden,
-  };
-  const sessionLabel = (key: string) => {
-    const head = runs.find((run) => run.head?.key === key)?.head;
-    return head ? headName(head) : "that session";
   };
   /* Sessions move once there are two to put in order, even when no tile can move yet. */
   const sessionsMove = (Boolean(props.onDropSession) && headOrder.length > 1) || Boolean(parts?.ops);

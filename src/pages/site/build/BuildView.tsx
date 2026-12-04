@@ -27,11 +27,7 @@ import { useRegisterPageBar } from "@/components/shell/phoneBarRegistry";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
-import { Eyebrow } from "@/components/brand/Eyebrow";
 import { ResultWindow } from "@/components/brand/FramedWork";
-import { Row } from "@/components/brand/Row";
-import { SectionHead } from "@/components/vision/SectionHead";
-import { StripedBar, type StripedBarTick } from "@/components/brand/StripedBar";
 import { UnderlineTabs } from "@/components/brand/UnderlineTabs";
 import { space } from "@/lib/theme/space";
 import {
@@ -458,16 +454,7 @@ const text = (px: number, weight: 400 | 500 | 600, color: string, extra: CSSProp
   ...extra,
 });
 
-const tnum: CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
-const moduleStyle: CSSProperties = {
-  background: t.module,
-  border: `1px solid ${t.moduleBorder}`,
-  borderRadius: 8,
-  boxShadow: t.moduleShadow,
-  boxSizing: "border-box",
-  minWidth: 0,
-};
 
 /* The rows of a wide column and a side column (`pair`, `wide`, `side`) are in BuildViewSkeleton.tsx, so the skeleton draws the same boxes. */
 

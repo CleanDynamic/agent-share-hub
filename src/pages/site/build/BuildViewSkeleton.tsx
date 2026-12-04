@@ -4,7 +4,7 @@
 
 import type { CSSProperties } from "react";
 
-import { Panel, PanelHead } from "@/components/brand/Panel";
+import { Panel } from "@/components/brand/Panel";
 import { LoadingRegion, Skeleton } from "@/components/brand/Skeleton";
 import { BOARD_GRID_HEIGHT, boardHeight, type PageFit } from "@/components/shell/siteFrameFit";
 import { sideTrack, useIsPhone, useWidthTier, type WidthTier } from "@/components/shell/useMinWidth";
@@ -115,8 +115,6 @@ export function ProofSkeleton({ phone }: { phone: boolean }) {
 export function BuildViewSkeleton({ fit = "content" }: { fit?: PageFit }) {
   const phone = useIsPhone();
   const tier = useWidthTier();
-  const rows = (height: number, count: number, gap: number) =>
-    Array.from({ length: count }, (_, i) => <Skeleton key={i} height={height} radius={r.control} style={i ? { marginTop: gap } : undefined} />);
   if (phone) {
     return (
       <>

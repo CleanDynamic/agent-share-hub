@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_COLUMNS, COLUMN_ORDER, DEFAULT_COLUMNS, EXTRA_COLUMNS, type TableRowView } from "./BuildsTableView";
 import { movedColumn, placedColumn, drawnColumns, tableFooter, availableColumns, calculate, calculationOptions, calculationsFor, chosenColumns, columnsLabel, columnsMenu, footerCalculations, tableRow, toggledColumns } from "./buildsModel";
 import { emptyClassification } from "@/lib/classify/facets";
-import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
+import { MODEL_VERSIONS } from "@/lib/models/registry";
 
 const row = (over: Partial<TableRowView> = {}): TableRowView => ({
   id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, 

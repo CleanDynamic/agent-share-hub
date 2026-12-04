@@ -69,7 +69,6 @@ import { MY_BUILD_STATS_KEY } from "@/components/analytics/BuildAnalytics";
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
-const NOW = new Date().toISOString();
 
 /** A published build; build 4 has topics still open, so NEEDS YOU has a line. */
 function build(n: number, open = 0) {

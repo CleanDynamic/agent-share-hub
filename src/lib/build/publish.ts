@@ -11,7 +11,6 @@ import type {
   BuildPatch,
   BuildStatus,
   NodeTree,
-  NodeType,
 } from "./types";
 
 export { UNTITLED_TITLE, hasTitle };
