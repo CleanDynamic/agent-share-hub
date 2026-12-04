@@ -25,7 +25,7 @@ function builder(table: string) {
   const id = (builders += 1);
   const mine = () => calls.filter((call) => call.builder === id);
   const self: Record<string, unknown> = {};
-  for (const method of ["select", "insert", "update", "delete", "eq", "in", "order", "limit", "range", "single", "maybeSingle"]) {
+  for (const method of ["select", "insert", "update", "delete", "eq", "neq", "in", "order", "limit", "range", "single", "maybeSingle"]) {
     self[method] = (...args: unknown[]) => {
       calls.push({ table, method, args, builder: id });
       return self;

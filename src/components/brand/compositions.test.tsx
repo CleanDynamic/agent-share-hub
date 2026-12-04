@@ -1,4 +1,4 @@
-// UI-P11 — tagline, hero plate, part viewer, and the plaque's inverse tone.
+// UI-P11 — tagline, hero plate, part viewer.
 //
 // Styles are asserted through SSR markup (jsdom's cssstyle drops var() values);
 // roles and behaviour on the rendered tree.
@@ -8,28 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { PartViewer } from "./PartViewer";
-import { Plaque, type PlaqueBuild } from "./Plaque";
 
 const markup = (node: React.ReactElement) => renderToStaticMarkup(node);
-
-const DAY = 86_400_000;
-const NOW = Date.parse("2026-09-01T12:00:00Z");
-const BUILD: PlaqueBuild = {
-  reproduction_count: 63,
-  rebuild_count: 0,
-  last_confirmed_at: new Date(NOW - DAY).toISOString(),
-  last_confirmed_model: "sonnet-4.5",
-  published_at: new Date(NOW - 90 * DAY).toISOString(),
-};
-
-describe("Plaque tone", () => {
-
-  it("is unchanged on a surface, by default", () => {
-    const html = markup(<Plaque build={BUILD} now={NOW} />);
-    expect(html).toContain("background:var(--evidence-fill)");
-    expect(html).not.toContain("inverse");
-  });
-});
 
 describe("PartViewer", () => {
   const TABS = [

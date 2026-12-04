@@ -28,7 +28,7 @@ export const rules: LegalText = {
             "harass anyone, or post hate or threats",
             "post sexual content involving anyone under 18. We always report this",
             "pretend to be someone else",
-            "spam, fake likes or follows, or make false claims that a build is reproduced",
+            "spam, or fake likes or follows",
             "scrape the site or overload it",
             "get around a block, a removal or a space's rules",
           ],

@@ -40,10 +40,10 @@ const post = (id: string, body: string) => ({
   body,
   aboutBuildId: null,
   aboutNodeId: null,
-  rewardGbp: null,
+ 
   stillOpen: false,
   tags: [],
-  closesAt: null,
+ 
   pinnedBy: null,
   pinnedAt: null,
   hiddenBy: null,

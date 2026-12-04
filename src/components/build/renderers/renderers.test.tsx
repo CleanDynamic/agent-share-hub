@@ -573,7 +573,6 @@ describe("the seeded gap node", () => {
         { key: "problem", label: "Problem", type: "text", required: true },
         { key: "what_i_tried", label: "What was tried", type: "text" },
         { key: "acceptance_criteria", label: "Acceptance criteria", type: "text" },
-        { key: "reward_note", label: "Reward", type: "text" },
       ],
     },
   });
@@ -599,7 +598,9 @@ describe("the seeded gap node", () => {
     expect(screen.getByText("What was tried")).toBeTruthy();
     expect(screen.getByText("Acceptance criteria")).toBeTruthy();
     expect(screen.getByText("Right on 45 of 50 held-out cases.")).toBeTruthy();
-    expect(screen.getByText("Happy to co-credit whoever cracks it.")).toBeTruthy();
+    // An old reward note stays out of view.
+    expect(screen.queryByText("Happy to co-credit whoever cracks it.")).toBeNull();
+    expect(screen.queryByText("Reward")).toBeNull();
   });
 });
 

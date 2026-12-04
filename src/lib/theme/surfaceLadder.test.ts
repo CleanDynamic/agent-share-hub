@@ -173,7 +173,6 @@ describe("overlays are windows (F4)", () => {
       "src/pages/site/compose/SessionsPanel.tsx",
       "src/pages/site/compose/OpenRequestDialog.tsx",
       "src/pages/site/drafts/DraftsView.tsx",
-      "src/pages/site/build/RunDialog.tsx",
       "src/pages/site/build/BuildView.tsx",
     ];
     for (const file of OVERLAYS) expect(readFileSync(file, "utf8"), file).not.toMatch(/background: t\.solid/);

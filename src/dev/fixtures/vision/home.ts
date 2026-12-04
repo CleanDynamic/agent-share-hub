@@ -39,9 +39,6 @@ const build = (id: string, title: string, over: Partial<GalleryBuild> = {}): Gal
   hero_node_id: null,
   cover_media_id: null,
   completeness: null,
-  reproduction_count: 0,
-  last_confirmed_at: null,
-  last_confirmed_model: null,
   published_at: days(1),
   parent_build_id: null,
   rebuild_count: 0,
@@ -108,9 +105,6 @@ const CALL_NOTES_CLASSIFICATION: Classification = {
 const callNotes = build("call-notes", "Call notes that write themselves", {
   creator_id: MAYA.id,
   made_with: ["claude", "notion"],
-  reproduction_count: 6,
-  last_confirmed_at: days(4),
-  last_confirmed_model: "opus-5.5",
   published_at: hours(1),
   post_doc: CALL_NOTES_DOC,
   media: [NOTES, BARS],
@@ -199,17 +193,6 @@ export function visionHomeProps(state: DesignState = "populated"): HomeViewProps
       },
     },
     onAddSession: () => undefined,
-    week: {
-      status: "ready",
-      data: {
-        days: ["active", "active", "active", "none", "none", "none", "none"],
-        today: 3,
-        streak: 3,
-        challenges: [
-          { slug: "solve-a-gap", title: "Solve a gap", done: 0, target: 1 },
-        ],
-      },
-    },
     scope: "everyone",
     onScopeChange: () => undefined,
     filter: "all",
@@ -244,10 +227,10 @@ export function visionHomeProps(state: DesignState = "populated"): HomeViewProps
   };
   const failure = { onRetry: () => undefined };
   if (state === "loading") {
-    return { ...base, feed: { ...base.feed, status: "loading", items: [] }, newCount: 0, drafts: { status: "loading" }, sessions: { status: "loading" }, week: { status: "loading" }, requests: { status: "loading" }, published: { status: "loading" } };
+    return { ...base, feed: { ...base.feed, status: "loading", items: [] }, newCount: 0, drafts: { status: "loading" }, sessions: { status: "loading" }, requests: { status: "loading" }, published: { status: "loading" } };
   }
   if (state === "error") {
-    return { ...base, feed: { ...base.feed, status: "error", items: [] }, newCount: 0, drafts: { status: "error", ...failure }, sessions: { status: "error", ...failure }, week: { status: "error", ...failure }, requests: { status: "error", ...failure }, published: { status: "error", ...failure } };
+    return { ...base, feed: { ...base.feed, status: "error", items: [] }, newCount: 0, drafts: { status: "error", ...failure }, sessions: { status: "error", ...failure }, requests: { status: "error", ...failure }, published: { status: "error", ...failure } };
   }
   if (state === "empty") {
     return { ...base, since: null, feed: { ...base.feed, items: [] }, newCount: 0, endCards: [], drafts: { status: "ready", data: { total: 0, rows: [] } }, sessions: { status: "ready", data: { total: 0, rows: [] } }, requests: { status: "ready", data: [] }, published: { status: "ready", data: { total: 0, rows: [] } } };

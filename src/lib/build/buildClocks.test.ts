@@ -45,7 +45,7 @@ describe("getBuildClocks", () => {
     await getBuildClocks(["a", "b", "a"]);
     expect(calls.filter((call) => call.method === "request")).toHaveLength(1);
     expect(calls[0].table).toBe("builds");
-    expect(calls.find((call) => call.method === "select")?.args[0]).toBe("id, created_at, last_confirmed_at");
+    expect(calls.find((call) => call.method === "select")?.args[0]).toBe("id, created_at");
     expect(calls.find((call) => call.method === "in")?.args).toEqual(["id", ["a", "b"]]);
     expect(calls.find((call) => call.method === "limit")?.args).toEqual([2]);
   });
@@ -60,14 +60,13 @@ describe("getBuildClocks", () => {
   it("returns each build's clocks by id", async () => {
     answer = {
       data: [
-        { id: "a", created_at: "2026-09-01T00:00:00Z", last_confirmed_at: null },
-        { id: "b", created_at: "2026-09-02T00:00:00Z", last_confirmed_at: "2026-09-20T00:00:00Z" },
+        { id: "a", created_at: "2026-09-01T00:00:00Z" },
+        { id: "b", created_at: "2026-09-02T00:00:00Z" },
       ],
       error: null,
     };
     const clocks = await getBuildClocks(["a", "b"]);
-    expect(clocks.get("b")).toEqual({ created_at: "2026-09-02T00:00:00Z", last_confirmed_at: "2026-09-20T00:00:00Z" });
-    expect(clocks.get("a")?.last_confirmed_at).toBeNull();
+    expect(clocks.get("b")).toEqual({ created_at: "2026-09-02T00:00:00Z" });
   });
 
   it("names itself when the request fails", async () => {

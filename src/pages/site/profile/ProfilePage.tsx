@@ -28,8 +28,6 @@ import { feedMedia, useSignedMedia, type CardMedia } from "@/components/gallery/
 import { MessageComposeModal } from "@/components/messages/MessageComposeModal";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
-import RespecDialog from "@/components/skilltree/respec-dialog";
-import { BADGES } from "@/components/trophies/badge-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
@@ -41,11 +39,8 @@ import { listPins, pinToProfile, saveProfile, setBuildDisplay, unpinFromProfile,
 import { followMaker, unfollowMaker } from "@/lib/profile/follow";
 import { getProfileFeed, PROFILE_FEED_PAGE, type ProfileFeedPage } from "@/lib/profile/getProfileFeed";
 import { getProfileSide } from "@/lib/profile/profileSide";
-import { getProfileProgress } from "@/lib/profile/profileProgress";
 import { getProfileSummary } from "@/lib/profile/getProfileSummary";
 import { DEFAULT_SETTINGS, PINS_MAX, type FeedFilter, type Pin } from "@/lib/profile/settings";
-import { respecTrack, setUserTrack, type TrackId } from "@/lib/progress";
-import { getMyBadgeKeys } from "@/lib/progress/badges";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { BlockDialog, type BlockTarget } from "@/components/block/BlockDialog";
@@ -56,7 +51,6 @@ import type { FeedEntry } from "./ProfileFeed";
 import { ProfileView, ProfileViewSkeleton, ProfileViewState } from "./ProfileView";
 import { entryOf } from "./profileEntries";
 import { emptyFeed, feedOptions, joinedLabel, metaParts, oneLineOf, othersLines, privateLine, recordParts, shownFilter, STANDING_LABEL } from "./profileFeedModel";
-import { TRACK_ITEMS, progressFacts, streakLine } from "./profileModel";
 import { useProfilePictures } from "./useProfilePictures";
 import { screenError } from "@/lib/auth/authMessages";
 import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED, COPY_LINK_FAILED, DONE } from "@/lib/copy/copy";
@@ -66,7 +60,6 @@ const STALE_MS = 60_000;
 /** Collections drawn in the side column. */
 const COLLECTIONS_SHOWN = 4;
 /** The respec cooldown the database enforces. */
-const RESPEC_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const profileKeys = {
   summary: (lookup: string | null, viewerId: string | null) => ["profile", "getProfileSummary", lookup, viewerId] as const,
@@ -94,7 +87,6 @@ export function ProfilePage() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeBusy, setComposeBusy] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
-  const [pendingTrack, setPendingTrack] = useState<TrackId | null>(null);
 
   /* Who we are looking at. No handle is your own profile, which needs a session. */
   const lookup = handleParam ?? user?.id ?? null;
@@ -189,25 +181,9 @@ export function ProfilePage() {
   });
   const maps = new Map<string, BuildMap>((mapsQuery.data ?? []).map((map) => [map.buildId, map]));
 
-  /* ── your own profile: progress, marks, pins ── */
+  /* ── your own profile: pins ── */
 
   const makerId = summary?.id ?? null;
-  const progressKey = ["profile", "getProfileProgress", makerId] as const;
-  const progressQuery = useQuery({
-    queryKey: progressKey,
-    enabled: Boolean(makerId) && isOwn,
-    queryFn: () => getProfileProgress(makerId as string),
-    staleTime: STALE_MS,
-    refetchOnWindowFocus: false,
-  });
-  /* user_badges is readable by its owner only: someone else's marks come back empty, so they are read on your own profile alone. */
-  const marksQuery = useQuery({
-    queryKey: ["progress", "getMyBadgeKeys", makerId],
-    enabled: Boolean(makerId) && isOwn,
-    queryFn: () => getMyBadgeKeys(makerId as string, BADGES.map((badge) => badge.id)),
-    staleTime: STALE_MS,
-    refetchOnWindowFocus: false,
-  });
   const collectionsQuery = useQuery({
     queryKey: ["library", "getCollections", makerId, viewerId, COLLECTIONS_SHOWN],
     enabled: Boolean(makerId) && !locked,
@@ -268,27 +244,6 @@ export function ProfilePage() {
     }
   };
 
-  /* ── the track (Your progress) ── */
-
-  const currentTrack = progressQuery.data?.track ?? null;
-  const lastRespecAt = progressQuery.data?.lastRespecAt ?? null;
-  const canRespec = !lastRespecAt || Date.now() - new Date(lastRespecAt).getTime() >= RESPEC_COOLDOWN_MS;
-  const nextRespecDate = lastRespecAt && !canRespec ? new Date(new Date(lastRespecAt).getTime() + RESPEC_COOLDOWN_MS).toLocaleDateString("en-GB") : undefined;
-  const changeTrack = async (next: TrackId, switching: boolean) => {
-    try {
-      await (switching ? respecTrack(next) : setUserTrack(next));
-      await qc.invalidateQueries({ queryKey: progressKey });
-    } catch {
-      toast({ title: "Couldn't change your track. Try again.", variant: "destructive" });
-    }
-  };
-  const onTrack = (next: TrackId) => {
-    if (!isOwn || next === currentTrack) return;
-    /* The first choice is free; every switch after it is confirmed, and has a cooldown. */
-    if (currentTrack === null) void changeTrack(next, false);
-    else setPendingTrack(next);
-  };
-
   /* ── pins and a build's display ── */
 
   const pinOf = (entry: FeedEntry): Pin => ({ kind: entry.kind === "build" ? "build" : entry.kind, id: entry.id });
@@ -343,7 +298,6 @@ export function ProfilePage() {
     : [];
   const pinnedCount = pinsQuery.data?.length ?? entries.filter((entry) => entry.pinned).length;
   const links = (summary.links ?? []).length > 0 ? (summary.links ?? []) : summary.website?.startsWith("https://") ? [summary.website] : [];
-  const facts = isOwn ? (progressQuery.data ? progressFacts(progressQuery.data) : null) : null;
 
   const head = {
     userId: summary.id,
@@ -440,16 +394,6 @@ export function ProfilePage() {
               ),
             ),
           })),
-          marks: BADGES.filter((badge) => marksQuery.data?.has(badge.id)).map((badge) => badge.name),
-          progress:
-            isOwn && facts
-              ? {
-                  streak: facts.streakDays > 0 ? streakLine(facts, true) : null,
-                  track: currentTrack,
-                  tracks: TRACK_ITEMS,
-                  onTrack: (next: TrackId) => onTrack(next),
-                }
-              : null,
         },
   };
 
@@ -500,20 +444,6 @@ export function ProfilePage() {
 
       {!isOwn ? (
         <MessageComposeModal open={composeOpen} onOpenChange={setComposeOpen} recipientLabel={summary.displayName ?? `@${summary.handle}`} onSubmit={onComposeSubmit} submitting={composeBusy} />
-      ) : null}
-
-      {pendingTrack && currentTrack ? (
-        <RespecDialog
-          currentTrack={currentTrack}
-          canRespec={canRespec}
-          nextRespecDate={nextRespecDate}
-          onConfirm={() => {
-            const next = pendingTrack;
-            setPendingTrack(null);
-            void changeTrack(next, true);
-          }}
-          onCancel={() => setPendingTrack(null)}
-        />
       ) : null}
     </>,
   );

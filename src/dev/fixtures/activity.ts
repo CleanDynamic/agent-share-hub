@@ -7,12 +7,10 @@
 
    THE SAMPLE CARRIES NO HUES, SKIES OR SERIES for this board, so the three are
    written down below as the Activity board draws them: each actor's avatar hue,
-   each row's cover sky, and the runs chart's 64 points (read back off the
-   board's polyline into the unit interval the chart takes, with the rebuild at
-   point 23). They are sample pictures, not data. */
+   each row's cover sky. They are sample pictures, not data. */
 
 import type { DesignState } from "@/dev/useDesignTheme";
-import type { ActivityRuns, ActivityViewProps } from "@/pages/site/activity/ActivityView";
+import type { ActivityViewProps } from "@/pages/site/activity/ActivityView";
 import type { ActivityDay, ActivityGroup, ActivityKind, ActivityRow, KindCounts } from "@/pages/site/activity/activityModel";
 
 import { FIXTURE_NOW, fixtures } from "../designFixtures";
@@ -46,15 +44,6 @@ const HUE: Record<string, number> = { AD: 3, KO: 0, TO: 2, IN: 4, LE: 5, SA: 1, 
 /** Each row's cover sky on this board, in the sample's order; null where the row is about no build. */
 const SKY: ReadonlyArray<number | null> = [0, 4, 1, 3, 3, null, 0];
 
-/** The runs chart as the board draws it: 64 points, 0–1, oldest first. */
-const RUNS: readonly number[] = [
-  0.463, 0.407, 0.393, 0.345, 0.284, 0.27, 0.329, 0.37, 0.408, 0.369, 0.374, 0.343, 0.297, 0.25, 0.25, 0.31,
-  0.356, 0.399, 0.441, 0.398, 0.371, 0.389, 0.421, 0.641, 0.695, 0.637, 0.651, 0.676, 0.677, 0.632, 0.628, 0.57,
-  0.631, 0.682, 0.689, 0.66, 0.718, 0.729, 0.782, 0.831, 0.832, 0.819, 0.834, 0.823, 0.777, 0.749, 0.793, 0.729,
-  0.665, 0.683, 0.652, 0.657, 0.653, 0.631, 0.701, 0.658, 0.646, 0.604, 0.622, 0.592, 0.571, 0.606, 0.581, 0.589,
-];
-const RUNS_MARKER = 23;
-
 export function activityGroups(): ActivityGroup[] {
   let index = 0;
   return Object.entries(sample.groups).map(([day, rows]) => ({
@@ -79,18 +68,12 @@ export function activityGroups(): ActivityGroup[] {
   }));
 }
 
-export const ACTIVITY_RUNS: ActivityRuns = {
-  values: RUNS,
-  markerIndex: RUNS_MARKER,
-  label: "Runs of your builds over the last 90 days",
-};
-
 const noop = () => undefined;
 
 /**
  * UI-P37 — the same page in its other three states, from the same sample. Loading has
- * the list, the orb and the chart waiting; empty is nothing to catch up on; error has
- * the list, the orb and the chart failing, each in its own place.
+ * the list waiting; empty is nothing to catch up on; error has
+ * the list failing.
  */
 function inState(base: Omit<ActivityViewProps, "fit">, state: DesignState): Omit<ActivityViewProps, "fit"> {
   if (state === "loading") {
@@ -98,8 +81,6 @@ function inState(base: Omit<ActivityViewProps, "fit">, state: DesignState): Omit
       ...base,
       list: { ...base.list, status: "loading", groups: [] },
       unread: null,
-      peopleThisWeek: null,
-      runs: { status: "loading" },
     };
   }
   if (state === "empty") {
@@ -108,18 +89,13 @@ function inState(base: Omit<ActivityViewProps, "fit">, state: DesignState): Omit
       list: { ...base.list, groups: [] },
       unread: 0,
       kindCounts: Object.fromEntries(Object.keys(base.kindCounts).map((kind) => [kind, 0])) as unknown as KindCounts,
-      peopleThisWeek: 0,
     };
   }
   if (state === "error") {
-    const failure = { onRetry: noop };
     return {
       ...base,
       list: { ...base.list, status: "error", groups: [] },
       unread: null,
-      peopleThisWeek: null,
-      peopleError: failure,
-      runs: { status: "error", ...failure },
     };
   }
   return base;
@@ -132,8 +108,6 @@ export function activityFixture(state: DesignState = "populated"): Omit<Activity
     unread: Object.values(sample.groups).flat().filter(([kind, , , , , , unread]) => unread && !RETIRED.has(kind)).length,
     live: true,
     kindCounts: Object.fromEntries(Object.entries(sample.kind_counts).filter(([kind]) => !RETIRED.has(kind))) as unknown as KindCounts,
-    peopleThisWeek: sample.ran_this_week,
-    runs: { status: "ready", data: ACTIVITY_RUNS },
     onOpen: noop,
     onMarkAllRead: noop,
   }, state);

@@ -17,7 +17,6 @@ export interface ProfileSpace {
 export interface ProfileSideData {
   /** What the feed holds of each kind, as the reader may see it: an empty kind's filter is hidden. */
   counts: { builds: number; topics: number; replies: number; notes: number };
-  reproducedByOthers: number;
   rebuiltFrom: number;
   /** The first rebuild of their work, for the record line's link. */
   firstRebuildSlug: string | null;
@@ -42,7 +41,6 @@ export function toProfileSide(raw: unknown): ProfileSideData | null {
   const spaces = Array.isArray(s.spaces) ? (s.spaces as Record<string, unknown>[]) : [];
   return {
     counts: { builds: whole(s.builds), topics: whole(s.topics), replies: whole(s.replies), notes: whole(s.notes) },
-    reproducedByOthers: whole(s.reproduced_by_others),
     rebuiltFrom: whole(s.rebuilt_from),
     firstRebuildSlug: typeof s.first_rebuild_slug === "string" ? s.first_rebuild_slug : null,
     stepsAdded: whole(s.steps_added),

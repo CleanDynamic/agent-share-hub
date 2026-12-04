@@ -23,7 +23,7 @@
 //
 // SV-11: BUILDS. view is table (the resting view, never written), maps or classification; the feed and the dashboard
 // are retired, and the dashboard's parameters (tab, lab, report, active, dsort, build) and the board's tab (by) with
-// them. open=1 is the Open requests filter, after f. sort rests on reproduced, the Table's order.
+// them. open=1 is the Open requests filter, after f. sort rests on newest, the Table's order.
 //
 // TF-14 — THE FEED ADDS tool (a tool id from the registry, /gallery?tool=lovable). It sits after model and before
 // sort. An id the registry does not name is dropped. `with` keeps its meaning and is still ignored by the feed.
@@ -49,19 +49,12 @@ import { isColumnId } from "./buildsColumns";
 export type GalleryViewMode = "table" | "maps" | "classification";
 export const GALLERY_VIEWS: readonly GalleryViewMode[] = ["table", "maps", "classification"];
 
-export const GALLERY_FEED_SORTS: readonly GalleryFeedSort[] = ["newest", "reproduced", "confirmed", "rebuilt", "steps", "sessions"];
+export const GALLERY_FEED_SORTS: readonly GalleryFeedSort[] = ["newest", "rebuilt", "steps", "sessions"];
 
-/** SV-11: the Table's resting order, the board's "Sort Reproductions". */
-export const DEFAULT_GALLERY_SORT: GalleryFeedSort = "reproduced";
+/** SV-11: the Table's resting order (CS-14: newest first; no proof count ranks a build). */
+export const DEFAULT_GALLERY_SORT: GalleryFeedSort = "newest";
 
 const GALLERY_PATH = "/builds";
-
-/** SV-23 P2: the choices for Last confirmed; 120 is the lamp's own window (STALE_AFTER_DAYS). */
-export const CONFIRMED_WITHIN: readonly number[] = [7, 30, 90, 120];
-export type ConfirmedWithin = 7 | 30 | 90 | 120;
-export type ConfirmedState = "confirmed" | "stale";
-
-const isWithin = (value: string | null): boolean => value !== null && CONFIRMED_WITHIN.includes(Number(value)) && String(Number(value)) === value;
 
 /** What the gallery's address says. */
 export interface GalleryParams {
@@ -89,13 +82,9 @@ export interface GalleryParams {
   facets?: string[];
   /** SV-11. Only builds with an open request. */
   open?: true;
-  /** SV-23 P2. Last confirmed: within this many days. */
-  within?: ConfirmedWithin;
-  /** SV-23 P2. Confirmed within the stale window (`state=confirmed`) or not (`state=stale`); only builds that have been run. */
-  state?: ConfirmedState;
   /** SV-23. Number filters (`steps=5-30`); present only when at least one is set. */
   ranges?: Partial<Record<RangeKey, NumberRange>>;
-  /** UI-P49. Present only when it is not the resting sort (SV-11: reproduced). */
+  /** UI-P49. Present only when it is not the resting sort (CS-14: newest). */
   sort?: GalleryFeedSort;
   /** BF-12. The sort smallest first; absent is descending, the resting direction. With `by` it is `by`'s direction. */
   dir?: "asc";
@@ -181,8 +170,6 @@ export function parseGalleryParams(search: URLSearchParams): GalleryParams {
     ...(isPattern(pattern) ? { pattern } : {}),
     ...(facets.length > 0 ? { facets } : {}),
     ...(search.get("open") === "1" ? { open: true as const } : {}),
-    ...(isWithin(search.get("within")) ? { within: Number(search.get("within")) as ConfirmedWithin } : {}),
-    ...(search.get("state") === "confirmed" || search.get("state") === "stale" ? { state: search.get("state") as ConfirmedState } : {}),
     ...(Object.keys(ranges).length > 0 ? { ranges } : {}),
     ...(isSort(sort) && sort !== DEFAULT_GALLERY_SORT ? { sort } : {}),
     ...(search.get("dir") === "asc" ? { dir: "asc" as const } : {}),
@@ -196,7 +183,7 @@ export function parseGalleryParams(search: URLSearchParams): GalleryParams {
 
 /**
  * The address of a gallery view: only the values that differ from the
- * default, keys in the order view, lens, for, with, shape, model, tool, pattern, f (CA-16, repeatable), open, within, state (SV-23 P2: Last confirmed, Confirmed or stale), the number filters (SV-23: steps, sessions, reproductions, rebuilds, likes), sort, dir, by, by2, dir2 (BF-12), match (BF-14), q, set (SV-24: the open filter set).
+ * default, keys in the order view, lens, for, with, shape, model, tool, pattern, f (CA-16, repeatable), open, the number filters (SV-23: steps, sessions, rebuilds, likes), sort, dir, by, by2, dir2 (BF-12), match (BF-14), q, set (SV-24: the open filter set).
  */
 export function galleryHref(params: Partial<GalleryParams> = {}): string {
   const out = new URLSearchParams();
@@ -212,8 +199,6 @@ export function galleryHref(params: Partial<GalleryParams> = {}): string {
   if (isPattern(params.pattern)) out.set("pattern", params.pattern);
   for (const key of cleanFacetKeys(params.facets)) out.append("f", key);
   if (params.open === true) out.set("open", "1");
-  if (params.within !== undefined && CONFIRMED_WITHIN.includes(params.within)) out.set("within", String(params.within));
-  if (params.state === "confirmed" || params.state === "stale") out.set("state", params.state);
   for (const key of RANGE_KEYS) {
     const range = formatRange(params.ranges?.[key]);
     if (range) out.set(key, range);

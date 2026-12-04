@@ -33,7 +33,7 @@ vi.mock("./PostingWindows", () => ({ default: ({ window: win }: { window: { kind
 
 import SpacePage from "./SpacePage";
 
-const space = { id: "s1", slug: "evals", name: "Evals", description: "Scoring work", rules: "Be kind.", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", rewardsAllowed: true, reactions: [], createdAt: "2026-10-01T00:00:00Z" };
+const space = { id: "s1", slug: "evals", name: "Evals", description: "Scoring work", rules: "Be kind.", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", reactions: [], createdAt: "2026-10-01T00:00:00Z" };
 const crowd = (role: string) => ({ space, creator: { id: "sam", handle: "sam" }, moderators: [{ id: "mod", handle: "ola", name: "Ola", avatarUrl: null }], members: 3, role });
 const post = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -43,10 +43,10 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
   body: `Heading ${id}`,
   aboutBuildId: null,
   aboutNodeId: null,
-  rewardGbp: null,
+ 
   stillOpen: false,
   tags: [],
-  closesAt: null,
+ 
   pinnedBy: null,
   pinnedAt: null,
   hiddenBy: null,

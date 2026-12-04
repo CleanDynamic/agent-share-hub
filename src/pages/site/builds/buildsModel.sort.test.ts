@@ -9,8 +9,8 @@ import type { GalleryParams } from "@/lib/build/galleryParams";
 import { SERVER_SORT, SORT_COLUMN, nextSort, sortRows, sortedBy } from "./buildsModel";
 
 const row = (id: string, over: Partial<TableRowView> = {}): TableRowView => ({
-  id, href: `/b2/${id}`, title: id, maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null, reproductions: 0,
-  lit: false, confirmed: "", runs: [], rebuilds: 0, open: "", cost: "", confirmedAt: null, publishedAt: null, ...over,
+  id, href: `/b2/${id}`, title: id, maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null, 
+  rebuilds: 0, open: "", cost: "", publishedAt: null, ...over,
 });
 const ids = (rows: readonly TableRowView[]) => rows.map((entry) => entry.id);
 
@@ -40,22 +40,19 @@ describe("BF-12 sortRows", () => {
     expect(ids(sortRows(rows, "autonomy", false))).toEqual(["full", "gates", "suggests", "each"]);
   });
 
-  it("Last confirmed and Published sort by time, newest first when descending", () => {
+  it("Published sorts by time, newest first when descending", () => {
     const rows = [
-      row("old", { confirmedAt: "2026-01-02T00:00:00Z", publishedAt: "2026-03-01T00:00:00Z" }),
-      row("new", { confirmedAt: "2026-10-02T00:00:00Z", publishedAt: "2025-03-01T00:00:00Z" }),
-      row("mid", { confirmedAt: "2026-05-02T00:00:00Z", publishedAt: "2026-09-01T00:00:00Z" }),
+      row("old", { publishedAt: "2026-03-01T00:00:00Z" }),
+      row("new", { publishedAt: "2025-03-01T00:00:00Z" }),
+      row("mid", { publishedAt: "2026-09-01T00:00:00Z" }),
     ];
-    expect(ids(sortRows(rows, "confirmed", false))).toEqual(["new", "mid", "old"]);
     expect(ids(sortRows(rows, "published", false))).toEqual(["mid", "old", "new"]);
     expect(ids(sortRows(rows, "published", true))).toEqual(["new", "old", "mid"]);
   });
 
-  it("Tools and stack sorts by the first tool's name; Runs, 12 weeks by the total of the twelve", () => {
+  it("Tools and stack sorts by the first tool's name", () => {
     const tools = [row("l", { tools: [{ id: "lovable", name: "Lovable" }] }), row("c", { tools: [{ id: "claude-code", name: "Claude Code" }, { id: "zed", name: "Zed" }] })];
     expect(ids(sortRows(tools, "tools", true))).toEqual(["c", "l"]);
-    const runs = [row("few", { runs: [5, 0, 0] }), row("many", { runs: [1, 2, 3, 4] }), row("none", { runs: [] })];
-    expect(ids(sortRows(runs, "runs", false))).toEqual(["many", "few", "none"]);
   });
 
   it("an empty value is last in both directions", () => {
@@ -75,9 +72,9 @@ describe("BF-12 sortRows", () => {
   });
 
   it("a second key breaks ties, with its own direction", () => {
-    const rows = [row("a", { field: "Law", reproductions: 1 }), row("b", { field: "Sales", reproductions: 9 }), row("c", { field: "Law", reproductions: 5 })];
-    expect(ids(sortRows(rows, "field", true, "reproductions", false))).toEqual(["c", "a", "b"]);
-    expect(ids(sortRows(rows, "field", true, "reproductions", true))).toEqual(["a", "c", "b"]);
+    const rows = [row("a", { field: "Law", rebuilds: 1 }), row("b", { field: "Sales", rebuilds: 2 }), row("c", { field: "Law", rebuilds: 3 })];
+    expect(ids(sortRows(rows, "field", true, "rebuilds", false))).toEqual(["c", "a", "b"]);
+    expect(ids(sortRows(rows, "field", true, "rebuilds", true))).toEqual(["a", "c", "b"]);
   });
 });
 
@@ -86,7 +83,7 @@ describe("BF-12 nextSort", () => {
   const keys = (params: GalleryParams) => ({ sort: params.sort, dir: params.dir, by: params.by, by2: params.by2, dir2: params.dir2 });
 
   it("SORT_COLUMN is SERVER_SORT turned round", () => {
-    expect(SERVER_SORT).toEqual({ reproductions: "reproduced", confirmed: "confirmed", rebuilds: "rebuilt", steps: "steps", sessions: "sessions", published: "newest" });
+    expect(SERVER_SORT).toEqual({ rebuilds: "rebuilt", steps: "steps", sessions: "sessions", published: "newest" });
     for (const [column, sort] of Object.entries(SERVER_SORT)) expect(SORT_COLUMN[sort!]).toBe(column);
   });
 
@@ -99,9 +96,9 @@ describe("BF-12 nextSort", () => {
   });
 
   it("the default sort's column only flips the direction", () => {
-    const one = nextSort(base, "reproductions", true);
+    const one = nextSort(base, "published", true);
     expect(keys(one)).toMatchObject({ sort: undefined, dir: "asc" });
-    expect(keys(nextSort(one, "reproductions", true))).toMatchObject({ sort: undefined, dir: undefined });
+    expect(keys(nextSort(one, "published", true))).toMatchObject({ sort: undefined, dir: undefined });
   });
 
   it("a server column clears the browser's keys", () => {
@@ -124,7 +121,7 @@ describe("BF-12 sortedBy: the Sort menu's choice, the column's first step", () =
 
   it("a server column descending, whatever was before; the resting column is the resting sort", () => {
     expect(sortedBy({ ...base, sort: "steps", dir: "asc" }, "steps", false)).toMatchObject({ sort: "steps", dir: undefined });
-    expect(sortedBy({ ...base, sort: "steps", dir: "asc", by: "field" }, "reproductions", true)).toMatchObject({ sort: undefined, dir: undefined, by: undefined });
+    expect(sortedBy({ ...base, sort: "steps", dir: "asc", by: "field" }, "published", true)).toMatchObject({ sort: undefined, dir: undefined, by: undefined });
   });
 
   it("another column by itself, descending, only when every build is loaded", () => {

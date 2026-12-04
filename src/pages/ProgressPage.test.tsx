@@ -1,12 +1,9 @@
-// RC-P27 — the progress page, in four sections.
+// RC-P27, cut by CS-14 — the progress page, in two sections.
 //
 // The claims: /analytics draws, under the h1, Needs you (only when something
-// needs the maker), the builds table headed by its fact, This week and the
-// badges, in that order; XP and "Level" are nowhere on it, and nothing stands in
-// their place; no text on it is drawn in --lit, while the progress fills are;
-// it asks for five things and none is a parked feature's table or function;
-// THIS WEEK is at most three challenges, each "n of m" in DM Mono with the same
-// bar and no XP reward; BADGES is the six that are not about runs, earned first.
+// needs the maker) and the builds table headed by its fact, in that order; XP,
+// "Level", challenges and badges are nowhere on it; no text on it is drawn in
+// --lit; it asks for one thing and none is a parked feature's table or function.
 //
 // Two renderings, because jsdom drops var() from a style object but keeps the
 // attribute text: behaviour runs through the real data layer over a recording
@@ -98,12 +95,6 @@ const metrics = (n: number) => ({
   failed_last_30_days: 0,
 });
 
-const WEEK = [
-  { reason: "run_reported", source_id: "b-21", created_at: NOW },
-  { reason: "run_reported", source_id: "b-22", created_at: NOW },
-  { reason: "solution_accepted", source_id: "s-31", created_at: NOW },
-];
-const HELD = ["founder", "first-build", "runner", "well-proven", "family"];
 const FIGURES = { builds: 2, reproductions_received: 7, rebuilds_of_their_work: 3 };
 
 /** The tables and functions of the features XP-DESIGN.md parks, and of the old panels RC-P27 unmounted. */
@@ -127,8 +118,6 @@ const PARKED = [
 
 function answerAll({ needsYou = true }: { needsYou?: boolean } = {}) {
   stand.answers = {
-    xp_events: { data: WEEK, error: null, status: 200 },
-    user_badges: { data: HELD.map((badge_key) => ({ badge_key })), error: null, status: 200 },
     builds: { data: [build(1), build(4, needsYou ? 3 : 0)], error: null, status: 200 },
     "rpc:maker_build_metrics": { data: [metrics(1), metrics(4)], error: null, status: 200 },
     "rpc:maker_stats": { data: [FIGURES], error: null, status: 200 },
@@ -157,8 +146,6 @@ function renderPage() {
 
 /** Wait until every section has drawn its data. */
 async function settled() {
-  await screen.findAllByTestId("badge-slot");
-  await screen.findAllByTestId("weekly-challenge");
   await screen.findByTestId("build-stats-table");
 }
 
@@ -170,8 +157,6 @@ function sectionName(element: Element): string {
 /** The page as static markup over a query cache holding the same rows, parsed back into a DOM. */
 function staticPage(): HTMLElement {
   const client = freshClient();
-  client.setQueryData(["progress.week", USER], WEEK);
-  client.setQueryData(["progress.badges", USER], new Set(HELD));
   client.setQueryData([MY_BUILD_STATS_KEY, USER], {
     builds: [build(1), build(4, 3)].map((row, index) => ({ ...row, ...metrics(index === 0 ? 1 : 4), still_open: index === 0 ? 0 : 3 })),
     figures: { builds: 2, reproductionsReceived: 7, rebuildsOfTheirWork: 3 },
@@ -210,18 +195,16 @@ beforeEach(() => {
 });
 
 describe("the sections", () => {
-  it("are Needs you, Your builds, This week and Badges, in that order, under the h1, and nothing else", async () => {
+  it("are Needs you and Your builds, in that order, under the h1, and nothing else", async () => {
     renderPage();
     await settled();
     await screen.findByTestId("needs-you");
 
     const page = screen.getByTestId("progress-page");
-    expect([...page.children].map(sectionName)).toEqual(["Needs you", "2 builds", "This week", "3 of 6 badges"]);
+    expect([...page.children].map(sectionName)).toEqual(["Needs you", "2 builds"]);
     expect(within(page).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Needs you",
       "2 builds",
-      "This week",
-      "3 of 6 badges",
     ]);
     expect(screen.getByRole("heading", { level: 1, name: "Your progress" })).toBeTruthy();
     expect(within(page).queryAllByRole("note")).toHaveLength(0);
@@ -233,7 +216,7 @@ describe("the sections", () => {
     await settled();
 
     const page = screen.getByTestId("progress-page");
-    expect([...page.children].map(sectionName)).toEqual(["2 builds", "This week", "3 of 6 badges"]);
+    expect([...page.children].map(sectionName)).toEqual(["2 builds"]);
   });
 
   it("draws no XP and no level anywhere", async () => {
@@ -261,17 +244,11 @@ describe("the sections", () => {
 });
 
 describe("the page's reads", () => {
-  it("ask for five things, and none of them is a parked feature's table or function", async () => {
+  it("ask for one thing, and none of them is a parked feature's table or function", async () => {
     renderPage();
     await settled();
 
-    expect([...stand.requests].sort()).toEqual([
-      "builds",
-      "rpc:maker_build_metrics",
-      "rpc:maker_stats",
-      "user_badges",
-      "xp_events",
-    ]);
+    expect([...stand.requests].sort()).toEqual(["builds"]);
     expect(stand.requests.filter((request) => PARKED.includes(request))).toEqual([]);
   });
 
@@ -284,49 +261,7 @@ describe("colour", () => {
     const inked = [...root.querySelectorAll("*")].filter((element) =>
       [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()),
     );
-    expect(inked.length).toBeGreaterThan(25);
+    expect(inked.length).toBeGreaterThan(10);
     expect(inked.filter((element) => inkOf(element, root) === "var(--lit)").map((element) => element.textContent)).toEqual([]);
-
-    // The one other amber: a highest-tier badge's fill, whose ink is --on-lit.
-    const highest = root.querySelector('[data-testid="badge-mark-family"]');
-    expect(styleOf(highest)["background"]).toBe("var(--lit)");
-    expect(styleOf(highest)["color"]).toBe("var(--on-lit)");
-  });
-});
-
-describe("THIS WEEK", () => {
-  it("shows the challenges that are not about runs, each n / m in mono beside the 4px bar", async () => {
-    renderPage();
-    const rows = await screen.findAllByTestId("weekly-challenge");
-
-    expect(rows.length).toBeLessThanOrEqual(3);
-    expect(rows.map((row) => row.textContent)).toEqual(["Solve a gap1 / 1"]);
-    expect(rows.map((row) => within(row).getByRole("progressbar").getAttribute("aria-valuenow"))).toEqual(["1"]);
-    expect(screen.queryByText(/run three|re-confirm/i)).toBeNull();
-    for (const row of rows) {
-      const count = within(row).getByTestId("weekly-challenge-count");
-      expect(count.style.fontFamily).toContain("Geist");
-      expect(count.style.fontVariantNumeric).toBe("tabular-nums");
-    }
-  });
-});
-
-describe("BADGES", () => {
-  it("draws the badges that are not about runs as BadgeMark on Cards, earned first, then not yet", async () => {
-    renderPage();
-    const slots = await screen.findAllByTestId("badge-slot");
-
-    const marks = slots.map((slot) => slot.querySelector('[role="img"]') as HTMLElement);
-    expect(marks).toHaveLength(6);
-    expect(marks.map((mark) => mark.getAttribute("data-earned"))).toEqual(["true", "true", "true", "false", "false", "false"]);
-    expect(marks.map((mark) => mark.getAttribute("data-testid"))).toEqual([
-      "badge-mark-first-build",
-      "badge-mark-founder",
-      "badge-mark-family",
-      "badge-mark-solver",
-      "badge-mark-rebuilt",
-      "badge-mark-fixer",
-    ]);
-    expect(screen.getByRole("heading", { level: 2, name: "3 of 6 badges" })).toBeTruthy();
   });
 });

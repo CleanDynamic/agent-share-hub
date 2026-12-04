@@ -1,6 +1,5 @@
 // UX-10: the profile's container: the first screen in one round (the profile, the side column and the feed's first page together),
-// Your progress for the owner only with the track written where it always was, a private profile closed, and nothing that can
-// award XP. The data layer is stubbed and its calls are counted.
+// a private profile closed, and nothing that can award XP (CS-14: no streak, track or marks). The data layer is stubbed and its calls are counted.
 
 import { HelmetProvider } from "react-helmet-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,9 +14,6 @@ const stubs = vi.hoisted(() => ({
   summary: vi.fn(),
   side: vi.fn(),
   feed: vi.fn(),
-  progress: vi.fn(),
-  setUserTrack: vi.fn(async () => undefined),
-  respecTrack: vi.fn(async () => undefined),
   follow: vi.fn(async () => undefined),
 }));
 const counted =
@@ -34,13 +30,10 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/profile/getProfileSummary", () => ({ getProfileSummary: (...args: unknown[]) => counted("summary", stubs.summary)(...args) }));
 vi.mock("@/lib/profile/profileSide", () => ({ getProfileSide: (...args: unknown[]) => counted("side", stubs.side)(...args) }));
 vi.mock("@/lib/profile/getProfileFeed", () => ({ PROFILE_FEED_PAGE: 20, getProfileFeed: (...args: unknown[]) => counted("feed", stubs.feed)(...args) }));
-vi.mock("@/lib/profile/profileProgress", () => ({ getProfileProgress: (...args: unknown[]) => counted("progress", stubs.progress)(...args) }));
 vi.mock("@/lib/profile/customise", () => ({ listPins: async () => [], pinToProfile: vi.fn(), unpinFromProfile: vi.fn(), saveProfile: vi.fn(), setBuildDisplay: vi.fn() }));
 vi.mock("@/lib/profile/follow", () => ({ followMaker: stubs.follow, unfollowMaker: vi.fn() }));
 vi.mock("@/lib/build/buildsMaps", () => ({ listBuildMaps: async () => [] }));
 vi.mock("@/lib/library", () => ({ getCollections: async () => ({ collections: [], total: 0 }) }));
-vi.mock("@/lib/progress/badges", () => ({ getMyBadgeKeys: async () => new Set<string>() }));
-vi.mock("@/lib/progress", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/progress")>()), setUserTrack: stubs.setUserTrack, respecTrack: stubs.respecTrack }));
 vi.mock("@/lib/messaging", () => ({ createDirectThread: vi.fn(), sendTextMessage: vi.fn() }));
 
 import { profileItems } from "@/dev/fixtures/profile";
@@ -65,7 +58,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   links: [],
   ...over,
 });
-const SIDE = { counts: { builds: 14, topics: 22, replies: 9, notes: 5 }, reproducedByOthers: 9, rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 0, topicsStarted: 0, worksIn: [], spaces: [] };
+const SIDE = { counts: { builds: 14, topics: 22, replies: 9, notes: 5 }, rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 0, topicsStarted: 0, worksIn: [], spaces: [] };
 
 function renderAt(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -89,9 +82,6 @@ beforeEach(() => {
   stubs.summary.mockReset().mockResolvedValue(summary());
   stubs.side.mockReset().mockResolvedValue(SIDE);
   stubs.feed.mockReset().mockResolvedValue({ items: profileItems, extras: { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), digests: new Map() }, next: null });
-  stubs.progress.mockReset().mockResolvedValue({ track: "curator", streakDays: 12, streakBest: 31, lastRespecAt: null });
-  stubs.setUserTrack.mockClear();
-  stubs.respecTrack.mockClear();
 });
 
 describe("the first screen", () => {
@@ -112,38 +102,15 @@ describe("the first screen", () => {
   });
 });
 
-describe("Your progress (P9)", () => {
-  it("is on your own profile: the streak and the four tracks, with no level and no XP", async () => {
+describe("no progress on a profile (CS-14)", () => {
+  it("draws no streak, track, level or XP, on your own profile or anyone's", async () => {
     auth.user = { id: "maker-1" };
     stubs.summary.mockResolvedValue(summary({ isOwnProfile: true, isFollowing: null }));
-    renderAt("/profile/maya");
-    const box = await screen.findByTestId("profile-progress");
-    expect(box.textContent).not.toMatch(/Level\s|\bXP\b/i);
-    expect(within(box).getByText("12-day streak")).toBeInTheDocument();
-    expect(within(box).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Architect", "Curator", "Mentor", "Explorer"]);
-    expect(box.querySelector("svg circle")).toBeNull();
-  });
-
-  it("is never on someone else's profile, and their progress is not read", async () => {
-    stubs.side.mockResolvedValue({ ...SIDE });
     renderAt("/profile/maya");
     await screen.findAllByTestId("profile-feed-item");
     expect(screen.queryByTestId("profile-progress")).toBeNull();
     expect(screen.queryByTestId("profile-level")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Level\s/);
-    expect(calls).not.toContain("progress");
-    expect(document.body.textContent).not.toMatch(/\bxp\b/i);
-  });
-
-  it("writes the track where it always has: the first choice with setUserTrack, a switch after the confirmation with respecTrack", async () => {
-    auth.user = { id: "maker-1" };
-    stubs.summary.mockResolvedValue(summary({ isOwnProfile: true, isFollowing: null }));
-    stubs.progress.mockResolvedValue({ track: null, streakDays: 0, streakBest: 0, lastRespecAt: null });
-    renderAt("/profile/maya");
-    const box = await screen.findByTestId("profile-progress");
-    fireEvent.click(within(box).getByRole("radio", { name: "Mentor" }));
-    await waitFor(() => expect(stubs.setUserTrack).toHaveBeenCalledWith("mentor"));
-    expect(stubs.respecTrack).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toMatch(/Level\s|\bxp\b|streak/i);
   });
 });
 

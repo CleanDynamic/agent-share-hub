@@ -174,35 +174,15 @@ export interface BuildActionsView {
   compareTo?: string;
 }
 
-export type ProofActionKind = "reproduce" | "reconfirm" | "sign-in";
-
-export interface ProofActionView {
-  kind: ProofActionKind;
-  onPress: () => void;
-  pending?: boolean;
-}
-
 export interface ProofDetailView {
   label: string;
   value: string;
-}
-
-export interface CompletenessView {
-  score: number;
-  /** MINIMUM_PUBLISHABLE_SCORE. */
-  publishAt: number;
-  /** galleryThreshold(shape). */
-  galleryAt: number;
-  /** The first missing item's copy, or null when nothing is missing. */
-  next: string | null;
 }
 
 /** Synth 08: what the side panel holds besides the steps' needs. The reproduction column, its action and its run messages are gone. */
 export interface BuildProofView {
   /** Made for · Made with · Setup · Monthly · First result · Needs, in that order. */
   details: readonly ProofDetailView[];
-  /** The creator's own view only; null for everyone else. */
-  completeness: CompletenessView | null;
 }
 
 export interface PartRowView {

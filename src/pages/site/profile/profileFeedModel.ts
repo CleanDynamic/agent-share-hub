@@ -146,12 +146,6 @@ export function repliedToLine(rootHandle: string | null, spaceName: string | nul
   return spaceName ? `Replied to ${who} in ${spaceName}` : `Replied to ${who}'s topic`;
 }
 
-/** `Reproduced @kit's Podcast clipper on Opus 5.5: ` then `it worked` or `it didn't work`. */
-export function noteHeading(makerHandle: string | null, title: string, model: string | null): string {
-  const whose = makerHandle ? `@${makerHandle}'s ` : "";
-  return `Reproduced ${whose}${title}${model ? ` on ${model}` : ""}: `;
-}
-
 /** `Rebuilt from @maya`, or the source's title when the handle is not known. */
 export function rebuiltFromLine(handle: string | null, title: string | null): string | null {
   if (handle) return `Rebuilt from @${handle}`;

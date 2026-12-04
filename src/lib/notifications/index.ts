@@ -29,5 +29,4 @@ export {
   notifyMentions,
   notifyNewMessageCoalesced,
   notifyReferencesReceived,
-  recomputeUserLevel,
 } from "./triggers";

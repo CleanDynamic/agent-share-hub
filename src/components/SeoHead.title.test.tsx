@@ -55,7 +55,7 @@ describe("UX-14 P2 · index.html", () => {
   const content = (sel: RegExp) => html.match(sel)?.[1];
 
   it("every title and site-name tag says OpenBuilds.ai", () => {
-    const title = "OpenBuilds.ai: things people built with AI, and whether they still work";
+    const title = "OpenBuilds.ai: things people built with AI, to read, reuse and rebuild";
     expect(content(/<title>([^<]*)<\/title>/)).toBe(title);
     expect(content(/property="og:title" content="([^"]*)"/)).toBe(title);
     expect(content(/name="twitter:title" content="([^"]*)"/)).toBe(title);

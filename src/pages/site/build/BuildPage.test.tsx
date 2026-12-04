@@ -291,19 +291,6 @@ describe("BuildPage (site frame)", () => {
     expect(recordReproduction).not.toHaveBeenCalled();
   });
 
-  it("shows the creator completeness, with no Re-confirm", async () => {
-    auth.isLoggedIn = true;
-    auth.userId = "maker";
-    renderAt();
-    await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
-
-    const block = screen.getByTestId("build-completeness");
-    expect(block.textContent).not.toContain("Publish 60");
-    expect(block.textContent).toMatch(/Next: /);
-    expect(screen.queryByRole("button", { name: "Re-confirm it still works" })).toBeNull();
-    expect(recordSelfConfirmation).not.toHaveBeenCalled();
-  });
-
   it("lists the rebuilds under the comments with their note and first Δ line (CS-09)", async () => {
     listRebuilds.mockResolvedValue([
       {

@@ -30,8 +30,6 @@ const props = (over: Partial<ProfileSideProps> = {}): ProfileSideProps => ({
   ],
   others: othersLines("maya", { rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 11, topicsStarted: 4 }),
   collections: [],
-  marks: ["First build"],
-  progress: null,
   ...over,
 });
 
@@ -46,13 +44,13 @@ const titles = () => screen.getAllByRole("heading", { level: 2 }).map((heading) 
 
 describe("the side column", () => {
   it("draws its sections in the owner's order, each headed by its fact (Synth 12: \"2 spaces\")", () => {
-    mount({ order: [{ key: "marks", hidden: false }, { key: "spaces", hidden: false }, { key: "about", hidden: false }, { key: "others", hidden: false }, { key: "collections", hidden: false }] });
-    expect(titles()).toEqual(["Marks", "2 spaces", "About", "What others did with it"]);
+    mount({ order: [{ key: "others", hidden: false }, { key: "spaces", hidden: false }, { key: "about", hidden: false }, { key: "collections", hidden: false }] });
+    expect(titles()).toEqual(["What others did with it", "2 spaces", "About"]);
   });
 
   it("leaves out a hidden section and an empty one", () => {
     mount({ order: [{ key: "about", hidden: true }, ...DEFAULT_SETTINGS.sideSections.slice(1)], spaces: [] });
-    expect(titles()).toEqual(["What others did with it", "Marks"]);
+    expect(titles()).toEqual(["What others did with it"]);
     expect(sectionHasContent("collections", props())).toBe(false);
   });
 
@@ -79,14 +77,6 @@ describe("the side column", () => {
       "Rebuilt from here 6 times",
     ]);
     expect(othersLines("maya", { rebuiltFrom: 0, firstRebuildSlug: null, stepsAdded: 1, topicsStarted: 0 }).map((line) => line.text)).toEqual([]);
-  });
-
-  it("draws the marks as plain text joined by dots, never chips, with no tiers", () => {
-    mount({ marks: ["First build", "Ten builds"] });
-    const marks = screen.getByTestId("profile-side-marks");
-    expect(marks.querySelectorAll('[data-ui="type-chip"]')).toHaveLength(0);
-    expect(marks.querySelector("p")?.textContent).toBe("First build · Ten builds");
-    expect(marks.textContent).not.toMatch(/rare|highest|common/i);
   });
 
   it("has no Recent section", () => {

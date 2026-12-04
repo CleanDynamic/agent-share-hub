@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Pencil, Download, Lock, Eye, User, Calendar } from "lucide-react";
+import { ArrowLeft, Pencil, Download, Eye, User, Calendar } from "lucide-react";
 import { DIFFICULTY_LABEL_CLASS, TYPE_COLORS, displayContentType } from "@/lib/content-types";
 import { flushRecompute } from "@/lib/metadata/scheduleRecompute";
 
@@ -94,9 +94,6 @@ export default function PostPreviewPage() {
     if (!draft.content_type) errs.push("Content type is required");
     if (!draft.ai_tools || draft.ai_tools.length === 0) errs.push("At least 1 AI tool is required");
     if (!blocks || blocks.length === 0) errs.push("At least 1 content block is required");
-    if (draft.monetisation_type === "paid" && (!draft.price_gbp || Number(draft.price_gbp) <= 0)) {
-      errs.push("Price must be set for paid content");
-    }
     return errs;
   }
 
@@ -258,15 +255,9 @@ export default function PostPreviewPage() {
 
         {/* Action box */}
         <div className="relative group rounded-xl border border-border bg-card p-4 mb-6">
-          {draft.monetisation_type === "free" || draft.monetisation_type === "donation" ? (
-            <Button className="ns-btn-primary w-full rounded-full opacity-70 cursor-default" size="lg">
-              <Download className="h-4 w-4 mr-2" /> Download Free
-            </Button>
-          ) : (
-            <Button className="ns-btn-primary w-full rounded-full opacity-70 cursor-default" size="lg">
-              <Lock className="h-4 w-4 mr-2" /> Unlock — £{Number((draft as any).price_gbp ?? 0).toFixed(2)}
-            </Button>
-          )}
+          <Button className="ns-btn-primary w-full rounded-full opacity-70 cursor-default" size="lg">
+            <Download className="h-4 w-4 mr-2" /> Download Free
+          </Button>
           <p className="text-xs text-muted-foreground text-center mt-2">Action buttons are live once published.</p>
           <EditHint section="action" draftId={draftId!} />
         </div>
@@ -305,7 +296,7 @@ export default function PostPreviewPage() {
               {blocks.map((block: any) => (
                 <div key={block.id} className="relative rounded-xl border border-border bg-card p-4">
                   <span className="absolute top-2 right-2 text-[10px] px-2 py-0.5 rounded-full border bg-amber-500/10 text-amber-400 border-amber-500/20 z-10">
-                    Preview — visible after unlock when live
+                    Preview — visible when live
                   </span>
                   <div className="text-sm text-foreground whitespace-pre-wrap">
                     {block.text_content || (block.file_name && <span className="text-muted-foreground italic">File: {block.file_name}</span>) || <span className="text-muted-foreground italic">Empty block</span>}

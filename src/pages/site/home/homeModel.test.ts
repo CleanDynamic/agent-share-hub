@@ -6,23 +6,15 @@ import { toFeedItem, type BuildFeedRow } from "@/lib/feed/getBuildFeed";
 
 import {
   HOME_SEEN_KEY,
-  closesIn,
   feedKey,
   feedWaitsForSession,
   filterOf,
   homeItemOf,
-  isHomeFeedRow,
   type HomeFeedRow,
-  homeWeek,
   matchesFilter,
   newerThan,
   readHomeSeen,
   shortAgo,
-  streakLength,
-  timeLeft,
-  weekDays,
-  weekHeading,
-  weekSummary,
   writeHomeSeen,
   type HomeItemContext,
 } from "./homeModel";
@@ -43,24 +35,17 @@ function row(over: Partial<BuildFeedRow> = {}): BuildFeedRow {
     creator_username: "maya",
     creator_display: "Maya Okafor",
     creator_avatar: null,
-    reproduction_count: 41,
     rebuild_count: 0,
     parent_build_id: null,
     source_title_at_fork: null,
     source_handle_at_fork: null,
     rebuild_note: null,
-    repro_note: null,
-    repro_model: null,
-    repro_user_username: null,
     status: "published",
     made_for: null,
-    last_confirmed_at: null,
-    last_confirmed_model: null,
     cover_bucket: null,
     cover_path: null,
     cover_kind: null,
     cover_poster_path: null,
-    repro_worked: null,
     ...over,
   };
 }
@@ -89,8 +74,6 @@ describe("matchesFilter", () => {
     expect(matchesFilter("rebuild", "all")).toBe(true);
     expect(matchesFilter("rebuild", "rebuilds")).toBe(true);
     expect(matchesFilter("rebuild", "builds")).toBe(false);
-    expect(matchesFilter("repro_note", "all")).toBe(true);
-    expect(matchesFilter("repro_note", "builds")).toBe(false);
     expect(matchesFilter("topic", "asks")).toBe(true);
     expect(matchesFilter("topic", "builds")).toBe(false);
   });
@@ -98,20 +81,12 @@ describe("matchesFilter", () => {
 
 const DAY = 86_400_000;
 const none: HomeItemContext = { details: new Map(), engagement: () => undefined };
-/** A feed row Home draws: a run note is not one. */
+/** A feed row Home draws. */
 const feedRow = (over: Partial<BuildFeedRow> = {}): HomeFeedRow => {
-  const item = toFeedItem(row(over));
-  if (!isHomeFeedRow(item)) throw new Error("a run note");
-  return item;
+  return toFeedItem(row(over));
 };
 
 describe("the feed's items", () => {
-  it("leaves a run note out of the rows Home draws", () => {
-    expect(isHomeFeedRow(toFeedItem(row({ item_kind: "repro_note", repro_user_username: "kit", repro_note: "Worked first time.", repro_worked: true })))).toBe(false);
-    expect(isHomeFeedRow(toFeedItem(row()))).toBe(true);
-    expect(isHomeFeedRow(toFeedItem(row({ item_kind: "rebuild" })))).toBe(true);
-  });
-
   it("gives a build post its read post when the batch has it, and the feed row's build until then", () => {
     const feed = feedRow();
     const before = homeItemOf(feed, none);
@@ -144,63 +119,6 @@ describe("the filter from the address", () => {
   });
 });
 
-describe("deadlines", () => {
-  it("says how long an ask stays open, and nothing for one past or unknown", () => {
-    expect(closesIn(new Date(NOW + 5.5 * DAY).toISOString(), NOW)).toBe("closes in 5 days");
-    expect(closesIn(new Date(NOW + 1.2 * DAY).toISOString(), NOW)).toBe("closes tomorrow");
-    expect(closesIn(new Date(NOW - DAY).toISOString(), NOW)).toBe("");
-    expect(closesIn(null, NOW)).toBe("");
-    expect(timeLeft(new Date(NOW + 9.5 * DAY).toISOString(), NOW)).toBe("9 days left");
-    expect(timeLeft(new Date(NOW + 15 * DAY).toISOString(), NOW)).toBe("2 weeks left");
-    expect(timeLeft(new Date(NOW + 1.5 * DAY).toISOString(), NOW)).toBe("1 day left");
-  });
-});
-
-describe("your week", () => {
-  it("leaves out the challenges that count runs and confirmations", () => {
-    const progress = [
-      { challenge: { slug: "run-three-new", title: "Run three", event: "run_reported" as const, count: 3 }, done: 1, target: 3 },
-      { challenge: { slug: "solve-a-gap", title: "Solve a gap", event: "solution_accepted" as const, count: 1 }, done: 0, target: 1 },
-      { challenge: { slug: "reconfirm-stale", title: "Re-confirm", event: "build_reconfirmed" as const, count: 1 }, done: 0, target: 1 },
-    ];
-    expect(homeWeek([], progress, new Date(NOW)).challenges.map((row) => row.slug)).toEqual(["solve-a-gap"]);
-  });
-
-  const days = (entries: Record<string, "active" | "frozen">) =>
-    Object.entries(entries).map(([date, kind]) => ({ date, kind }));
-  const now = new Date(NOW);
-
-  it("lays out Monday to Sunday of the UTC week, with days to come empty", () => {
-    const rows = days({ "2026-09-28": "active", "2026-09-29": "frozen", "2026-09-30": "active", "2026-09-20": "active" });
-    expect(weekDays(rows, now)).toEqual(["active", "frozen", "active", "none", "none", "none", "none"]);
-  });
-
-  it("counts active days back from today, bridging a frozen one", () => {
-    const rows = days({
-      "2026-09-30": "active",
-      "2026-09-29": "frozen",
-      "2026-09-28": "active",
-      "2026-09-27": "active",
-      "2026-09-25": "active", // a gap on the 26th ends it
-    });
-    expect(streakLength(rows, now)).toBe(3);
-  });
-
-  it("keeps yesterday's streak alive while today is still open, and is zero after a gap", () => {
-    expect(streakLength(days({ "2026-09-29": "active", "2026-09-28": "active" }), now)).toBe(2);
-    expect(streakLength(days({ "2026-09-20": "active" }), now)).toBe(0);
-  });
-
-  it("knows today, and says the week in words", () => {
-    const week = homeWeek(days({ "2026-09-28": "active", "2026-09-29": "active" }), [], now);
-    expect(week.today).toBe(2);
-    expect(week.streak).toBe(2);
-    expect(weekHeading(week)).toBe("2 day streak");
-    expect(weekHeading({ streak: 0, days: week.days })).toBe("2 days active this week");
-    expect(weekSummary(week.days)).toBe("Active 2 of 7 days");
-  });
-});
-
 describe("new since you looked", () => {
   beforeEach(() => window.localStorage.clear());
 
@@ -229,13 +147,11 @@ describe("sinceSection", () => {
     expect(sinceSection([], now - 2 * 86_400_000, now)).toBeNull();
   });
 
-  it("keeps the rebuilds of the reader's builds and drops runs and out-of-date notes", async () => {
+  it("keeps the rebuilds of the reader's builds", async () => {
     const { sinceSection, sinceHeading } = await import("./homeModel");
     const section = sinceSection(
       [
-        { ...base, id: "run:1", kind: "run", runner: person, worked: false, model: "gpt-5", note: null },
         { ...base, id: "rebuild:2", kind: "rebuild", rebuildId: "b2", rebuildSlug: "call-notes-2", rebuildTitle: "On a local model", rebuilder: person },
-        { ...base, id: "stale:b1", kind: "stale" },
       ],
       now - 2 * 86_400_000,
       now,
@@ -245,10 +161,6 @@ describe("sinceSection", () => {
     expect(sinceHeading(2)).toBe("2 rebuilds of your builds");
   });
 
-  it("is left out when there are only runs", async () => {
-    const { sinceSection } = await import("./homeModel");
-    expect(sinceSection([{ ...base, id: "run:1", kind: "run", runner: person, worked: true, model: null, note: null }], now - 86_400_000, now)).toBeNull();
-  });
 });
 
 describe("UX-01 P5: the feed's key and when it may start", () => {

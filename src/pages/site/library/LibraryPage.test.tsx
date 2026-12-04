@@ -94,9 +94,6 @@ function card(n: number): GalleryBuild {
     hero_node_id: null,
     cover_media_id: null,
     completeness: 90,
-    reproduction_count: 3,
-    last_confirmed_at: null,
-    last_confirmed_model: null,
     published_at: "2026-09-01T00:00:00.000Z",
     parent_build_id: null,
     rebuild_count: 0,
@@ -211,7 +208,7 @@ describe("Library", () => {
     expect(screen.getByText("18 saved · 1 collection")).toBeInTheDocument();
     const kinds = within(screen.getByRole("navigation", { name: "Kinds" })).getAllByRole("link");
     // UX-07 P4: saved topics are one more kind.
-    expect(kinds.map((link) => link.textContent)).toEqual(["All saved18", "Builds18", "Parts0", "Sessions0", "Steps0", "Requests0", "Filter sets0", "Topics0"]);
+    expect(kinds.map((link) => link.textContent)).toEqual(["All saved18", "Builds18", "Parts0", "Sessions0", "Steps0", "Filter sets0", "Topics0"]);
     expect(within(screen.getAllByTestId("library-row")[0]).getAllByRole("button")[0]).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));

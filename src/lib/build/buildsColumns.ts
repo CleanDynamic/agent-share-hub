@@ -3,7 +3,7 @@
 // reads this list as its `ALL_COLUMNS`: the board's twelve, then the sixteen the chooser adds.
 
 export const ALL_COLUMN_IDS: readonly string[] = [
-  "build", "built", "field", "tools", "steps", "sessions", "reproductions", "confirmed", "runs", "rebuilds", "open", "cost",
+  "build", "built", "field", "tools", "steps", "sessions", "rebuilds", "open", "cost",
   "shape", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "works", "likes", "patterns", "published",
 ];
 

@@ -35,8 +35,8 @@ import { listPublishedBuildsByCreator, PUBLISHED_LIST_COLUMNS } from "./builds";
 describe("UX-03 P6: listPublishedBuildsByCreator", () => {
   it("reads named columns of the maker's live builds, newest first, with a limit, and counts them in full", async () => {
     const result = await listPublishedBuildsByCreator("maker-1", { limit: 5 });
-    expect(result).toEqual({ rows: [expect.objectContaining({ slug: "fox" })], total: 7, reproduced: 0 });
-    const [list, reproduced] = calls;
+    expect(result).toEqual({ rows: [expect.objectContaining({ slug: "fox" })], total: 7 });
+    const [list] = calls;
     expect(list.table).toBe("builds");
     expect(list.ops).toEqual([
       ["select", [PUBLISHED_LIST_COLUMNS, { count: "exact" }]],
@@ -46,11 +46,5 @@ describe("UX-03 P6: listPublishedBuildsByCreator", () => {
       ["limit", [5]],
     ]);
     expect(PUBLISHED_LIST_COLUMNS).not.toContain("*");
-    expect(reproduced.ops).toEqual([
-      ["select", ["id", { count: "exact", head: true }]],
-      ["eq", ["creator_id", "maker-1"]],
-      ["in", ["status", ["published", "gallery"]]],
-      ["gt", ["reproduction_count", 0]],
-    ]);
   });
 });

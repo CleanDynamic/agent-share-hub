@@ -33,7 +33,7 @@ import { DeleteSetDialog, SetNameDialog } from "./SetDialogs";
 /* ── props ── */
 
 /** BF-07 (A3): the dialog's groups, in the order they are listed. A filter's `group` is one of them. */
-export const FILTER_GROUPS = ["Classification", "Proof", "Structure", "OpenBuilds"] as const;
+export const FILTER_GROUPS = ["Classification", "Rebuilds and likes", "Structure", "OpenBuilds"] as const;
 export type FilterGroup = (typeof FILTER_GROUPS)[number];
 
 export type WordOrder = "az" | "count" | "scale";

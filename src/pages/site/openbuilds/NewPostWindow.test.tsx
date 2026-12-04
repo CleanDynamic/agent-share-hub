@@ -1,4 +1,4 @@
-// UX-05 Part 4: the New post window. The empty-send message, the Reward rule, the post written ahead of the server, and a refusal.
+// UX-05 Part 4: the New post window. The empty-send message, the post written ahead of the server, and a refusal.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -35,7 +35,7 @@ const space = (id: string, name: string, rewardsAllowed = true) => ({ id, slug: 
 const nodes = ["a", "b", "c"].map((id, index) => ({ id, build_id: "b1", parent_id: null, type: "prompt", title: `Step ${id}`, position: index, is_gap: false, tested: null, setup: null, step: null, text: `Text ${id}`, session: null }));
 const feedKey = ["posts", "listPostCards", "feed", "everyone", false, "me"];
 const extras = { work: { builds: new Map(), nodes: new Map() }, digests: new Map(), signed: new Map() };
-const existing = { id: "old", authorId: "u1", parentId: null, rootId: "old", body: "An older post", aboutBuildId: null, aboutNodeId: null, rewardGbp: null, stillOpen: false, tags: [], closesAt: null, pinnedBy: null, pinnedAt: null, hiddenBy: null, hiddenReason: null, likeCount: 0, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", author: null, attachments: [], spaces: [], replyCount: 0 };
+const existing = { id: "old", authorId: "u1", parentId: null, rootId: "old", body: "An older post", aboutBuildId: null, aboutNodeId: null, stillOpen: false, tags: [], pinnedBy: null, pinnedAt: null, hiddenBy: null, hiddenReason: null, likeCount: 0, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", author: null, attachments: [], spaces: [], replyCount: 0 };
 
 function draw(props: { spaceSlug?: string; draft?: NewPostDraft } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -109,27 +109,12 @@ describe("NewPostWindow", () => {
     expect(await screen.findByRole("button", { name: "Post to: Everyone" })).toBeInTheDocument();
   });
 
-  it("leaves Reward out of + Add when a chosen space disallows rewards", async () => {
+  it("offers Still open and Tags in + Add, and no Reward or closing date (CS-14)", async () => {
     draw({ spaceSlug: "claude-code" });
     await screen.findByRole("button", { name: "Post to: Claude Code" });
     fireEvent.keyDown(screen.getByRole("button", { name: "+ Add" }), { key: "Enter" });
-    expect(await screen.findByRole("menuitem", { name: "Reward" })).toBeInTheDocument();
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reward", "Still open", "Tags", "Closes on"]);
-  });
-
-  it("has no Reward once a space that disallows rewards is chosen, and drops a reward already added", async () => {
-    draw({ spaceSlug: "claude-code" });
-    await screen.findByRole("button", { name: "Post to: Claude Code" });
-    fireEvent.keyDown(screen.getByRole("button", { name: "+ Add" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Reward" }));
-    expect(screen.getByRole("textbox", { name: "Reward" })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Post to: Claude Code" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Hiring tools" }));
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Reward" })).toBeNull());
-    fireEvent.keyDown(screen.getByRole("button", { name: "+ Add" }), { key: "Enter" });
-    await screen.findByRole("menuitem", { name: "Tags" });
-    expect(screen.queryByRole("menuitem", { name: "Reward" })).toBeNull();
+    expect(await screen.findByRole("menuitem", { name: "Still open" })).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Still open", "Tags"]);
   });
 
   it("each added row has its own Remove", async () => {
@@ -180,7 +165,7 @@ describe("NewPostWindow", () => {
   });
 
   it("comes back with its content when opened with a draft", async () => {
-    draw({ draft: { body: "Kept words", spaceIds: [], attachments: [], added: [], reward: "", stillOpen: false, openNodeId: null, tags: "", closes: "" } });
+    draw({ draft: { body: "Kept words", spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "" } });
     expect(await screen.findByRole("textbox", { name: "Post" })).toHaveValue("Kept words");
   });
 

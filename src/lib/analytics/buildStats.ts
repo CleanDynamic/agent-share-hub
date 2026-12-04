@@ -1,19 +1,11 @@
-// A maker's own numbers, per published build (RC-P23).
+// A maker's own numbers, per published build (RC-P23; CS-14: no reproduction figures).
 //
-// THREE REQUESTS, TOGETHER ⟦neoscale-performance⟧: the maker's published
-// builds (at most 50, their counts on the row), maker_build_metrics for the
-// same builds (runs, 30-day failures, still-open topics), and
-// getMakerStats for the four figures. The builds are read in exactly the order
-// and with exactly the cap maker_build_metrics uses (the gallery's: most
-// reproduced, then last confirmed, then published, then id; 50), so the two
-// answers describe the same builds
-// (supabase/migrations/20261001220000_rc_maker_stats.sql). Nothing here reads a
-// legacy post.
+// ONE REQUEST: the maker's published builds (at most 50, newest first), with their
+// counts on the row. Nothing here reads a legacy post.
 //
-// WHY THE CLIENT IS UNTYPED HERE: like_count, comment_count and save_count, and
-// maker_build_metrics, are newer than the generated types in
-// src/integrations/supabase/types.ts; every row is described below as the
-// migrations declare it.
+// WHY THE CLIENT IS UNTYPED HERE: like_count, comment_count and save_count are
+// newer than the generated types in src/integrations/supabase/types.ts; every row is
+// described below as the migrations declare it.
 //
 // ERRORS CARRY IDENTIFIERS ONLY ⟦neoscale-error-monitoring › Privacy⟧: the
 // operation, the maker's id, the code and the status.
@@ -21,65 +13,44 @@
 import { timeoutCause } from "@/lib/query/readLimit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getMakerStats, type MakerStats } from "@/lib/profile/makerStats";
 
 /** The client without the generated schema; rows are typed on the way out. */
 const db = supabase as unknown as SupabaseClient;
 
-/** The most builds the table holds; maker_build_metrics returns the same 50. */
+/** The most builds the table holds. */
 export const BUILD_STATS_LIMIT = 50;
 
 const BUILD_STATS_COLUMNS =
-  "id, slug, title, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, rebuild_count, like_count, comment_count, save_count, still_open_topics:still_open_topic_count";
+  "id, slug, title, published_at, rebuild_count, like_count, comment_count, save_count, still_open_topics:still_open_topic_count";
 
 /** One published build, with everything the analytics page says about it. */
 export interface BuildStatRow {
   id: string;
   slug: string;
   title: string;
-  reproduction_count: number;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   published_at: string | null;
   rebuild_count: number;
   like_count: number;
   comment_count: number;
   save_count: number;
-  /** Runs other people reported, worked or not. */
-  runs: number;
-  /** Of those, the runs that worked: the table's "Got working". */
-  worked: number;
-  /** Runs that did not work within the last 30 days. */
-  failed_last_30_days: number;
   /** Topics still open on this build (UX-08: still_open_topic_count). */
   still_open: number;
 }
 
 export interface MyBuildStats {
   builds: BuildStatRow[];
-  figures: MakerStats;
 }
 
 interface BuildRow {
   id: string;
   slug: string;
   title: string;
-  reproduction_count: number | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   published_at: string | null;
   rebuild_count: number | null;
   like_count: number | null;
   comment_count: number | null;
   save_count: number | null;
   still_open_topics: number | null;
-}
-
-interface MetricsRow {
-  build_id: string;
-  runs: number | string | null;
-  worked: number | string | null;
-  failed_last_30_days: number | string | null;
 }
 
 /** The failure of getMyBuildStats: identifiers, a code and a status. */
@@ -118,8 +89,7 @@ function count(value: number | string | null | undefined): number {
 }
 
 /**
- * The signed-in maker's published builds with their numbers, and their four
- * figures. Three requests, issued together.
+ * The signed-in maker's published builds with their numbers. One request.
  */
 export async function getMyBuildStats(): Promise<MyBuildStats> {
   const { data: session } = await supabase.auth.getSession();
@@ -127,45 +97,28 @@ export async function getMyBuildStats(): Promise<MyBuildStats> {
   // STATES.md row 21: nobody signed in is a refusal, never an empty table.
   if (!userId) throw new BuildStatsError("getMyBuildStats", null, null, 401);
 
-  const [builds, metrics, figures] = await Promise.all([
-    db
-      .from("builds")
-      .select(BUILD_STATS_COLUMNS)
-      .eq("creator_id", userId)
-      .in("status", ["published", "gallery"])
-      .order("reproduction_count", { ascending: false })
-      .order("last_confirmed_at", { ascending: false, nullsFirst: false })
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: false })
-      .limit(BUILD_STATS_LIMIT),
-    db.rpc("maker_build_metrics", { uid: userId }),
-    getMakerStats(userId),
-  ]);
+  const builds = await db
+    .from("builds")
+    .select(BUILD_STATS_COLUMNS)
+    .eq("creator_id", userId)
+    .in("status", ["published", "gallery"])
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false })
+    .limit(BUILD_STATS_LIMIT);
 
   if (builds.error) throw failure("getMyBuildStats (builds)", userId, builds);
-  if (metrics.error) throw failure("getMyBuildStats (metrics)", userId, metrics);
-
-  const byBuild = new Map(((metrics.data ?? []) as MetricsRow[]).map((row) => [row.build_id, row]));
 
   return {
-    figures,
     builds: ((builds.data ?? []) as BuildRow[]).map((row) => {
-      const m = byBuild.get(row.id);
       return {
         id: row.id,
         slug: row.slug,
         title: row.title,
-        reproduction_count: count(row.reproduction_count),
-        last_confirmed_at: row.last_confirmed_at ?? null,
-        last_confirmed_model: row.last_confirmed_model ?? null,
         published_at: row.published_at ?? null,
         rebuild_count: count(row.rebuild_count),
         like_count: count(row.like_count),
         comment_count: count(row.comment_count),
         save_count: count(row.save_count),
-        runs: count(m?.runs),
-        worked: count(m?.worked),
-        failed_last_30_days: count(m?.failed_last_30_days),
         still_open: count(row.still_open_topics),
       };
     }),

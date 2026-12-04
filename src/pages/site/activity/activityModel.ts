@@ -395,24 +395,3 @@ export function unreadLine(unread: number, live: boolean): string {
 export function unreadHeading(unread: number): string {
   return unread === 0 ? "All caught up" : `${count(unread)} unread`;
 }
-
-/** The chart's subtitle; the second clause only when a rebuild went live inside the window. */
-export function chartSubtitle(rebuildLiveIndex: number | null): string {
-  return rebuildLiveIndex === null ? "Last 90 days" : "Last 90 days · dashed line: your rebuild went live";
-}
-
-/** A series of counts scaled to 0–1 against its largest day, as the charts take it. All zeros stay zeros. */
-export function scaleSeries(series: readonly number[]): number[] {
-  const top = series.reduce((max, value) => (Number.isFinite(value) && value > max ? value : max), 0);
-  return series.map((value) => (top > 0 && Number.isFinite(value) ? Math.max(0, value) / top : 0));
-}
-
-/** The chart's accessible name: what it shows, in words. */
-export function runsLabel(series: readonly number[], rebuildLiveIndex: number | null): string {
-  const total = series.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
-  const runs = `${count(total)} ${total === 1 ? "run" : "runs"} of your builds in the last ${series.length} days`;
-  if (rebuildLiveIndex === null) return runs;
-  const daysAgo = series.length - 1 - rebuildLiveIndex;
-  const when = daysAgo === 0 ? "today" : daysAgo === 1 ? "yesterday" : `${daysAgo} days ago`;
-  return `${runs}; a rebuild of your work went live ${when}`;
-}

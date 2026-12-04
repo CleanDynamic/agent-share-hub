@@ -106,7 +106,7 @@ interface Shown {
   item?: LibrarySavedItem;
 }
 
-const ITEM_COLUMN: Record<LibraryKind, string> = { all: "Item", builds: "Build", parts: "Part", sessions: "Session", steps: "Step", requests: "Request", "filter-sets": "Filter set", topics: "Topic" };
+const ITEM_COLUMN: Record<LibraryKind, string> = { all: "Item", builds: "Build", parts: "Part", sessions: "Session", steps: "Step", "filter-sets": "Filter set", topics: "Topic" };
 const COUNTED_KINDS = new Set(["part", "step", "session"]);
 
 /** A query that is switched off (waiting on another, or not this page's) sits at pending and idle for ever: it is not out. */
@@ -452,7 +452,7 @@ export default function LibraryPage() {
 
   const total = saved.data?.pages[0]?.total ?? buildShown.length;
   const itemCounts = counts.data;
-  const keptTotal = itemCounts ? itemCounts.part + itemCounts.session + itemCounts.step + itemCounts.request + itemCounts.filter_set + (itemCounts.post ?? 0) : 0;
+  const keptTotal = itemCounts ? itemCounts.part + itemCounts.session + itemCounts.step + itemCounts.filter_set + (itemCounts.post ?? 0) : 0;
   const countFor = (value: LibraryKind): number => {
     if (value === "builds") return total;
     if (value === "all") return total + keptTotal;
@@ -484,7 +484,7 @@ export default function LibraryPage() {
             onChange: (next) => setVersionChoice({ id: item.id, value: next }),
             saved: lines.saved,
             current: lines.current,
-            changed: `Edited ${ageWords(status?.version ?? "", now)}. Your saved copy is unchanged and still works.`,
+            changed: `Edited ${ageWords(status?.version ?? "", now)}. Your saved copy is unchanged.`,
           }
         : undefined,
       title: itemTitle(item),

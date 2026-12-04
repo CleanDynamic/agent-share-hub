@@ -272,8 +272,8 @@ describe("the publish sheet", () => {
 
     const sheet = await openSheet();
     expect(screen.getByTestId("publish-confirm")).toBeDisabled();
-    // signals.ts's sentence, unedited. An app short of its audience says this.
-    expect(sheet).toHaveTextContent("say who this is for");
+    // Only what the Publish button is waiting on is listed: no optional items and no score.
+    expect(sheet).not.toHaveTextContent("say who this is for");
 
     // The description is the line the card renders, so its row goes to the
     // header field rather than anywhere else.
@@ -330,7 +330,6 @@ describe("the publish sheet", () => {
           <PublishSheet
             build={draft() as unknown as Build}
             tree={[] as NodeTree[]}
-            completeness={{ score: 60, missing: [] }}
             readiness={readiness}
             open
             onOpenChange={() => {}}
@@ -476,7 +475,6 @@ describe("the publish sheet", () => {
           <PublishSheet
             build={draft() as unknown as Build}
             tree={[] as NodeTree[]}
-            completeness={{ score: 100, missing: [] }}
             readiness={readiness}
             open
             onOpenChange={() => {}}

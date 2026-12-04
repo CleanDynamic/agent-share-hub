@@ -30,7 +30,6 @@ import { allFailed, type ReadLike } from "@/components/pagestate/pageStateModel"
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { librarySessionsKey, useLibrarySessions } from "@/hooks/useLibrarySessions";
-import { useMyWeek } from "@/hooks/useProgressPage";
 import { listPosts, postKey } from "@/lib/openbuilds";
 import { listPublishedBuildsByCreator } from "@/lib/build/builds";
 import { listDraftFirstPrompts, listDraftsWithSessions } from "@/lib/build/drafts";
@@ -46,8 +45,6 @@ import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
 import { classificationFacts } from "@/lib/classify/lines";
-import { getStreakDays } from "@/lib/progress";
-import { weekStartUtc, weeklyProgress } from "@/lib/progress/weekly";
 import { LIST_STALE_MS } from "@/lib/query/client";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@/pages/site/drafts/draftsModel";
@@ -61,8 +58,6 @@ import {
   feedKey,
   feedWaitsForSession,
   homeItemOf,
-  homeWeek,
-  isHomeFeedRow,
   type HomeFeedRow,
   newerThan,
   newAuthorsOf,
@@ -81,8 +76,6 @@ import {
 import { SAVE_FAILED, COPY_LINK_FAILED, DONE } from "@/lib/copy/copy";
 
 const STALE_MS = LIST_STALE_MS;
-/** How far back the streak is read: far enough that a long one is counted whole. */
-const STREAK_LOOKBACK_DAYS = 400;
 const SIGN_IN = "/login?redirect=/";
 
 /** The part of a query a section reads. G1: a read that never answers fails at READ_TIMEOUT_MS by itself, so no section
@@ -168,8 +161,7 @@ export function HomePage() {
 
   const items = useMemo(() => {
     const byKey = new Map<string, HomeFeedRow>();
-    // A run note is not drawn on Home, so it is not counted as new either.
-    for (const page of feedQuery.data?.pages ?? []) for (const item of page.items) if (isHomeFeedRow(item)) byKey.set(item.key, item);
+    for (const page of feedQuery.data?.pages ?? []) for (const item of page.items) byKey.set(item.key, item);
     return [...byKey.values()];
   }, [feedQuery.data]);
 
@@ -200,7 +192,7 @@ export function HomePage() {
     if (result.isError) throw result.error;
     const after = new Set<string>();
     for (const page of result.data?.pages ?? []) {
-      for (const item of page.items) if (isHomeFeedRow(item)) after.add(item.key);
+      for (const item of page.items) after.add(item.key);
       for (const entry of page.postItems ?? []) after.add(entry.key);
     }
     setRevealed(true);
@@ -252,13 +244,6 @@ export function HomePage() {
     staleTime: STALE_MS,
   });
   const library = useLibrarySessions({ active: false, withUnfinished: false, enabled: userId !== null });
-  const week = useMyWeek();
-  const streak = useQuery({
-    queryKey: ["progress", "getStreakDays", userId, STREAK_LOOKBACK_DAYS],
-    queryFn: () => getStreakDays(userId!, STREAK_LOOKBACK_DAYS),
-    enabled: userId !== null,
-    staleTime: STALE_MS,
-  });
   /* UX-03 P6: the maker's live builds, for the room when nothing else in it has anything to show. Started with the rest of round 1. */
   const published = useQuery({
     queryKey: ["build", "listPublishedBuildsByCreator", userId, HOME_BUILD_ROWS],
@@ -432,7 +417,7 @@ export function HomePage() {
   usePageReady("home", feedStatus !== "loading" && firstScreenSettled);
 
   /* G9: every region the reader can see failed (the feed, the open topics, and, signed in, the studio). */
-  const regionReads: ReadLike[] = [feedQuery, stillOpen, ...(signedIn ? [drafts, library, week] : [])];
+  const regionReads: ReadLike[] = [feedQuery, stillOpen, ...(signedIn ? [drafts, library] : [])];
   // G18: drawn again when the session's phase moves, so allFailed below is read again (it holds while checking).
   useSessionPhase();
   const pageFailed = feedFailed && allFailed(regionReads) ? regionReads : undefined;
@@ -441,7 +426,7 @@ export function HomePage() {
     <>
       <SeoHead
         title={SITE_NAME}
-        description="Download AI assistants and builds. Works with ChatGPT, Claude, Gemini and any AI tool."
+        description="Share what you built with AI. Read how it was made, reuse any step, and rebuild it your way."
         path="/"
       />
       {/* SV-04 P5: the page arrives over its loading state, the route's Placeholder, when the feed lands. */}
@@ -471,15 +456,6 @@ export function HomePage() {
             }),
           }))}
           onAddSession={(id) => void onAddSession(id)}
-          week={
-            signedIn === false
-              ? { status: "signed-out" }
-              : week.data !== undefined && streak.data !== undefined
-                ? { status: "ready", data: homeWeek(streak.data, weeklyProgress(week.data, new Date(now)), new Date(now)) }
-                : (week.isError && week.data === undefined) || (streak.isError && streak.data === undefined)
-                  ? { status: "error", onRetry: () => void Promise.all([week.refetch(), streak.refetch()]), error: week.error ?? streak.error, retrying: week.isFetching || streak.isFetching }
-                  : { status: "loading" }
-          }
           scope={scope}
           onScopeChange={onScopeChange}
           filter={filter}

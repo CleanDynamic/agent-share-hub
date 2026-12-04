@@ -8,20 +8,20 @@ import { emptyClassification } from "@/lib/classify/facets";
 import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
 
 const row = (over: Partial<TableRowView> = {}): TableRowView => ({
-  id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, reproductions: 4,
-  lit: true, confirmed: "", runs: [], rebuilds: 1, open: "", cost: "Free", ...over,
+  id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, 
+  rebuilds: 1, open: "", cost: "Free", ...over,
 });
 
 describe("the columns", () => {
-  // BF-10: four more, 28 in all.
-  it("are 28: the board's twelve and sixteen more, the extras after", () => {
-    expect(COLUMN_ORDER).toHaveLength(12);
+  // BF-10: four more; CS-14 took the proof columns away, so 25 in all.
+  it("are 25: the board's nine and sixteen more, the extras after", () => {
+    expect(COLUMN_ORDER).toHaveLength(9);
     expect(EXTRA_COLUMNS).toHaveLength(16);
-    expect(ALL_COLUMNS).toHaveLength(28);
-    expect(ALL_COLUMNS.slice(0, 12)).toEqual(COLUMN_ORDER);
+    expect(ALL_COLUMNS).toHaveLength(25);
+    expect(ALL_COLUMNS.slice(0, 9)).toEqual(COLUMN_ORDER);
     // BF-12: the list kept in src/lib is the view's own, in the same order.
     expect(ALL_COLUMNS).toEqual([...COLUMN_ORDER, ...EXTRA_COLUMNS]);
-    expect(new Set(ALL_COLUMNS).size).toBe(28);
+    expect(new Set(ALL_COLUMNS).size).toBe(25);
   });
 
   // Synth 08: Tools, Reproductions, Confirmed and Runs are no longer offered, so 24 of the 28, and 22 until the counts are live (Model reads `models_used`).
@@ -77,21 +77,18 @@ describe("the extra columns' values", () => {
 });
 
 describe("the calculations", () => {
-  const rows = [row({ steps: 10, reproductions: 4, field: "Sales" }), row({ id: "b2", steps: 4, reproductions: 1, field: "Law" }), row({ id: "b3", steps: null, reproductions: 3, field: "Sales", tools: [{ id: "lovable", name: "Lovable" }] })];
+  const rows = [row({ steps: 10, field: "Sales" }), row({ id: "b2", steps: 4, field: "Law" }), row({ id: "b3", steps: null, field: "Sales", tools: [{ id: "lovable", name: "Lovable" }] })];
 
   it("offer a sum and a median of a count, and the most common of a word", () => {
     expect(calculationsFor("steps")).toEqual(["sum", "median"]);
     expect(calculationsFor("field")).toEqual(["common"]);
     expect(calculationsFor("skill")).toEqual(["common"]);
     expect(calculationsFor("build")).toEqual([]);
-    expect(calculationsFor("runs")).toEqual([]);
   });
 
   it("work out from the rows on the page, leaving out a row with no count", () => {
     expect(calculate({ column: "steps", kind: "sum" }, rows)).toBe("14");
     expect(calculate({ column: "steps", kind: "median" }, rows)).toBe("7");
-    expect(calculate({ column: "reproductions", kind: "sum" }, rows)).toBe("8");
-    expect(calculate({ column: "reproductions", kind: "median" }, rows)).toBe("3");
     expect(calculate({ column: "field", kind: "common" }, rows)).toBe("Sales");
     expect(calculate({ column: "tools", kind: "common" }, rows)).toBe("Claude Code");
   });
@@ -110,7 +107,7 @@ describe("the calculations", () => {
   });
 
   it("make the menu from the drawn columns that can have one, with the ones added ticked", () => {
-    const options = calculationOptions([{ column: "steps", kind: "sum" }], ["build", "steps", "field", "runs"]);
+    const options = calculationOptions([{ column: "steps", kind: "sum" }], ["build", "steps", "field"]);
     expect(options.map((option) => option.column)).toEqual(["steps", "field"]);
     expect(options[0].kinds).toEqual([{ kind: "sum", label: "Sum", on: true }, { kind: "median", label: "Median", on: false }]);
     expect(options[1].kinds).toEqual([{ kind: "common", label: "Most common", on: false }]);
@@ -150,7 +147,6 @@ describe("the four new columns", () => {
   it("Published is how long ago, as Last confirmed writes it", () => {
     const at = "2026-11-08T12:00:00Z";
     expect(extra({ publishedAt: at }).published).toBe("2d ago");
-    expect(tableRow({ ...base, lastConfirmedAt: at }, NOW).confirmed).toBe("2d ago");
     expect(extra({ publishedAt: null }).published).toBe("");
   });
 
@@ -164,7 +160,7 @@ describe("the four new columns", () => {
 
 describe("BF-13 the footer by column", () => {
   it("tableFooter puts each value under its own column", () => {
-    const rows = [row(), row({ id: "b2", steps: 14, reproductions: 2 })];
+    const rows = [row(), row({ id: "b2", steps: 14, })];
     expect(tableFooter(5, rows)).toEqual({ count: "5 builds", byColumn: { field: "Sales", steps: "Median 12" } });
     expect(tableFooter(null, [row({ field: "", tools: [], steps: null })]).byColumn).toEqual({});
   });
@@ -196,11 +192,11 @@ describe("BF-13 the reader's order", () => {
   });
 
   it("placedColumn: a column dropped at an index lands there among the reader's columns", () => {
-    const chosen = ["build", "field", "tools", "steps", "reproductions"] as const;
-    expect(placedColumn(chosen, "field", 3)).toEqual(["build", "tools", "steps", "field", "reproductions"]);
-    expect(placedColumn(chosen, "steps", 1)).toEqual(["build", "steps", "field", "tools", "reproductions"]);
-    expect(placedColumn(chosen, "tools", 0)).toEqual(["build", "tools", "field", "steps", "reproductions"]);
-    expect(placedColumn(chosen, "field", 99)).toEqual(["build", "tools", "steps", "reproductions", "field"]);
+    const chosen = ["build", "field", "tools", "steps", "rebuilds"] as const;
+    expect(placedColumn(chosen, "field", 3)).toEqual(["build", "tools", "steps", "field", "rebuilds"]);
+    expect(placedColumn(chosen, "steps", 1)).toEqual(["build", "steps", "field", "tools", "rebuilds"]);
+    expect(placedColumn(chosen, "tools", 0)).toEqual(["build", "tools", "field", "steps", "rebuilds"]);
+    expect(placedColumn(chosen, "field", 99)).toEqual(["build", "tools", "steps", "rebuilds", "field"]);
     expect(placedColumn(chosen, "build", 3)).toEqual([...chosen]);
   });
 

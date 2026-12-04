@@ -278,7 +278,7 @@ describe("the head", () => {
 
 describe("the sentence in the well", () => {
   const NOW = Date.parse("2026-10-26T12:00:00Z");
-  const build: BuildsTableBuild = { id: "b", slug: "b", title: "A build", shape: "", madeWith: [], reproductionCount: 0, lastConfirmedAt: null, lastConfirmedModel: null, publishedAt: "2025-01-01T09:00:00Z", rebuildCount: 0, maker: { handle: "maya", name: null }, open: { count: 0 } };
+  const build: BuildsTableBuild = { id: "b", slug: "b", title: "A build", shape: "", madeWith: [], publishedAt: "2025-01-01T09:00:00Z", rebuildCount: 0, maker: { handle: "maya", name: null }, open: { count: 0 } };
   const withSessions = (n: number) =>
     sessionMapModel({
       sessions: Array.from({ length: n }, (_, at) => ({ key: `s${at + 1}`, number: at + 1, app: "Claude", model: "opus", title: `Session ${at + 1}`, part: "p0", tiles: 2 })),

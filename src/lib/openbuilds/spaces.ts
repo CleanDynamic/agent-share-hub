@@ -69,7 +69,6 @@ export interface SpaceInput {
   whoCanPost?: SpaceWhoCanPost;
   postOrder?: SpaceOrder;
   defaultView?: SpaceView;
-  rewardsAllowed?: boolean;
   reactions?: SpaceReaction[];
 }
 
@@ -81,7 +80,6 @@ const columnsOf = (input: Partial<SpaceInput>): Record<string, unknown> => ({
   ...(input.whoCanPost !== undefined ? { who_can_post: input.whoCanPost } : null),
   ...(input.postOrder !== undefined ? { post_order: input.postOrder } : null),
   ...(input.defaultView !== undefined ? { default_view: input.defaultView } : null),
-  ...(input.rewardsAllowed !== undefined ? { rewards_allowed: input.rewardsAllowed } : null),
   ...(input.reactions !== undefined ? { reactions: input.reactions } : null),
 });
 

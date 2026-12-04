@@ -56,7 +56,6 @@ import type {
   BuildStepsView,
   BuildThreadView,
   BuildViewerView,
-  CompletenessView,
 } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
@@ -124,9 +123,6 @@ import { pageColumns, panelColumns } from "@/components/shell/pageGrid";
 
 /** The phone shows this many parts before "Show n more parts". */
 export const PHONE_PARTS = 6;
-
-/** UX-03 P2: under the reader's action, what `recordReproduction` writes. */
-/** UX-03 P2: under the maker's Re-confirm, what `recordSelfConfirmation` writes. */
 
 /** The viewer's body, which the tabs control. */
 export const VIEWER_PANEL = "build-viewer-panel";
@@ -775,30 +771,6 @@ function ThreadHero({
   );
 }
 
-/* ── the reproduction column ── */
-
-/**
- * UX-03 follow-up P18: Completeness for the maker. The head (`Completeness`, `Visible to you only`), then one module of
- * padding 14, 10 apart: the score and the Gallery line, the bar with no tick, and the next step.
- */
-function CompletenessModule({ completeness }: { completeness: CompletenessView }) {
-  /* UX-01 P3: publishing is not gated on completeness; it decides Gallery placement only. */
-  const { score, galleryAt, next } = completeness;
-  return (
-    <section data-testid="build-completeness" aria-label="Completeness" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-      <SectionHead headingLevel={2} title="Completeness" meta={<span data-testid="build-completeness-private">Visible to you only</span>} />
-      <div style={{ ...moduleStyle, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 6, ...text(13, 400, t.label, tnum) }}>
-          <span style={text(13, 500, t.text, tnum)}>{score}</span>
-          <span>{`of 100 · Gallery lists from ${galleryAt}`}</span>
-        </div>
-        <StripedBar value={score} colour={t.evidence} height={11} label="Completeness" valueText={`${score} of 100. The gallery lists builds at ${galleryAt} or above.`} />
-        {next ? <p style={{ ...text(12, 400, t.text2), margin: 0 }}>Next: {next}.</p> : null}
-      </div>
-    </section>
-  );
-}
-
 /* ── The build and What you need ── */
 
 const BUILD_PANEL = "build-tabpanel";
@@ -865,13 +837,12 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
 /** Synth 08: a panel on the page shade: 12 radius, 20 of padding. */
 const PANEL: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS, minWidth: 0, boxSizing: "border-box", padding: 20 };
 
-/** The side panel's parts, in order: What you need and Before you send it (or the details), then the owner's Completeness. */
+/** The side panel's parts, in order: What you need and Before you send it (or the details),. */
 function SideParts({ proof, steps, details = false }: { proof: BuildProofView; steps?: BuildStepsView; /** CS-02: 1024 and up, Details leads the side column. */ details?: boolean }) {
   return (
     <>
       {steps && details ? <ReaderDetails steps={steps} /> : null}
       {steps ? <StepsNeed steps={steps} details={proof.details} /> : <DetailsGroup details={proof.details} />}
-      {proof.completeness ? <CompletenessModule completeness={proof.completeness} /> : null}
     </>
   );
 }
@@ -885,7 +856,7 @@ function DesktopBuild(props: BuildViewProps) {
   const wideSide = useMinWidth(1101);
 
   /* One layout, with a thread or without: the main panel holds the title block, the post when there is one, The build and the
-     classification; the side panel holds What you need, Before you send it and, for the maker, Completeness. */
+     classification; the side panel holds What you need, and Before you send it. */
   const post = hero.thread && hero.thread.posts.length > 0 ? hero.thread : null;
   const title = hero.thread ? <ThreadHero hero={hero} thread={hero.thread} actions={actions} phone={false} announce={announce} /> : <Hero hero={hero} actions={actions} phone={false} announce={announce} />;
   return (

@@ -11,23 +11,17 @@ const base = { buildId: "b1", buildSlug: "s", buildTitle: "Account research brie
 const kit = { id: "u2", handle: "kit", name: "Kit" };
 
 describe("libraryChanges", () => {
-  const events: ActivityEvent[] = [
-    { ...base, id: "run:1", kind: "run", role: "saver", runner: kit, worked: true, model: "Opus 5.5", note: null },
-    { ...base, id: "run:2", kind: "run", role: "maker", runner: kit, worked: true, model: null, note: null },
-    { ...base, id: "stale:b1", kind: "stale", role: "saver" },
-  ];
-
   const rebuilt: ActivityEvent = { ...base, id: "rebuild:1", kind: "rebuild", role: "saver", rebuilder: kit } as ActivityEvent;
 
-  it("keeps only the saved builds' events, and leaves out the run-based ones", () => {
-    expect(libraryChanges(events, now)).toEqual([]);
-    expect(libraryChanges([...events, rebuilt], now)).toEqual([
+  it("keeps the saved builds' events", () => {
+    expect(libraryChanges([], now)).toEqual([]);
+    expect(libraryChanges([rebuilt], now)).toEqual([
       { id: "rebuild:1", tag: "REBUILD", item: "Account research brief", detail: "rebuilt by @kit", age: "5h" },
     ]);
   });
 
   it("counts them for the figure", () => {
-    expect(changesFigure(libraryChanges([...events, rebuilt], now))).toEqual({
+    expect(changesFigure(libraryChanges([rebuilt], now))).toEqual({
       figure: "1 change",
       parts: [{ text: "Last 14 days" }, { text: "1 rebuilt" }],
     });

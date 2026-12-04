@@ -29,24 +29,17 @@ function row(over: Partial<BuildFeedRow> = {}): BuildFeedRow {
     creator_username: "maya",
     creator_display: "Maya",
     creator_avatar: null,
-    reproduction_count: 2,
     rebuild_count: 0,
     parent_build_id: null,
     source_title_at_fork: null,
     source_handle_at_fork: null,
     rebuild_note: null,
-    repro_note: null,
-    repro_model: null,
-    repro_user_username: null,
     status: "published",
     made_for: ["lawyer"],
-    last_confirmed_at: null,
-    last_confirmed_model: null,
     cover_bucket: null,
     cover_path: null,
     cover_kind: null,
     cover_poster_path: null,
-    repro_worked: null,
     ...over,
   };
 }
@@ -97,21 +90,6 @@ describe("the maker on every kind of item (UI-P27)", () => {
     expect(toFeedItem(row({ item_kind: "rebuild", parent_build_id: "b0" }))).toMatchObject({ kind: "rebuild", maker });
   });
 
-  it("gives a reproduction note the build it is about, beside the reproducer's handle", () => {
-    const item = toFeedItem(
-      row({
-        item_kind: "repro_note",
-        repro_note: "worked first try",
-        repro_user_username: "ada",
-        reproduction_count: 9,
-        last_confirmed_at: "2026-09-18T10:00:00.000Z",
-      }),
-    );
-
-    expect(item).toMatchObject({ kind: "repro_note", handle: "ada", maker });
-    if (item.kind !== "repro_note") throw new Error("expected a note");
-    expect(item.build).toMatchObject({ id: "b1", reproduction_count: 9, last_confirmed_at: "2026-09-18T10:00:00.000Z" });
-  });
 });
 
 // UX-04 P6: the two kinds that carry posts, and the function that predates them.
@@ -132,7 +110,6 @@ describe("posts and reply groups in the feed (UX-04)", () => {
       post_author_avatar: null,
       post_body: "How do I route support mail?",
       post_still_open: true,
-      post_reward_gbp: 25,
       post_reply_count: 3,
       ...over,
     });
@@ -170,7 +147,6 @@ describe("posts and reply groups in the feed (UX-04)", () => {
         author: { id: "u1", handle: "maya", name: "Maya", avatarUrl: null },
         body: "How do I route support mail?",
         stillOpen: true,
-        reward: 25,
         replyCount: 3,
       },
     ]);

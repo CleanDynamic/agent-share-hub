@@ -42,8 +42,7 @@
 // below rather than `BuildCard`, because its credit carries a link to the
 // maker's profile and a link cannot sit inside the card's own link: the title
 // is the link, and its box is stretched over the card. The handle is
-// `makerHandle`, which only the feed has (UI-P44b's creatorHandle); `plaqueBuild`
-// lets the plaque and the lamp speak for one model (plaqueBuildFor).
+// `makerHandle`, which only the feed has (UI-P44b's creatorHandle).
 //
 // THE FEED KEEPS ITS THREAD. A feed card whose creator arranged a post still
 // unfolds in place: `CardThread` takes the cover's place inside the same card,
@@ -60,8 +59,7 @@ import type { Pattern } from "@/lib/build/patterns";
 import type { Classification } from "@/lib/classify/types";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { gapEdge } from "@/components/brand/GapMarker";
-import { PictureLamp } from "@/components/brand/PictureLamp";
-import { Plaque, plaqueState, type PlaqueBuild } from "@/components/brand/Plaque";
+import { Plaque, type PlaqueBuild } from "@/components/brand/Plaque";
 import { BranchIcon } from "@/components/build/BranchIcon";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { modelLabel } from "@/lib/models/registry";
@@ -112,11 +110,6 @@ export interface GalleryCardProps {
   makerAvatar?: string | null;
   /** UI-P49: the build's models_used, as stored. Row layout only. */
   modelsUsed?: readonly string[];
-  /**
-   * UI-P49: the record the plaque and the lamp read, when it is not the build's
-   * own figures — `plaqueBuildFor(build, proof)` for a chosen model. Row layout only.
-   */
-  plaqueBuild?: PlaqueBuild;
   /** CA-13 P12: the patterns the build uses, from its own data: at most two are marked, with "+1" for a third. Row layout only. */
   patterns?: readonly Pattern[];
   /** CA-16 P6: the build's classification: two lines under the title and a Regulated area tag. Absent, or with nothing in it: nothing is drawn. Row layout only. */
@@ -152,7 +145,6 @@ export function GalleryCard({
   makerName,
   makerAvatar,
   modelsUsed,
-  plaqueBuild,
   patterns,
   classification,
   now,
@@ -166,7 +158,6 @@ export function GalleryCard({
         makerName={makerName ?? null}
         makerAvatar={makerAvatar ?? null}
         modelsUsed={modelsUsed ?? []}
-        plaqueBuild={plaqueBuild ?? build}
         patterns={patterns}
         classification={classification}
         engagement={engagement}
@@ -234,7 +225,6 @@ function WallCard({
         ) : undefined
       }
       credit={rebuiltFrom ? <CardCredit rebuiltFrom={rebuiltFrom} by={sourceHandle ? `@${sourceHandle}` : null} /> : null}
-      build={build}
       plaqueTrailing={<Rebuilds count={build.rebuild_count ?? 0} />}
       categories={partCategories(build.nodes)}
       footer={
@@ -311,14 +301,12 @@ function RowCard({
   srcByPath,
   makerHandle,
   modelsUsed,
-  plaqueBuild,
   now,
 }: {
   build: GalleryBuild;
   srcByPath: MediaSrcMap;
   makerHandle: string | null;
   modelsUsed: readonly string[];
-  plaqueBuild: PlaqueBuild;
   now?: number;
 }) {
   const titleId = `row-title-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -337,7 +325,6 @@ function RowCard({
 
   return (
     <div data-ui="build-card" data-card-layout="row" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <PictureLamp state={plaqueState(plaqueBuild, now)} />
       <article
         aria-labelledby={titleId}
         data-visual-slot="gallery-card"
@@ -449,7 +436,7 @@ function RowCard({
             </div>
           ) : null}
 
-          <Plaque build={plaqueBuild} size="card" trailing={<Rebuilds count={build.rebuild_count ?? 0} />} now={now} />
+          <Plaque size="card" trailing={<Rebuilds count={build.rebuild_count ?? 0} />} />
 
           {chips.length > 0 ? (
             <div data-card-part="chips" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>

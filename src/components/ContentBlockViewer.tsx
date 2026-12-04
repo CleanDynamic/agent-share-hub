@@ -186,10 +186,8 @@ interface VariationRow {
 interface Props {
   contentId: string;
   contentTitle?: string;
-  monetisationType: string;
   creatorId: string;
   useInstructions: string | null;
-  onTriggerPaywall: () => void;
   isEligible?: boolean;
   contentType?: string;
   postType?: string;
@@ -1363,8 +1361,8 @@ function renderTypedViewer(block: BlockRow): React.JSX.Element | null {
 // ─── Main component ─────────────────────────────────────────
 
 export function ContentBlockViewer({
-  contentId, contentTitle = "", monetisationType, creatorId,
-  useInstructions, onTriggerPaywall, isEligible = false, contentType, postType,
+  contentId, contentTitle = "",
+  useInstructions, isEligible = false, contentType, postType,
 }: Props) {
   const { isLoggedIn, profile } = useAuth();
   const isBlog = contentType === "Blog";
@@ -1392,33 +1390,6 @@ export function ContentBlockViewer({
     enabled: blockIds.length > 0,
   });
 
-  const isFree = monetisationType === "free" || monetisationType === "donation";
-  const { data: hasPurchased } = useQuery({
-    queryKey: ["user_has_downloaded", contentId],
-    queryFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-      if (!user) return false;
-      const { data } = await supabase.from("downloads").select("id").eq("content_id", contentId).eq("user_id", user.id).limit(1);
-      return (data?.length ?? 0) > 0;
-    },
-    enabled: !isFree && isLoggedIn,
-  });
-
-  const { data: hasSubscription } = useQuery({
-    queryKey: ["viewer_subscription_check", creatorId],
-    queryFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-      if (!user) return false;
-      const { data } = await supabase.from("subscriptions").select("id").eq("subscriber_id", user.id).eq("creator_id", creatorId).eq("status", "active").limit(1);
-      return (data?.length ?? 0) > 0;
-    },
-    enabled: !isFree && isLoggedIn,
-  });
-
-  const paidAndUnlocked = !isFree && (hasPurchased === true || hasSubscription === true);
-
   const [activeTab, setActiveTab] = useState<Record<string, string>>({});
   const [blockCommentsOpen, setBlockCommentsOpen] = useState<Record<string, boolean>>({});
   const [blockInstrOpen, setBlockInstrOpen] = useState<Record<string, boolean>>({});
@@ -1434,15 +1405,13 @@ export function ContentBlockViewer({
 
   const handleViewClick = useCallback(
     (blockId: string) => {
-      if (!isFree && !paidAndUnlocked) { onTriggerPaywall(); return; }
-      if (!isFree && paidAndUnlocked) { setUnblurred((p) => ({ ...p, [blockId]: true })); return; }
       if (!isLoggedIn) {
         if (guestPageAdShown()) { setUnblurred((p) => ({ ...p, [blockId]: true })); return; }
         setAdModal({ blockId, phase: 1 }); insertAdImpression(); return;
       }
       setAdModal({ blockId, phase: 1 }); insertAdImpression();
     },
-    [isFree, paidAndUnlocked, isLoggedIn, insertAdImpression, onTriggerPaywall, contentId]
+    [isLoggedIn, insertAdImpression, contentId]
   );
 
   const handleAdComplete = useCallback(() => {

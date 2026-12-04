@@ -1,9 +1,8 @@
 // UX-08 P2: a failed run becomes a topic. The New post window opens prefilled and nothing is written until the person presses
 // Post: the build attached, the words "Didn't work for me at Step <n> on <model>." and an empty line to add to, no space chosen.
 //
-// A run (`build_reproductions`) records the model it was made on and no step, so on disk the step is not known: the line then reads
-// "Didn't work for me on <model>." and no step is marked still open. A caller that does know the failing step passes it, and the
-// step is named in the words and marked still open (`about_node_id`).
+// CS-14: only the breakage on Where it broke starts one now (no reproduction records exist). The caller passes the failing step, and
+// the step is named in the words and marked still open (`about_node_id`); without one the line reads "Didn't work for me." only.
 
 import { modelLabel } from "@/lib/models/registry";
 
@@ -11,7 +10,7 @@ import { EMPTY_DRAFT, type NewPostDraft } from "../openbuilds/sendPost";
 
 export interface FailedRun {
   buildId: string;
-  /** `model_used` of the run, when it said. */
+  /** The model, when known. */
   model: string | null;
   /** The step it failed at, when known: its number as the build page shows it, and its node (null when the step is a replay step
       with no step tile, as a breakage on Where it broke is: UX-09 P1). */
@@ -39,9 +38,3 @@ export function failedRunDraft(run: FailedRun): NewPostDraft {
     openNodeId: run.step?.nodeId ?? null,
   };
 }
-
-export const START_TOPIC_FROM_RUN_LABEL = "Start a topic from this run";
-
-/** Whether the viewer is offered the button on a run: they made the build and the run did not work. */
-export const canStartTopicFromRun = (run: { worked: boolean }, buildMakerId: string | null | undefined, viewerId: string | null | undefined): boolean =>
-  !run.worked && !!viewerId && viewerId === buildMakerId;

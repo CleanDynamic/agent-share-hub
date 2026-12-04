@@ -30,7 +30,6 @@ import { IntentLink as Link } from "@/lib/routing/IntentLink";
 import { Avatar } from "@/components/brand/Avatar";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { CoverFallback } from "@/components/brand/CoverFallback";
-import type { PlaqueBuild } from "@/components/brand/Plaque";
 import { PatternMarks } from "@/components/gallery/PatternMarks";
 import type { Pattern } from "@/lib/build/patterns";
 import { RegulatedTag } from "@/components/classify/ClassificationBits";
@@ -60,8 +59,6 @@ export interface FeedPostProps {
   makerAvatar: string | null;
   /** builds.models_used, for the marks beyond made_with. */
   modelsUsed: readonly string[];
-  /** Absent in a preview, which draws "Draft" where the plaque goes. */
-  plaqueBuild?: PlaqueBuild;
   /** CA-13 P12: the patterns the build uses; at most two are marked. */
   patterns?: readonly Pattern[];
   /** CA-16 P6: the build's classification: its facts after the build's name, and a Regulated area tag beside them. Nothing when absent or empty. */

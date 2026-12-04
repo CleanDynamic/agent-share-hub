@@ -44,18 +44,16 @@ export interface SettingsDraft {
   rules: string;
   postOrder: SpaceOrder;
   defaultView: SpaceView;
-  rewardsAllowed: boolean;
   reactions: SpaceReaction[];
 }
 
-export const DEFAULT_SETTINGS: SettingsDraft = { whoCanPost: "anyone", rules: "", postOrder: "newest", defaultView: "thread", rewardsAllowed: true, reactions: [] };
+export const DEFAULT_SETTINGS: SettingsDraft = { whoCanPost: "anyone", rules: "", postOrder: "newest", defaultView: "thread", reactions: [] };
 
 export const settingsOf = (space: Space): SettingsDraft => ({
   whoCanPost: space.whoCanPost,
   rules: space.rules,
   postOrder: space.postOrder,
   defaultView: space.defaultView,
-  rewardsAllowed: space.rewardsAllowed,
   reactions: [...space.reactions],
 });
 

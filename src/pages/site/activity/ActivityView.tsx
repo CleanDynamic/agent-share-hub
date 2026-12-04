@@ -76,15 +76,6 @@ export interface ActivityListProps {
   read?: ReadLike;
 }
 
-export interface ActivityRuns {
-  /** Runs per day, scaled 0–1, oldest first. */
-  values: readonly number[];
-  /** The day a rebuild went live, or null when none did in the window. */
-  markerIndex: number | null;
-  /** The chart in words, for assistive tech. */
-  label: string;
-}
-
 export interface ActivityViewProps {
   fit?: PageFit;
   /** The clock the times read. The compare page freezes it. */
@@ -96,13 +87,6 @@ export interface ActivityViewProps {
   live: boolean;
   /** Each kind's count among the loaded notifications. */
   kindCounts: KindCounts;
-  /** Kept for the page; Synth 12 does not draw the run-based count. */
-  peopleThisWeek?: number | null;
-  peopleError?: PanelFailure;
-  /** Kept for the page; Synth 12 does not draw the runs chart. */
-  runs?: ActivityLoad<ActivityRuns>;
-  peopleRead?: ReadLike;
-  runsRead?: ReadLike;
   /** G9: every region failed, these being its reads: the page shows one failed state under its title. */
   pageFailed?: readonly ReadLike[];
   /**

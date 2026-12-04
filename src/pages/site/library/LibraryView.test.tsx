@@ -59,7 +59,7 @@ describe("LibraryView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Library" })).toBeInTheDocument();
     expect(screen.getByText("64 saved · 5 collections")).toBeInTheDocument();
     const kinds = within(screen.getByRole("navigation", { name: "Kinds" })).getAllByRole("link");
-    expect(kinds.map((link) => link.textContent)).toEqual(["All saved64", "Builds18", "Parts4", "Sessions9", "Steps27", "Requests3", "Filter sets3"]);
+    expect(kinds.map((link) => link.textContent)).toEqual(["All saved64", "Builds18", "Parts4", "Sessions9", "Steps27", "Filter sets3"]);
     expect(kinds[4]).toHaveAttribute("aria-current", "page");
     expect(kinds[1]).toHaveAttribute("href", "/?kind=builds");
   });

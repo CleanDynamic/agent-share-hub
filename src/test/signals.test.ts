@@ -1,11 +1,8 @@
 // Acceptance cover for the trust signal computations (NS-P17).
 //
-// The two database acceptances — a second user's reproduction moving the
-// header, and the creator's own attempt being refused by the policy — are
-// assertions about Postgres and are proven by supabase/tests/ns-p17-
-// reproductions.sql. What is covered here is everything that runs in the
-// browser: the shape-relative rule table, the freshness sentence, and the two
-// calls that read and write build_reproductions.
+// What is covered here runs in the browser: the shape-relative rule table and
+// the completeness the publish gate reads (CS-14: the freshness sentence and the
+// reproduction reads and writes are gone).
 //
 // The node registry fixture carries the real 26 keys and their real
 // categories, because computeCompleteness classifies nodes THROUGH the
@@ -116,12 +113,7 @@ vi.mock("@/integrations/supabase/client", () => {
 import {
   MINIMUM_PUBLISHABLE_SCORE,
   SHAPE_RULES,
-  STALE_AFTER_DAYS,
   computeCompleteness,
-  freshnessLabel,
-  getReproductions,
-  isStale,
-  recordReproduction,
   type CompletenessSource,
 } from "@/lib/build/signals";
 import type { BuildShape, NodeTree, NodeType } from "@/lib/build/types";
@@ -392,190 +384,6 @@ describe("computeCompleteness — the seeded app build", () => {
 });
 
 // --- freshness ---------------------------------------------------------------
-
-describe("freshnessLabel", () => {
-  const now = Date.parse("2026-08-24T12:00:00Z");
-  const daysAgo = (days: number) =>
-    new Date(now - days * 86_400_000).toISOString();
-
-  it("names the day and the model", () => {
-    expect(
-      freshnessLabel(
-        {
-          last_confirmed_at: daysAgo(3),
-          last_confirmed_model: "claude-sonnet-4-5",
-        },
-        now
-      )
-    ).toBe("last confirmed working 3 days ago, on Sonnet 4.5");
-  });
-
-  it("drops the model half rather than inventing one", () => {
-    expect(
-      freshnessLabel(
-        { last_confirmed_at: daysAgo(3), last_confirmed_model: null },
-        now
-      )
-    ).toBe("last confirmed working 3 days ago");
-    expect(
-      freshnessLabel(
-        { last_confirmed_at: daysAgo(3), last_confirmed_model: "   " },
-        now
-      )
-    ).toBe("last confirmed working 3 days ago");
-  });
-
-  it("passes an unrecognised model identifier through untouched", () => {
-    expect(
-      freshnessLabel(
-        { last_confirmed_at: daysAgo(1), last_confirmed_model: "gpt-5-mini" },
-        now
-      )
-    ).toBe("last confirmed working yesterday, on gpt-5-mini");
-  });
-
-  it("returns null when nobody has confirmed it", () => {
-    expect(
-      freshnessLabel(
-        { last_confirmed_at: null, last_confirmed_model: "claude-opus-4-5" },
-        now
-      )
-    ).toBeNull();
-  });
-
-  it("scales the interval with distance", () => {
-    const label = (days: number) =>
-      freshnessLabel(
-        { last_confirmed_at: daysAgo(days), last_confirmed_model: null },
-        now
-      );
-
-    expect(label(0)).toBe("last confirmed working today");
-    expect(label(21)).toBe("last confirmed working 3 weeks ago");
-    expect(label(90)).toBe("last confirmed working 3 months ago");
-    expect(label(400)).toBe("last confirmed working 1 year ago");
-  });
-});
-
-describe("isStale", () => {
-  const now = Date.parse("2026-08-24T12:00:00Z");
-  const daysAgo = (days: number) =>
-    new Date(now - days * 86_400_000).toISOString();
-
-  it("turns on once the last confirmation passes the window", () => {
-    expect(
-      isStale({ last_confirmed_at: daysAgo(STALE_AFTER_DAYS), published_at: null }, now)
-    ).toBe(false);
-    expect(
-      isStale(
-        { last_confirmed_at: daysAgo(STALE_AFTER_DAYS + 1), published_at: null },
-        now
-      )
-    ).toBe(true);
-  });
-
-  it("falls back to publication when nobody has confirmed it", () => {
-    expect(
-      isStale({ last_confirmed_at: null, published_at: daysAgo(200) }, now)
-    ).toBe(true);
-    expect(
-      isStale({ last_confirmed_at: null, published_at: daysAgo(10) }, now)
-    ).toBe(false);
-  });
-
-  it("never calls an unpublished build stale", () => {
-    expect(isStale({ last_confirmed_at: null, published_at: null }, now)).toBe(
-      false
-    );
-  });
-
-  it("ignores publication once a confirmation exists", () => {
-    expect(
-      isStale({ last_confirmed_at: daysAgo(2), published_at: daysAgo(900) }, now)
-    ).toBe(false);
-  });
-});
-
-// --- the two calls -----------------------------------------------------------
-
-describe("recordReproduction", () => {
-  beforeEach(() => {
-    state.rows = [];
-    state.upserts = [];
-    state.reads = [];
-    state.userId = "reader-1";
-    state.error = null;
-  });
-
-  it("writes as the signed-in person, once per build", async () => {
-    await recordReproduction({ buildId: "build-1", modelUsed: "claude-opus-4-5" });
-
-    expect(state.upserts).toHaveLength(1);
-    expect(state.upserts[0].onConflict).toBe("build_id,user_id");
-    expect(state.upserts[0].row).toMatchObject({
-      build_id: "build-1",
-      user_id: "reader-1",
-      worked: true,
-      model_used: "claude-opus-4-5",
-      note: null,
-    });
-    expect(String(state.upserts[0].row.confirmed_at)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-
-  it("records a failed attempt as readily as a working one", async () => {
-    await recordReproduction({
-      buildId: "build-1",
-      worked: false,
-      note: "  the Gmail scope was wrong  ",
-    });
-
-    expect(state.upserts[0].row).toMatchObject({
-      worked: false,
-      model_used: null,
-      note: "the Gmail scope was wrong",
-    });
-  });
-
-  it("refuses to write without a session", async () => {
-    state.userId = null;
-    await expect(recordReproduction({ buildId: "build-1" })).rejects.toThrow(
-      /no signed-in user/
-    );
-    expect(state.upserts).toHaveLength(0);
-  });
-});
-
-describe("getReproductions", () => {
-  beforeEach(() => {
-    state.rows = [
-      { id: "r1", build_id: "build-1", confirmed_at: "2026-08-01T00:00:00Z" },
-      { id: "r2", build_id: "build-1", confirmed_at: "2026-08-20T00:00:00Z" },
-      { id: "r3", build_id: "build-2", confirmed_at: "2026-08-22T00:00:00Z" },
-    ];
-    state.reads = [];
-    state.error = null;
-  });
-
-  it("returns one build's rows, most recent first", async () => {
-    const rows = await getReproductions("build-1");
-    expect(rows.map((row) => row.id)).toEqual(["r2", "r1"]);
-    expect(state.reads[0]).toMatchObject({ ascending: false, limit: 20 });
-  });
-
-  it("caps a limit nobody should have asked for", async () => {
-    await getReproductions("build-1", 10_000);
-    expect(state.reads[0].limit).toBe(200);
-  });
-
-  it("names the operation when the read fails", async () => {
-    state.error = { message: "connection reset" };
-    await expect(getReproductions("build-1")).rejects.toThrow(
-      /getReproductions failed: connection reset/
-    );
-  });
-});
-
-// --- acceptance 6 ------------------------------------------------------------
 
 describe("the vocabulary of signals.ts", () => {
   it("emits no judgement anywhere in the file", () => {

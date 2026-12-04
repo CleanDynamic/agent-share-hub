@@ -1,6 +1,5 @@
 // UX-05 Part 1: a post as the card draws it. Pure: words and shapes from a Post and the work it names, no reads.
 
-import type { PlaqueBuild } from "@/components/brand/Plaque";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, topSteps } from "@/lib/build/graph";
 import { storedWorkstreamsOf, partLabelsOf, sessionsMetaOf, toolLabel } from "@/lib/build/making";
@@ -48,7 +47,7 @@ export function repliesDetail(digest: ReplyDigest | undefined, now: number): str
 /* ── the view's shapes ── */
 
 export type CardAttachment =
-  | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; plaque: PlaqueBuild | null; tiles: StripTileData[]; to: string | null }
+  | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; tiles: StripTileData[]; to: string | null }
   | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
   /** CS-13b: a session or a part attached to a post, drawn in full (`PieceView`). */
   | { kind: "piece"; key: string; piece: AttachedPiece }
@@ -163,7 +162,6 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
       harness: facts?.madeWith?.trim() || null,
       steps: count,
       sessions,
-      plaque: facts && facts.status !== "draft" ? { reproduction_count: facts.reproduction_count, last_confirmed_at: facts.last_confirmed_at, last_confirmed_model: facts.last_confirmed_model, published_at: facts.published_at } : null,
       tiles,
       to: facts?.slug && facts.status !== "draft" ? `/b2/${facts.slug}` : null,
     };

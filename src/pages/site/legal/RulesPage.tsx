@@ -11,7 +11,7 @@ export default function RulesPage() {
       name="rules"
       text={rules}
       seoTitle="Community rules"
-      description={`What can be posted on ${SITE_NAME}, what reproduced and rebuilt mean, and what happens when a rule is broken.`}
+      description={`What can be posted on ${SITE_NAME}, what rebuilt means, and what happens when a rule is broken.`}
       path="/rules"
       view={<FooterPageView text={rules} path="/rules" />}
     />

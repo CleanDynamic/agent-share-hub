@@ -7,10 +7,8 @@
      spaces       "3 spaces": each space and their standing (Created, Moderator or Member), up to 5, then Show all
      others       "What others did with it": up to three lines, each a count and a link, each gone at zero
      collections  "2 collections"
-     marks        "Marks": the earned marks, joined by " · "
 
-   YOUR PROGRESS (P9) is a section at the top for the owner only: the streak and the track picker.
-   The "Works in" tool list is gone. */
+   CS-14: Your progress (the streak and the track) and the Marks section are gone. The "Works in" tool list is gone. */
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 
@@ -28,7 +26,7 @@ import type { OthersLine } from "./profileFeedModel";
 
 export const SIDE_WIDTH = 340;
 
-export type SideSectionKey = "about" | "spaces" | "others" | "collections" | "marks";
+export type SideSectionKey = "about" | "spaces" | "others" | "collections";
 
 export interface SideCollection {
   key: string;
@@ -46,16 +44,6 @@ export interface SideSpace {
   standing: string;
 }
 
-export type TrackValue = "architect" | "curator" | "mentor" | "explorer";
-
-export interface ProgressView {
-  /** "12-day streak", or null when there is none. */
-  streak: string | null;
-  track: TrackValue | null;
-  tracks: readonly { value: TrackValue; label: string }[];
-  onTrack: (track: TrackValue) => void;
-}
-
 export interface ProfileSideProps {
   /** The owner's order, with each section's hidden flag. */
   order: readonly { key: SideSectionKey; hidden: boolean }[];
@@ -65,9 +53,6 @@ export interface ProfileSideProps {
   spaces: readonly SideSpace[];
   others: readonly OthersLine[];
   collections: readonly SideCollection[];
-  marks: readonly string[];
-  /** Your own profile only. */
-  progress: ProgressView | null;
 }
 
 export const SIDE_TITLES: Record<SideSectionKey, string> = {
@@ -75,7 +60,6 @@ export const SIDE_TITLES: Record<SideSectionKey, string> = {
   spaces: "Spaces",
   others: "What others did with it",
   collections: "Collections",
-  marks: "Marks",
 };
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : `${one}s`}`;
@@ -86,8 +70,6 @@ export function sideHeading(key: SideSectionKey, props: Pick<ProfileSideProps, "
   if (key === "collections") return plural(props.collections.length, "collection");
   return SIDE_TITLES[key];
 }
-
-export const PROGRESS_TITLE = "Your progress";
 
 /** A section inside the side panel: no box of its own. */
 const MODULE: CSSProperties = {
@@ -167,7 +149,7 @@ function Spaces({ spaces }: { spaces: readonly SideSpace[] }) {
 }
 
 /** Whether a section has anything to draw. */
-export function sectionHasContent(key: SideSectionKey, props: Pick<ProfileSideProps, "about" | "spaces" | "others" | "collections" | "marks">): boolean {
+export function sectionHasContent(key: SideSectionKey, props: Pick<ProfileSideProps, "about" | "spaces" | "others" | "collections">): boolean {
   switch (key) {
     case "about":
       return Boolean(props.about?.trim());
@@ -177,8 +159,6 @@ export function sectionHasContent(key: SideSectionKey, props: Pick<ProfileSidePr
       return props.others.length > 0;
     case "collections":
       return props.collections.length > 0;
-    case "marks":
-      return props.marks.length > 0;
   }
 }
 
@@ -220,39 +200,17 @@ function Section({ id, props }: { id: SideSectionKey; props: ProfileSideProps })
           </div>
         </Module>
       );
-    case "marks":
-      return (
-        <Module id="marks" title={SIDE_TITLES.marks}>
-          <p style={{ ...BODY, margin: 0 }}>{props.marks.join(" · ")}</p>
-        </Module>
-      );
   }
-}
-
-export function Progress({ progress }: { progress: ProgressView }) {
-  return (
-    <section aria-label={PROGRESS_TITLE} data-testid="profile-progress" style={MODULE}>
-      <h2 style={HEAD}>{PROGRESS_TITLE}</h2>
-      <div style={{ ...BODY, marginTop: 8, display: "flex", flexDirection: "column", gap: 4, fontVariantNumeric: "tabular-nums" }}>
-        {progress.streak ? <span>{progress.streak}</span> : null}
-      </div>
-      {/* The four tracks are wider than the side panel: they scroll inside it rather than spill past its edge. */}
-      <div style={{ marginTop: 12, overflowX: "auto", paddingBottom: 2 }}>
-        <Segmented<TrackValue> label="Track" semantics="radio" size={28} items={progress.tracks} value={progress.track ?? ("" as TrackValue)} onChange={progress.onTrack} compact fontSize={13} />
-      </div>
-    </section>
-  );
 }
 
 export function ProfileSide(props: ProfileSideProps) {
   const phone = useIsPhone();
   if (phone) return <ProfileSidePhone {...props} />;
   const sections = props.order.filter((section) => !section.hidden && sectionHasContent(section.key, props));
-  if (!props.progress && sections.length === 0) return null;
+  if (sections.length === 0) return null;
   return (
     <aside aria-label="About this person" style={{ minWidth: 0, background: t.surface, borderRadius: 12, padding: "16px 0", boxSizing: "border-box" }}>
       <div data-testid="profile-side" style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
-        {props.progress ? <Progress progress={props.progress} /> : null}
         {sections.map((section) => (
           <Section key={section.key} id={section.key} props={props} />
         ))}

@@ -31,7 +31,7 @@ const NOW = Date.parse("2026-11-04T12:00:00Z");
 const MAYA = { id: "u-maya", handle: "maya", name: "Maya Chen", avatarUrl: null };
 const KIT = { id: "u-kit", handle: "kit", name: "Kit Ward", avatarUrl: null };
 
-const TOPIC: PostFeedEntry = { kind: "post", key: "post:p1:2026-11-04T10:00:00Z", at: "2026-11-04T10:00:00Z", postId: "p1", author: MAYA, body: "How do you keep a long agent run on track?\nI lose it after an hour.", stillOpen: true, reward: null, replyCount: 4 };
+const TOPIC: PostFeedEntry = { kind: "post", key: "post:p1:2026-11-04T10:00:00Z", at: "2026-11-04T10:00:00Z", postId: "p1", author: MAYA, body: "How do you keep a long agent run on track?\nI lose it after an hour.", stillOpen: true, replyCount: 4 };
 const GROUP: PostFeedEntry = {
   kind: "reply_group",
   key: "reply_group:p2:2026-11-04T11:00:00Z",
@@ -50,10 +50,10 @@ const reply: Post = {
   body: "Sonnet, with the diff only.",
   aboutBuildId: null,
   aboutNodeId: null,
-  rewardGbp: null,
+ 
   stillOpen: false,
   tags: [],
-  closesAt: null,
+ 
   pinnedBy: null,
   pinnedAt: null,
   hiddenBy: null,
@@ -89,7 +89,6 @@ describe("UX-07 P1: the Topics filter", () => {
     expect(matchesFilter("topic", "asks")).toBe(true);
     expect(matchesFilter("reply_group", "asks")).toBe(true);
     expect(matchesFilter("build", "asks")).toBe(false);
-    expect(matchesFilter("repro_note", "asks")).toBe(false);
     expect(matchesFilter("topic", "builds")).toBe(false);
     expect(matchesFilter("topic", "all")).toBe(true);
   });

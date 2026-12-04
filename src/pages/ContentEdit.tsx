@@ -101,9 +101,6 @@ export default function ContentEditPage() {
   const [editDifficulty, setEditDifficulty] = useState("");
   const [editContentType, setEditContentType] = useState("");
   const [editAiTools, setEditAiTools] = useState<string[]>([]);
-  const [editMonetisationType, setEditMonetisationType] = useState("");
-  const [editPriceGbp, setEditPriceGbp] = useState<number>(0);
-  const [editDonationEnabled, setEditDonationEnabled] = useState(false);
 
   // Track which sections have been changed
   const [changedSections, setChangedSections] = useState<Set<string>>(new Set());
@@ -150,9 +147,6 @@ export default function ContentEditPage() {
       setEditDifficulty(item.difficulty);
       setEditContentType(item.content_type);
       setEditAiTools(item.ai_tools || []);
-      setEditMonetisationType(item.monetisation_type);
-      setEditPriceGbp(Number(item.price_gbp) || 0);
-      setEditDonationEnabled(item.donation_enabled);
     }
   }, [item]);
 
@@ -174,7 +168,6 @@ export default function ContentEditPage() {
         case "cover": return "Cover image";
         case "badges": return "Type & Difficulty";
         case "tools": return "AI Tools";
-        case "monetisation": return "Monetisation";
         default: return s;
       }
     });
@@ -200,11 +193,6 @@ export default function ContentEditPage() {
       }
       if (changedSections.has("tools")) {
         updatePayload.ai_tools = editAiTools;
-      }
-      if (changedSections.has("monetisation")) {
-        updatePayload.monetisation_type = editMonetisationType;
-        updatePayload.price_gbp = editPriceGbp;
-        updatePayload.donation_enabled = editDonationEnabled;
       }
       if (versionLabel.trim()) {
         updatePayload.current_version = versionLabel.trim();
@@ -421,17 +409,6 @@ export default function ContentEditPage() {
           )}
         </div>
 
-        {/* Action box preview */}
-        <div className="relative group rounded-xl border border-border bg-card p-4 mb-4">
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">Rating & engagement actions (live on published post)</span>
-          </div>
-          {changedSections.has("monetisation") && (
-            <div className="mt-2"><ChangedBadge /></div>
-          )}
-          <EditIcon onClick={() => setDrawerSection("monetisation")} />
-        </div>
-
         {/* Created By */}
         {creator && (
           <div className="flex items-center gap-3 py-3.5 mb-4 border-t border-b border-border">
@@ -512,30 +489,6 @@ export default function ContentEditPage() {
             />
           </div>
           <Button size="sm" className="w-full" onClick={() => { markChanged("tools"); setDrawerSection(null); }}>Update</Button>
-        </div>
-      </EditDrawer>
-
-      <EditDrawer open={drawerSection === "monetisation"} title="Edit Monetisation" onClose={() => setDrawerSection(null)}>
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-            <select
-              value={editMonetisationType}
-              onChange={(e) => setEditMonetisationType(e.target.value)}
-              className="w-full h-9 rounded-lg border border-border bg-background px-3 text-sm"
-            >
-              <option value="free">Free</option>
-              <option value="paid">Paid</option>
-              <option value="donation">Donation</option>
-            </select>
-          </div>
-          {editMonetisationType === "paid" && (
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Price (£)</label>
-              <Input type="number" min="0" step="0.01" value={editPriceGbp} onChange={(e) => setEditPriceGbp(Number(e.target.value))} className="bg-background border-border rounded-lg" />
-            </div>
-          )}
-          <Button size="sm" className="w-full" onClick={() => { markChanged("monetisation"); setDrawerSection(null); }}>Update</Button>
         </div>
       </EditDrawer>
 

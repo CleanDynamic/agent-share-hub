@@ -37,7 +37,6 @@ export const PREFERENCE_GROUPS: readonly PreferenceGroup[] = [
     title: "Your builds",
     rows: [
       { key: "build_rebuilt", label: "Someone rebuilds one of your builds" },
-      { key: "build_reproduced", label: "Someone reproduces one of your builds" },
       { key: "build_comment", label: "Someone comments on one of your builds" },
       { key: "build_like", label: "Someone likes one of your builds" },
     ],

@@ -12,14 +12,11 @@ import {
   ACTIVITY_KINDS,
   PHONE_CHIPS,
   activityRowOf,
-  chartSubtitle,
   countKinds,
   dayOf,
   filterGroups,
   groupByDay,
   matchesKinds,
-  runsLabel,
-  scaleSeries,
   toggleKind,
   switchKind,
   kindShown,
@@ -297,26 +294,6 @@ describe("the words around the list", () => {
     expect(unreadHeading(0)).toBe("All caught up");
   });
 
-  it("adds the dashed-line clause only when a rebuild went live inside the window", () => {
-    expect(chartSubtitle(null)).toBe("Last 90 days");
-    expect(chartSubtitle(23)).toBe("Last 90 days · dashed line: your rebuild went live");
-    expect(chartSubtitle(0)).toBe("Last 90 days · dashed line: your rebuild went live");
-  });
-
-  it("scales a series against its largest day, and keeps zeros zero", () => {
-    expect(scaleSeries([0, 5, 10])).toEqual([0, 0.5, 1]);
-    expect(scaleSeries([0, 0, 0])).toEqual([0, 0, 0]);
-    expect(scaleSeries([])).toEqual([]);
-    expect(scaleSeries([2, Number.NaN, -4, 4])).toEqual([0.5, 0, 0, 1]);
-  });
-
-  it("says the chart in words", () => {
-    expect(runsLabel([1, 2, 3], null)).toBe("6 runs of your builds in the last 3 days");
-    expect(runsLabel([0, 1, 0], null)).toBe("1 run of your builds in the last 3 days");
-    expect(runsLabel([1, 2, 3], 2)).toBe("6 runs of your builds in the last 3 days; a rebuild of your work went live today");
-    expect(runsLabel([1, 2, 3], 1)).toContain("went live yesterday");
-    expect(runsLabel([1, 2, 3], 0)).toContain("went live 2 days ago");
-  });
 });
 
 /* ── CS-11: the new kinds, their words and why-lines, grouping ── */

@@ -1,8 +1,7 @@
-/* UI-P12 — the Charts section: line, step, histogram, sparkline and the activity
-   grid, with the reference catalogue's own series so the drawings compare. The
+/* UI-P12 — the Charts section: line, step, histogram, and sparkline,
+   with the reference catalogue's own series so the drawings compare. The
    series are the reference's polylines read back into 0–1. */
 
-import { ActivityGrid, type ActivityDay } from "@/components/brand/ActivityGrid";
 import { Histogram, LineChart, MiniBars, Sparkline, StepChart } from "@/components/brand/charts";
 
 import { Example, Row, Section } from "./parts";
@@ -26,16 +25,6 @@ const SPARK = [
   0.531, 0.537, 0.6, 0.644, 0.531,
 ];
 
-/** The reference's 22 weeks: 0 empty, 1–4 volume, F frozen. Counts equal the level, which the quartile rule maps to itself. */
-const WEEKS = [
-  "222323F", "1323010", "11F0032", "02020F3", "0043041", "2032430", "000F02F", "2002101", "2F4F23F", "201FF04",
-  "0233001", "20223F3", "0023031", "000F024", "0F41101", "311F3F1", "3023220", "1030143", "4112101", "0044210",
-  "0023022", "2220201",
-];
-const DAYS: ActivityDay[] = WEEKS.flatMap((week) =>
-  [...week].map((c) => (c === "F" ? { count: 0, frozen: true } : { count: Number(c) })),
-);
-
 export function ChartsSection() {
   return (
     <Section name="Charts" note="hand-drawn SVG, no chart library">
@@ -55,9 +44,6 @@ export function ChartsSection() {
       </Row>
       <div style={{ height: 18 }} />
       <Row>
-        <Example caption="activity grid · amber is light, outlined = frozen day">
-          <ActivityGrid days={DAYS} />
-        </Example>
         <Example caption="mini bars · 3 wide, 2 apart">
           <MiniBars values={SPARK.slice(0, 14)} />
         </Example>

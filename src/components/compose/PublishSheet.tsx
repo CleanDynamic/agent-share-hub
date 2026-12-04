@@ -54,7 +54,6 @@ import {
   resolveCover,
   type Build,
   type BuildMedia,
-  type Completeness,
   type GalleryBuild,
   type GalleryMedia,
   type GalleryNode,
@@ -230,9 +229,6 @@ function previewBuild(
       hero_node_id: cover ? PREVIEW_COVER_NODE_ID : null,
       cover_media_id: build.cover_media_id,
       completeness: build.completeness,
-      reproduction_count: build.reproduction_count,
-      last_confirmed_at: build.last_confirmed_at,
-      last_confirmed_model: build.last_confirmed_model,
       published_at: build.published_at,
       // The lineage columns the card reads (NS-P40). Copied through rather than
       // defaulted, so the preview shows what the row holds — including a
@@ -274,8 +270,6 @@ export interface PublishSheetProps {
   build: Build;
   /** The PLACED tree. Tray nodes are not part of the record, or of the card. */
   tree: NodeTree[];
-  /** Computed once by the hook; this sheet never computes a second answer. */
-  completeness: Completeness | null;
   /**
    * PublishControl's answer, unchanged. This sheet gates its primary action on
    * it and derives nothing of its own: the publish gate is not this file's.
@@ -311,7 +305,6 @@ export interface PublishSheetProps {
 export function PublishSheet({
   build,
   tree,
-  completeness,
   readiness,
   open,
   onOpenChange,
@@ -347,7 +340,8 @@ export function PublishSheet({
 
   const isLive = build.status === "published" || build.status === "gallery";
   const canPublish = (readiness.ready || isLive) && !isPublishing && secrets.length === 0;
-  const missing = completeness?.missing ?? [];
+  // What the Publish button is waiting on, and nothing else: no score and no optional items.
+  const missing = readiness.blocking;
   const blocking = useMemo(
     () => new Set(readiness.blocking.map((item) => item.key)),
     [readiness.blocking]

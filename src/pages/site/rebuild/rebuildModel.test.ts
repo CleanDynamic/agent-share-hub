@@ -46,7 +46,6 @@ function treeNode(id: string, children: RebuildTreeNode[] = [], over: Partial<Re
     title: `Build ${id}`,
     creator_id: `maker-${id}`,
     published_at: daysAgo(30),
-    reproduction_count: 1,
     rebuild_note: null,
     maker: { id: `maker-${id}`, username: `m${id}`, display_name: null, avatar_url: null },
     children,
@@ -56,7 +55,7 @@ function treeNode(id: string, children: RebuildTreeNode[] = [], over: Partial<Re
 
 describe("the family", () => {
   const root = treeNode("root", [
-    treeNode("late", [], { parent_build_id: "root", depth: 1, reproduction_count: 0 }),
+    treeNode("late", [], { parent_build_id: "root", depth: 1, }),
     treeNode("early", [], { parent_build_id: "root", depth: 1 }),
   ]);
   const clocks = new Map([
@@ -65,25 +64,21 @@ describe("the family", () => {
     ["early", { created_at: daysAgo(40), last_confirmed_at: daysAgo(200) }],
   ]);
 
-  it("names makers, counts and lamps from the data, siblings oldest first, and hangs the draft under its source", () => {
+  it("names makers from the data, siblings oldest first, and hangs the draft under its source", () => {
     const family = familyView(root, {
       clocks,
-      now: NOW,
       draft: { id: "draft", slug: "draft-slug", title: "My rebuild", parentId: "early" },
       currentId: "root",
     });
     expect(family?.children.map((child) => child.id)).toEqual(["early", "late"]);
-    expect(family?.lamp).toBe("healthy");
     expect(family?.current).toBe(true);
-    expect(family?.children[0].lamp).toBe("stale");
-    expect(family?.children[1].lamp).toBe("unreproduced");
     expect(family?.maker).toBe("@mroot");
     const draft = family?.children[0].children[0];
-    expect(draft).toMatchObject({ id: "draft", maker: "you · draft", reproduced: 0, lamp: "draft", draft: true, to: "/b2/draft-slug" });
+    expect(draft).toMatchObject({ id: "draft", maker: "you · draft", draft: true, to: "/b2/draft-slug" });
   });
 
   it("counts builds and generations, and lists them root first, each child and its family", () => {
-    const family = familyView(root, { clocks, now: NOW, draft: { id: "d", slug: "d", title: "D", parentId: "late" } });
+    const family = familyView(root, { clocks, draft: { id: "d", slug: "d", title: "D", parentId: "late" } });
     expect(familyStats(family)).toEqual({ builds: 4, generations: 3 });
     expect(familySubtitle(family)).toBe("4 builds · 3 generations");
     expect(familyFact(family)).toBe("4 builds in this family");
@@ -108,7 +103,7 @@ describe("the tree's geometry", () => {
       treeNode("b", [treeNode("d", [], { depth: 2 }), treeNode("e", [], { depth: 2 })], { depth: 1 }),
       treeNode("c", [], { depth: 1 }),
     ]),
-    { now: NOW },
+    { },
   )!;
   const layout = layoutFamily(view);
   const at = (id: string) => layout.nodes.find((placed) => placed.node.id === id)!;

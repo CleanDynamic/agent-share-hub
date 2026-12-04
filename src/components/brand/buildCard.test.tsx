@@ -11,11 +11,7 @@ import type { PlaqueBuild } from "./Plaque";
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-09-01T12:00:00Z");
 const FRESH: PlaqueBuild = {
-  reproduction_count: 41,
   rebuild_count: 0,
-  last_confirmed_at: new Date(NOW - 3 * DAY).toISOString(),
-  last_confirmed_model: "sonnet-4.5",
-  published_at: new Date(NOW - 60 * DAY).toISOString(),
 };
 
 const props = (over: Partial<BuildCardProps> = {}): BuildCardProps => ({
@@ -23,8 +19,6 @@ const props = (over: Partial<BuildCardProps> = {}): BuildCardProps => ({
   title: "Invoice triage agent",
   cover: <div data-testid="cover" />,
   shape: "agent",
-  build: FRESH,
-  now: NOW,
   ...over,
 });
 
@@ -48,15 +42,15 @@ describe("BuildCard", () => {
     expect(html).not.toMatch(/backdrop|blur/i);
   });
 
-  it("orders the lamp, the cover with its tag, the title, the credit and Δ, the plaque, and the chips", () => {
+  it("orders the cover with its tag, the title, the credit and Δ, the plaque, and the chips", () => {
     const html = markup({
       credit: <CardCredit rebuiltFrom="Inbox sorter" by="@maya" />,
       delta: "swapped model",
+      plaqueTrailing: <span>2 rebuilds</span>,
       categories: ["instruction", "data"],
     });
     const at = (needle: string) => html.indexOf(needle);
     const order = [
-      'data-ui="picture-lamp"',
       'data-testid="cover"',
       'data-ui="shape-tag"',
       "<h3",
@@ -114,13 +108,6 @@ describe("BuildCard", () => {
     expect(html).not.toContain("height:92px");
   });
 
-  it("reads the lamp off the plaque's own state, so they cannot disagree", () => {
-    expect(markup()).toContain('data-variant="on"');
-    expect(markup({ build: { ...FRESH, reproduction_count: 0, last_confirmed_at: null } })).toContain('data-variant="off"');
-    expect(markup({ build: { ...FRESH, last_confirmed_at: new Date(NOW - 200 * DAY).toISOString() } })).toContain(
-      'data-variant="dim"',
-    );
-  });
 });
 
 describe("CardCredit", () => {

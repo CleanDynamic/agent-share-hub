@@ -100,7 +100,6 @@ describe("the first download", () => {
     "src/components/upload/UploadTypePicker.tsx",
     "src/components/connect/ConnectorGuide.tsx",
     "src/components/connect/ConnectorDialogView.tsx",
-    "src/components/ambient/GamificationToasts.tsx",
     "src/components/quoting/QuotableSelectionProvider.tsx",
     "src/lib/build/sessions.ts",
     "src/lib/build/builds.ts",

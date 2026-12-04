@@ -64,8 +64,6 @@ import { hasTitle, NO_TITLE } from "@/lib/build/publish";
 import {
   NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
-  galleryShortfall,
-  galleryThreshold,
   publishReadiness,
   readinessFrom,
   rebuildReadiness,
@@ -462,7 +460,6 @@ export function PublishControl({
           <PublishSheet
             build={build}
             tree={tree}
-            completeness={completeness}
             readiness={sheetReadiness}
             open
             onOpenChange={setSheetOpen}
@@ -506,7 +503,6 @@ export function PublishControl({
       {confirmation ? (
         <PublishConfirmation
           build={confirmation}
-          completeness={completeness}
           onClose={() => setConfirmation(null)}
         />
       ) : null}
@@ -530,11 +526,9 @@ export function PublishControl({
  */
 function PublishConfirmation({
   build,
-  completeness,
   onClose,
 }: {
   build: Build;
-  completeness: Completeness | null;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -557,15 +551,7 @@ function PublishConfirmation({
   const url =
     typeof window === "undefined" ? path : `${window.location.origin}${path}`;
 
-  const score = completeness?.score ?? build.completeness ?? 0;
-  const threshold = galleryThreshold(build.shape);
-  const shortfall = galleryShortfall(
-    build.shape,
-    score,
-    completeness?.missing ?? []
-  );
   const promoted = build.status === "gallery";
-  const inGalleryNow = promoted || score >= threshold;
 
   const copyLink = () => {
     void navigator.clipboard
@@ -616,7 +602,7 @@ function PublishConfirmation({
         <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
           <h2 style={{ ...headingText, margin: 0 }}>It’s live.</h2>
           {/* The state, as a measured `--evidence` pair rather than as the hue
-              on whatever ground it lands on. This is a live, reproduced-family
+              on whatever ground it lands on. This is a live
               signal, which is the job `--evidence` names. */}
           <span
             data-testid="publish-state"
@@ -687,11 +673,7 @@ function PublishConfirmation({
           </button>
         </div>
 
-        <GalleryLine
-          inGalleryNow={inGalleryNow}
-          promoted={promoted}
-          shortfall={shortfall}
-        />
+        <GalleryLine promoted={promoted} />
 
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
           <button
@@ -723,95 +705,33 @@ function PublishConfirmation({
 }
 
 /**
- * The one honest line about the gallery.
- *
- * Two states, and neither is a refusal. A build that clears the bar is told
- * where to find itself. A build that does not is told what it already is —
- * live, forkable, on its creator's profile — and then what would get it there,
- * as instructions rather than as a verdict.
+ * The one line about the gallery. A published build is in it, so there is one
+ * state and no list of what to add.
  */
-function GalleryLine({
-  inGalleryNow,
-  promoted,
-  shortfall,
-}: {
-  inGalleryNow: boolean;
-  promoted: boolean;
-  shortfall: MissingItem[];
-}) {
-  if (inGalleryNow) {
-    return (
-      <div
-        style={{
-          ...workspaceCard,
-          padding: "12px 14px",
-          /* The edge carries the state and the ground stays the workspace's
-             own: a tinted wash behind a whole paragraph is how a note starts
-             reading as an alert. */
-          borderLeftWidth: 2,
-          borderLeftStyle: "solid",
-          borderLeftColor: t.evidence,
-        }}
-      >
-        <p style={{ ...bodyText, margin: 0, color: t.text }}>
-          {promoted
-            ? "This build has been promoted to the gallery by an editor, and appears there whatever it scores."
-            : "This record carries enough for the gallery."}{" "}
-          <Link
-            to="/gallery"
-            style={{ color: t.action, textDecoration: "underline", textUnderlineOffset: 3 }}
-          >
-            See it at /gallery →
-          </Link>
-        </p>
-      </div>
-    );
-  }
-
+function GalleryLine({ promoted }: { promoted: boolean }) {
   return (
     <div
       style={{
         ...workspaceCard,
         padding: "12px 14px",
+        /* The edge carries the state and the ground stays the workspace's
+           own: a tinted wash behind a whole paragraph is how a note starts
+           reading as an alert. */
         borderLeftWidth: 2,
         borderLeftStyle: "solid",
-        borderLeftColor: t.action,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
+        borderLeftColor: t.evidence,
       }}
     >
       <p style={{ ...bodyText, margin: 0, color: t.text }}>
-        It is live and forkable, and it sits on your profile. The{" "}
+        {promoted
+          ? "This build has been promoted to the gallery by an editor."
+          : "This build is in the gallery."}{" "}
         <Link
           to="/gallery"
           style={{ color: t.action, textDecoration: "underline", textUnderlineOffset: 3 }}
         >
-          gallery
-        </Link>{" "}
-        asks for a little more of the record
-        {shortfall.length > 0 ? ":" : "."}
-      </p>
-      {shortfall.length > 0 ? (
-      <ul
-        style={{
-          ...bodyText,
-          margin: 0,
-          paddingLeft: 18,
-          color: t.text2,
-          display: "flex",
-          flexDirection: "column",
-          gap: 4,
-        }}
-      >
-        {shortfall.map((item) => (
-          <li key={item.key}>{item.copy}</li>
-        ))}
-      </ul>
-      ) : null}
-      <p style={{ ...dataText, margin: 0, color: t.text2 }}>
-        Nothing is lost by leaving it as it is. Add these whenever you like and
-        it joins the gallery on its own.
+          See it at /gallery →
+        </Link>
       </p>
     </div>
   );

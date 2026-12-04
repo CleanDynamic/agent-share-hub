@@ -51,11 +51,6 @@ describe("a timeout passes through", () => {
     expect(isReadTimeout(new Error("listHandles failed: ReadTimeoutError: no answer after 10000 ms"))).toBe(true);
   });
 
-  it("progressFailure (lib/progress)", async () => {
-    const { progressFailure } = await import("@/lib/progress/errors");
-    expect(isReadTimeout(progressFailure("getMyWeekEvents", "u1", postgrestTimeout()))).toBe(true);
-  });
-
   it("isFollowingMaker's failure (lib/profile/follow)", async () => {
     const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: null, ...postgrestTimeout() }) };
     from.mockReturnValueOnce(chain);

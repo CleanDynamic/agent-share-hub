@@ -70,9 +70,6 @@ export interface ComposeCover {
 
 export interface ComposePublished {
   slug: string;
-  inGallery: boolean;
-  /** What would put it in the Gallery, as the copy reads, when it is not there yet. */
-  shortfall: string;
 }
 
 export interface ComposeViewProps {
@@ -597,10 +594,7 @@ export function ComposeView(props: ComposeViewProps) {
       }}
     >
       <span>
-        Published.{" "}
-        {published.inGallery
-          ? "It is in the Gallery now."
-          : `It will show in the Gallery once you ${published.shortfall}.`}
+        Published. It is in the Gallery now.
       </span>
       <Link to={`/b2/${published.slug}`} style={{ color: "inherit", fontWeight: 600, textDecoration: "underline" }}>
         See it

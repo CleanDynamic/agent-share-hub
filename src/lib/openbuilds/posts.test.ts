@@ -90,11 +90,11 @@ const of = (table: string, method: string) => calls.filter((call) => call.table 
 const requests = () => calls.filter((call) => call.method === "request").length;
 const spaceRow = (over: Record<string, unknown> = {}) => ({
   id: "s1", slug: "support", name: "Support", description: "", rules: "", creator_id: "u1", who_can_post: "anyone",
-  post_order: "newest", default_view: "thread", rewards_allowed: true, reactions: ["rating"], created_at: "2026-11-01T00:00:00Z", ...over,
+  post_order: "newest", default_view: "thread", reactions: ["rating"], created_at: "2026-11-01T00:00:00Z", ...over,
 });
 const postRow = (over: Record<string, unknown> = {}) => ({
-  id: "p1", author_id: "u1", parent_id: null, root_id: "p1", body: "How?", about_build_id: null, about_node_id: null, reward_gbp: "25.00",
-  still_open: true, tags: ["mail"], closes_at: null, pinned_by: null, pinned_at: null, hidden_by: null, hidden_reason: null, like_count: 2,
+  id: "p1", author_id: "u1", parent_id: null, root_id: "p1", body: "How?", about_build_id: null, about_node_id: null, 
+  still_open: true, tags: ["mail"], pinned_by: null, pinned_at: null, hidden_by: null, hidden_reason: null, like_count: 2,
   created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z",
   author: { id: "u1", username: "maya", display_name: "Maya", avatar_url: null },
   attachments: [], post_spaces: [{ space: { id: "s1", slug: "support", name: "Support" } }], reply_count: 3, ...over,
@@ -158,8 +158,8 @@ describe("spaces", () => {
 
   it("updates a space, and says it in words when someone else's update changes no row", async () => {
     answer = () => ({ data: spaceRow({ name: "New" }), error: null });
-    expect((await updateSpace("s1", { name: "New", rewardsAllowed: false })).name).toBe("New");
-    expect(of("spaces", "update")[0].args[0]).toEqual({ name: "New", rewards_allowed: false });
+    expect((await updateSpace("s1", { name: "New" })).name).toBe("New");
+    expect(of("spaces", "update")[0].args[0]).toEqual({ name: "New" });
     answer = () => ({ data: null, error: null });
     await expect(updateSpace("s1", { name: "Mine now" })).rejects.toThrow("Only the person who made a space can change it.");
   });
@@ -199,7 +199,7 @@ describe("reading posts", () => {
     expect(of("openbuild_posts", "is").map((call) => call.args)).toEqual([["parent_id", null], ["hidden_by", null]]);
     expect(of("openbuild_posts", "eq").map((call) => call.args)).toEqual([["post_spaces.space_id", "s1"], ["still_open", true]]);
     expect(of("openbuild_posts", "range")[0].args).toEqual([20, 20]);
-    expect(page.posts[0]).toMatchObject({ id: "p1", rewardGbp: 25, replyCount: 3, likeCount: 2, spaces: [{ slug: "support" }], author: { handle: "maya" } });
+    expect(page.posts[0]).toMatchObject({ id: "p1", replyCount: 3, likeCount: 2, spaces: [{ slug: "support" }], author: { handle: "maya" } });
     expect(page.next).toBe(21);
   });
 
@@ -272,13 +272,13 @@ describe("reading posts", () => {
 
 describe("writing posts", () => {
   it("starts a post through create_post, in one call, with the user's spaces and mentions", async () => {
-    expect(await createPost({ body: "Help", spaceIds: ["s1", "s1"], rewardGbp: 10, tags: ["mail"], mentionIds: ["u2"] })).toBe("post-1");
+    expect(await createPost({ body: "Help", spaceIds: ["s1", "s1"], tags: ["mail"], mentionIds: ["u2"] })).toBe("post-1");
     const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
-    expect(sent).toMatchObject({ body: "Help", space_ids: ["s1"], reward_gbp: 10, tags: ["mail"], mention_ids: ["u2"], attachments: [] });
+    expect(sent).toMatchObject({ body: "Help", space_ids: ["s1"], tags: ["mail"], mention_ids: ["u2"], attachments: [] });
     expect(sent).not.toHaveProperty("parent_id");
   });
 
-  it("sends a reply with its parent and no spaces or reward", async () => {
+  it("sends a reply with its parent and no spaces", async () => {
     await createReply({ parentId: "p1", body: "Try a label" });
     const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
     expect(sent).toMatchObject({ parent_id: "p1", body: "Try a label" });

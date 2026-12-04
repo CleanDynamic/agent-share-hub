@@ -32,7 +32,7 @@ import {
 export const FEED_PAGE_SIZE = 20;
 
 /** The four kinds of thing the feed carries. */
-export type FeedItemKind = "build" | "rebuild" | "repro_note";
+export type FeedItemKind = "build" | "rebuild";
 
 /** UX-04: the two kinds that carry posts. A function that predates 20261107170000 never returns them. */
 export type PostFeedItemKind = "post" | "reply_group";
@@ -57,24 +57,17 @@ export interface BuildFeedRow {
   creator_username: string | null;
   creator_display: string | null;
   creator_avatar: string | null;
-  reproduction_count: number;
   rebuild_count: number;
   parent_build_id: string | null;
   source_title_at_fork: string | null;
   source_handle_at_fork: string | null;
   rebuild_note: string | null;
-  repro_note: string | null;
-  repro_model: string | null;
-  repro_user_username: string | null;
   status: string;
   made_for: string[] | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   cover_bucket: string | null;
   cover_path: string | null;
   cover_kind: string | null;
   cover_poster_path: string | null;
-  repro_worked: boolean | null;
   /**
    * UX-04: the columns 20261107170000 appends. Optional, because the function before it does not return them: a row without them is
    * an old-kind row and maps as it always did. Null on every row that is not a 'post' or a 'reply_group'.
@@ -88,7 +81,6 @@ export interface BuildFeedRow {
   /** The first 1000 characters. */
   post_body?: string | null;
   post_still_open?: boolean | null;
-  post_reward_gbp?: number | string | null;
   /** Replies in the whole conversation, exact (openbuild_posts.reply_count). */
   post_reply_count?: number | null;
   reply_id?: string | null;
@@ -142,41 +134,7 @@ export interface RebuildFeedItem {
   note: string | null;
 }
 
-/**
- * Somebody other than the creator ran a build and wrote something about it.
- *
- * NOT a card. A reproduction note is one sentence about somebody else's build,
- * and giving it the same 168px body and the same weight as the build itself
- * would say they were the same kind of thing.
- */
-export interface ReproNoteFeedItem {
-  kind: "repro_note";
-  key: string;
-  /** The keyset cursor this row sits at: confirmed_at. */
-  at: string;
-  buildId: string;
-  slug: string;
-  title: string;
-  /** The reproducer's handle, without the @. Null if their profile is gone. */
-  handle: string | null;
-  /**
-   * The build the note is about, for the cover and the plaque (UI-P27). The
-   * row carries both for every kind, so this costs no request.
-   */
-  build: GalleryBuild;
-  /** The build's maker, who is not the reproducer. */
-  maker: FeedMaker;
-  /** The model they ran it on. Null means they did not say — never guess. */
-  model: string | null;
-  note: string;
-  /** Whether it worked for them. The strip says so either way. */
-  worked: boolean;
-}
-
-export type FeedItem =
-  | BuildFeedItem
-  | RebuildFeedItem
-  | ReproNoteFeedItem;
+export type FeedItem = BuildFeedItem | RebuildFeedItem;
 
 /** A person on a post or a reply, from the columns the feed row carries. Same shape as FeedMaker. */
 export type PostFeedPerson = FeedMaker;
@@ -192,8 +150,6 @@ export interface PostFeedItem {
   /** The first 1000 characters of the post's words; empty for a post that is only media or work. */
   body: string;
   stillOpen: boolean;
-  /** Pounds, or null for a post with no reward. */
-  reward: number | string | null;
   /** Replies in the whole conversation, exact. A page does not show a zero. */
   replyCount: number;
 }
@@ -302,8 +258,7 @@ export async function getBuildFeed(
 // =============================================================================
 
 const isPostKind = (kind: string): kind is PostFeedItemKind => kind === "post" || kind === "reply_group";
-const isOldKind = (kind: string): kind is FeedItemKind =>
-  kind === "build" || kind === "rebuild" || kind === "repro_note";
+const isOldKind = (kind: string): kind is FeedItemKind => kind === "build" || kind === "rebuild";
 
 const postPerson = (id: string | null | undefined, handle: string | null | undefined, name: string | null | undefined, avatar: string | null | undefined): PostFeedPerson => ({
   id: id ?? "",
@@ -329,7 +284,6 @@ export function toPostFeedEntry(row: BuildFeedRow): PostFeedEntry | null {
       author,
       body: row.post_body ?? "",
       stillOpen: row.post_still_open === true,
-      reward: row.post_reward_gbp ?? null,
       replyCount: row.post_reply_count ?? 0,
     };
   }
@@ -393,11 +347,7 @@ function toGalleryBuild(row: BuildFeedRow): GalleryBuild {
     hero_node_id: null,
     cover_media_id: row.cover_media_id,
     completeness: null,
-    reproduction_count: row.reproduction_count,
-    last_confirmed_at: row.last_confirmed_at,
-    last_confirmed_model: row.last_confirmed_model,
-    // item_at IS published_at on a build and a rebuild row, and isStale() reads
-    // this column when a build has never been confirmed.
+    // item_at IS published_at on a build and a rebuild row.
     published_at: row.item_at,
     parent_build_id: row.parent_build_id,
     rebuild_count: row.rebuild_count,
@@ -476,7 +426,7 @@ function firstLine(note: string | null): string | null {
  * A key that is stable across renders and unique within a page.
  *
  * The kind is part of it because one build can appear twice on one page — as
- * itself and as somebody's reproduction note — and two React children keyed
+ * itself and as a rebuild — and two React children keyed
  * the same is a rendering bug that looks like a data bug.
  */
 function feedKey(row: BuildFeedRow): string {
@@ -485,27 +435,6 @@ function feedKey(row: BuildFeedRow): string {
 
 /** One row, as the thing the tab renders. */
 export function toFeedItem(row: BuildFeedRow): FeedItem {
-  if (row.item_kind === "repro_note") {
-    return {
-      kind: "repro_note",
-      key: feedKey(row),
-      at: row.item_at,
-      buildId: row.build_id,
-      slug: row.slug,
-      title: row.title,
-      handle: row.repro_user_username,
-      build: toGalleryBuild(row),
-      maker: makerOf(row),
-      model: row.repro_model,
-      // The function admits no empty note, so this is prose. The fallback is
-      // for a row that arrived from somewhere else.
-      note: (row.repro_note ?? "").trim(),
-      // NOT defaulted to true. A null here means the column did not arrive,
-      // and "it worked" is not the thing to assume on somebody else's behalf.
-      worked: row.repro_worked === true,
-    };
-  }
-
   if (row.item_kind === "rebuild") {
     return {
       kind: "rebuild",

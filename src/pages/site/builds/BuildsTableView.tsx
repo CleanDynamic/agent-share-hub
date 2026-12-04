@@ -47,7 +47,7 @@ import { BuildsControl, BuildsTextButton, FiltersButton, TABLE_ROW, UpdatingStat
 /* ── props ── */
 
 /** The board's twelve columns. */
-export type BoardColumnId = "build" | "built" | "field" | "tools" | "steps" | "sessions" | "reproductions" | "confirmed" | "runs" | "rebuilds" | "open" | "cost";
+export type BoardColumnId = "build" | "built" | "field" | "tools" | "steps" | "sessions" | "rebuilds" | "open" | "cost";
 
 /** SV-24 P2: the twelve more the Columns chooser offers, 24 in all: Shape and the classification facets that are not already a column.
     BF-10: and four more, 28: Works on model, Likes, Patterns (each a filter with no column till now) and Published (Newest's). */
@@ -55,9 +55,9 @@ export type ExtraColumnId = "shape" | "task" | "setting" | "role" | "technique" 
 
 export type ColumnId = BoardColumnId | ExtraColumnId;
 
-export const COLUMN_ORDER: readonly ColumnId[] = ["build", "built", "field", "tools", "steps", "sessions", "reproductions", "confirmed", "runs", "rebuilds", "open", "cost"];
+export const COLUMN_ORDER: readonly ColumnId[] = ["build", "built", "field", "tools", "steps", "sessions", "rebuilds", "open", "cost"];
 
-/** The default columns, in order. Synth 08: Tools, Reproductions, Confirmed and Runs are no longer drawn or offered. */
+/** The default columns, in order. Synth 08: Tools is no longer drawn or offered. */
 export const DEFAULT_COLUMNS: readonly ColumnId[] = ["build", "built", "field", "steps", "sessions", "rebuilds", "open", "cost"];
 
 export const EXTRA_COLUMNS: readonly ExtraColumnId[] = ["shape", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "works", "likes", "patterns", "published"];
@@ -73,9 +73,6 @@ export const COLUMN_NAME: Record<ColumnId, string> = {
   tools: "Harness",
   steps: "Steps",
   sessions: "Sessions",
-  reproductions: "Reproductions",
-  confirmed: "Confirmed",
-  runs: "Runs, 12 weeks",
   rebuilds: "Rebuilds",
   open: "Open",
   cost: "Cost to run",
@@ -116,18 +113,12 @@ export interface TableRowView {
   tools: readonly TableTool[];
   steps: number | null;
   sessions: number | null;
-  /** Kept as data; no column draws these three since Synth 08. */
-  reproductions: number;
-  lit: boolean;
-  confirmed: string;
-  runs: readonly number[];
   rebuilds: number;
   open: string;
   cost: string;
   /** SV-24 P2: the extra columns' values; absent where the dev page draws only the board's twelve. */
   extra?: Readonly<Partial<Record<ExtraColumnId, string>>>;
   /** BF-12: what a row is sorted on where its cell is words: the raw times and the open topics' number. Absent on the dev page. */
-  confirmedAt?: string | null;
   publishedAt?: string | null;
   openCount?: number;
   /** BF-10: the Likes number, and the lists Works on model and Patterns are joined from, for the footer's calculations. */
@@ -172,7 +163,7 @@ export interface ColumnsMenu {
   /** BF-10 (C9): `group` heads the options under it; options of a group come together. */
   options: readonly { id: ColumnId; name: string; group?: string; on: boolean; locked?: boolean; move?: { left: boolean; right: boolean } }[];
   onToggle: (id: ColumnId) => void;
-  /** Prompt 21: each column's own group (Identity, Classification, Proof, Structure, OpenBuilds), for the phone's Columns sheet,
+  /** Prompt 21: each column's own group (Identity, Classification, Use, Structure, OpenBuilds), for the phone's Columns sheet,
       where the shown columns are not set apart (they cannot be moved there). Absent: the options' own groups. */
   groups?: Readonly<Partial<Record<ColumnId, string>>>;
   /** BF-13 (C6): a shown column one place left or right; the keyboard's way to what a head's drag does. */
@@ -590,7 +581,7 @@ function Footer({ columns, footer, scrolled }: { columns: readonly ColumnId[]; f
 /** The columns whose value is a number the cards can show. The first three of these the reader chose, in their order. */
 const CARD_NUMBERS: ReadonlySet<ColumnId> = new Set(["steps", "rebuilds", "likes", "cost"]);
 
-const GROUP_ORDER = ["Identity", "Classification", "Proof", "Structure", "OpenBuilds"] as const;
+const GROUP_ORDER = ["Identity", "Classification", "Rebuilds and likes", "Structure", "OpenBuilds"] as const;
 
 function numbersOf(columns: readonly ColumnId[], row: TableRowView): PhoneNumber[] {
   return columns

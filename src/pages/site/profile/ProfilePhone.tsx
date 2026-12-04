@@ -40,7 +40,7 @@ import { PAGE_TITLE } from "@/components/shell/PageHeader";
 
 import { FEED_COPY, ProfileRebuildNote, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
 import { HEAD_COPY, type ProfileHeadProps } from "./ProfileHead";
-import { Progress, SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
+import { SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
 import { linkHostOf } from "./profileFeedModel";
 
 export const PHONE_HEADER_HEIGHT = 170;
@@ -206,13 +206,11 @@ function PhoneCard({ entry, now }: { entry: FeedEntry; now: number }) {
     case "topic":
     case "reply":
       return <PostCard card={entry.card} headingLevel={2} phone="home" />;
-    case "repro_note":
-      return null;
   }
 }
 
 export function ProfileFeedPhone(props: ProfileFeedProps) {
-  const entries = props.entries.filter((entry) => entry.kind !== "repro_note");
+  const { entries } = props;
   const small: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px" };
   return (
     <section aria-label="Feed" data-testid="profile-feed" data-phone="" style={{ fontFamily: FIGTREE, minWidth: 0, marginTop: 8 }}>
@@ -332,28 +330,17 @@ function PhoneSection({ id, props }: { id: SideSectionKey; props: ProfileSidePro
           </div>
         </Section>
       );
-    case "marks":
-      return (
-        <Section id="marks" title={SIDE_TITLES.marks}>
-          <p style={{ ...line(t.text2), padding: `0 ${PHONE_MARGIN}px` }}>{props.marks.join(" · ")}</p>
-        </Section>
-      );
   }
 }
 
 export function ProfileSidePhone(props: ProfileSideProps) {
   const sections = props.order.filter((section) => !section.hidden && sectionHasContent(section.key, props));
-  if (!props.progress && sections.length === 0) return null;
+  if (sections.length === 0) return null;
   return (
     <aside aria-label="About this person" data-testid="profile-side" data-phone="" style={{ minWidth: 0, paddingBottom: 24 }}>
       {sections.map((section) => (
         <PhoneSection key={section.key} id={section.key} props={props} />
       ))}
-      {props.progress ? (
-        <div style={{ paddingTop: 8 }}>
-          <Progress progress={props.progress} />
-        </div>
-      ) : null}
     </aside>
   );
 }

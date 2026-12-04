@@ -77,22 +77,6 @@ describe("the card", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("puts the lamp above the card, and the lamp follows the data", () => {
-    const fresh = renderCard(build());
-    expect(fresh.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "on");
-    expect(
-      fresh.container.querySelector('[data-ui="build-card"]')!.firstElementChild,
-    ).toHaveAttribute("data-ui", "picture-lamp");
-    fresh.unmount();
-
-    const stale = renderCard(build({ last_confirmed_at: new Date(Date.now() - 400 * DAY).toISOString() }));
-    expect(stale.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "dim");
-    stale.unmount();
-
-    const never = renderCard(build({ reproduction_count: 0, last_confirmed_at: null }));
-    expect(never.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "off");
-  });
-
   it("renders title, then plaque, then chips — and the credit between them on a rebuild", () => {
     const plain = renderCard(build({ nodes: [node({ type: "prompt" })] as GalleryBuild["nodes"] }));
     expect(parts(plain.container)).toEqual(["title", "plaque", "chips"]);
@@ -112,10 +96,9 @@ describe("the card", () => {
     expect(rebuilt.container.querySelector("[data-card-part='credit'] i")).not.toBeNull();
   });
 
-  it("draws a solid border and no open-ask line", () => {
+  it("draws a solid border", () => {
     const plain = renderCard(build());
     expect((plain.container.querySelector('[data-visual-slot="gallery-card"]') as HTMLElement).style.borderStyle).toBe("solid");
-    expect(plain.container.querySelector("[data-card-part='reward']")).toBeNull();
   });
 
   it("is a reading surface: it blurs nothing", () => {
@@ -292,7 +275,6 @@ describe("UI-P49, PT-04 — the row layout is the feed's post", () => {
 
   it("lets the plaque speak for the record it is handed, and draws no lamp above the item", () => {
     const { container } = renderRow(build(), {
-      plaqueBuild: { reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: "2026-08-01T00:00:00Z" },
     });
     expect(screen.queryByText("not yet reproduced")).toBeNull();
     expect(container.querySelector('[data-ui="picture-lamp"]')).toBeNull();

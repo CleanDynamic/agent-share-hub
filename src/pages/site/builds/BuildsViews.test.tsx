@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { visionBuildsTableProps, visionBuildsTableViewProps } from "@/dev/fixtures/vision/builds-table";
-import { STALE_AFTER_DAYS } from "@/lib/build/signals";
 
 import { ALL_COLUMNS, BuildsTableView, type ColumnId, type TableRowView } from "./BuildsTableView";
 import { BuildsView, type BuildsViewProps } from "./BuildsView";
@@ -61,7 +60,7 @@ describe("the filter panel", () => {
 
   it("draws a number filter as two sliders that move with the keyboard and say what they hold", () => {
     const onRange = vi.fn();
-    drawFilters((p) => ({ ...p, filters: { ...p.filters, onRange } }), "Proof");
+    drawFilters((p) => ({ ...p, filters: { ...p.filters, onRange } }), "Rebuilds and likes");
     const from = screen.getByRole("slider", { name: "Rebuilds from" });
     expect(from.getAttribute("aria-valuetext")).toBe("3 or more");
     expect(screen.getByRole("slider", { name: "Rebuilds to" }).getAttribute("aria-valuetext")).toBe("40 or more");
@@ -71,7 +70,7 @@ describe("the filter panel", () => {
   });
 
   it("hides the histogram from screen readers and gives the group its words", () => {
-    drawFilters(undefined, "Proof");
+    drawFilters(undefined, "Rebuilds and likes");
     expect(screen.getByRole("group", { name: "Rebuilds, 3 or more" })).toBeTruthy();
   });
 
@@ -268,7 +267,7 @@ describe("the Sort menu", () => {
 /** A row with nothing set: no counts, no words, no runs, no tools. */
 const blankRow: TableRowView = {
   id: "blank", href: "#", title: "Blank build", maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null,
-  reproductions: 0, lit: false, confirmed: "", runs: [], rebuilds: 0, open: "", cost: "",
+  rebuilds: 0, open: "", cost: "",
 };
 
 function drawTable(rows: readonly TableRowView[], columns?: readonly ColumnId[]) {
@@ -321,7 +320,7 @@ describe("BF-01 headers on one line", () => {
   it("every column head has white-space nowrap", () => {
     drawTable([blankRow], ALL_COLUMNS);
     const heads = screen.getAllByRole("columnheader");
-    expect(heads).toHaveLength(28);
+    expect(heads).toHaveLength(25);
     for (const head of heads) expect(head.style.whiteSpace).toBe("nowrap");
   });
 
@@ -336,7 +335,7 @@ describe("BF-01 headers on one line", () => {
 
 describe("Synth 08 no lamps, runs or tool marks", () => {
   it("a build with reproductions, a lit lamp, runs and tools draws none of them", () => {
-    drawTable([{ ...blankRow, reproductions: 5, lit: true, runs: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2], tools: [{ id: "claude-code", name: "Claude Code" }] }]);
+    drawTable([{ ...blankRow, tools: [{ id: "claude-code", name: "Claude Code" }] }]);
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByTestId("builds-lamp-key")).toBeNull();
     expect(document.body.textContent).not.toMatch(/Confirmed in the last|Stale|Runs per week/);
@@ -474,18 +473,18 @@ describe("the grouped chooser", () => {
 
   // BF-13 (C6): the columns shown come first, in the table's order, under "Shown, in order"; the rest follow by group, and a group
   // with nothing left (OpenBuilds, with Open shown) is not drawn.
-  it("the chooser groups its columns under Identity, Classification, Proof, Structure and OpenBuilds, in that order", () => {
+  it("the chooser groups its columns under Identity, Classification, Use, Structure and OpenBuilds, in that order", () => {
     const chooser = openChooser();
-    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "Classification", "Proof", "Structure"]);
+    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "Classification", "Rebuilds and likes", "Structure"]);
   });
 
   // The names are today's: BF-10 Part 1 (one set of names) stopped at A5, so Confirmed, Open and Tools keep theirs.
-  it("Identity holds Build (locked) and Published; Proof holds Rebuilds and Likes; Classification holds Model among its facets; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
+  it("Identity holds Build (locked) and Published; Use holds Rebuilds and Likes; Classification holds Model among its facets; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
     openChooser();
     expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to run"]);
     expect((within(screen.getByRole("group", { name: "Shown, in order" })).getByRole("checkbox", { name: "Build" }) as HTMLInputElement).disabled).toBe(true);
     expect(namesIn("Identity")).toEqual(["Published"]);
-    expect(namesIn("Proof")).toEqual(["Likes"]);
+    expect(namesIn("Rebuilds and likes")).toEqual(["Likes"]);
     expect(namesIn("Structure")).toEqual(["Shape", "Patterns"]);
     expect(screen.queryByRole("group", { name: "OpenBuilds" })).toBeNull();
     expect(namesIn("Classification")).toHaveLength(12);

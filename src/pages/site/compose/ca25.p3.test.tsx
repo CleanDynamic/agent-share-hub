@@ -66,7 +66,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const PUBLISHED = { slug: "bakery-homepage-p2m8z4", inGallery: true, shortfall: "" };
+const PUBLISHED = { slug: "bakery-homepage-p2m8z4" };
 
 function Harness({ onUnpublish, start = true, notify, extra }: { onUnpublish?: SandboxViewProps["onUnpublish"]; start?: boolean; notify?: BuildHistoryApi["notify"]; extra?: Partial<SandboxViewProps> }) {
   const [published, setPublished] = useState<SandboxViewProps["published"]>(start ? PUBLISHED : null);

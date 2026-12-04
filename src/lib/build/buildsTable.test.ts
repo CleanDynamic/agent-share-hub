@@ -64,11 +64,11 @@ describe("listBuildsTable", () => {
     expect(call("in")).toContainEqual({ method: "in", args: ["status", ["published", "gallery"]] });
   });
 
-  it("orders by reproductions by default, then newest, then id", async () => {
+  it("orders by newest by default, then id", async () => {
     await listBuildsTable();
-    expect(call("order").map((entry) => entry.args[0])).toEqual(["reproduction_count", "last_confirmed_at", "published_at", "id"]);
+    expect(call("order").map((entry) => entry.args[0])).toEqual(["published_at", "id"]);
     await listBuildsTable({ sort: "rebuilt" });
-    expect(call("order").map((entry) => entry.args[0]).slice(4)).toEqual(["rebuild_count", "published_at", "id"]);
+    expect(call("order").map((entry) => entry.args[0]).slice(2)).toEqual(["rebuild_count", "published_at", "id"]);
   });
 
   /* ── BF-12 (B3) ── */
@@ -83,19 +83,6 @@ describe("listBuildsTable", () => {
     calls = [];
     await listBuildsTable({ sort: "sessions", ascending: true });
     expect(call("order").map((entry) => entry.args)[0]).toEqual(["session_count", { ascending: true, nullsFirst: false }]);
-  });
-
-  it("ascending turns only the sort's own first order", async () => {
-    await listBuildsTable({ sort: "reproduced", ascending: true });
-    expect(call("order").map((entry) => entry.args)).toEqual([
-      ["reproduction_count", { ascending: true, nullsFirst: false }],
-      ["last_confirmed_at", { ascending: false, nullsFirst: false }],
-      ["published_at", { ascending: false, nullsFirst: false }],
-      ["id", { ascending: true }],
-    ]);
-    calls = [];
-    await listBuildsTable({ sort: "newest", ascending: true });
-    expect(call("order").map((entry) => entry.args)[0]).toEqual(["published_at", { ascending: true, nullsFirst: false }]);
   });
 
   it("without the stored counts, a steps sort keeps only the tie-breakers", async () => {
@@ -134,11 +121,6 @@ describe("listBuildsTable", () => {
     expect(call("eq").map((entry) => entry.args[0])).not.toContain("has_open_ask");
   });
 
-  it("reads the Reproduced lens as reproduced and fresh", async () => {
-    await listBuildsTable({ lens: "proven" });
-    expect(gteOnBuild().map((entry) => entry.args[0])).toEqual(["reproduction_count", "last_confirmed_at"]);
-  });
-
   it("pages with a range", async () => {
     await listBuildsTable({ offset: 50 });
     expect(call("range")[0].args).toEqual([50, 99]);
@@ -148,8 +130,8 @@ describe("listBuildsTable", () => {
     response = {
       data: [
         {
-          id: "b1", slug: "inbox", title: "Inbox triage", shape: "prompt", made_with: ["Claude Code"], reproduction_count: 3,
-          last_confirmed_at: "2026-10-20T00:00:00Z", last_confirmed_model: "claude-opus-5-5", published_at: "2026-09-01T00:00:00Z",
+          id: "b1", slug: "inbox", title: "Inbox triage", shape: "prompt", made_with: ["Claude Code"],
+          published_at: "2026-09-01T00:00:00Z",
           rebuild_count: 1, classification: { declared: { field: [{ id: "education" }] } }, maker: { username: "kit", display_name: " Kit " },
           still_open_topics: 2,
         },
@@ -159,7 +141,7 @@ describe("listBuildsTable", () => {
     };
     const page = await listBuildsTable();
     expect(page.total).toBe(1);
-    expect(page.builds[0]).toMatchObject({ title: "Inbox triage", madeWith: ["Claude Code"], reproductionCount: 3, maker: { handle: "kit", name: "Kit" }, open: { count: 2 } });
+    expect(page.builds[0]).toMatchObject({ title: "Inbox triage", madeWith: ["Claude Code"], maker: { handle: "kit", name: "Kit" }, open: { count: 2 } });
     expect(page.builds[0].classifiedAs?.declared.field).toEqual([{ id: "education" }]);
   });
 
@@ -170,7 +152,7 @@ describe("listBuildsTable", () => {
 });
 
 describe("the stored counts (SV-23 P1)", () => {
-  const rows = [{ id: "a", slug: "a", title: "A", shape: "app", made_with: [], reproduction_count: 1, rebuild_count: 0, step_count: 12, session_count: 2, maker: null }];
+  const rows = [{ id: "a", slug: "a", title: "A", shape: "app", made_with: [], rebuild_count: 0, step_count: 12, session_count: 2, maker: null }];
 
   it("reads them in the list's own select, and says they are live", async () => {
     response = { data: rows, error: null, count: 1 };
@@ -224,36 +206,14 @@ describe("the stored counts (SV-23 P1)", () => {
   });
 });
 
-describe("the proof (SV-23 P2)", () => {
-  it("filters Reproductions, Rebuilds and Likes as ranges on their columns", async () => {
-    await listBuildsTable({ ranges: { reproductions: { min: 3 }, rebuilds: { min: 1, max: 4 }, likes: { max: 10 } } });
-    expect(gteOnBuild()).toEqual([
-      { method: "gte", args: ["reproduction_count", 3] },
-      { method: "gte", args: ["rebuild_count", 1] },
-    ]);
+describe("the ranges (SV-23 P2)", () => {
+  it("filters Rebuilds and Likes as ranges on their columns", async () => {
+    await listBuildsTable({ ranges: { rebuilds: { min: 1, max: 4 }, likes: { max: 10 } } });
+    expect(gteOnBuild()).toEqual([{ method: "gte", args: ["rebuild_count", 1] }]);
     expect(call("lte")).toEqual([
       { method: "lte", args: ["rebuild_count", 4] },
       { method: "lte", args: ["like_count", 10] },
     ]);
-  });
-
-  it("reads Last confirmed as within n days of the start of today, so the request is the same all day", async () => {
-    await listBuildsTable({ confirmedWithin: 30 });
-    const [cutoff] = gteOnBuild().filter((entry) => entry.args[0] === "last_confirmed_at").map((entry) => String(entry.args[1]));
-    const midnight = Math.floor(Date.now() / 86_400_000) * 86_400_000;
-    expect(Date.parse(cutoff)).toBe(midnight - 30 * 86_400_000);
-  });
-
-  it("reads Confirmed as run and within the stale window, and Stale as run and before it", async () => {
-    await listBuildsTable({ confirmedState: "confirmed" });
-    expect(gteOnBuild().map((entry) => entry.args[0])).toEqual(["reproduction_count", "last_confirmed_at"]);
-    expect(call("lt")).toEqual([]);
-    calls = [];
-    await listBuildsTable({ confirmedState: "stale" });
-    expect(gteOnBuild()).toEqual([{ method: "gte", args: ["reproduction_count", 1] }]);
-    expect(call("lt")[0].args[0]).toBe("last_confirmed_at");
-    const midnight = Math.floor(Date.now() / 86_400_000) * 86_400_000;
-    expect(Date.parse(String(call("lt")[0].args[1]))).toBe(midnight - 120 * 86_400_000);
   });
 
   it("reads Model as the models the steps used: models_used holds any spelling of the model, with or without the stored counts (CS-13)", async () => {
@@ -268,22 +228,6 @@ describe("the proof (SV-23 P2)", () => {
     expect(call("overlaps").filter((entry) => entry.args[0] === "models_used")).toEqual([]);
   });
 
-  it("embeds the last twelve weeks of runs in the same request, and counts them by week", async () => {
-    const now = new Date();
-    const thisWeek = new Date(now.getTime() - 60_000).toISOString();
-    response = {
-      data: [{ id: "a", slug: "a", title: "A", shape: "app", made_with: [], reproduction_count: 2, rebuild_count: 0, maker: null, build_reproductions: [{ confirmed_at: thisWeek }, { confirmed_at: thisWeek }] }],
-      error: null,
-      count: 1,
-    };
-    const page = await listBuildsTable();
-    expect(call("from")).toHaveLength(1);
-    expect(call("select")[0].args[0]).toContain("build_reproductions!build_reproductions_build_id_fkey(confirmed_at)");
-    expect(call("gte").some((entry) => entry.args[0] === "build_reproductions.confirmed_at")).toBe(true);
-    expect(call("limit").some((entry) => (entry.args[1] as { referencedTable?: string } | undefined)?.referencedTable === "build_reproductions")).toBe(true);
-    expect(page.builds[0].runs).toHaveLength(12);
-    expect(page.builds[0].runs?.reduce((sum, n) => sum + n, 0)).toBe(2);
-  });
 });
 
 describe("getCountSpread", () => {
@@ -343,7 +287,7 @@ describe("getModelCounts (CS-13)", () => {
 /* ── BF-10 P2 ── */
 
 describe("the four new columns' data", () => {
-  const row = { id: "a", slug: "a", title: "A", shape: "app", made_with: [], reproduction_count: 1, rebuild_count: 0, maker: null };
+  const row = { id: "a", slug: "a", title: "A", shape: "app", made_with: [], rebuild_count: 0, maker: null };
 
   it("a row carries its likes, its patterns and the models its steps used", async () => {
     const key = MODEL_VERSIONS[0].name;

@@ -1,13 +1,11 @@
 // Analytics on builds: NEEDS YOU, then the builds table (RC-P23).
 //
 // Synth 15 Part E. NEEDS YOU comes first and only when something is waiting on the maker: one row each, the build's name as
-// a 15/600 link and why at 13 in Text 3. Only the open topics are reasons on the interface now; the run-based reasons (a
-// failing run, a stale claim) are not drawn.
+// a 15/600 link and why at 13 in Text 3. Only the open topics are a reason (CS-14: no run-based reasons exist).
 //
 // THE BUILDS TABLE is headed by its fact ("12 builds"): Build (15/600 link), then Rebuilds, Likes and Saved in mono 15,
-// right-aligned. Heads 13 in Text 3, rows 48 tall with no lines, the hovered row on the Card fill. The reproduction figures
-// (the maker's figures, Got working, Last confirmed) are not drawn. The table scrolls sideways inside its own region, so on
-// a phone the page never widens.
+// right-aligned. Heads 13 in Text 3, rows 48 tall with no lines, the hovered row on the Card fill. The table scrolls
+// sideways inside its own region, so on a phone the page never widens.
 //
 // STATES: loading is the final layout in blocks; a refusal is its sentence and a secondary "Try again"; no published build
 // is one sentence and a secondary "New build".
@@ -33,7 +31,7 @@ export const BUILD_TABLE_COLUMNS = ["Build", "Rebuilds", "Likes", "Saved"] as co
 
 const ROW = 48;
 
-/** The signed-in maker's build numbers: three requests, together. */
+/** The signed-in maker's build numbers: one request. */
 export function useMyBuildStats() {
   const { user } = useAuth();
   return useQuery({
@@ -76,20 +74,14 @@ function BuildLink({ build }: { build: BuildStatRow }) {
   );
 }
 
-/** The lines Needs you draws: the open-topic reasons only. */
-export function shownNeedsYou(lines: readonly NeedsYouLine[]): NeedsYouLine[] {
-  return lines.map((line) => ({ ...line, reasons: line.reasons.filter((reason) => reason.kind === "open") })).filter((line) => line.reasons.length > 0);
-}
-
 /** The builds waiting on their maker; renders nothing when there are none. */
 export function NeedsYou({ lines }: { lines: NeedsYouLine[] }) {
-  const shown = shownNeedsYou(lines);
-  if (shown.length === 0) return null;
+  if (lines.length === 0) return null;
   return (
     <section data-testid="needs-you" aria-labelledby="needs-you-heading" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <SectionHeading id="needs-you-heading">Needs you</SectionHeading>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
-        {shown.map(({ build, reasons }) => (
+        {lines.map(({ build, reasons }) => (
           <li key={build.id} data-testid="needs-you-line" style={{ minHeight: ROW, display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, padding: "6px 0", boxSizing: "border-box" }}>
             <BuildLink build={build} />
             <span style={plain(textStep.meta, t.label)}>{reasons.map(reasonText).join(" · ")}</span>

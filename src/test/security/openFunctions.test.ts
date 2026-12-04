@@ -149,7 +149,7 @@ describe("SV-01 P4: import-github-readme", () => {
 
 describe("SV-01 P4: no module-level caller state", () => {
   it("keeps no caller data at module level in the functions this prompt changed", () => {
-    for (const f of ["notify-version-update", "check-compatibility-status", "generate-ai-pdf", "create-checkout-session", "create-donation-session"]) {
+    for (const f of ["notify-version-update", "check-compatibility-status", "generate-ai-pdf"]) {
       const src = readFileSync(`supabase/functions/${f}/index.ts`, "utf8");
       expect(src, f).not.toMatch(/^(let|var) /m);
     }

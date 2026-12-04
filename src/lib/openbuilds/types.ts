@@ -40,7 +40,6 @@ export interface Space {
   whoCanPost: SpaceWhoCanPost;
   postOrder: SpaceOrder;
   defaultView: SpaceView;
-  rewardsAllowed: boolean;
   reactions: SpaceReaction[];
   createdAt: string;
 }
@@ -55,13 +54,12 @@ export interface SpaceRow {
   who_can_post: SpaceWhoCanPost;
   post_order: SpaceOrder;
   default_view: SpaceView;
-  rewards_allowed: boolean;
   reactions: SpaceReaction[] | null;
   created_at: string;
 }
 
 export const SPACE_COLUMNS =
-  "id, slug, name, description, rules, creator_id, who_can_post, post_order, default_view, rewards_allowed, reactions, created_at";
+  "id, slug, name, description, rules, creator_id, who_can_post, post_order, default_view, reactions, created_at";
 
 export const toSpace = (row: SpaceRow): Space => ({
   id: row.id,
@@ -73,7 +71,6 @@ export const toSpace = (row: SpaceRow): Space => ({
   whoCanPost: row.who_can_post,
   postOrder: row.post_order,
   defaultView: row.default_view,
-  rewardsAllowed: row.rewards_allowed,
   reactions: row.reactions ?? [],
   createdAt: row.created_at,
 });
@@ -116,10 +113,8 @@ export interface Post {
   body: string;
   aboutBuildId: string | null;
   aboutNodeId: string | null;
-  rewardGbp: number | null;
   stillOpen: boolean;
   tags: string[];
-  closesAt: string | null;
   pinnedBy: string | null;
   pinnedAt: string | null;
   hiddenBy: string | null;
@@ -141,7 +136,7 @@ export interface PostThread extends Post {
 }
 
 export const POST_COLUMNS =
-  "id, author_id, parent_id, root_id, body, about_build_id, about_node_id, reward_gbp, still_open, tags, closes_at, pinned_by, pinned_at, hidden_by, hidden_reason, like_count, reply_count, created_at, updated_at";
+  "id, author_id, parent_id, root_id, body, about_build_id, about_node_id, still_open, tags, pinned_by, pinned_at, hidden_by, hidden_reason, like_count, reply_count, created_at, updated_at";
 export const AUTHOR_EMBED = "author:profiles!openbuild_posts_author_id_fkey(id, username, display_name, avatar_url)";
 export const ATTACHMENTS_EMBED =
   "attachments:post_attachments(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)";
@@ -167,10 +162,8 @@ export interface PostRow {
   body: string;
   about_build_id: string | null;
   about_node_id: string | null;
-  reward_gbp: number | string | null;
   still_open: boolean;
   tags: string[] | null;
-  closes_at: string | null;
   pinned_by: string | null;
   pinned_at: string | null;
   hidden_by: string | null;
@@ -196,10 +189,8 @@ export const toPost = (row: PostRow): Post => ({
   body: row.body,
   aboutBuildId: row.about_build_id,
   aboutNodeId: row.about_node_id,
-  rewardGbp: row.reward_gbp === null ? null : Number(row.reward_gbp),
   stillOpen: row.still_open,
   tags: row.tags ?? [],
-  closesAt: row.closes_at,
   pinnedBy: row.pinned_by,
   pinnedAt: row.pinned_at,
   hiddenBy: row.hidden_by,

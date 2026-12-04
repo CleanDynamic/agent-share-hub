@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuildCard } from "./BuildCard";
 import { CoverFallback } from "./CoverFallback";
 import { FRAME_ARTWORK, FramedWork, PictureLight, ResultWindow } from "./FramedWork";
-import { StreakDay, StreakWeek } from "./StreakDay";
 
 const REFINED_URL = "/dev/kit/components";
 const underRefined = (node: React.ReactElement) => <MemoryRouter initialEntries={[REFINED_URL]}>{node}</MemoryRouter>;
@@ -75,9 +74,8 @@ describe("CoverFallback under the refined look", () => {
 });
 
 describe("BuildCard's cover under the refined look", () => {
-  const build = { reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: null };
   it("hangs in an unlit framed work: the card's one lamp is the picture lamp", () => {
-    const html = refined(<BuildCard to="/b2/x" title="Inbox sorter" cover={<CoverFallback seed="x" radius={2} />} build={build} />);
+    const html = refined(<BuildCard to="/b2/x" title="Inbox sorter" cover={<CoverFallback seed="x" radius={2} />} />);
     expect(html).toContain('data-ui="framed-work"');
     expect(html).not.toContain("data-lit");
   });
@@ -106,32 +104,3 @@ describe("ResultWindow", () => {
   });
 });
 
-describe("StreakDay", () => {
-  const week = (
-    <StreakWeek>
-      <StreakDay dayName="Monday" letter="M" state="active" />
-      <StreakDay dayName="Wednesday" letter="W" state="frozen" />
-      <StreakDay dayName="Saturday" letter="S" state="none" />
-    </StreakWeek>
-  );
-
-  it("keeps each day's accessible name", () => {
-    render(week);
-    expect(screen.getByRole("listitem", { name: "Monday: lit" })).toBeTruthy();
-    expect(screen.getByRole("listitem", { name: "Wednesday: frozen" })).toBeTruthy();
-    expect(screen.getByRole("listitem", { name: "Saturday: not lit" })).toBeTruthy();
-  });
-
-  it("lit is a control with a 14×3 lamp, frozen a control with a --frozen bar, not lit a dashed --line edge", () => {
-    const html = renderToStaticMarkup(week);
-    expect(html).toContain("gap:6px");
-    expect(html).toContain("height:32px");
-    expect(html).toContain("border-radius:6px");
-    expect(html).toContain("background:var(--control)");
-    expect(html).toContain('data-ui="lamp-dot"');
-    expect(html).toContain("background-color:var(--frozen)");
-    expect(html).toContain("border:1px dashed var(--line)");
-    expect(html).toContain("font-size:11px");
-    expect(html).toContain("color:var(--label)");
-  });
-});

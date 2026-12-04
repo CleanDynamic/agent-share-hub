@@ -252,7 +252,6 @@ export const ALLOW: Record<string, Record<string, string>> = {
     "src/pages/site/openbuilds/SpaceView.tsx|Join": "prompt 20 Part C: the phone space head's small Join; named \"Join <space>\" for screen readers",
   },
   "empty-stop": {
-    "src/pages/site/profile/profileModel.ts|No streak yet": "a value in the streak stat line, beside \"12-day streak · best 31\"; not an empty state",
     "src/pages/site/settings/AppsView.tsx|No access listed": "a value in an app's hint, beside \"Can access: …\"; not an empty state",
     "src/components/build/FullPromptWindow.tsx|No variables yet": "a count in the window's meta line, beside \"3 variables\"; a value",
     "src/components/build/FullPromptWindow.tsx|Nothing added yet": "the placeholder of an empty reply box, not an empty state",

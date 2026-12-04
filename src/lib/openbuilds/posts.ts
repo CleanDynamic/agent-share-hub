@@ -159,11 +159,8 @@ export interface PostInput {
   attachments?: AttachmentInput[];
   aboutBuildId?: string | null;
   aboutNodeId?: string | null;
-  /** Pounds. Refused unless every space the post is in allows rewards. */
-  rewardGbp?: number | null;
   stillOpen?: boolean;
   tags?: string[];
-  closesAt?: string | null;
   mentionIds?: string[];
 }
 
@@ -194,10 +191,8 @@ export function createPost(input: PostInput): Promise<string> {
       space_ids: unique(input.spaceIds ?? []),
       about_build_id: input.aboutBuildId ?? null,
       about_node_id: input.aboutNodeId ?? null,
-      reward_gbp: input.rewardGbp ?? null,
       still_open: input.stillOpen ?? false,
       tags: input.tags ?? [],
-      closes_at: input.closesAt ?? null,
       mention_ids: unique(input.mentionIds ?? []),
     },
     input.attachments,
@@ -224,9 +219,7 @@ export interface PostEdit {
   tags?: string[];
   aboutBuildId?: string | null;
   aboutNodeId?: string | null;
-  rewardGbp?: number | null;
   stillOpen?: boolean;
-  closesAt?: string | null;
 }
 
 /** Change a post's own fields. Only its author can. */
@@ -236,12 +229,10 @@ export async function editPost(postId: string, edit: PostEdit): Promise<void> {
     ...(edit.tags !== undefined ? { tags: edit.tags } : null),
     ...(edit.aboutBuildId !== undefined ? { about_build_id: edit.aboutBuildId } : null),
     ...(edit.aboutNodeId !== undefined ? { about_node_id: edit.aboutNodeId } : null),
-    ...(edit.rewardGbp !== undefined ? { reward_gbp: edit.rewardGbp } : null),
     ...(edit.stillOpen !== undefined ? { still_open: edit.stillOpen } : null),
-    ...(edit.closesAt !== undefined ? { closes_at: edit.closesAt } : null),
   };
   const response = await db.from("openbuild_posts").update(patch).eq("id", postId).select("id").limit(1);
-  if (response.error) throw postLayerError("editPost", response, "That reward isn't allowed in this space.");
+  if (response.error) throw postLayerError("editPost", response, "You can't change that post.");
   if (!((response.data as unknown[] | null) ?? []).length) throw new PostError("editPost", "Only the author can edit a topic or reply.");
 }
 

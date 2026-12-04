@@ -2418,8 +2418,7 @@ export async function setCheckCases(node: BuildNode, cases: readonly CheckCase[]
  * CA-03 P5: how the build tested itself, a step like any other (it takes part in `uses`; it usually uses the step it
  * tested). Saved on `eval_run` with its own keys where they fit (`passed`, `total`, `run_at`) and three text keys:
  * `tested` and `passing` (1 to 280 characters each) and `on_fail` (up to 600). Passed and total are whole numbers
- * from 0 to 10,000, and passed is never more than the total. A check is evidence the maker gives; it never touches
- * `reproduction_count`, the lamp or the plaque.
+ * from 0 to 10,000, and passed is never more than the total. A check is evidence the maker gives.
  */
 export async function addCheck(buildId: string, tree: readonly NodeTree[], input: CheckInput): Promise<BuildNode> {
   const payload = checkPayload("addCheck", input, tree);

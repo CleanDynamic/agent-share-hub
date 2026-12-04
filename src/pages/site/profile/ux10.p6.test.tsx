@@ -151,6 +151,6 @@ describe("Show more", () => {
     mount({ entries, hasMore: false });
     const articles = within(screen.getByRole("feed")).getAllByRole("article", { name: "How do you score a call summary?" });
     expect(articles.length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("profile-feed-item")[0].getAttribute("aria-setsize")).toBe(String(entries.filter((entry) => entry.kind !== "repro_note").length));
+    expect(screen.getAllByTestId("profile-feed-item")[0].getAttribute("aria-setsize")).toBe(String(entries.length));
   });
 });

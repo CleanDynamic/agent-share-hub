@@ -45,7 +45,6 @@ import { WorkspaceBar } from "@/components/shell/WorkspaceBar";
 import { GalleryCard, GalleryCardSkeleton } from "@/components/gallery/GalleryCard";
 import { CategoryChip } from "@/components/brand/CategoryChip";
 import { GapMarker, gapEdge, type GapState } from "@/components/brand/GapMarker";
-import { Plaque, type PlaqueSize } from "@/components/brand/Plaque";
 import { RebuildCredit } from "@/components/brand/RebuildCredit";
 import type { ChangeLine } from "@/lib/build";
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
@@ -243,9 +242,6 @@ function sampleBuild(over: Partial<GalleryBuild> = {}): GalleryBuild {
     hero_node_id: null,
     cover_media_id: null,
     completeness: 80,
-    reproduction_count: 41,
-    last_confirmed_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-    last_confirmed_model: "sonnet-4-5",
     published_at: new Date(Date.now() - 20 * 86_400_000).toISOString(),
     parent_build_id: null,
     rebuild_count: 3,
@@ -341,12 +337,9 @@ function cardSamples() {
       }),
     },
     {
-      label: "never reproduced · stale · rebuilt",
+      label: "stale · rebuilt",
       build: sampleBuild({
-        title: "Nobody has run this one yet",
-        reproduction_count: 0,
-        last_confirmed_at: null,
-        last_confirmed_model: null,
+        title: "Nobody has rebuilt this one yet",
         media: postOf([{ width: 1600, height: 1000 }]),
       }),
     },
@@ -450,53 +443,6 @@ function CardSection() {
    in the product, the difference is the consumer.
    ──────────────────────────────────────────────────────────────────────────── */
 
-const DAY = 86_400_000;
-
-const PLAQUE_SIZES: PlaqueSize[] = ["card", "header", "row"];
-
-/** The three states, as the records that produce them. */
-const PLAQUE_STATES: Array<{ label: string; build: Parameters<typeof Plaque>[0]["build"] }> = [
-  {
-    label: "healthy",
-    build: {
-      reproduction_count: 41,
-      rebuild_count: 3,
-      last_confirmed_at: new Date(Date.now() - 3 * DAY).toISOString(),
-      last_confirmed_model: "claude-sonnet-4-5",
-      published_at: new Date(Date.now() - 40 * DAY).toISOString(),
-    },
-  },
-  {
-    label: "stale — lamp at 45%, copy still a statement of fact",
-    build: {
-      reproduction_count: 12,
-      rebuild_count: 0,
-      last_confirmed_at: new Date(Date.now() - 250 * DAY).toISOString(),
-      last_confirmed_model: "claude-sonnet-4-0",
-      published_at: new Date(Date.now() - 400 * DAY).toISOString(),
-    },
-  },
-  {
-    label: "never reproduced, never confirmed — no lamp",
-    build: {
-      reproduction_count: 0,
-      rebuild_count: 0,
-      last_confirmed_at: null,
-      last_confirmed_model: null,
-      published_at: new Date(Date.now() - 6 * DAY).toISOString(),
-    },
-  },
-  {
-    label: "never reproduced, but the creator has confirmed it",
-    build: {
-      reproduction_count: 0,
-      rebuild_count: 0,
-      last_confirmed_at: new Date(Date.now() - 1 * DAY).toISOString(),
-      last_confirmed_model: "claude-opus-4-5",
-      published_at: new Date(Date.now() - 6 * DAY).toISOString(),
-    },
-  },
-];
 
 const CREDIT_SOURCE = {
   source_title_at_fork: "Inbox triage agent",
@@ -525,7 +471,7 @@ function changeLines(count: number): ChangeLine[] {
   }));
 }
 
-const GAP_STATES: GapState[] = ["unsolved", "funded", "solved"];
+const GAP_STATES: GapState[] = ["unsolved", "solved"];
 
 /** The props a gap marker needs to show everything it has, per state. */
 function gapProps(state: GapState) {
@@ -536,15 +482,12 @@ function gapProps(state: GapState) {
     problem:
       "The retry prompt gives up after one 429, so a long run dies on the first rate limit.",
     problemFallback: "The creator has not written down what is wrong yet.",
-    reward: state === "unsolved" ? null : "£150",
     deadline: state === "unsolved" ? null : "closes in 6 days",
     solutions: state === "solved" ? "1 solution" : "2 solutions",
     summary:
       state === "solved"
-        ? "1 part solved · £150"
-        : state === "unsolved"
-          ? "1 part unsolved"
-          : "1 part unsolved · £150",
+        ? "1 part solved"
+        : "1 part unsolved",
   };
 }
 
@@ -561,32 +504,6 @@ function Cell({ label, children }: { label: string; children: React.ReactNode })
 function BrandSection() {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
-      <h2 style={{ ...eyebrow, color: t.text2, margin: 0 }}>
-        Plaque — three states × three sizes
-      </h2>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))",
-          gap: SPACE.md,
-          alignItems: "start",
-          padding: SPACE.md,
-          background: t.glass,
-          borderRadius: r.card,
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: t.line,
-        }}
-      >
-        {PLAQUE_SIZES.map((size) =>
-          PLAQUE_STATES.map((sample) => (
-            <Cell key={`${size}-${sample.label}`} label={`${size} · ${sample.label}`}>
-              <Plaque build={sample.build} size={size} />
-            </Cell>
-          ))
-        )}
-      </div>
-
       <h2 style={{ ...eyebrow, color: t.text2, margin: 0 }}>Rebuild credit</h2>
       <div
         style={{
@@ -778,10 +695,9 @@ function BrandSection() {
         <Cell label="panel · a build-level ask — names no part, so shows no chip">
           <GapMarker
             placement="panel"
-            state="funded"
+            state="unsolved"
             problem={null}
             problemFallback="The creator has not written down what is wrong yet."
-            reward="£80"
             solutions="no solutions yet"
             primaryAction={{ label: "Offer a solution", onClick: () => {} }}
           />

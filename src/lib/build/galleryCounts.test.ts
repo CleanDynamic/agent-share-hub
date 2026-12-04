@@ -61,11 +61,8 @@ import {
   listGallery,
   type GalleryLens,
 } from "@/lib/build/gallery";
-import { STALE_AFTER_DAYS } from "@/lib/build/signals";
 
 const NOW = "2026-10-01T12:00:00Z";
-const DAY_MS = 86_400_000;
-const FRESH_SINCE = new Date(Date.parse(NOW) - STALE_AFTER_DAYS * DAY_MS).toISOString();
 
 const callsOf = (builderId: number) => calls.filter((call) => call.builder === builderId);
 const named = (own: Recorded[], method: string) => own.filter((call) => call.method === method).map((call) => call.args);
@@ -95,16 +92,14 @@ afterEach(() => {
 
 describe("countGalleryLenses", () => {
   it("sends one estimated head count per lens, together, and returns each under its lens", async () => {
-    const counts: Record<string, number> = { all: 40, proven: 12, rebuilt: 5, unsolved: 7 };
+    const counts: Record<string, number> = { all: 40, rebuilt: 5, unsolved: 7 };
     answer = (own) => {
       const gte = named(own, "gte");
       const lens = named(own, "eq").some((args) => args[0] === "has_open_ask")
         ? "unsolved"
-        : gte.some((args) => args[0] === "reproduction_count")
-          ? "proven"
-          : gte.some((args) => args[0] === "rebuild_count")
-            ? "rebuilt"
-            : "all";
+        : gte.some((args) => args[0] === "rebuild_count")
+          ? "rebuilt"
+          : "all";
       return { count: counts[lens], error: null };
     };
 
@@ -116,9 +111,8 @@ describe("countGalleryLenses", () => {
       "builds",
       "builds",
       "builds",
-      "builds",
     ]);
-    for (let id = 1; id <= 4; id += 1) {
+    for (let id = 1; id <= 3; id += 1) {
       expect(named(callsOf(id), "select")[0][1]).toEqual({ count: "estimated", head: true });
       expect(named(callsOf(id), "select")[0][0]).not.toBe("*");
     }
@@ -146,22 +140,11 @@ describe("countGalleryLenses", () => {
     }
   });
 
-  it("uses the gallery's thresholds in the membership clause", async () => {
+  it("counts published and promoted builds, and reads no completeness", async () => {
     await countGalleryLenses();
     const clause = String(named(callsOf(1), "or")[0][0]);
-    expect(clause).toContain("status.eq.gallery");
-    for (const [shape, bar] of Object.entries(GALLERY_THRESHOLD)) {
-      expect(clause).toContain(`and(shape.eq.${shape},completeness.gte.${bar})`);
-    }
-  });
-
-  it("puts the proven lens' boundary at the stale window", async () => {
-    await countGalleryLenses();
-    const proven = filtersOf(callsOf(GALLERY_LENSES.indexOf("proven") + 1));
-    expect(proven.gte).toEqual([
-      ["reproduction_count", 1],
-      ["last_confirmed_at", FRESH_SINCE],
-    ]);
+    expect(clause).toBe("status.eq.gallery,status.eq.published");
+    expect(clause).not.toContain("completeness");
   });
 
   it("UX-08 P4: joins no bounties under any lens while has_open_ask is there", async () => {
@@ -174,7 +157,7 @@ describe("countGalleryLenses", () => {
 
   it("returns 0 for a lens whose count comes back empty", async () => {
     answer = () => ({ count: null, error: null });
-    await expect(countGalleryLenses()).resolves.toEqual({ all: 0, proven: 0, rebuilt: 0, unsolved: 0 });
+    await expect(countGalleryLenses()).resolves.toEqual({ all: 0, rebuilt: 0, unsolved: 0 });
   });
 
   it("throws an error naming the operation when a request fails", async () => {
@@ -184,77 +167,14 @@ describe("countGalleryLenses", () => {
 });
 
 describe("getGalleryStats", () => {
-  /** Answers each request by what it counts: runs, fresh gallery builds, or all gallery builds. */
-  function answerWith(figures: { all: number | null; fresh: number | null; runs: number | null }) {
-    answer = (own) => {
-      if (named(own, "from")[0][0] === "build_reproductions") return { count: figures.runs, error: null };
-      const fresh = named(own, "gte").some((args) => args[0] === "last_confirmed_at");
-      return { count: fresh ? figures.fresh : figures.all, error: null };
-    };
-  }
-
-  it("reports the gallery's size, this week's runs, a null goal and the fresh share", async () => {
-    answerWith({ all: 200, fresh: 150, runs: 312 });
-
-    await expect(getGalleryStats()).resolves.toEqual({
-      inGallery: 200,
-      reproducedThisWeek: 312,
-      weeklyGoal: null,
-      freshPct: 75,
-    });
+  it("reports the gallery's size and nothing else", async () => {
+    answer = () => ({ count: 200, error: null });
+    await expect(getGalleryStats()).resolves.toEqual({ inGallery: 200 });
   });
 
-  it("counts the All lens over the gallery's membership, and freshness over the stale window", async () => {
-    answerWith({ all: 10, fresh: 5, runs: 1 });
-    await getGalleryStats();
-
-    const gallery = [1, 2].map((id) => filtersOf(callsOf(id)));
-    const all = gallery.find((request) => request.gte.length === 0);
-    const fresh = gallery.find((request) => request.gte.length > 0);
-
-    expect(all?.status).toEqual([["status", ["published", "gallery"]]]);
-    expect(all?.or).toEqual(fresh?.or);
-    // Fresh asks only for the confirmation window: no reproduction clause.
-    expect(fresh?.gte).toEqual([["last_confirmed_at", FRESH_SINCE]]);
-  });
-
-  it("counts this week's runs from Monday 00:00 UTC", async () => {
-    answerWith({ all: 1, fresh: 1, runs: 1 });
-    await getGalleryStats();
-
-    const runs = callsOf(3);
-    expect(named(runs, "from")[0]).toEqual(["build_reproductions"]);
-    expect(named(runs, "gte")).toEqual([["created_at", "2026-09-28T00:00:00.000Z"]]);
-  });
-
-  it("rounds to a whole percentage", async () => {
-    answerWith({ all: 3, fresh: 1, runs: 0 });
-    expect((await getGalleryStats()).freshPct).toBe(33);
-  });
-
-  it("reports 0% for an empty gallery rather than dividing by zero", async () => {
-    answerWith({ all: 0, fresh: 0, runs: 0 });
-    expect(await getGalleryStats()).toEqual({
-      inGallery: 0,
-      reproducedThisWeek: 0,
-      weeklyGoal: null,
-      freshPct: 0,
-    });
-  });
-
-  it("treats empty counts as 0", async () => {
-    answerWith({ all: null, fresh: null, runs: null });
-    expect(await getGalleryStats()).toEqual({
-      inGallery: 0,
-      reproducedThisWeek: 0,
-      weeklyGoal: null,
-      freshPct: 0,
-    });
-  });
-
-  it("never reports more than 100% when an estimate overshoots", async () => {
-    answerWith({ all: 100, fresh: 140, runs: 0 });
-    expect((await getGalleryStats()).freshPct).toBe(100);
+  it("treats an empty count as 0", async () => {
+    answer = () => ({ count: null, error: null });
+    await expect(getGalleryStats()).resolves.toEqual({ inGallery: 0 });
   });
 
   it("throws an error naming the operation when a count fails", async () => {
@@ -263,57 +183,11 @@ describe("getGalleryStats", () => {
   });
 });
 
-describe("getGalleryShapeFacets (UI-P28)", () => {
-  /** Answers each shape's request by the shape it asked about. */
-  function answerByShape(figures: Partial<Record<string, number>>) {
-    answer = (own) => {
-      const shape = own.find((call) => call.method === "eq" && call.args[0] === "shape")?.args[1] as string;
-      return { count: figures[shape] ?? 0, error: null };
-    };
-  }
-
-  it("counts every shape over the gallery's membership, one estimated head request each", async () => {
-    answerByShape({});
-    await getGalleryShapeFacets();
-
-    expect(builders).toBe(GALLERY_SHAPES.length);
-    for (let id = 1; id <= builders; id += 1) {
-      const own = callsOf(id);
-      expect(named(own, "select")[0][1]).toEqual({ count: "estimated", head: true });
-      expect(named(own, "in")).toEqual([["status", ["published", "gallery"]]]);
-      expect(named(own, "or")).toHaveLength(1);
-    }
-    expect(GALLERY_SHAPES).toEqual(["app", "agent", "workflow", "prompt", "dataset", "study", "media", "technique", "other"]);
-  });
-
-  it("orders by count, then name, and leaves out shapes with none", async () => {
-    answerByShape({ agent: 402, workflow: 318, app: 402, study: 88 });
-    await expect(getGalleryShapeFacets()).resolves.toEqual([
-      { value: "agent", count: 402 },
-      { value: "app", count: 402 },
-      { value: "workflow", count: 318 },
-      { value: "study", count: 88 },
-    ]);
-  });
-});
-
-describe("listGallery's shape filter (UI-P28)", () => {
-  it("narrows to the named shapes, drops unknown ones, and sends nothing when there are none", async () => {
-    await listGallery({ shapes: ["agent", "toaster", "agent", "study"] });
-    expect(named(callsOf(1), "in")).toContainEqual(["shape", ["agent", "study"]]);
-
-    calls = [];
-    builders = 0;
-    await listGallery({ shapes: [] });
-    expect(named(callsOf(1), "in").some((args) => args[0] === "shape")).toBe(false);
-  });
-});
-
 
 /* ── BF-08 P2 (A2) ── */
 
 describe("countBuildsTable", () => {
-  const OPTIONS = { lens: "proven" as const, facets: ["field:law", "stack:claude-code"], shapes: ["agent"], pattern: "router" as never, stillOpen: true, ranges: { steps: { min: 5, max: 30 } }, confirmedWithin: 30, confirmedState: "stale" as const, worksOn: "opus-5-5" };
+  const OPTIONS = { lens: "rebuilt" as const, facets: ["field:law", "stack:claude-code"], shapes: ["agent"], pattern: "router" as never, stillOpen: true, ranges: { steps: { min: 5, max: 30 } }, worksOn: "opus-5-5" };
   /** The filters a request sent: everything but the table, the columns, the order, the page and the runs embed's window. */
   const predicates = (own: Recorded[]) =>
     own.filter((call) => !["from", "select", "order", "limit", "range"].includes(call.method) && call.args[0] !== "build_reproductions.confirmed_at").map((call) => [call.method, ...call.args]);
@@ -353,30 +227,29 @@ describe("countGalleryLenses and the filters", () => {
     resetReviewColumn();
   });
 
-  it("countGalleryLenses with no filter asks four estimated counts, as before", async () => {
+  it("countGalleryLenses with no filter asks three estimated counts, as before", async () => {
     await countGalleryLenses({ facets: [], shapes: [], stillOpen: false });
     const selects = calls.filter((call) => call.method === "select").map((call) => call.args);
-    expect(selects).toHaveLength(4);
+    expect(selects).toHaveLength(3);
     for (const args of selects) expect(args[1]).toEqual({ count: "estimated", head: true });
   });
 
-  it("countGalleryLenses with a filter asks four exact counts, each with the list's filters and its own lens", async () => {
+  it("countGalleryLenses with a filter asks three exact counts, each with the list's filters and its own lens", async () => {
     answer = (own) => ({ count: named(own, "eq").some((args) => args[0] === "has_open_ask") ? 1 : 5, error: null });
     const result = await countGalleryLenses({ facets: ["field:law"], shapes: ["agent"] });
-    expect(result).toEqual({ all: 5, proven: 5, rebuilt: 5, unsolved: 1 });
-    for (let id = 1; id <= 4; id += 1) {
+    expect(result).toEqual({ all: 5, rebuilt: 5, unsolved: 1 });
+    for (let id = 1; id <= 3; id += 1) {
       const own = callsOf(id);
       expect(named(own, "select")[0][1]).toEqual({ count: "exact", head: true });
       expect(named(own, "overlaps")).toContainEqual(["facets", ["field:law"]]);
       expect(named(own, "in")).toContainEqual(["shape", ["agent"]]);
     }
-    expect(named(callsOf(2), "gte").map((args) => args[0])).toContain("reproduction_count");
-    expect(named(callsOf(3), "gte").map((args) => args[0])).toContain("rebuild_count");
+    expect(named(callsOf(2), "gte").map((args) => args[0])).toContain("rebuild_count");
   });
 
   it("the Still open lens with the Still open filter on applies the ask filter once", async () => {
     await countGalleryLenses({ stillOpen: true });
     const asks = (id: number) => named(callsOf(id), "eq").filter((args) => args[0] === "has_open_ask").length;
-    expect([asks(1), asks(2), asks(3), asks(4)]).toEqual([1, 1, 1, 1]);
+    expect([asks(1), asks(2), asks(3)]).toEqual([1, 1, 1]);
   });
 });

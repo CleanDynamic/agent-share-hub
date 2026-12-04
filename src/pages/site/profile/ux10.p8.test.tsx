@@ -153,13 +153,13 @@ describe("Pinned and Side sections", () => {
 
   it("hides a side section with its switch and moves another", async () => {
     const { window, onSave } = mount();
-    fireEvent.click(within(window).getByLabelText("Show Marks"));
-    fireEvent.click(within(window).getByRole("button", { name: "Move Marks up" }));
+    fireEvent.click(within(window).getByLabelText("Show Spaces"));
+    fireEvent.click(within(window).getByRole("button", { name: "Move Spaces up" }));
     fireEvent.click(within(window).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const sections = onSave.mock.calls[0][0].settings.sideSections;
-    expect(sections.map((one: { key: string }) => one.key)).toEqual(["about", "spaces", "others", "marks", "collections"]);
-    expect(sections.find((one: { key: string }) => one.key === "marks").hidden).toBe(true);
+    expect(sections.map((one: { key: string }) => one.key)).toEqual(["spaces", "about", "others", "collections"]);
+    expect(sections.find((one: { key: string }) => one.key === "spaces").hidden).toBe(true);
   });
 
   it("sets the feed's filter and who sees notes", async () => {

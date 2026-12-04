@@ -23,7 +23,6 @@ import { FrameSection } from "./catalogue/FrameSection";
 import { IdentitySection } from "./catalogue/IdentitySection";
 import { PanelsSection } from "./catalogue/PanelsSection";
 import { ModelMarksSection } from "./catalogue/ModelMarksSection";
-import { ProofSection } from "./catalogue/ProofSection";
 
 export default function KitComponents() {
   const theme = useDesignTheme();
@@ -51,7 +50,6 @@ export default function KitComponents() {
       </header>
       <IdentitySection />
       <ControlsSection />
-      <ProofSection />
       <PanelsSection />
       <BuildCardsSection />
       <ChartsSection />

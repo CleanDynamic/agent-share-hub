@@ -16,7 +16,7 @@ Keys are the real names each treatment resolves to: `t.*` from src/lib/theme/tok
 | 8 | Engagement action, active (liked, saved) | icon filled --action, count --text | `t.action`, `t.text` |
 | 9 | Focus | the theme's single focus ring: 2px --focus-ring (the ink on Noon, the lamp gold on Dusk), 2px --bg offset | `focusRing`, `ring`, `t.focusRing`, `t.bg` |
 | 10 | Disabled | the existing Button disabled state; custom controls: --text2 label, no hover response, aria-disabled="true" | `Button`, `buttonStyle`, `t.text2` |
-| 11 | Freshness stale / never reproduced | existing Plaque behaviour, unchanged | `Plaque`, `plaqueState` |
+| 11 | Freshness stale / never reproduced | removed in CS-14: no proof lamp | `Plaque` |
 | 12 | Gap on a card | existing card treatment (1.5px dashed breakage border, mono "1 part unsolved · £n"), unchanged | `gapEdge("card")`, `GalleryCard` |
 | 13 | Bounty row in a list | 1.5px dashed left edge in --cat-breakage, the token GapMarker uses; the row is otherwise flat | `gapEdge("row")`, `t.catBreakage`, `GapMarker` |
 | 14 | Solved bounty | solid left edge plus an --evidence note "Solved" | `gapEdge("row", "solved")`, `t.evidence` |

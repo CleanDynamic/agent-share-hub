@@ -206,9 +206,6 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
   const attemptRef = useRef(0);
   /** CA-10: a save has stopped; nothing is sent until the maker edits or presses Try again. */
   const stoppedRef = useRef(false);
-  /** CA-10: the score as worked out now, and as the stored row has it, for the next real write. */
-  const completenessRef = useRef<number | null>(null);
-  const storedCompletenessRef = useRef<number | null>(null);
 
   /** A write is only ever issued for a build the session user owns. The RLS
    *  policy says the same thing; this keeps a non-owner's editor from even
@@ -245,12 +242,7 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
     const id = buildIdRef.current;
     if (stoppedRef.current) return;
     if (!id || !isOwnerRef.current || Object.keys(pendingRef.current).length === 0) return;
-    // A real edit carries the score with it, when it differs from the stored one.
-    const score = completenessRef.current;
-    const patch: BuildPatch =
-      score !== null && score !== storedCompletenessRef.current && !("completeness" in pendingRef.current)
-        ? { ...pendingRef.current, completeness: score }
-        : pendingRef.current;
+    const patch: BuildPatch = pendingRef.current;
 
     pendingRef.current = {};
     inFlightRef.current = true;
@@ -362,7 +354,6 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
     report();
     stoppedRef.current = false;
     attemptRef.current = 0;
-    openedScoreRef.current = null;
   }, [buildId]);
 
   useEffect(() => {
@@ -403,22 +394,7 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
     [build, nodeTypes, tree]
   );
 
-  completenessRef.current = completeness?.score ?? null;
-  storedCompletenessRef.current = query.data?.build?.completeness ?? null;
-
-  /* CA-10: the score as the draft opened. Opening writes nothing; a score that changes after that, because the
-     maker changed the build, is written (it converges: patchBuild puts it in the overlay `build` is read through). */
-  const openedScoreRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!build || !completeness) return;
-    if (openedScoreRef.current === null) {
-      openedScoreRef.current = completeness.score;
-      return;
-    }
-    if (completeness.score === openedScoreRef.current) return;
-    if (build.completeness === completeness.score) return;
-    patchBuild({ completeness: completeness.score });
-  }, [build, completeness, patchBuild]);
+  // CS-14: builds.completeness is no longer written. The list of what is missing above is all that is kept.
 
   /** The overlaid build, for publish — a callback cannot close over a memo. */
   const buildRef = useRef<Build | null>(null);
@@ -457,10 +433,7 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
       const pending = pendingRef.current;
       pendingRef.current = {};
       report();
-      // CA-10: publishing is a real edit, so it carries the score when the stored one is out of date.
-      const score = completenessRef.current;
-      const scored = score !== null && score !== storedCompletenessRef.current ? { completeness: score } : {};
-      const patch: BuildPatch = { ...scored, ...pending, ...publishPatch(current) };
+      const patch: BuildPatch = { ...pending, ...publishPatch(current) };
 
       /**
        * A rebuild publishes through rebuild.ts, and cannot take the fold.

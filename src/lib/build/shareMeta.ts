@@ -31,16 +31,14 @@ export interface ShareDescriptionInput {
   outcome: string | null | undefined;
   /** The maker as a reader would name them; null when it could not be read. */
   makerName: string | null | undefined;
-  reproductionCount: number | null | undefined;
 }
 
 /** The build page's meta description. */
-export function shareDescription({ outcome, makerName, reproductionCount }: ShareDescriptionInput): string {
+export function shareDescription({ outcome, makerName }: ShareDescriptionInput): string {
   const text = (outcome ?? "").trim();
   if (text.length > 0) return cutAtWord(text);
-  const n = Math.max(0, reproductionCount ?? 0);
   const by = (makerName ?? "").trim() || "a maker";
-  return cutAtWord(`A build by ${by}, reproduced ${n} ${n === 1 ? "time" : "times"}.`);
+  return cutAtWord(`A build by ${by}, to read, reuse and rebuild.`);
 }
 
 /** "<title> · OpenBuilds.ai". */

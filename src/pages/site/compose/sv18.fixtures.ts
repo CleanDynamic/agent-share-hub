@@ -20,5 +20,4 @@ export const savedFixtures = (): LibrarySavedItem[] => [
   item("si-prompt", "step", "src-prompt", { type: "prompt", title: "Summary on one prompt", note: null, payload: { text: "Summarise the call.", model: "claude-opus-5-5" }, source: { ...source, nodeId: "src-prompt" } }),
   item("si-agent", "step", "src-agent", { type: "agent_config", title: "Research brief", note: null, payload: { system_prompt: "Research the topic.", model: "claude-sonnet-5-5" }, source: { ...source, nodeId: "src-agent" } }),
   item("si-session", "session", "import-9", { title: "Inbox triage", model: "claude-sonnet-5-5", prompts: [{ text: "Sort my inbox." }, { text: "Draft replies." }], source: { ...source, tool: "Claude Code" } }),
-  item("si-request", "request", "bounty-1", { bountyId: "bounty-1", status: "open", rewardGbp: 50, gap: null, source: null, title: "A request" }),
 ];

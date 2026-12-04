@@ -19,35 +19,35 @@ import { DEFAULT_FACETS, cardOf } from "@/pages/site/builds/classificationModel"
 
 const noop = () => undefined;
 
-/** The board's date; the lamp of a build confirmed in the last 120 days is lit. */
+/** The board's date. */
 export const CLASSIFICATION_NOW = Date.parse("2026-10-26T12:00:00Z");
 
 /** [facet label, values, how: "s" stated, "t" from tiles, "c" corrected, tiles]. */
 type Row = readonly [facet: string, values: readonly string[], how: "s" | "t" | "c", tiles?: number];
-type Sample = readonly [title: string, maker: string, shape: string, reproduced: number, lit: boolean, regulated: boolean, rows: readonly Row[]];
+type Sample = readonly [title: string, maker: string, shape: string, regulated: boolean, rows: readonly Row[]];
 
 const SAMPLES: readonly Sample[] = [
-  ["Call notes that write themselves", "maya", "workflow", 6, true, true, [
+  ["Call notes that write themselves", "maya", "workflow", true, [
     ["Field", ["Sales"], "s"], ["Task", ["Summarise calls"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Single agent", "Structured output"], "t", 4],
     ["Autonomy", ["AI acts with approval gates"], "t", 2], ["Tools and stack", ["Claude", "Notion", "Zoom"], "t", 6], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "c"],
   ]],
-  ["Account research brief", "mira", "agent", 4, true, false, [
+  ["Account research brief", "mira", "agent", false, [
     ["Field", ["Sales"], "s"], ["Task", ["Research accounts"], "s"], ["What was built", ["Multi-agent system"], "t", 4], ["Techniques", ["Multi-agent orchestration", "Browser use", "Tool use"], "t", 7],
     ["Autonomy", ["Fully autonomous"], "t", 3], ["Tools and stack", ["Claude", "GPT-5", "Exa"], "t", 5], ["Data handled", ["Public data only"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 3],
   ]],
-  ["Inbox triage in one prompt", "kit", "prompt", 31, true, false, [
+  ["Inbox triage in one prompt", "kit", "prompt", false, [
     ["Field", ["Sales"], "s"], ["Task", ["Sort email"], "s"], ["What was built", ["Configured assistant"], "t", 1], ["Techniques", ["System prompt", "Classification"], "t", 1],
     ["Autonomy", ["AI suggests and you approve"], "t", 1], ["Tools and stack", ["Claude", "Gmail"], "t", 2], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Free plans are enough"], "t", 1],
   ]],
-  ["Quote to invoice", "suntzu", "app", 3, true, true, [
+  ["Quote to invoice", "suntzu", "app", true, [
     ["Field", ["Sales", "Finance"], "s"], ["Task", ["Create invoices"], "s"], ["What was built", ["Web app"], "t", 2], ["Techniques", ["Code execution"], "t", 3],
     ["Autonomy", ["You do each step"], "t", 4], ["Tools and stack", ["Claude Code", "Supabase", "Stripe"], "t", 9], ["Data handled", ["Financial data"], "s"], ["Cost to run", ["Needs a paid plan"], "t", 1],
   ]],
-  ["Cold email personaliser", "jay", "agent", 7, false, true, [
+  ["Cold email personaliser", "jay", "agent", true, [
     ["Field", ["Sales"], "s"], ["Task", ["Write outreach"], "s"], ["What was built", ["Autonomous agent"], "t", 2], ["Techniques", ["Retrieval (RAG)", "Tool use"], "t", 5],
     ["Autonomy", ["Fully autonomous"], "c"], ["Tools and stack", ["Claude", "Linear"], "t", 3], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 2],
   ]],
-  ["Weekly pipeline digest", "dax", "workflow", 8, true, false, [
+  ["Weekly pipeline digest", "dax", "workflow", false, [
     ["Field", ["Sales"], "s"], ["Task", ["Report on pipeline"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Prompt chain", "Structured output"], "t", 4],
     ["Autonomy", ["Fully autonomous"], "t", 1], ["Tools and stack", ["Claude", "Zapier", "HubSpot"], "t", 5], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "t", 2],
   ]],
@@ -79,7 +79,7 @@ function classificationOf(rows: readonly Row[]): Classification {
 }
 
 function buildOf(sample: Sample, index: number): { build: BuildsTableBuild; regulated: boolean } {
-  const [title, maker, shape, reproduced, lit, regulated, rows] = sample;
+  const [title, maker, shape, regulated, rows] = sample;
   return {
     build: {
       id: `class-${index + 1}`,
@@ -87,9 +87,6 @@ function buildOf(sample: Sample, index: number): { build: BuildsTableBuild; regu
       title,
       shape,
       madeWith: [],
-      reproductionCount: reproduced,
-      lastConfirmedAt: lit ? "2026-10-20T09:00:00Z" : "2025-01-01T09:00:00Z",
-      lastConfirmedModel: null,
       publishedAt: "2025-01-01T09:00:00Z",
       rebuildCount: 0,
       maker: { handle: maker, name: null },

@@ -106,7 +106,7 @@ describe("getWhereNext", () => {
     const own = callsOf(2);
     expect(own.find((call) => call.method === "overlaps")?.args).toEqual(["made_with", ["Claude"]]);
     expect(own.find((call) => call.method === "or")?.args[0]).toBe(galleryEligible());
-    expect(rowOrder(own)).toEqual(["reproduction_count", "last_confirmed_at", "published_at"]);
+    expect(rowOrder(own)).toEqual(["published_at"]);
   });
 
   it("asks for the maker's other builds, newest first, with the maker's name", async () => {

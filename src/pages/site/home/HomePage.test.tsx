@@ -12,13 +12,10 @@ import { toFeedItem, type BuildFeedRow } from "@/lib/feed/getBuildFeed";
 
 const auth = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null, loading: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: auth.user, loading: auth.loading }) }));
-vi.mock("@/hooks/useProgressPage", () => ({ useMyWeek: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useLibrarySessions", () => ({ librarySessionsKey: ["build", "listLibrarySessions"], useLibrarySessions: () => ({ data: [], isLoadingError: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useEngagement", () => ({ useEngagement: () => ({ counts: {}, liked: new Set(), saved: new Set(), loaded: true }), engagementFor: () => undefined }));
 vi.mock("@/lib/build/whereNext", async (original) => ({ ...(await original<typeof import("@/lib/build/whereNext")>()), getWhereNextForViewer: async () => [] }));
 vi.mock("@/lib/build/drafts", () => ({ listDraftsWithSessions: async () => [] }));
-vi.mock("@/lib/build/signals", async (original) => ({ ...(await original<typeof import("@/lib/build/signals")>()), countLitToday: async () => 1, countReproducedToday: async () => 1, countRunsThisWeek: async () => 1, listMostReproduced: async () => [] }));
-vi.mock("@/lib/progress", async (original) => ({ ...(await original<typeof import("@/lib/progress")>()), getStreakDays: async () => [] }));
 vi.mock("@/components/gallery/cardMedia", async (original) => ({ ...(await original<typeof import("@/components/gallery/cardMedia")>()), useSignedMedia: () => new Map() }));
 const getGalleryBuildsByIds = vi.hoisted(() => vi.fn(async (ids: string[]) => ids.map((id) => ({ id, slug: id, title: id, nodes: [], media: [], models_used: [] }))));
 vi.mock("@/lib/build/gallery", async (original) => ({ ...(await original<typeof import("@/lib/build/gallery")>()), listGallery: async () => ({ builds: [], total: 0 }), getGalleryBuildsByIds }));
@@ -57,10 +54,10 @@ import { HomePage } from "./HomePage";
 const row = (id: string, at: string, over: Partial<BuildFeedRow> = {}) =>
   toFeedItem({
     item_kind: "build", item_at: at, build_id: id, slug: id, title: id, outcome: null, shape: "agent", cover_media_id: null, creator_id: "c1",
-    creator_username: "maya", creator_display: null, creator_avatar: null, reproduction_count: 0, rebuild_count: 0, parent_build_id: null,
-    source_title_at_fork: null, source_handle_at_fork: null, rebuild_note: null, repro_note: null, repro_model: null, repro_user_username: null,
-    status: "published", made_for: null, last_confirmed_at: null, last_confirmed_model: null, cover_bucket: null, cover_path: null, cover_kind: null,
-    cover_poster_path: null, repro_worked: null, ...over,
+    creator_username: "maya", creator_display: null, creator_avatar: null, rebuild_count: 0, parent_build_id: null,
+    source_title_at_fork: null, source_handle_at_fork: null, rebuild_note: null, 
+    status: "published", made_for: null, cover_bucket: null, cover_path: null, cover_kind: null,
+    cover_poster_path: null, ...over,
   });
 
 function mount() {
@@ -138,7 +135,6 @@ describe("Home · new since you looked", () => {
 describe("Home · post_doc only where it is seen", () => {
   it("reads the first screen's posts in one request as the feed answers, and the rest in one request per batch as they come near", async () => {
     const items = ["p1", "p2", "p3", "p4", "p5"].map((id, index) => row(id, `2026-10-0${9 - index}T00:00:00Z`));
-    items.splice(1, 0, row("n1", "2026-10-08T12:00:00Z", { item_kind: "repro_note", repro_note: "ok" }));
     getBuildFeed.mockResolvedValue({ items, nextBefore: null });
     mount();
     await waitFor(() => expect(getGalleryBuildsByIds).toHaveBeenCalledTimes(1));
@@ -147,7 +143,7 @@ describe("Home · post_doc only where it is seen", () => {
     act(() => {
       seen.props!.onPostsNear(["p4"]);
       seen.props!.onPostsNear(["p5"]);
-      seen.props!.onPostsNear(["p1", "n1"]);
+      seen.props!.onPostsNear(["p1"]);
     });
     await waitFor(() => expect(getGalleryBuildsByIds).toHaveBeenCalledTimes(2));
     expect(getGalleryBuildsByIds).toHaveBeenLastCalledWith(["p4", "p5"]);

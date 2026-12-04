@@ -119,7 +119,7 @@ export const privacy: LegalText = {
         },
         {
           kind: "p",
-          text: "A public build can be rebuilt by other people, marked as reproduced, quoted in a reply, and used to start a topic. You can turn off starting a topic from a build in the build's settings. The Terms explain what others can do with your public builds.",
+          text: "A public build can be rebuilt by other people, quoted in a reply, and used to start a topic. You can turn off starting a topic from a build in the build's settings. The Terms explain what others can do with your public builds.",
         },
         {
           kind: "p",

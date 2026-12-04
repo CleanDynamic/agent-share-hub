@@ -72,7 +72,7 @@ describe("UX-08 P4 · the lens counts", () => {
   it("the Still open lens is counted by has_open_ask; the others are counted as before; one request per lens", async () => {
     response = { data: [], error: null, count: 4 };
     const counts = await countGalleryLenses();
-    expect(call("from")).toHaveLength(4);
+    expect(call("from")).toHaveLength(3);
     expect(call("eq").filter((entry) => entry.args[0] === "has_open_ask")).toHaveLength(1);
     expect(call("select").filter((entry) => String(entry.args[0]).includes("!inner"))).toHaveLength(0);
     expect(counts.unsolved).toBe(4);

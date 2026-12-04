@@ -15,7 +15,6 @@ import type { FeedEntry } from "@/pages/site/profile/ProfileFeed";
 import type { ProfileViewProps } from "@/pages/site/profile/ProfileView";
 import { entryOf } from "@/pages/site/profile/profileEntries";
 import { emptyFeed, feedOptions, metaParts, othersLines, recordParts } from "@/pages/site/profile/profileFeedModel";
-import { TRACK_ITEMS } from "@/pages/site/profile/profileModel";
 
 const noop = () => undefined;
 export const PROFILE_NOW = VISION_HOME_NOW;
@@ -36,10 +35,8 @@ const post = (id: string, body: string, over: Partial<Post> = {}): Post => ({
   body,
   aboutBuildId: null,
   aboutNodeId: null,
-  rewardGbp: null,
   stillOpen: false,
   tags: [],
-  closesAt: null,
   pinnedBy: null,
   pinnedAt: null,
   hiddenBy: null,
@@ -61,7 +58,6 @@ const REPLY = post("r-1", "Trim to the nearest silence first. It fixed it for me
 export const profileItems: ProfileFeedItem[] = [
   { kind: "topic", key: "topic:t-scoring", id: TOPIC.id, at: minutes(5), pinned: 1, post: TOPIC },
   { kind: "build", key: "build:call-notes", id: "call-notes", at: minutes(60), pinned: null, build: homeBuild("build"), display: null },
-  { kind: "repro_note", key: "repro_note:n1", id: "n1", at: minutes(120), pinned: null, note: { buildId: "b-clip", slug: "podcast-clipper", title: "Podcast clipper", makerHandle: "kit", model: "Opus 5.5", worked: true, note: "Worked first time on a 40 minute episode." } },
   { kind: "reply", key: "reply:r-1", id: REPLY.id, at: minutes(200), pinned: null, post: REPLY, root: KIT_TOPIC },
   { kind: "build", key: "build:call-notes-local", id: "call-notes-local", at: minutes(600), pinned: null, build: homeBuild("rebuild"), display: "map" },
 ];
@@ -89,7 +85,6 @@ export function profileFixture(state: DesignState = "populated", own = false): P
   const entries = empty ? [] : profileEntries();
   const side = {
     counts: empty ? { builds: 0, topics: 0, replies: 0, notes: 0 } : COUNTS,
-    reproducedByOthers: empty ? 0 : 9,
     rebuiltFrom: empty ? 0 : 6,
     firstRebuildSlug: "call-notes-local",
     stepsAdded: empty ? 0 : 11,
@@ -148,8 +143,6 @@ export function profileFixture(state: DesignState = "populated", own = false): P
           ],
       others: othersLines("maya", side),
       collections: [],
-      marks: empty ? [] : ["First build", "Reproduced by ten"],
-      progress: own ? { streak: "12-day streak", track: "curator", tracks: TRACK_ITEMS, onTrack: noop } : null,
     },
   };
 }

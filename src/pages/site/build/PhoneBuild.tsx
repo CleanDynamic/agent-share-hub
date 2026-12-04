@@ -13,7 +13,7 @@
      the post     the feed's post, with the thread's own "1 of 3 posts · Show more"
      sections     `PhonePills` "Sections of this build", only the ones with something to show; with Steps alone, no row
      the section  the chosen one, swapped in place
-     lower        What you need, Before you send it, the owner's Completeness, Classification, Discussed in OpenBuilds (the
+     lower        What you need, Before you send it, Classification, Discussed in OpenBuilds (the
                   page draws the comments and where next after this view)
 
    A build from before the steps keeps today's phone pieces (the anatomy, the viewer and the timeline) on the Page shade. */
@@ -42,7 +42,7 @@ import { hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, SENTIENT } from "@/lib/theme/type";
 
-import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, CompletenessView, ProofDetailView } from "./buildModel";
+import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
 import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
@@ -357,25 +357,6 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
   );
 }
 
-/* ── Completeness ── */
-
-function PhoneCompleteness({ completeness }: { completeness: CompletenessView }) {
-  const { score, galleryAt, next } = completeness;
-  return (
-    <section data-testid="build-completeness" aria-label="Completeness" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <PhoneFact right={<span data-testid="build-completeness-private" style={{ ...type(13, 400, t.label, "16px"), flexShrink: 0 }}>Visible to you only</span>}>Completeness</PhoneFact>
-      <div style={panelModule}>
-        <div style={{ fontFamily: DM_MONO, fontSize: 13, lineHeight: "16px", color: t.label, fontVariantNumeric: "tabular-nums" }}>
-          <span style={{ color: t.text }}>{score}</span>
-          {` of 100 · Gallery lists from ${galleryAt}`}
-        </div>
-        <StripedBar value={score} colour={t.evidence} height={11} label="Completeness" valueText={`${score} of 100. The gallery lists builds at ${galleryAt} or above.`} />
-        {next ? <p style={{ ...type(13, 400, t.text2, "18px"), margin: 0 }}>Next: {next}.</p> : null}
-      </div>
-    </section>
-  );
-}
-
 /* ── the view ── */
 
 export function PhoneBuild(props: BuildViewProps) {
@@ -434,7 +415,6 @@ export function PhoneBuild(props: BuildViewProps) {
           <DetailsGroup details={proof.details} />
         </div>
       )}
-      {proof.completeness ? <PhoneCompleteness completeness={proof.completeness} /> : null}
       {props.classification}
       {props.discussed}
       {region}

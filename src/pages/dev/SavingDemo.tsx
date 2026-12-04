@@ -98,7 +98,7 @@ export default function SavingDemo({ fit = "board", state = "populated" }: Desig
         save={status.save}
         lastSavedAt={status.lastSavedAt()}
         pendingWrites={status.pending}
-        published={status.published ? { slug: "bakery-homepage-p2m8z4", inGallery: true, shortfall: "" } : null}
+        published={status.published ? { slug: "bakery-homepage-p2m8z4" } : null}
         lens="list"
         onLens={noop}
         strips={
