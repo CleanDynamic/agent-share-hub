@@ -44,7 +44,6 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { isPermissionError } from "@/lib/errors/permission";
-import { badgesInOrder, getMyBadgeKeys } from "./badges";
 import { ProgressReadError } from "./errors";
 import { WEEK_EVENTS_LIMIT, getMyWeekEvents } from "./weekly";
 
@@ -84,39 +83,5 @@ describe("getMyWeekEvents", () => {
     expect(error.operation).toBe("getMyWeekEvents");
     expect([error.code, error.status]).toEqual(["XX000", 500]);
     expect(isPermissionError(error)).toBe(false);
-  });
-});
-
-describe("getMyBadgeKeys", () => {
-  it("asks for the ten slugs only, at most ten rows, and answers the held set", async () => {
-    stand.answer = { data: [{ badge_key: "founder" }, { badge_key: "runner" }], error: null, status: 200 };
-
-    const held = await getMyBadgeKeys(USER, SLUGS);
-    expect([...held].sort()).toEqual(["founder", "runner"]);
-    const { table, chain } = only();
-    expect(table).toBe("user_badges");
-    expect(method(chain, "select")).toEqual([["badge_key"]]);
-    expect(method(chain, "eq")).toEqual([["user_id", USER]]);
-    expect(method(chain, "in")).toEqual([["badge_key", SLUGS]]);
-    expect(method(chain, "limit")).toEqual([[10]]);
-  });
-});
-
-describe("the badge order", () => {
-  it("puts the earned first and keeps the catalogue's order within each group", () => {
-    const catalogue = SLUGS.map((id) => ({ id }));
-    const ordered = badgesInOrder(catalogue, new Set(["well-proven", "runner"]));
-    expect(ordered.map(({ badge, earned }) => `${badge.id}:${earned ? "earned" : "not yet"}`)).toEqual([
-      "runner:earned",
-      "well-proven:earned",
-      "first-build:not yet",
-      "solver:not yet",
-      "proven:not yet",
-      "rebuilt:not yet",
-      "keeper:not yet",
-      "founder:not yet",
-      "family:not yet",
-      "fixer:not yet",
-    ]);
   });
 });

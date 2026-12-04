@@ -1,5 +1,4 @@
-// UI-P12 — line, step, histogram and spark charts, the activity grid, the
-// timeline and the rank rungs.
+// UI-P12 — line, step, histogram and spark charts and the timeline (CS-14: no activity grid or rank rungs).
 //
 // Geometry is asserted on SSR markup (jsdom's cssstyle drops var() values) and
 // on the rendered tree.
@@ -9,9 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
-import { ActivityGrid, activityLevels, type ActivityDay } from "./ActivityGrid";
 import { Histogram, LineChart, MiniBars, StepChart } from "./charts";
-import { MarkTile, RankRung } from "./RankRung";
 import { Timeline } from "./Timeline";
 
 const markup = (node: React.ReactElement) => renderToStaticMarkup(node);
@@ -94,44 +91,6 @@ describe("Histogram", () => {
   });
 });
 
-describe("ActivityGrid", () => {
-  const days = (counts: number[]): ActivityDay[] => counts.map((count) => ({ count }));
-
-  it("fills seven rows down each column, in 12px cells at radius 4 with 3px gaps", () => {
-    const html = markup(<ActivityGrid days={days(Array(15).fill(1))} />);
-    expect(html).toContain("gap:3px");
-    expect(html).toContain("width:12px;height:12px;border-radius:4px");
-    expect((html.match(/flex-direction:column/g) ?? []).length).toBe(3);
-    expect((html.match(/<span/g) ?? []).length).toBe(15);
-  });
-
-  it("is 327px wide at 22 weeks", () => {
-    expect(22 * 12 + 21 * 3).toBe(327);
-  });
-
-  it("paints an empty day --bar-base, active days --lit at .3 / .55 / .8 / 1 by quartile, a frozen day hollow", () => {
-    const counts = [1, 2, 3, 4, 0];
-    const html = markup(
-      <ActivityGrid days={[...days(counts), { count: 9, frozen: true }]} />,
-    );
-    expect(html).toContain("background-color:var(--bar-base)");
-    for (const o of ["0.3", "0.55", "0.8", "1"]) expect(html).toContain(`opacity:${o}`);
-    expect(html).toContain("border:1.5px solid var(--evidence)");
-  });
-
-  it("ranks by quartile among the active days, not by absolute volume", () => {
-    expect(activityLevels(days([1, 2, 3, 4]))).toEqual([1, 2, 3, 4]);
-    expect(activityLevels(days([10, 20, 30, 40]))).toEqual([1, 2, 3, 4]);
-    expect(activityLevels(days([5, 5, 5, 5]))).toEqual([1, 1, 1, 1]);
-    expect(activityLevels([{ count: 0 }, { count: 3, frozen: true }])).toEqual([0, 0]);
-  });
-
-  it("is named for assistive tech", () => {
-    render(<ActivityGrid days={days([1, 0, 2])} />);
-    expect(screen.getByRole("img", { name: "Activity: 2 active days in the last 3" })).toBeTruthy();
-  });
-});
-
 describe("Timeline", () => {
   const events = [
     { kind: "prompt", at: "00:00", text: "Wrote the outcome" },
@@ -146,40 +105,6 @@ describe("Timeline", () => {
     render(<Timeline events={events} />);
     expect(screen.getByRole("list", { name: "Events" }).children).toHaveLength(5);
     expect(screen.getByText("Failed on euro totals")).toBeTruthy();
-  });
-});
-
-describe("RankRung and MarkTile", () => {
-  it("is weight and fill: lamp, recess, outline, nothing", () => {
-    const at = (tier: "highest" | "rare" | "common" | "none") => markup(<RankRung rank={1} tier={tier} />);
-    expect(at("highest")).toContain("background-color:var(--lit);color:var(--on-lit)");
-    expect(at("rare")).toContain("background-color:var(--recess);color:var(--text)");
-    expect(at("common")).toContain("border:1.5px solid var(--line);color:var(--text)");
-    expect(at("none")).toContain("color:var(--label)");
-    expect(at("none")).not.toContain("background");
-  });
-
-  it("steps radius and rank type with the size: 9 / 10 / 12 and 17 / 18 / 22 drawn", () => {
-    const at = (size: 28 | 32 | 40) => markup(<RankRung rank={3} tier="rare" size={size} />);
-    // UI-P52 density pass: a rung is a square, so its side goes 28 / 32 / 40 → 23 / 26 / 33.
-    expect(at(28)).toContain("width:23px;height:23px;border-radius:9px");
-    expect(at(32)).toContain("border-radius:10px");
-    expect(at(40)).toContain("border-radius:12px");
-    // UI-P52 density pass: the rank type is drawn at 17 / 18 / 22 and display()
-    // renders it at 16 / 15 / 19 — under 20px, in Figtree 600.
-    expect(at(28)).toContain("font-size:17px");
-    expect(at(32)).toContain("font-size:17px");
-    expect(at(40)).toContain("font-size:20px");
-  });
-
-  it("draws the creator mark at 38×38, radius 13, with a 20px trophy, glowing only when highest", () => {
-    // UI-P52 density pass: the square 46 → 38; the radius and the icon are not in the table.
-    const highest = markup(<MarkTile tier="highest" caption="First hang" />);
-    expect(highest).toContain("width:38px;height:38px;border-radius:13px");
-    expect(highest).toContain('width="20"');
-    expect(highest).toContain("box-shadow:var(--rank-glow)");
-    expect(highest).toContain("First hang");
-    expect(markup(<MarkTile tier="rare" caption="x" />)).not.toContain("box-shadow");
   });
 });
 

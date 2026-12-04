@@ -6,7 +6,6 @@
 import { useState } from "react";
 
 import { PartViewer, type PartViewerMode } from "@/components/brand/PartViewer";
-import { MarkTile, RankRung, type RankTier } from "@/components/brand/RankRung";
 import { Timeline, type TimelineEvent } from "@/components/brand/Timeline";
 import { fixtures } from "@/dev/designFixtures";
 
@@ -22,7 +21,6 @@ const TABS = [
 
 type TabValue = (typeof TABS)[number]["value"];
 
-const TIERS: readonly RankTier[] = ["highest", "rare", "common", "none"];
 
 export function CompositionsSection() {
   const [tab, setTab] = useState<TabValue>("anatomy");
@@ -59,26 +57,6 @@ export function CompositionsSection() {
           <div style={{ width: 300 }}>
             <Timeline events={events} />
           </div>
-        </Example>
-      </Row>
-      <div style={{ height: 20 }} />
-      <Row style={{ alignItems: "flex-end", gap: 23 }}>
-        {([28, 32, 40] as const).map((size) => (
-          <Example key={size} caption={`rank rung · ${size}`}>
-            <Row gap={7}>
-              {TIERS.map((tier, i) => (
-                <RankRung key={tier} rank={i + 1} tier={tier} size={size} />
-              ))}
-            </Row>
-          </Example>
-        ))}
-        <Example caption="creator-mark tiles · highest, rare, common, none">
-          <Row gap={10} style={{ alignItems: "flex-start" }}>
-            <MarkTile tier="highest" caption="First hang" />
-            <MarkTile tier="rare" caption="Proven" />
-            <MarkTile tier="common" caption="Rebuilt" />
-            <MarkTile tier="none" caption="Unsolved" />
-          </Row>
         </Example>
       </Row>
     </Section>

@@ -13,7 +13,6 @@ import { Panel, PanelHead } from "@/components/brand/Panel";
 import { Plaque } from "@/components/brand/Plaque";
 import { Row as DataRow } from "@/components/brand/Row";
 import { Stat } from "@/components/brand/Stat";
-import { StreakDay, StreakWeek, type StreakDayState } from "@/components/brand/StreakDay";
 import { StripedBar } from "@/components/brand/StripedBar";
 import { Tile, Well } from "@/components/brand/Tile";
 import { Timeline } from "@/components/brand/Timeline";
@@ -101,17 +100,7 @@ function RefinedBlocks() {
   );
 }
 
-const WEEK: readonly [string, string, StreakDayState][] = [
-  ["Monday", "M", "active"],
-  ["Tuesday", "T", "active"],
-  ["Wednesday", "W", "frozen"],
-  ["Thursday", "T", "active"],
-  ["Friday", "F", "active"],
-  ["Saturday", "S", "none"],
-  ["Sunday", "S", "none"],
-];
-
-/** UI-P86 — the objects that carry the lamp: `components.html` Framed work and Streak days, `build-list.html` hero. */
+/** UI-P86 — the objects that carry the lamp: `components.html` Framed work, `build-list.html` hero. */
 function RefinedLampObjects() {
   return (
     <Row style={{ alignItems: "flex-end" }}>
@@ -129,15 +118,6 @@ function RefinedLampObjects() {
         <FramedWork lit width={56} height={36}>
           <CoverFallback seed="small" radius={2} />
         </FramedWork>
-      </Example>
-      <Example caption="streak days · lit, frozen, not lit">
-        <div style={{ width: 300 }}>
-          <StreakWeek>
-            {WEEK.map(([dayName, letter, state]) => (
-              <StreakDay key={dayName} dayName={dayName} letter={letter} state={state} />
-            ))}
-          </StreakWeek>
-        </div>
       </Example>
       <Example caption="hero · picture light, result window">
         <div style={{ position: "relative", width: 480, height: 280 }}>

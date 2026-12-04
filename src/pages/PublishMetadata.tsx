@@ -27,7 +27,6 @@ import {
 import { recomputeDerivedBio } from "@/lib/profile/recomputeDerivedBio";
 import {
   notifyReferencesReceived,
-  recomputeUserLevel,
 } from "@/lib/notifications";
 import { toast as sonnerToast } from "sonner";
 import { reportError } from "@/lib/errors/report";
@@ -237,9 +236,6 @@ export default function PublishMetadata() {
         // Refresh the author's derived bio in the background. Non-blocking.
         if (profile?.id) {
           void recomputeDerivedBio(profile.id);
-          // Recompute creator level — fires a system notification when the
-          // user crosses a threshold (reader → builder → creator → curator).
-          void recomputeUserLevel(profile.id).catch((error) => reportError(error, { source: "console", context: "PublishMetadata" }));
         }
 
         // Reference notifications: fan out to every referenced item's owner
