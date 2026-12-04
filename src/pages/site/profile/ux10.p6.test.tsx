@@ -38,7 +38,7 @@ describe("the four cards", () => {
   it("a post is the post card, a build its first post, a rebuild its Map card with Rebuilt from", () => {
     mount();
     const items = screen.getAllByTestId("profile-feed-item");
-    expect(within(items[0]).getByRole("heading", { name: "How do you rating a call summary?" })).toBeInTheDocument();
+    expect(within(items[0]).getByRole("heading", { name: "How do you score a call summary?" })).toBeInTheDocument();
     expect(items[1].querySelector('[data-testid="map-card"]')).toBeNull();
     expect(items[3].querySelector('[data-testid="map-card"]')).not.toBeNull();
     expect(items[3].textContent).toMatch(/^Rebuilt from /);
@@ -149,7 +149,7 @@ describe("Show more", () => {
   it("each card is an article labelled by its heading", () => {
     const entries = profileEntries(profileItems);
     mount({ entries, hasMore: false });
-    const articles = within(screen.getByRole("feed")).getAllByRole("article", { name: "How do you rating a call summary?" });
+    const articles = within(screen.getByRole("feed")).getAllByRole("article", { name: "How do you score a call summary?" });
     expect(articles.length).toBeGreaterThan(0);
     expect(screen.getAllByTestId("profile-feed-item")[0].getAttribute("aria-setsize")).toBe(String(entries.length));
   });

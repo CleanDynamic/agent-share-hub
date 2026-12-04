@@ -114,7 +114,7 @@ export const CHECKLIST_COPY = {
   postText: "Post text",
   /** UX-08 P1: the group under Required, and its one line. */
   opensTitle: "Opens on OpenBuilds",
-  opensWords: (n: number): string => `This opens ${n} still-open ${n === 1 ? "topic" : "topics"}`,
+  opensWords: (n: number): string => `This opens ${n} still-open ${n === 1 ? "post" : "posts"}`,
   opensIn: "In",
 } as const;
 

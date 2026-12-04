@@ -150,7 +150,7 @@ describe("the search page", () => {
     );
     fireEvent.change(await screen.findByRole("searchbox", { name: "Search builds" }), { target: { value: "invoice" } });
     expect(await screen.findByRole("heading", { name: "2 builds" }, { timeout: 3000 })).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "1 topic" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "1 post" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "3 people" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Invoice triage/ }).getAttribute("href")).toBe("/b2/invoice-triage");
     expect(screen.getByRole("link", { name: /How do I route invoices\?/ }).getAttribute("href")).toBe("/openbuilds/topics/t1");

@@ -509,7 +509,7 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
     const result = within(screen.getByTestId("build-viewer")).getByTestId("build-result");
-    expect(result.textContent).toContain("output");
+    expect(result.textContent).toContain("evidence");
     expect(result.textContent).toContain("29 Sep");
     expect(within(result).getByTestId("build-result-frame").textContent).toContain("214 invoices routed.");
   });

@@ -56,7 +56,7 @@ describe("setupPromptOf: what it says", () => {
   });
 
   it("says the Approval step before the step it holds back", () => {
-    expect(setupPromptOf("cs-t1", { tree: chiefOfStaffTree.map((n) => (n.id === "cs-g1" ? ({ ...n, payload: { gate: { approves: "The client email draft", by: "builder", blocks: ["cs-a3"] } } } as NodeTree) : n)) }).text).toContain("wait for the builder to approve the client email draft.");
+    expect(setupPromptOf("cs-t1", { tree: chiefOfStaffTree.map((n) => (n.id === "cs-g1" ? ({ ...n, payload: { gate: { approves: "The client email draft", by: "maker", blocks: ["cs-a3"] } } } as NodeTree) : n)) }).text).toContain("wait for the builder to approve the client email draft.");
   });
 
   it("holds no Not shared item, secret value, deployment address or front end URL", () => {

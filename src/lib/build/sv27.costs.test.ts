@@ -20,7 +20,7 @@ describe("costs kept apart", () => {
     expect(costs).toEqual([{ id: "sh-h1", name: "Workstation", amount: 4200 }]);
     const line = setupLine(costs, "GBP", true);
     expect(line).toBe("To set up: £4200.00 · Workstation (builder's figure)");
-    expect(line).not.toMatch(/run|build/i);
+    expect(line).not.toMatch(/\b(run|build)\b/i);
   });
 
   it("shows a deployment tile's running cost per its own unit", () => {

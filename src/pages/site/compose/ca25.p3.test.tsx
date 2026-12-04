@@ -100,7 +100,7 @@ const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "Pos
 describe("a posted build's title row", () => {
   it("says when it was posted, in place of Draft", () => {
     render(<Harness />);
-    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Published today/);
+    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Posted today/);
   });
 
   it("has Card, then View live (a link to /b2/{slug}), then the options button, and no Preview or Post", () => {
@@ -183,7 +183,7 @@ describe("the Unpublish window", () => {
     fireEvent.click(screen.getByTestId("unpublish-cancel"));
     expect(screen.queryByTestId("unpublish-window")).toBeNull();
     expect(onUnpublish).not.toHaveBeenCalled();
-    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Published/);
+    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Posted/);
   });
 
   it("Unpublish returns the page to a draft: Draft in the status line, Preview and Post in the row", async () => {
@@ -203,7 +203,7 @@ describe("the Unpublish window", () => {
     await ask();
     fireEvent.click(screen.getByTestId("unpublish-confirm"));
     await waitFor(() => expect(screen.queryByTestId("unpublish-window")).toBeNull());
-    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Published/);
+    expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Posted/);
     openMenu();
     await screen.findByTestId("published-copy-link");
     expect(screen.queryByRole("menuitem", { name: "Unpublish…" })).toBeNull();

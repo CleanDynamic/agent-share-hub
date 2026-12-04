@@ -91,6 +91,6 @@ describe("UX-07 P6: the column", () => {
   });
 
   it("is no checklist item, so it never blocks posting", () => {
-    expect(JSON.stringify(CHECKLIST_COPY).toLowerCase()).not.toContain("post");
+    expect(JSON.stringify(CHECKLIST_COPY).toLowerCase()).not.toContain("topic");
   });
 });

@@ -38,7 +38,7 @@ function mount(initial: ProfileDraft = draft()) {
         open
         onClose={onClose}
         initial={initial}
-        pinLabels={new Map([["post:t1", "How do you rating a call summary?"], ["build:b1", "Call notes"]])}
+        pinLabels={new Map([["post:t1", "How do you score a call summary?"], ["build:b1", "Call notes"]])}
         pictures={{ avatar: { url: null }, header: { url: null } }}
         onPicture={vi.fn()}
         onSave={onSave}
@@ -139,8 +139,8 @@ describe("Pinned and Side sections", () => {
   it("orders pins with Move up and Move down, and removes one; Save keeps the order", async () => {
     const { window, onSave } = mount();
     fireEvent.click(within(window).getByRole("button", { name: "Move Call notes up" }));
-    expect(within(window).getAllByTestId("customise-pin").map((row) => row.textContent?.split("Move")[0])).toEqual(["Call notes", "How do you rating a call summary?"]);
-    fireEvent.click(within(window).getByRole("button", { name: "Remove How do you rating a call summary?" }));
+    expect(within(window).getAllByTestId("customise-pin").map((row) => row.textContent?.split("Move")[0])).toEqual(["Call notes", "How do you score a call summary?"]);
+    fireEvent.click(within(window).getByRole("button", { name: "Remove How do you score a call summary?" }));
     fireEvent.click(within(window).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].pins).toEqual([{ kind: "build", id: "b1" }]);

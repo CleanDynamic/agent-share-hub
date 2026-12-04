@@ -18,10 +18,10 @@ const mount = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRout
 
 describe("UX-07 P2: the meta line", () => {
   it("names topics, replies and the topics the build started, each left out at zero", () => {
-    expect(discussedMeta({ topics: 3, replies: 6, started: 2 })).toBe("3 topics · 6 replies · used to start 2 topics");
-    expect(discussedMeta({ topics: 1, replies: 1, started: 1 })).toBe("1 topic · 1 reply · used to start 1 topic");
+    expect(discussedMeta({ topics: 3, replies: 6, started: 2 })).toBe("3 posts · 6 replies · used to start 2 posts");
+    expect(discussedMeta({ topics: 1, replies: 1, started: 1 })).toBe("1 post · 1 reply · used to start 1 post");
     expect(discussedMeta({ topics: 0, replies: 6, started: 0 })).toBe("6 replies");
-    expect(discussedMeta({ topics: 3, replies: 0, started: 2 })).toBe("3 topics · used to start 2 topics");
+    expect(discussedMeta({ topics: 3, replies: 0, started: 2 })).toBe("3 posts · used to start 2 posts");
     expect(discussedMeta({ topics: 0, replies: 0, started: 0 })).toBe("");
   });
 
