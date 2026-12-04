@@ -42,17 +42,28 @@ function view(over: Partial<ComposeViewProps> = {}) {
 }
 
 describe("ComposeView", () => {
-  it("shows the untitled heading and what is still needed", () => {
-    view({ title: "", slug: null, missing: ["a cover picture or video", "a prompt"] });
+  it("shows the untitled heading, and one line under Post for each thing missing", () => {
+    view({ title: "", slug: null, missing: ["title", "step"] });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Untitled build");
-    expect(screen.getByTestId("compose-status").textContent).toContain("still needs a cover picture or video, a prompt");
+    const lines = screen.getByTestId("publish-missing");
+    expect(Array.from(lines.querySelectorAll("li")).map((li) => li.textContent)).toEqual(["Add a title", "Add a step"]);
+    expect(screen.getByRole("link", { name: "Add a title" }).getAttribute("href")).toBe("#compose-title");
+    expect(screen.getByRole("link", { name: "Add a step" }).getAttribute("href")).toBe("#compose-steps");
+    expect(lines.textContent).not.toMatch(/\d/);
   });
 
-  it("keeps Publish clickable while something is missing", () => {
-    const base = view();
-    const button = screen.getByRole("button", { name: "Publish" });
-    expect((button as HTMLButtonElement).disabled).toBe(false);
+  it("blocks Post while a title or a step is missing", () => {
+    const base = view({ missing: ["step"] });
+    const button = screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
     fireEvent.click(button);
+    expect(base.onPublish).not.toHaveBeenCalled();
+  });
+
+  it("lets Post through, with no lines, once both exist", () => {
+    const base = view({ missing: [] });
+    expect(screen.queryByTestId("publish-missing")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     expect(base.onPublish).toHaveBeenCalledTimes(1);
   });
 

@@ -1013,7 +1013,7 @@ export function rebuildReadiness(
   changes: ChangeSet,
   note: string | null | undefined
 ): PublishReadiness {
-  const base = publishReadiness(draft.build, draft.tree, draft.nodeTypes);
+  const base = publishReadiness(draft.build, draft.tree);
   if (!base.ready) return base;
 
   // CS-09: a new title or description counts as a change, so it can be posted

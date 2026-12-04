@@ -46,7 +46,6 @@ const CARD: GalleryBuild = {
   repo_url: null,
   hero_node_id: null,
   cover_media_id: null,
-  completeness: 82,
   published_at: "2026-08-01T00:00:00.000Z",
   parent_build_id: null,
   rebuild_count: 2,

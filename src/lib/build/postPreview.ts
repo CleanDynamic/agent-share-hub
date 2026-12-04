@@ -61,7 +61,6 @@ export function draftGalleryBuild({ build, title, doc, media, makerId, now }: Dr
     repo_url: build?.repo_url ?? null,
     hero_node_id: build?.hero_node_id ?? null,
     cover_media_id: build?.cover_media_id ?? null,
-    completeness: build?.completeness ?? null,
     published_at: new Date(now).toISOString(),
     parent_build_id: build?.parent_build_id ?? null,
     rebuild_count: build?.rebuild_count ?? 0,

@@ -1,6 +1,6 @@
 // UX-10 P5 and P7: what the record line and the side column count, in one request (get_profile_side, 20261109120000).
 //
-// Every count is what the reader may see. The function may still return a level; the page does not read it.
+// Every count is what the reader may see. A level is not part of the answer.
 // A private profile the reader does not follow answers null: nothing to count.
 
 import { supabase } from "@/integrations/supabase/client";

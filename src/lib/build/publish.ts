@@ -1,33 +1,10 @@
-// Publishing a build: the one write that makes a record readable, and the
-// question asked before it.
+// Publishing a build: the one write that makes a record readable, and the question asked before it.
 //
-// PUBLICATION IS UNGATED ON COMPLETENESS. This is the decision the handover is
-// explicit about and the thing most likely to be quietly re-litigated later, so
-// it is written down here rather than left to be inferred from the code: a
-// creator who has said what their build does, shown the thing someone would
-// run, and shown that it worked has a publishable record. Nothing about cost,
-// prerequisites, audience or links stands between them and a live page. Those
-// fields raise completeness, and completeness decides GALLERY PLACEMENT — a
-// different question, answered in gallery.ts, at query time.
-//
-// So the two gates are deliberately different in kind:
-//
-//   publish   three named requirements, tested one at a time, so a control
-//             that stays disabled can say which one is outstanding
-//   gallery   a score against a shape's threshold, computed when the gallery
-//             is queried and never stored
-//
-// A record below the gallery threshold is not rejected and is never described
-// that way. It is live, forkable and on its creator's profile; the gallery is
-// something further it can reach.
+// THE QUESTION IS PLAIN: a title, and at least one step (publishCheck.ts). Cost, prerequisites, audience, links, a cover
+// and a description are the builder's to add, and nothing about them stands between a builder and a live page. Nothing is
+// scored.
 
-import {
-  MINIMUM_PUBLISHABLE_KEYS,
-  computeCompleteness,
-  type Completeness,
-  type CompletenessSource,
-  type MissingItem,
-} from "./signals";
+import { UNTITLED_TITLE, hasPlacedStep, hasTitle, publishNeeds, type PublishNeed } from "./publishCheck";
 import { getBuildHeader, updateBuild } from "./builds";
 import type {
   Build,
@@ -37,17 +14,10 @@ import type {
   NodeType,
 } from "./types";
 
-/** SV-07 P8: the title a new draft is given until its maker names it. A build with it, or with none, is not published. */
-export const UNTITLED_TITLE = "Untitled build";
+export { UNTITLED_TITLE, hasTitle };
 
 /** SV-07 P8: what every publish path says when the build has no title. */
 export const NO_TITLE = "Give the build a title before you publish it.";
-
-/** SV-07 P8: whether a build has a title of its own: not empty, and not the one a new draft is given. */
-export const hasTitle = (title: string | null | undefined): boolean => {
-  const trimmed = (title ?? "").trim();
-  return trimmed !== "" && trimmed !== UNTITLED_TITLE;
-};
 
 /** UX-01 P2: what a live build's title field says when it is emptied, or set back to the one a new draft is given. */
 export const LIVE_NEEDS_TITLE = "A published build needs a title.";
@@ -56,59 +26,28 @@ export const LIVE_NEEDS_TITLE = "A published build needs a title.";
 export const refusesLiveTitle = (status: string | null | undefined, title: string | null | undefined): boolean => (status === "published" || status === "gallery") && !hasTitle(title);
 
 /** The columns publishReadiness reads, so a caller can pass a stub. */
-export type PublishSource = CompletenessSource;
+export type PublishSource = Pick<Build, "title">;
 
 export interface PublishReadiness {
-  /** True when all three minimum requirements are met. */
+  /** True when nothing is missing. */
   ready: boolean;
   /**
-   * The outstanding minimum requirements, in rule order. Empty when ready.
-   * These are instructions to the creator, never verdicts on the build.
+   * What is missing, in order. Empty when ready. These are instructions to the builder, never verdicts on the build.
    */
-  blocking: MissingItem[];
+  blocking: PublishNeed[];
   /**
-   * One sentence naming the missing piece, for the disabled control to show.
-   * null when ready.
+   * One sentence naming the first missing piece, for the disabled control to show. null when ready.
    */
   reason: string | null;
 }
 
 /**
- * Whether this record can be published, and if not, what is missing.
+ * Whether this build can be posted, and if not, what is missing: a title and one step.
  *
- * Reads the SAME rule table completeness does, filtered to the three minimum
- * requirements — so a record that satisfies the checklist's first three rows is
- * by construction publishable, and a creator is never told two different
- * stories about the same field.
- *
- * `tree` is the PLACED tree. Tray nodes do not count: unplaced material is not
- * part of the record, and publishing a build whose only evidence is sitting in
- * the tray would put a page in front of readers with nothing on it.
- *
- * A caller that already holds a Completeness — the compose workspace does,
- * memoised — should use readinessFrom instead and skip the second tree walk.
+ * `tree` is the PLACED tree. Tray nodes do not count: unplaced material is not part of the build.
  */
-export function publishReadiness(
-  build: PublishSource,
-  tree: NodeTree[],
-  nodeTypes: NodeType[]
-): PublishReadiness {
-  return readinessFrom(computeCompleteness(build, tree, nodeTypes));
-}
-
-/**
- * The same answer, from a Completeness already computed.
- *
- * The three minimum requirements are a SUBSET of every shape's rules, so the
- * outstanding ones are already in `missing` and there is nothing to work out
- * twice. This is what the compose top bar calls: it re-renders on every
- * keystroke of the title, and walking a build's whole tree per keystroke to
- * re-derive a list the hook is already holding is work nobody asked for.
- */
-export function readinessFrom(completeness: Completeness): PublishReadiness {
-  const minimum = new Set<string>(MINIMUM_PUBLISHABLE_KEYS);
-  const blocking = completeness.missing.filter((item) => minimum.has(item.key));
-
+export function publishReadiness(build: PublishSource, tree: NodeTree[]): PublishReadiness {
+  const blocking = publishNeeds({ title: build.title, hasStep: hasPlacedStep(tree) });
   return {
     ready: blocking.length === 0,
     blocking,
@@ -123,13 +62,13 @@ export function readinessFrom(completeness: Completeness): PublishReadiness {
  * control nobody reads. The first outstanding requirement is the next thing to
  * do, and the rest surface as they are cleared.
  */
-function publishReason(blocking: MissingItem[]): string {
+function publishReason(blocking: PublishNeed[]): string {
   const remaining = blocking.length - 1;
   const tail =
     remaining > 0
       ? ` Then ${remaining} more thing${remaining === 1 ? "" : "s"} to go.`
       : "";
-  return `To publish, ${blocking[0].copy}.${tail}`;
+  return `${blocking[0].copy}.${tail}`;
 }
 
 /** The columns publishBuild reads before it decides what to write. */

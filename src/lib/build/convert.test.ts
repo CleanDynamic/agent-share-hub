@@ -57,9 +57,6 @@ function item(overrides: Partial<SourceItem> = {}): SourceItem {
     file_url: null,
     use_instructions: null,
     what_to_expect: null,
-    monetisation_type: "paid",
-    price_gbp: 12.5,
-    donation_enabled: true,
     ...overrides,
   };
 }
@@ -422,9 +419,9 @@ describe("planning a whole post", () => {
     );
     expect(plan.header.made_with).toEqual(["Claude", "n8n"]);
     expect(plan.header.made_for).toEqual(["Lawyer", "Founder"]);
-    expect(plan.header.monetisation_type).toBe("paid");
-    expect(plan.header.price_gbp).toBe(12.5);
-    expect(plan.header.donation_enabled).toBe(true);
+    expect(plan.header).not.toHaveProperty("monetisation_type");
+    expect(plan.header).not.toHaveProperty("price_gbp");
+    expect(plan.header).not.toHaveProperty("donation_enabled");
     expect(plan.header.status).toBe("draft");
   });
 
@@ -471,9 +468,6 @@ describe("converting a post", () => {
     expect(createBuild.mock.calls[0][0]).toMatchObject({ title: "Inbox triage agent" });
     expect(updateBuild).toHaveBeenCalledWith(BUILD_ID, {
       source_content_item_id: ITEM_ID,
-      monetisation_type: "paid",
-      price_gbp: 12.5,
-      donation_enabled: true,
     });
     expect(build.status).toBe("draft");
 

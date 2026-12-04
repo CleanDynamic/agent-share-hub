@@ -1,12 +1,12 @@
 import { db } from "@/lib/social/types";
 import { parseCrop, parseProfileSettings } from "./settings";
-import type { ProfileSummary, ProfileLevel } from "./types";
+import type { ProfileSummary } from "./types";
 
 const UUID_RX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PROFILE_COLUMNS =
-  "id, username, display_name, avatar_url, banner_url, bio, website_url, location, follower_count, following_count, created_at, is_verified, level, derived_bio, last_derived_at, is_private, avatar_crop, banner_crop, avatar_alt, banner_alt, about, links, profile_settings";
+  "id, username, display_name, avatar_url, banner_url, bio, website_url, location, follower_count, following_count, created_at, is_verified, derived_bio, last_derived_at, is_private, avatar_crop, banner_crop, avatar_alt, banner_alt, about, links, profile_settings";
 
 /** The profile row as PROFILE_COLUMNS reads it, with the reader's follow when one was asked for. */
 interface ProfileRow {
@@ -22,7 +22,6 @@ interface ProfileRow {
   following_count: number | null;
   created_at: string;
   is_verified: boolean | null;
-  level: ProfileLevel | null;
   derived_bio: string | null;
   is_private: boolean | null;
   avatar_crop: unknown;
@@ -76,7 +75,6 @@ export async function getProfileSummary(
     coverUrl: profile.banner_url ?? null,
     isVerified: !!profile.is_verified,
     isPrivate: !!profile.is_private,
-    level: profile.level ?? "reader",
     domain: null,
     derivedBio: profile.derived_bio ?? null,
     customBio: profile.bio ?? null,

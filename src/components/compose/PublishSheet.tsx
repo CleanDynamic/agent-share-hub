@@ -57,7 +57,8 @@ import {
   type GalleryBuild,
   type GalleryMedia,
   type GalleryNode,
-  type MissingItem,
+  type PublishNeed,
+  type PublishNeedKey,
   type NodeTree,
   type PublishReadiness,
   type RequirementKey,
@@ -228,7 +229,6 @@ function previewBuild(
       repo_url: build.repo_url,
       hero_node_id: cover ? PREVIEW_COVER_NODE_ID : null,
       cover_media_id: build.cover_media_id,
-      completeness: build.completeness,
       published_at: build.published_at,
       // The lineage columns the card reads (NS-P40). Copied through rather than
       // defaulted, so the preview shows what the row holds — including a
@@ -257,9 +257,9 @@ function focusCoverStrip(): void {
   (target ?? drop)?.focus?.();
 }
 
-/** The Description field the card's own description line is rendered from. */
-function focusOutcome(): void {
-  const input = document.querySelector<HTMLInputElement>('[data-testid="outcome-input"]');
+/** The build's title, in the bar above. */
+function focusTitle(): void {
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Build title"]');
   if (!input) return;
   input.scrollIntoView?.({ block: "center" });
   input.focus();
@@ -364,12 +364,13 @@ export function PublishSheet({
   );
 
   const onRow = useCallback(
-    (key: RequirementKey) => {
-      if (key === "outcome") {
-        goTo(focusOutcome);
+    (key: PublishNeedKey) => {
+      if (key === "title") {
+        goTo(focusTitle);
         return;
       }
-      goTo(() => onFocusRequirement?.(key));
+      // A step: the panel's row that adds the first one.
+      goTo(() => onFocusRequirement?.("instruction_or_artefact"));
     },
     [goTo, onFocusRequirement]
   );
@@ -678,7 +679,7 @@ function ChecklistRow({
   blocks,
   onClick,
 }: {
-  item: MissingItem;
+  item: PublishNeed;
   blocks: boolean;
   onClick: () => void;
 }) {

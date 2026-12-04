@@ -47,7 +47,8 @@ import { DM_MONO, FIGTREE, display, textStep } from "@/lib/theme/type";
 import { Field, TextButton } from "./composeControls";
 import { SaveLine } from "./SaveLine";
 import { fieldBase, useRing } from "./composeFields";
-import { DESCRIPTION_MAX, isUntitled, UNTITLED, type MadeWithChip, type SaveState } from "./composeModel";
+import { DESCRIPTION_MAX, isUntitled, PUBLISH_WORDS, UNTITLED, type MadeWithChip, type PublishKey, type SaveState } from "./composeModel";
+import { PUBLISH_NEED_ANCHOR } from "@/lib/build/publishCheck";
 import { MadeWithLine } from "./MadeWithLine";
 import { MoreDetails, type ComposeDetailKey, type ComposeDetails } from "./MoreDetails";
 import { PromptsPanel, type ComposePromptRow, type PromptFocus } from "./PromptsPanel";
@@ -96,8 +97,8 @@ export interface ComposeViewProps {
   /** CA-23: when the last write landed, and the writes waiting for a connection. */
   lastSavedAt?: Date | null;
   pendingWrites?: number;
-  /** What publishing still needs, in plain words and in order. */
-  missing: readonly string[];
+  /** What posting still needs, in order: a title, a step. Each is one line under the Post button, linked to where it is fixed. */
+  missing: readonly PublishKey[];
 
   /** On /compose/new: the text link to the paste-a-transcript and repo intake. */
   intakeHref?: string | null;
@@ -444,6 +445,21 @@ function Skeletons({ phone }: { phone: boolean }) {
 
 /* ── the view ── */
 
+/** The plain list under Post: one line per missing thing ("Add a title"), each a link to where it is fixed. No number, no bar. */
+function MissingLines({ keys }: { keys: readonly PublishKey[] }) {
+  return (
+    <ul data-testid="publish-missing" style={{ listStyle: "none", margin: "6px 0 0", padding: 0, fontFamily: FIGTREE, fontSize: textStep.meta }}>
+      {keys.map((key) => (
+        <li key={key} data-testid={`publish-missing-${key}`}>
+          <a href={`#${PUBLISH_NEED_ANCHOR[key]}`} style={{ color: t.text2, textDecoration: "underline" }}>
+            {PUBLISH_WORDS[key]}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ComposeView(props: ComposeViewProps) {
   const phone = useIsPhone();
   const tier = useWidthTier();
@@ -468,7 +484,6 @@ export function ComposeView(props: ComposeViewProps) {
     <p data-testid="compose-status" style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: textStep.meta, color: t.text2 }}>
       {published ? "Published" : "Draft"}
       <SaveLine save={save} lastSavedAt={props.lastSavedAt} pending={props.pendingWrites} onRetry={props.onRetrySave} />
-      {needs && !published ? ` · still needs ${missing.join(", ")}` : null}
     </p>
     {props.intakeHref ? (
       <Link to={props.intakeHref} style={{ display: "inline-block", marginTop: 6, fontFamily: FIGTREE, fontSize: textStep.body, color: t.text2 }}>
@@ -479,8 +494,9 @@ export function ComposeView(props: ComposeViewProps) {
   );
 
   const publishLabel = published ? "Published" : props.publishing ? "Publishing…" : "Publish";
-  const publishDisabled = Boolean(published) || props.publishing;
-  const publishStyle: CSSProperties | undefined = needs && !published ? { opacity: 0.7 } : undefined;
+  // The plain check (publishCheck.ts) blocks Post until a title and a step both exist.
+  const publishDisabled = Boolean(published) || props.publishing || needs;
+  const lines = needs && !published ? <MissingLines keys={missing} /> : null;
 
   const heading = (
     <h1
@@ -567,7 +583,7 @@ export function ComposeView(props: ComposeViewProps) {
           onAudience={props.onAudience}
           audienceOptions={props.audienceOptions}
         />
-        {promptsPanel}
+        <div id="compose-steps">{promptsPanel}</div>
         {oneColumn ? sessionsPanel : null}
         {madeWithLine}
         {moreDetails}
@@ -632,9 +648,10 @@ export function ComposeView(props: ComposeViewProps) {
             Preview
           </LinkButton>
           <div style={{ flexGrow: 1 }}>
-            <Button size={48} fontSize={textStep.body} fullWidth disabled={publishDisabled} onClick={props.onPublish} style={publishStyle}>
+            <Button size={48} fontSize={textStep.body} fullWidth disabled={publishDisabled} onClick={props.onPublish}>
               {publishLabel}
             </Button>
+            {lines}
           </div>
         </div>
       </div>
@@ -652,9 +669,12 @@ export function ComposeView(props: ComposeViewProps) {
           <LinkButton to={props.slug ? `/b2/${props.slug}` : null} size={42} fontSize={textStep.body} variant="secondary">
             Preview
           </LinkButton>
-          <Button size={42} fontSize={textStep.body} disabled={publishDisabled} onClick={props.onPublish} style={publishStyle}>
-            {publishLabel}
-          </Button>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+            <Button size={42} fontSize={textStep.body} disabled={publishDisabled} onClick={props.onPublish}>
+              {publishLabel}
+            </Button>
+            {lines}
+          </div>
         </div>
       </div>
       {banner}

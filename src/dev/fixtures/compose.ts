@@ -8,7 +8,6 @@
    already added — session 1's first and third, and session 2's first. */
 
 import type { DesignState } from "@/dev/useDesignTheme";
-import { PUBLISH_WORDS } from "@/pages/site/compose/composeModel";
 import type { ComposeSession, ComposeViewProps } from "@/pages/site/compose/ComposeView";
 
 const noop = () => undefined;
@@ -54,7 +53,7 @@ export function composeViewProps(state: DesignState = "populated"): ComposeViewP
     audienceOptions: ["photographers", "families", "designers"],
     save: "idle",
     onRetrySave: noop,
-    missing: empty ? [PUBLISH_WORDS.evidence, PUBLISH_WORDS.title, PUBLISH_WORDS.outcome, PUBLISH_WORDS.instruction_or_artefact] : [PUBLISH_WORDS.evidence],
+    missing: empty ? ["title", "step"] : [],
     slug: empty ? null : "photo-renamer-by-date-taken-k3f9x1",
     published: null,
     publishing: false,

@@ -111,7 +111,6 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import {
-  MINIMUM_PUBLISHABLE_SCORE,
   SHAPE_RULES,
   computeCompleteness,
   type CompletenessSource,
@@ -243,15 +242,14 @@ describe("computeCompleteness — the minimum publishable record", () => {
   const MINIMUM_TREE = [node("prompt"), node("result")];
 
   it.each(ALL_SHAPES)(
-    "clears the publishable mark on a %s with only those three",
+    "lists none of those three as missing on a %s that has them",
     (shape) => {
-      const { score, missing } = computeCompleteness(
+      const { missing } = computeCompleteness(
         { ...EMPTY_BUILD, shape, outcome: "It does the thing." },
         MINIMUM_TREE,
         NODE_TYPES
       );
 
-      expect(score).toBeGreaterThanOrEqual(MINIMUM_PUBLISHABLE_SCORE);
       expect(missing.map((item) => item.key)).not.toContain("outcome");
       expect(missing.map((item) => item.key)).not.toContain(
         "instruction_or_artefact"
@@ -263,13 +261,12 @@ describe("computeCompleteness — the minimum publishable record", () => {
   it.each(ALL_SHAPES)(
     "reports all three as missing on an empty %s record",
     (shape) => {
-      const { score, missing } = computeCompleteness(
+      const { missing } = computeCompleteness(
         { ...EMPTY_BUILD, shape },
         [],
         NODE_TYPES
       );
 
-      expect(score).toBeLessThan(MINIMUM_PUBLISHABLE_SCORE);
       expect(missing.map((item) => item.key)).toEqual(
         expect.arrayContaining(["outcome", "instruction_or_artefact", "evidence"])
       );
@@ -280,20 +277,11 @@ describe("computeCompleteness — the minimum publishable record", () => {
     expect(SHAPE_RULES.prompt.length).toBeLessThan(SHAPE_RULES.app.length);
   });
 
-  it("weights every shape so the three core items alone clear the mark", () => {
+  it("lists each requirement once per shape, and opens with the three core ones", () => {
     for (const shape of ALL_SHAPES) {
-      const rules = SHAPE_RULES[shape];
-      const total = rules.reduce((sum, rule) => sum + rule.weight, 0);
-      const core = rules
-        .filter((rule) =>
-          ["outcome", "instruction_or_artefact", "evidence"].includes(rule.key)
-        )
-        .reduce((sum, rule) => sum + rule.weight, 0);
-
-      expect(rules).toHaveLength(new Set(rules.map((r) => r.key)).size);
-      expect(Math.round((core / total) * 100)).toBeGreaterThanOrEqual(
-        MINIMUM_PUBLISHABLE_SCORE
-      );
+      const keys = SHAPE_RULES[shape].map((rule) => rule.key);
+      expect(keys).toHaveLength(new Set(keys).size);
+      expect(keys.slice(0, 3)).toEqual(["outcome", "instruction_or_artefact", "evidence"]);
     }
   });
 });
@@ -301,15 +289,13 @@ describe("computeCompleteness — the minimum publishable record", () => {
 // --- acceptance 5 ------------------------------------------------------------
 
 describe("computeCompleteness — the seeded app build", () => {
-  it("lands under 100, missing only the prerequisites", () => {
-    const { score, missing } = computeCompleteness(
+  it("misses only the prerequisites", () => {
+    const { missing } = computeCompleteness(
       SEEDED_APP,
       SEEDED_APP_TREE,
       NODE_TYPES
     );
 
-    expect(score).toBeLessThan(100);
-    expect(score).toBeGreaterThanOrEqual(MINIMUM_PUBLISHABLE_SCORE);
     expect(missing.map((item) => item.key)).toEqual(["prerequisite"]);
   });
 

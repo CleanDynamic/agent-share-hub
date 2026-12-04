@@ -683,7 +683,7 @@ describe("rebuildReadiness", () => {
 
     // The draft is publishable on its own terms. The rebuild rule is the only
     // thing standing between it and a live page.
-    expect(publishReadiness(draft.build, draft.tree, draft.nodeTypes).ready).toBe(true);
+    expect(publishReadiness(draft.build, draft.tree).ready).toBe(true);
 
     expect(rebuildReadiness(source, draft, changes, NOTE)).toEqual({
       ready: false,

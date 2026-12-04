@@ -30,7 +30,7 @@ import { SeoHead } from "@/components/SeoHead";
 import { useMediaSrc } from "@/components/build/MediaFigure";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useComposeBuild, composeBuildQueryKey } from "@/hooks/useComposeBuild";
-import { computeCompleteness, createBuild, getGalleryFacets, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
+import { createBuild, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
 import type { BuildMedia, BuildPatch, NodeTree } from "@/lib/build";
 import {
   addComposerCover,
@@ -51,7 +51,6 @@ import {
   madeWithChips,
   missingForPublish,
   parseAudience,
-  PUBLISH_WORDS,
   saveState,
   UNTITLED,
 } from "./composeModel";
@@ -304,12 +303,9 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
 
   /* ── publish ── */
 
-  /* CA-12 P8: only a prompt, an agent or a team is "a prompt"; a file, a tool or a result is not. */
-  const hasPrompt = useMemo(() => {
-    const some = (list: readonly NodeTree[]): boolean => list.some((node) => ["prompt", "agent_config", "team"].includes(node.type) || some(node.children ?? []));
-    return some(nodes.tree);
-  }, [nodes.tree]);
-  const missing = useMemo(() => missingForPublish({ title, completeness: compose.completeness, hasPrompt }), [title, compose.completeness, hasPrompt]);
+  /* A step is any placed node that is not a gap: a prompt, an agent, a file, a tool or a result. */
+  const hasStep = useMemo(() => hasPlacedStep(nodes.tree), [nodes.tree]);
+  const missing = useMemo(() => missingForPublish({ title, hasStep }), [title, hasStep]);
 
   /* UX-08 P1: the spaces the publish checklist chose for the still-open topics (none by default); the page sets it, publish reads it. */
   const stillOpenSpaces = useRef<readonly string[]>([]);
@@ -317,8 +313,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   const onPublish = async (): Promise<void> => {
     // What is still waiting to be written goes first, and is counted.
     await Promise.all([prompts.flush(), details.flush()]);
-    const counted = compose.build ? computeCompleteness(compose.build, nodes.current(), compose.nodeTypes) : null;
-    const needed = missingForPublish({ title, completeness: counted ?? compose.completeness, hasPrompt });
+    const needed = missingForPublish({ title, hasStep: hasPlacedStep(nodes.current()) });
     // CA-25: the checklist names what is missing before Publish gets here; this only keeps an unfinished build from going live.
     if (needed.length > 0) return;
     try {
@@ -390,7 +385,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     save: saveState({ isSaving: compose.isSaving || Boolean(compose.saveError && !compose.saveFailure), saveError: compose.saveFailure, lastSavedAt: compose.lastSavedAt }),
     lastSavedAt: compose.lastSavedAt,
     onRetrySave: () => (compose.saveFailure ? compose.retrySave() : compose.patchBuild({ title: title.trim() || UNTITLED })),
-    missing: missing.map((key) => PUBLISH_WORDS[key]),
+    missing,
     intakeHref: buildId ? null : "/compose/start",
     slug: build?.slug ?? null,
     published,

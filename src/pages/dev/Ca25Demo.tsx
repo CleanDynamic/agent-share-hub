@@ -52,7 +52,7 @@ export default function Ca25Demo({ fit = "board", state = "populated" }: DesignP
   const sources = sandboxSourcesProps("bakery", state);
   const list = sandboxListProps("bakery");
   const input = useMemo<ChecklistInput>(() => {
-    if (show === "checklist-full") return { ...BASE, missing: ["evidence", "title"], title: "", cover: null };
+    if (show === "checklist-full") return { ...BASE, missing: ["step", "title"], title: "", cover: null };
     if (show === "confirm") return { ...BASE, appless: [], cardFilled: true };
     return BASE;
   }, [show]);

@@ -101,7 +101,7 @@ describe("publishChecklist recommended items", () => {
 
 describe("publishChecklist line and need", () => {
   it("counts what is open, and leaves out a part with none", () => {
-    expect(publishChecklist({ ...base, missing: ["evidence", "title"], cardFilled: false, appless: [{ key: "a", number: 1 }] }).line).toBe("2 required · 2 recommended");
+    expect(publishChecklist({ ...base, missing: ["step", "title"], cardFilled: false, appless: [{ key: "a", number: 1 }] }).line).toBe("2 required · 2 recommended");
     expect(publishChecklist({ ...base, cardFilled: false, appless: [{ key: "a", number: 1 }] }).line).toBe("2 recommended");
     expect(publishChecklist({ ...base, missing: ["title"] }).line).toBe("1 required");
   });

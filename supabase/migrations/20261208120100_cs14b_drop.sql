@@ -98,7 +98,7 @@ END;
 $drop$;
 
 -- 3. Stop, with nothing changed, if a function that stays still reads what this file drops. The usual cause is that
---    20261208120000_cs14b_readers.sql has not been applied. The whole file is one transaction, so nothing is half done.
+--    20261208120000_cs14b_readers.sql has not been applied. The runner normally wraps a file in one transaction, so a stop leaves nothing changed; if yours does not, the triggers and functions above are already gone when it stops: apply the readers file and run this one again (it is safe to run twice).
 DO $check$
 DECLARE
   _left text;

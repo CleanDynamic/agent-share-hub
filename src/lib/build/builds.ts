@@ -34,7 +34,7 @@ import {
 // (`sessions`, `sessions_meta`: the sessions made here, their app and their day, and which were added the CA-12 way), and a
 // record without it showed none of them after a reload.
 export const BUILD_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id, post_doc, making";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id, post_doc, making";
 
 /**
  * SV-03 P2: BUILD_COLUMNS without `post_doc` and `making`, the two large ones. A list of builds (a maker's builds, their
@@ -43,7 +43,7 @@ export const BUILD_COLUMNS =
  * One string literal for the same reason as above: PostgREST parses the list at the type level.
  */
 export const BUILD_LIST_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id";
 
 /** A build as a list reads it: the header with no post and no making. */
 export type BuildListRow = Omit<Build, "post_doc" | "making">;

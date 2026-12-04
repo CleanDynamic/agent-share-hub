@@ -18,9 +18,6 @@ export type SideKey = (typeof SIDE_KEYS)[number];
 export const NOTES_VISIBLE = ["everyone", "followers", "only_me"] as const;
 export type NotesVisible = (typeof NOTES_VISIBLE)[number];
 
-export const LEVEL_VISIBLE = ["everyone", "only_me"] as const;
-export type LevelVisible = (typeof LEVEL_VISIBLE)[number];
-
 export interface SideSection {
   key: SideKey;
   hidden: boolean;
@@ -31,7 +28,6 @@ export interface ProfileSettings {
   buildDisplay: BuildDisplay;
   sideSections: SideSection[];
   notesVisible: NotesVisible;
-  levelVisible: LevelVisible;
 }
 
 /** The order and look a profile has before its owner changes anything. */
@@ -40,7 +36,6 @@ export const DEFAULT_SETTINGS: ProfileSettings = {
   buildDisplay: "first_post",
   sideSections: SIDE_KEYS.map((key) => ({ key, hidden: false })),
   notesVisible: "everyone",
-  levelVisible: "everyone",
 };
 
 export const ONE_LINE_MAX = 160;
@@ -52,7 +47,7 @@ export const LINK_MAX_CHARS = 200;
 export const PINS_MAX = 3;
 export { ALT_MAX };
 
-const KNOWN_KEYS = ["feed_filter", "build_display", "side_sections", "notes_visible", "level_visible"] as const;
+const KNOWN_KEYS = ["feed_filter", "build_display", "side_sections", "notes_visible"] as const;
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T =>
   typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -79,7 +74,6 @@ export function parseProfileSettings(raw: unknown): ProfileSettings {
     buildDisplay: oneOf(BUILD_DISPLAYS, s.build_display, DEFAULT_SETTINGS.buildDisplay),
     sideSections: sideSectionsOf(s.side_sections),
     notesVisible: oneOf(NOTES_VISIBLE, s.notes_visible, DEFAULT_SETTINGS.notesVisible),
-    levelVisible: oneOf(LEVEL_VISIBLE, s.level_visible, DEFAULT_SETTINGS.levelVisible),
   };
 }
 
@@ -90,7 +84,6 @@ export function storedSettings(settings: ProfileSettings): Record<(typeof KNOWN_
     build_display: settings.buildDisplay,
     side_sections: settings.sideSections.map(({ key, hidden }) => ({ key, hidden })),
     notes_visible: settings.notesVisible,
-    level_visible: settings.levelVisible,
   };
 }
 
@@ -104,7 +97,6 @@ export function settingsProblem(raw: unknown): string | null {
   if (bad(FEED_FILTERS, "feed_filter")) return "Unknown feed filter.";
   if (bad(BUILD_DISPLAYS, "build_display")) return "Unknown build display.";
   if (bad(NOTES_VISIBLE, "notes_visible")) return "Unknown setting for notes.";
-  if (bad(LEVEL_VISIBLE, "level_visible")) return "Unknown setting for your level.";
   if ("side_sections" in s) {
     const list = s.side_sections;
     if (!Array.isArray(list) || list.length > SIDE_KEYS.length) return "Unknown side sections.";

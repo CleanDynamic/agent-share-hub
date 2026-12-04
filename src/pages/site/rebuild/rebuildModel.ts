@@ -7,7 +7,6 @@
 import type { CSSProperties } from "react";
 
 import {
-  MINIMUM_PUBLISHABLE_KEYS,
   NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   changeCount,
@@ -383,8 +382,6 @@ export function changesEyebrow(groups: readonly ChangeGroupView[]): string {
 /* ══ readiness ═══════════════════════════════════════════════════════════════ */
 
 export interface ReadinessView {
-  /** How much of the gate is met: the three things every record needs, and having changed something. */
-  pct: number;
   /** "One thing before it can be published", "{n} things before it can be published", "Ready to publish". */
   headline: string;
   /** The first thing still missing, as a sentence. Null when nothing is. */
@@ -398,8 +395,8 @@ const sentence = (copy: string): string => {
 };
 
 /**
- * The gate rebuildReadiness() keeps, as a figure and a sentence: the three
- * minimum publish requirements, then the two a rebuild adds — it has to change
+ * The gate rebuildReadiness() keeps, as a headline and a sentence: the plain check every Post step uses (a title and one
+ * step), then the two a rebuild adds — it has to change
  * something (a part added, removed or edited, or the title or outcome rewritten:
  * the gate's own rule, read the same way) and say what and why in a note (CS-09). The base requirements come first, as
  * the gate reports them.
@@ -407,11 +404,9 @@ const sentence = (copy: string): string => {
 export function readinessView(readiness: PublishReadiness, changes: ChangeSet): ReadinessView {
   const diverged = changeCount(changes) > 0 || changes.outcome_changed || changes.title_changed;
   const noteMissing = readiness.reason === NOTE_REQUIRED_REASON;
-  // The three minimum requirements, having changed something, and the note (CS-09).
-  const total = MINIMUM_PUBLISHABLE_KEYS.length + 2;
-  const outstanding = Math.min(total, readiness.blocking.length + (diverged ? 0 : 1) + (noteMissing ? 1 : 0));
+  // What the plain check names, having changed something, and the note (CS-09).
+  const outstanding = readiness.blocking.length + (diverged ? 0 : 1) + (noteMissing ? 1 : 0);
   return {
-    pct: Math.round(((total - outstanding) / total) * 100),
     headline:
       outstanding === 0
         ? "Ready to publish"

@@ -25,7 +25,7 @@ export interface Source {
 }
 
 export const SOURCES: readonly Source[] = [
-  { key: "profile", table: "profiles", by: "id", columns: "id, username, display_name, bio, location, website_url, twitter_handle, avatar_url, banner_url, joined_at, is_private, notification_preferences, user_interests, user_ai_tools, level" },
+  { key: "profile", table: "profiles", by: "id", columns: "id, username, display_name, bio, location, website_url, twitter_handle, avatar_url, banner_url, joined_at, is_private, notification_preferences, user_interests, user_ai_tools" },
   { key: "builds", table: "builds", by: "creator_id", not: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, live_url, repo_url, parent_build_id, published_at, created_at, updated_at" },
   { key: "drafts", table: "builds", by: "creator_id", also: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, created_at, updated_at" },
   { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, still_open, tags, created_at, updated_at" },
@@ -38,7 +38,6 @@ export const SOURCES: readonly Source[] = [
   { key: "build_saves", table: "build_saves", by: "user_id", columns: "build_id, created_at" },
   { key: "collections", table: "collections", by: "owner_id", columns: "id, slug, title, description, is_public, item_count, created_at, updated_at" },
   { key: "comments", table: "build_comments", by: "author_id", columns: "id, build_id, node_id, parent_id, body, created_at, edited_at" },
-  { key: "reproductions", table: "build_reproductions", by: "user_id", columns: "build_id, worked, model_used, note, result, confirmed_at" },
   { key: "messages_sent", table: "dm_messages", by: "sender_id", columns: "id, thread_id, message_type, text_content, body, image_url, voice_url, sent_at" },
   { key: "thread_memberships", table: "dm_thread_members", by: "user_id", columns: "thread_id, joined_at" },
   { key: "notifications", table: "notifications", by: "recipient_id", columns: "id, notification_type, actor_id, target_type, target_id, build_id, body, is_read, created_at" },

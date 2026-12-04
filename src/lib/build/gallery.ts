@@ -4,7 +4,7 @@
 // MEMBERSHIP IS COMPUTED, NOT STORED. There is no 'in the gallery' flag on a
 // build. A build is in the gallery when it is published: the publish control
 // will not publish a build that has no title and no step, so that is the bar.
-// There is no score to clear (CS-14 stopped writing builds.completeness).
+// There is no score to clear: a build carries none.
 //
 // status = 'gallery' IS RESERVED FOR EDITORIAL PROMOTION by an admin. Promotion
 // changes the build's standing, not whether it appears.
@@ -44,11 +44,8 @@ import {
 // =============================================================================
 
 /**
- * The bar the database functions are told, per shape. Every one is 0: a
- * published build clears it, and builds.completeness is no longer written, so
- * any other number would hide every build published from now on. The shape
- * stays as the parameter because gallery_facets and classification_facets take
- * it; the migration that drops the parameter is not part of CS-14.
+ * The argument the database functions still take, per shape. Every one is 0, and the functions (CS-14b) ignore it: they count
+ * every published build. It stays so the call works before and after that migration is applied.
  */
 export const GALLERY_THRESHOLD: Record<BuildShape, number> = Object.fromEntries(
   (Object.keys(SHAPE_RULES) as BuildShape[]).map((shape) => [shape, 0]),
@@ -183,7 +180,7 @@ const GALLERY_MEDIA_KINDS = ["image", "video"] as const;
  * beside the reproduction count.
  */
 export const GALLERY_BUILD_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, completeness, published_at, parent_build_id, rebuild_count, rebuild_note, source_title_at_fork, source_handle_at_fork, post_doc";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, published_at, parent_build_id, rebuild_count, rebuild_note, source_title_at_fork, source_handle_at_fork, post_doc";
 
 const GALLERY_NODE_COLUMNS = "id, type, title, payload, position, is_gap";
 
@@ -313,7 +310,6 @@ export interface GalleryBuild
     | "repo_url"
     | "hero_node_id"
     | "cover_media_id"
-    | "completeness"
     | "published_at"
     | "parent_build_id"
     | "rebuild_count"
@@ -478,11 +474,7 @@ async function listGalleryRows(options: ListGalleryOptions, reviews: boolean): P
     // Never drafts. The RLS policy would hand a creator their own back.
     .in("status", ["published", "gallery"]);
 
-  // SEARCH FINDS EVERY PUBLISHED BUILD (RC-P10). The completeness bar decides
-  // what the gallery puts in front of a reader who came looking for nothing in
-  // particular; a reader who typed a name is looking for one build, and a
-  // record under the bar is still the record they meant. So with a query only
-  // the status clause above holds, and the predicate is left off.
+  // SEARCH FINDS EVERY PUBLISHED BUILD (RC-P10): with a query only the status clause above holds, and the predicate is left off.
   if (search === null) query = query.or(galleryPredicate());
 
   query = query

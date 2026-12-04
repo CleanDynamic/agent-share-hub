@@ -1275,12 +1275,8 @@ function SandboxBody(props: SandboxViewProps) {
         case "add_unsent":
         case "discard_unsent":
           return item.unsentKey ? latest.current.publish?.onUnsent?.(item.unsentKey, id === "add_unsent" ? "add" : "discard") : undefined;
-        case "add_cover":
-          return openPost();
         case "add_title":
           return openCard("title");
-        case "add_description":
-          return openCard("summary");
         case "add_prompt":
           return void latest.current.onAddPromptFocus?.();
         case "go_to":

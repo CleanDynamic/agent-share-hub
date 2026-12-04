@@ -282,336 +282,6 @@ export type Database = {
           },
         ]
       }
-      bounties: {
-        Row: {
-          accepted_solution_id: string | null
-          author_id: string
-          build_id: string | null
-          closes_at: string | null
-          created_at: string
-          gap_node_id: string | null
-          id: string
-          is_meta: boolean
-          legacy_item_id: string | null
-          me_too_count: number
-          meta_parent_id: string | null
-          reward_gbp: number | null
-          solved_at: string | null
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          accepted_solution_id?: string | null
-          author_id: string
-          build_id?: string | null
-          closes_at?: string | null
-          created_at?: string
-          gap_node_id?: string | null
-          id?: string
-          is_meta?: boolean
-          legacy_item_id?: string | null
-          me_too_count?: number
-          meta_parent_id?: string | null
-          reward_gbp?: number | null
-          solved_at?: string | null
-          status?: string
-        }
-        Update: {
-          accepted_solution_id?: string | null
-          author_id?: string
-          build_id?: string | null
-          closes_at?: string | null
-          created_at?: string
-          gap_node_id?: string | null
-          id?: string
-          is_meta?: boolean
-          legacy_item_id?: string | null
-          me_too_count?: number
-          meta_parent_id?: string | null
-          reward_gbp?: number | null
-          solved_at?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounties_accepted_solution_id_fkey"
-            columns: ["accepted_solution_id"]
-            isOneToOne: false
-            referencedRelation: "solutions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounties_author_id_fkey"
-            columns: ["author_id"]
-            isOneToOne: false
-            referencedRelation: "profile_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "bounties_author_id_fkey"
-            columns: ["author_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounties_build_id_fkey"
-            columns: ["build_id"]
-            isOneToOne: false
-            referencedRelation: "builds"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounties_gap_node_id_fkey"
-            columns: ["gap_node_id"]
-            isOneToOne: false
-            referencedRelation: "build_nodes"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounties_legacy_item_id_fkey"
-            columns: ["legacy_item_id"]
-            isOneToOne: false
-            referencedRelation: "content_items"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounties_meta_parent_id_fkey"
-            columns: ["meta_parent_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_author_review: {
-        Row: {
-          author_id: string
-          bounty_id: string
-          created_at: string
-          id: string
-          private_note: string | null
-          solution_id: string
-          state: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          author_id: string
-          bounty_id: string
-          created_at?: string
-          id?: string
-          private_note?: string | null
-          solution_id: string
-          state: string
-          updated_at?: string
-        }
-        Update: {
-          author_id?: string
-          bounty_id?: string
-          created_at?: string
-          id?: string
-          private_note?: string | null
-          solution_id?: string
-          state?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_author_review_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_comment_last_read: {
-        Row: {
-          bounty_id: string
-          last_read_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          bounty_id: string
-          last_read_at?: string
-          user_id: string
-        }
-        Update: {
-          bounty_id?: string
-          last_read_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_comment_last_read_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_comment_reactions: {
-        Row: {
-          comment_id: string
-          created_at: string
-          reaction: string
-          reactor_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          comment_id: string
-          created_at?: string
-          reaction: string
-          reactor_id: string
-        }
-        Update: {
-          comment_id?: string
-          created_at?: string
-          reaction?: string
-          reactor_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_comment_reactions_comment_id_fkey"
-            columns: ["comment_id"]
-            isOneToOne: false
-            referencedRelation: "bounty_discussion_comments"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_deadline_extensions: {
-        Row: {
-          bounty_id: string
-          created_at: string
-          extended_by: string
-          id: string
-          new_deadline: string
-          previous_deadline: string | null
-          reason: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          bounty_id: string
-          created_at?: string
-          extended_by: string
-          id?: string
-          new_deadline: string
-          previous_deadline?: string | null
-          reason?: string | null
-        }
-        Update: {
-          bounty_id?: string
-          created_at?: string
-          extended_by?: string
-          id?: string
-          new_deadline?: string
-          previous_deadline?: string | null
-          reason?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_deadline_extensions_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_discussion_comments: {
-        Row: {
-          author_id: string
-          body: string
-          bounty_id: string
-          created_at: string
-          id: string
-          parent_comment_id: string | null
-          tagged_bounty_author: boolean
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          author_id: string
-          body: string
-          bounty_id: string
-          created_at?: string
-          id?: string
-          parent_comment_id?: string | null
-          tagged_bounty_author?: boolean
-          updated_at?: string
-        }
-        Update: {
-          author_id?: string
-          body?: string
-          bounty_id?: string
-          created_at?: string
-          id?: string
-          parent_comment_id?: string | null
-          tagged_bounty_author?: boolean
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_discussion_comments_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounty_discussion_comments_parent_comment_id_fkey"
-            columns: ["parent_comment_id"]
-            isOneToOne: false
-            referencedRelation: "bounty_discussion_comments"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      bounty_me_too_marks: {
-        Row: {
-          bounty_id: string
-          created_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          bounty_id: string
-          created_at?: string
-          user_id: string
-        }
-        Update: {
-          bounty_id?: string
-          created_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bounty_me_too_marks_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bounty_me_too_marks_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profile_stats"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "bounty_me_too_marks_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       build_comments: {
         Row: {
           author_id: string
@@ -1114,54 +784,6 @@ export type Database = {
           },
         ]
       }
-      build_reproductions: {
-        Row: {
-          build_id: string
-          confirmed_at: string
-          created_at: string
-          id: string
-          metadata: Json | null
-          model_used: string | null
-          note: string | null
-          result: string | null
-          user_id: string
-          worked: boolean
-        }
-        ComputedFields: never
-        Insert: {
-          build_id: string
-          confirmed_at?: string
-          created_at?: string
-          id?: string
-          metadata?: Json | null
-          model_used?: string | null
-          note?: string | null
-          result?: string | null
-          user_id: string
-          worked?: boolean
-        }
-        Update: {
-          build_id?: string
-          confirmed_at?: string
-          created_at?: string
-          id?: string
-          metadata?: Json | null
-          model_used?: string | null
-          note?: string | null
-          result?: string | null
-          user_id?: string
-          worked?: boolean
-        }
-        Relationships: [
-          {
-            foreignKeyName: "build_reproductions_build_id_fkey"
-            columns: ["build_id"]
-            isOneToOne: false
-            referencedRelation: "builds"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       build_saves: {
         Row: {
           build_id: string
@@ -1270,7 +892,6 @@ export type Database = {
           answers_comment_id: string | null
           classification: NonNullable<Json>
           comment_count: number
-          completeness: number | null
           cost_monthly: number | null
           cost_setup: number | null
           cover_media_id: string | null
@@ -1278,7 +899,6 @@ export type Database = {
           created_via: Json | null
           creator_id: string
           currency: string | null
-          donation_enabled: boolean | null
           facets: string[]
           forked_from_event_id: string | null
           hero_node_id: string | null
@@ -1287,8 +907,6 @@ export type Database = {
           in_review_since: string | null
           is_brief: boolean
           is_hidden: boolean
-          last_confirmed_at: string | null
-          last_confirmed_model: string | null
           like_count: number
           live_url: string | null
           made_for: string[] | null
@@ -1296,13 +914,11 @@ export type Database = {
           made_with: string[] | null
           making: NonNullable<Json>
           models_used: string[]
-          monetisation_type: string | null
           outcome: string | null
           parent_build_id: string | null
           part_count: number | null
           patterns: string[]
           post_doc: Json | null
-          price_gbp: number | null
           prompt_count: number
           published_at: string | null
           rebuild_count: number
@@ -1310,7 +926,6 @@ export type Database = {
           rebuild_light: boolean
           rebuild_note: string | null
           repo_url: string | null
-          reproduction_count: number
           root_build_id: string | null
           save_count: number
           session_count: number
@@ -1337,7 +952,6 @@ export type Database = {
           answers_comment_id?: string | null
           classification?: NonNullable<Json>
           comment_count?: number
-          completeness?: number | null
           cost_monthly?: number | null
           cost_setup?: number | null
           cover_media_id?: string | null
@@ -1345,7 +959,6 @@ export type Database = {
           created_via?: Json | null
           creator_id: string
           currency?: string | null
-          donation_enabled?: boolean | null
           facets?: string[]
           forked_from_event_id?: string | null
           hero_node_id?: string | null
@@ -1354,8 +967,6 @@ export type Database = {
           in_review_since?: string | null
           is_brief?: boolean
           is_hidden?: boolean
-          last_confirmed_at?: string | null
-          last_confirmed_model?: string | null
           like_count?: number
           live_url?: string | null
           made_for?: string[] | null
@@ -1363,13 +974,11 @@ export type Database = {
           made_with?: string[] | null
           making?: NonNullable<Json>
           models_used?: string[]
-          monetisation_type?: string | null
           outcome?: string | null
           parent_build_id?: string | null
           part_count?: number | null
           patterns?: string[]
           post_doc?: Json | null
-          price_gbp?: number | null
           prompt_count?: number
           published_at?: string | null
           rebuild_count?: number
@@ -1377,7 +986,6 @@ export type Database = {
           rebuild_light?: boolean
           rebuild_note?: string | null
           repo_url?: string | null
-          reproduction_count?: number
           root_build_id?: string | null
           save_count?: number
           session_count?: number
@@ -1401,7 +1009,6 @@ export type Database = {
           answers_comment_id?: string | null
           classification?: NonNullable<Json>
           comment_count?: number
-          completeness?: number | null
           cost_monthly?: number | null
           cost_setup?: number | null
           cover_media_id?: string | null
@@ -1409,7 +1016,6 @@ export type Database = {
           created_via?: Json | null
           creator_id?: string
           currency?: string | null
-          donation_enabled?: boolean | null
           facets?: string[]
           forked_from_event_id?: string | null
           hero_node_id?: string | null
@@ -1418,8 +1024,6 @@ export type Database = {
           in_review_since?: string | null
           is_brief?: boolean
           is_hidden?: boolean
-          last_confirmed_at?: string | null
-          last_confirmed_model?: string | null
           like_count?: number
           live_url?: string | null
           made_for?: string[] | null
@@ -1427,13 +1031,11 @@ export type Database = {
           made_with?: string[] | null
           making?: NonNullable<Json>
           models_used?: string[]
-          monetisation_type?: string | null
           outcome?: string | null
           parent_build_id?: string | null
           part_count?: number | null
           patterns?: string[]
           post_doc?: Json | null
-          price_gbp?: number | null
           prompt_count?: number
           published_at?: string | null
           rebuild_count?: number
@@ -1441,7 +1043,6 @@ export type Database = {
           rebuild_light?: boolean
           rebuild_note?: string | null
           repo_url?: string | null
-          reproduction_count?: number
           root_build_id?: string | null
           save_count?: number
           session_count?: number
@@ -4264,119 +3865,6 @@ export type Database = {
           },
         ]
       }
-      meta_bounty_pledges: {
-        Row: {
-          amount: number
-          created_at: string
-          currency: string
-          id: string
-          is_anonymous: boolean
-          meta_bounty_id: string
-          note: string | null
-          pledger_id: string
-          status: string
-          sub_definition_id: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount: number
-          created_at?: string
-          currency?: string
-          id?: string
-          is_anonymous?: boolean
-          meta_bounty_id: string
-          note?: string | null
-          pledger_id: string
-          status?: string
-          sub_definition_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          amount?: number
-          created_at?: string
-          currency?: string
-          id?: string
-          is_anonymous?: boolean
-          meta_bounty_id?: string
-          note?: string | null
-          pledger_id?: string
-          status?: string
-          sub_definition_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "meta_bounty_pledges_meta_bounty_id_fkey"
-            columns: ["meta_bounty_id"]
-            isOneToOne: false
-            referencedRelation: "content_items"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "meta_bounty_pledges_sub_def_fkey"
-            columns: ["sub_definition_id"]
-            isOneToOne: false
-            referencedRelation: "meta_bounty_sub_definitions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      meta_bounty_sub_definitions: {
-        Row: {
-          created_at: string
-          description: string | null
-          id: string
-          meta_bounty_id: string
-          position: number
-          spawn_threshold_pct: number
-          spawned_bounty_id: string | null
-          target_amount: number
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          meta_bounty_id: string
-          position?: number
-          spawn_threshold_pct?: number
-          spawned_bounty_id?: string | null
-          target_amount: number
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          meta_bounty_id?: string
-          position?: number
-          spawn_threshold_pct?: number
-          spawned_bounty_id?: string | null
-          target_amount?: number
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "meta_bounty_sub_definitions_meta_bounty_id_fkey"
-            columns: ["meta_bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "meta_bounty_sub_definitions_spawned_bounty_id_fkey"
-            columns: ["spawned_bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       microtag_definitions: {
         Row: {
           description: string | null
@@ -5346,7 +4834,6 @@ export type Database = {
           is_verified: boolean
           joined_at: string
           last_derived_at: string | null
-          level: string
           links: string[]
           location: string | null
           notification_preferences: NonNullable<Json>
@@ -5393,7 +4880,6 @@ export type Database = {
           is_verified?: boolean
           joined_at?: string
           last_derived_at?: string | null
-          level?: string
           links?: string[]
           location?: string | null
           notification_preferences?: NonNullable<Json>
@@ -5439,7 +4925,6 @@ export type Database = {
           is_verified?: boolean
           joined_at?: string
           last_derived_at?: string | null
-          level?: string
           links?: string[]
           location?: string | null
           notification_preferences?: NonNullable<Json>
@@ -6121,204 +5606,6 @@ export type Database = {
         }
         Relationships: []
       }
-      solution_acceptance_log: {
-        Row: {
-          accepted_at: string
-          bounty_author_id: string
-          bounty_id: string
-          id: string
-          slot_id: string
-          slot_kind: string
-          solution_id: string
-          solver_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          accepted_at?: string
-          bounty_author_id: string
-          bounty_id: string
-          id?: string
-          slot_id: string
-          slot_kind: string
-          solution_id: string
-          solver_id: string
-        }
-        Update: {
-          accepted_at?: string
-          bounty_author_id?: string
-          bounty_id?: string
-          id?: string
-          slot_id?: string
-          slot_kind?: string
-          solution_id?: string
-          solver_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "solution_acceptance_log_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "solution_acceptance_log_solution_id_fkey"
-            columns: ["solution_id"]
-            isOneToOne: false
-            referencedRelation: "solutions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      solution_comments: {
-        Row: {
-          author_id: string
-          body: string
-          created_at: string
-          id: string
-          parent_comment_id: string | null
-          solution_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          author_id: string
-          body: string
-          created_at?: string
-          id?: string
-          parent_comment_id?: string | null
-          solution_id: string
-          updated_at?: string
-        }
-        Update: {
-          author_id?: string
-          body?: string
-          created_at?: string
-          id?: string
-          parent_comment_id?: string | null
-          solution_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "solution_comments_parent_comment_id_fkey"
-            columns: ["parent_comment_id"]
-            isOneToOne: false
-            referencedRelation: "solution_comments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "solution_comments_solution_id_fkey"
-            columns: ["solution_id"]
-            isOneToOne: false
-            referencedRelation: "solutions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      solution_votes: {
-        Row: {
-          created_at: string
-          id: string
-          solution_id: string
-          vote_kind: string
-          voter_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          solution_id: string
-          vote_kind: string
-          voter_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          solution_id?: string
-          vote_kind?: string
-          voter_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "solution_votes_solution_id_fkey"
-            columns: ["solution_id"]
-            isOneToOne: false
-            referencedRelation: "solutions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      solutions: {
-        Row: {
-          accepted_at: string | null
-          bounty_id: string
-          content_payload: NonNullable<Json>
-          created_at: string
-          i_would_implement_count: number
-          id: string
-          slot_id: string
-          slot_kind: string
-          solution_build_id: string | null
-          solver_id: string
-          solver_note: string | null
-          status: string
-          submitted_at: string | null
-          updated_at: string
-          vote_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          accepted_at?: string | null
-          bounty_id: string
-          content_payload?: NonNullable<Json>
-          created_at?: string
-          i_would_implement_count?: number
-          id?: string
-          slot_id: string
-          slot_kind: string
-          solution_build_id?: string | null
-          solver_id: string
-          solver_note?: string | null
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-          vote_count?: number
-        }
-        Update: {
-          accepted_at?: string | null
-          bounty_id?: string
-          content_payload?: NonNullable<Json>
-          created_at?: string
-          i_would_implement_count?: number
-          id?: string
-          slot_id?: string
-          slot_kind?: string
-          solution_build_id?: string | null
-          solver_id?: string
-          solver_note?: string | null
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-          vote_count?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "solutions_bounty_id_fkey"
-            columns: ["bounty_id"]
-            isOneToOne: false
-            referencedRelation: "bounties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "solutions_solution_build_id_fkey"
-            columns: ["solution_build_id"]
-            isOneToOne: false
-            referencedRelation: "builds"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       solver_leaderboard_cache: {
         Row: {
           acceptance_count: number
@@ -6963,70 +6250,6 @@ export type Database = {
           },
         ]
       }
-      user_progress: {
-        Row: {
-          counters: NonNullable<Json>
-          created_at: string
-          depth_revealed_at: string | null
-          eligible_at: string | null
-          freezes_used_month: number
-          last_active_date: string | null
-          last_respec_at: string | null
-          level: number
-          quest_state: NonNullable<Json>
-          streak_best: number
-          streak_current: number
-          streak_days: number
-          track: string | null
-          track_xp: number
-          updated_at: string
-          user_id: string
-          welcome_xp_shown_at: string | null
-          xp_total: number
-        }
-        ComputedFields: never
-        Insert: {
-          counters?: NonNullable<Json>
-          created_at?: string
-          depth_revealed_at?: string | null
-          eligible_at?: string | null
-          freezes_used_month?: number
-          last_active_date?: string | null
-          last_respec_at?: string | null
-          level?: number
-          quest_state?: NonNullable<Json>
-          streak_best?: number
-          streak_current?: number
-          streak_days?: number
-          track?: string | null
-          track_xp?: number
-          updated_at?: string
-          user_id: string
-          welcome_xp_shown_at?: string | null
-          xp_total?: number
-        }
-        Update: {
-          counters?: NonNullable<Json>
-          created_at?: string
-          depth_revealed_at?: string | null
-          eligible_at?: string | null
-          freezes_used_month?: number
-          last_active_date?: string | null
-          last_respec_at?: string | null
-          level?: number
-          quest_state?: NonNullable<Json>
-          streak_best?: number
-          streak_current?: number
-          streak_days?: number
-          track?: string | null
-          track_xp?: number
-          updated_at?: string
-          user_id?: string
-          welcome_xp_shown_at?: string | null
-          xp_total?: number
-        }
-        Relationships: []
-      }
       user_saves: {
         Row: {
           content_id: string
@@ -7141,14 +6364,6 @@ export type Database = {
       }
     }
     Functions: {
-      accept_bounty_solution: {
-        Args: {
-          p_bounty_id: string
-          p_solution_id: string
-          p_solved_node_id?: string
-        }
-        Returns: Json
-      }
       admin_set_curator: {
         Args: { _user_id: string; _value: boolean }
         Returns: undefined
@@ -7208,9 +6423,6 @@ export type Database = {
       get_build_feed: {
         Args: { before?: string; only_following?: boolean; page_size?: number }
         Returns: {
-          bounty_gap_title: string
-          bounty_id: string
-          bounty_reward_gbp: number
           build_id: string
           cover_bucket: string
           cover_kind: string
@@ -7223,8 +6435,6 @@ export type Database = {
           creator_username: string
           item_at: string
           item_kind: string
-          last_confirmed_at: string
-          last_confirmed_model: string
           made_for: string[]
           outcome: string
           parent_build_id: string
@@ -7236,7 +6446,6 @@ export type Database = {
           post_created_at: string
           post_id: string
           post_reply_count: number
-          post_reward_gbp: number
           post_still_open: boolean
           rebuild_count: number
           rebuild_note: string
@@ -7248,11 +6457,6 @@ export type Database = {
           reply_body: string
           reply_id: string
           reply_new_count: number
-          repro_model: string
-          repro_note: string
-          repro_user_username: string
-          repro_worked: boolean
-          reproduction_count: number
           shape: string
           slug: string
           source_handle_at_fork: string
@@ -7289,8 +6493,6 @@ export type Database = {
         }[]
       }
       get_profile_side: { Args: { p_username: string }; Returns: Json }
-      get_quest_state: { Args: { _user_id?: string }; Returns: Json }
-      get_visible_surfaces: { Args: { _user_id?: string }; Returns: Json }
       has_open_ask: {
         Args: {
           b: Omit<
@@ -7358,31 +6560,7 @@ export type Database = {
           username: string
         }[]
       }
-      maker_build_metrics: {
-        Args: { uid: string }
-        Returns: {
-          build_id: string
-          failed_last_30_days: number
-          open_bounties: number
-          runs: number
-          solutions_waiting: number
-          worked: number
-        }[]
-      }
-      maker_stats: {
-        Args: { uid: string }
-        Returns: {
-          builds: number
-          gaps_solved: number
-          rebuilds_of_their_work: number
-          reproductions_received: number
-        }[]
-      }
       mark_depth_revealed: { Args: Record<PropertyKey, never>; Returns: string }
-      mark_welcome_xp_shown: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
       model_key: { Args: { raw: string }; Returns: string }
       notification_pref_key: {
         Args: { kind: string; target_type: string }
@@ -7396,7 +6574,6 @@ export type Database = {
       post_spaces_allow_rewards: { Args: { _post: string }; Returns: boolean }
       posts_tags_ok: { Args: { tags: string[] }; Returns: boolean }
       profile_crop_ok: { Args: { c: Json }; Returns: boolean }
-      profile_level_of: { Args: { p_user: string }; Returns: number }
       profile_links_ok: { Args: { l: string[] }; Returns: boolean }
       profile_notes_shown: {
         Args: { follows: boolean; notes_visible: string; own: boolean }
@@ -7406,7 +6583,6 @@ export type Database = {
         Args: { p_username: string }
         Returns: {
           follows: boolean
-          level_visible: string
           notes_visible: string
           own: boolean
           user_id: string
@@ -7455,30 +6631,16 @@ export type Database = {
           parent_build_id: string
           published_at: string
           rebuild_note: string
-          reproduction_count: number
           slug: string
           title: string
         }[]
       }
       record_daily_activity: { Args: Record<PropertyKey, never>; Returns: Json }
-      release_check: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          bars: Json
-          fails: number
-          model_id: string
-          next_slug: string
-          released_on: string
-          untested: number
-          works: number
-        }[]
-      }
       request_ip: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_report: {
         Args: { action: string; report: string }
         Returns: undefined
       }
-      respec_track: { Args: { _track: string }; Returns: string }
       revoke_user_session: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -7544,7 +6706,6 @@ export type Database = {
         Args: { _answered: boolean; _post_id: string }
         Returns: string
       }
-      set_user_track: { Args: { _track: string }; Returns: undefined }
       soft_delete_primitive_comment: {
         Args: { _comment_id: string }
         Returns: undefined
@@ -7561,15 +6722,6 @@ export type Database = {
       sv01_lineage_visible: {
         Args: { _creator: string; _status: string; _visibility: string }
         Returns: boolean
-      }
-      top_solvers: {
-        Args: { max_results?: number; since_days?: number }
-        Returns: {
-          last_solved_at: string
-          reward_total: number
-          solved: number
-          user_id: string
-        }[]
       }
       use_build_suggestion: { Args: { _comment_id: string }; Returns: string }
       use_post_suggestion: {

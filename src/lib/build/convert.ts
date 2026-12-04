@@ -59,7 +59,7 @@ import {
 // hundred columns between them and a conversion needs fourteen of them.
 
 export const SOURCE_ITEM_COLUMNS =
-  "id, creator_id, title, description, ai_tools, use_cases, difficulty, file_url, use_instructions, what_to_expect, monetisation_type, price_gbp, donation_enabled";
+  "id, creator_id, title, description, ai_tools, use_cases, difficulty, file_url, use_instructions, what_to_expect";
 
 export const SOURCE_BLOCK_COLUMNS =
   "id, content_id, position, block_type, text_content, file_url, file_name, image_url, image_description, external_file_url, github_url, sub_blocks, use_instructions";
@@ -76,9 +76,6 @@ export type SourceItem = Pick<
   | "file_url"
   | "use_instructions"
   | "what_to_expect"
-  | "monetisation_type"
-  | "price_gbp"
-  | "donation_enabled"
 >;
 
 export type SourceBlock = Pick<
@@ -832,9 +829,6 @@ export function planConversion({ item, blocks }: ConversionSource): ConversionPl
       outcome: text(item.description) || null,
       made_with: (item.ai_tools ?? []).filter((tool) => text(tool) !== ""),
       made_for: (item.use_cases ?? []).filter((useCase) => text(useCase) !== ""),
-      monetisation_type: item.monetisation_type ?? null,
-      price_gbp: item.price_gbp ?? null,
-      donation_enabled: item.donation_enabled ?? false,
       source_content_item_id: item.id,
       status: "draft",
     },
@@ -961,14 +955,9 @@ export async function convertContentItem(contentItemId: string): Promise<Build> 
     made_with: plan.header.made_with ?? [],
   });
 
-  // The columns createBuild does not take. Monetisation carries across
-  // unchanged: those three columns exist on builds with the same names and the
-  // same meanings, by design.
+  // The column createBuild does not take. Nothing about money crosses: a build has no price.
   const converted = await updateBuild(build.id, {
     source_content_item_id: contentItemId,
-    monetisation_type: plan.header.monetisation_type ?? null,
-    price_gbp: plan.header.price_gbp ?? null,
-    donation_enabled: plan.header.donation_enabled ?? false,
   });
 
   const rows = nodeRows(build.id, contentItemId, plan);

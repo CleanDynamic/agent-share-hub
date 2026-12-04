@@ -323,8 +323,7 @@ export function toPostFeedEntry(row: BuildFeedRow): PostFeedEntry | null {
  * between a card and a page of them. Adding them here would put every node of
  * every card on the wire for a body that shows at most one.
  *
- * THE FIELDS SET TO NULL ARE THE ONES NO CARD READS. completeness decides
- * gallery membership, which the function has already decided; made_with feeds
+ * THE FIELDS SET TO NULL ARE THE ONES NO CARD READS. made_with feeds
  * the gallery's filters, which the feed does not have; hero_node_id and
  * repo_url are read only through nodes that are not here. live_url is the one
  * worth naming: AppCardBody reads it, but only after the live_app node's
@@ -346,7 +345,6 @@ function toGalleryBuild(row: BuildFeedRow): GalleryBuild {
     repo_url: null,
     hero_node_id: null,
     cover_media_id: row.cover_media_id,
-    completeness: null,
     // item_at IS published_at on a build and a rebuild row.
     published_at: row.item_at,
     parent_build_id: row.parent_build_id,

@@ -276,7 +276,6 @@ export {
   publishBuild,
   publishPatch,
   publishReadiness,
-  readinessFrom,
   type PublishReadiness,
   type PublishSource,
   type PublishTarget,
@@ -352,8 +351,6 @@ export {
   type WhereNextInput,
 } from "./whereNext";
 export {
-  MINIMUM_PUBLISHABLE_KEYS,
-  MINIMUM_PUBLISHABLE_SCORE,
   SHAPE_RULES,
   computeCompleteness,
   requirementCopy,
@@ -363,6 +360,16 @@ export {
   type RequirementKey,
   type ShapeRequirement,
 } from "./signals";
+export {
+  PUBLISH_CHECK_COPY,
+  PUBLISH_NEED_ANCHOR,
+  PUBLISH_NEED_ORDER,
+  hasPlacedStep,
+  publishNeedHref,
+  publishNeeds,
+  type PublishNeed,
+  type PublishNeedKey,
+} from "./publishCheck";
 export { SEARCH_MAX, SEARCH_MIN, normaliseQuery, searchBuildIds } from "./search";
 export {
   AGENT_TYPE,
