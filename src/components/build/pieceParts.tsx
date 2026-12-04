@@ -1,5 +1,6 @@
-/* CS-07: a piece inside a comment, drawn as the composer's tile (README, "One tile"; CONNECTIVITY.md 4b): a quote above the comment
-   box, a quote or suggestion in a posted comment, and the suggestion being edited.
+/* CS-07, CS-13b: the parts of a piece that are not the List's: a step being edited or marked against its original (`EditedStepTile`, the
+   composer's tile from `tileRecipes.tsx` with the key text replaced by the field or the marked words), the words marked, and the two
+   lines a comment or a place adds ("Changed since this comment", "No longer in the build").
 
    It is built from `tileRecipes.tsx` (the tile, its head, the number badge, the footer line) and the notepad layer (`KeyText`)
    for the key text. What it draws is a snapshot, not a live step: a comment keeps the piece as it was when it was posted. The List's
@@ -71,7 +72,7 @@ export function MarkedText({ words }: { words: readonly MarkedWord[] }) {
   );
 }
 
-export interface PieceTileProps {
+export interface EditedStepTileProps {
   /** The number badge's text: "4", "S2", "P1". */
   badge: string;
   /** The piece's place, "Step 4", for the accessible name. */
@@ -93,10 +94,10 @@ export interface PieceTileProps {
   testId?: string;
 }
 
-export function PieceTile({ badge, name, snapshot, mark, marked, editor, controls, menu, note, phone = false, testId = "piece-tile" }: PieceTileProps) {
+export function EditedStepTile({ badge, name, snapshot, mark, marked, editor, controls, menu, note, phone = false, testId = "piece-tile" }: EditedStepTileProps) {
   const text = snapshot.payload.text ?? "";
   const facts = [snapshot.payload.model ? modelLabel(snapshot.payload.model) : null, snapshot.payload.tool ?? null].filter((fact): fact is string => Boolean(fact));
-  const title = snapshot.title?.trim() || (snapshot.steps?.length ? `${snapshot.steps.length} ${snapshot.steps.length === 1 ? "step" : "steps"}` : name);
+  const title = snapshot.title?.trim() || name;
   return (
     <div data-testid={testId} role="group" aria-label={name} style={tileStyle(false, phone)}>
       <div style={TILE_HEAD}>
@@ -120,14 +121,6 @@ export function PieceTile({ badge, name, snapshot, mark, marked, editor, control
         <KeyText phone={phone}>
           <p style={PROMPT_TEXT}>{text}</p>
         </KeyText>
-      ) : snapshot.steps?.length ? (
-        <ul data-testid="piece-tile-steps" style={{ ...TILE_BODY, listStyle: "none", margin: 0, padding: 0, paddingLeft: 0 }}>
-          {snapshot.steps.slice(0, 4).map((step) => (
-            <li key={step.number} style={QUIET_LINE}>
-              {`${step.number} · ${step.title}`}
-            </li>
-          ))}
-        </ul>
       ) : null}
       {controls}
       {facts.length > 0 ? (

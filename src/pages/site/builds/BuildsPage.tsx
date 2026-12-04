@@ -17,8 +17,8 @@
    (`countsLive`) and their spread has answered; the median steps sits in the footer. The spread is read in the same round.
 
    SV-23 P2: Runs, 12 weeks are twelve weekly counts embedded in the list's select; Last confirmed and Confirmed or stale read
-   `last_confirmed_at`; Reproductions, Rebuilds and Likes are ranges on their columns; Works on model filters `worked_models`,
-   its counts read beside the facets. The ranges and Works on model are drawn with the stored counts.
+   `last_confirmed_at`; Reproductions, Rebuilds and Likes are ranges on their columns; Model filters `models_used`,
+   its counts read beside the facets. The ranges are drawn with the stored counts.
 
    SV-24 P1: Saved filter sets are live for a signed-in reader. The reader's sets are one request of the first round (none signed
    out); the open set (`set=` in the address, which is only a marker: the filters are the other parameters) is read with it, and
@@ -42,7 +42,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
 import { isEmptyLayout, withCalculation, withColumns, withFilterColumns, type BuildsLayout } from "@/lib/build/buildsLayout";
 import { createFilterSet, deleteFilterSet, getFilterSet, joinFilterSet, leaveFilterSet, listMyFilterSets, renameFilterSet, saveFilterSetLayout, setFilterSetPublic, type FilterSet, type FilterSetDetail } from "@/lib/build/filterSets";
-import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getGalleryFacets, getWorksOnModelCounts, getGalleryStats, listBuildsTable, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
+import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getGalleryFacets, getModelCounts, getGalleryStats, listBuildsTable, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
 import { RANGE_KEYS, type RangeKey } from "@/lib/build/galleryRanges";
 import { galleryHref, parseGalleryParams, type GalleryParams, type GalleryViewMode } from "@/lib/build/galleryParams";
 import { LIST_STALE_MS, SLOW_STALE_MS } from "@/lib/query/client";
@@ -188,7 +188,7 @@ export default function BuildsPage() {
   const classification = useQuery({ queryKey: ["build", "getClassificationFacets"], queryFn: getClassificationFacets, staleTime: SLOW_STALE_MS });
   const facets = useQuery({ queryKey: ["build", "getGalleryFacets"], queryFn: getGalleryFacets, staleTime: SLOW_STALE_MS });
   const spread = useQuery({ queryKey: ["build", "getCountSpread"], queryFn: getCountSpread, staleTime: SLOW_STALE_MS });
-  const worksOn = useQuery({ queryKey: ["build", "getWorksOnModelCounts"], queryFn: getWorksOnModelCounts, staleTime: SLOW_STALE_MS });
+  const worksOn = useQuery({ queryKey: ["build", "getModelCounts"], queryFn: getModelCounts, staleTime: SLOW_STALE_MS });
   /* SV-24 P1: the reader's filter sets, and the one the address names. Neither waits for another read; signed out, neither is a request. */
   const mySets = useQuery({ queryKey: ["build", "listMyFilterSets", userId], queryFn: () => listMyFilterSets(), enabled: userId !== null, staleTime: SLOW_STALE_MS });
   const openSet = useQuery({ queryKey: ["build", "getFilterSet", params.set], queryFn: () => getFilterSet(params.set as string), enabled: Boolean(params.set), staleTime: SLOW_STALE_MS });
@@ -281,7 +281,7 @@ export default function BuildsPage() {
     within: shown.within,
     confirmState: shown.state,
     model: shown.model,
-    worksOn: countsLive ? (worksOn.data ?? null) : null,
+    worksOn: worksOn.data ?? null,
   });
   const count = total ?? builds.length;
   /* BF-01 P2: with a filter on, the head says how many of the published builds match; the meta line then drops "Of n published". */

@@ -1,5 +1,5 @@
-/* CS-10: a step attached to a post or a reply, drawn as the composer's tile (`PieceTile`: the tile, its number, the key text on the
-   notepad layer) with its origin line ("from Café homepage by @ana") and the piece menu (CS-05). A reader can quote it, suggest an
+/* CS-10, CS-13b: a step, a session or a part attached to a post or a reply, drawn in full by `PieceView` (the build page's own List: the
+   tile, its number, the key text on the notepad layer) with its "Open in <build>" line and the piece menu (CS-05). A reader can quote it, suggest an
    edit to it, add it to a draft or rebuild from it from where it stands.
 
    A reply's suggested edit is drawn the same way, marked as CS-07 marks one (words out struck through, words in highlighted, the
@@ -10,23 +10,20 @@ import { useMemo } from "react";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PostControl } from "@/components/post/postControls";
-import { PieceTile } from "@/components/social/PieceTile";
+import { PieceView } from "@/components/build/PieceView";
 import { useAuth } from "@/contexts/AuthContext";
-import { pieceAddress } from "@/lib/build/addresses";
+import type { PieceRef } from "@/components/build/pieceActions";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
 import { replyUseId } from "@/lib/openbuilds/pieceState";
-import { PageLink } from "@/lib/routing/PageLink";
 import { USE_THIS_COPY } from "@/lib/build/useThis";
 import { markChanges, WORK_COPY } from "@/lib/social/work";
-import { t } from "@/lib/theme/tokens";
-import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 import { PostPieceActions } from "@/pages/site/openbuilds/PostPieceActions";
 
 import type { CardAttachment } from "./postCardModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
 import { usePieceState } from "./pieceStateContext";
 
-type StepAttachment = Extract<CardAttachment, { kind: "step" }>;
+type StepAttachment = Extract<CardAttachment, { kind: "step" | "piece" }>;
 
 export function AttachedStep({ attachment, phone = false }: { attachment: StepAttachment; phone?: boolean }) {
   const { piece } = attachment;
@@ -47,38 +44,30 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
   }, [piece]);
 
   const marked = piece.suggestion ? markChanges(piece.snapshot.was?.payload.text ?? "", piece.snapshot.payload.text ?? "") : null;
-  const to = piece.slug && piece.nodeId ? pieceAddress(piece.slug, { kind: "node", id: piece.nodeId }) : null;
+  const size = piece.size ?? "step";
+  const raw = (piece.raw ?? null) as { sessions?: { key?: string }[] } | null;
+  const ref: PieceRef = size === "step" ? { id: piece.nodeId ?? undefined, name: piece.place } : { key: piece.pieceKey ?? undefined, name: piece.place, ...(size === "part" ? { keys: (raw?.sessions ?? []).flatMap((entry) => (entry.key ? [entry.key] : [])) } : null) };
   const offerUse = piece.suggestion && isBuilder && state.ready && !used && piece.buildId && piece.nodeId;
 
   return (
     <div data-testid="attached-step" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      <PieceTile
-        testId={piece.suggestion ? "attached-suggestion" : "attached-step-tile"}
+      <PostPieceActions build={build}>
+      <PieceView
+        testId={piece.suggestion ? "attached-suggestion" : size === "step" ? "attached-step-tile" : `attached-${size}`}
+        piece={size === "step" ? { kind: "step", id: piece.nodeId ?? "" } : { kind: size, key: piece.pieceKey ?? "" }}
+        build={{ id: piece.buildId, slug: piece.slug, title: piece.buildTitle ?? null }}
+        by={piece.builder ?? null}
+        saved={size === "step" ? piece.snapshot : piece.raw}
+        prefer={piece.suggestion ? "saved" : "live"}
         badge={piece.badge}
         name={piece.place}
-        snapshot={piece.snapshot}
-        mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : null}
-        marked={marked && marked.length > 0 ? marked : null}
+        mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
+        marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
-        menu={
-          <PostPieceActions build={build}>
-            <PieceMenu size="step" piece={{ id: piece.nodeId ?? undefined, name: piece.place }} viewerIsBuilder={isBuilder} phone={phone} />
-          </PostPieceActions>
-        }
-        note={
-          piece.origin ? (
-            <p data-testid="piece-origin" style={{ ...QUIET_LINE, margin: 0 }}>
-              {to ? (
-                <PageLink to={to} style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
-                  {piece.origin}
-                </PageLink>
-              ) : (
-                piece.origin
-              )}
-            </p>
-          ) : null
-        }
+        /* A plain step keeps the menu of its own tile; the head's menu is for a session, a part and a suggestion. */
+        menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />
+      </PostPieceActions>
       {offerUse ? (
         <div>
           <PostControl to={`/compose/${piece.buildId}?use=${encodeURIComponent(replyUseId(piece.postId, piece.position))}`}>{USE_THIS_COPY.button}</PostControl>

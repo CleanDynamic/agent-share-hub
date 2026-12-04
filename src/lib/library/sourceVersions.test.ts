@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { contentLines, diffLines, sourceRows, statusOf, versionOf, type StampRow } from "./sourceVersions";
+import { buildEditedAt, contentLines, diffLines, sourceRows, statusOf, versionOf, type StampRow } from "./sourceVersions";
 
 const row = (id: string, updated_at: string | null, extra: Partial<StampRow> = {}): StampRow => ({ id, build_id: "b1", parent_id: null, type: "prompt", updated_at, session: null, import_session: null, ...extra });
 const item = (over: Partial<{ kind: "step" | "part" | "session" | "request"; ref: string | null; buildId: string | null; sourceVersion: string | null }> = {}) => ({
@@ -83,5 +83,18 @@ describe("the version switch", () => {
 
   it("reads a step's title, text, model and note, leaving out what is empty", () => {
     expect(contentLines({ title: "Notes", payload: { text: "One\n\nTwo", model: "opus" }, note: null })).toEqual(["Notes", "One", "Two", "Model: opus"]);
+  });
+});
+
+describe("buildEditedAt (CS-13)", () => {
+  const saved = "2026-10-12T09:00:00+00:00";
+
+  it("is the newest step change when it came after the save", () => {
+    expect(buildEditedAt(saved, [row("n1", "2026-10-10T09:00:00+00:00"), row("n2", "2026-10-23T09:00:00+00:00")])).toBe("2026-10-23T09:00:00+00:00");
+  });
+
+  it("is null when every step is as old as the save, or has no stamp", () => {
+    expect(buildEditedAt(saved, [row("n1", "2026-10-12T09:00:00+00:00"), row("n2", null)])).toBeNull();
+    expect(buildEditedAt(saved, [])).toBeNull();
   });
 });

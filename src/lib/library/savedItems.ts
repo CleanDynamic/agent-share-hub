@@ -89,8 +89,10 @@ export interface PartChild {
 export interface SessionSnapshot {
   title: string | null;
   model: string | null;
-  /** The prompts in order: their text, nothing else. */
+  /** The prompts in order: their text, nothing else. Kept beside `nodes` so a copy older than CS-13b reads the same. */
   prompts: { text: string; sent_by?: string; interval?: string; event?: string }[];
+  /** CS-13b: every step of the session in order, as a part's children are stored (type, title, note, payload, children). Absent on a copy made before. */
+  nodes?: PartChild[];
   /** SV-30: how the session was run (model ID, effort, environment, isolation, access): method, kept on a copy. */
   facts?: SessionExtras;
   source: SnapshotSource;
@@ -132,6 +134,31 @@ export function partSnapshot(node: NodeTree, build: Pick<Build, "id" | "title" |
   return { ...stepSnapshot(node, build), children: (node.children ?? []).map(childOf) };
 }
 
+/** The most the nodes of one session may weigh in a copy: a post or a comment holds 256 KiB (`SNAPSHOT_MAX_BYTES`), and a part holds several sessions. */
+export const NODES_MAX_BYTES = 120_000;
+
+export const snapshotBytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+
+const namedSession = (node: NodeTree): string | null => {
+  const own = asPayload(node.payload).session;
+  const ref = asPayload(node.source_ref).import_session_id;
+  return typeof own === "string" && own ? own : typeof ref === "string" && ref ? ref : null;
+};
+
+/** CS-13b: the top-level steps of one session, in order: its prompts, and the steps after them that no later session claims (as the build page groups them). */
+export function sessionNodes(tree: readonly NodeTree[], sessionKey: string): NodeTree[] {
+  const top = tree.filter((node) => node.parent_id === null).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const out: NodeTree[] = [];
+  let current: string | null = null;
+  for (const node of top) {
+    const named = namedSession(node);
+    if (named) current = named;
+    else if (node.type === "prompt") current = null;
+    if (current === sessionKey) out.push(node);
+  }
+  return out;
+}
+
 /** The top-level prompt tiles of one session: those that name it by `payload.session` or `source_ref.import_session_id`. */
 export function sessionSnapshot(tree: readonly NodeTree[], sessionKey: string, build: Pick<Build, "id" | "title" | "slug" | "creator_id" | "making">): SessionSnapshot {
   const tiles = tree.filter((node) => {
@@ -144,12 +171,14 @@ export function sessionSnapshot(tree: readonly NodeTree[], sessionKey: string, b
       return { text: String(asPayload(node.payload).text ?? ""), ...(origin ? { sent_by: origin.sentBy, ...(origin.interval ? { interval: origin.interval } : null), ...(origin.event ? { event: origin.event } : null) } : null) };
     })
     .filter((prompt) => prompt.text.trim());
+  const nodes = sessionNodes(tree, sessionKey).map(childOf);
   const model = tiles.map((node) => asPayload(node.payload).model).find((value): value is string => typeof value === "string" && value.length > 0) ?? null;
   const meta = sessionsMetaOf(build.making)[sessionKey];
   return {
     title: meta?.title?.trim() || null,
     model,
     prompts,
+    ...(nodes.length > 0 && snapshotBytes(nodes) <= NODES_MAX_BYTES ? { nodes } : null),
     ...(meta && Object.keys(copiedFacts(meta)).length > 0 ? { facts: copiedFacts(meta) } : null),
     source: { ...sourceOf(build), makerId: meta?.contributor_id ?? build.creator_id ?? null, tool: meta?.tool ?? null, date: meta?.date || null },
   };

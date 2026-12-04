@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react";
 
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
-import { PieceTile } from "@/components/social/PieceTile";
+import { PieceView } from "@/components/build/PieceView";
 import type { PieceSnapshot } from "@/lib/social/work";
 import { WORK_COPY } from "@/lib/social/work";
 import { fieldStyle } from "@/lib/theme/controls";
@@ -24,13 +24,17 @@ const AREA: CSSProperties = { boxSizing: "border-box", width: "100%", minHeight:
 export function SuggestionEditor({ live, badge, place, text, onText, id, phone = false }: { live: PieceSnapshot; badge: string; place: string; text: string; onText: (text: string) => void; id: string; phone?: boolean }) {
   const area = useInteractive<HTMLTextAreaElement>();
   return (
-    <PieceTile
+    <PieceView
       testId="reply-suggestion-editor"
+      piece={{ kind: "step", id }}
+      build={{ slug: null }}
+      saved={live}
+      prefer="saved"
       badge={badge}
       name={place}
-      snapshot={live}
       mark={WORK_COPY.suggestion}
       phone={phone}
+      noLink
       editor={
         <>
           <label htmlFor={id}>

@@ -146,6 +146,31 @@ export async function versionNow(kind: SavedKind, ref: string | null, buildId: s
   return versionOf(kind, ref, rows);
 }
 
+/* ── a saved build (CS-13) ── */
+
+/**
+ * The newest change among a build's steps, when it came after the reader saved the build: the version a saved build is Edited at.
+ * A build keeps no version of its own to store, and `builds.updated_at` also moves when a count does, so the save's own time
+ * is the baseline and the steps' versions (the ones a saved step is checked against) are what is compared. Null: not edited.
+ */
+export function buildEditedAt(savedAt: string, rowsOfBuild: readonly StampRow[]): string | null {
+  const version = newest(rowsOfBuild.map((row) => row.updated_at));
+  return version !== null && ms(version) > ms(savedAt) ? version : null;
+}
+
+/** Which of these saved builds were edited after they were saved: build id to the version, in one request. Edited builds only. */
+export async function listBuildEdits(saves: readonly { buildId: string; savedAt: string }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { rows } = await readStamps(saves.map((save) => save.buildId));
+  const byBuild = new Map<string, StampRow[]>();
+  for (const row of rows) byBuild.set(row.build_id, [...(byBuild.get(row.build_id) ?? []), row]);
+  for (const save of saves) {
+    const edited = buildEditedAt(save.savedAt, byBuild.get(save.buildId) ?? []);
+    if (edited) out.set(save.buildId, edited);
+  }
+  return out;
+}
+
 /* ── content, for the version switch ── */
 
 const TEXT_KEYS = ["text", "instructions", "system_prompt"] as const;

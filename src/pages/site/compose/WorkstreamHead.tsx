@@ -90,6 +90,8 @@ export interface WorkstreamHeadProps {
   ops?: WorkstreamOps;
   /** CS-05: a reader's piece menu, where the maker has the ··· of their own. */
   readerMenu?: ReactNode;
+  /** CS-13b: a piece's own control ("Hide steps"), just before the menu. */
+  readerExtra?: ReactNode;
   /** The sessions it may start after, as the menu lists them. */
   startsAfterChoices: readonly { key: string; label: string }[];
   /** Where its sessions go when it is removed: "Part A". */
@@ -347,7 +349,12 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
               </MenuContent>
             </Menu.Portal>
           </Menu.Root>
-        ) : props.readerMenu ?? null}
+        ) : (
+          <>
+            {props.readerExtra}
+            {props.readerMenu}
+          </>
+        )}
         <IconButton style={iconButtonSide(phone)}
           icon={ChevronRight}
           glyph={part.collapsed ? "chev" : "chevd"}

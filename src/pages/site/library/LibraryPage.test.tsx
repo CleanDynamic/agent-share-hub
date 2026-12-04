@@ -140,7 +140,14 @@ function renderAt(path: string) {
   );
 }
 
-const rowTitles = () => screen.getAllByTestId("library-row").map((row) => within(row).getByRole("button").firstChild?.textContent);
+/* CS-13: a saved piece or build is a tile or a card, so its title is the tile's title line; any other row's is its button's first line. */
+const rowTitles = () =>
+  screen.getAllByTestId("library-row").map((row) => {
+    const card = row.querySelector('[data-testid="library-tile"] [data-testid="step-card"]');
+    const heading = card?.querySelector("h3, h2");
+    const drawn = card ? { textContent: heading?.textContent ?? card.getAttribute("aria-label")?.split(": ").pop() } : row.querySelector('[data-testid="library-build-card"] p');
+    return drawn ? drawn.textContent : within(row).getByRole("button").firstChild?.textContent;
+  });
 const where = () => screen.getByTestId("where").textContent;
 
 beforeEach(() => {
@@ -329,9 +336,12 @@ describe("Library", () => {
     savedItemsUsedIn.mockResolvedValue(new Map([["si-1", { builds: 4, topics: 0 }]]));
     renderAt("/library?kind=steps");
 
-    await waitFor(() => expect(rowTitles()).toEqual(["Kept step 1", "Clean-up agent"]));
+    await waitFor(() => expect(rowTitles()).toEqual(["Kept step 1", "Agent"]) /* CS-13b: an agent tile is named as the build page names it */);
     expect(listSavedItems).toHaveBeenCalledWith({ kind: "step", after: undefined });
     expect(screen.getAllByTestId("library-row")[0].textContent).toContain("Used in 4");
+    /* CS-13: the kept step is the shared tile, with a link under it to the step in its build. */
+    expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-tile")).toBeInTheDocument();
+    expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-row-link").getAttribute("href")).toContain("/b2/call-notes");
     const panel = screen.getByTestId("library-selected");
     expect(within(panel).getByText("4 builds")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Open source" })).toHaveAttribute("href", "/b2/call-notes#node-node-1");

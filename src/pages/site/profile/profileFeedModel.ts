@@ -43,25 +43,22 @@ export interface RecordFigures {
 }
 
 export interface RecordPart {
-  key: "builds" | "rebuilt" | "topics";
+  key: "rebuilt";
   text: string;
   to: string;
 }
 
-/** `14 builds · rebuilt from 6 times · 31 topics and replies`; a zero part drops out. Synth 12: no reproduction count. */
+/** `rebuilt from 6 times`; a zero part drops out. Synth 12: no reproduction count. CS-13: the counts of builds, and of topics and
+    replies, are not social counts (comments, suggestions, rebuilds, saves, likes, followers), so they are not shown: the lists are. */
 export function recordParts(handle: string, figures: RecordFigures): RecordPart[] {
   const feed = (show: FeedFilter) => `/profile/${handle}?show=${show}`;
   const parts: RecordPart[] = [];
-  if (figures.builds > 0) parts.push({ key: "builds", text: plural(figures.builds, "build"), to: feed("builds") });
   if (figures.rebuiltFrom > 0) {
     parts.push({
       key: "rebuilt",
       text: `rebuilt from ${plural(figures.rebuiltFrom, "time")}`,
       to: figures.firstRebuildSlug ? `/b2/${figures.firstRebuildSlug}` : feed("builds"),
     });
-  }
-  if (figures.topicsAndReplies > 0) {
-    parts.push({ key: "topics", text: `${count(figures.topicsAndReplies)} ${figures.topicsAndReplies === 1 ? "topic or reply" : "topics and replies"}`, to: feed("topics") });
   }
   return parts;
 }
@@ -166,17 +163,15 @@ export function rebuiltFromLine(handle: string | null, title: string | null): st
 export const STANDING_LABEL = { created: "Created", moderator: "Moderator", member: "Member" } as const;
 
 export interface OthersLine {
-  key: "rebuilt" | "steps" | "topics";
+  key: "rebuilt";
   text: string;
   to: string;
 }
 
-/** What others did with it: up to three lines, each dropping out at zero. */
+/** What others did with it: the rebuilds, dropping out at zero. CS-13: the counts of steps added and topics started are not social counts. */
 export function othersLines(handle: string, figures: { rebuiltFrom: number; firstRebuildSlug: string | null; stepsAdded: number; topicsStarted: number }): OthersLine[] {
   const lines: OthersLine[] = [];
   if (figures.rebuiltFrom > 0) lines.push({ key: "rebuilt", text: `Rebuilt from here ${plural(figures.rebuiltFrom, "time")}`, to: figures.firstRebuildSlug ? `/b2/${figures.firstRebuildSlug}` : `/profile/${handle}?show=builds` });
-  if (figures.stepsAdded > 0) lines.push({ key: "steps", text: `Steps added to ${plural(figures.stepsAdded, "other draft")}`, to: `/profile/${handle}?show=builds` });
-  if (figures.topicsStarted > 0) lines.push({ key: "topics", text: `Started ${plural(figures.topicsStarted, "topic")}`, to: "/openbuilds" });
   return lines;
 }
 

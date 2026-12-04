@@ -48,6 +48,7 @@ import {
   matchesFilter,
   shortAgo,
   sinceHeading,
+  COMMENT_ITEM_COPY,
   weekHeading,
   weekSummary,
   type HomeBuildPost,
@@ -110,6 +111,8 @@ export interface HomeViewProps {
   /* Your studio */
   /** Rebuilds of the reader's builds since the last visit. Null: not drawn. */
   since: { rows: readonly HomeSinceRow[] } | null;
+  /** CS-13: builds with new comments since the last visit, one row each, for their builder and the people who commented. Absent or null: not drawn. */
+  comments?: { rows: readonly HomeSinceRow[] } | null;
   drafts: Loadable<{ rows: readonly HomeDraftRow[]; total: number }>;
   sessions: Loadable<{ rows: readonly HomeSessionRow[]; total: number }>;
   onAddSession: (sessionId: string) => void;
@@ -206,15 +209,15 @@ function HomeTitle() {
 
 /* ═════════ your studio ═════════ */
 
-export function SinceSection({ rows, now }: { rows: readonly HomeSinceRow[]; now: number }) {
+export function SinceSection({ rows, now, heading, label = "Since you were last here", testId = "home-since-row" }: { rows: readonly HomeSinceRow[]; now: number; heading?: string; label?: string; testId?: string }) {
   return (
-    <section aria-label="Since you were last here">
-      <SectionHead title={sinceHeading(rows.length)} headingLevel={2} />
+    <section aria-label={label}>
+      <SectionHead title={heading ?? sinceHeading(rows.length)} headingLevel={2} />
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {rows.map((row) => (
           <li key={row.key}>
             {row.href ? (
-              <RowLink to={row.href} data-testid="home-since-row">
+              <RowLink to={row.href} data-testid={testId}>
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: "block", ...rowTitle(), ...ellipsis }}>{row.title}</span>
                   <span style={{ display: "block", ...rowMeta(), ...ellipsis }}>{row.detail}</span>
@@ -433,6 +436,7 @@ function Studio(props: HomeViewProps) {
   if (props.drafts.status === "signed-out") return <StudioSignedOut />;
   const parts: ReactNode[] = [];
   if (props.since) parts.push(<SinceSection key="since" rows={props.since.rows} now={props.now} />);
+  if (props.comments) parts.push(<SinceSection key="comments" rows={props.comments.rows} now={props.now} heading={COMMENT_ITEM_COPY.heading(props.comments.rows.length)} label="New comments" testId="home-comment-item" />);
   parts.push(<ContinueSection key="drafts" drafts={props.drafts} />);
   parts.push(<SessionsSection key="sessions" sessions={props.sessions} onAdd={props.onAddSession} />);
   // UX-03 P6: a week with nothing done yet is not drawn.

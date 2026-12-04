@@ -41,10 +41,10 @@ describe("BF-14 meets: one evaluator per countable filter", () => {
     expect(meets(build({ patterns: [] }), "pattern", { ...base, pattern: "router" }, NOW)).toBe(false);
   });
 
-  it("model: worked_models overlaps any spelling of the model", () => {
+  it("model: models_used names the model", () => {
     const model = MODEL_VERSIONS[0];
-    expect(meets(build({ workedModels: [modelKeysOf(model)[0]] }), "model", { ...base, model: model.id }, NOW)).toBe(true);
-    expect(meets(build({ workedModels: [] }), "model", { ...base, model: model.id }, NOW)).toBe(false);
+    expect(meets(build({ modelsUsed: [model.name] }), "model", { ...base, model: model.id }, NOW)).toBe(true);
+    expect(meets(build({ modelsUsed: [] }), "model", { ...base, model: model.id }, NOW)).toBe(false);
   });
 
   it("within: last confirmed at or after the cutoff from the start of today; never run is out", () => {

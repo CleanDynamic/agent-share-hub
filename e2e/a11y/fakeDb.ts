@@ -74,7 +74,8 @@ function withEmbeds(db: FakeDb, table: string, rows: Row[], select: string | nul
 const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
   route.fulfill({ status, contentType: "application/json", headers: { ...CORS, ...headers }, body: body === undefined ? "" : JSON.stringify(body) }).catch(() => undefined);
 
-export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}): Promise<FakeDb> {
+/** `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed). Any other function answers as before. */
+export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown> } = {}): Promise<FakeDb> {
   const db: FakeDb = { tables: new Map(Object.entries(seed).map(([table, rows]) => [table, rows.map((row) => ({ ...row }))])), writes: [] };
   // Auth, functions, storage and the realtime socket as prompt 10's "empty" answers; the REST API below, on top.
   await installCondition(page, "empty");
@@ -103,6 +104,7 @@ export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}
 
     if (path.startsWith("rpc/")) {
       const name = path.slice(4);
+      if (options.rpcs && name in options.rpcs) return json(route, 200, options.rpcs[name]);
       return json(route, 200, name in SCALAR_RPCS ? SCALAR_RPCS[name] : []);
     }
     const table = path;

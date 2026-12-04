@@ -1,4 +1,4 @@
-// CS-10, in a real browser: OpenBuilds posts carry pieces. An attached step is the composer's tile with its origin line and the
+// CS-10, in a real browser: OpenBuilds posts carry pieces. An attached step is the build page's tile with its Open in line and the
 // piece menu; a reply suggests an edit to the step it is about and is drawn marked against it; the person who started the post marks
 // it Answered and undoes it.
 //
@@ -12,7 +12,7 @@ import { installWorld, newWorld } from "./support/openbuildsWorld";
 const STEP = (position: number, node: string) => ({ position, kind: "step", build_id: "b1", node_id: node, part_key: null, session_key: null, media_path: null, media_kind: null, snapshot: null });
 const MINE = { id: ME.id, username: ME.username, display_name: ME.display_name, avatar_url: null };
 
-test("an attached step is the composer's tile with its origin line and the piece menu", async ({ page }) => {
+test("an attached step is the build page's tile with its Open in line and the piece menu", async ({ page }) => {
   const world = newWorld();
   world.posts[0].attachments = [STEP(0, "n1")];
   await installWorld(page, world, { signedIn: true });
@@ -20,9 +20,9 @@ test("an attached step is the composer's tile with its origin line and the piece
 
   const tile = page.getByTestId("attached-step-tile");
   await expect(tile).toBeVisible();
-  await expect(tile.getByTestId("piece-tile-kind")).toHaveText("Prompt");
-  await expect(tile.getByTestId("key-text")).toContainText("Read the CV.");
-  await expect(tile.getByTestId("piece-origin")).toContainText("from Resume screener");
+  await expect(tile.getByTestId("prompt-eyebrow")).toHaveText("Prompt");
+  await expect(tile).toContainText("Read the CV.");
+  await expect(tile.getByTestId("piece-view-open")).toContainText("Open in Resume screener");
 
   await tile.getByRole("button", { name: /options$/ }).click();
   await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();

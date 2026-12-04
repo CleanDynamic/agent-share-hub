@@ -1,0 +1,31 @@
+/* CS-13b: a build as the reader gets it: its steps, results, what you need, counts and map. One function for the build page and for
+   every piece drawn elsewhere (`PieceView`), so a step is numbered and drawn the same wherever it appears. Pure. */
+
+import type { Build, NodeTree } from "@/lib/build/types";
+import { shownGroups } from "@/lib/build/graph";
+import { readerSeesMap } from "@/lib/build/making";
+import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
+import { asMaking } from "./buildModel";
+
+export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTree[], files: ReadonlyMap<string, ReaderMedia>) {
+  // CA-19 P5: members of a group are drawn in its colour, through the helpers a single colour takes.
+  const drawnMaking = makingWithAllGroupColours(build.making);
+  const drawnTree = treeWithGroupColours(tree as NodeTree[], build.making);
+  const making = asMaking(drawnMaking);
+  const steps = readerSteps(drawnTree, making, files);
+  if (steps.length === 0) return null;
+  const map = readerMap(drawnTree, making, files);
+  return {
+    steps,
+    results: readerResults(tree, files),
+    need: whatYouNeed(steps, tree, making, files),
+    counts: buildCounts(steps),
+    map,
+    making: drawnMaking,
+    // CA-17 P6: two or more sessions, and the maker has put the map on the build page (a build from before the map has it on).
+    mapAvailable: shownGroups(map.groups).length >= 2 && readerSeesMap(build.making),
+  };
+}
+
+export type ReaderBuildView = NonNullable<ReturnType<typeof readerViewOf>>;

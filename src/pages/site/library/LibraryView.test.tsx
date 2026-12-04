@@ -107,7 +107,7 @@ describe("LibraryView", () => {
     expect(rows[0].textContent).not.toMatch(/Stale/);
     const markup = html();
     expect(markup).toContain("color:var(--lit-ink)\">Edited");
-    expect(markup).toContain("color:var(--breakage-ink)\">Removed");
+    expect(markup).toContain("color:var(--breakage-ink)\">No longer in the build");
   });
 
   it("chooses an item from its row", () => {

@@ -10,6 +10,7 @@ import { splitBody, topicHref } from "@/components/post/postCardModel";
 import type { GalleryBuild } from "@/lib/build/gallery";
 import type { Post } from "@/lib/openbuilds";
 import type { Classification } from "@/lib/classify/types";
+import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
 import type { FeedItem, FeedItemKind } from "@/lib/feed/getBuildFeed";
 import type { StreakDayRow } from "@/lib/progress";
@@ -222,6 +223,31 @@ export function sinceRowOf(event: Extract<ActivityEvent, { kind: "rebuild" }>): 
 export function sinceSection(events: readonly ActivityEvent[], _seenAt?: number, _now?: number): { rows: HomeSinceRow[] } | null {
   const rows = events.filter((event): event is Extract<ActivityEvent, { kind: "rebuild" }> => event.kind === "rebuild").map(sinceRowOf);
   return rows.length === 0 ? null : { rows };
+}
+
+/* ── new comments (CS-13) ── */
+
+/** CS-13: Home's comment item copy. The heading states the fact; the second line says why the reader is shown it. */
+export const COMMENT_ITEM_COPY = {
+  heading: (count: number): string => `${count} ${count === 1 ? "build has" : "builds have"} new comments`,
+  title: (title: string): string => `On ${title}`,
+  count: (count: number): string => `${count} new ${count === 1 ? "comment" : "comments"}`,
+  newest: { comment: "Commented", suggestion: "Suggested an edit", output: "Added an output" },
+  why: { built: "Shown to you because you built this.", commented: "Shown to you because you commented on this." },
+} as const;
+
+/** One row per build with new comments: the build, its count and what the newest was, linking to the comments. */
+export function commentSection(items: readonly CommentItem[]): { rows: HomeSinceRow[] } | null {
+  if (items.length === 0) return null;
+  return {
+    rows: items.map((item) => ({
+      key: `comments:${item.buildId}`,
+      at: item.at,
+      href: `/b2/${item.slug}#comments`,
+      title: COMMENT_ITEM_COPY.title(item.title),
+      detail: `${COMMENT_ITEM_COPY.count(item.count)} · ${COMMENT_ITEM_COPY.newest[item.newest]}. ${COMMENT_ITEM_COPY.why[item.reason]}`,
+    })),
+  };
 }
 
 /** "2 rebuilds of your builds". */

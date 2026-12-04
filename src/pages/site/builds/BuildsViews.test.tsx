@@ -457,7 +457,7 @@ describe("the four new columns in the chooser", () => {
     fireEvent.click(screen.getByRole("button", { name: "Columns: 8 of 24" }));
     const group = screen.getByRole("group", { name: "Columns" });
     expect(within(group).getAllByRole("checkbox")).toHaveLength(24);
-    for (const name of ["Works on model", "Likes", "Patterns", "Published"]) expect(within(group).getByRole("checkbox", { name })).toBeTruthy();
+    for (const name of ["Model", "Likes", "Patterns", "Published"]) expect(within(group).getByRole("checkbox", { name })).toBeTruthy();
   });
 });
 
@@ -480,15 +480,15 @@ describe("the grouped chooser", () => {
   });
 
   // The names are today's: BF-10 Part 1 (one set of names) stopped at A5, so Confirmed, Open and Tools keep theirs.
-  it("Identity holds Build (locked) and Published; Proof holds Works on model, Rebuilds and Likes; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
+  it("Identity holds Build (locked) and Published; Proof holds Rebuilds and Likes; Classification holds Model among its facets; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
     openChooser();
     expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to run"]);
     expect((within(screen.getByRole("group", { name: "Shown, in order" })).getByRole("checkbox", { name: "Build" }) as HTMLInputElement).disabled).toBe(true);
     expect(namesIn("Identity")).toEqual(["Published"]);
-    expect(namesIn("Proof")).toEqual(["Works on model", "Likes"]);
+    expect(namesIn("Proof")).toEqual(["Likes"]);
     expect(namesIn("Structure")).toEqual(["Shape", "Patterns"]);
     expect(screen.queryByRole("group", { name: "OpenBuilds" })).toBeNull();
-    expect(namesIn("Classification")).toHaveLength(11);
+    expect(namesIn("Classification")).toHaveLength(12);
     expect(namesIn("Classification")).toEqual(expect.arrayContaining(["Autonomy", "Skill"]));
   });
 

@@ -20,7 +20,7 @@
 // changes, so changing a filter costs exactly one request.
 
 import { supabase } from "@/integrations/supabase/client";
-import { MODEL_VERSIONS, modelById, modelKeysOf, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
+import { MODEL_VERSIONS, modelById, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
 import { TOOLS, toolFor } from "@/lib/tools/registry";
 import { isPattern, type Pattern } from "./patterns";
 import { weekStartUtc } from "@/lib/progress/weekly";
@@ -512,12 +512,16 @@ export const resetReviewColumn = (): void => {
 };
 
 interface ReviewQuery {
-  eq(column: string, value: boolean): unknown;
+  eq(column: string, value: boolean): ReviewQuery;
 }
 
-/** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends. */
+/** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends.
+    CS-13: so is a rebuild that changed only its title or description (`rebuild_light`, CS-09b), as it is from the feed. Both columns
+    come from migrations, so a read that finds either missing is run again without both, through the same fallback. */
 function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
-  return reviews ? ((query as unknown as ReviewQuery).eq("in_review", false) as Q) : query;
+  if (!reviews) return query;
+  const held = (query as unknown as ReviewQuery).eq("in_review", false) as ReviewQuery;
+  return held.eq("rebuild_light", false) as Q;
 }
 
 /** Runs `read` with the review filter, and again without it once if the column turns out to be missing. */
@@ -1294,7 +1298,7 @@ export const BUILDS_TABLE_PAGE_SIZE = 50;
 const BUILDS_TABLE_COLUMNS =
   "id, slug, title, shape, made_with, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, rebuild_count, classification, " +
   // BF-10: Likes and Patterns, columns older than the UX-08 migration this read already needs.
-  "like_count, patterns, " +
+  "like_count, patterns, models_used, " +
   "maker:profiles!builds_creator_id_fkey(username, display_name)";
 
 /**
@@ -1310,8 +1314,7 @@ const RUNS_PER_BUILD = 200;
  * request. Until the SV-23 migration is applied the columns are missing: the read says so once (`isMissingColumn`), is made again
  * without them, and `countsLive` on the page is false, so the page draws no Steps or Sessions and offers no range.
  */
-/** BF-10: Works on model reads `worked_models`, SV-23 P2's, so it is asked with the stored counts and goes with them. */
-const BUILDS_COUNT_COLUMNS = "step_count, session_count, worked_models";
+const BUILDS_COUNT_COLUMNS = "step_count, session_count";
 let countColumnsMissing = false;
 
 /**
@@ -1351,11 +1354,11 @@ export interface BuildsTableBuild {
   sessionCount?: number | null;
   /** SV-23 P2: runs in each of the last twelve calendar weeks, oldest first. */
   runs?: number[];
-  /** BF-10: the Likes, Patterns and Works on model columns. `workedModels` holds model_key() strings; absent when the list was
-      read without the stored counts. Optional, since other pages (Profile) make rows of this shape without them. */
+  /** BF-10: the Likes, Patterns and Model columns. `modelsUsed` is `builds.models_used`, the models its steps' sessions used, as
+      stored. Optional, since other pages (Profile) make rows of this shape without them. */
   likeCount?: number;
   patterns?: string[];
-  workedModels?: string[];
+  modelsUsed?: string[];
 }
 
 export interface BuildsTableOptions {
@@ -1378,7 +1381,7 @@ export interface BuildsTableOptions {
   confirmedWithin?: number;
   /** SV-23 P2: run, and last confirmed within the stale window (`confirmed`) or before it (`stale`). */
   confirmedState?: "confirmed" | "stale";
-  /** SV-23 P2: Works on model: a registry model id; builds with a run that worked on it. */
+  /** CS-13: Model: a registry model id; builds whose steps used it (`builds.models_used`). */
   worksOn?: string;
   sort?: GalleryFeedSort;
   /** BF-12: the sort's own first order, smallest first. */
@@ -1442,7 +1445,7 @@ interface BuildsTableRow {
   session_count?: number | null;
   like_count?: number | null;
   patterns?: string[] | null;
-  worked_models?: string[] | null;
+  models_used?: string[] | null;
   build_reproductions?: { confirmed_at: string | null }[] | null;
   maker: { username: string | null; display_name: string | null } | null;
   /** UX-08 P4: still-open topics that attach the build or are about it. */
@@ -1472,7 +1475,7 @@ function toBuildsTableBuild(row: BuildsTableRow, now: Date): BuildsTableBuild {
     runs: runsPerWeek((row.build_reproductions ?? []).map((run) => run.confirmed_at), now),
     likeCount: Math.max(0, row.like_count ?? 0),
     patterns: row.patterns ?? [],
-    ...(Array.isArray(row.worked_models) ? { workedModels: row.worked_models } : null),
+    ...(Array.isArray(row.models_used) ? { modelsUsed: row.models_used } : null),
   };
 }
 
@@ -1520,9 +1523,9 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
   if (options.confirmedWithin !== undefined) query = query.gte("last_confirmed_at", confirmedCutoff(options.confirmedWithin, now));
   if (options.confirmedState === "confirmed") query = query.gte("reproduction_count", 1).gte("last_confirmed_at", confirmedCutoff(STALE_AFTER_DAYS, now));
   if (options.confirmedState === "stale") query = query.gte("reproduction_count", 1).lt("last_confirmed_at", confirmedCutoff(STALE_AFTER_DAYS, now));
-  // Works on model: `worked_models` holds model_key() of each model a run worked on; any spelling of the chosen version matches.
-  const worksOn = withCounts && options.worksOn ? modelById(options.worksOn) : null;
-  if (worksOn) query = query.overlaps("worked_models", modelKeysOf(worksOn));
+  // Model: `models_used` holds the models the build's steps used, as written; any spelling of the chosen version matches.
+  const model = options.worksOn ? modelById(options.worksOn) : null;
+  if (model) query = query.overlaps("models_used", modelUsedSpellings(model));
   return query;
 }
 
@@ -1618,26 +1621,41 @@ export async function getCountSpread(): Promise<CountSpread | null> {
 }
 
 /**
- * SV-23 P2: Works on model, the panel's counts: builds with a run that worked on each model, by registry model. Alongside the facets.
- * A model's spellings in `worked_models` are summed (a build with runs under two spellings of one model counts twice, which is rare).
- * `null` when the function or the column is not there yet: the filter is then not drawn.
+ * CS-13: Model, the panel's counts: published builds that used each model in their steps, by registry model. `builds.models_used` is
+ * read for the builds that have one and tallied here, newest first, up to MODEL_COUNT_ROWS builds (past it the counts are partial,
+ * which the panel does not say). A build that names a model under two spellings counts once. `null` when the read fails.
  */
-export interface WorksOnModelCount {
+export interface ModelCount {
   model: ModelVersion;
   builds: number;
 }
 
-export async function getWorksOnModelCounts(): Promise<WorksOnModelCount[] | null> {
-  const { data, error } = await (supabase as unknown as { rpc: (name: string) => PromiseLike<{ data: unknown; error: unknown }> }).rpc("works_on_model_counts");
+const MODEL_COUNT_ROWS = 2000;
+
+/** The spellings of a model as `models_used` may hold it: its name, its id and its aliases, as written. */
+export function modelUsedSpellings(model: ModelVersion): string[] {
+  return [...new Set([model.name, model.id, ...model.aliases].map((spelling) => spelling.trim()).filter(Boolean))];
+}
+
+export async function getModelCounts(): Promise<ModelCount[] | null> {
+  const { data, error } = await supabase
+    .from("builds")
+    .select("models_used")
+    .in("status", ["published", "gallery"])
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .limit(MODEL_COUNT_ROWS);
   if (error || !Array.isArray(data)) return null;
-  const byModel = new Map<string, WorksOnModelCount>();
-  for (const row of data as { model_key?: unknown; builds?: unknown }[]) {
-    if (typeof row.model_key !== "string" || typeof row.builds !== "number") continue;
-    const model = normaliseModel(row.model_key);
-    if (!model) continue;
-    const held = byModel.get(model.id);
-    if (held) held.builds += row.builds;
-    else byModel.set(model.id, { model, builds: row.builds });
+  const byModel = new Map<string, ModelCount>();
+  for (const row of data as { models_used: string[] | null }[]) {
+    const seen = new Set<string>();
+    for (const raw of row.models_used ?? []) {
+      const model = normaliseModel(raw);
+      if (!model || seen.has(model.id)) continue;
+      seen.add(model.id);
+      const held = byModel.get(model.id);
+      if (held) held.builds += 1;
+      else byModel.set(model.id, { model, builds: 1 });
+    }
   }
   return [...byModel.values()].sort((a, b) => b.builds - a.builds || a.model.name.localeCompare(b.model.name));
 }

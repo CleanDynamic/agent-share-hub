@@ -263,3 +263,22 @@ describe("UX-01 P5: the feed's key and when it may start", () => {
     expect(feedWaitsForSession("following")).toBe(true);
   });
 });
+
+describe("commentSection (CS-13)", () => {
+  const item = { buildId: "b1", slug: "bakery", title: "Bakery homepage", count: 2, at: "2026-12-03T10:00:00Z", newest: "suggestion" as const, reason: "built" as const };
+
+  it("is left out when there are none, and has one row per build otherwise, linking to its comments", async () => {
+    const { commentSection } = await import("./homeModel");
+    expect(commentSection([])).toBeNull();
+    expect(commentSection([item])?.rows).toEqual([
+      { key: "comments:b1", at: item.at, href: "/b2/bakery#comments", title: "On Bakery homepage", detail: "2 new comments · Suggested an edit. Shown to you because you built this." },
+    ]);
+  });
+
+  it("says why a commenter is shown it, and counts one comment in the singular", async () => {
+    const { commentSection, COMMENT_ITEM_COPY } = await import("./homeModel");
+    expect(commentSection([{ ...item, count: 1, newest: "comment", reason: "commented" }])?.rows[0].detail).toBe("1 new comment · Commented. Shown to you because you commented on this.");
+    expect(COMMENT_ITEM_COPY.heading(1)).toBe("1 build has new comments");
+    expect(COMMENT_ITEM_COPY.heading(3)).toBe("3 builds have new comments");
+  });
+});

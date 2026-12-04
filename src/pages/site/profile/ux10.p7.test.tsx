@@ -74,13 +74,11 @@ describe("the side column", () => {
     expect(within(module).getAllByRole("link")[0].getAttribute("href")).toBe("/openbuilds/spaces/s0");
   });
 
-  it("What others did with it: three lines, each gone at zero", () => {
+  it("What others did with it: the rebuilds, gone at zero; no count of steps added or topics started (CS-13)", () => {
     expect(othersLines("maya", { rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 11, topicsStarted: 4 }).map((line) => line.text)).toEqual([
       "Rebuilt from here 6 times",
-      "Steps added to 11 other drafts",
-      "Started 4 topics",
     ]);
-    expect(othersLines("maya", { rebuiltFrom: 0, firstRebuildSlug: null, stepsAdded: 1, topicsStarted: 0 }).map((line) => line.text)).toEqual(["Steps added to 1 other draft"]);
+    expect(othersLines("maya", { rebuiltFrom: 0, firstRebuildSlug: null, stepsAdded: 1, topicsStarted: 0 }).map((line) => line.text)).toEqual([]);
   });
 
   it("draws the marks as plain text joined by dots, never chips, with no tiers", () => {

@@ -152,7 +152,7 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect(within(group).getByTestId("home-reply-group-count").textContent).toBe("3 new replies");
     expect(within(group).getByTestId("home-reply-group-link").getAttribute("href")).toBe("/openbuilds/topics/p2#reply-r9");
     expect(within(group).getByText("Sonnet, with the diff only.")).toBeTruthy();
-    expect(within(group).getByText("Review only the diff.")).toBeTruthy();
+    expect(within(group).getAllByText("Review only the diff.").length).toBeGreaterThan(0);
   });
 
   it("keeps the Topics filter to its kinds when chosen", () => {

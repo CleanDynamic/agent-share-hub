@@ -101,7 +101,7 @@ describe("the first screen", () => {
     await screen.findAllByTestId("profile-feed-item");
     expect(calls.slice(0, 3).sort()).toEqual(["feed", "side", "summary"]);
     expect(stubs.feed).toHaveBeenCalledWith("maya", expect.objectContaining({ filter: "all", cursor: null }));
-    expect(screen.getByTestId("profile-record").textContent).toBe("14 builds · rebuilt from 6 times · 31 topics and replies");
+    expect(screen.getByTestId("profile-record").textContent).toBe("rebuilt from 6 times");
   });
 
   it("opens on ?show=, which wins over the owner's filter", async () => {

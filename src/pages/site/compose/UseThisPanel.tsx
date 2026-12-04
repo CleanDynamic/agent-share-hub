@@ -6,7 +6,7 @@
    page writes the choice as one history step, so Undo works as for any edit. Nothing is overwritten silently: every outcome is a
    button that names it, and Keep mine writes the credit only. */
 
-import { PieceTile } from "@/components/social/PieceTile";
+import { PieceView } from "@/components/build/PieceView";
 import { RecipeButton } from "./modalRecipes";
 import { USE_THIS_COPY, choicesOf, creditDay, type Choice, type Versions } from "@/lib/build/useThis";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
@@ -52,7 +52,7 @@ export function UseThisPanel({ versions, place, badge, who, suggestedAt, note, b
   const choices = choicesOf(versions);
   const tile = (testId: string, snapshot: Versions["was"], eyebrow: string, marked: Versions["marked"] | null, foot?: string) => (
     <div key={testId} style={{ minWidth: 0, flex: "1 1 0", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
-      <PieceTile testId={testId} badge={badge} name={`${place}, ${eyebrow}`} snapshot={snapshot} mark={eyebrow} marked={marked} phone={phone} note={foot ? <span style={{ ...QUIET, fontFamily: "monospace", fontSize: 12 }}>{foot}</span> : null} />
+      <PieceView testId={testId} piece={{ kind: "step", id: testId }} build={{ slug: null }} saved={snapshot} prefer="saved" badge={badge} name={`${place}, ${eyebrow}`} mark={eyebrow} marked={marked} phone={phone} noLink note={foot ? <span style={{ ...QUIET, fontFamily: "monospace", fontSize: 12 }}>{foot}</span> : null} />
     </div>
   );
   return (

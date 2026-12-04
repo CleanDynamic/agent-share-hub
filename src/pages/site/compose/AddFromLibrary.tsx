@@ -12,12 +12,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
+import { PieceView } from "@/components/build/PieceView";
 import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
 import { fitWords, missingKindWords, type LibraryPlace } from "@/lib/build/fromLibrary";
 import { collectionSavedItemIds, currentSnapshotOf, makerHandles, type LibrarySavedItem } from "@/lib/library/savedItems";
 import { listSourceStates } from "@/lib/library/sourceVersions";
 
+import { tileOf } from "@/pages/site/library/libraryModel";
 import { insertReads } from "./addFromLibraryReads";
 import { AddFromLibraryWindow, type LibraryTab, type LibraryVersion } from "./AddFromLibraryWindow";
 import { COLLECTION_FOOTER, collectionRows, footerFor, rowsFor } from "./libraryWindowModel";
@@ -77,6 +79,7 @@ export default function AddFromLibrary({ open, place, phone, onInsert, onClose, 
   const selected = rows.some((row) => row.id === chosen) ? chosen : null;
   const status = saved.isError || (tab === "collections" && collections.isError) ? "error" : saved.isLoading || (tab === "collections" && (collections.isLoading || contents.isLoading)) ? "loading" : "ready";
   const item = selected && tab === "steps" ? (steps.byId.get(selected) ?? null) : null;
+  const tile = item ? tileOf(item) : undefined;
 
   const insert = (id: string) => {
     const picked = tab === "steps" ? [steps.byId.get(id)] : grouped.items.get(id);
@@ -116,6 +119,7 @@ export default function AddFromLibrary({ open, place, phone, onInsert, onClose, 
       selectedId={selected}
       version={version}
       footer={tab === "steps" ? (item ? footerFor(item, facts, viewerId) : "") : COLLECTION_FOOTER}
+      preview={tile ? <PieceView testId="library-window-piece" piece={tile.piece} build={{ id: tile.buildId, slug: tile.slug, title: tile.from }} saved={tile.saved} prefer={tile.fromCopy ? "saved" : "live"} badge={tile.badge} name={tile.name} phone={phone} noLink /> : undefined}
       onTab={(next) => {
         setTab(next);
         setChosen(null);

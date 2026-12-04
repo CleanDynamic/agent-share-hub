@@ -38,7 +38,7 @@ export function PostPieceActions({ build, children }: { build: PostPieceBuild; c
       },
       suggest: slug ? (_size, piece) => navigate(pieceAddress(slug, { kind: "node", id: piece.id ?? "" }) ?? `/b2/${slug}`) : undefined,
       rebuild: slug ? (_size, piece) => navigate(isLoggedIn ? `/rebuild/${slug}#node-${piece.id}` : `/login?redirect=${encodeURIComponent(`/rebuild/${slug}#node-${piece.id}`)}`) : undefined,
-      save: build.buildId ? (saved ? { isSaved: (size, piece) => size === "step" && saved.isSaved("step", piece.id ?? ""), toggle: (size, piece) => size === "step" && saved.toggle("step", piece.id ?? "") } : null) : undefined,
+      save: build.buildId ? (saved ? { isSaved: (size, piece) => (size === "step" || size === "session") && saved.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && saved.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") } : null) : undefined,
       signIn: isLoggedIn ? undefined : loginBack,
       draft: (size, piece) => (size === "step" && piece.id ? build.toCopy(piece.id) : null),
     };

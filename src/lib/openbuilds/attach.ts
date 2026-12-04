@@ -10,7 +10,8 @@ import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { getNodeTree } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
 import { workstreamKeyOf } from "@/lib/build/workstreams";
-import { partSnapshot, sessionSnapshot, stepSnapshot } from "@/lib/library/savedItems";
+import { partSnapshot, sessionSnapshot, snapshotBytes, stepSnapshot } from "@/lib/library/savedItems";
+import { SNAPSHOT_MAX_BYTES } from "@/lib/social/work";
 
 export type AttachmentInput =
   | { kind: "build"; buildId: string }
@@ -64,7 +65,9 @@ export async function attachmentPayload(input: AttachmentInput): Promise<Record<
     const sessions = Object.keys(meta)
       .filter((key) => workstreamKeyOf(meta[key], stored) === input.partKey)
       .map((key) => sessionSnapshot(tree, key, build));
-    return { ...reference, snapshot: { title: stored.find((part) => part.key === input.partKey)?.name ?? null, sessions, source } };
+    const whole = { title: stored.find((part) => part.key === input.partKey)?.name ?? null, sessions, source };
+    // A post holds 256 KiB of copy (`post_attachments_snapshot_size`): a part too long to keep every step is kept as its prompts, as before CS-13b.
+    return { ...reference, snapshot: snapshotBytes(whole) > SNAPSHOT_MAX_BYTES ? { ...whole, sessions: sessions.map(({ nodes: _nodes, ...rest }) => rest) } : whole };
   }
   // The whole build: its tiles as a part's children are stored.
   const root = { id: build.id, type: "build", title: build.title, note: null, payload: {}, children: tree } as unknown as NodeTree;

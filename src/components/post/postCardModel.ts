@@ -50,6 +50,8 @@ export function repliesDetail(digest: ReplyDigest | undefined, now: number): str
 export type CardAttachment =
   | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; plaque: PlaqueBuild | null; tiles: StripTileData[]; to: string | null }
   | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
+  /** CS-13b: a session or a part attached to a post, drawn in full (`PieceView`). */
+  | { kind: "piece"; key: string; piece: AttachedPiece }
   | { kind: "line"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
@@ -71,6 +73,16 @@ export interface AttachedPiece {
   origin: string | null;
   /** A reply's suggested edit of the step: `snapshot` is the edit and keeps the piece as it was in `was`. */
   suggestion: boolean;
+  /** CS-13b: what the attachment is. A step unless it says otherwise. */
+  size?: "step" | "session" | "part";
+  /** CS-13b: the session's or part's key. */
+  pieceKey?: string | null;
+  /** CS-13b: the copy as stored, for a draft's session or part and for a piece the build no longer has. */
+  raw?: unknown;
+  /** CS-13b: the build's title as the card knows it, for "Open in". */
+  buildTitle?: string | null;
+  /** The builder's handle, for the credit line. */
+  builder?: string | null;
 }
 
 export const PIECE_COPY = {
@@ -194,36 +206,44 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         snapshot: read ?? { type: type || "step", title: null, payload: { text } },
         origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
         suggestion,
+        buildTitle: title || null,
+        builder: facts?.builder ?? null,
       },
     };
   }
 
-  if (attachment.kind === "session") {
-    const tool = toolLabel(textOf(sourceOf(snapshot).tool) || null);
-    if (attachment.snapshot) {
-      const prompts = Array.isArray(snapshot.prompts) ? snapshot.prompts.length : 0;
-      return { kind: "line", key, text: ["Session", tool, promptsWords(prompts)].filter(Boolean).join(" · ") };
-    }
-    if (!facts || !attachment.sessionKey) return null;
-    const meta = sessionsMetaOf(facts.making);
-    const order = Object.keys(meta);
-    const number = order.indexOf(attachment.sessionKey) + 1;
-    const prompts = nodes.filter((node) => node.type === "prompt" && node.session === attachment.sessionKey).length;
-    return { kind: "line", key, text: [number > 0 ? `Session ${number}` : "Session", toolLabel(meta[attachment.sessionKey]?.tool), promptsWords(prompts)].filter(Boolean).join(" · ") };
+  if (attachment.kind === "session" || attachment.kind === "part") {
+    const size = attachment.kind;
+    const pieceKey = size === "session" ? attachment.sessionKey : attachment.partKey;
+    // A draft's piece goes with its copy; a published one is read from the build. With neither there is nothing to draw.
+    if (!attachment.snapshot && (!facts || !pieceKey)) return null;
+    const published = Boolean(facts?.slug && facts.status !== "draft");
+    const copiedFrom = sourceOf(snapshot);
+    const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();
+    return {
+      kind: "piece",
+      key,
+      piece: {
+        postId: post.id,
+        position: attachment.position,
+        buildId: attachment.buildId,
+        nodeId: null,
+        slug: published ? (facts?.slug ?? null) : null,
+        builderId: facts?.builderId ?? null,
+        badge: size === "session" ? "S" : "P",
+        place: size === "session" ? "Session" : "Part",
+        snapshot: readSnapshot({ ...snapshot, type: size }) ?? { type: size, title: null, payload: {} },
+        origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
+        suggestion: false,
+        size,
+        pieceKey: pieceKey ?? null,
+        raw: attachment.snapshot ? snapshot : null,
+        buildTitle: title || null,
+        builder: facts?.builder ?? null,
+      },
+    };
   }
-
-  // part
-  if (attachment.snapshot) {
-    const sessions = Array.isArray(snapshot.sessions) ? snapshot.sessions.length : 0;
-    return { kind: "line", key, text: `${textOf(snapshot.title) ? `Part · ${textOf(snapshot.title)}` : "Part"} · ${sessionsWords(sessions)}` };
-  }
-  if (!facts || !attachment.partKey) return null;
-  const order = Object.keys(sessionsMetaOf(facts.making));
-  const parts = workstreamsOf(facts.making, order);
-  const part = parts.find((candidate) => candidate.key === attachment.partKey);
-  if (!part) return null;
-  const mark = storedWorkstreamsOf(facts.making).length > 0 ? workstreamMark(part.index, partLabelsOf(facts.making)) : "";
-  return { kind: "line", key, text: `${mark ? `Part ${mark}` : "Part"} · ${sessionsWords(part.sessions.length)}` };
+  return null;
 }
 
 export interface CardContext {

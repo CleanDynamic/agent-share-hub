@@ -118,6 +118,7 @@ import { usePartCommentCounts } from "@/hooks/useBuildComments";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import type { CommentRequest } from "@/components/social/pieces";
 import { buildPieceDirectory } from "./commentPieces";
+import { readerViewOf } from "./readerView";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -629,23 +630,7 @@ function BuildPageBody() {
   const reader = useMemo(() => {
     if (!BUILD_PAGE_STEPS_ENABLED || !build) return null;
     const files = new Map<string, ReaderMedia>((media.data ?? []).map((row) => [row.id, row]));
-    // CA-19 P5: members of a group are drawn in its colour, through the helpers a single colour takes.
-    const drawnMaking = makingWithAllGroupColours(build.making);
-    const drawnTree = treeWithGroupColours(tree, build.making);
-    const making = asMaking(drawnMaking);
-    const steps = readerSteps(drawnTree, making, files);
-    if (steps.length === 0) return null;
-    const map = readerMap(drawnTree, making, files);
-    return {
-      steps,
-      results: readerResults(tree, files),
-      need: whatYouNeed(steps, tree, making, files),
-      counts: buildCounts(steps),
-      map,
-      making: drawnMaking,
-      // CA-17 P6: two or more sessions, and the maker has put the map on the build page (a build from before the map has it on).
-      mapAvailable: shownGroups(map.groups).length >= 2 && readerSeesMap(build.making),
-    };
+    return readerViewOf(build, tree, files);
   }, [build, tree, media.data]);
   const stepsOn = reader !== null;
   const hasRuntime = hasRuntimeFacts((reader?.steps ?? []).map((entry) => entry.step));

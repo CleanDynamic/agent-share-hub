@@ -63,7 +63,7 @@ import {
 } from "@/lib/library/savedItems";
 import type { GalleryBuild } from "@/lib/build/gallery";
 import { listMySavedBuilds } from "@/lib/social";
-import { currentLines, diffLines, listSourceStates, savedLines } from "@/lib/library/sourceVersions";
+import { currentLines, diffLines, listBuildEdits, listSourceStates, savedLines } from "@/lib/library/sourceVersions";
 import { listActivityFor } from "@/lib/feed/activity";
 import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { readTopicCards } from "@/lib/openbuilds/feedTopics";
@@ -72,6 +72,7 @@ import { LibraryColumns, LibraryHead, LibraryLoadingView, useLibraryLayout } fro
 import { LibraryView, type LibraryPreviewProps, type LibrarySelected, type LibraryTopic } from "./LibraryView";
 import {
   CHANGES_WINDOW_DAYS,
+  STATE_WORD,
   LIBRARY_KINDS,
   LIVE_KINDS,
   addressSearch,
@@ -278,12 +279,22 @@ export default function LibraryPage() {
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
+  /* CS-13: whether each listed build was edited after it was saved: the newest of its steps against the save's time, one request. */
+  const buildSaves = buildShown.map((entry) => ({ buildId: entry.id, savedAt: entry.at }));
+  const buildsKey = buildSaves.map((save) => `${save.buildId}:${save.savedAt}`).join(",");
+  const buildEdits = useQuery({
+    queryKey: ["library", "listBuildEdits", viewerId, buildsKey],
+    queryFn: () => listBuildEdits(buildSaves),
+    enabled: !visiting && viewerId !== null && !openId && buildSaves.length > 0 && firstScreen,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+  });
   const itemShown: Shown[] = keptItems.map((item) => ({ id: item.id, at: item.lastUsedAt, item }));
   /* An open collection and Builds list builds; a kept kind lists its items; All saved lists both, newest first. */
   const shown: Shown[] =
     openId || kind === "builds" ? buildShown : itemKind ? itemShown : [...buildShown, ...itemShown].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const rows = shown.map((entry) =>
-    entry.item ? savedItemRow(entry.item, usesTotal(usedIn.data ?? new Map()), now, sources.data) : savedBuildRow({ savedAt: entry.at, build: entry.build as GalleryBuild }, now),
+    entry.item ? savedItemRow(entry.item, usesTotal(usedIn.data ?? new Map()), now, sources.data) : savedBuildRow({ savedAt: entry.at, build: entry.build as GalleryBuild }, now, buildEdits.data?.has(entry.id) === true),
   );
 
   /* UX-07 P4: the Topics kind draws its kept topics as their cards: the topics read by id once the list is in. */
@@ -465,7 +476,7 @@ export default function LibraryPage() {
         status?.state === "edited"
           ? { text: `Edited ${ageWords(status.version ?? "", now)}`, tone: "lit" }
           : status?.state === "removed"
-            ? { text: "Removed", tone: "breakage" }
+            ? { text: STATE_WORD.removed, tone: "breakage" }
             : { text: `Saved ${ageWords(item.savedAt, now)}` },
       versions: lines
         ? {
@@ -522,7 +533,9 @@ export default function LibraryPage() {
         kind: "build",
         id: chosenBuild.id,
         chip: chosenBuild.shape ?? "other",
-        state: { text: `${openId ? "Added" : "Saved"} ${ageWords(chosen?.at ?? "", now)}` },
+        state: buildEdits.data?.has(chosenBuild.id)
+          ? { text: `Edited ${ageWords(buildEdits.data.get(chosenBuild.id) ?? "", now)}`, tone: "lit" }
+          : { text: `${openId ? "Added" : "Saved"} ${ageWords(chosen?.at ?? "", now)}` },
         title: chosenBuild.title?.trim() || "Untitled build",
         source: chosenBuild.outcome?.trim() || null,
         rows: [],

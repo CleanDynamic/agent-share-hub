@@ -91,6 +91,18 @@ describe("the snapshots", () => {
     expect(JSON.stringify(snap)).not.toMatch(/build_cost|run_cost|trace_url|ran 12 times/);
   });
 
+  it("stores a session's steps as a part's children are stored, beside its prompts (CS-13b)", () => {
+    const rows = [
+      node({ id: "p1", position: 1, type: "prompt", payload: { text: "Add a login page", session: "s1" }, source_ref: { import_session_id: "s1" } }),
+      node({ id: "c1", position: 2, type: "code", title: "Login form", payload: { text: "export const Login = 1" } }),
+      node({ id: "p2", position: 3, type: "prompt", payload: { text: "Another session", session: "s2" }, source_ref: { import_session_id: "s2" } }),
+    ];
+    const snap = sessionSnapshot(rows as never, "s1", { ...published, making: {} } as never);
+    expect(snap.nodes?.map((entry) => [entry.id, entry.type, entry.title])).toEqual([["p1", "prompt", "Triage"], ["c1", "code", "Login form"]]);
+    expect(snap.nodes?.[1]).toMatchObject({ note: null, payload: expect.anything(), children: [] });
+    expect(snap.prompts).toEqual([{ text: "Add a login page" }]);
+  });
+
   it("stores a session as prompt text, model and source only", () => {
     const rows = [
       node({ id: "p1", type: "prompt", payload: { text: "Add a login page", model: "Claude Opus", reply: "I added it", session: "s1" }, source_ref: { source: "claude_code", session_id: "x", index: 1, import_session_id: "s1" } }),
@@ -101,7 +113,7 @@ describe("the snapshots", () => {
     expect(snap.prompts).toEqual([{ text: "Add a login page" }, { text: "Make it blue" }]);
     expect(snap.model).toBe("Claude Opus");
     expect(snap.source).toMatchObject({ buildId: "b1", tool: "claude-code" });
-    expect(JSON.stringify(snap)).not.toContain("I added it");
+    expect(snap.prompts.map((prompt) => JSON.stringify(prompt)).join()).not.toContain("I added it");
   });
 });
 

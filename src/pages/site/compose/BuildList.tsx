@@ -124,7 +124,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
+import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -295,6 +295,10 @@ export interface BuildListProps {
    * click, opens the step's window (`onOpenPrompt` for a prompt, `onEditTile` for any other tile).
    */
   reader?: boolean;
+  /** CS-13b: drawn inside a piece (`PieceView`): no hint line above, and a single part still has its head. */
+  piece?: boolean;
+  /** CS-13b: the piece's own control, drawn in its head: the part's, else the first session's. */
+  pieceHead?: ReactNode;
   /** Reader, 768 to 1023 wide and phones: no Details beside the List, so a click or tap opens the step's window at once. */
   openOnClick?: boolean;
   /** Reader: the outside tools an agent can use, by step id, as the build's own record says (the List's `names` hold no tool nodes there). */
@@ -1481,7 +1485,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         title={
           renaming ? (
             <RenameField label={`Title of prompt ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
-          ) : (
+          ) : isDefault && props.reader && showText ? null : (
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
             <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
@@ -1563,18 +1567,21 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       {/* The message's attachments, where they sat: above the text, or under it for "after". */}
       {attachments.length > 0 && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {showText ? (
+      /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
+      <KeyText phone={phone} testId="key-text">
       <p
         ref={textRef}
         style={
           phone
             ? /* Prompt 23: its first line, 13/18 Text 2, cut with an ellipsis. */
               { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-            : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: INDENT, overflowWrap: "anywhere", ...clamp2 }
+            : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }
         }
       >
         {/* F19: plain words; a prompt with marked changes keeps its text as written, so the marks stay on their words. */}
         <ChangedText text={step.changes?.length ? step.text : plainPreview(step.text)} changes={step.changes} />
       </p>
+      </KeyText>
       ) : null}
       {attachments.length > 0 && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
@@ -2790,7 +2797,7 @@ export function BuildList(raw: BuildListProps) {
   const headOrder = runs.flatMap((run) => (run.head && !run.head.key.startsWith("typed-legacy-") ? [run.head.key] : []));
   const headed = runs.some((run) => run.head);
   /* CA-17 P2: with two or more parts the sessions stand in part groups; with one, nothing about parts is drawn. */
-  const parts = props.parts && props.parts.parts.length >= 2 ? props.parts : null;
+  const parts = props.parts && (props.parts.parts.length >= 2 || (props.piece && props.parts.parts.length >= 1)) ? props.parts : null;
   const partOfSession = new Map<string, ListPart>();
   if (parts) for (const part of parts.parts) for (const key of part.sessions) partOfSession.set(key, part);
   const numberByKey = new Map(runs.flatMap((run) => (run.head ? [[run.head.key, run.head.number] as const] : [])));
@@ -2828,6 +2835,7 @@ export function BuildList(raw: BuildListProps) {
                 last={isLastHead}
                 canMove={editable ? (by) => canMoveIn(moveModel, run.head.key, by) : undefined}
                 ops={props.sessionOps}
+                readerExtra={props.pieceHead && !parts && run.head === runs.find((r) => r.head)?.head ? props.pieceHead : undefined}
                 readerMenu={props.reader ? <PieceMenu size="session" piece={{ key: run.head.key, name: `Session ${run.head.number}`, firstStep: run.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}
@@ -2887,13 +2895,14 @@ export function BuildList(raw: BuildListProps) {
           controls={bodyId}
           onToggle={() => parts?.onToggle?.(view.key, !view.collapsed)}
           ops={parts?.ops}
+          readerExtra={at === 0 ? props.pieceHead : undefined}
           readerMenu={props.reader ? <PieceMenu size="part" piece={{ key: view.key, name: part.title || view.label, keys: part.sessions, firstStep: mine[0]?.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
           startsAfterChoices={part.startsAfterChoices}
           joins={neighbour?.view.label ?? ""}
           onColour={parts?.onColour ? (anchor) => parts.onColour?.(view.key, anchor, part.title, view.colour ?? null) : undefined}
         />
         <MentionedLine to={refTo({ kind: "workstream", id: view.key })} phone={props.phone} />
-        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : WORKSTREAM_BODY}>
+        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : props.piece ? { ...WORKSTREAM_BODY, gap: space[3] } : WORKSTREAM_BODY}>
           {view.collapsed && !folding.parts.has(view.key) ? null : mine.length > 0 || (arrival.block && arrivingPart === view.key) ? (
             <>
               {mine.map((run) => drawRun(run, runs.indexOf(run), part))}
@@ -2974,7 +2983,7 @@ export function BuildList(raw: BuildListProps) {
      fields' type is set here, where they inherit it. */
     <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
       {sorting.skeleton ? <SkeletonLayer skeleton={sorting.skeleton} shown={sorting.skeletonShown} /> : arrival.skeleton ? <SkeletonLayer skeleton={arrival.skeleton} shown={arrival.shown} fadeIn={arrival.fadeIn} opening={arrival.opening} fadeAfter={arrival.fadeAfter} onGone={arrival.gone} /> : director.skeleton ? <SkeletonLayer skeleton={director.skeleton} shown={director.shown} fadeAfter={FADE_AFTER_MS} onGone={director.gone} /> : null}
-      {props.phone ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
+      {props.phone && !props.piece ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
       {props.costGroups ? <CostStrip steps={steps} groups={props.costGroups} audience="maker" /> : null}
       {parts ? (
         <>

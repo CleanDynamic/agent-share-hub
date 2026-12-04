@@ -36,7 +36,7 @@ const countGalleryLenses = vi.fn();
 const getClassificationFacets = vi.fn();
 const getGalleryFacets = vi.fn();
 const getCountSpread = vi.fn();
-const getWorksOnModelCounts = vi.fn();
+const getModelCounts = vi.fn();
 const countBuildsTable = vi.fn();
 vi.mock("@/lib/build/gallery", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/build/gallery")>()),
@@ -46,7 +46,7 @@ vi.mock("@/lib/build/gallery", async (importOriginal) => ({
   getClassificationFacets: () => getClassificationFacets(),
   getGalleryFacets: () => getGalleryFacets(),
   getCountSpread: () => getCountSpread(),
-  getWorksOnModelCounts: () => getWorksOnModelCounts(),
+  getModelCounts: () => getModelCounts(),
   countBuildsTable: (...args: unknown[]) => countBuildsTable(...args),
 }));
 
@@ -120,8 +120,8 @@ beforeEach(() => {
   getGalleryFacets.mockResolvedValue({ roles: [], tools: [], patterns: [], patternsLive: false });
   getCountSpread.mockReset();
   getCountSpread.mockResolvedValue(null);
-  getWorksOnModelCounts.mockReset();
-  getWorksOnModelCounts.mockResolvedValue(null);
+  getModelCounts.mockReset();
+  getModelCounts.mockResolvedValue(null);
   countBuildsTable.mockReset();
   countBuildsTable.mockResolvedValue(1);
   auth.user = null;
@@ -144,7 +144,7 @@ describe("BuildsPage", () => {
     expect(getClassificationFacets).toHaveBeenCalledTimes(1);
     expect(getGalleryFacets).toHaveBeenCalledTimes(1);
     expect(getCountSpread).toHaveBeenCalledTimes(1);
-    expect(getWorksOnModelCounts).toHaveBeenCalledTimes(1);
+    expect(getModelCounts).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(headText()).toMatch(/^2 builds$/));
   });
 
@@ -323,26 +323,26 @@ describe("BuildsPage", () => {
       expect(screen.queryByRole("checkbox", { name: /Within 30 days|Stale, not confirmed/ })).toBeNull();
     });
 
-    it("draws Works on model once its counts answer with the stored counts live, and writes the model", async () => {
+    it("draws Model once its counts answer, and writes the model", async () => {
       getCountSpread.mockResolvedValue(SPREAD);
-      getWorksOnModelCounts.mockResolvedValue([{ model: OPUS, builds: 18 }]);
+      getModelCounts.mockResolvedValue([{ model: OPUS, builds: 18 }]);
       listBuildsTable.mockResolvedValue({ countsLive: true, builds: [build(1)], total: 1 });
       renderAt("/builds");
-      await openFilters("Proof");
+      await openFilters("Classification");
       fireEvent.click(await screen.findByRole("checkbox", { name: /Opus 5.5/ }));
       applyFilters();
       await waitFor(() => expect(address).toBe("/builds?model=opus-5-5"));
       await waitFor(() => expect(listBuildsTable).toHaveBeenLastCalledWith(expect.objectContaining({ worksOn: "opus-5-5" })));
-      expect(await screen.findByRole("button", { name: "Remove filter Works on" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Remove filter Model" })).toBeTruthy();
     });
 
-    it("draws no Works on model, and no Reproductions range, while the stored counts are not live", async () => {
+    it("draws Model without the stored counts (it reads models_used), and no Reproductions range", async () => {
       getCountSpread.mockResolvedValue(SPREAD);
-      getWorksOnModelCounts.mockResolvedValue([{ model: OPUS, builds: 18 }]);
+      getModelCounts.mockResolvedValue([{ model: OPUS, builds: 18 }]);
       renderAt("/builds");
       await screen.findByRole("link", { name: "Build 1" });
       await openFilters();
-      expect(screen.queryByRole("region", { name: "Works on model" })).toBeNull();
+      expect(await screen.findByRole("region", { name: "Model" })).toBeTruthy();
       expect(screen.queryByRole("region", { name: "Reproductions" })).toBeNull();
     });
   });
@@ -492,7 +492,7 @@ describe("SV-24 P2: the reader's layout", () => {
 
   it("offers no Steps or Sessions column until the list carries the stored counts", async () => {
     renderAt("/builds");
-    fireEvent.click(await screen.findByRole("button", { name: "Columns: 6 of 21" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Columns: 6 of 22" }));
     expect(screen.queryByRole("checkbox", { name: "Steps" })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Shape" })).toBeTruthy();
   });
@@ -907,7 +907,7 @@ describe("BF-11 a filter's column", () => {
     await screen.findByRole("link", { name: "Build 1" });
     expect(autonomyHead()).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: /^Shape/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Columns: 6 of 21" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Columns: 6 of 22" })).toBeTruthy();
   });
 });
 

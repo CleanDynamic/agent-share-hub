@@ -118,6 +118,8 @@ export interface SessionHeadProps {
   ops?: SessionOps;
   /** CS-05: a reader's piece menu, where the maker has the ··· of their own. */
   readerMenu?: ReactNode;
+  /** CS-13b: a piece's own control ("Hide steps"), just before the menu. */
+  readerExtra?: ReactNode;
   onOpenSetup?: (key: string) => void;
   onPickApp?: (key: string, tool: string | null) => void;
   /** Opens the colour picker for the session, anchored to the element. Absent: no colour. */
@@ -239,7 +241,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
@@ -496,8 +498,8 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
               </Menu.Portal>
             </Menu.Root>
           </span>
-        ) : readerMenu ? (
-          <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, marginLeft: session.date && !phone ? undefined : "auto", order: phone ? 2 : undefined }}>{readerMenu}</span>
+        ) : readerMenu || readerExtra ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: session.date && !phone ? undefined : "auto", order: phone ? 2 : undefined }}>{readerExtra}{readerMenu}</span>
         ) : null}
       </div>
       {maker && ops?.onOpen ? (

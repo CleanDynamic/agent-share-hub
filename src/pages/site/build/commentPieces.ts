@@ -5,6 +5,7 @@
 import type { PieceDirectory, PieceView } from "@/components/social/pieces";
 import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
 import type { ReaderStep } from "@/lib/build/readerSteps";
+import { NODES_MAX_BYTES, snapshotBytes } from "@/lib/library/savedItems";
 import type { PieceKey } from "@/lib/social";
 
 import { listPartsOf } from "../compose/partsModel";
@@ -15,6 +16,19 @@ interface DirectoryInput {
   making: unknown;
   build: { id: string; title?: string | null; slug: string | null };
 }
+
+/** CS-13b: a step as a copy keeps it (the kind, the title, the key text, the model and the tool, and what is inside it), so a quote or a suggestion of a session or a part can be drawn in full from the comment alone. */
+const copyNodeOf = (entry: ReaderStep): Record<string, unknown> => ({
+  id: entry.step.id,
+  type: entry.step.kind,
+  title: entry.title,
+  note: null,
+  payload: { text: entry.step.text, ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) },
+  children: entry.children.map(copyNodeOf),
+});
+
+/** The nodes of a piece, or nothing when they would not fit a comment's copy (`SNAPSHOT_MAX_BYTES`): the copy then lists its steps, as before. */
+const fitted = <T,>(value: T): T | null => (snapshotBytes(value) <= NODES_MAX_BYTES ? value : null);
 
 const keyOf = (key: PieceKey): string => (key.kind === "step" ? `step:${key.id}` : `${key.kind}:${key.key}`);
 
@@ -54,6 +68,8 @@ export function buildPieceDirectory({ steps, groups, making, build }: DirectoryI
     const key = groupKey(group);
     const name = `Session ${group.number}`;
     const first = [...walk(steps)].find((entry) => group.stepNumbers.includes(entry.step.number))?.step.id ?? null;
+    const own = steps.filter((entry) => group.stepNumbers.includes(entry.step.number));
+    const nodes = fitted(own.map(copyNodeOf));
     views.set(keyOf({ kind: "session", key }), {
       key: { kind: "session", key },
       size: "session",
@@ -66,8 +82,9 @@ export function buildPieceDirectory({ steps, groups, making, build }: DirectoryI
         note: null,
         payload: { model: group.model, tool: group.tool },
         steps: group.stepNumbers.map((number) => ({ number, title: titles.get(number) ?? "" })),
+        ...(nodes ? { nodes } : null),
         source,
-      },
+      } as PieceView["snapshot"],
       ref: { key, name, firstStep: first },
     });
   }
@@ -76,13 +93,28 @@ export function buildPieceDirectory({ steps, groups, making, build }: DirectoryI
   for (const part of parts?.list ?? []) {
     const key = part.view.key;
     const name = part.title;
+    const sessions = fitted(
+      part.sessions.flatMap((session) => {
+        const group = shownGroups(groups).find((candidate) => groupKey(candidate) === session);
+        if (!group) return [];
+        return [{ key: session, title: group.title || null, model: group.model, source: { tool: group.tool, date: group.startedAt }, nodes: steps.filter((entry) => group.stepNumbers.includes(entry.step.number)).map(copyNodeOf) }];
+      }),
+    );
     views.set(keyOf({ kind: "part", key }), {
       key: { kind: "part", key },
       size: "part",
       name,
       badge: part.view.label.replace(/^Part\s*/, "P"),
       title: null,
-      snapshot: { type: "part", title: part.view.name || null, note: null, payload: {}, steps: part.sessions.map((session) => ({ number: views.get(keyOf({ kind: "session", key: session }))?.badge ?? "", title: "" })), source },
+      snapshot: {
+        type: "part",
+        title: part.view.name || null,
+        note: null,
+        payload: {},
+        steps: part.sessions.map((session) => ({ number: views.get(keyOf({ kind: "session", key: session }))?.badge ?? "", title: "" })),
+        ...(sessions ? { sessions } : null),
+        source,
+      } as PieceView["snapshot"],
       ref: { key, name, keys: part.sessions },
     });
   }

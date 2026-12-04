@@ -38,6 +38,8 @@ export function attachmentLabel(attachment: CardAttachment): string {
       return attachment.title;
     case "step":
       return attachment.head;
+    case "piece":
+      return attachment.piece.place;
     case "picture":
       return "Picture";
     case "file":

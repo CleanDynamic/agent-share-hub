@@ -4,7 +4,9 @@
    so Back and a shared link land where the reader was. Every value is read from it during render; nothing is copied
    into state (`rerender-derived-state-no-effect`). */
 
+import { pieceAddress } from "@/lib/build/addresses";
 import type { LibrarySavedItem, SavedKind } from "@/lib/library/savedItems";
+import type { PieceKey } from "@/lib/social";
 import type { SourceStatus } from "@/lib/library/sourceVersions";
 import type { SavedBuild } from "@/lib/social";
 import type { ActivityEvent } from "@/lib/feed/activity";
@@ -60,7 +62,8 @@ export function kindTabs(kind: LibraryKind): { value: string; label: string }[] 
 
 export type ItemState = "same" | "edited" | "removed";
 
-export const STATE_WORD: Record<ItemState, string> = { same: "Same", edited: "Edited", removed: "Removed" };
+/** CS-13: a saved piece whose source is gone says so in these words, and the snapshot is still shown. */
+export const STATE_WORD: Record<ItemState, string> = { same: "Same", edited: "Edited", removed: "No longer in the build" };
 
 export interface LibraryRow {
   id: string;
@@ -74,6 +77,33 @@ export interface LibraryRow {
   usedIn?: number;
   /** "today", "yesterday", "3d ago", "1w ago", "1mo ago". */
   lastUsed: string;
+  /** CS-13: a saved step, part or session, drawn as the shared tile from the snapshot it kept. Absent for the other kinds. */
+  tile?: LibraryTile;
+  /** CS-13: a saved build, drawn as the build card. */
+  card?: LibraryCard;
+}
+
+/** What a saved piece is drawn from (`PieceView`): the piece, its saved copy, and the build it came from (null when it is not known). */
+export interface LibraryTile {
+  piece: PieceKey;
+  /** The copy as it was saved. */
+  saved: unknown;
+  /** A saved part is a tile with its steps kept inside it: it is drawn from its copy, never read from the build. */
+  fromCopy: boolean;
+  badge: string;
+  name: string;
+  /** "Café homepage": the build it came from. */
+  from: string | null;
+  buildId: string | null;
+  slug: string | null;
+  href: string | null;
+}
+
+/** The build card a saved build is drawn as, linking to its address. */
+export interface LibraryCard {
+  title: string;
+  outcome: string | null;
+  href: string;
 }
 
 export type ChangeTag = "EDITED" | "REMOVED" | "REBUILD";
@@ -112,13 +142,15 @@ export function ageWords(iso: string, now: number): string {
 const capital = (word: string) => (word ? word[0].toUpperCase() + word.slice(1) : word);
 
 /** A saved build as a table row: its shape as Type, Same or Stale, last used when it was saved. */
-export function savedBuildRow({ savedAt, build }: SavedBuild, now: number): LibraryRow {
+export function savedBuildRow({ savedAt, build }: SavedBuild, now: number, edited = false): LibraryRow {
   return {
     id: build.id,
     title: build.title?.trim() || "Untitled build",
     detail: build.outcome?.trim() || null,
     type: capital(build.shape ?? "other"),
-    state: "same",
+    card: { title: build.title?.trim() || "Untitled build", outcome: build.outcome?.trim() || null, href: `/b2/${build.slug}` },
+    /* CS-13: a saved build whose steps changed after it was saved says so. */
+    state: edited ? "edited" : "same",
     lastUsed: ageWords(savedAt, now),
   };
 }
@@ -173,7 +205,22 @@ export function savedItemRow(item: LibrarySavedItem, usedIn: ReadonlyMap<string,
     state: sources.get(item.id)?.state ?? "same",
     ...(counted ? { usedIn: usedIn.get(item.id) ?? 0 } : null),
     lastUsed: ageWords(item.lastUsedAt, now),
+    ...(tileOf(item) ? { tile: tileOf(item) } : null),
   };
+}
+
+
+/** CS-13, CS-13b: what a saved step, part or session is drawn from. The copy is what was saved, so a source that is gone or edited still draws. */
+export function tileOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "snapshot" | "buildId">): LibraryTile | undefined {
+  if (item.kind !== "step" && item.kind !== "part" && item.kind !== "session") return undefined;
+  const source = asRecord(item.snapshot.source);
+  const slug = text(source.buildSlug) || null;
+  const ref = item.ref ?? "";
+  const href = slug && item.ref ? pieceAddress(slug, { kind: item.kind === "session" ? "session" : "node", id: item.ref }) : null;
+  const common = { saved: item.snapshot, from: text(source.buildTitle) || null, buildId: item.buildId ?? (text(source.buildId) || null), slug, href };
+  if (item.kind === "session") return { ...common, piece: { kind: "session", key: ref }, fromCopy: false, badge: "S", name: "Session" };
+  if (item.kind === "part") return { ...common, piece: { kind: "part", key: ref }, fromCopy: true, badge: "P", name: "Part" };
+  return { ...common, piece: { kind: "step", id: ref }, fromCopy: false, badge: "·", name: "Step" };
 }
 
 /** What Copy puts on the clipboard for a saved item: its text, with a prompt per line for a session. */

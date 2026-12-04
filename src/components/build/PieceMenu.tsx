@@ -107,7 +107,8 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
     edit: actions.edit ? <MenuRow key="edit" phone={phone} onSelect={() => actions.edit?.(size, piece)}>{PIECE_MENU_COPY.edit}</MenuRow> : null,
     addToDraft: actions.draft?.(size, piece) ? <DraftRows key="addToDraft" size={size} piece={piece} actions={actions} phone={phone} /> : null,
     save:
-      save !== undefined && (save !== null || actions.signIn)
+      /* Library keeps a step and a session; a part (a group of sessions) cannot be kept yet, so it has no Save rather than one that does nothing. */
+      size !== "part" && save !== undefined && (save !== null || actions.signIn)
         ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
