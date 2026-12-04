@@ -20,7 +20,7 @@ import {
 } from "./GapMarker";
 
 const PLACEMENTS: GapPlacement[] = ["card", "row", "panel"];
-const STATES: GapState[] = ["unsolved", "funded", "solved"];
+const STATES: GapState[] = ["unsolved", "solved"];
 
 function markup(node: React.ReactElement): string {
   return renderToStaticMarkup(node);
@@ -36,17 +36,16 @@ function sample(placement: GapPlacement, state: GapState) {
       categoryLabel="Model settings"
       problem="The retry prompt gives up after one 429."
       problemFallback="The creator has not written this down yet."
-      reward={state === "unsolved" ? null : "£150"}
       deadline="closes in 6 days"
       solutions="2 solutions"
-      summary="1 part unsolved · £150"
+      summary="1 part unsolved"
     />
   );
 }
 
 describe("a gap keeps its own category chip", () => {
   it("names the part, so the ask routes to people who write that kind of part", () => {
-    render(sample("panel", "funded"));
+    render(sample("panel", "unsolved"));
     const chip = screen.getByText("Model settings");
     expect(chip).toHaveAttribute("data-category", "configuration");
   });
@@ -100,17 +99,15 @@ describe("the edge", () => {
 });
 
 describe("gapState", () => {
-  it("is funded only when there is money to print", () => {
-    expect(gapState(false, null)).toBe("unsolved");
-    expect(gapState(false, "£150")).toBe("funded");
-    expect(gapState(true, "£150")).toBe("solved");
-    expect(gapState(true, null)).toBe("solved");
+  it("is unsolved or solved and nothing else", () => {
+    expect(gapState(false)).toBe("unsolved");
+    expect(gapState(true)).toBe("solved");
   });
 });
 
 describe("the panel", () => {
   it("leads with the invitation, not with the problem", () => {
-    render(sample("panel", "funded"));
+    render(sample("panel", "unsolved"));
     expect(screen.getByText(GAP_INVITATION)).toBeInTheDocument();
   });
 
@@ -182,12 +179,10 @@ describe("the panel", () => {
 
 describe("the card placement", () => {
   it("is a mono line and no container", () => {
-    const { container } = render(sample("card", "funded"));
+    const { container } = render(sample("card", "unsolved"));
     const marker = container.querySelector("[data-visual-slot='gap-marker']") as HTMLElement;
     expect(marker.tagName).toBe("P");
-    expect(marker).toHaveTextContent("1 part unsolved · £150");
-    // It is the card's fifth part, so the card's content-order contract holds.
-    expect(marker).toHaveAttribute("data-card-part", "reward");
+    expect(marker).toHaveTextContent("1 part unsolved");
   });
 
   it("renders nothing without a summary to print", () => {
@@ -217,10 +212,17 @@ describe("every hue sits on a ground somebody measured", () => {
     }
   });
 
-  it("gives the reward the breakage fill rather than breakage ink on nothing", () => {
-    const html = markup(sample("panel", "funded"));
-    const reward = html.slice(html.indexOf('data-testid="gap-reward"'));
-    expect(reward.slice(0, 400)).toContain("background:var(--cat-breakage-fill)");
+});
+
+describe("no reward", () => {
+  it("prints none in any placement or state", () => {
+    for (const placement of PLACEMENTS) {
+      for (const state of STATES) {
+        const html = markup(sample(placement, state));
+        expect(html).not.toContain("gap-reward");
+        expect(html).not.toContain("data-gap-reward");
+      }
+    }
   });
 });
 

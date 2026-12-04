@@ -96,10 +96,9 @@ describe("the card", () => {
     expect(rebuilt.container.querySelector("[data-card-part='credit'] i")).not.toBeNull();
   });
 
-  it("draws a solid border and no open-ask line", () => {
+  it("draws a solid border", () => {
     const plain = renderCard(build());
     expect((plain.container.querySelector('[data-visual-slot="gallery-card"]') as HTMLElement).style.borderStyle).toBe("solid");
-    expect(plain.container.querySelector("[data-card-part='reward']")).toBeNull();
   });
 
   it("is a reading surface: it blurs nothing", () => {

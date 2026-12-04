@@ -471,7 +471,7 @@ function changeLines(count: number): ChangeLine[] {
   }));
 }
 
-const GAP_STATES: GapState[] = ["unsolved", "funded", "solved"];
+const GAP_STATES: GapState[] = ["unsolved", "solved"];
 
 /** The props a gap marker needs to show everything it has, per state. */
 function gapProps(state: GapState) {
@@ -482,15 +482,12 @@ function gapProps(state: GapState) {
     problem:
       "The retry prompt gives up after one 429, so a long run dies on the first rate limit.",
     problemFallback: "The creator has not written down what is wrong yet.",
-    reward: state === "unsolved" ? null : "£150",
     deadline: state === "unsolved" ? null : "closes in 6 days",
     solutions: state === "solved" ? "1 solution" : "2 solutions",
     summary:
       state === "solved"
-        ? "1 part solved · £150"
-        : state === "unsolved"
-          ? "1 part unsolved"
-          : "1 part unsolved · £150",
+        ? "1 part solved"
+        : "1 part unsolved",
   };
 }
 
@@ -698,10 +695,9 @@ function BrandSection() {
         <Cell label="panel · a build-level ask — names no part, so shows no chip">
           <GapMarker
             placement="panel"
-            state="funded"
+            state="unsolved"
             problem={null}
             problemFallback="The creator has not written down what is wrong yet."
-            reward="£80"
             solutions="no solutions yet"
             primaryAction={{ label: "Offer a solution", onClick: () => {} }}
           />

@@ -120,7 +120,9 @@ export function BreakageRenderer(props: NodeProps) {
 const GAP_PROBLEM = "problem";
 const GAP_TRIED = "what_i_tried";
 const GAP_CRITERIA = "acceptance_criteria";
-const GAP_REWARD = "reward_note";
+// Older gaps may still carry a reward note. It is kept out of view rather than
+// shown under a generic label by Rest.
+const GAP_REWARD_NOTE = "reward_note";
 
 /**
  * renderer key: "gap"
@@ -135,9 +137,8 @@ export function GapRenderer(props: NodeProps) {
   const problem = str(payload, GAP_PROBLEM);
   const tried = str(payload, GAP_TRIED);
   const criteria = str(payload, GAP_CRITERIA);
-  const reward = str(payload, GAP_REWARD);
 
-  const handled = [GAP_PROBLEM, GAP_TRIED, GAP_CRITERIA, GAP_REWARD];
+  const handled = [GAP_PROBLEM, GAP_TRIED, GAP_CRITERIA, GAP_REWARD_NOTE];
 
   return (
     <div data-visual-slot="renderer-gap" style={{ minWidth: 0 }}>
@@ -158,12 +159,6 @@ export function GapRenderer(props: NodeProps) {
               <Caption style={{ color: t.evidence }}>
                 Solve this and the build is finished.
               </Caption>
-            </Field>
-          ) : null}
-
-          {reward ? (
-            <Field label={labelFor(props.nodeType, GAP_REWARD, "Reward")}>
-              <Prose style={{ color: t.text2 }}>{reward}</Prose>
             </Field>
           ) : null}
 

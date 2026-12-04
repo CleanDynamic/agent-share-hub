@@ -17,7 +17,7 @@
 //
 // WHAT WAS HERE BEFORE. Three renderings, all of them separately invented: the
 // gallery card's frame set its own 1.5px dashed border and printed its own
-// reward line, NodeCard drew a 3px SOLID left edge (solid says "this is what it
+// summary line, NodeCard drew a 3px SOLID left edge (solid says "this is what it
 // is"; dashed says "this is where something goes"), and GapPanel drew a 1px
 // solid container in a hexToRgba red with a hand-rolled teal button for its
 // primary action. The three are now one edge, one marker and one button.
@@ -42,17 +42,17 @@ import { body as bodyText, data as dataText, eyebrow as eyebrowText, tabular } f
  * Where the marker is standing.
  *
  *   card    on a build card. The EDGE is the whole treatment and this renders
- *           the mono line under the chips — "1 part unsolved · £150". No
+ *           the mono line under the chips — "1 part unsolved". No
  *           container, because a container inside a card is a second card.
  *   row     in a part list, under or beside the part it is about. A dashed left
  *           edge, the part's own chip, and what state the ask is in.
  *   panel   the full ask: the invitation, the problem in the creator's words,
- *           the reward, the deadline, the solution count and ONE primary action.
+ *           the deadline, the solution count and ONE primary action.
  */
 export type GapPlacement = "card" | "row" | "panel";
 
-/** Unsolved; unsolved with money on it; filled. */
-export type GapState = "unsolved" | "funded" | "solved";
+/** Unsolved; filled. */
+export type GapState = "unsolved" | "solved";
 
 /** The invitation. A constant because it is the design, not a string. */
 export const GAP_INVITATION = "This part is unsolved. The build works without it.";
@@ -70,7 +70,6 @@ export const GAP_SOLVED = "This part was unsolved. Somebody answered it.";
 /** What the row says, per state. Never an apology, never a defect. */
 const ROW_WORD: Record<GapState, string> = {
   unsolved: "unsolved",
-  funded: "unsolved",
   solved: "solved",
 };
 
@@ -81,16 +80,9 @@ const EDGE_WIDTH = 1.5;
     2px 6px since the UI-P54 density pass (2px 8px before). */
 const PAD = "2px 6px";
 
-/**
- * The state, from the two facts that decide it.
- *
- * A gap with a reward on it is "funded" rather than a second kind of thing: it
- * is the same ask with money attached, and the only visible difference is that
- * the reward is there to print.
- */
-export function gapState(solved: boolean, reward?: string | null): GapState {
-  if (solved) return "solved";
-  return reward ? "funded" : "unsolved";
+/** The state, from the one fact that decides it. */
+export function gapState(solved: boolean): GapState {
+  return solved ? "solved" : "unsolved";
 }
 
 /**
@@ -152,13 +144,11 @@ export interface GapMarkerProps {
   problem?: string | null;
   /** What the creator says when they have not written the problem down. */
   problemFallback?: string;
-  /** rewardLabel's string, or null. Never composed here. */
-  reward?: string | null;
   /** deadlineLabel's string, or null. */
   deadline?: string | null;
   /** solutionCountLabel's string, or null. */
   solutions?: string | null;
-  /** The card placement's whole line: "1 part unsolved · £150". */
+  /** The card placement's whole line: "1 part unsolved". */
   summary?: string | null;
   /** Who filled it, once it is filled. */
   solvedNote?: ReactNode;
@@ -188,7 +178,6 @@ export function GapMarker({
   categoryLabel,
   problem,
   problemFallback,
-  reward,
   deadline,
   solutions,
   summary,
@@ -213,7 +202,6 @@ export function GapMarker({
         data-testid={testId}
         data-gap-placement="card"
         data-gap-state={state}
-        data-card-part="reward"
         style={{
           ...dataText,
           ...tabular,
@@ -271,18 +259,6 @@ export function GapMarker({
         >
           {ROW_WORD[state]}
         </span>
-        {reward ? (
-          <span
-            data-gap-reward=""
-            style={{
-              ...chipStyle("category", { category: "breakage" }),
-              ...tabular,
-              padding: PAD,
-            }}
-          >
-            {reward}
-          </span>
-        ) : null}
         {solvedNote}
       </span>
     );
@@ -331,34 +307,16 @@ export function GapMarker({
         {problem || problemFallback}
       </p>
 
-      {/* The facts that are only sometimes true. None is invented: an unpriced
-          ask shows no reward and one with no deadline shows no date. */}
-      {reward || deadline ? (
+      {/* The fact that is only sometimes true, and never invented: an ask with
+          no deadline shows no date. */}
+      {deadline ? (
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-          {reward ? (
-            <span
-              data-testid="gap-reward"
-              style={{
-                /* The BREAKAGE category's own measured pair, which is where the
-                   hue is legal as ink: on the ground that was measured under
-                   it. The fill is opaque, so it holds on a glass card, a recess
-                   or the page alike. */
-                ...chipStyle("category", { category: "breakage" }),
-                ...tabular,
-                padding: PAD,
-              }}
-            >
-              {reward}
-            </span>
-          ) : null}
-          {deadline ? (
-            <span
-              data-testid="gap-deadline"
-              style={{ ...chipStyle("neutral"), ...tabular, padding: PAD }}
-            >
-              {deadline}
-            </span>
-          ) : null}
+          <span
+            data-testid="gap-deadline"
+            style={{ ...chipStyle("neutral"), ...tabular, padding: PAD }}
+          >
+            {deadline}
+          </span>
         </div>
       ) : null}
 
