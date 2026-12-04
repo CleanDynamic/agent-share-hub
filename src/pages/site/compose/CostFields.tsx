@@ -119,7 +119,7 @@ export function CostFields({ kind, value, phone, onChange, volume, onVolume }: {
             </Field>
           ) : null}
           <Segmented<Currency> label="Currency" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "GBP", label: "£" }, { value: "USD", label: "$" }]} value={d.currency} onChange={(currency) => set({ currency })} />
-          <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Maker's figure" }]} value={d.source} onChange={(source) => set({ source })} />
+          <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={d.source} onChange={(source) => set({ source })} />
           {error ? <span role="alert" style={text(textStep.meta, 400, t.text)}>{error}</span> : null}
           <div style={{ display: "flex", gap: 8 }}>
             <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="secondary" size={size} fontSize={textStep.meta} onClick={save}>{COST_COPY.save}</Button>

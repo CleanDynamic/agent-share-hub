@@ -111,7 +111,7 @@ export function collectionRows(collections: readonly CollectionFacts[], byKept: 
   return { rows, items };
 }
 
-export const COLLECTION_FOOTER = "Copied in order, each as a new step with its source. Their makers are credited on the steps.";
+export const COLLECTION_FOOTER = "Copied in order, each as a new step with its source. Their builders are credited on the steps.";
 
 export { fitWords, missingKindWords };
 export type { LibraryTab };

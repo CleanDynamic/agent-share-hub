@@ -32,7 +32,7 @@ describe("publishChecklist required items", () => {
     ]);
     expect(out.required.map((item) => item.action?.id)).toEqual(["add_title", "add_prompt"]);
     expect(out.canPublish).toBe(false);
-    expect(out.note).toBe("Complete 2 required items to publish");
+    expect(out.note).toBe("Complete 2 required items to post");
   });
 
   it("shows the value of a done item, and gives it no action", () => {
@@ -48,7 +48,7 @@ describe("publishChecklist required items", () => {
   it("reads one step in the singular, and one open item in the note", () => {
     const out = publishChecklist({ ...base, tiles: 1 });
     expect(out.required[1].detail).toBe("1 step");
-    expect(publishChecklist({ ...base, missing: ["title"] }).note).toBe("Complete 1 required item to publish");
+    expect(publishChecklist({ ...base, missing: ["title"] }).note).toBe("Complete 1 required item to post");
   });
 
   it("adds each blocker and the post's hold as a required item with Go to it", () => {
@@ -110,7 +110,7 @@ describe("publishChecklist line and need", () => {
 });
 
 describe("UX-01 P1: unsent prompts", () => {
-  it("lists each unsent prompt as a required item with two actions, and blocks Publish", () => {
+  it("lists each unsent prompt as a required item with two actions, and blocks Post", () => {
     const text = "x".repeat(120);
     const out = publishChecklist({ ...base, unsent: [{ sessionKey: "s2", sessionNumber: 2, text }] });
     const item = out.required.find((entry) => entry.key === "unsent-s2");
@@ -120,7 +120,7 @@ describe("UX-01 P1: unsent prompts", () => {
     expect(out.canPublish).toBe(false);
     expect(out.openRequired).toBe(1);
   });
-  it("lets Publish through with none unsent", () => {
+  it("lets Post through with none unsent", () => {
     expect(publishChecklist({ ...base, unsent: [] }).canPublish).toBe(true);
   });
 });

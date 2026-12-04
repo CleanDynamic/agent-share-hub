@@ -11,7 +11,7 @@
 import { HELPERS_MAX, helperChip, providerLabel, type Helper } from "./helpers";
 import { matchBracket, NotLiteral, PyReader, splitTopLevel, isCall, type Py } from "./pyLiteral";
 
-export const STARTING_POINT_NOTE = "Written from the settings on this page, not the maker's own code";
+export const STARTING_POINT_NOTE = "Written from the settings on this page, not the builder's own code";
 
 export interface AgentSpec {
   name?: string | null;

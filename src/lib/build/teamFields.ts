@@ -217,7 +217,7 @@ export const RULES_COPY = {
   outputHint: "One per line, for everything it produces",
   outputPlaceholder: "Drafts only, never send",
   follows: "Follows",
-  followsHint: "Published guidance its instructions follow",
+  followsHint: "Posted guidance its instructions follow",
   text: "Guidance",
   url: "Link",
   add: "Add guidance",
@@ -257,7 +257,7 @@ export function rulesFollowedOf(payload: unknown): RuleFollowed[] {
 
 export const GATE_BY = ["maker", "reviewer", "client", "team"] as const;
 export type GateBy = (typeof GATE_BY)[number];
-export const GATE_BY_LABEL: Record<GateBy, string> = { maker: "The maker", reviewer: "A reviewer agent", client: "The client", team: "Someone on the team" };
+export const GATE_BY_LABEL: Record<GateBy, string> = { maker: "The builder", reviewer: "A reviewer agent", client: "The client", team: "Someone on the team" };
 export const GATE_APPROVES_MAX = 80;
 export const GATE_REASON_MAX = 120;
 
@@ -347,7 +347,7 @@ export interface Workspace {
   merged_by?: string;
 }
 
-export const WORKSPACE_COPY = { label: "Shared workspace", merge: "Merged", mergedBy: "Merged by", maker: "The maker", pick: "Select who merges" } as const;
+export const WORKSPACE_COPY = { label: "Shared workspace", merge: "Merged", mergedBy: "Merged by", maker: "The builder", pick: "Select who merges" } as const;
 
 /** Merging is said only where work is shared. */
 export const takesMerge = (kind: WorkspaceKind | undefined): boolean => kind === "git_worktrees" || kind === "shared_folder";
@@ -391,7 +391,7 @@ export interface ExampleEntry {
 export const EXAMPLE_COPY = {
   label: "Example run",
   head: (n: number) => `Example run · ${n} ${n === 1 ? "step" : "steps"}`,
-  note: "Entered by the maker, not recorded from a run.",
+  note: "Entered by the builder, not recorded from a run.",
   did: "What it did",
   didPlaceholder: "Found three sources",
   passedOn: "Passed on",
@@ -504,7 +504,7 @@ export function teamFieldsRefusal(node: Pick<TeamNode, "id" | "type" | "parent_i
   if (tree && node.type === TEAM) {
     const members = agentsOfTeam(tree, node.id).map((agent) => agent.id);
     const workspace = isRecord(patch.workspace) ? patch.workspace : null;
-    if (workspace && str(workspace.merged_by) && str(workspace.merged_by) !== MAKER && !members.includes(str(workspace.merged_by))) return "Whoever merges is the maker or an agent in this team.";
+    if (workspace && str(workspace.merged_by) && str(workspace.merged_by) !== MAKER && !members.includes(str(workspace.merged_by))) return "Whoever merges is the builder or an agent in this team.";
     if (Array.isArray(patch.example_run) && patch.example_run.some((entry) => !isRecord(entry) || !members.includes(str(entry.agent)))) return "Each step of the example run is one of this team's agents.";
   }
   if (tree && stepOrder && node.type === MANUAL && isRecord(patch.gate)) {

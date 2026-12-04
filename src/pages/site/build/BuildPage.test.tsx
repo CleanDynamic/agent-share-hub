@@ -206,7 +206,7 @@ describe("BuildPage (site frame)", () => {
 
     fireEvent.click(within(viewer).getByRole("button", { name: "Understand" }));
     expect(viewer.textContent).toContain("There is no plain-language reading of this part yet.");
-    expect(within(viewer).getByRole("tab", { name: "Anatomy" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(viewer).getByRole("tab", { name: "Steps" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("opens every existing tab, and the switch moves between Run and Understand", async () => {
@@ -474,8 +474,8 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
       "Written by OpenBuilds.ai from this build’s record, reviewed by the creator.",
     );
     expect(within(viewer).getByTestId("build-layer-step").textContent).toContain("Paste the prompt");
-    fireEvent.click(within(viewer).getByRole("button", { name: "Triage system prompt in the anatomy →" }));
-    expect(within(viewer).getByRole("tab", { name: "Anatomy" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(within(viewer).getByRole("button", { name: "Triage system prompt in the steps →" }));
+    expect(within(viewer).getByRole("tab", { name: "Steps" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("lists where it broke, opens the replay at that step, and shows the gap still open", async () => {
@@ -496,7 +496,7 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
     expect(within(viewer).getByTestId("build-replay-current").textContent).toContain("Long threads came back archive.");
   });
 
-  it("shows a result in its frame, with the evidence chip and the date it carries", async () => {
+  it("shows a result in its frame, with the output chip and the date it carries", async () => {
     getBuildBySlug.mockResolvedValue({
       ...record,
       nodeTypes: [
@@ -537,7 +537,7 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
 });
 
 /* PT-08 — a build with a thread opens with it. */
-describe("BuildPage with the maker's thread", () => {
+describe("BuildPage with the builder's thread", () => {
   const post_doc = {
     type: "doc",
     content: [
@@ -559,7 +559,7 @@ describe("BuildPage with the maker's thread", () => {
     const hero = screen.getByTestId("build-hero");
     expect(hero.getAttribute("data-hero")).toBe("thread");
     expect(within(screen.getByTestId("build-author-row")).getByText("Maya Okafor")).toBeTruthy();
-    expect(screen.getByTestId("build-author-row").textContent).toContain("@maya · published 1 Sep");
+    expect(screen.getByTestId("build-author-row").textContent).toContain("@maya · posted 1 Sep");
     /* CS-03: the post is a group beside the title block, every post shown. */
     const group = screen.getByTestId("build-thread");
     expect(within(group).getByText("I built this over a weekend.")).toBeTruthy();
@@ -568,7 +568,7 @@ describe("BuildPage with the maker's thread", () => {
     expect(getThreadMedia).toHaveBeenCalledWith("b");
   });
 
-  it("follows and unfollows the maker as the profile page does", async () => {
+  it("follows and unfollows the builder as the profile page does", async () => {
     auth.isLoggedIn = true;
     auth.userId = "reader";
     getBuildBySlug.mockResolvedValue(threaded);

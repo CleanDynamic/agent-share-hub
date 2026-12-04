@@ -412,9 +412,9 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
   const publish = useCallback(async (rebuildNote?: string | null, stored?: RebuildStored): Promise<Build> => {
     const id = buildIdRef.current;
     const current = buildRef.current;
-    if (!id || !current) throw new Error("There is no build to publish.");
+    if (!id || !current) throw new Error("There is no build to post.");
     if (!isOwnerRef.current) {
-      throw new Error("Only a build's creator can publish it.");
+      throw new Error("Only a build's creator can post it.");
     }
     // SV-07 P8: a build with no title is not published, from either composer. `current` carries what the maker has typed.
     if (!hasTitle(current.title)) throw new Error(NO_TITLE);

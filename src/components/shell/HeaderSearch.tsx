@@ -119,7 +119,7 @@ export function HeaderSearch({
           width={width ?? 240}
           /* The surface ladder: the header's field is a well that sits directly on the page. */
           style={{ height: 32, background: t.wellOnPage }}
-          placeholder={width !== undefined && width < 240 ? "Search builds" : "Search builds, makers, tools"}
+          placeholder={width !== undefined && width < 240 ? "Search builds" : "Search builds, builders, tools"}
           className={INPUT_CLASS}
           maxLength={SEARCH_MAX}
           value={value}
@@ -164,7 +164,7 @@ export function HeaderSearch({
           type="search"
           aria-label="Search builds"
           /* The 200px field (UI-P39) has room for the short form only. */
-          placeholder={!sheet && width !== undefined && width < 280 ? "Search builds" : "Search builds, makers, tools"}
+          placeholder={!sheet && width !== undefined && width < 280 ? "Search builds" : "Search builds, builders, tools"}
           className={INPUT_CLASS}
           maxLength={SEARCH_MAX}
           value={value}

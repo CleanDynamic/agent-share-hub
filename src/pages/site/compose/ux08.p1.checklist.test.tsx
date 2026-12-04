@@ -35,7 +35,7 @@ function view(over: Partial<ChecklistInput> = {}, extra: Partial<NonNullable<San
 
 const press = async () => {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
   });
 };
 
@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("publishChecklist · opens", () => {
-  it("counts the topics, never counts as a required item, and asks for the checklist", () => {
+  it("counts the posts, never counts as a required item, and asks for the checklist", () => {
     const out = publishChecklist(input({ opens: 2 }));
     expect(out.opens).toBe(2);
     expect(out.openRequired).toBe(0);
@@ -75,12 +75,12 @@ describe("publishChecklist · opens", () => {
 });
 
 describe("the checklist window · Opens on OpenBuilds", () => {
-  it("draws the group with one line and the In control, and Publish stays live", async () => {
+  it("draws the group with one line and the In control, and Post stays live", async () => {
     const props = view({ opens: 2 }, { opensIn: <button type="button">In: No space</button> });
     await press();
     const window = screen.getByTestId("publish-checklist");
     const group = within(window).getByRole("region", { name: "Opens on OpenBuilds" });
-    expect(within(group).getByText("This opens 2 still-open topics")).toBeTruthy();
+    expect(within(group).getByText("This opens 2 still-open posts")).toBeTruthy();
     expect(within(group).getByRole("button", { name: "In: No space" })).toBeTruthy();
     const publish = screen.getByTestId("checklist-publish") as HTMLButtonElement;
     expect(publish.disabled).toBe(false);
@@ -88,19 +88,19 @@ describe("the checklist window · Opens on OpenBuilds", () => {
     expect(props.onPublish).not.toHaveBeenCalled();
   });
 
-  it("says topic for one", async () => {
+  it("says post for one", async () => {
     view({ opens: 1 });
     await press();
-    expect(screen.getByText("This opens 1 still-open topic")).toBeTruthy();
+    expect(screen.getByText("This opens 1 still-open post")).toBeTruthy();
   });
 
-  it("is not drawn at zero: with nothing else open, Publish goes straight to Confirm", async () => {
+  it("is not drawn at zero: with nothing else open, Post goes straight to Confirm", async () => {
     view();
     await press();
     expect(screen.queryByTestId("publish-checklist")).toBeNull();
   });
 
-  it("sits beside Required when something there is open, and does not turn Publish on", async () => {
+  it("sits beside Required when something there is open, and does not turn Post on", async () => {
     view({ opens: 2, missing: ["title"] });
     await press();
     const window = screen.getByTestId("publish-checklist");

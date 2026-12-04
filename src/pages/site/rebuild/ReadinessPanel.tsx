@@ -117,7 +117,7 @@ export function ReadinessPanel({
           aria-describedby={reason ? reasonId : blocked && readiness.next ? nextId : undefined}
           onClick={onPublish}
         >
-          {publishing ? "Publishing…" : "Publish rebuild"}
+          {publishing ? "Posting…" : "Post rebuild"}
         </Button>
         <Button data-testid="rebuild-keep-draft" variant="secondary" size={phone ? 44 : 32} fontSize={13} fullWidth={phone} onClick={onKeepDraft}>
           Keep as draft
@@ -145,7 +145,7 @@ export function ReadinessPanel({
         <CreditBox credit={credit} phone={phone} />
         {actions}
         {failure ? (
-          <WriteFailed line={SAVE_FAILED} panel="Publish rebuild" onRetry={failure.onRetry} error={failure.error} style={{ marginTop: 9 }} data-testid="rebuild-publish-error" />
+          <WriteFailed line={SAVE_FAILED} panel="Post rebuild" onRetry={failure.onRetry} error={failure.error} style={{ marginTop: 9 }} data-testid="rebuild-publish-error" />
         ) : null}
       </div>
     </section>

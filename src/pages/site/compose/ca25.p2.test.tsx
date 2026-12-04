@@ -77,7 +77,7 @@ describe("the Confirm window", () => {
   it("has its title, its line, Public with four rows, and Private with its one line", () => {
     open();
     const window = screen.getByTestId("publish-confirm");
-    expect(within(window).getByText("Publish Bakery homepage?")).toBeTruthy();
+    expect(within(window).getByText("Post Bakery homepage?")).toBeTruthy();
     expect(within(window).getByTestId("confirm-line").textContent).toBe("Visible to anyone with the link.");
     expect(within(window).getByRole("region", { name: "Public" })).toBeTruthy();
     expect(within(window).getByRole("region", { name: "Private" })).toBeTruthy();
@@ -95,14 +95,14 @@ describe("the Confirm window", () => {
     expect(style).toContain("white-space: nowrap");
   });
 
-  it("Cancel closes it without publishing", () => {
+  it("Cancel closes it without posting", () => {
     const props = open();
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     expect(props.onCancel).toHaveBeenCalledTimes(1);
     expect(props.onPublish).not.toHaveBeenCalled();
   });
 
-  it("Publish closes it and runs the publish once", () => {
+  it("Post closes it and runs the post once", () => {
     const props = open();
     fireEvent.click(screen.getByTestId("confirm-publish"));
     expect(props.onPublish).toHaveBeenCalledTimes(1);
@@ -110,7 +110,7 @@ describe("the Confirm window", () => {
   });
 });
 
-describe("Confirm from the page's Publish", () => {
+describe("Confirm from the page's Post", () => {
   function view() {
     const props = {
       ...sandboxViewProps("bakery"),
@@ -131,14 +131,14 @@ describe("Confirm from the page's Publish", () => {
   }
   const press = async () => {
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.click(screen.getByRole("button", { name: "Post" }));
     });
   };
 
-  it("opens on Publish with nothing open, reads the window from the data, and publishes on its Publish", async () => {
+  it("opens on Post with nothing open, reads the window from the data, and publishes on its Post", async () => {
     const props = view();
     await press();
-    expect(screen.getByText("Publish Bakery homepage?")).toBeTruthy();
+    expect(screen.getByText("Post Bakery homepage?")).toBeTruthy();
     expect(screen.getByTestId("confirm-post-value").textContent).toBe("240 words, 3 links");
     expect(props.onPublish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("confirm-publish"));
@@ -146,7 +146,7 @@ describe("Confirm from the page's Publish", () => {
     expect(screen.queryByTestId("publish-confirm")).toBeNull();
   });
 
-  it("Cancel leaves the build a draft: nothing is published", async () => {
+  it("Cancel leaves the build a draft: nothing is posted", async () => {
     const props = view();
     await press();
     fireEvent.click(screen.getByTestId("confirm-cancel"));

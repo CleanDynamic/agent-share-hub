@@ -53,8 +53,8 @@ describe("needsYou", () => {
 
 describe("reasonText", () => {
   it("says the reason in the page's words", () => {
-    expect(reasonText({ kind: "open", count: 3 })).toBe("3 topics still open");
-    expect(reasonText({ kind: "open", count: 1 })).toBe("1 topic still open");
+    expect(reasonText({ kind: "open", count: 3 })).toBe("3 posts still open");
+    expect(reasonText({ kind: "open", count: 1 })).toBe("1 post still open");
   });
 });
 

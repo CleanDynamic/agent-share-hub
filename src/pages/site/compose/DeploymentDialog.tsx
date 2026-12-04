@@ -168,7 +168,7 @@ export function DeploymentDialog({ open, onOpenChange, kind, agents, forAgent = 
               <Pick id={id("format")} label="Format" value={str(payload.format) || "markdown files"} list={options(KB_FORMATS)} phone={phone} onChange={(value) => set({ format: value })} />
               <Text id={id("app")} label="App" value={str(payload.app)} max={60} placeholder="e.g. Obsidian" phone={phone} onChange={(value) => set({ app: value })} />
               <Pick id={id("sync")} label="Sync" value={str(payload.sync) || "none"} list={options(KB_SYNCS)} phone={phone} onChange={(value) => set({ sync: value })} />
-              <Pick id={id("written")} label="Written by" value={str(payload.written_by) || "the maker"} list={options(KB_WRITERS)} phone={phone} onChange={(value) => set({ written_by: value })} />
+              <Pick id={id("written")} label="Written by" value={str(payload.written_by) || "the builder"} list={options(KB_WRITERS)} phone={phone} onChange={(value) => set({ written_by: value })} />
             </>
           ) : null}
           {kind === "relay" ? (

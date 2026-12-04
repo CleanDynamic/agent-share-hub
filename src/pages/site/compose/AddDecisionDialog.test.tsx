@@ -77,7 +77,7 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
   it("offers six question types, with the new names, and Yes or no without '(0 to 1)' (TypeSafe's own word, Noul, only for TypeSafe)", () => {
     open();
     const grid = within(screen.getByRole("radiogroup", { name: "Type of question 1" }));
-    expect(grid.getAllByRole("radio").map((button) => button.textContent)).toEqual(["Single choice", "Multiple choice", "Score", "Ranking", "Yes or no", "Extraction"]);
+    expect(grid.getAllByRole("radio").map((button) => button.textContent)).toEqual(["Single choice", "Multiple choice", "Rating", "Ranking", "Yes or no", "Extraction"]);
     expect(questionTypeLabel("yesno")).toBe("Yes or no");
     expect(document.body.textContent).not.toMatch(/0 to 1\)/);
   });
@@ -211,11 +211,11 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
     expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].lowConfidence).toEqual({ escalate: true });
   });
 
-  it("adds a second question and a score's levels", () => {
+  it("adds a second question and a rating's levels", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Add a question" }));
     expect(screen.getAllByRole("group", { name: /^Question \d$/ })).toHaveLength(2);
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Type of question 2" })).getByRole("radio", { name: "Score" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Type of question 2" })).getByRole("radio", { name: "Rating" }));
     expect(screen.getByRole("group", { name: "Levels of question 2, lowest to highest" })).toBeTruthy();
   });
 

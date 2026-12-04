@@ -246,7 +246,7 @@ function fromJsonDocs(docs: unknown[], keyRemoved: boolean): DecisionParse | nul
   const request = docs.map(requestIn).find((doc) => doc !== null) ?? null;
   if (!request) return null;
   const questions = questionsFrom(request.questions);
-  if (questions.length === 0) return { ok: false, reason: "The questions in that request could not be read. Each needs a type (choice, score or noul), with its options or levels.", keyRemoved };
+  if (questions.length === 0) return { ok: false, reason: "The questions in that request could not be read. Each needs a type (choice, rating or noul), with its options or levels.", keyRemoved };
   const answer = docs.filter((doc) => !isRequest(doc) && requestIn(doc) === null).map((doc) => answersFrom(questions, doc)).find((found) => found !== undefined);
   const state = stateOf(request.state ?? request.input ?? request.context);
   return finish({ model: cut(request.model, 80) || undefined, questions, ...(state ? { stateSample: state } : null), ...(answer ? { answer } : null), keyRemoved });

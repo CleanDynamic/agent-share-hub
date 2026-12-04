@@ -507,12 +507,12 @@ describe("UX-01 P2: a live build's title", () => {
     const dialog = await screen.findByRole("dialog", { name: "Classification" });
     const field = within(dialog).getByLabelText("Title");
     fireEvent.change(field, { target: { value: "" } });
-    expect(within(dialog).getByText("A published build needs a title.")).toBeTruthy();
+    expect(within(dialog).getByText("A posted build needs a title.")).toBeTruthy();
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(field, { target: { value: "Untitled build" } });
-    expect(within(dialog).getByText("A published build needs a title.")).toBeTruthy();
+    expect(within(dialog).getByText("A posted build needs a title.")).toBeTruthy();
     fireEvent.change(field, { target: { value: "Policy search v2" } });
-    expect(within(dialog).queryByText("A published build needs a title.")).toBeNull();
+    expect(within(dialog).queryByText("A posted build needs a title.")).toBeNull();
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -521,7 +521,7 @@ describe("UX-01 P2: a live build's title", () => {
     mount({ titleLive: false });
     const dialog = await screen.findByRole("dialog", { name: "Classification" });
     fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "Untitled build" } });
-    expect(within(dialog).queryByText("A published build needs a title.")).toBeNull();
+    expect(within(dialog).queryByText("A posted build needs a title.")).toBeNull();
   });
 });
 

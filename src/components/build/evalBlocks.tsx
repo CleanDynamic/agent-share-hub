@@ -95,7 +95,7 @@ export function ComparisonBlock({ check, indent = 0 }: { check: CheckFacts; inde
                 <th scope="row" style={{ ...CELL, ...text(textStep.meta, row.outcome === "chosen" ? 500 : 400, t.text) }}>
                   {row.label}
                   <span style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{ROW_KIND_LABEL[row.kind]}</span>
-                  {row.evidence ? <span data-testid="comparison-evidence" style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{`Evidence: ${evidenceText(evidenceDraftToFacts(row.evidence))}`}</span> : null}
+                  {row.evidence ? <span data-testid="comparison-evidence" style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{`Output: ${evidenceText(evidenceDraftToFacts(row.evidence))}`}</span> : null}
                   {row.reason ? <span data-testid="comparison-reason" style={{ display: "block", ...text(textStep.meta, 400, t.text2) }}>{row.reason}</span> : null}
                 </th>
                 <td style={CELL}>
@@ -130,7 +130,7 @@ export const HARNESS_COPY = {
   judge: "Judge model",
   framework: "Framework",
   runsPerCase: (n: number) => `Each case run ${n} ${n === 1 ? "time" : "times"}`,
-  mixed: "Treat mixed results as flaky and read them before trusting a score.",
+  mixed: "Treat mixed results as flaky and read them before trusting a rating.",
 } as const;
 
 const SUB: CSSProperties = text(textStep.meta, 400, t.label);

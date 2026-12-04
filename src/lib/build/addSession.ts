@@ -152,7 +152,7 @@ async function verifyDraft(buildId: string): Promise<string> {
   const maker = data.session?.user?.id;
   const build = await getBuildHeader(buildId);
   if (!build || !maker || build.creator_id !== maker) throw buildLayerError("addSessionToBuild", new Error("That draft isn't available."));
-  if (build.status !== "draft") throw buildLayerError("addSessionToBuild", new Error("That build is already published."));
+  if (build.status !== "draft") throw buildLayerError("addSessionToBuild", new Error("That build is already posted."));
   return build.id;
 }
 

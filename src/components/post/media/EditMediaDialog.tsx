@@ -51,7 +51,7 @@ export const EDIT_COPY = {
   zoomIn: "Zoom in",
   description: "Description",
   placeholder: "Describe what is in the picture for people who can't see it",
-  badgeNote: "Readers see an ALT badge on the picture.",
+  badgeNote: "Readers see an ALT label on the picture.",
   warnLine: "Choose a warning and readers see it before the picture, with a button to show it.",
   warnings: { nudity: "Nudity", violence: "Violence", sensitive: "Sensitive" } as Record<MediaWarning, string>,
 } as const;

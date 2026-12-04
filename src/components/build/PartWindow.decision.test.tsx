@@ -66,7 +66,7 @@ describe("a Decision's window (CA-13 P2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy as a request" }));
     await waitFor(() => expect(written).toContain("TYPESAFE_API_KEY"));
     expect(written).toContain("curl");
-    expect(screen.getByText(/not the maker's own code/)).toBeTruthy();
+    expect(screen.getByText(/not the builder's own code/)).toBeTruthy();
   });
 
   it("with a Code tile that calls it, 'Copy the code' is the main button and copies that tile's real code", async () => {

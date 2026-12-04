@@ -243,7 +243,7 @@ describe("Add › GitHub repository", () => {
   it("stays valid with the URL alone when GitHub cannot be reached, and says so", async () => {
     const props = open(vi.fn().mockResolvedValue(null));
     type("Repository URL", "github.com/acme/shop");
-    owner("Maker's existing repository");
+    owner("Builder's existing repository");
     expect((await screen.findByTestId("repo-unreachable")).textContent).toBe("GitHub unreachable. Fields stay editable.");
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenCalledWith({ url: "https://github.com/acme/shop", ownership: "owned" });
@@ -293,7 +293,7 @@ describe("Add › GitHub repository", () => {
   it("asks for run instructions as environment variable names, and refuses a line that holds a key's value before anything is added", () => {
     const props = open();
     type("Repository URL", "github.com/acme/shop");
-    owner("Maker's existing repository");
+    owner("Builder's existing repository");
     openRow("Run instructions");
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
     type("Run instructions", "npm ci\nAPI_KEY=abcdefghijklmnopqrstuvwxyz");
@@ -309,7 +309,7 @@ describe("Add › GitHub repository", () => {
   it("sends a pinned version only once it has both a kind and a value", () => {
     const props = open();
     type("Repository URL", "github.com/acme/shop");
-    owner("Maker's existing repository");
+    owner("Builder's existing repository");
     openRow("Pinned version");
     fireEvent.click(screen.getByRole("radio", { name: "Tag" }));
     fireEvent.click(add());

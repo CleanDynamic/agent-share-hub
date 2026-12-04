@@ -121,7 +121,7 @@ export interface MemoryPayload extends DeploymentBase {
 
 export const KB_FORMATS = ["markdown files", "documents", "other"] as const;
 export const KB_SYNCS = ["git", "the app's own sync", "none"] as const;
-export const KB_WRITERS = ["the maker", "the agents", "both"] as const;
+export const KB_WRITERS = ["the builder", "the agents", "both"] as const;
 export const KB_NOTES_MAX = 12;
 export const KB_NOTE_NAME_MAX = 40;
 export const KB_NOTE_PURPOSE_MAX = 80;
@@ -187,7 +187,7 @@ export interface MonitoringPayload extends DeploymentBase {
 export const BILLING_MODELS = ["usage-based", "subscription", "one-off"] as const;
 export const BILLING_UNITS = ["1M tokens", "request", "minute"] as const;
 export const BILLING_UNIT_MAX = 20;
-export const BILLING_CHARGES = ["the agent's users", "the maker's clients"] as const;
+export const BILLING_CHARGES = ["the agent's users", "the builder's clients"] as const;
 
 export interface BillingPayload extends DeploymentBase {
   provider: string;
@@ -304,7 +304,7 @@ export function readDeployment<K extends DeploymentKind>(kind: K, raw: unknown):
           format: oneOf(KB_FORMATS, p.format, "markdown files"),
           app: str(p.app, 60),
           sync: oneOf(KB_SYNCS, p.sync, "none"),
-          written_by: oneOf(KB_WRITERS, p.written_by, "the maker"),
+          written_by: oneOf(KB_WRITERS, p.written_by, "the builder"),
           notes: Array.isArray(p.notes) ? p.notes.slice(0, KB_NOTES_MAX).flatMap((note) => (isRecord(note) && str(note.name, KB_NOTE_NAME_MAX) ? [{ name: str(note.name, KB_NOTE_NAME_MAX), purpose: str(note.purpose, KB_NOTE_PURPOSE_MAX), template: typeof note.template === "string" ? note.template.slice(0, KB_NOTE_TEMPLATE_MAX) : "" }] : [])) : [],
           read_by: ids(p.read_by),
         };

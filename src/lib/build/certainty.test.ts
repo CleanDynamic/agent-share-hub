@@ -13,7 +13,7 @@ describe("certainty wording", () => {
   });
   it("says the source in the page's words, and nothing for none", () => {
     expect(certaintySource("run")).toBe("From the run");
-    expect(certaintySource("maker")).toBe("Maker's figure");
+    expect(certaintySource("maker")).toBe("Builder's figure");
     expect(certaintySource(undefined)).toBeNull();
   });
   it("speaks one sentence", () => {

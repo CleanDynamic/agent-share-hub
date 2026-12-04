@@ -80,7 +80,7 @@ describe("Compatible models", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add compatible models" }));
     type("Add compatible models", "GPT, Gemini");
     expect(onExtras).toHaveBeenLastCalledWith("a1", { compatible_models: ["GPT", "Gemini"] });
-    expect(compatibleLine(["GPT", "Gemini"])).toBe("The maker says it also works with: GPT, Gemini");
+    expect(compatibleLine(["GPT", "Gemini"])).toBe("The builder says it also works with: GPT, Gemini");
     expect(() => cleanExtras("agent_config", { compatible_models: Array.from({ length: 9 }, (_, at) => `m${at}`) })).toThrow("8 max");
   });
 
@@ -140,7 +140,7 @@ describe("Sandbox", () => {
     expect(onExtras).toHaveBeenLastCalledWith("a1", { sandbox: "container" });
   });
 
-  it("shows the maker's choice first, and nothing for a harness with no facts", () => {
+  it("shows the builder's choice first, and nothing for a harness with no facts", () => {
     expect(sandboxShown("container", "openclaw")).toBe("container");
     expect(sandboxShown(undefined, "claude-code")).toBeUndefined();
   });

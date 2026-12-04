@@ -174,7 +174,7 @@ function serve(draft: ReturnType<typeof draftRecord>) {
 
 /** Press the pill and wait for the lazily-loaded sheet. */
 async function openSheet(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Post" }));
   return screen.findByTestId("publish-sheet");
 }
 
@@ -196,7 +196,7 @@ beforeEach(() => {
   auth.loading = false;
 });
 
-describe("the publish sheet, on a rebuild", () => {
+describe("the post sheet, on a rebuild", () => {
   // ACCEPTANCE 1
   it("refuses a fork that changed nothing, in the gate's own sentence, then lets it through once it has", async () => {
     serve(draftRecord());
@@ -401,7 +401,7 @@ describe("the rebuild section itself", () => {
    * sets, and these are machine-computed lines about a record: the same role
    * as a model name or a timestamp. In the body face they read as the
    * rebuilder's own account of what they did, which is the NOTE below them and
-   * is somebody's prose. The published page's Δ summary has been mono since
+   * is somebody's prose. The posted page's Δ summary has been mono since
    * BG-P11, and this is the same list.
    */
   it("sets each change line in the data face rather than in the body face", () => {

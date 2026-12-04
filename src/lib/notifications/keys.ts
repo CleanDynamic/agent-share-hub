@@ -20,7 +20,7 @@ export interface NotificationKey {
 export const NOTIFICATION_KEYS = [
   // Builds (RC-P19, 20261001200000; SV-20 adds savers, 20261031120000)
   { key: "rebuilt", tells: "A build of yours, or one you kept, was rebuilt", since: "20261001200000_rc_build_notifications" },
-  { key: "published", tells: "Someone you follow published a build", since: "20261001200000_rc_build_notifications" },
+  { key: "published", tells: "Someone you follow posted a build", since: "20261001200000_rc_build_notifications" },
   { key: "reproduced", tells: "A build of yours, or one you kept, was run", since: "20261001200000_rc_build_notifications" },
   { key: "comment", tells: "Someone commented on your build", since: "20261001200000_rc_build_notifications" },
   { key: "reply", tells: "Someone replied to your comment on a build", since: "20261001200000_rc_build_notifications" },
@@ -31,12 +31,12 @@ export const NOTIFICATION_KEYS = [
   { key: "suggestion_used", tells: "The builder used your suggestion", since: "20261206120000_cs11_notifications" },
   { key: "piece_used", tells: "A step of your build was used in a build someone posted", since: "20261206120000_cs11_notifications" },
   // Topics and replies (UX-04, 20261107160000)
-  { key: "post_reply", tells: "Someone replied to your topic or your reply", since: "20261107160000_ux04_notifications" },
-  { key: "post_thread", tells: "Someone replied in a topic you started", since: "20261107160000_ux04_notifications" },
+  { key: "post_reply", tells: "Someone replied to your post or your reply", since: "20261107160000_ux04_notifications" },
+  { key: "post_thread", tells: "Someone replied in a post you started", since: "20261107160000_ux04_notifications" },
   { key: "post_mention", tells: "Someone mentioned you", since: "20261107160000_ux04_notifications" },
-  { key: "post_like", tells: "Someone liked your topic or your reply", since: "20261107160000_ux04_notifications" },
-  { key: "post_started", tells: "Someone started a topic from your build, part, session or step", since: "20261107160000_ux04_notifications" },
-  { key: "post_pinned", tells: "Your topic or reply was pinned", since: "20261107160000_ux04_notifications" },
+  { key: "post_like", tells: "Someone liked your post or your reply", since: "20261107160000_ux04_notifications" },
+  { key: "post_started", tells: "Someone started a post from your build, part, session or step", since: "20261107160000_ux04_notifications" },
+  { key: "post_pinned", tells: "Your post or reply was pinned", since: "20261107160000_ux04_notifications" },
 ] as const satisfies ReadonlyArray<NotificationKey>;
 
 export type NotificationKeyName = (typeof NOTIFICATION_KEYS)[number]["key"];

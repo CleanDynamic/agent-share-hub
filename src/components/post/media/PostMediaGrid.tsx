@@ -168,7 +168,7 @@ export const COMPACT_HEIGHT = 220;
 /** Every sentence a reader's grid says. */
 export const READER_COPY = {
   warning: (warn: readonly MediaWarning[]) => `Content warning: ${warn.map((name) => WARNING_NAMES[name]).join(", ")}`,
-  flagged: "The maker flagged this picture.",
+  flagged: "The builder flagged this picture.",
   show: "Show",
 } as const;
 

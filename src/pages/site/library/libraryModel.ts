@@ -25,7 +25,7 @@ export const LIBRARY_KINDS: readonly { value: LibraryKind; label: string }[] = [
   { value: "steps", label: "Steps" },
   { value: "filter-sets", label: "Filter sets" },
   // UX-07 P4: saved topics, one more kind.
-  { value: "topics", label: "Topics" },
+  { value: "topics", label: "Posts" },
 ];
 
 /** The kinds with a source: a build is in build_saves, the rest are saved_items (SV-17). */
@@ -169,7 +169,7 @@ export function itemTitle(item: Pick<LibrarySavedItem, "kind" | "snapshot">): st
   return own || words;
 }
 
-const TYPE_WORD: Record<SavedKind, string> = { part: "Part", session: "Session", step: "Step", request: "Request", filter_set: "Filter set", collection: "Collection", post: "Topic" };
+const TYPE_WORD: Record<SavedKind, string> = { part: "Part", session: "Session", step: "Step", request: "Request", filter_set: "Filter set", collection: "Collection", post: "Post" };
 
 /** The row's Type: a step or part by its tile type ("Prompt", "Agent"), the rest by their kind. */
 export function itemType(item: LibrarySavedItem): string {

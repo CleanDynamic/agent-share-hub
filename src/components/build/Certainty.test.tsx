@@ -29,6 +29,6 @@ describe("Certainty (CA-13 P4)", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual(["billing92%", "support5%", "kitchen3%"]);
     expect(rows[0].getAttribute("data-chosen")).toBe("true");
-    expect(screen.getByText("Maker's figure")).toBeTruthy();
+    expect(screen.getByText("Builder's figure")).toBeTruthy();
   });
 });

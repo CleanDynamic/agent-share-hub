@@ -58,7 +58,7 @@ const props = (over: Partial<PhoneEditorProps> = {}): PhoneEditorProps => ({
   counts: { sessions: 2, prompts: 4, files: 1 },
   published: false,
   publishedSlug: null,
-  publishedWords: "Published",
+  publishedWords: "Posted",
   publishing: false,
   checklist: checklist(false),
   onPublish: vi.fn(),
@@ -139,27 +139,27 @@ describe("the editor on a phone", () => {
     expect(screen.getByRole("button", { name: "Choose a file" })).toBeTruthy();
   });
 
-  it("asks before publishing, in an action sheet", async () => {
+  it("asks before posting, in an action sheet", async () => {
     const onPublish = vi.fn();
     draw({ onPublish });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.click(screen.getByRole("button", { name: "Post" }));
     });
     const sheet = screen.getByRole("alertdialog");
-    expect(within(sheet).getByText("Publish Order page?")).toBeTruthy();
+    expect(within(sheet).getByText("Post Order page?")).toBeTruthy();
     expect(within(sheet).getByText("Visible to anyone with the link.")).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Publish" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Post" }));
     expect(onPublish).toHaveBeenCalledTimes(1);
   });
 
   it("opens the ready sheet while anything required is open, and a step's row opens that step", async () => {
     const x = extras();
     draw({ checklist: checklist(true), extras: x });
-    expect(screen.getByTestId("sandbox-ready").textContent).toBe("1 of 2 ready to publish");
+    expect(screen.getByTestId("sandbox-ready").textContent).toBe("1 of 2 ready to post");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      fireEvent.click(screen.getByRole("button", { name: "Post" }));
     });
-    const sheet = screen.getByRole("dialog", { name: "1 of 2 ready to publish" });
+    const sheet = screen.getByRole("dialog", { name: "1 of 2 ready to post" });
     const row = within(sheet).getByTestId("ready-row");
     expect(row.textContent).toContain("Write the order page");
     expect(row.textContent).toContain("Not set: Response, Variables, Time it took.");
@@ -232,13 +232,13 @@ describe("the editor on a phone (29f)", () => {
     expect(screen.queryByRole("dialog", { name: "View sheet" })).toBeNull();
   });
 
-  it("pins its footer to the bottom on the Page shade, 50 and the inset, the ready line at the left and a 44 tall Mint Publish", () => {
+  it("pins its footer to the bottom on the Page shade, 50 and the inset, the ready line at the left and a 44 tall Mint Post", () => {
     draw();
     const footer = screen.getByTestId("phone-editor-footer");
     expect(footer.style.position).toBe("fixed");
     expect(footer.style.bottom).toBe("0px");
     expect(footer.style.minHeight).toContain("50px");
-    const publish = within(footer).getByRole("button", { name: "Publish" });
+    const publish = within(footer).getByRole("button", { name: "Post" });
     expect([publish.style.height, publish.style.borderRadius, publish.style.fontSize, publish.style.fontWeight]).toEqual(["44px", "22px", "16px", "650"]);
     expect(publish.getAttribute("data-variant")).toBe("main");
     expect(footer.querySelector("svg")).toBeTruthy();

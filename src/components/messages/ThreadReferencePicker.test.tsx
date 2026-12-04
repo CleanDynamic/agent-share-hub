@@ -63,7 +63,7 @@ describe("ThreadReferencePicker", () => {
   it("with nothing to offer, says so in one sentence with one way on", () => {
     const { picker } = renderPicker(vi.fn(), { results: [] });
     const empty = within(picker).getByTestId("reference-empty");
-    expect(empty.textContent).toContain("Publish or save a build and it can go in a message.");
+    expect(empty.textContent).toContain("Post or save a build and it can go in a message.");
     expect(within(empty).getAllByRole("link")).toHaveLength(1);
     expect(within(empty).getByRole("link", { name: "Browse the gallery" }).getAttribute("href")).toBe("/gallery");
   });

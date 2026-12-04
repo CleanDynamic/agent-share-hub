@@ -18,12 +18,12 @@ const figure = (value: unknown): number | null => (typeof value === "number" && 
 
 export const LABELLED_BY = ["maker", "annotators", "existing labels", "users"] as const;
 export type LabelledBy = (typeof LABELLED_BY)[number];
-export const LABELLED_BY_LABEL: Record<LabelledBy, string> = { maker: "The maker", annotators: "Annotators", "existing labels": "Existing labels", users: "Users" };
+export const LABELLED_BY_LABEL: Record<LabelledBy, string> = { maker: "The builder", annotators: "Annotators", "existing labels": "Existing labels", users: "Users" };
 
 /** SV-29 P4: where the test cases came from. */
 export const DRAWN_FROM = ["real_traffic", "written", "generated", "existing_labels"] as const;
 export type DrawnFrom = (typeof DRAWN_FROM)[number];
-export const DRAWN_FROM_LABEL: Record<DrawnFrom, string> = { real_traffic: "Real users' questions", written: "Written by the maker", generated: "Generated", existing_labels: "Existing labels" };
+export const DRAWN_FROM_LABEL: Record<DrawnFrom, string> = { real_traffic: "Real users' questions", written: "Written by the builder", generated: "Generated", existing_labels: "Existing labels" };
 export const TRACE_TAG_MAX = 30;
 export const TEST_FILE_MAX = 80;
 export const TEST_SET_SIZE_MAX = 100_000_000;
@@ -237,7 +237,7 @@ export function rowsRefusal(rows: readonly ComparisonRow[]): string | null {
     if ((row.reason ?? "").trim().length > ROW_REASON_MAX) return `Reason: ${ROW_REASON_MAX} characters max`;
     if (row.value && figure(row.value.value) === null) return "A row's figure is a number.";
     if (row.costPerItem && figure(row.costPerItem.cost) === null) return "A row's cost is a number.";
-    if (row.evidence && !rowEvidenceOf(row.evidence)) return "A row's evidence is a kind, and a link, a measurement or pasted output.";
+    if (row.evidence && !rowEvidenceOf(row.evidence)) return "A row's output is a kind, and a link, a measurement or pasted output.";
   }
   if (rows.filter((row) => row.outcome === "chosen").length > 1) return "Only one row can be chosen.";
   return null;
@@ -390,7 +390,7 @@ registerCleaners("eval_run", {
     const set = testSetOf(value);
     if (!set) {
       const size = isRecord(value) ? value.size : undefined;
-      throw new Error(whole(size, 1, TEST_SET_SIZE_MAX) === null ? "Test set size: a whole number of items" : "Test set: who labelled it, the maker, annotators, existing labels or users");
+      throw new Error(whole(size, 1, TEST_SET_SIZE_MAX) === null ? "Test set size: a whole number of items" : "Test set: who labelled it, the builder, annotators, existing labels or users");
     }
     if (isRecord(value) && clean(value.labelled_at) && !set.labelledAt) throw new Error("Labelled: 2026-10");
     if (isRecord(value) && clean(value.trace_tag).length > TRACE_TAG_MAX) throw new Error(`Trace tag: ${TRACE_TAG_MAX} characters max`);

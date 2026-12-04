@@ -214,7 +214,7 @@ describe("Part 4 · the Approval step", () => {
     expect(gate?.number).toBe("4");
     expect(gate?.defaultTitle).toBe(GATE_COPY.title);
     expect(steps.find((s) => s.id === "p4")?.waitsFor).toEqual({ id: "g1", number: "4" });
-    expect(gateLine(gate?.gate as never, ["5"])).toBe("The maker approves the client email draft before step 5");
+    expect(gateLine(gate?.gate as never, ["5"])).toBe("The builder approves the client email draft before step 5");
     expect(GATE_COPY.waits("4")).toBe("Waits for approval (step 4)");
   });
 

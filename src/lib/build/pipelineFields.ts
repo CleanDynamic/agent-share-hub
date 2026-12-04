@@ -135,7 +135,7 @@ export const knownLimitsOf = (raw: unknown): string[] =>
 export type FigureSource = "run" | "maker" | "original";
 
 /** The words the page uses for a figure's source. The site never states a figure as fact. */
-export const SOURCE_WORD: Record<FigureSource, string> = { run: "From the run", maker: "Maker's figure", original: "The original measured" };
+export const SOURCE_WORD: Record<FigureSource, string> = { run: "From the run", maker: "Builder's figure", original: "The original measured" };
 
 /** A measured Recall@k of a Retrieval tile. */
 export interface RecallPoint {

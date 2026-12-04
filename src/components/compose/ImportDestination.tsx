@@ -89,7 +89,7 @@ function presetSentence(
       return `${tool} sent this to your draft “${title}”.`;
     }
     case "published":
-      return `${tool} sent this to a draft that has since been published, so it will start a new build instead.`;
+      return `${tool} sent this to a draft that has since been posted, so it will start a new build instead.`;
     case "missing":
       return `${tool} sent this to a draft that no longer exists, so it will start a new build instead.`;
   }

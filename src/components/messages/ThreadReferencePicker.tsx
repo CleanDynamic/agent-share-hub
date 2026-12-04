@@ -189,7 +189,7 @@ export function ThreadReferencePicker({
             style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE.xs, padding: SPACE.sm }}
           >
             <p style={{ ...body, color: t.text2, margin: 0 }}>
-              {query.trim() ? "No build of yours or saved by you has that in its title." : "Publish or save a build and it can go in a message."}
+              {query.trim() ? "No build of yours or saved by you has that in its title." : "Post or save a build and it can go in a message."}
             </p>
             {query.trim() ? (
               <Button type="button" variant="outline" onClick={() => onQueryChange("")} style={SECONDARY}>

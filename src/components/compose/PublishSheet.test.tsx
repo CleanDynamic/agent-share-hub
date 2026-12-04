@@ -128,7 +128,7 @@ function record(build: Record<string, unknown>, tree: unknown[]) {
   return { build, tree, tray: [], events: [], nodeTypes: NODE_TYPES };
 }
 
-/** The minimum publishable record: an outcome, an instruction, an evidence. */
+/** The minimum publishable record: an outcome, an instruction, an output. */
 function publishable(over: Record<string, unknown> = {}) {
   return record(draft(over), [
     node("n1", "prompt", "The triage prompt"),
@@ -154,13 +154,13 @@ function renderCompose() {
 }
 
 /** Press the pill and wait for the lazily-loaded sheet. */
-async function openSheet(name: "Publish" | "Published" = "Publish") {
+async function openSheet(name: "Post" | "Posted" = "Post") {
   const pill = await screen.findByRole("button", { name });
   fireEvent.click(pill);
   return screen.findByTestId("publish-sheet");
 }
 
-describe("the publish sheet", () => {
+describe("the post sheet", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getMediaForBuild.mockResolvedValue([]);
@@ -283,12 +283,12 @@ describe("the publish sheet", () => {
     });
   });
 
-  it("says publishing is not a one-way door", async () => {
+  it("says posting is not a one-way door", async () => {
     getBuild.mockResolvedValue(publishable());
     renderCompose();
 
     const sheet = await openSheet();
-    expect(sheet).toHaveTextContent("You can keep editing after publishing.");
+    expect(sheet).toHaveTextContent("You can keep editing after posting.");
   });
 
   // CS-12
@@ -405,7 +405,7 @@ describe("the publish sheet", () => {
     // so under the sentence rather than only in a colour.
     const blocking = rows.filter((row) => row.dataset.blocking === "true");
     expect(blocking.length).toBeGreaterThan(0);
-    expect(blocking[0]).toHaveTextContent("needed to publish");
+    expect(blocking[0]).toHaveTextContent("needed to post");
   });
 
   it("offers the picture as a line, not as a second call to action", async () => {
@@ -425,7 +425,7 @@ describe("the publish sheet", () => {
     expect(style).toContain("text-decoration: underline");
   });
 
-  it("gives Publish the kit's primary surface and says why, inline, when it refuses", async () => {
+  it("gives Post the kit's primary surface and says why, inline, when it refuses", async () => {
     getBuild.mockResolvedValue(
       record(draft({ title: "" }), [node("n1", "prompt", "The triage prompt")])
     );
@@ -447,14 +447,14 @@ describe("the publish sheet", () => {
     expect(reason.textContent?.trim().length ?? 0).toBeGreaterThan(0);
   });
 
-  it("keeps the publishing state on the one button rather than swapping surfaces", async () => {
+  it("keeps the posting state on the one button rather than swapping surfaces", async () => {
     getBuild.mockResolvedValue(publishable());
     renderCompose();
 
     await openSheet();
     const confirm = screen.getByTestId("publish-confirm");
     expect(confirm).toBeEnabled();
-    expect(confirm).toHaveTextContent("Publish");
+    expect(confirm).toHaveTextContent("Post");
     // ONE PRIMARY ACTION ON THE SHEET. Scoped to the sheet rather than to the
     // document, because the workspace bar's own trigger is a primary too — and
     // it is behind this overlay, not competing with it.

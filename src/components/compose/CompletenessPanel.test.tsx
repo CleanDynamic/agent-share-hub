@@ -116,7 +116,7 @@ function renderCompose() {
 const MISSING_COPY = [
   "add the one line that says what this does for someone",
   "add the prompt, configuration or artefact someone would run",
-  "add one piece of evidence, such as a result, a screenshot or an eval run",
+  "add one piece of output, such as a result, a screenshot or an eval run",
   "say who this is for",
   "list the models and tools this was made with",
   "add what it costs to run",
@@ -152,7 +152,7 @@ describe("CompletenessPanel", () => {
     expect(screen.getByText("9 things left to add")).toBeTruthy();
     expect(
       screen.getByText(
-        "Everything you publish is live, searchable and forkable. The gallery asks for a bit more."
+        "Everything you post is live, searchable and forkable. The gallery asks for a bit more."
       )
     ).toBeTruthy();
     // BG-P23 — NEVER A SCORE. No percentage, and no bar to read one off: a
@@ -189,7 +189,7 @@ describe("CompletenessPanel", () => {
   it("creates and selects a node for a row nothing in the tree satisfies", async () => {
     const wanted: [string, string][] = [
       ["add the prompt, configuration or artefact someone would run", "prompt"],
-      ["add one piece of evidence, such as a result, a screenshot or an eval run", "result"],
+      ["add one piece of output, such as a result, a screenshot or an eval run", "result"],
       ["add what someone needs in place before they start", "prerequisite"],
     ];
 
@@ -222,8 +222,8 @@ describe("CompletenessPanel", () => {
     await screen.findByLabelText("Build title");
 
     // Ticked rows read as a fact about the record, and say what did it.
-    expect(screen.getByText("evidence that it worked")).toBeTruthy();
-    fireEvent.click(row("evidence that it worked"));
+    expect(screen.getByText("output that it worked")).toBeTruthy();
+    fireEvent.click(row("output that it worked"));
 
     const title = (await screen.findByLabelText("Title")) as HTMLInputElement;
     expect(title.value).toBe("91% agreement");

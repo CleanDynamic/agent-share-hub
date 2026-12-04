@@ -281,7 +281,7 @@ export function NodeTree({
             surface rather than sitting on one. It stays --text2 because the
             thread editor above is what this screen leads with — the tree is the
             depth behind it, and its heading must not compete for that. */}
-        <span style={{ ...eyebrow, color: t.text2, flex: 1 }}>Anatomy</span>
+        <span style={{ ...eyebrow, color: t.text2, flex: 1 }}>Steps</span>
         <AddNodeMenu
           nodeTypes={nodeTypes}
           onAdd={drag.addNode}

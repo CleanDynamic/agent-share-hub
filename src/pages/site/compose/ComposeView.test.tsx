@@ -54,7 +54,7 @@ describe("ComposeView", () => {
 
   it("blocks Post while a title or a step is missing", () => {
     const base = view({ missing: ["step"] });
-    const button = screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement;
+    const button = screen.getByRole("button", { name: "Post" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
     expect(base.onPublish).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe("ComposeView", () => {
   it("lets Post through, with no lines, once both exist", () => {
     const base = view({ missing: [] });
     expect(screen.queryByTestId("publish-missing")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
     expect(base.onPublish).toHaveBeenCalledTimes(1);
   });
 
@@ -74,11 +74,11 @@ describe("ComposeView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   });
 
-  it("draws the published banner and disables Publish", () => {
+  it("draws the posted banner and disables Post", () => {
     view({ missing: [], published: { slug: "x" } });
     expect(screen.getByTestId("compose-published").textContent).toContain("Published. It is in the Gallery now.");
     expect(screen.getByRole("link", { name: "See it" }).getAttribute("href")).toBe("/b2/x");
-    const done = screen.getByRole("button", { name: "Published" }) as HTMLButtonElement;
+    const done = screen.getByRole("button", { name: "Posted" }) as HTMLButtonElement;
     expect(done.disabled).toBe(true);
   });
 

@@ -93,7 +93,7 @@ describe("a content warning", () => {
     expect(img.style.filter).toBe("blur(28px)");
     expect(img.style.transform).toBe("scale(1.1)");
     expect(screen.getByText("Content warning: Violence, Sensitive")).toBeInTheDocument();
-    expect(screen.getByText("The maker flagged this picture.")).toBeInTheDocument();
+    expect(screen.getByText("The builder flagged this picture.")).toBeInTheDocument();
     expect(document.querySelector("[data-open-viewer]")).toBeNull();
     const show = screen.getByRole("button", { name: "Show" });
     expect(show.style.borderRadius).toBe("999px");

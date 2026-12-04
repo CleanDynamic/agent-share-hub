@@ -31,7 +31,7 @@ export const HOME_FILTERS: readonly { value: HomeFilter; label: string }[] = [
   { value: "rebuilds", label: "Rebuilds" },
   // UX-07 P1: the fifth filter is Topics: the topics and the reply groups. Its address stays
   // `?kind=asks`, so a link made before it still lands here.
-  { value: "asks", label: "Topics" },
+  { value: "asks", label: "Posts" },
 ];
 
 const KINDS_OF_FILTER: Record<Exclude<HomeFilter, "all">, readonly HomeFeedItem["kind"][]> = {
@@ -161,7 +161,7 @@ export function stillOpenRows(posts: readonly Post[], limit: number = STILL_OPEN
     const space = post.spaces[0]?.name;
     return {
       id: post.id,
-      title: splitBody(post.body).heading || "A topic",
+      title: splitBody(post.body).heading || "A post",
       detail: [by, space ? `in ${space}` : null].filter(Boolean).join(" · "),
       href: topicHref(post.id),
     };

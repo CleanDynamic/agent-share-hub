@@ -60,7 +60,7 @@ export function SetupPromptWindow({ id, tree, name, onCopy, onClose, harness }: 
             </span>
             <PickMenu<string>
               label={REBUILD_COPY.label}
-              options={[{ value: OWN, label: "As the maker set it up" }, ...mappedHarnesses().map((entry) => ({ value: entry.harness, label: entry.name }))]}
+              options={[{ value: OWN, label: "As the builder set it up" }, ...mappedHarnesses().map((entry) => ({ value: entry.harness, label: entry.name }))]}
               value={target}
               phone={phone}
               field={phone}

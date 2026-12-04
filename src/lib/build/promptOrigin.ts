@@ -17,7 +17,7 @@ export const EVENT_MAX = 80;
 
 /** What a prompt not sent by the maker shows before its text. */
 export const ORIGIN_LABEL: Record<Exclude<SentBy, "maker">, string> = {
-  schedule: "Scheduled by the maker",
+  schedule: "Scheduled by the builder",
   agent_wakeup: "Wake-up set by the agent",
   heartbeat: "Heartbeat",
   event: "Triggered by an event",
@@ -25,8 +25,8 @@ export const ORIGIN_LABEL: Record<Exclude<SentBy, "maker">, string> = {
 
 /** The labels the maker picks from, in order. */
 export const SENT_BY_CHOICES: readonly { value: SentBy; label: string }[] = [
-  { value: "maker", label: "Typed by the maker" },
-  { value: "schedule", label: "Scheduled by the maker" },
+  { value: "maker", label: "Typed by the builder" },
+  { value: "schedule", label: "Scheduled by the builder" },
   { value: "agent_wakeup", label: "Wake-up set by the agent" },
   { value: "heartbeat", label: "Heartbeat, on a fixed interval" },
   { value: "event", label: "Triggered by an event" },
@@ -70,7 +70,7 @@ export function originNote(origin: PromptOrigin | null): string | null {
   if (!origin) return null;
   switch (origin.sentBy) {
     case "schedule":
-      return "(sent on the maker's schedule)";
+      return "(sent on the builder's schedule)";
     case "agent_wakeup":
       return "(a wake-up the agent set for itself)";
     case "heartbeat":

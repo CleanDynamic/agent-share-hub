@@ -142,7 +142,7 @@ describe("SandboxView frame", () => {
 describe("SandboxView on a phone", () => {
   /* Prompt 23: one screen, the build list. List, Map and Sources are pills (Sources opens its sheet), Details is the sheet a tile
      opens, and Publish sits in the sticky footer. The page's own lens is never the computer's Map. */
-  it("is the build list with List, Map and Sources pills, Details behind a tile, and Publish in the footer", () => {
+  it("is the build list with List, Map and Sources pills, Details behind a tile, and Post in the footer", () => {
     stubWidth(390);
     view({ lens: "map" });
     const views = screen.getByRole("group", { name: "Build view" });
@@ -150,7 +150,7 @@ describe("SandboxView on a phone", () => {
     expect(within(views).getByRole("button", { name: "Map" })).toBeTruthy();
     expect(within(views).getByRole("button", { name: "Sources" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Build" })).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: "Actions" })).getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Actions" })).getByRole("button", { name: "Post" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
   });
 });
@@ -261,7 +261,7 @@ describe("the refined look (UI-P93)", () => {
       </MemoryRouter>,
     );
 
-  it("draws the title row as a panel over the composer box (Synth 09): the title (serif 20) and its status line at the left, Classification and Preview as secondary and Publish as the one primary", () => {
+  it("draws the title row as a panel over the composer box (Synth 09): the title (serif 20) and its status line at the left, Classification and Preview as secondary and Post as the one primary", () => {
     view();
     const row = screen.getByTestId("sandbox-tabrow");
     expect(row.getAttribute("style") ?? "").toContain("padding: 12px 16px");
@@ -270,7 +270,7 @@ describe("the refined look (UI-P93)", () => {
     expect(row.getAttribute("style") ?? "").toContain("position: sticky; top: 88px; z-index: 10");
     expect(screen.getByRole("heading", { level: 1 }).getAttribute("style")).toMatch(/font-size:\s*20px/);
     expect(screen.getByRole("heading", { level: 1 }).getAttribute("style")).toContain("Geist Serif");
-    const publish = screen.getByRole("button", { name: "Publish" });
+    const publish = screen.getByRole("button", { name: "Post" });
     expect(publish.getAttribute("data-variant")).toBe("primary");
     expect(publish.getAttribute("style")).toMatch(/height:\s*32px/); // S1
     const card = screen.getByRole("button", { name: "Classification" });
@@ -473,7 +473,7 @@ describe("the post on a phone", () => {
     expect(screen.getByRole("region", { name: "Build" }).compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Upload steps" })).toBeNull();
     expect(screen.getByRole("group", { name: "Actions" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Post" })).toBeTruthy();
   });
 });
 

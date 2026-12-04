@@ -38,20 +38,20 @@ const BASE: ChecklistInput = {
   unsent: [],
 };
 
-describe("UX-03 P3: an empty session is a required publish item", () => {
-  it("names the session by its number, says why, and holds Publish", () => {
+describe("UX-03 P3: an empty session is a required post item", () => {
+  it("names the session by its number, says why, and holds Post", () => {
     const list = publishChecklist({ ...BASE, empty: [{ key: "typed-c", number: 3 }] });
     const item = list.required.find((entry) => entry.key === "empty-typed-c");
     expect(item).toMatchObject({
       section: "required",
       done: false,
       words: "Session 3 has no steps",
-      detail: "Empty sessions are not published",
+      detail: "Empty sessions are not posted",
       action: { id: "remove_session", label: "Remove session" },
       sessionKey: "typed-c",
     });
     expect(list.canPublish).toBe(false);
-    expect(list.note).toBe("Complete 1 required item to publish");
+    expect(list.note).toBe("Complete 1 required item to post");
   });
 
   it("is not there when every session has a step", () => {
@@ -68,10 +68,10 @@ describe("UX-03 P3: an empty session is a required publish item", () => {
         .sort((a, b) => Number(a.position) - Number(b.position))
         .map((row) => row.session_key);
     expect(order()).toEqual([KEY_A, KEY_B, KEY_C]);
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
     const window = await screen.findByTestId("publish-checklist");
     expect(within(window).getByText("Session 3 has no steps")).toBeTruthy();
-    expect(within(window).getByText("Empty sessions are not published")).toBeTruthy();
+    expect(within(window).getByText("Empty sessions are not posted")).toBeTruthy();
     expect((screen.getByTestId("checklist-publish") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(window).getByRole("button", { name: "Remove session: Session 3 has no steps" }));
     await waitFor(() => expect(order()).toEqual([KEY_A, KEY_B]), { timeout: 15_000 });

@@ -60,7 +60,7 @@ export function RegulatedTag() {
 
 export const PROVENANCE_WORDS: Record<"maker" | "reader", Record<Provenance, string>> = {
   maker: { derived: "Derived", stated: "Stated by you", none: "Not stated" },
-  reader: { derived: "Derived", stated: "Stated by the maker", none: "Not stated" },
+  reader: { derived: "Derived", stated: "Stated by the builder", none: "Not stated" },
 };
 
 /** Where a value came from: a hollow ring (derived), a filled dot (stated), a dashed ring (not stated). The word is always there too. */

@@ -66,7 +66,7 @@ function Where() {
   return null;
 }
 
-/** UX-09 Q4: where Message @sam lands, and the topic it hands over. */
+/** UX-09 Q4: where Message @sam lands, and the post it hands over. */
 function Arrived() {
   const location = useLocation();
   return <p data-testid="arrived">{`${location.pathname} ${JSON.stringify(location.state)}`}</p>;
@@ -238,7 +238,7 @@ describe("UX-09 P1: #reply-box", () => {
     readPostExtras.mockReset().mockResolvedValue(extras());
   });
 
-  it("opens the topic with the reply box's field focused (Reply on a gap)", async () => {
+  it("opens the post with the reply box's field focused (Reply on a gap)", async () => {
     mount("/openbuilds/topics/p1#reply-box");
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
     const box = await screen.findByTestId("reply-box");
@@ -247,7 +247,7 @@ describe("UX-09 P1: #reply-box", () => {
   });
 });
 
-describe("UX-09 P8: reporting a topic or a reply", () => {
+describe("UX-09 P8: reporting a post or a reply", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
     user = { id: "me" };
@@ -257,12 +257,12 @@ describe("UX-09 P8: reporting a topic or a reply", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   });
 
-  it("a reader reports the topic, and the report is written with its target type", async () => {
+  it("a reader reports the post, and the report is written with its target type", async () => {
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
-    fireEvent.keyDown(screen.getByRole("button", { name: "More for this topic" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for this post" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Report" }));
-    const dialog = await screen.findByRole("dialog", { name: "Report this topic" });
+    const dialog = await screen.findByRole("dialog", { name: "Report this post" });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Spam" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Send report" }));
     await waitFor(() => expect(reportTarget).toHaveBeenCalledWith({ targetType: "openbuild_post", targetId: "p1", reason: "spam", note: "" }));
@@ -277,13 +277,13 @@ describe("UX-09 P8: reporting a topic or a reply", () => {
     expect(await screen.findByRole("dialog", { name: "Report this reply" })).toBeInTheDocument();
   });
 
-  it("the author sees no Report on their own topic or reply", async () => {
+  it("the author sees no Report on their own post or reply", async () => {
     user = { id: "sam" };
     getPost.mockResolvedValue(thread({ replies: [entry("sam-reply", 60, { authorId: "sam" })] }));
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
     // Their topic: no menu for a reader who is not a moderator of its space.
-    expect(screen.queryByRole("button", { name: "More for this topic" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for this post" })).toBeNull();
     // Their reply: Pin (they wrote the topic), no Report.
     const [first] = screen.getAllByTestId("reply");
     fireEvent.keyDown(within(first).getByRole("button", { name: "More for this reply" }), { key: "Enter" });
@@ -292,7 +292,7 @@ describe("UX-09 P8: reporting a topic or a reply", () => {
   });
 });
 
-describe("UX-09 Q4: Message the topic's author", () => {
+describe("UX-09 Q4: Message the post's author", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -302,21 +302,21 @@ describe("UX-09 Q4: Message the topic's author", () => {
     openTopicThread.mockClear();
   });
 
-  it("opens the one direct thread with the author, the topic waiting in its message box", async () => {
+  it("opens the one direct thread with the author, the post waiting in its message box", async () => {
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
-    fireEvent.keyDown(screen.getByRole("button", { name: "More for this topic" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for this post" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Message @sam" }));
     const arrived = await screen.findByTestId("arrived");
     expect(openTopicThread).toHaveBeenCalledWith("sam");
     expect(arrived.textContent).toBe(`/messages/thread-9 ${JSON.stringify({ shareTopic: { id: "p1", label: "Can anyone make the scorer faster?", subtitle: "@sam" } })}`);
   });
 
-  it("is not offered to the topic's author", async () => {
+  it("is not offered to the post's author", async () => {
     user = { id: "sam" };
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
-    expect(screen.queryByRole("button", { name: "More for this topic" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for this post" })).toBeNull();
     expect(openTopicThread).not.toHaveBeenCalled();
   });
 });
@@ -331,19 +331,19 @@ describe("UX-09 Q5: the author of what the site hid is told", () => {
     siteHiddenPostsOf.mockReset().mockResolvedValue([]);
   });
 
-  it("a hidden topic says Hidden by the site's moderators to its author, with how reporting works", async () => {
+  it("a hidden post says Hidden by the site's moderators to its author, with how reporting works", async () => {
     getPost.mockResolvedValue(null);
     siteHiddenPostsOf.mockResolvedValue([{ id: "p1", kind: "topic", heading: "Can anyone make the scorer faster?" }]);
     mount();
     const notice = await screen.findByTestId("site-hidden-notice");
     expect(siteHiddenPostsOf).toHaveBeenCalledWith("p1");
-    expect(notice.textContent).toContain("Hidden by the site's moderators: your topic");
+    expect(notice.textContent).toContain("Hidden by the site's moderators: your post");
     expect(notice.textContent).toContain("“Can anyone make the scorer faster?”");
     expect(within(notice).getByRole("link", { name: "How reporting works" }).getAttribute("href")).toBe("/terms#reporting");
     expect(screen.queryByText("This post isn't available.")).toBeNull();
   });
 
-  it("a hidden reply is named above the topic it was in", async () => {
+  it("a hidden reply is named above the post it was in", async () => {
     siteHiddenPostsOf.mockResolvedValue([{ id: "x1", kind: "reply", heading: "my reply" }]);
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });

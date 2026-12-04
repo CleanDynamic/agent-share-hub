@@ -1337,7 +1337,7 @@ function SandboxBody(props: SandboxViewProps) {
   const publishedOptions = published ? (
     <PublishedOptions slug={published.slug} title={props.title.trim()} onUnpublish={() => void unpublish()} canUnpublish={Boolean(props.onUnpublish) && !unpublishRefused} />
   ) : null;
-  const publishLabel = published ? "Published" : props.publishing ? "Publishing…" : "Publish";
+  const publishLabel = published ? "Posted" : props.publishing ? "Posting…" : "Post";
   const publishDisabled = Boolean(published) || props.publishing;
   /* The board draws Publish at full strength whatever is still outstanding. */
   const previewTo = props.slug ? `/b2/${props.slug}` : null;
@@ -1359,7 +1359,7 @@ function SandboxBody(props: SandboxViewProps) {
       data-testid="sandbox-published"
       style={{ padding: "8px 12px", borderRadius: 6, background: t.evidenceFill, ...text(textStep.meta, 400, t.text), display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 4 }}
     >
-      <span>Published. It is in the Gallery now.</span>
+      <span>Posted. It is in the Gallery now.</span>
       <Link to={`/b2/${published.slug}`} style={{ ...text(textStep.meta, 500, t.text), textDecoration: "underline", textUnderlineOffset: 3 }}>
         See it
       </Link>

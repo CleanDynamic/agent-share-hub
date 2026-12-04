@@ -101,7 +101,7 @@ export const SESSION_DIALOG_COPY = {
   baseline: "Baseline",
   targetValue: "Target",
   achieved: "Result",
-  makersFigure: "Maker's figure",
+  makersFigure: "Builder's figure",
   fromRun: "From the run",
   badTarget: "Metric, baseline and target are needed, and the numbers are numbers.",
   badTurns: `Turns: whole number, ${GOAL_TURNS_MIN} to ${GOAL_TURNS_MAX}`,
@@ -118,7 +118,7 @@ export const SESSION_DIALOG_COPY = {
 const REACHED = [
   { value: "reached", label: "Reached" },
   { value: "limit", label: "Stopped at the limit" },
-  { value: "me", label: "Stopped by the maker" },
+  { value: "me", label: "Stopped by the builder" },
 ] as const;
 
 /** A whole number of turns, 1 to 500, undefined for blank, null for anything else. */

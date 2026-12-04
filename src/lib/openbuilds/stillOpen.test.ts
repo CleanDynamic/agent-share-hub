@@ -49,8 +49,8 @@ describe("UX-08 P1 · the marks", () => {
   });
 });
 
-describe("UX-08 P1 · publishing starts the topics", () => {
-  it("two marks write two topics: the words as the body, the marked piece attached, still open, in no space", async () => {
+describe("UX-08 P1 · posting starts the posts", () => {
+  it("two marks write two posts: the words as the body, the marked piece attached, still open, in no space", async () => {
     const marks = stillOpenMarksOf({ sessions_meta: MAKING.sessions_meta }, TREE);
     const result = await startStillOpenTopics({ buildId: "b1", marks });
     expect(result).toEqual({ started: 2, skipped: 0 });
@@ -86,12 +86,12 @@ describe("UX-08 P1 · publishing starts the topics", () => {
   });
 });
 
-describe("UX-08 P1 · a failed topic write", () => {
+describe("UX-08 P1 · a failed post write", () => {
   it("is a toast and nothing else: sendStillOpenTopics does not throw", async () => {
     createPost.mockRejectedValue(new Error("no"));
     await expect(sendStillOpenTopics({ buildId: "b1", making: MAKING, tree: TREE, spaceIds: [] })).resolves.toBeUndefined();
-    expect(toastError).toHaveBeenCalledWith("Your still-open topics didn't send. Try again from the build page.");
-    expect(STILL_OPEN_FAILED).toBe("Your still-open topics didn't send. Try again from the build page.");
+    expect(toastError).toHaveBeenCalledWith("Your still-open posts didn't send. Try again from the build page.");
+    expect(STILL_OPEN_FAILED).toBe("Your still-open posts didn't send. Try again from the build page.");
   });
 
   it("a failed read of what was posted is the same toast", async () => {

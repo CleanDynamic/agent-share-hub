@@ -36,7 +36,7 @@ function DownloadGroup({ onPrepare, onSave }: Pick<DataViewProps, "onPrepare" | 
       <SettingRow
         last
         label="Download your data"
-        hint="One file with your profile, builds, drafts, topics, replies, likes, follows, saves, collections, comments, the messages you sent, your notifications and the reports you made. Once an hour."
+        hint="One file with your profile, builds, drafts, posts, replies, likes, follows, saves, collections, comments, the messages you sent, your notifications and the reports you made. Once an hour."
         control={
           <Button variant="secondary" size={32} fontSize={13} disabled={preparing} onClick={() => { setFile(null); void action.run(); }}>
             {preparing ? "Preparing" : "Download your data"}

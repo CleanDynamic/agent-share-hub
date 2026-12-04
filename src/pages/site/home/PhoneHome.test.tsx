@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PhoneHome", () => {
-  it("shows the tabs and the posts only: no drafts, sessions, published builds, week or kind pills", () => {
+  it("shows the tabs and the posts only: no drafts, sessions, posted builds, week or kind pills", () => {
     mount();
     expect(screen.getByRole("heading", { level: 1, name: "Home" }).className).toContain("sr-only");
     expect(screen.queryByRole("group", { name: "Kind" })).toBeNull();
@@ -47,7 +47,7 @@ describe("PhoneHome", () => {
     mount({ onFilterChange });
     fireEvent.click(screen.getByRole("tab", { name: "Everyone" }));
     const group = await screen.findByRole("radiogroup", { name: "Kind" });
-    expect(within(group).getAllByRole("radio").map((row) => row.textContent)).toEqual(["All", "Builds", "Rebuilds", "Topics"]);
+    expect(within(group).getAllByRole("radio").map((row) => row.textContent)).toEqual(["All", "Builds", "Rebuilds", "Posts"]);
     expect(within(group).getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(within(group).getByRole("radio", { name: "Builds" }));
     expect(onFilterChange).toHaveBeenCalledWith("builds");
@@ -58,7 +58,7 @@ describe("PhoneHome", () => {
     expect(screen.getByRole("tab", { name: /Everyone/ }).textContent).toContain("· Builds");
   });
 
-  it("puts the one 'open in your spaces' row inside the feed, linking to the open topics", () => {
+  it("puts the one 'open in your spaces' row inside the feed, linking to the open posts", () => {
     mount({ requests: { status: "ready", data: [{ id: "a", title: "A", detail: "", href: "/x" }, { id: "b", title: "B", detail: "", href: "/y" }] } });
     const rows = screen.getAllByTestId("home-open-row");
     expect(rows).toHaveLength(1);

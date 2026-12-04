@@ -20,8 +20,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({
-  user: { id: "maker-1", email: "maker@example.test", email_confirmed_at: "2026-01-01T00:00:00.000Z" },
-  profile: { id: "maker-1", username: "maker", display_name: "Maker", avatar_url: null },
+  user: { id: "maker-1", email: "builder@example.test", email_confirmed_at: "2026-01-01T00:00:00.000Z" },
+  profile: { id: "maker-1", username: "builder", display_name: "Builder", avatar_url: null },
 }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: auth.user, profile: auth.profile, isLoggedIn: true, loading: false }),
@@ -166,7 +166,7 @@ describe("Analytics on builds", () => {
     expect(screen.queryAllByTestId("maker-figure")).toHaveLength(0);
   });
 
-  it("lists the open topics in Needs you, one line per build, and no run-based reason", async () => {
+  it("lists the open posts in Needs you, one line per build, and no run-based reason", async () => {
     answers.builds.data = [
       build(1),
       build(2, { last_confirmed_at: ago(200) }),
@@ -179,10 +179,10 @@ describe("Analytics on builds", () => {
     const section = await screen.findByTestId("needs-you");
     expect(within(section).getByRole("heading", { name: "Needs you" })).toBeTruthy();
     const lines = within(section).getAllByTestId("needs-you-line").map((line) => line.textContent);
-    expect(lines).toEqual(["Build 43 topics still open"]);
+    expect(lines).toEqual(["Build 43 posts still open"]);
   });
 
-  it("leaves Needs you out entirely when nothing needs the maker", async () => {
+  it("leaves Needs you out entirely when nothing needs the builder", async () => {
     answers.builds.data = [build(1)];
     answers.metrics.data = [metrics(1)];
     renderPage();
@@ -192,11 +192,11 @@ describe("Analytics on builds", () => {
     expect(screen.queryByText(/needs you/i)).toBeNull();
   });
 
-  it("says so when nothing is published, with a secondary New build", async () => {
+  it("says so when nothing is posted, with a secondary New build", async () => {
     renderPage();
 
     const empty = await screen.findByTestId("build-stats-empty");
-    expect(empty.textContent).toContain("Publish a build and its numbers show up here.");
+    expect(empty.textContent).toContain("Post a build and its numbers show up here.");
     const action = within(empty).getByRole("link", { name: "New build" });
     expect(action.getAttribute("href")).toBe("/compose/new");
     expect(action.getAttribute("data-visual-slot")).toBe("btn-secondary");

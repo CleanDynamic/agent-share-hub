@@ -155,7 +155,7 @@ describe("the ALT tab", () => {
     fireEvent.click(tab("ALT"));
     const field = within(dialog()).getByLabelText("Description") as HTMLTextAreaElement;
     expect(field.getAttribute("placeholder")).toBe("Describe what is in the picture for people who can't see it");
-    expect(within(dialog()).getByText("Readers see an ALT badge on the picture.")).toBeInTheDocument();
+    expect(within(dialog()).getByText("Readers see an ALT label on the picture.")).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "a".repeat(1001) } });
     expect(field.value).toHaveLength(1000);
     expect(dialog().querySelector("[data-alt-count]")?.textContent).toBe("1,000 / 1,000");

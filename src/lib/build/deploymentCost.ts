@@ -16,9 +16,9 @@ const record = (value: unknown): Raw => (value && typeof value === "object" && !
 export const COST_COPY = {
   setUp: "To set up",
   estimate: "API estimate",
-  makers: "maker's figure",
+  makers: "builder's figure",
   fromRun: "From the run",
-  makersFigure: "Maker's figure",
+  makersFigure: "Builder's figure",
 } as const;
 
 /* ── To set up ── */
@@ -55,7 +55,7 @@ export function deploymentRunLines(tree: readonly { id: string; type: string; ti
 /** "Through a hosted API instead: about £20.00 a month (maker's estimate)"; null without one or with money hidden. */
 export function apiEstimateLine(estimate: ApiEstimate | null, currency: Currency, showMoney: boolean): string | null {
   if (!estimate || !showMoney) return null;
-  return `Through a hosted API instead: about ${money(estimate.amount, currency)} a ${estimate.per} (maker's estimate)`;
+  return `Through a hosted API instead: about ${money(estimate.amount, currency)} a ${estimate.per} (builder's estimate)`;
 }
 
 /* ── Measured speed: evidence ── */

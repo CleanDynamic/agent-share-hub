@@ -409,7 +409,7 @@ export function LayerSteps({
                 <button
                   type="button"
                   data-hit=""
-                  aria-label={`${step.part.title || "This step’s part"} in the anatomy`}
+                  aria-label={`${step.part.title || "This step’s part"} in the steps`}
                   onClick={() => onOpenPart(step.part!.id)}
                   style={{ alignSelf: "flex-start", padding: 0, border: 0, background: "none", fontFamily: FIGTREE, fontSize: 13, lineHeight: "24px", color: t.text, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}
                 >
@@ -436,7 +436,7 @@ export function LayerSteps({
                 {step.body ? <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{step.body}</p> : null}
                 {step.part && onOpenPart ? (
                   <TextButton onClick={() => onOpenPart(step.part!.id)} phone={phone}>
-                    {`${step.part.title || "This step’s part"} in the anatomy →`}
+                    {`${step.part.title || "This step’s part"} in the steps →`}
                   </TextButton>
                 ) : null}
               </div>

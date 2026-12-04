@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe("labelAttachable", () => {
-  it("names published work as the reader does: Step 2 · Code · Rubric, with the build at the right", async () => {
+  it("names posted work as the reader does: Step 2 · Code · Rubric, with the build at the right", async () => {
     const [labelled] = await labelAttachable([work({})]);
     expect(labelled).toMatchObject({ label: "Step 2 · Code · Rubric", context: "Resume screener" });
   });
@@ -56,7 +56,7 @@ describe("labelAttachable", () => {
 describe("groupAttachable", () => {
   it("orders the groups and leaves out an empty one, so an opted-out build's group is absent when nothing came back", () => {
     const groups = groupAttachable([work({ origin: "published" }), work({ origin: "draft" }), work({ origin: "earlier_post" })]);
-    expect(groups.map((group) => group.title)).toEqual(["Your drafts", "Your published builds", "Your posts and replies"]);
+    expect(groups.map((group) => group.title)).toEqual(["Your drafts", "Your posted builds", "Your posts and replies"]);
     expect(groups.map((group) => group.title)).not.toContain("Other people's");
   });
 });

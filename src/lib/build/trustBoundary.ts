@@ -67,7 +67,7 @@ export function actsOf(agent: TeamNode): string[] {
     if (permission !== "write" && permission !== "delegated") continue;
     const name = toolName(tool) ?? tool;
     if (!tools.includes(name)) tools.push(name);
-    const word = permission === "write" ? "write" : "acts as the maker";
+    const word = permission === "write" ? "write" : "acts as the builder";
     if (!kinds.includes(word)) kinds.push(word);
   }
   return [...tools, ...kinds, ...(payload.approval_mode === "full" ? ["full access"] : [])];
@@ -113,7 +113,7 @@ export function trustBoundaryOf(build: Pick<BuildRecord, "tree"> | { tree: reado
 export const TRUST_COPY = { head: "Trust boundary" } as const;
 
 /** What `acts` says that is not a tool's name. */
-const ACT_WORDS = ["write", "acts as the maker", "full access"];
+const ACT_WORDS = ["write", "acts as the builder", "full access"];
 
 /** The tools a crossing can send in: its `acts` without the permission words. */
 export const sendsIn = (crossing: Pick<Crossing, "acts">): string[] => crossing.acts.filter((word) => !ACT_WORDS.includes(word));

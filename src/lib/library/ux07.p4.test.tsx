@@ -68,13 +68,13 @@ afterEach(cleanup);
 const topicsKind = () => savedKindOf("topics") ?? undefined;
 const libraryTopics = async () => (await listSavedItems({ kind: topicsKind() })).items;
 
-describe("UX-07 P4: saving a topic", () => {
-  it("is one more kind in the Library, named Topics, reading saved_items of kind 'post'", () => {
-    expect(LIBRARY_KINDS.at(-1)).toEqual({ value: "topics", label: "Topics" });
+describe("UX-07 P4: saving a post", () => {
+  it("is one more kind in the Library, named Posts, reading saved_items of kind 'post'", () => {
+    expect(LIBRARY_KINDS.at(-1)).toEqual({ value: "topics", label: "Posts" });
     expect(savedKindOf("topics")).toBe("post");
   });
 
-  it("toggles the topic's Library entry: saved, it is listed; unsaved, it is gone", async () => {
+  it("toggles the post's Library entry: saved, it is listed; unsaved, it is gone", async () => {
     expect(await libraryTopics()).toEqual([]);
     await saveItem({ kind: "post", ref: "t1" });
     const insert = calls.find((call) => call.table === "saved_items" && call.method === "insert");
@@ -112,7 +112,7 @@ describe("UX-07 P4: nobody but the saver sees a save", () => {
     engagementBuild: null,
   };
 
-  it("gives the topic's Save no count, saved or not, whoever is looking", () => {
+  it("gives the post's Save no count, saved or not, whoever is looking", () => {
     render(
       <MemoryRouter>
         <PostCard card={card} topic={{ likes: 3, liked: false, onLike: () => undefined, replies: 2, onReply: () => undefined, save: { saved: true, onSave: () => undefined } }} />

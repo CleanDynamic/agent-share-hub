@@ -130,7 +130,7 @@ export default function PostPreviewPage() {
 
   if (!draft) {
     return (
-      <NotFoundHere sentence="If you were looking for a draft, it may have been published or deleted." />
+      <NotFoundHere sentence="If you were looking for a draft, it may have been posted or deleted." />
     );
   }
 
@@ -177,7 +177,7 @@ export default function PostPreviewPage() {
               }
             }}
           >
-            {submitting ? "Submitting…" : "Publish Post →"}
+            {submitting ? "Submitting…" : "Post →"}
           </Button>
         </div>
       </div>
@@ -186,7 +186,7 @@ export default function PostPreviewPage() {
       {validationErrors.length > 0 && (
         <div className="mx-auto max-w-4xl mt-4 px-4 sm:px-6">
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-            <p className="text-sm font-semibold text-destructive mb-2">Before you publish, please complete:</p>
+            <p className="text-sm font-semibold text-destructive mb-2">Before you post, please complete:</p>
             <ul className="space-y-1">
               {validationErrors.map((err) => (
                 <li key={err} className="text-xs text-destructive">• {err}</li>
@@ -258,7 +258,7 @@ export default function PostPreviewPage() {
           <Button className="ns-btn-primary w-full rounded-full opacity-70 cursor-default" size="lg">
             <Download className="h-4 w-4 mr-2" /> Download Free
           </Button>
-          <p className="text-xs text-muted-foreground text-center mt-2">Action buttons are live once published.</p>
+          <p className="text-xs text-muted-foreground text-center mt-2">Action buttons are live once posted.</p>
           <EditHint section="action" draftId={draftId!} />
         </div>
 
@@ -340,7 +340,7 @@ export default function PostPreviewPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSubmit}>Publish</AlertDialogAction>
+            <AlertDialogAction onClick={handleSubmit}>Post</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

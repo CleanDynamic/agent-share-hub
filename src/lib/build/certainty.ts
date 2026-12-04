@@ -12,7 +12,7 @@ export function certaintyWords(share: number): { text: string; unsure: boolean }
 
 /** "From the run", "Maker's figure". The site never states a vendor's figure as fact. */
 export function certaintySource(source: CertaintySource | undefined): string | null {
-  return source === "run" ? "From the run" : source === "maker" ? "Maker's figure" : source === "original" ? "The original's answer" : null;
+  return source === "run" ? "From the run" : source === "maker" ? "Builder's figure" : source === "original" ? "The original's answer" : null;
 }
 
 /** What a screen reader hears: "billing, 92 percent sure, from the run". */

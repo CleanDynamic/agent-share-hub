@@ -12,11 +12,11 @@ const helpers = helpersOf([
 const spec = { name: "Kitchen agent", model: "anthropic:claude-sonnet-5-5", harness: "deep-agents", tools: ["fetch_docs", "Search"], instructions: "Cook it.", helpers };
 
 describe("Copy the setup (CA-13 P6, rule 4)", () => {
-  it("copies the maker's own code when a Code tile defines the agent, with the starting point second", () => {
+  it("copies the builder's own code when a Code tile defines the agent, with the starting point second", () => {
     const copy = agentCopy(spec, [{ name: "kitchen_agent.py", text: "agent = create_deep_agent()" }]);
     expect(copy.code).toEqual({ label: "Copy the code", text: "agent = create_deep_agent()" });
     expect(copy.start.label).toBe("Copy as a starting point");
-    expect(copy.start.note).toBe("Written from the settings on this page, not the maker's own code");
+    expect(copy.start.note).toBe("Written from the settings on this page, not the builder's own code");
   });
 
   it("has only the labelled starting point when there is no code", () => {

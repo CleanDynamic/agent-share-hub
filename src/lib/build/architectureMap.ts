@@ -272,7 +272,7 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
     if (tile.kind === "knowledge_base") {
       const readers = tile.payload.read_by.length > 0 ? tile.payload.read_by : everyAgent;
       for (const reader of readers) edge(tile.id, reader, "reads");
-      if (tile.payload.written_by !== "the maker") for (const reader of readers) edge(reader, tile.id, "writes");
+      if (tile.payload.written_by !== "the builder") for (const reader of readers) edge(reader, tile.id, "writes");
     }
     if (tile.kind === "relay") for (const joined of tile.payload.joins) edge(tile.id, joined, "relays");
     for (const link of tile.payload.connects) {

@@ -252,7 +252,7 @@ export function MediaProvider({
       if (added > 0) {
         toast(
           added === 1
-            ? "Added to the tray. Drag it into the anatomy when you know where it goes."
+            ? "Added to the tray. Drag it into the steps when you know where it goes."
             : `${added} files added to the tray.`
         );
       }

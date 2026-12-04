@@ -35,7 +35,7 @@ describe("the four cards", () => {
     expect(within(items[1]).queryByTestId("profile-pinned")).toBeNull();
   });
 
-  it("a topic is the post card, a build its first post, a rebuild its Map card with Rebuilt from", () => {
+  it("a post is the post card, a build its first post, a rebuild its Map card with Rebuilt from", () => {
     mount();
     const items = screen.getAllByTestId("profile-feed-item");
     expect(within(items[0]).getByRole("heading", { name: "How do you score a call summary?" })).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("how a build shows", () => {
     expect(buildDisplayOf("first_post", null, false)).toBe("map");
   });
 
-  it("the maker's ··· offers Show as first post and Show as Map card, and Pin to profile", async () => {
+  it("the builder's ··· offers Show as first post and Show as Map card, and Pin to profile", async () => {
     const onDisplay = vi.fn();
     mount({ onDisplay }, true);
     const build = screen.getAllByTestId("profile-feed-item")[1];
@@ -100,7 +100,7 @@ describe("the filter", () => {
     expect(feedOptions(null)).toHaveLength(4);
     mount();
     const group = screen.getByRole("radiogroup", { name: "Show" });
-    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["All", "Builds", "Topics", "Replies"]);
+    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["All", "Builds", "Posts", "Replies"]);
   });
 
   it("opens on the owner's filter; ?show= overrides it; a hidden option falls back to All", () => {
@@ -122,7 +122,7 @@ describe("the filter", () => {
 describe("an empty filter", () => {
   it("is one sentence and, on your own profile, one action", () => {
     expect(emptyFeed("builds", true)).toEqual({ line: "No builds yet.", action: { label: "New build", to: "/compose/new" } });
-    expect(emptyFeed("topics", true)).toEqual({ line: "No topics yet.", action: { label: "New topic", to: "/openbuilds?new=1" } });
+    expect(emptyFeed("topics", true)).toEqual({ line: "No posts yet.", action: { label: "New post", to: "/openbuilds?new=1" } });
     expect(emptyFeed("replies", true)).toEqual({ line: "No replies yet.", action: null });
     expect(emptyFeed("notes", true)).toEqual({ line: "No notes yet.", action: null });
     expect(emptyFeed("builds", false).action).toBeNull();

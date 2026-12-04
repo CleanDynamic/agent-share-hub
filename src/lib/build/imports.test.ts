@@ -429,11 +429,11 @@ describe("claimImport into an existing draft", () => {
     expect(fromTable).not.toHaveBeenCalled();
   });
 
-  it("refuses a published build with the connector's wording, and writes nothing", async () => {
+  it("refuses a posted build with the connector's wording, and writes nothing", async () => {
     getBuildHeader.mockResolvedValueOnce(header({ status: "published" }));
 
     await expect(claimImport(IMPORT_ID, proposal, selections, INTO_DRAFT)).rejects.toThrow(
-      "That build is published, and the connector only adds to drafts. Choose a draft, or omit " +
+      "That build is posted, and the connector only adds to drafts. Choose a draft, or omit " +
         "target_build_id to create a new build.",
     );
     expect(materialiseProposal).not.toHaveBeenCalled();

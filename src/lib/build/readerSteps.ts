@@ -538,7 +538,7 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
   const startedAt = typed ? null : group.startedAt;
   const date = shortDate(startedAt);
   const detail = typed
-    ? `${group.model ?? "model not recorded"} · typed in by the maker`
+    ? `${group.model ?? "model not recorded"} · typed in by the builder`
     : [group.model ?? "model not recorded", `session ${group.number}`, date].filter(Boolean).join(" · ");
   return {
     kind: "new",

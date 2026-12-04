@@ -55,7 +55,7 @@ export function withTopics(drafts: readonly DraftListItem[], topics: ReadonlyMap
 
 /** UX-09 P3: "For @maya's topic", under a draft made in a reply. */
 export function draftForLine(draft: Pick<DraftListItem, "madeFor">): string | null {
-  return draft.madeFor ? `For @${draft.madeFor.handle}'s topic` : null;
+  return draft.madeFor ? `For @${draft.madeFor.handle}'s post` : null;
 }
 
 export function draftRowTitle(draft: Pick<DraftListItem, "title" | "firstPrompt">): string {

@@ -19,10 +19,10 @@ afterEach(cleanup);
 const labels = (kind: Parameters<typeof readerFacts>[0]["kind"], payload: Record<string, unknown>, text = "") => readerFacts({ kind, text }, payload).map((fact) => fact.label);
 
 describe("readerFacts", () => {
-  it("is empty for every kind when the maker gave nothing", () => {
+  it("is empty for every kind when the builder gave nothing", () => {
     for (const kind of ["prompt", "agent", "team", "check", "tool", "code", "system_prompt", "dataset", "repo", "file", "manual", "decision"] as const) {
       // SV-30 P8: a Check with no evidence says so: `Stated, no artefact`.
-      const none = kind === "check" ? [{ label: "Evidence", text: "Stated, no artefact" }] : [];
+      const none = kind === "check" ? [{ label: "Output", text: "Stated, no artefact" }] : [];
       expect(readerFacts({ kind, text: "x" }, {}), kind).toEqual(none);
       expect(readerFacts({ kind, text: "x" }, undefined), kind).toEqual(none);
     }

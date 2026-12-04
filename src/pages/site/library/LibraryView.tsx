@@ -517,10 +517,10 @@ function CollectionHeading({ heading }: { heading: LibraryCollectionHeading }) {
 /** UX-07 P4: saved topics, each the compact post card, then Remove from Library. */
 function TopicCards({ topics }: { topics: readonly LibraryTopic[] }) {
   return (
-    <ol data-testid="library-topics" aria-label="Saved topics" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+    <ol data-testid="library-topics" aria-label="Saved posts" style={{ listStyle: "none", margin: 0, padding: 0 }}>
       {topics.map((topic) => (
         <li key={topic.id} data-testid="library-topic" style={{ paddingBottom: 12 }}>
-          {topic.card ? <PostCard card={topic.card} compact /> : <p style={{ margin: 0, padding: "20px 0 8px", fontFamily: FIGTREE, fontSize: 13, color: t.text2 }}>{topic.title || "A topic that is no longer shown"}</p>}
+          {topic.card ? <PostCard card={topic.card} compact /> : <p style={{ margin: 0, padding: "20px 0 8px", fontFamily: FIGTREE, fontSize: 13, color: t.text2 }}>{topic.title || "A post that is no longer shown"}</p>}
           <LibraryTextButton onClick={topic.onUnsave}>Remove from Library</LibraryTextButton>
         </li>
       ))}
@@ -879,7 +879,7 @@ export function HowSavingWorks() {
 
 function TopicsToFollow({ topics }: { topics: NonNullable<LibraryViewProps["topicsToFollow"]> }) {
   return (
-    <section aria-label="Topics to follow">
+    <section aria-label="Posts to follow">
       <h2 style={{ ...SIDE_HEAD, paddingBottom: 8 }}>{`${topics.length} ${topics.length === 1 ? "topic" : "topics"} to follow`}</h2>
       <ul style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         {topics.map((topic) => (

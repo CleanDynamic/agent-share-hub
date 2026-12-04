@@ -43,7 +43,7 @@ const mount = (v: BuildStepsView, phone = false) =>
   );
 
 describe("a reader's session head", () => {
-  it("shows the maker's title as plain text, the app, the date, and no field or menu", () => {
+  it("shows the builder's title as plain text, the app, the date, and no field or menu", () => {
     mount(view(KEYS.slice(0, 2)));
     const head = screen.getAllByTestId("session-head")[0];
     expect(head.getAttribute("aria-label")).toBe("Session 1 · Claude");
@@ -63,7 +63,7 @@ describe("a reader's session head", () => {
     expect(within(heads[2]).queryByTestId("session-title-text")).toBeNull();
   });
 
-  it("follows the maker's order", () => {
+  it("follows the builder's order", () => {
     // The maker moved Session 2 up: its tiles were stacked first, and the order says the same.
     mount(view(["typed-b", "typed-a"], { session_order: ["typed-b", "typed-a"] }));
     expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · ChatGPT", "Session 2 · Claude"]);
@@ -71,7 +71,7 @@ describe("a reader's session head", () => {
 });
 
 describe("folding", () => {
-  it("starts folded for the sessions the maker left folded, with the steps counted before the date and nothing under the head", () => {
+  it("starts folded for the sessions the builder left folded, with the steps counted before the date and nothing under the head", () => {
     mount(view(KEYS.slice(0, 2), { sessions_collapsed: ["typed-b"] }));
     const heads = screen.getAllByTestId("session-head");
     expect(within(heads[1]).getByRole("button", { name: "Expand Session 2" }).getAttribute("aria-expanded")).toBe("false");
@@ -91,7 +91,7 @@ describe("folding", () => {
     expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
   });
 
-  it("draws each session with its steps as the composer's tiles, with none of the maker's controls (CS-02)", () => {
+  it("draws each session with its steps as the composer's tiles, with none of the builder's controls (CS-02)", () => {
     mount(view(KEYS.slice(0, 2)));
     expect(screen.queryAllByTestId("session-line")).toHaveLength(0);
     const sessions = Array.from(document.querySelectorAll<HTMLElement>("[data-session-key]"));
@@ -103,7 +103,7 @@ describe("folding", () => {
 });
 
 describe("the session list", () => {
-  it("is not drawn for two sessions, and is for three, whether or not the maker switched anything", () => {
+  it("is not drawn for two sessions, and is for three, whether or not the builder switched anything", () => {
     mount(view(KEYS.slice(0, 2)));
     expect(screen.queryByTestId("session-list")).toBeNull();
     cleanup();
@@ -138,7 +138,7 @@ describe("a prompt's name on the build page", () => {
 });
 
 describe("what the build page keeps of builds.making", () => {
-  it("keeps the maker's order and the sessions left folded, and nothing else that is not the right shape", async () => {
+  it("keeps the builder's order and the sessions left folded, and nothing else that is not the right shape", async () => {
     const { asMaking } = await import("./buildModel");
     const made = asMaking({ sessions: [], session_order: ["b", "a", 3, "b"], sessions_collapsed: ["a", null], junk: true });
     expect(made.session_order).toEqual(["b", "a"]);

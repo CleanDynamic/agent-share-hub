@@ -282,7 +282,7 @@ export function BuildFileIntake({ state, onReset, onCopyExtractor }: BuildFileIn
             `${plural(counts.events, "step", "steps")} came in from your file` +
             (placement.leftInTray > 0
               ? `. ${placement.leftInTray} of them are in the tray, waiting for somewhere to sit.`
-              : ". Check it over, then publish when you are ready.");
+              : ". Check it over, then post when you are ready.");
 
       const arrival: ComposeArrivalState = {
         intake: { tone: "settled", message },

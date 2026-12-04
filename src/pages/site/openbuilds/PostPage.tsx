@@ -163,7 +163,7 @@ export default function PostPage() {
     try {
       const threadId = await openTopicThread(entry.authorId);
       const state: TopicShareState = {
-        shareTopic: { id: entry.rootId, label: splitBody(entry.body).heading || "A topic", subtitle: entry.author?.handle ? `@${entry.author.handle}` : undefined },
+        shareTopic: { id: entry.rootId, label: splitBody(entry.body).heading || "A post", subtitle: entry.author?.handle ? `@${entry.author.handle}` : undefined },
       };
       navigate(`/messages/${threadId}`, { state });
     } catch (error) {
@@ -273,7 +273,7 @@ export default function PostPage() {
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
-    shown ? crumbHeading(splitBody(shown.body).heading) || "Topic" : post.isPending ? null : "Not found",
+    shown ? crumbHeading(splitBody(shown.body).heading) || "Post" : post.isPending ? null : "Not found",
     firstSpace ? { label: firstSpace.name, href: `/openbuilds/spaces/${firstSpace.slug}` } : null,
   );
 

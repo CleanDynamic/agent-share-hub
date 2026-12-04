@@ -7,7 +7,7 @@ import { fieldNamed } from "./optionalKit";
 import { AccessControl, EnvironmentControl, OutputsControl } from "./SessionExtrasFields";
 
 describe("SV-30 P4: environment and access in the Session window", () => {
-  it("proposes a system from the setup unticked, and writes only what the maker ticks", () => {
+  it("proposes a system from the setup unticked, and writes only what the builder ticks", () => {
     const onChange = vi.fn();
     render(<AccessControl id="s" extras={{}} proposed={["code"]} phone={false} onChange={onChange} />);
     const write = screen.getByRole("checkbox", { name: "code: write" }) as HTMLInputElement;
@@ -58,8 +58,8 @@ describe("SV-30 P7: output links in the Session window", () => {
   });
 });
 
-describe("SV-30 P8: the one evidence control", () => {
-  it("is the Check window's evidence field, with every kind", async () => {
+describe("SV-30 P8: the one output control", () => {
+  it("is the Check window's output field, with every kind", async () => {
     const { AddCheckDialog } = await import("./AddCheckDialog");
     const onAdd = vi.fn();
     render(<AddCheckDialog open onOpenChange={() => undefined} onAdd={onAdd} />);
@@ -67,7 +67,7 @@ describe("SV-30 P8: the one evidence control", () => {
     fireEvent.change(screen.getByLabelText("Pass criteria"), { target: { value: "Under 60 ms" } });
     fireEvent.change(screen.getByLabelText("Passed"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "20" } });
-    fieldNamed("Evidence");
+    fieldNamed("Output");
     fireEvent.click(screen.getByRole("button", { name: "Before and after measurement" }));
     for (const [label, value] of [["What was measured", "Boot time"], ["Unit", "ms"], ["Before", "120"], ["After", "58"], ["Runs measured", "20"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -75,7 +75,7 @@ describe("SV-30 P8: the one evidence control", () => {
   });
 });
 
-describe("SV-30 P8: a comparison row's evidence", () => {
+describe("SV-30 P8: a comparison row's output", () => {
   it("is the same control, and is saved with the row", async () => {
     const { AddCheckDialog } = await import("./AddCheckDialog");
     const onAdd = vi.fn();
@@ -89,7 +89,7 @@ describe("SV-30 P8: a comparison row's evidence", () => {
     fieldNamed("Approaches");
     fireEvent.change(screen.getByLabelText("Label of row 1"), { target: { value: "Old boot" } });
     fireEvent.change(screen.getByLabelText("Label of row 2"), { target: { value: "New boot" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Row 2: Kind of evidence" })).getByRole("button", { name: "Test run output" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Row 2: Kind of output" })).getByRole("button", { name: "Test run output" }));
     fireEvent.change(screen.getByLabelText("Row 2: Pasted output"), { target: { value: "58 ms over 20 runs" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     const rows = onAdd.mock.calls[0][0].extras.rows as { label: string; evidence?: unknown }[];

@@ -15,21 +15,21 @@ import type { NodeTree } from "./types";
 const withRunCost = (tree: NodeTree[]): NodeTree[] => tree.map((node) => (node.id === "sh-h1" ? ({ ...node, payload: { ...(node.payload as object), run_cost: { per: "day", cost: 0.4, currency: "GBP", source: "maker" } } } as NodeTree) : node));
 
 describe("costs kept apart", () => {
-  it("says setup on its own line, the maker's, never with run or build", () => {
+  it("says setup on its own line, the builder's, never with run or build", () => {
     const costs = setupCostsOf(selfHostedTree);
     expect(costs).toEqual([{ id: "sh-h1", name: "Workstation", amount: 4200 }]);
     const line = setupLine(costs, "GBP", true);
-    expect(line).toBe("To set up: £4200.00 · Workstation (maker's figure)");
-    expect(line).not.toMatch(/run|build/i);
+    expect(line).toBe("To set up: £4200.00 · Workstation (builder's figure)");
+    expect(line).not.toMatch(/\b(run|build)\b/i);
   });
 
   it("shows a deployment tile's running cost per its own unit", () => {
-    expect(deploymentRunLines(withRunCost(selfHostedTree), true)).toEqual(["Workstation · Per day: £0.40 (maker's figure)"]);
+    expect(deploymentRunLines(withRunCost(selfHostedTree), true)).toEqual(["Workstation · Per day: £0.40 (builder's figure)"]);
   });
 
-  it("says the API estimate as the maker's, on its own line", () => {
+  it("says the API estimate as the builder's, on its own line", () => {
     const estimate = apiEstimateOf({ amount: 20, per: "month" });
-    expect(apiEstimateLine(estimate, "GBP", true)).toBe("Through a hosted API instead: about £20.00 a month (maker's estimate)");
+    expect(apiEstimateLine(estimate, "GBP", true)).toBe("Through a hosted API instead: about £20.00 a month (builder's estimate)");
     expect(cleanExtras("team", { api_estimate: { amount: 20, per: "month" } })).toEqual({ api_estimate: { amount: 20, per: "month" } });
     expect(() => cleanExtras("agent_config", { api_estimate: { amount: -1, per: "month" } })).toThrow("API estimate");
   });
@@ -56,9 +56,9 @@ describe("Compare", () => {
   });
 });
 
-describe("measured speed is evidence", () => {
-  it("reads as the maker's or from the run, and a fork drops it", () => {
-    expect(measuredLine(measuredOf({ tokens_per_second: 92, time_to_first_token_ms: 240 }))).toBe("92 tokens a second · 240 ms to the first token · Maker's figure");
+describe("measured speed is output", () => {
+  it("reads as the builder's or from the run, and a fork drops it", () => {
+    expect(measuredLine(measuredOf({ tokens_per_second: 92, time_to_first_token_ms: 240 }))).toBe("92 tokens a second · 240 ms to the first token · Builder's figure");
     expect(measuredLine(measuredOf({ tokens_per_second: 92, source: "run" }))).toBe("92 tokens a second · From the run");
     expect(methodOf({ summary: "x", measured: { tokens_per_second: 92 } })).toEqual({ summary: "x" });
   });

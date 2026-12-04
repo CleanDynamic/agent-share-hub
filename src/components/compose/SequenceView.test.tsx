@@ -283,7 +283,7 @@ describe("the centre panel toggle", () => {
     await openSequence();
     expect(screen.getByRole("tab", { name: "Sequence" }).getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Anatomy" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Steps" }));
 
     // Still folded. The tree was hidden, never unmounted, so the state it owns
     // survived — nothing had to be lifted out of it to make that true.

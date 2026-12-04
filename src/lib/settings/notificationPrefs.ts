@@ -42,13 +42,13 @@ export const PREFERENCE_GROUPS: readonly PreferenceGroup[] = [
     ],
   },
   {
-    title: "Topics and replies",
+    title: "Posts and replies",
     rows: [
-      { key: "post_reply", label: "Someone replies to your topic or reply" },
+      { key: "post_reply", label: "Someone replies to your post or reply" },
       { key: "post_mention", label: "Someone mentions you" },
-      { key: "post_like", label: "Someone likes your topic or reply" },
+      { key: "post_like", label: "Someone likes your post or reply" },
       { key: "post_pinned", label: "Your entry is pinned" },
-      { key: "post_started", label: "Someone starts a topic from your build" },
+      { key: "post_started", label: "Someone starts a post from your build" },
     ],
   },
   {

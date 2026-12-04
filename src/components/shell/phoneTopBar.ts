@@ -59,7 +59,7 @@ export function phoneBarFor(pathname: string): PhoneBarSpec {
   }
 
   // A space, a topic.
-  if (path.startsWith("/openbuilds/topics/")) return { left: "back", centre: title("Topic"), right: "more" };
+  if (path.startsWith("/openbuilds/topics/")) return { left: "back", centre: title("Post"), right: "more" };
   if (path.startsWith("/openbuilds/spaces/")) return { left: "back", centre: none, right: "more" };
   if (path.startsWith("/openbuilds/")) return { left: "back", centre: none, right: "more" };
 

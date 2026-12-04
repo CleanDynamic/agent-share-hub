@@ -186,7 +186,7 @@ export interface NodeMatching {
 
 /** What the gate says when a fork has been published untouched. */
 export const NO_CHANGES_REASON =
-  "A rebuild has to change something. Adjust a part, add one, or remove one — then publish.";
+  "A rebuild has to change something. Adjust a part, add one, or remove one — then post.";
 
 /** What the gate says when a rebuild has changes but no note (CS-09). */
 export const NOTE_REQUIRED_REASON = "Say what you changed and why, in one line.";

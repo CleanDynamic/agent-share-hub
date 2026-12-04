@@ -149,8 +149,8 @@ function NumberInput({ id, label, value, whole, phone, onChange }: { id: string;
 }
 
 /** UX-07 P6: the maker's opt-out, a publish-time setting, never a checklist item. */
-export const TOPIC_SOURCE_LABEL = "Others can start topics from this build";
-export const TOPIC_SOURCE_NOTE = "Off removes the option for everyone else. Existing topics keep their link and credit.";
+export const TOPIC_SOURCE_LABEL = "Others can start posts from this build";
+export const TOPIC_SOURCE_NOTE = "Off removes the option for everyone else. Existing posts keep their link and credit.";
 
 function BuildDetails({ phone, details, onChange, onTopicSource }: { phone: boolean; details: ComposeDetails; onChange: (key: ComposeDetailKey, value: string) => void; onTopicSource?: (on: boolean) => void }) {
   const money = (value: string) => (value.trim() ? `£${value}` : "");
@@ -174,7 +174,7 @@ function BuildDetails({ phone, details, onChange, onTopicSource }: { phone: bool
         <NumberInput id="card-first-result-input" label="Time to first result (minutes)" value={details.firstResult} whole phone={phone} onChange={(value) => onChange("firstResult", value)} />
       </OptionalRow>
       {onTopicSource ? (
-        <OptionalRow phone={phone} filledText name="Topics" description={TOPIC_SOURCE_LABEL} summary={details.allowAsTopicSource === false ? "Off" : ""}>
+        <OptionalRow phone={phone} filledText name="Posts" description={TOPIC_SOURCE_LABEL} summary={details.allowAsTopicSource === false ? "Off" : ""}>
           <CardSwitch on={details.allowAsTopicSource !== false} onChange={onTopicSource} phone={phone} label={TOPIC_SOURCE_LABEL} />
           <p data-testid="topic-source-note" style={{ margin: 0, ...text(textStep.meta, 400, t.label) }}>
             {TOPIC_SOURCE_NOTE}

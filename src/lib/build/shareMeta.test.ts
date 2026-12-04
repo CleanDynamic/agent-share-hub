@@ -45,7 +45,7 @@ describe("shareDescription and shareTitle", () => {
       "A build by @maya, to read, reuse and rebuild.",
     );
     expect(shareDescription({ outcome: null, makerName: null, })).toBe(
-      "A build by a maker, to read, reuse and rebuild.",
+      "A build by a builder, to read, reuse and rebuild.",
     );
   });
 

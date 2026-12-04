@@ -49,11 +49,11 @@ describe("HomeView · control heights", () => {
     expect(screen.getByTestId("home-new-pill").style.height).toBe("32px");
   });
 
-  it("draws the kind pills as 32 high filter chips, in a group named Kind: All, Builds, Rebuilds, Topics", () => {
+  it("draws the kind pills as 32 high filter chips, in a group named Kind: All, Builds, Rebuilds, Posts", () => {
     mount();
     const kind = screen.getByRole("group", { name: "Kind" });
     const pills = within(kind).getAllByRole("button");
-    expect(pills.map((pill) => pill.textContent)).toEqual(["All", "Builds", "Rebuilds", "Topics"]);
+    expect(pills.map((pill) => pill.textContent)).toEqual(["All", "Builds", "Rebuilds", "Posts"]);
     for (const pill of pills) {
       expect(pill.getAttribute("data-ui")).toBe("filter-chip");
       expect(pill.style.height).toBe("32px");
@@ -100,7 +100,7 @@ describe("HomeView · the three columns", () => {
 
   it("heads each section by its fact", () => {
     mount();
-    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "2 published builds", "3 open in your spaces"]) {
+    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "2 posted builds", "3 open in your spaces"]) {
       expect(screen.getByRole("heading", { level: 2, name }), name).toBeTruthy();
     }
     expect(within(screen.getByRole("complementary", { name: "Your studio" })).getAllByRole("heading", { level: 2 })).toHaveLength(4);
@@ -109,7 +109,7 @@ describe("HomeView · the three columns", () => {
     expect(screen.getByRole("complementary", { name: "The room" })).toBeTruthy();
   });
 
-  it("draws a draft, a session and a published build as the rows the pack describes", () => {
+  it("draws a draft, a session and a posted build as the rows the pack describes", () => {
     mount();
     const draft = screen.getAllByTestId("home-draft-row")[0];
     expect(draft.getAttribute("href")).toBe("/compose/vd1");
@@ -128,7 +128,7 @@ describe("HomeView · the three columns", () => {
     expect(page).not.toContain(String.fromCharCode(8212));
   });
 
-  it("draws the open topic's lead line, who and where, and no reward (CS-10)", () => {
+  it("draws the open post's lead line, who and where, and no reward (CS-10)", () => {
     mount();
     const row = screen.getAllByTestId("home-request-row")[0];
     expect(row.textContent).toBe("Handle paywalled sourcesResearch brief · 5 days left");
@@ -170,7 +170,7 @@ describe("HomeView · the feed", () => {
     expect(onScopeChange).toHaveBeenCalledWith("following");
     const kind = screen.getByRole("group", { name: "Kind" });
     expect(within(kind).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(kind).getByRole("button", { name: "Topics" }));
+    fireEvent.click(within(kind).getByRole("button", { name: "Posts" }));
     expect(onFilterChange).toHaveBeenCalledWith("asks");
     expect(within(kind).queryByRole("button", { name: "Notes" })).toBeNull();
   });
@@ -264,10 +264,10 @@ describe("HomeView · narrower windows", () => {
     expect(within(screen.getByRole("region", { name: "Feed" })).getByTestId("home-drafts-line")).toBe(line);
   });
 
-  it("with the studio off the page and nothing open, the right panel holds the published builds", () => {
+  it("with the studio off the page and nothing open, the right panel holds the posted builds", () => {
     narrow(1000);
     mount({ requests: { status: "ready", data: [] } });
-    expect(within(screen.getByRole("complementary", { name: "The room" })).getByRole("heading", { level: 2, name: "2 published builds" })).toBeTruthy();
+    expect(within(screen.getByRole("complementary", { name: "The room" })).getByRole("heading", { level: 2, name: "2 posted builds" })).toBeTruthy();
   });
 
   it("is the feed alone below 768 (prompt 20): no drafts line, no room, the tabs and the posts", () => {

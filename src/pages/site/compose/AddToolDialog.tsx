@@ -42,7 +42,7 @@ export const TOOL_DIALOG_COPY = {
   did: "Actions performed",
   didPlaceholder: "Read issues, opened pull requests",
   permissions: "Permissions",
-  permissionsLine: "Read only, read and write, or acts as the maker",
+  permissionsLine: "Read only, read and write, or acts as the builder",
   plan: "Required plan",
   planLine: "Free or plan name",
   planPlaceholder: "Free",

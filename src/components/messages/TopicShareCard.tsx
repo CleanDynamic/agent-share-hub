@@ -37,7 +37,7 @@ export function TopicShareCard({ topic }: { topic: SharedTopic }) {
         ...ring(state.focusVisible),
       }}
     >
-      <span style={{ ...eyebrow, color: t.label }}>Topic</span>
+      <span style={{ ...eyebrow, color: t.label }}>Post</span>
       <span data-testid="message-topic-heading" style={{ fontSize: 15, lineHeight: "20px", fontWeight: 600, color: t.text, overflowWrap: "anywhere" }}>
         {topic.heading}
       </span>

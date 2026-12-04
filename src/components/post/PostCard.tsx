@@ -165,7 +165,7 @@ function ModerationMenu({ card, moderation, onAsk, onReport, onMessage, onBlock 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <PostControl aria-label={moderation ? "Moderate this post" : "More for this topic"}>···</PostControl>
+        <PostControl aria-label={moderation ? "Moderate this post" : "More for this post"}>···</PostControl>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {moderation ? (

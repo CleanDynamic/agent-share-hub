@@ -203,9 +203,9 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
       const firstLine = (post?.body ?? "").trim().split("\n")[0] ?? "";
       summary = post
         ? post.parent_id === null
-          ? { text: `Topic: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}` }
+          ? { text: `Post: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}` }
           : { text: `Reply: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}#reply-${post.id}` }
-        : { text: "A topic or reply that is no longer there", href: null };
+        : { text: "A post or reply that is no longer there", href: null };
     } else {
       const comment = commentById.get(row.target_id);
       const on = first(comment?.build);

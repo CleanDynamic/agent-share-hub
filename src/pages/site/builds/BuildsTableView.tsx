@@ -91,7 +91,7 @@ export const COLUMN_NAME: Record<ColumnId, string> = {
   works: "Model",
   likes: RANGE_FILTERS.likes.name,
   patterns: "Patterns",
-  published: "Published",
+  published: "Posted",
 };
 const HEAD = COLUMN_NAME;
 

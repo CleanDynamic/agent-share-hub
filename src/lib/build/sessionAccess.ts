@@ -7,7 +7,7 @@ import { toolFor } from "@/lib/tools/registry";
 
 export const ENVIRONMENTS = ["local", "remote_dev", "cloud_sandbox"] as const;
 export type Environment = (typeof ENVIRONMENTS)[number];
-export const ENVIRONMENT_LABEL: Record<Environment, string> = { local: "The maker's machine", remote_dev: "Remote development environment", cloud_sandbox: "Cloud sandbox" };
+export const ENVIRONMENT_LABEL: Record<Environment, string> = { local: "The builder's machine", remote_dev: "Remote development environment", cloud_sandbox: "Cloud sandbox" };
 
 export const ISOLATIONS = ["worktree", "container", "vm", "none"] as const;
 export type Isolation = (typeof ISOLATIONS)[number];

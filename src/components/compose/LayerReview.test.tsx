@@ -64,7 +64,7 @@ const node = (id: string, type: string, title: string) => ({
   created_at: "2026-08-01T00:00:00Z", children: [],
 });
 
-/** The minimum publishable record: an outcome, an instruction, an evidence. */
+/** The minimum publishable record: an outcome, an instruction, an output. */
 function publishableRecord() {
   return {
     build: {
@@ -161,7 +161,7 @@ function renderCompose() {
  * write. The review pass is unchanged and still sits between that press and
  * the confirmation, which is what the rest of this file is about.
  */
-async function pressPublish(name: "Publish" | "Published" = "Publish") {
+async function pressPublish(name: "Post" | "Posted" = "Post") {
   const button = await screen.findByRole("button", { name });
   await waitFor(() => expect(button).not.toBeDisabled());
   fireEvent.click(button);
@@ -237,12 +237,12 @@ describe("the review pass", () => {
   });
 
   // ACCEPTANCE 1, second half
-  it("publishes in one press of Publish without these, approving nothing", async () => {
+  it("publishes in one press of Post without these, approving nothing", async () => {
     renderCompose();
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
 
-    fireEvent.click(screen.getByRole("button", { name: "Publish without these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post without these" }));
 
     // One press: the build is live and the confirmation is up.
     await screen.findByRole("dialog", { name: /Your build is live/i });
@@ -264,8 +264,8 @@ describe("the review pass", () => {
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
 
-    const skip = screen.getByRole("button", { name: "Publish without these" });
-    const approve = screen.getByRole("button", { name: "Approve and publish" });
+    const skip = screen.getByRole("button", { name: "Post without these" });
+    const approve = screen.getByRole("button", { name: "Approve and post" });
 
     // Same geometry: the easy press is not the approving one.
     expect(skip.style.height).toBe(approve.style.height);
@@ -290,7 +290,7 @@ describe("the review pass", () => {
       target: { value: "Open Claude, paste it, press enter." },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve and publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve and post" }));
     await waitFor(() => expect(commitLayerReview).toHaveBeenCalled());
 
     const run = decisionFor("run");
@@ -311,7 +311,7 @@ describe("the review pass", () => {
     // The screen says so before the press does anything.
     expect(review()).toHaveTextContent(/Edited by you/);
 
-    fireEvent.click(screen.getByRole("button", { name: "Publish without these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post without these" }));
     await waitFor(() => expect(commitLayerReview).toHaveBeenCalled());
 
     // Editing is approving: the words the creator wrote are written, and the
@@ -360,7 +360,7 @@ describe("the review pass", () => {
     expect(
       await screen.findByText("Couldn't do that. Try again.")
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Publish without these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post without these" }));
 
     await screen.findByRole("dialog", { name: /Your build is live/i });
     await waitFor(() => expect(publishPatches()).toHaveLength(1));
@@ -377,12 +377,12 @@ describe("the review pass", () => {
     expect(generateLayers.mock.calls[0][0]).toMatchObject({ buildId: "b1" });
     expect((generateLayers.mock.calls[0][0] as { force?: boolean }).force).toBeUndefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Publish without these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post without these" }));
     await screen.findByRole("dialog", { name: /Your build is live/i });
     expect(generateLayers).toHaveBeenCalledTimes(1);
   });
 
-  it("goes back on Escape without publishing or writing anything", async () => {
+  it("goes back on Escape without posting or writing anything", async () => {
     renderCompose();
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
@@ -401,7 +401,7 @@ describe("the review pass", () => {
     const { unmount } = renderCompose();
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
-    fireEvent.click(screen.getByRole("button", { name: "Publish without these" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post without these" }));
     await screen.findByRole("dialog", { name: /Your build is live/i });
 
     unmount();
@@ -414,7 +414,7 @@ describe("the review pass", () => {
     updateBuild.mockResolvedValue(publishableRecord().build);
 
     renderCompose();
-    await pressPublish("Published");
+    await pressPublish("Posted");
 
     // Straight through: the same record, already answered, is not asked again.
     await screen.findByRole("dialog", { name: /Your build is live/i });

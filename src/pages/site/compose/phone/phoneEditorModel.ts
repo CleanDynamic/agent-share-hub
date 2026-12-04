@@ -37,7 +37,7 @@ export const PHONE_EDITOR_COPY = {
   /** Recently removed keeps what went for this visit only. */
   keptUntil: "Kept until you leave this page",
   /** The confirmation. */
-  publishAsk: (title: string): string => `Publish ${title}?`,
+  publishAsk: (title: string): string => `Post ${title}?`,
   publishLine: "Visible to anyone with the link.",
   /** The native selection's extra item in a step's text. */
   linkToStep: "Link to a step",

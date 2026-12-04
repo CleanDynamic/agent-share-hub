@@ -33,7 +33,7 @@ export function needsYou(builds: readonly BuildStatRow[]): NeedsYouLine[] {
 
 /** A reason, as its line says it. */
 export function reasonText(reason: NeedsYouReason): string {
-  return `${reason.count} ${reason.count === 1 ? "topic" : "topics"} still open`;
+  return `${reason.count} ${reason.count === 1 ? "post" : "posts"} still open`;
 }
 
 function time(value: string | null): number {

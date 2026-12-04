@@ -52,7 +52,7 @@ export type BuildTabKey = "anatomy" | "watch" | "run" | "understand" | "broke" |
  * rebuild to show, which is BuildTabs' own rule.
  */
 export const BUILD_TABS: readonly { value: BuildTabKey; label: string }[] = [
-  { value: "anatomy", label: "Anatomy" },
+  { value: "anatomy", label: "Steps" },
   { value: "watch", label: "Watch it get built" },
   { value: "run", label: "Run it yourself" },
   { value: "understand", label: "Understand it" },

@@ -57,7 +57,7 @@ function view(over: Partial<ChecklistInput> = {}, extra: Partial<SandboxViewProp
 
 const press = async () => {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
   });
 };
 
@@ -73,29 +73,29 @@ afterEach(cleanup);
 const OPEN = { missing: ["step", "title"] as const, cardFilled: false, appless: [{ key: "s2", number: 2 }, { key: "s4", number: 4 }] };
 
 describe("the checklist window", () => {
-  it("opens on Publish while something is open, with its title, its line and both sections", async () => {
+  it("opens on Post while something is open, with its title, its line and both sections", async () => {
     const { props } = view({ ...OPEN, missing: [...OPEN.missing] });
     await press();
     const window = screen.getByTestId("publish-checklist");
-    expect(within(window).getByText("Publish checklist")).toBeTruthy();
+    expect(within(window).getByText("Post checklist")).toBeTruthy();
     expect(within(window).getByTestId("checklist-line").textContent).toBe("2 required · 2 recommended");
     expect(within(window).getByRole("region", { name: "Required" })).toBeTruthy();
     expect(within(window).getByRole("region", { name: "Recommended" })).toBeTruthy();
     expect(props.onPublish).not.toHaveBeenCalled();
   });
 
-  it("greys its Publish while a required item is open, with the note beside Close", async () => {
+  it("greys its Post while a required item is open, with the note beside Close", async () => {
     const { props } = view({ ...OPEN, missing: [...OPEN.missing] });
     await press();
     expect((screen.getByTestId("checklist-publish") as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("checklist-note").textContent).toBe("Complete 2 required items to publish");
+    expect(screen.getByTestId("checklist-note").textContent).toBe("Complete 2 required items to post");
     fireEvent.click(screen.getByTestId("checklist-publish"));
     expect(props.onPublish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("checklist-close"));
     expect(screen.queryByTestId("publish-checklist")).toBeNull();
   });
 
-  it("shows only Recommended, and a live Publish with no note, when nothing required is open", async () => {
+  it("shows only Recommended, and a live Post with no note, when nothing required is open", async () => {
     const { props } = view({ cardFilled: false });
     await press();
     expect(screen.queryByRole("region", { name: "Required" })).toBeNull();

@@ -73,7 +73,7 @@ const SUMMARY_MAX = 72;
 const DONE_LABEL: Record<RequirementKey, string> = {
   outcome: "what this does for someone",
   instruction_or_artefact: "the thing someone would run",
-  evidence: "evidence that it worked",
+  evidence: "an output from it",
   made_for: "who it is for",
   made_with: "what it was made with",
   cost: "what it costs to run",
@@ -504,7 +504,7 @@ export function CompletenessPanel({
 
           {/* The consequence, said once and said straight. */}
           <p style={{ ...bodyText, margin: 0, fontSize: 12, color: TEXT_MUTED }}>
-            Everything you publish is live, searchable and forkable. The gallery
+            Everything you post is live, searchable and forkable. The gallery
             asks for a bit more.
           </p>
         </>

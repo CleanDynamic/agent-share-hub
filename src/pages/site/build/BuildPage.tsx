@@ -1218,7 +1218,7 @@ function BuildPageBody() {
               }
             : null,
           maker: {
-            name: (record.maker?.displayName ?? "").trim() || (record.maker?.username ?? "").trim() || (makerName.data ?? "").trim() || "Maker",
+            name: (record.maker?.displayName ?? "").trim() || (record.maker?.username ?? "").trim() || (makerName.data ?? "").trim() || "Builder",
             handle: (record.maker?.username ?? "").trim() || null,
             avatarUrl: record.maker?.avatarUrl ?? null,
             userId: build.creator_id,

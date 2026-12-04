@@ -89,7 +89,7 @@ const CARD_LABEL = "This is your post.";
 const COVER_NUDGE = "Add a picture — posts with one get seen.";
 const CHECKLIST_LABEL = "What is left";
 const NOTHING_LEFT = "Nothing left. This one is ready.";
-const KEEP_EDITING = "You can keep editing after publishing.";
+const KEEP_EDITING = "You can keep editing after posting.";
 
 /** The same breakpoint the workspace collapses at. See ComposeFrame. */
 const SINGLE_COLUMN_MAX = 900;
@@ -592,7 +592,7 @@ export function PublishSheet({
               onClick={onConfirm}
               style={{ width: "100%", opacity: isPublishing ? 0.7 : 1 }}
             >
-              {isPublishing ? "Publishing…" : "Publish"}
+              {isPublishing ? "Posting…" : "Post"}
             </Button>
 
             <span data-testid="publish-reuse" style={{ ...labelText, color: t.text2 }}>{POSTING_COPY.reuse}</span>
@@ -736,7 +736,7 @@ function ChecklistRow({
             </span>
           </span>
           {blocks ? (
-            <span style={{ ...dataText, color: t.text2 }}>needed to publish</span>
+            <span style={{ ...dataText, color: t.text2 }}>needed to post</span>
           ) : null}
         </span>
       </button>

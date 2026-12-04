@@ -330,9 +330,9 @@ function StudioSignedOut() {
  */
 export function PublishedSection({ published, onCopyLink }: { published: HomePublished; onCopyLink?: (slug: string) => void }) {
   const newest = published.rows[0];
-  const title = `${published.total} published ${published.total === 1 ? "build" : "builds"}`;
+  const title = `${published.total} posted ${published.total === 1 ? "build" : "builds"}`;
   return (
-    <section aria-label="Your published builds">
+    <section aria-label="Your posted builds">
       <SectionHead title={title} headingLevel={2} />
       {published.rows.map((row) => (
         <RowLink key={row.id} to={row.href} data-testid="home-published-row">
@@ -661,7 +661,7 @@ export function RequestsSection({ requests, scope = "spaces" }: { requests: Home
       read={readOfLoadable(requests)}
       thing="posts"
       region="Still open"
-      skeleton={<SectionBones rows={3} height={56} what="open topics" />}
+      skeleton={<SectionBones rows={3} height={56} what="open posts" />}
       frame={sectionFrame("Still open", <SectionHead title={requests.status === "ready" && requests.data.length > 0 ? `${requests.data.length} ${STILL_OPEN_PHRASE[scope]}` : "Still open"} to={STILL_OPEN_HREF} openName="OpenBuilds" headingLevel={2} />)}
       style={SECTION_NOTE}
       empty={{ when: () => requests.status === "ready" && requests.data.length === 0, line: "Nothing is still open right now." }}

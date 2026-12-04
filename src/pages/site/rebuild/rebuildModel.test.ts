@@ -64,7 +64,7 @@ describe("the family", () => {
     ["early", { created_at: daysAgo(40), last_confirmed_at: daysAgo(200) }],
   ]);
 
-  it("names makers from the data, siblings oldest first, and hangs the draft under its source", () => {
+  it("names builders from the data, siblings oldest first, and hangs the draft under its source", () => {
     const family = familyView(root, {
       clocks,
       draft: { id: "draft", slug: "draft-slug", title: "My rebuild", parentId: "early" },
@@ -207,25 +207,25 @@ describe("what changed", () => {
 });
 
 describe("readiness", () => {
-  it("says why Publish waits, in a sentence under it (Synth 14)", () => {
-    expect(publishReason("Step 4 has no text yet.")).toBe("Publish once Step 4 has text.");
+  it("says why Post waits, in a sentence under it (Synth 14)", () => {
+    expect(publishReason("Step 4 has no text yet.")).toBe("Post once Step 4 has text.");
     expect(publishReason(null)).toBeNull();
-    expect(publishReason("Add one piece of evidence.")).toBe("Publish once this is done: add one piece of evidence.");
+    expect(publishReason("Add one piece of output.")).toBe("Post once this is done: add one piece of output.");
   });
 
   it("is the count of what is left and the first thing missing, with no share or figure", () => {
     const changes = changeSet(source, draft);
     const ready = readinessView(rebuildReadiness(source, draft, changes, 'Euros too.'), changes);
     // The draft has its title and a step, and the rebuild changed things: nothing is left.
-    expect(ready).toEqual({ headline: "Ready to publish", next: null, ready: true });
+    expect(ready).toEqual({ headline: "Ready to post", next: null, ready: true });
 
     const untouched = changeSet(source, source);
     const same = readinessView(rebuildReadiness(source, source, untouched, 'x'), untouched);
-    expect(same).toEqual({ headline: "One thing before it can be published", next: NO_CHANGES_REASON, ready: false });
+    expect(same).toEqual({ headline: "One thing before it can be posted", next: NO_CHANGES_REASON, ready: false });
 
     const empty = record("e", "Empty", "", []);
     const none = changeSet(empty, empty);
-    expect(readinessView(rebuildReadiness(empty, empty, none, 'x'), none)).toMatchObject({ headline: "2 things before it can be published" });
+    expect(readinessView(rebuildReadiness(empty, empty, none, 'x'), none)).toMatchObject({ headline: "2 things before it can be posted" });
   });
 
   it("counts the note as one more thing, and shows the gate's own sentence for it (CS-09)", () => {
@@ -235,20 +235,20 @@ describe("readiness", () => {
     ]);
     const changes = changeSet(source, withEvidence);
     expect(readinessView(rebuildReadiness(source, withEvidence, changes, null), changes)).toEqual({
-      headline: "One thing before it can be published",
+      headline: "One thing before it can be posted",
       next: NOTE_REQUIRED_REASON,
       ready: false,
     });
   });
 
-  it("says it is ready to publish only when the gate is open", () => {
+  it("says it is ready to post only when the gate is open", () => {
     const withEvidence = record("dr2", "Multi-currency triage", "Routes invoices.", [
       ...draft.tree,
       n("d5", "result", "Run log", { summary: "120 invoices." }),
     ]);
     const changes = changeSet(source, withEvidence);
     expect(readinessView(rebuildReadiness(source, withEvidence, changes, 'Euros too.'), changes)).toEqual({
-      headline: "Ready to publish",
+      headline: "Ready to post",
       next: null,
       ready: true,
     });

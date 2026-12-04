@@ -269,7 +269,7 @@ export default function PublishMetadata() {
       } catch (err: any) {
         reportError(err, { source: "console", context: "PublishMetadata publish failed" });
         toast({
-          title: screenError(err, isUpdateMode ? "Could not update" : "Could not publish", false),
+          title: screenError(err, isUpdateMode ? "Could not update" : "Could not post", false),
           variant: "destructive",
         });
       } finally {
@@ -294,7 +294,7 @@ export default function PublishMetadata() {
   useEffect(() => {
     if (!data) return;
     const title = (data.title || "Untitled").trim();
-    document.title = `Publish: ${title} · ${SITE_NAME}`;
+    document.title = `Post: ${title} · ${SITE_NAME}`;
     return () => { document.title = SITE_NAME; };
   }, [data]);
 
@@ -303,8 +303,8 @@ export default function PublishMetadata() {
     return (
       <div className="w-full min-h-full">
         <SeoHead
-          title="Publish blueprint"
-          description="Finalise metadata before publishing."
+          title="Post blueprint"
+          description="Finalise metadata before posting."
           path={`/publish/${contentItemId ?? ""}`}
           noIndex
         />
@@ -342,8 +342,8 @@ export default function PublishMetadata() {
     return (
       <div className="w-full min-h-full px-6 py-6">
         <SeoHead
-          title="Publish blueprint"
-          description="Finalise metadata before publishing."
+          title="Post blueprint"
+          description="Finalise metadata before posting."
           path={`/publish/${contentItemId ?? ""}`}
           noIndex
         />
@@ -366,13 +366,13 @@ export default function PublishMetadata() {
     return (
       <div className="w-full min-h-full px-6 py-6">
         <SeoHead
-          title="Publish blueprint"
-          description="Finalise metadata before publishing."
+          title="Post blueprint"
+          description="Finalise metadata before posting."
           path={`/publish/${contentItemId ?? ""}`}
           noIndex
         />
         <div className="mx-auto w-full max-w-[720px] rounded-lg border border-border/40 bg-muted/20 p-10 text-center">
-          <div className="text-base font-medium mb-2">Not yours to publish</div>
+          <div className="text-base font-medium mb-2">Not yours to post</div>
           <div className="text-sm text-muted-foreground mb-6">
             This blueprint belongs to another creator.
           </div>
@@ -425,7 +425,7 @@ export default function PublishMetadata() {
     <>
       <SeoHead
         title={headerTitle}
-        description="Finalise metadata before publishing."
+        description="Finalise metadata before posting."
         path={`/publish/${contentItemId ?? ""}`}
         noIndex
       />
@@ -439,7 +439,7 @@ export default function PublishMetadata() {
         onPublish={handlePublish}
         onChange={handleFormChange}
         isPublishing={isPublishing}
-        publishLabel={isUpdateMode ? "Update" : "Publish"}
+        publishLabel={isUpdateMode ? "Update" : "Post"}
         resetSignal={resetSignal}
         onSaveDraft={() =>
           flushAndGo("/drafts", { title: "Saved as draft" })

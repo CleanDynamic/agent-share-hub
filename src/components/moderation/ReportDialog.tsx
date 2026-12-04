@@ -58,7 +58,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
     setRefusal(null);
   }, [target?.type, target?.id]);
 
-  const title = target?.type === "comment" ? "Report this comment" : target?.type === "openbuild_post" ? `Report this ${target.what ?? "topic"}` : "Report this build";
+  const title = target?.type === "comment" ? "Report this comment" : target?.type === "openbuild_post" ? `Report this ${target.what === "reply" ? "reply" : "post"}` : "Report this build";
 
   const send = async () => {
     if (!target || !reason || sending) return;

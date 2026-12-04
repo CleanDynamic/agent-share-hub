@@ -39,7 +39,7 @@ export const POST_TYPES = [
   {
     value: 'discussion',
     label: 'Discussion',
-    description: 'A question, debate, challenge, or open thought',
+    description: 'A question, debate, or open thought',
     color: 'var(--cat-narrative)',
     bg: 'var(--cat-narrative-fill)',
     border: 'var(--cat-narrative)',
@@ -356,7 +356,7 @@ const DISPLAY_LABELS: Record<string, string> = {
   'Blog':                  'Blog',
   'AI Tools (LLMs)':       'AI Tool',
   'Open Question':         'Open Question',
-  'Challenge':             'Challenge',
+  'Challenge':             'Task',
 };
 
 export function displayContentType(type: string): string {

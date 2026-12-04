@@ -253,7 +253,7 @@ export function AnatomyDialog({
   open,
   onOpenChange,
   children,
-  title = "Anatomy",
+  title = "Steps",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -314,11 +314,11 @@ export function AnatomyPanel({ anatomy, phone, onSelect }: { anatomy: BuildAnato
       <div data-testid="build-anatomy">
         <PanelHead
           headingLevel={2}
-          title="Anatomy"
+          title="Steps"
           subtitle={parts.length > 0 ? anatomySubtitle(parts.length, gaps) : undefined}
           right={
             phone ? undefined : (
-              <IconButton icon={Maximize2} label="Show the full anatomy" size={32} onClick={() => setOpen(true)} disabled={parts.length === 0} />
+              <IconButton icon={Maximize2} label="Show the full steps" size={32} onClick={() => setOpen(true)} disabled={parts.length === 0} />
             )
           }
         />
@@ -708,11 +708,11 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
           {name || handle || published ? (
             <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
-              {maker ? <Avatar size={20} userId={maker.userId} name={name || "Maker"} src={maker.avatarUrl} /> : null}
+              {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
               {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
               <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
                 {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
-                {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · published ${published}` : `published ${published}`}</span> : null}
+                {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
                 {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
               </span>
               {follow ? (

@@ -129,7 +129,7 @@ export const pluginInstallLine = (name: string, plugin: Pick<SetupPlugin, "sourc
 /** SV-27 P6: who wrote a skill: the maker, the agent itself, or a skill registry it was installed from. */
 export const SKILL_ORIGINS = ["maker", "agent", "registry"] as const;
 export type SkillOrigin = (typeof SKILL_ORIGINS)[number];
-export const SKILL_ORIGIN_LABEL: Record<SkillOrigin, string> = { maker: "Written by the maker", agent: "Written by the agent", registry: "Installed from a skill registry" };
+export const SKILL_ORIGIN_LABEL: Record<SkillOrigin, string> = { maker: "Written by the builder", agent: "Written by the agent", registry: "Installed from a skill registry" };
 export const SKILL_NAME_MAX = 80;
 export const REGISTRY_NAME_MAX = 40;
 

@@ -51,7 +51,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(rows[3].toPatch({ name: "First name" })).toEqual({ variables: [{ name: "name", description: "First name" }] });
   });
 
-  it("a prompt: how it was sent and what it asks for are the maker's, and typed by the maker is not stored (SV-30 P3)", () => {
+  it("a prompt: how it was sent and what it asks for are the builder's, and typed by the builder is not stored (SV-30 P3)", () => {
     const rows = promptRows({ sent_by: "heartbeat", interval: "daily 09:00", asks_for: "outcome" }, "Check");
     expect(rows[1].summary).toBe("Heartbeat · daily 09:00");
     expect(rows[2].summary).toBe("Asks for an outcome");
@@ -70,15 +70,15 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(team.map((r) => [r.name, r.summary])).toEqual([["Orchestration pattern", "Parallel then merged"]]);
   });
 
-  it("a check: Test method, Reviewer, Scoring method, Model tested, Evidence", () => {
+  it("a check: Test method, Reviewer, Scoring method, Model tested, Output", () => {
     const rows = checkRows({ method: "review", reviewer: "client", scoring: { how: "metric", target: "95% correct" }, model_tested: { model: "Opus 5.5", version: "2026-09-30" }, evidence: { url: "https://example.com/results" } });
-    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Evidence"]);
+    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]);
     expect(rows.map((r) => r.summary)).toEqual(["Peer review", "Client", "Metric against a target · 95% correct", "Opus 5.5 · 2026-09-30", "Link · https://example.com/results"]);
     expect(rows[2].toPatch({ how: "pass_fail", target: "ignored" })).toEqual({ scoring: { how: "pass_fail", target: "" } });
     expect(rows[2].toPatch({ how: "", target: "" })).toEqual({ scoring: null });
   });
 
-  it("an evidence file is named, and reads as test output when it has no kind; an address reads as a link (SV-30 P8)", () => {
+  it("an output file is named, and reads as test output when it has no kind; an address reads as a link (SV-30 P8)", () => {
     const evidence = checkRows({ evidence: { media_id: "m1", name: "results.csv" } })[4];
     expect(evidence.summary).toBe("Test run output · results.csv");
     expect(JSON.parse(evidence.values.evidence)).toMatchObject({ kind: "test_output", mediaId: "m1", name: "results.csv" });
@@ -127,7 +127,7 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
   it("draws its fields after the required ones, open because some hold a value, and shows what each holds", () => {
     windowFor(checkTree(), "ck");
     expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("true");
-    expect(rowNames()).toEqual(expect.arrayContaining(["Test method", "Reviewer", "Scoring method", "Model tested", "Evidence"]));
+    expect(rowNames()).toEqual(expect.arrayContaining(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]));
     expect(within(row("Test method")).getByRole("radio", { name: "Automated" }).getAttribute("aria-checked")).toBe("true");
     expect(within(row("Scoring method")).getByRole("radio", { name: "Metric against a target" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByDisplayValue("95%")).toBeTruthy();

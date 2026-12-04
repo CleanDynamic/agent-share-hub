@@ -11,7 +11,7 @@ import { checkExtrasOf, cleanExtras } from "./tileExtras";
 
 const measured = { metric: "Latency", unit: "ms", before: 120, after: 58, runs: 20 };
 
-describe("SV-30 P8: evidence kinds", () => {
+describe("SV-30 P8: output kinds", () => {
   it("saves each kind and shows it", () => {
     expect(cleanExtras("eval_run", { evidence: { kind: "recording", url: "example.com/walkthrough" } })).toEqual({ evidence: { kind: "recording", url: "https://example.com/walkthrough" } });
     expect(cleanExtras("eval_run", { evidence: { kind: "video", media_id: "m1", name: "demo.mp4" } })).toEqual({ evidence: { kind: "video", media_id: "m1", name: "demo.mp4" } });
@@ -25,24 +25,24 @@ describe("SV-30 P8: evidence kinds", () => {
     expect(evidenceText(checkExtrasOf({ evidence: { kind: "video", media_id: "m1", name: "demo.mp4" } }).evidence)).toBe("Demo video · demo.mp4");
     expect(evidenceText(checkExtrasOf({ evidence: { kind: "test_output", text: "42 passed" } }).evidence)).toBe("Test run output · Pasted output");
   });
-  it("reads evidence from before kinds as it was", () => {
+  it("reads output from before kinds as it was", () => {
     expect(evidenceText(checkExtrasOf({ evidence: { url: "https://example.com/results" } }).evidence)).toBe("https://example.com/results");
     expect(evidenceText(checkExtrasOf({ evidence: { media_id: "m", name: "log.txt" } }).evidence)).toBe("log.txt");
   });
-  it("says a Check with no evidence is Stated, no artefact", () => {
+  it("says a Check with no output is Stated, no artefact", () => {
     expect(evidenceText(checkExtrasOf({ tested: "x" }).evidence)).toBe("Stated, no artefact");
     expect(evidenceText(null)).toBe("Stated, no artefact");
   });
   it("refuses a measurement that is not whole and a kind that is not one", () => {
     expect(() => cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: { ...measured, runs: 0 } } })).toThrow("Runs is a whole number from 1.");
     expect(() => cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: { ...measured, metric: "" } } })).toThrow("Say what was measured.");
-    expect(() => cleanExtras("eval_run", { evidence: { kind: "photo", url: "https://example.com" } })).toThrow("Evidence is a recording");
+    expect(() => cleanExtras("eval_run", { evidence: { kind: "photo", url: "https://example.com" } })).toThrow("Output is a recording");
   });
-  it("labels a fork's evidence as the original's", () => {
+  it("labels a fork's output as the original's", () => {
     expect(methodOf({ evidence: { kind: "measurement", measurement: measured } })).toMatchObject({ from_original: true });
     expect(methodOf({ tested: "x" })).not.toHaveProperty("from_original");
   });
-  it("gives a comparison row the same kinds and the same shape as a Check's evidence", () => {
+  it("gives a comparison row the same kinds and the same shape as a Check's output", () => {
     expect(rowEvidenceOf({ kind: "measurement", measurement: measured })).toEqual({ kind: "measurement", measurement: measured });
     expect(rowEvidenceOf({ kind: "test_output", text: "42 passed" })).toEqual({ kind: "test_output", text: "42 passed" });
     expect(rowEvidenceOf({ kind: "recording", url: "example.com/run" })).toEqual({ kind: "recording", url: "https://example.com/run" });
@@ -56,7 +56,7 @@ describe("SV-30 P8: evidence kinds", () => {
     expect(rowsRefusal(rows)).toBeNull();
     expect(JSON.parse(JSON.stringify(rowsPayload(rows)))[0].evidence.kind).toBe("measurement");
   });
-  it("reads old evidence as a link, or as test output for a file, in one place for every control", () => {
+  it("reads old output as a link, or as test output for a file, in one place for every control", () => {
     expect(evidenceDraftOf({ url: "https://example.com/r" }).kind).toBe("link");
     expect(evidenceDraftOf({ media_id: "m1", name: "log.txt" })).toMatchObject({ kind: "test_output", mediaId: "m1", name: "log.txt" });
     expect(evidenceDraftOf(null).kind).toBe("");
@@ -82,7 +82,7 @@ describe("SV-30 P8: review scope", () => {
     expect(reviewLine({ scope: "high_blast_radius", files: ["db/migrate.sql", "src/core.ts"] })).toBe("Human review: high-blast-radius files only (db/migrate.sql, src/core.ts)");
     expect(sessionDetailLines({ extras: { review: { scope: "none" } } }, "reader")).toEqual(["Human review: none"]);
   });
-  it("is the original's evidence on a copy, labelled", () => {
+  it("is the original's output on a copy, labelled", () => {
     const copy = copiedFacts({ review: { scope: "all" }, effort: "high" });
     expect(copy).toEqual({ effort: "high", review: { scope: "all" }, from_original: true });
     expect(sessionDetailLines({ extras: copy }, "reader")).toEqual(["The original's human review: all changes"]);

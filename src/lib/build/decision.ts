@@ -237,7 +237,7 @@ export function questionsRefusal(questions: readonly DecisionQuestion[], name?: 
 // --- wording ------------------------------------------------------------------
 
 /** CA-15 P8: Single choice, Multiple choice, Score, Ranking, Yes or no, Extraction. A yes or no is stored as a number from 0 to 1. */
-export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = { choice: "Single choice", multi: "Multiple choice", score: "Score", rank: "Ranking", yesno: "Yes or no", extract: "Extraction" };
+export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = { choice: "Single choice", multi: "Multiple choice", score: "Rating", rank: "Ranking", yesno: "Yes or no", extract: "Extraction" };
 export const questionTypeLabel = (type: QuestionType): string => QUESTION_TYPE_LABEL[type];
 
 /** "Noul" is TypeSafe's word for a yes or no scored 0 to 1. */
@@ -325,14 +325,14 @@ export const checkLine = (q: DecisionQuestion, a: DecisionAnswer): string => `On
 /** Where the figures came from, in the words the page uses. The site never states a vendor's figure as fact. */
 export function sourceNote(source: AnswerSource | undefined): string | null {
   if (source === "run") return "From the run";
-  if (source === "maker") return "Maker's figure";
+  if (source === "maker") return "Builder's figure";
   if (source === "original") return "The original's answer";
   return null;
 }
 
 // --- copying a request --------------------------------------------------------
 
-export const COPY_REQUEST_NOTE = "Written from the settings on this page, not the maker's own code";
+export const COPY_REQUEST_NOTE = "Written from the settings on this page, not the builder's own code";
 
 /** The request body for the stored questions, as the logged shape the importer reads: state, model and named questions. */
 export function decisionBody(facts: Pick<DecisionFacts, "model" | "questions" | "stateSample">): Record<string, unknown> {

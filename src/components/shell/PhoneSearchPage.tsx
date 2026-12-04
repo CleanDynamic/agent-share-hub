@@ -111,7 +111,7 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
               ref={input}
               type="search"
               aria-label="Search builds"
-              placeholder="Search builds, makers, tools"
+              placeholder="Search builds, builders, tools"
               maxLength={SEARCH_MAX}
               value={value}
               onChange={(event) => setValue(event.target.value)}
@@ -168,7 +168,7 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
           </Group>
         ) : null}
         {showResults && topicRows.length > 0 ? (
-          <Group heading={groupHeading(topicCount, "topic", "topics")}>
+          <Group heading={groupHeading(topicCount, "post", "posts")}>
             {topicRows.map((topic) => (
               <PhoneRow key={topic.id} title={topic.title} line={topic.by ?? undefined} to={`/openbuilds/topics/${topic.id}`} trail={{ kind: "chevron" }} />
             ))}

@@ -467,8 +467,8 @@ export function LayerReview({
     return () => window.removeEventListener("keydown", onKey);
   }, [committing, onCancel]);
 
-  const approveLabel = mode === "publish" ? "Approve and publish" : "Approve these";
-  const skipLabel = mode === "publish" ? "Publish without these" : "Not now";
+  const approveLabel = mode === "publish" ? "Approve and post" : "Approve these";
+  const skipLabel = mode === "publish" ? "Post without these" : "Not now";
 
   return createPortal(
     <div
@@ -567,7 +567,7 @@ export function LayerReview({
           }}
         >
           <span style={{ ...labelText, fontSize: 11, color: TEXT_MUTED, marginRight: "auto" }}>
-            Escape goes back without publishing.
+            Escape goes back without posting.
           </span>
 
           <button

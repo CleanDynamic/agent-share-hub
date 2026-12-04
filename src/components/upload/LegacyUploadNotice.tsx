@@ -55,7 +55,7 @@ export function LegacyUploadNotice() {
             color: "var(--cat-artefact)",
           }}
         >
-          Previous publishing tool
+          Previous posting tool
         </p>
         <p style={{ fontSize: 13, fontWeight: 400, color: "var(--text2)" }}>
           Blueprints are now built in the build workspace. This editor still

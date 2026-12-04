@@ -56,7 +56,7 @@ export interface FamilyDraft {
 function makerOf(node: RebuildTreeNode): string {
   const handle = (node.maker?.username ?? "").trim();
   if (handle) return `@${handle}`;
-  return (node.maker?.display_name ?? "").trim() || "a maker";
+  return (node.maker?.display_name ?? "").trim() || "a builder";
 }
 
 const timeOf = (iso: string | null | undefined): number => {
@@ -409,10 +409,10 @@ export function readinessView(readiness: PublishReadiness, changes: ChangeSet): 
   return {
     headline:
       outstanding === 0
-        ? "Ready to publish"
+        ? "Ready to post"
         : outstanding === 1
-          ? "One thing before it can be published"
-          : `${outstanding.toLocaleString("en-GB")} things before it can be published`,
+          ? "One thing before it can be posted"
+          : `${outstanding.toLocaleString("en-GB")} things before it can be posted`,
     next: readiness.blocking[0] ? sentence(readiness.blocking[0].copy) : readiness.reason,
     ready: readiness.ready,
   };
@@ -426,8 +426,8 @@ export function publishReason(next: string | null): string | null {
   if (!next) return null;
   const text = next.trim().replace(/\.$/, "");
   const missing = /^(.+?) has no (.+?) yet$/i.exec(text);
-  if (missing) return `Publish once ${missing[1]} has ${missing[2]}.`;
-  return `Publish once this is done: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
+  if (missing) return `Post once ${missing[1]} has ${missing[2]}.`;
+  return `Post once this is done: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
 }
 
 /** Synth 14: the family as its fact, "6 builds in this family". */

@@ -164,7 +164,7 @@ describe("Pinned and Side sections", () => {
 
   it("sets the feed's filter and who sees notes", async () => {
     const { window, onSave } = mount();
-    fireEvent.click(within(within(window).getByRole("radiogroup", { name: "Open on" })).getByRole("radio", { name: "Topics" }));
+    fireEvent.click(within(within(window).getByRole("radiogroup", { name: "Open on" })).getByRole("radio", { name: "Posts" }));
     fireEvent.click(within(within(window).getByRole("radiogroup", { name: "Notes in your feed" })).getByRole("radio", { name: "Followers" }));
     fireEvent.click(within(window).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
