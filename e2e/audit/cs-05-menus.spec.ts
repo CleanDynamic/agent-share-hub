@@ -38,7 +38,7 @@ test.describe("CS-05 the piece menu", () => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await go(page, 1180);
-    const tile = list(page).getByRole("button", { name: /^Prompt \d+ options$/ }).first();
+    const tile = list(page).getByRole("button", { name: /^Step \d+ options$/ }).first();
     await openFromKeyboard(page, tile);
     expect(await labels(page)).toEqual(ORDER("step"));
     await page.keyboard.press("Escape");
@@ -67,7 +67,7 @@ test.describe("CS-05 the piece menu", () => {
 
   test("a builder sees Edit in the third place after Comment, where Suggest an edit was", async ({ page }) => {
     await go(page, 1180, "&as=builder");
-    await openFromKeyboard(page, list(page).getByRole("button", { name: /^Prompt \d+ options$/ }).first());
+    await openFromKeyboard(page, list(page).getByRole("button", { name: /^Step \d+ options$/ }).first());
     const items = await labels(page);
     expect(items).toContain("Edit");
     expect(items).not.toContain("Suggest an edit");
@@ -76,7 +76,7 @@ test.describe("CS-05 the piece menu", () => {
 
   test("signed out, Add to a draft goes to sign in and comes back", async ({ page }) => {
     await go(page, 1180);
-    await openFromKeyboard(page, list(page).getByRole("button", { name: /^Prompt \d+ options$/ }).first());
+    await openFromKeyboard(page, list(page).getByRole("button", { name: /^Step \d+ options$/ }).first());
     await page.getByRole("menuitem", { name: "Add to a draft" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/redirect=%2Fdev%2Fkit%2Fpages%2Fconnected/);

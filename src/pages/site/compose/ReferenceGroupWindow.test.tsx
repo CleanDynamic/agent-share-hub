@@ -34,7 +34,7 @@ function inApp(children: ReactNode) {
 
 const mount = () => inApp(<ReferencesDemo fit="content" viewport="desktop" />);
 const win = () => screen.getByTestId("group-window");
-const openFromLabel = () => fireEvent.click(within(screen.getByRole("group", { name: /^Code 4:/ })).getByTestId("group-label"));
+const openFromLabel = () => fireEvent.click(within(screen.getByRole("group", { name: /^Step 4:/ })).getByTestId("group-label"));
 const members = () => [...win().querySelectorAll("[data-sortable]")].map((row) => row.getAttribute("data-sortable"));
 const notice = () => screen.getByTestId("reference-notice").textContent ?? "";
 const colourButton = (name: RegExp) => screen.getAllByRole("button", { name })[0];
@@ -50,14 +50,14 @@ describe("opening", () => {
 
   it("opens from Open group in a member's picker", () => {
     mount();
-    fireEvent.click(colourButton(/^Check 5 colour/));
+    fireEvent.click(colourButton(/^Step 5 colour/));
     fireEvent.click(screen.getByRole("button", { name: "Open group" }));
     expect((within(win()).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Login flow");
   });
 
   it("opens from Make a group with the component in it, unsaved, and no Delete group", () => {
     mount();
-    fireEvent.click(colourButton(/^Manual step 2 colour/));
+    fireEvent.click(colourButton(/^Step 2 colour/));
     fireEvent.click(within(screen.getByTestId("picker-group")).getByRole("button", { name: "Make a group" }));
     expect(members()).toEqual(["node:rf-m2"]);
     expect(within(win()).queryByTestId("group-delete")).toBeNull();

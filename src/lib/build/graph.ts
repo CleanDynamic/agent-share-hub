@@ -1182,7 +1182,8 @@ const sub = (number: string, at: number): string => (number ? `${number}.${at}` 
 /** How a tile's eyebrow names the step it is sent with: "prompt 2", "order-form.tsx". */
 export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "filename">): string {
   if ((step.kind === "code" || step.kind === "file") && step.filename) return step.filename;
-  if (step.number) return `${KIND_NAME[step.kind].toLowerCase()} ${step.number}`;
+  // CS-16: a numbered step is "step 4" whatever its kind; the kind stays the tile's word.
+  if (step.number) return `step ${step.number}`;
   return step.title ?? KIND_NAME[step.kind].toLowerCase();
 }
 
@@ -1392,11 +1393,6 @@ export function withSentWith(step: Step): Step[] {
 /** The title the maker typed, else the default. */
 /** F56: the one identifier of a step: its position in the build, "Step 11". The tile, Details, the prompt window and Sources all say it this way. */
 export const stepLabel = (number: string): string => `Step ${number}`;
-
-/** A prompt's name by its place on the build: "Prompt 3 · Session 2", or "Prompt 3" when it is in no numbered session. Only the Open Builds attach labels still use it (F56 left them out: not a file this prompt may touch). */
-export function promptPlace(number: string, sessionNumber: number | null | undefined): string {
-  return sessionNumber ? `Prompt ${number} · Session ${sessionNumber}` : `Prompt ${number}`;
-}
 
 export function stepTitle(step: Pick<Step, "title" | "defaultTitle">): string {
   return step.title ?? step.defaultTitle;

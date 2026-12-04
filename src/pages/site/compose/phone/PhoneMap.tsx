@@ -35,7 +35,7 @@ function Node({ node, selected, onOpen }: { node: PlacedNode; selected: boolean;
     <button
       type="button"
       data-map-node={node.id}
-      aria-label={`${kind} ${node.number}: ${node.title}`}
+      aria-label={`Step ${node.number}: ${node.title}`}
       onClick={() => onOpen(node.id)}
       {...handlers}
       style={{

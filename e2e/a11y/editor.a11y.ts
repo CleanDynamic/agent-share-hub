@@ -99,19 +99,19 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(stepWindow).toHaveCount(0);
-  await expect.poll(() => where(page)).toMatch(/\[group\] "Prompt 2: Date check"/);
+  await expect.poll(() => where(page)).toMatch(/\[group\] "Step 2: Date check"/);
 
   // Its options: Enter opens the menu on its first item, Escape closes it onto the options button.
-  await pressTo(page, "ArrowRight", /"Prompt 2 options"/);
+  await pressTo(page, "ArrowRight", /"Step 2 options"/);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
   expect(await where(page)).toMatch(/\[menuitem\]/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  expect(await where(page)).toMatch(/"Prompt 2 options"/);
+  expect(await where(page)).toMatch(/"Step 2 options"/);
 
   // Reorder with the keyboard drag: the grip, Space, ArrowUp, Space.
-  await pressTo(page, "ArrowLeft", /"Move Prompt 2"/);
+  await pressTo(page, "ArrowLeft", /"Move Step 2"/);
   await page.keyboard.press("Space");
   await expect(page.getByTestId("nest-said")).toHaveText(/^Picked up Prompt 2\./);
   await page.keyboard.press("ArrowUp");
@@ -125,12 +125,12 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   await pressTo(page, "ArrowDown", /\[group\] "Prompt 2/);
   await pressTo(page, "ArrowRight", /"Attach to the step above"/);
   await page.keyboard.press("Enter");
-  await expect.poll(() => where(page)).toMatch(/\[group\] "Prompt attached to prompt 1/);
+  await expect.poll(() => where(page)).toMatch(/\[group\] "Prompt attached to step 1/);
 
   // Unnest it: its own "Make it its own step", reached with the arrows like its other controls.
   await pressTo(page, "ArrowRight", /"Make it its own step"/);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("group", { name: /^Prompt 2:/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Step 2:/ })).toBeVisible();
   await expect(page.getByRole("group", { name: /^Prompt attached/ })).toHaveCount(0);
 
   // Evidence (what the checklist calls the cover): a Result step, from the list's "Add step" menu, found by typing.

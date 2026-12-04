@@ -1,10 +1,10 @@
 // How the attach picker names work (UX-05 Part 4), one read each for the nodes, the sessions' `making` and the makers.
 //
-//   * A draft's step uses the composer's labels: "Prompt 4 · Session 2 · Scorer split" (`promptPlace`), "Code 3 · Rubric".
+//   * A draft's step uses the composer's labels: "Step 4 · Prompt · Session 2 · Scorer split", "Step 3 · Code · Rubric" (CS-16: "Step n", the kind after it).
 //   * Published work uses the reader's: "Step 3 · Code · Rubric", "Session 2 · Claude Code", "Part B · Support agent".
 //   * Another person's is credited: "@kit · Resume screener".
 
-import { kindOfNode, promptPlace, topSteps } from "@/lib/build/graph";
+import { kindOfNode, topSteps } from "@/lib/build/graph";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
@@ -86,7 +86,7 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
     const number = at + 1;
     if (work.origin === "draft") {
       const session = row?.session ? Object.keys(meta).indexOf(row.session) + 1 : 0;
-      const head = at < 0 ? "Step" : kindKey === "prompt" ? promptPlace(String(number), session || null) : `${kind} ${number}`;
+      const head = at < 0 ? "Step" : [`Step ${number}`, kind, session ? `Session ${session}` : null].filter(Boolean).join(" · ");
       return { ...work, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }
     const head = at < 0 ? "Step" : `Step ${number} · ${kind}`;

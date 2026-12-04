@@ -54,7 +54,7 @@ describe("on the page", () => {
   beforeEach(harnessBefore);
   afterEach(harnessAfter);
 
-  const card = (n: number) => screen.getByRole("group", { name: new RegExp(`^Prompt ${n}:`) });
+  const card = (n: number) => screen.getByRole("group", { name: new RegExp(`^Step ${n}:`) });
   const head = (n: number) => screen.getAllByTestId("session-head")[n - 1];
   const bar = () => screen.queryByTestId("selection-bar");
   const count = () => screen.getByTestId("selection-count").textContent;

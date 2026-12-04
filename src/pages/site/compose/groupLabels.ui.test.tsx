@@ -50,17 +50,17 @@ describe("in the composer", () => {
     inApp(<ReferencesDemo fit="content" viewport="desktop" />);
     const head = screen.getAllByTestId("session-head").find((el) => el.getAttribute("aria-label")?.startsWith("Session 2"));
     expect(head && labels(head)).toEqual(["Login flow"]);
-    const code = screen.getByRole("group", { name: /^Code 4:/ });
+    const code = screen.getByRole("group", { name: /^Step 4:/ });
     expect(labels(code)).toEqual(["Login flow"]);
     // The unnamed group's tiles and the single colours carry no label.
-    expect(labels(screen.getByRole("group", { name: /^Prompt 7:/ }))).toEqual([]);
-    expect(labels(screen.getByRole("group", { name: /^Manual step 2:/ }))).toEqual([]);
+    expect(labels(screen.getByRole("group", { name: /^Step 7:/ }))).toEqual([]);
+    expect(labels(screen.getByRole("group", { name: /^Step 2:/ }))).toEqual([]);
     expect(labels(document.body).filter((name) => name === "Login flow")).toHaveLength(3);
   });
 
   it("draws the label 20 tall on the hairline, its dot and name in the group's colour kept readable", () => {
     inApp(<ReferencesDemo fit="content" viewport="desktop" />);
-    const label = within(screen.getByRole("group", { name: /^Code 4:/ })).getByTestId("group-label");
+    const label = within(screen.getByRole("group", { name: /^Step 4:/ })).getByTestId("group-label");
     expect(label.style.height).toBe("20px");
     // jsdom drops a var() colour from a style, so the hairline fill is read by the screenshots, not here.
     // Noon: the group's green is moved darker until its name reads at 4.5:1 on the label's own fill.
@@ -71,7 +71,7 @@ describe("in the composer", () => {
 
   it("opens the group from a label", () => {
     inApp(<ReferencesDemo fit="content" viewport="desktop" />);
-    fireEvent.click(within(screen.getByRole("group", { name: /^Code 4:/ })).getByTestId("group-label"));
+    fireEvent.click(within(screen.getByRole("group", { name: /^Step 4:/ })).getByTestId("group-label"));
     expect((within(screen.getByTestId("group-window")).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Login flow");
   });
 
@@ -107,8 +107,8 @@ describe("in the composer", () => {
 
   it("draws members' edges in the group's colour: a tile's border, a session's line", () => {
     inApp(<ReferencesDemo fit="content" viewport="desktop" />);
-    expect(screen.getByRole("group", { name: /^Code 4:/ }).style.borderColor).toBe(rgb(REFS_COLOURS.login));
-    expect(screen.getByRole("group", { name: /^Prompt 7:/ }).style.borderColor).toBe(rgb(REFS_COLOURS.plum));
+    expect(screen.getByRole("group", { name: /^Step 4:/ }).style.borderColor).toBe(rgb(REFS_COLOURS.login));
+    expect(screen.getByRole("group", { name: /^Step 7:/ }).style.borderColor).toBe(rgb(REFS_COLOURS.plum));
     expect(REFS_LOGIN && REFS_PLUM).toBeTruthy();
   });
 });
@@ -131,7 +131,7 @@ describe("on the build page", () => {
         </GroupLabelsProvider>
       </ThemeProvider>,
     );
-    // CS-02: a tile is found by its number in its name ("Code 4: ...").
+    // CS-02: a tile is found by its number in its name ("Step 4: ...").
     const card = (n: string) => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="step-card"]')).find((entry) => new RegExp(`^\\D+ ${n}:`).test(entry.getAttribute("aria-label") ?? "")) as HTMLElement;
     const code = card("4");
     expect(labels(code)).toEqual(["Login flow"]);

@@ -79,7 +79,7 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { TileAttachmentStrip } from "@/components/build/AttachmentStrip";
@@ -153,7 +153,7 @@ function ReaderMenu({ step, noun, phone }: { step: Step; noun: string; phone: bo
   const own = useMemo(() => (copy ? { copy: (_size: WorkSize, piece: PieceRef) => (piece.id ? copy(piece.id) : undefined) } : {}), [copy]);
   return (
     <PieceActionsProvider value={own}>
-      <PieceMenu size="step" piece={{ id: step.id, name: `${noun} ${step.number}` }} phone={phone} />
+      <PieceMenu size="step" piece={{ id: step.id, name: stepLabel(step.number) }} phone={phone} />
     </PieceActionsProvider>
   );
 }
@@ -580,9 +580,9 @@ const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLEl
 
 /** How a tile is named for its colour button: "Prompt 3", or by its title when it has no number ("Code order-form.tsx"). */
 export const partName = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle">): string =>
-  `${REF_KIND[step.kind] ?? "Prompt"} ${step.number || stepTitle(step)}`;
+  step.number ? stepLabel(step.number) : `${REF_KIND[step.kind] ?? "Prompt"} ${stepTitle(step)}`;
 
-/** What the colour picker's head says it colours: "Prompt 7 · Launch email", or the name alone without a title. */
+/** What the colour picker's head says it colours: "Step 7 · Launch email", or the name alone without a title. */
 const pickerName = (step: Step): string => (step.title && step.number ? `${partName(step)} · ${step.title}` : partName(step));
 
 /** CA-06 P4: a coloured tile's edge, through the one helper. */
@@ -1171,7 +1171,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
     <>
     <Menu.Root>
       <Menu.Trigger asChild>
-        <TileOptions label={`${noun} ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+        <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()} onCloseAutoFocus={rename.onCloseAutoFocus}>
@@ -1283,7 +1283,7 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
   const isDefault = step.title === null;
   const titleStyle = useTitleStyle();
   return rename.renaming ? (
-    <RenameField label={`Title of ${noun.toLowerCase()} ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
+    <RenameField label={`Title of step ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
     <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
@@ -1415,7 +1415,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={step.summary ? `${SUMMARY_COPY.title}: ${step.title ?? "untitled"}` : `Prompt ${step.number}: ${step.title ?? "untitled"}`}
+      aria-label={step.summary ? `${SUMMARY_COPY.title}: ${step.title ?? "untitled"}` : `${stepLabel(step.number)}: ${step.title ?? "untitled"}`}
       data-testid="step-card"
       data-kind={step.summary ? "summary" : "prompt"}
       data-selected={selected ? "true" : undefined}
@@ -1469,7 +1469,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         typeTestId="prompt-eyebrow"
         title={
           renaming ? (
-            <RenameField label={`Title of prompt ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
+            <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
           ) : isDefault && props.reader && showText ? null : (
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
@@ -1482,7 +1482,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           props.reader ? <ReaderMenu step={step} noun="Prompt" phone={phone} /> : editable ? (
           <Menu.Root>
             <Menu.Trigger asChild>
-              <TileOptions label={`Prompt ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+              <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
             </Menu.Trigger>
             <Menu.Portal>
               <MenuContent
@@ -1785,7 +1785,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${noun} ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind={step.kind}
       tabIndex={0}
@@ -1928,7 +1928,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${noun} ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind={step.kind}
       data-tile-id={step.id}
@@ -2080,7 +2080,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`Code ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind="code"
       data-selected={selected ? "true" : undefined}
@@ -2112,7 +2112,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
           <CodePartLine step={step} />
           <div data-no-drag="" style={{ display: "contents" }}>
-            <SmallCodeWell text={step.text} lines={all ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={`Code ${step.number}`} />
+            <SmallCodeWell text={step.text} lines={all ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={stepLabel(step.number)} />
           </div>
         </div>
       ) : null}
@@ -2160,7 +2160,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`Check ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind="check"
       data-selected={selected ? "true" : undefined}

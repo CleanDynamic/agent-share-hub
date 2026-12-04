@@ -41,17 +41,17 @@ afterEach(harnessAfter);
 describe("the right panel shows the selection (F14)", () => {
   it("selects tile A, then tile B: the panel's title is B's", async () => {
     await mountCa20(seedCa20);
-    fireEvent.click(card(/^Prompt 1:/));
-    await waitFor(() => expect(panelTitle()).toBe(tileTitle(/^Prompt 1:/)));
-    fireEvent.click(card(/^Prompt 2:/));
-    await waitFor(() => expect(panelTitle()).toBe(tileTitle(/^Prompt 2:/)));
-    expect(tileTitle(/^Prompt 2:/)).not.toBe(tileTitle(/^Prompt 1:/));
+    fireEvent.click(card(/^Step 1:/));
+    await waitFor(() => expect(panelTitle()).toBe(tileTitle(/^Step 1:/)));
+    fireEvent.click(card(/^Step 2:/));
+    await waitFor(() => expect(panelTitle()).toBe(tileTitle(/^Step 2:/)));
+    expect(tileTitle(/^Step 2:/)).not.toBe(tileTitle(/^Step 1:/));
   });
 
   it("with nothing selected it says one line, from its COPY object", async () => {
     await mountCa20(seedCa20);
     expect(DETAILS_COPY.empty).toBe("Select a step to see its details");
-    fireEvent.click(card(/^Prompt 1:/));
+    fireEvent.click(card(/^Step 1:/));
     await waitFor(() => expect(screen.queryByTestId("details-panel")).toBeTruthy());
   });
 });
@@ -65,14 +65,14 @@ describe("one selection rule (F11, F12)", () => {
     };
     const sources = await sourcesOpen();
     fireEvent.click(within(sources).getByText("Step 4"));
-    await waitFor(() => expect(card(/^Prompt 4:/).getAttribute("data-selected")).toBe("true"));
+    await waitFor(() => expect(card(/^Step 4:/).getAttribute("data-selected")).toBe("true"));
     expect(scrolled).toContainEqual({ id: IDS.p3, options: { block: "nearest" } });
   });
 
   it("a double click on a prompt selects the prompt it opens (F17)", async () => {
     await mountCa20(seedCa20);
-    fireEvent.doubleClick(card(/^Prompt 2:/));
-    await waitFor(() => expect(card(/^Prompt 2:/).getAttribute("data-selected")).toBe("true"));
+    fireEvent.doubleClick(card(/^Step 2:/));
+    await waitFor(() => expect(card(/^Step 2:/).getAttribute("data-selected")).toBe("true"));
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 });
@@ -89,7 +89,7 @@ describe("a tile added from the composer (F13)", () => {
     const field = await screen.findByRole("textbox", { name: "Add a prompt" });
     fireEvent.change(field, { target: { value: "Summarise the orders" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    const added = await screen.findByRole("group", { name: /^Prompt 6:/ }, { timeout: 15_000 });
+    const added = await screen.findByRole("group", { name: /^Step 6:/ }, { timeout: 15_000 });
     await waitFor(() => expect(added.getAttribute("data-selected")).toBe("true"));
     expect(scrolled.some((call) => call.id === added.getAttribute("data-node-id") && (call.options as { block?: string })?.block === "nearest")).toBe(true);
   });
@@ -98,7 +98,7 @@ describe("a tile added from the composer (F13)", () => {
 describe("undo after adding from the composer (F16)", () => {
   it('adds "abc", says Prompt added with Undo, and Undo takes the tile back off', async () => {
     await mountCa20(seedCa20);
-    const tiles = () => screen.getAllByRole("group", { name: /^Prompt \d+:/ }).length;
+    const tiles = () => screen.getAllByRole("group", { name: /^Step \d+:/ }).length;
     const before = tiles();
     await openAddRow();
     fireEvent.click(await screen.findByRole("menuitem", { name: /^Prompt/ }));
@@ -117,19 +117,19 @@ describe("one identifier for a step (F56)", () => {
   it("a build of two sessions: the tile, the panel, the prompt window and Sources all say Step 4 for the same step", async () => {
     await mountCa20(seedCa20);
     // The tile: its number badge (F42: the title is the title alone).
-    expect(within(card(/^Prompt 4:/)).getByTestId("number-badge").textContent).toBe("4");
+    expect(within(card(/^Step 4:/)).getByTestId("number-badge").textContent).toBe("4");
     // The panel.
-    fireEvent.click(card(/^Prompt 4:/));
+    fireEvent.click(card(/^Step 4:/));
     await waitFor(() => expect(panelLine()).toMatch(/^Step 4 · Session 2/));
     // The prompt window: its title, and the one grey line with the position in the session as secondary text.
-    fireEvent.doubleClick(card(/^Prompt 4:/));
+    fireEvent.doubleClick(card(/^Step 4:/));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("prompt-place").textContent).toBe("Step 4");
     expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 4 · 1 of 2 in Session 2/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // Sources.
     const sources = await sourcesOpen();
-    expect(within(sources).getByText("Step 4").closest("button")?.textContent).toBe(`Step 4${tileTitle(/^Prompt 4:/)}`);
+    expect(within(sources).getByText("Step 4").closest("button")?.textContent).toBe(`Step 4${tileTitle(/^Step 4:/)}`);
   });
 });
 
@@ -156,7 +156,7 @@ describe("one prompt count (F57)", () => {
     // The Build line.
     await waitFor(() => expect(screen.getByTestId("sandbox-counts").textContent).toMatch(/ 3 prompts/));
     // The prompt window, on Session 1's second prompt.
-    fireEvent.doubleClick(card(/^Prompt 2:/));
+    fireEvent.doubleClick(card(/^Step 2:/));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 2 · 2 of 3 in Session 1/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));

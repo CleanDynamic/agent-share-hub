@@ -192,9 +192,9 @@ describe("UX-03 P3: one label per step", () => {
     drawPage(stepsView(tree(), {}));
     // CS-02: the composer's tile: its kind and number are its name; the maker's title stands under the kind line.
     const names = screen.getAllByTestId("step-card").map((el) => el.getAttribute("aria-label"));
-    expect(names.some((name) => /^Prompt 1:/.test(name ?? ""))).toBe(true);
-    expect(names.some((name) => /^Multi-agent team 2:/.test(name ?? "") || /^Team 2:/.test(name ?? ""))).toBe(true);
-    expect(names.some((name) => /^File 3:/.test(name ?? ""))).toBe(true);
+    expect(names.some((name) => /^Step 1:/.test(name ?? ""))).toBe(true);
+    expect(names.some((name) => /^Multi-agent team 2:/.test(name ?? "") || /^Step 2:/.test(name ?? ""))).toBe(true);
+    expect(names.some((name) => /^Step 3:/.test(name ?? ""))).toBe(true);
     expect(document.body.textContent).toContain("Poster team");
     expect(document.body.textContent).toContain("Copywriter");
   });
@@ -202,7 +202,7 @@ describe("UX-03 P3: one label per step", () => {
   it("draws a File step with its name and Download, and What you need links to it", () => {
     drawPage(stepsView(tree(), {}));
     const tile = document.getElementById(`step-${IDS.file}`) as HTMLElement;
-    expect(tile.getAttribute("aria-label")).toMatch(/^File 3:/);
+    expect(tile.getAttribute("aria-label")).toMatch(/^Step 3:/);
     expect(within(tile).getAllByText("brief.md").length).toBeGreaterThan(0);
     // CS-02: the file's Download is read in the step's window (CS-04); What you need keeps its own.
     // Synth 08: tools and files are one list; the file's row links to its step by the build page's #node- address.

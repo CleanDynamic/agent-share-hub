@@ -104,7 +104,7 @@ describe("BuildList, read only (CS-02 Part 1)", () => {
   it("keeps the tile's ··· with Copy and nothing a maker uses", async () => {
     const onCopyStep = vi.fn();
     mountList({ onCopyStep });
-    fireEvent.keyDown(screen.getAllByRole("button", { name: /Prompt \d+ options/ })[0], { key: "Enter" });
+    fireEvent.keyDown(screen.getAllByRole("button", { name: /Step \d+ options/ })[0], { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["Copy"]);
     fireEvent.click(items[0]);

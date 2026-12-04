@@ -111,7 +111,7 @@ test.describe("the connected site (CS-16)", () => {
   test("2. Suggest an edit from a step's menu; the builder uses it; the credit is in the window and the count on the tile", async ({ page }) => {
     const db = await openCafe(page, "/b2/cafe");
 
-    await page.getByRole("button", { name: "Prompt 1 options" }).click();
+    await page.getByRole("button", { name: "Step 1 options" }).click();
     await page.getByRole("menuitem", { name: "Suggest an edit" }).click();
     await page.getByRole("textbox", { name: "Text, Step 1" }).fill("Write the homepage copy in a warm voice.");
     // CS-16: the suggestion's tile in the box carries no remove control.
@@ -143,7 +143,7 @@ test.describe("the connected site (CS-16)", () => {
   test("3. quote a step in a comment; the builder edits the step; the quote says Changed since this comment", async ({ page }) => {
     const db = await openCafe(page, "/b2/cafe");
 
-    await page.getByRole("button", { name: "Prompt 1 options" }).click();
+    await page.getByRole("button", { name: "Step 1 options" }).click();
     await page.getByRole("menuitem", { name: "Comment on this step" }).click();
     await page.getByRole("textbox", { name: "Add a comment" }).fill("This is the step to copy.");
     await page.getByRole("button", { name: "Post", exact: true }).click();

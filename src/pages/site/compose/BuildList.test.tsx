@@ -80,20 +80,20 @@ describe("step cards", () => {
   it("F42: heads a prompt with its badge, its type line and its title alone: the typed one, else its first eight words", () => {
     const props = list();
     const card = (name: RegExp) => screen.getByRole("group", { name });
-    const quiet = within(card(/^Prompt 2:/)).getByRole("heading", { level: 3 });
-    const named = within(card(/^Prompt 1:/)).getByRole("heading", { level: 3 });
+    const quiet = within(card(/^Step 2:/)).getByRole("heading", { level: 3 });
+    const named = within(card(/^Step 1:/)).getByRole("heading", { level: 3 });
     const second = props.steps.find((step) => step.id === "p2");
     expect(quiet.textContent).toBe(second?.defaultTitle);
     expect(quiet.getAttribute("data-default-title")).toBe("true");
-    expect(within(card(/^Prompt 2:/)).queryByTestId("prompt-place")).toBeNull();
+    expect(within(card(/^Step 2:/)).queryByTestId("prompt-place")).toBeNull();
     expect(named.textContent).toBe("Homepage copy");
     expect(named.getAttribute("data-default-title")).toBeNull();
-    expect(within(card(/^Prompt 1:/)).getByText("1", { selector: "*" })).toBeTruthy();
+    expect(within(card(/^Step 1:/)).getByText("1", { selector: "*" })).toBeTruthy();
   });
 
   it("F17: a prompt tile has no pencil and no Open prompt link; Rename stays in its menu", () => {
     list({ onOpenPrompt: vi.fn() });
-    const tile = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const tile = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(tile).queryByRole("button", { name: "Rename prompt 2" })).toBeNull();
     expect(within(tile).queryByRole("button", { name: "Open prompt" })).toBeNull();
     expect(isClamped({ scrollHeight: 42, clientHeight: 42 })).toBe(false);
@@ -102,7 +102,7 @@ describe("step cards", () => {
 
   it("selects on click and shows the inputs, a suggestion with Accept and Dismiss, and where it goes", () => {
     const props = list();
-    fireEvent.click(screen.getByRole("group", { name: /^Prompt 3:/ }));
+    fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
     expect(props.onSelect).toHaveBeenCalledWith("p3");
     expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
     expect(screen.getByText("menu.pdf")).toBeTruthy();
@@ -116,7 +116,7 @@ describe("step cards", () => {
   it("F17: a click selects a prompt; a double click and Enter open it, when it can", () => {
     const onOpenPrompt = vi.fn();
     const props = list({ onOpenPrompt });
-    const card = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const card = screen.getByRole("group", { name: /^Step 2:/ });
     fireEvent.click(card);
     expect(props.onSelect).toHaveBeenCalledWith("p2");
     expect(onOpenPrompt).not.toHaveBeenCalled();
@@ -130,28 +130,28 @@ describe("step cards", () => {
     const base = sandboxListProps("bakery");
     const steps = base.steps.map((step) => (step.id === "p2" ? { ...step, text: "## Plan\n**Bold** and `code`", changes: [] } : step));
     list({ steps });
-    const card = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const card = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(card).getByText("Plan Bold and code")).toBeTruthy();
   });
 
   it("renames in place: Enter saves, Esc cancels", async () => {
     const props = list();
     const openRename = async () => {
-      const trigger = screen.getByRole("button", { name: "Prompt 2 options" });
+      const trigger = screen.getByRole("button", { name: "Step 2 options" });
       fireEvent.keyDown(trigger, { key: "Enter" });
       fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
-      return screen.findByLabelText("Title of prompt 2");
+      return screen.findByLabelText("Title of step 2");
     };
     const input = await openRename();
     fireEvent.change(input, { target: { value: "Page build" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(props.onRename).toHaveBeenCalledWith("p2", "Page build");
-    await waitFor(() => expect(screen.queryByLabelText("Title of prompt 2")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Title of step 2")).toBeNull());
   });
 
   it("offers Move up and Move down, none past either end", async () => {
     const props = list();
-    const trigger = screen.getByRole("button", { name: "Prompt 1 options" });
+    const trigger = screen.getByRole("button", { name: "Step 1 options" });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const up = await screen.findByRole("menuitem", { name: "Move up" });
     expect(up.getAttribute("aria-disabled") ?? up.getAttribute("data-disabled")).not.toBeNull();
@@ -298,7 +298,7 @@ describe("code (CA-02 P7)", () => {
     const base = sandboxListProps("bakery");
     const step = codeStep();
     list({ steps: [...base.steps, step] });
-    const card = screen.getByRole("group", { name: `Code ${step.number}: Code ${step.number}` });
+    const card = screen.getByRole("group", { name: `Step ${step.number}: Code ${step.number}` });
     expect(card.getAttribute("data-kind")).toBe("code");
     expect(within(card).getByTestId("code-eyebrow").textContent).toBe("Code · TypeScript · 8 lines");
     const well = within(card).getByTestId("code-lines");
@@ -310,7 +310,7 @@ describe("code (CA-02 P7)", () => {
     expect(within(card).getByTestId("code-lines").textContent).toBe("1\n2\n3\n4\n5\n6\n7\n8");
     expect(within(card).getByRole("button", { name: "Show fewer lines" })).toBeTruthy();
     expect(well.style.fontFamily).toContain("--font-data");
-    expect(within(card).getByRole("button", { name: `Code ${step.number} options` })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: `Step ${step.number} options` })).toBeTruthy();
   });
 
   it("names the language when the code has no file name", () => {
@@ -416,7 +416,7 @@ describe("agents and teams (UI-P69)", () => {
     list({ steps: base.steps.map((step) => (step.id === "a5" ? withUses : step)) });
     // CA-15 P10: the type line is "Agent · <model>"; where it was made is its Uses row.
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Agent · Opus 5.5");
-    expect(within(screen.getByRole("group", { name: /^Agent 5:/ })).getByText("Uses")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: /^Step 5:/ })).getByText("Uses")).toBeTruthy();
   });
 
   it("draws an agent without 'made in' when it uses no step", () => {
@@ -426,7 +426,7 @@ describe("agents and teams (UI-P69)", () => {
 
   it("shows an agent's instructions first, and adds a prompt to it from a ghost row", async () => {
     const props = list();
-    const card = screen.getByRole("group", { name: /^Agent 5:/ });
+    const card = screen.getByRole("group", { name: /^Step 5:/ });
     // CA-15 P10: one line of its instructions shows. It has no prompts of its own to fold, so the way to add one stays.
     expect(within(card).getByTestId("agent-instructions-line").textContent).toBe("Check the menu and reply with any item that has no price.");
     expect(within(card).queryByRole("button", { name: "Show prompts" })).toBeNull();
@@ -456,7 +456,7 @@ describe("agents and teams (UI-P69)", () => {
   it("draws a team's agents as a compact list, and as inner cards, its lead first and the rest each 'Agent · {name}', with how each ran under it, behind Show agents (CA-03, CA-15 P10)", () => {
     const { list: props } = sandboxTeamFixture();
     list({ ...props });
-    const card = screen.getByRole("group", { name: /^Team 3:/ });
+    const card = screen.getByRole("group", { name: /^Step 3:/ });
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Multi-agent team");
     expect(within(card).getAllByTestId("team-agent")).toHaveLength(4);
     expect(within(card).queryAllByTestId("inner-card")).toHaveLength(0);
@@ -474,7 +474,7 @@ describe("agents and teams (UI-P69)", () => {
   it("names a team's lead by what it ran in, and puts the others under Handed work to (CA-03 P4)", () => {
     list(shapeListProps("team"));
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Multi-agent team");
-    const card = screen.getByRole("group", { name: /^Team 1:/ });
+    const card = screen.getByRole("group", { name: /^Step 1:/ });
     // CA-15 P10: the lead's tool is on its row of the compact list.
     expect(within(card).getAllByTestId("team-agent")[0].textContent).toContain("Lead · Claude Code");
     fireEvent.click(within(card).getByRole("button", { name: "Show agents" }));
@@ -541,7 +541,7 @@ describe("a manual step (UI-P70)", () => {
     void [onSelect, onRename, onMove, onRemove, onAccept, onDismiss, onAddPrompt];
     return list({ ...rest, ...over });
   };
-  const card = () => screen.getByRole("group", { name: /^Manual step 3:/ });
+  const card = () => screen.getByRole("group", { name: /^Step 3:/ });
 
   it("is its own kind of card, headed 'Manual step · <where>', with where it was done in that line (CA-12 P10, CA-15 P10)", () => {
     manualList();
@@ -569,7 +569,7 @@ describe("a manual step (UI-P70)", () => {
 
   it("has Rename, Move up, Move down and Remove tile, and no 'Read all'", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Manual step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Move up", "Move down", "Remove step"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     expect(props.onMove).toHaveBeenCalledWith("m3", -1);
@@ -577,23 +577,23 @@ describe("a manual step (UI-P70)", () => {
 
   it("removes, and cannot move up from the first step or down from the last", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Manual step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
     expect(props.onRemove).toHaveBeenCalledWith("m3");
     cleanup();
     const fixture = sandboxManualFixture().list;
     const only = fixture.steps.filter((step) => step.id === "m3");
     list({ steps: only, dividers: new Map(), intoResult: new Set(), selectedId: null });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Manual step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
     expect((await screen.findByRole("menuitem", { name: "Move up" })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("menuitem", { name: "Move down" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("renames in place: Enter saves", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Manual step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
-    const field = await screen.findByLabelText("Title of manual step 3");
+    const field = await screen.findByLabelText("Title of step 3");
     fireEvent.change(field, { target: { value: "Hero in Figma" } });
     fireEvent.keyDown(field, { key: "Enter" });
     expect(props.onRename).toHaveBeenCalledWith("m3", "Hero in Figma");
@@ -601,8 +601,8 @@ describe("a manual step (UI-P70)", () => {
 
   it("takes the next number: the prompt after it shows as 4 and uses its output", () => {
     manualList();
-    expect(screen.getByRole("group", { name: /^Prompt 4:/ })).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: /^Prompt 4:/ })).getByText("Output of 3 · Manual step 3")).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Step 4:/ })).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: /^Step 4:/ })).getByText("Output of 3 · Manual step 3")).toBeTruthy();
   });
 });
 
@@ -634,7 +634,7 @@ describe("the refined look (UI-P93)", () => {
 
   it("draws how the agent ran as a quiet line with a 7px --label dot, and Add a prompt to this agent as a dashed, text-only row", () => {
     list();
-    const agent = screen.getByRole("group", { name: /^Agent 5/ });
+    const agent = screen.getByRole("group", { name: /^Step 5:/ });
     const runs = within(agent).getByTestId("runs-line");
     expect(runs.textContent).toBe("Again until every item has a price");
     const dot = runs.firstElementChild as HTMLElement;
@@ -648,7 +648,7 @@ describe("the refined look (UI-P93)", () => {
   it("has Attach a file after Read all, and calls onAttach for that prompt", async () => {
     const onAttach = vi.fn();
     list({ onAttach, onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Move up", "Move down", "Remove step"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Attach a file" }));
@@ -658,7 +658,7 @@ describe("the refined look (UI-P93)", () => {
   it("has Name a file it makes after Attach a file, and Remove tile last", async () => {
     const onNameMade = vi.fn();
     list({ onAttach: vi.fn(), onNameMade, onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Add file name", "Move up", "Move down", "Remove step"]);
     expect(items.at(-1)?.getAttribute("data-tone")).toBe("danger");
@@ -669,16 +669,16 @@ describe("the refined look (UI-P93)", () => {
 
   it("shows no Name a file it makes item when nothing handles it", async () => {
     list({ onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     await screen.findAllByRole("menuitem");
     expect(screen.queryByRole("menuitem", { name: "Add file name" })).toBeNull();
   });
 
   it("says what a prompt makes, quietly, under its text", () => {
     list({ madeNames: { p2: ["brand-guide.md"], p3: ["a.md", "b.md", "c.md", "d.md"] } });
-    expect(within(screen.getByRole("group", { name: /^Prompt 2:/ })).getByText("Makes brand-guide.md")).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: /^Prompt 3:/ })).getByText("Makes a.md, b.md +2")).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: /^Prompt 1:/ })).queryByText(/^Makes /)).toBeNull();
+    expect(within(screen.getByRole("group", { name: /^Step 2:/ })).getByText("Makes brand-guide.md")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).getByText("Makes a.md, b.md +2")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: /^Step 1:/ })).queryByText(/^Makes /)).toBeNull();
   });
 
   it("builds the Makes line: one name, two names, then +{n}", () => {
@@ -691,7 +691,7 @@ describe("the refined look (UI-P93)", () => {
   it("attaches files dropped on a card to that card's prompt, with a fine pointer", () => {
     const onDropOnStep = vi.fn();
     list({ onDropOnStep, fine: true });
-    const card = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const card = screen.getByRole("group", { name: /^Step 2:/ });
     const file = new File(["x"], "brief.pdf", { type: "application/pdf" });
     fireEvent.drop(card, { dataTransfer: { types: ["Files"], files: [file] } });
     expect(onDropOnStep).toHaveBeenCalledWith("p2", [file]);
@@ -701,7 +701,7 @@ describe("the refined look (UI-P93)", () => {
     const onDropOnStep = vi.fn();
     list({ onDropOnStep, fine: false });
     const file = new File(["x"], "brief.pdf", { type: "application/pdf" });
-    fireEvent.drop(screen.getByRole("group", { name: /^Prompt 2:/ }), { dataTransfer: { types: ["Files"], files: [file] } });
+    fireEvent.drop(screen.getByRole("group", { name: /^Step 2:/ }), { dataTransfer: { types: ["Files"], files: [file] } });
     expect(onDropOnStep).not.toHaveBeenCalled();
   });
 });
@@ -739,7 +739,7 @@ describe("a check in the List (CA-03 P5)", () => {
 
   it("reads 'Check', its pass criteria, and a passing status with an --evidence dot (CA-15 P10)", () => {
     list(withCheck(checkStep(14, 14, "2026-10-12")));
-    const card = screen.getByRole("group", { name: /^Check 9/ });
+    const card = screen.getByRole("group", { name: /^Step 9:/ });
     expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
     expect(within(card).getByTestId("check-criteria").textContent).toBe("Pass criteria: The total shows £9.00");
     const status = within(card).getByTestId("check-status");
@@ -749,7 +749,7 @@ describe("a check in the List (CA-03 P5)", () => {
 
   it("marks a failing run with a --cat-breakage dot, and leaves out since without a last run", () => {
     list(withCheck(checkStep(13, 14, null)));
-    const status = within(screen.getByRole("group", { name: /^Check 9/ })).getByTestId("check-status");
+    const status = within(screen.getByRole("group", { name: /^Step 9:/ })).getByTestId("check-status");
     expect(status.textContent).toBe("Passed 13 of 14 runs");
     expect(dotOf(checkStep(13, 14, null))).toBe("cat-breakage");
   });
@@ -760,7 +760,7 @@ describe("what an agent remembers, in the List (CA-03 P6)", () => {
     const base = sandboxListProps("bakery");
     const steps = base.steps.map((step) => (step.kind === "agent" ? { ...step, memory: "which dishes it featured" } : step));
     list({ ...base, steps });
-    const agent = screen.getByRole("group", { name: /^Agent 5/ });
+    const agent = screen.getByRole("group", { name: /^Step 5:/ });
     expect(within(agent).queryByTestId("memory-line")).toBeNull();
     expect(agent.textContent).not.toContain("which dishes it featured");
   });
@@ -774,7 +774,7 @@ describe("what an agent remembers, in the List (CA-03 P6)", () => {
 describe("an agent that reads content it doesn't control (CA-03 P7)", () => {
   it("has one module under it: a --cat-breakage dot, the sentence and the tools it can use", () => {
     list(shapeListProps("agent"));
-    const card = screen.getByRole("group", { name: /^Agent 1/ });
+    const card = screen.getByRole("group", { name: /^Step 1:/ });
     const warning = within(card).getByTestId("outside-warning");
     expect(warning.textContent).toBe("This agent reads content it doesn't control.It can use Hermes Agent and Gmail. Before you run it, check what it's allowed to change.");
     expect(warning.querySelector("svg")).toBeNull();

@@ -188,7 +188,7 @@ describe("a check on the build page (CA-03 P5)", () => {
     mount(withSteps([check]));
     const card = screen.getAllByTestId("step-card").find((entry) => entry.getAttribute("data-kind") === "check")!;
     // CS-02: the composer's tile: the kind line, then the status. The description, criteria and notes are read in the step's window (CS-04).
-    expect(card.getAttribute("aria-label")).toMatch(/^Check \d+:/);
+    expect(card.getAttribute("aria-label")).toMatch(/^Step \d+:/);
     expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
     expect(within(card).getByTestId("check-status").textContent).toContain("Passed 13 of 14 runs");
     expect(card.textContent).not.toMatch(/verified|reproduc|ran it/i);

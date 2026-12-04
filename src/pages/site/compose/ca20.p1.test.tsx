@@ -44,7 +44,7 @@ describe("CA-20 P1 · menu items that apply are always there", () => {
   it("offers Split session here on a tile that is not first in its session, and Merge with the session above on a session that is not first, with no switch", async () => {
     await twoSessions();
     fireEvent.click(screen.getByRole("button", { name: "Expand Session 2" }));
-    fireEvent.keyDown(await screen.findByRole("button", { name: "Prompt 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Step 3 options" }), { key: "Enter" });
     expect(await screen.findByRole("menuitem", { name: "Split session here" })).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     fireEvent.keyDown(screen.getByRole("button", { name: "Session 2 options" }), { key: "Enter" });
@@ -74,7 +74,7 @@ describe("CA-20 P1 · every greyed item has a reason", () => {
 
   it("says why on a tile's Move up, Move down and Move to session", async () => {
     await oneSession();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     await screen.findByRole("menuitem", { name: "Move up" });
     expect(reasonOf("Move up")).toBe("Already the first step");
     expect(reasonOf("Move down")).toBe("Already the last step");
@@ -83,7 +83,7 @@ describe("CA-20 P1 · every greyed item has a reason", () => {
 
   it("every greyed menu item, in every menu of a one-session draft, is described", async () => {
     await oneSession();
-    for (const name of ["Prompt 1 options", "Session 1 options"]) {
+    for (const name of ["Step 1 options", "Session 1 options"]) {
       fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
       await screen.findAllByRole("menuitem");
       for (const item of screen.getAllByRole("menuitem").filter((entry) => entry.getAttribute("aria-disabled") === "true")) {

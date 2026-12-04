@@ -52,7 +52,7 @@ describe("on the draft", () => {
   it("Duplicate puts a copy directly below, as one step Undo takes back", async () => {
     await mountCa20(seedCa20);
     const before = tops().length;
-    openMenu("Prompt 2 options");
+    openMenu("Step 2 options");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
     await waitFor(() => expect(tops()).toHaveLength(before + 1), { timeout: 15_000 });
     const order = tops().map((r) => r.id as string);
@@ -66,7 +66,7 @@ describe("on the draft", () => {
 
   it("Convert keeps the tile's id, and Undo turns it back", async () => {
     await mountCa20(seedCa20);
-    openMenu("Prompt 1 options");
+    openMenu("Step 1 options");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Convert to agent…" }));
     await waitFor(() => expect(nodeRow(IDS.p1)?.type).toBe("agent_config"), { timeout: 15_000 });
     expect((nodeRow(IDS.p1)?.payload as { system_prompt: string }).system_prompt).toBe("Write the login page");
@@ -78,7 +78,7 @@ describe("on the draft", () => {
 
   it("Convert asks when something would be lost, and Cancel changes nothing", async () => {
     await mountCa20(seedCa20);
-    openMenu(screen.getAllByRole("button", { name: /^Prompt \d+ options$/ }).map((b) => b.getAttribute("aria-label"))[2] as string);
+    openMenu(screen.getAllByRole("button", { name: /^Step \d+ options$/ }).filter((b) => b.closest('[data-kind="prompt"]')).map((b) => b.getAttribute("aria-label"))[2] as string);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Convert to agent…" }));
     const ask = await screen.findByTestId("convert-window");
     expect(within(ask).getByText("These won't carry over: Effort.")).toBeTruthy();
@@ -89,7 +89,7 @@ describe("on the draft", () => {
 
   it("greys Convert to manual step, with its reason, when there is no tool", async () => {
     await mountCa20(seedCa20);
-    openMenu("Prompt 1 options");
+    openMenu("Step 1 options");
     const item = await screen.findByRole("menuitem", { name: "Convert to manual step…" });
     expect(item.getAttribute("aria-disabled")).toBe("true");
     expect(item.getAttribute("title")).toBe(CONVERT_COPY.needsTool);
@@ -97,14 +97,14 @@ describe("on the draft", () => {
 
   it("Ungroup is not in the menu of a tile that is in no group", async () => {
     await mountCa20(seedCa20);
-    openMenu("Prompt 2 options");
+    openMenu("Step 2 options");
     await screen.findByRole("menuitem", { name: "Duplicate" });
     expect(screen.queryByRole("menuitem", { name: "Ungroup" })).toBeNull();
   });
 
   it("Ungroup takes a tile out of its group, and the group ends with one left", async () => {
     await mountCa20(seedCa20);
-    openMenu("Prompt 1 options");
+    openMenu("Step 1 options");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Ungroup" }));
     await waitFor(() => expect((draftRow()?.making as { reference_groups?: unknown[] }).reference_groups ?? []).toHaveLength(0), { timeout: 15_000 });
     expect(await screen.findByText("Ungrouped Prompt 1 from Login flow")).toBeTruthy();

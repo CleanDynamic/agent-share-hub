@@ -99,7 +99,7 @@ describe("the build page, every kind with its optional details empty (CA-15 P12)
     page(bare());
     expect(within(byKind("system_prompt")).getByText("Write in plain English.")).toBeTruthy();
     expect(within(byKind("dataset")).getByText("Support tickets")).toBeTruthy();
-    expect(byKind("repo").getAttribute("aria-label")).toBe("GitHub repository 11: acme/shop");
+    expect(byKind("repo").getAttribute("aria-label")).toBe("Step 11: acme/shop");
   });
 });
 

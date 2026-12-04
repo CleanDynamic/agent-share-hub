@@ -55,7 +55,7 @@ describe("StepsList", () => {
     const onCopy = vi.fn().mockResolvedValue(true);
     const steps = view("list", { onCopy });
     const announce = mountList(steps);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["Copy"]);
     await act(async () => {

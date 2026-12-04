@@ -53,7 +53,7 @@ describe("a system prompt tile", () => {
   it("has its type line, its title, its text with each variable drawn as a chip, braces left off, and a footer of facts", () => {
     show([system()]);
     const tile = card("system_prompt");
-    expect(tile.getAttribute("aria-label")).toBe("System prompt 1: Brand voice");
+    expect(tile.getAttribute("aria-label")).toBe("Step 1: Brand voice");
     expect(within(tile).getByTestId("system_prompt-eyebrow").textContent).toBe("System prompt · Applies to 0 prompts");
     expect(within(tile).getByTestId("system-prompt-text").textContent).toBe("Write in tone. Never use buzzwords.");
     expect(within(tile).getAllByTestId("variable-chip").map((chip) => chip.textContent)).toEqual(["tone"]);
@@ -101,7 +101,7 @@ describe("a GitHub repository tile", () => {
   it("is titled by owner and name, with its link and no body when it has no description or usage", () => {
     show([repo()]);
     const tile = card("repo");
-    expect(tile.getAttribute("aria-label")).toBe("GitHub repository 1: acme/shop");
+    expect(tile.getAttribute("aria-label")).toBe("Step 1: acme/shop");
     expect(within(tile).getByTestId("repo-eyebrow").textContent).toBe("GitHub repository · Third-party");
     expect(within(tile).queryByTestId("repo-tile")).toBeNull();
     const link = within(tile).getByRole("link", { name: "Open on GitHub" });
