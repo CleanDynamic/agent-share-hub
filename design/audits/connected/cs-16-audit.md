@@ -89,10 +89,11 @@ Each check is run by `cs-16-audit.spec.ts`, desktop Chromium.
 | The post group | Enter folds, Space unfolds | | stays on the head |
 | A session | Enter on Collapse | Enter on Expand | stays on the toggle |
 | A part ("Collapse Part 2") | Enter | Enter | stays on the toggle |
+| A session's window, from its name ("Session 3 · Claude Code"), at 1440, 900 and 390 | Enter on the name | Escape | to the name (**added after review**) |
 
 The fix: `BuildSteps.tsx` didn't record what opened a titled box's notepad, so focus fell to the body when it closed. It now keeps the opener in `boxOpener` and passes it as the Notepad's `returnFocusTo`.
 
-Not checked, because the build page offers no row for it: a session's window. It opens only from a link or an address (listed under findings).
+A session's window opened only from a link or an address when this audit was first run. After review the session's name on the build page opens it: read only, a sheet on a phone and a dialog from 768 (`SessionHead`'s `onOpenWindow`, `BuildSteps`).
 
 ## 5. Words
 
@@ -105,24 +106,20 @@ Not checked, because the build page offers no row for it: a session's window. It
 | "Publish {title}" | `components/compose/PublishSheet.tsx` | fixed: "Post {title}" |
 | "Publish" | `compose/phone/PhoneEditor.tsx`, the preview's primary | fixed: `PHONE_EDITOR_COPY.post`, "Post" |
 | "Published. It is in the Gallery now." | `compose/ComposeView.tsx` | fixed: `COMPOSE_VIEW_COPY.posted`, "Posted. It is in the Gallery now.", as SandboxView words it |
-| "Publish" | `article/ArticleEditor.tsx`, `canvas/CanvasToolbar.tsx` | listed: old editors outside the CS pages |
-| "Publish as a reusable template for the Architect track." | `remix/RemixSettingsRow.tsx` | listed: old remix settings |
-| "Writing build explanations, when a maker asks" | `content/legal/privacy.ts` | listed: legal text, which the scanners skip on purpose |
+| "Publish" | `article/ArticleEditor.tsx`, `canvas/CanvasToolbar.tsx` | fixed after review: "Post" (both still routed, so renamed rather than removed) |
+| "Publish as a reusable template for the Architect track." | `remix/RemixSettingsRow.tsx` | fixed after review: "Post as a reusable template…" |
+| "Publish '{title}'?" | `pages/PostPreview.tsx` (found by reading the source; the scan's filter passes over it) | fixed after review: "Post '{title}'?" |
+| "Publishes mostly in …" | `lib/profile/recomputeDerivedBio.ts` | fixed after review: "Posts mostly in …" |
+| "Writing build explanations, when a maker asks" | `content/legal/privacy.ts` | left: legal text, which the scanners skip on purpose |
 
-On-screen "Publish" text that the bundle scan's filter passes over but a read of the source finds:
+After review the scan finds no Publish word in the bundle; the privacy policy's "maker" is the one out word left.
 
-- `pages/PostPreview.tsx`: "Publish '{title}'?"
-- the CA-25 checklist comments in SandboxView and publishChecklist
+## 6. Findings, and what review decided
 
-Both are listed. The second are comments, not text.
-
-## 6. Findings for the report
-
-1. Rebuild from a session copies every step of the build, not only the steps from that session on.
-2. A step attached to a freshly made OpenBuilds post reads "No longer in the build" on the post page.
-3. A code step attached to a post shows an empty well, because the reader selects only `payload->>text`.
-4. A suggestion tile in the comment box offers "Remove the output".
-5. On the build page a session's window opens only from a link or an address.
-6. Tile labels read "Prompt 1" while the window says "Step 1".
-7. The Map draws dark tiles in Noon (see `build-page-map-noon-1440.png`).
-8. Many CS e2e specs still look for "Publish" (for example `rebuilds.spec.ts`), and need "Post" after CS-15.
+1. Rebuild from a session copies every step of the build. **Kept**: CONNECTIVITY.md section 6.
+2. A step attached to a freshly made OpenBuilds post read "No longer in the build", and a code step's well was empty. **Fixed**: while the build is read, PieceView draws the saved copy and says nothing of the kind (the line waits until the build is read and the step is not in it), and the post reader reads an attached step's whole payload, so a code step's lines draw as on the build page.
+3. A suggestion tile in the comment box offered "Remove the output". **Removed**.
+4. Tile labels read "Prompt 1" while the window said "Step 1". **"Step n" wherever a label is needed**: the badge keeps the number and "Prompt" stays the kind word (tile names, options, rename fields, colour buttons, drag handles, "Attached to step 2", the phone Map, the attach picker).
+5. The Map drew dark tiles in Noon. **Fixed**: each tile re-declares the page's theme tokens (`themeScope`), so a Noon page's tiles are Noon tiles on any paint; the builder's paint stays (see `build-page-map-noon-1440.png`).
+6. A session's window opened only from a link or an address. **Fixed**: its name opens it, read only, by width tier.
+7. Specs that still pressed "Publish" press "Post".
