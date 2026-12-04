@@ -64,7 +64,8 @@ function StepsShot({ phone, from }: { phone: boolean; from: "library" | "post" }
 export function PiecesShot({ place, collapsed, phone }: { place: string | null; collapsed: boolean; phone: boolean }) {
   useEffect(() => {
     if (!collapsed) return;
-    document.querySelector<HTMLButtonElement>('[data-testid="piece-view-toggle"]')?.click();
+    /* On a phone the head has no words: the part's own chevron folds it. */
+    document.querySelector<HTMLButtonElement>('[data-testid="piece-view-toggle"], [data-testid="workstream-group"] button[aria-expanded="true"]')?.click();
   }, [collapsed, place]);
   const row = savedItemRow(ITEM, new Map(), NOW);
   return (
