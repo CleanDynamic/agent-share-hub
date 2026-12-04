@@ -114,7 +114,7 @@ describe("on the page", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]), { timeout: 15_000 });
-    await waitUndo("Moved Prompt 2 up");
+    await waitUndo("Moved Step 2 up");
     fireEvent.click(undoButton());
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p1, IDS.p2]), { timeout: 15_000 });
     fireEvent.click(redoButton());
@@ -163,7 +163,7 @@ describe("on the page", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]), { timeout: 15_000 });
-    await waitUndo("Moved Prompt 2 up");
+    await waitUndo("Moved Step 2 up");
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
     await waitFor(() => expect(ids()).not.toContain(IDS.p1), { timeout: 15_000 });
@@ -171,7 +171,7 @@ describe("on the page", () => {
     fireEvent.click(undoButton());
     await waitFor(() => expect(ids()).toContain(IDS.p1), { timeout: 15_000 });
     expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]);
-    await waitUndo("Moved Prompt 2 up");
+    await waitUndo("Moved Step 2 up");
     fireEvent.click(undoButton());
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p1, IDS.p2]), { timeout: 15_000 });
     fireEvent.click(redoButton());

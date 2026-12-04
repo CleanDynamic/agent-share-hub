@@ -120,7 +120,7 @@ describe("everything at once, on the build page", () => {
       "changes its checklist each round",
       // P10 (the trained model's line is read in the Result's window from CS-04)
       // CA-04: tiles inside tiles, the goal, MCP
-      "Attached to prompt 1",
+      "Attached to step 1",
       "Worked until the order form passes its tests · at most 40 turns · reached in 12",
       "MCP server · at a web address · sign in with your github account",
     ];

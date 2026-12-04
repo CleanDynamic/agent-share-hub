@@ -5,7 +5,7 @@
 // nothing is written. The words of a link are the maker's: renaming a part changes nothing in the post, and a link
 // whose part is gone is drawn as plain words (`refLook` says `gone`).
 
-import { groupKey, groupKind, groupOfStep, shownGroups, stepTitle, type SessionGroup, type Step } from "./graph";
+import { groupKey, groupKind, groupOfStep, shownGroups, stepLabel, stepTitle, type SessionGroup, type Step } from "./graph";
 import { partLabelsOf } from "./making";
 import { dayRange } from "./stages";
 import { GROUP_MIN_MEMBERS, groupTo, type ReferenceGroup } from "./referenceGroups";
@@ -252,7 +252,7 @@ export function shownName(entry: Pick<RefEntry, "kind" | "number" | "title" | "e
   if (!entry) return "";
   if (entry.kind === "Session" || entry.kind === "Part") return entry.eyebrow;
   if (entry.kind === GROUP_REF_COPY.kind) return entry.title;
-  return entry.number ? `${entry.kind} ${entry.number}` : entry.title;
+  return entry.number ? stepLabel(entry.number) : entry.title;
 }
 
 /** Each group of two or more as a link target: its colour, its name after the words, and its members for the hover card. */
@@ -313,7 +313,8 @@ export function linkPanelLists(groups: readonly RefGroup[], lookup: ReadonlyMap<
   const grouped = new Set(groupEntries.flatMap((entry) => entry.group?.members.map((member) => member.to) ?? []));
   const panelGroups = groupEntries
     .map((entry) => ({ entry, members: (entry.group?.members ?? []).map((member) => member.shown).join(", "), count: entry.group?.members.length ?? 0 }))
-    .filter((group) => !query.trim() || refMatches({ title: `${group.entry.title} ${group.members}`, kind: group.entry.kind, number: "" }, query));
+    /* A member is drawn as "Step 3"; its kind and title are searched as well, so "check" still finds the group a check is in. */
+    .filter((group) => !query.trim() || refMatches({ title: `${group.entry.title} ${group.members} ${(group.entry.group?.members ?? []).map((member) => `${member.kind} ${member.title}`).join(" ")}`, kind: group.entry.kind, number: "" }, query));
   const rows: PanelRow[] = [];
   for (const group of groups) {
     for (const entry of group.entries) {

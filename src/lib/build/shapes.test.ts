@@ -287,7 +287,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     ]);
     expect(groups[1].goal).toEqual({ condition: "the order form passes its tests", atMost: 40, reached: "reached", turns: 12 });
     const [code] = steps[1].sentWith ?? [];
-    expect([code.id, code.inside?.label, code.sentWith?.[0].id, code.sentWith?.[0].inside?.label]).toEqual(["o-c1", "prompt 2", "o-f1", "order-form.tsx"]);
+    expect([code.id, code.inside?.label, code.sentWith?.[0].id, code.sentWith?.[0].inside?.label]).toEqual(["o-c1", "step 2", "o-f1", "order-form.tsx"]);
     const setup = setupItemsOf(tree, groupKey(groups[1]));
     expect(setup.map((item) => [item.kind, item.name])).toEqual([
       ["instructions", "CLAUDE.md"],
@@ -308,7 +308,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     const view = { steps, results: readerResults(tree), need: whatYouNeed(steps, tree, m), counts: buildCounts(steps), map: readerMap(tree, m), mapAvailable: true, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
     const text = container.textContent ?? "";
-    for (const said of ["Attached to prompt 2", "Attached to order-form.tsx", "menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
+    for (const said of ["Attached to step 2", "Attached to order-form.tsx", "menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
       expect(text, said).toContain(said);
     }
     // CS-02: the session heads are the composer's; Setup is read in the session's window (CS-04).

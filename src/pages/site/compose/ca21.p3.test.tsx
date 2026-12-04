@@ -56,7 +56,7 @@ describe("picking a tile up", () => {
     mountList();
     const [first] = tileIds();
     await pickUp(grip(first));
-    expect(said()).toMatch(/^Picked up Prompt 1\. Session 1, 1 of \d+\.$/);
+    expect(said()).toMatch(/^Picked up Step 1\. Session 1, 1 of \d+\.$/);
     expect(screen.getByTestId("nest-said").getAttribute("aria-live")).toBeNull();
   });
 });
@@ -88,9 +88,9 @@ describe("holding a tile over another session", () => {
     const [id, session, options] = (props.onMoveToSession as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(id).toBe(first);
     expect(session).toBe(keys()[1]);
-    expect(options).toMatchObject({ sentence: "Moved Prompt 1 to Session 2", notice: true });
+    expect(options).toMatchObject({ sentence: "Moved Step 1 to Session 2", notice: true });
     expect(options.order[0]).toBe(first);
-    expect(said()).toBe("Moved Prompt 1 to Session 2.");
+    expect(said()).toBe("Moved Step 1 to Session 2.");
     // The new order shows at once, before the write is back.
     expect(tile(first).getAttribute("data-skel-container")).toBe(keys()[1]);
   });
@@ -195,7 +195,7 @@ describe("the two half-second holds, by the pointer", () => {
     act(() => void vi.advanceTimersByTime(499));
     expect(said()).not.toMatch(/^Attach to/);
     act(() => void vi.advanceTimersByTime(10));
-    expect(said()).toMatch(/^Attach to Prompt/);
+    expect(said()).toMatch(/^Attach to Step/);
     // The place leaves while it is the target: the held tile is out of every session.
     expect(target.getAttribute("data-skel-id")).toBe(ids[2]);
     vi.useRealTimers();

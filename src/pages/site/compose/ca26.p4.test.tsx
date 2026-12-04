@@ -189,7 +189,7 @@ describe("the list's keyboard moves (CA-21's lines)", () => {
     expect(keys().length).toBeGreaterThan(0);
     const grip = screen.getAllByTestId("drag-handle")[0];
     await pickUp(grip);
-    await waitFor(() => expect(heard()).toMatch(/^Picked up Prompt 1\. Session 1, 1 of \d+\.$/));
+    await waitFor(() => expect(heard()).toMatch(/^Picked up Step 1\. Session 1, 1 of \d+\.$/));
     await press("ArrowDown");
     await waitFor(() => expect(heard()).toMatch(/^Over /));
     await press("Escape");

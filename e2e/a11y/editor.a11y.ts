@@ -113,10 +113,10 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   // Reorder with the keyboard drag: the grip, Space, ArrowUp, Space.
   await pressTo(page, "ArrowLeft", /"Move Step 2"/);
   await page.keyboard.press("Space");
-  await expect(page.getByTestId("nest-said")).toHaveText(/^Picked up Prompt 2\./);
+  await expect(page.getByTestId("nest-said")).toHaveText(/^Picked up Step 2\./);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Space");
-  await expect(page.getByTestId("nest-said")).toHaveText(/^Moved Prompt 2 to 1 of 2/);
+  await expect(page.getByTestId("nest-said")).toHaveText(/^Moved Step 2 to 1 of 2/);
   // The second tile shows its new title now.
   await expect.poll(() => tileTitles(page)).toEqual(["Date check", "Rename the photos by the date taken"]);
 

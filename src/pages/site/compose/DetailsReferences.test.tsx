@@ -201,7 +201,7 @@ describe("a single colour", () => {
     const v = value({ model: single });
     draw("node:rf-m2", v);
     expect(screen.getByTestId("details-refs-words").textContent).toBe("the data model");
-    expect(screen.getByTestId("details-refs-also").textContent).toBe("Also used by Manual step 6, not grouped");
+    expect(screen.getByTestId("details-refs-also").textContent).toBe("Also used by Step 6, not grouped");
     fireEvent.click(screen.getByRole("button", { name: COPY.goTo }));
     expect(v.onGoTo).toHaveBeenCalledWith("node:rf-m2");
   });
