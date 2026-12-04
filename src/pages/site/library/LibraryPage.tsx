@@ -484,7 +484,7 @@ export default function LibraryPage() {
             onChange: (next) => setVersionChoice({ id: item.id, value: next }),
             saved: lines.saved,
             current: lines.current,
-            changed: `Edited ${ageWords(status?.version ?? "", now)}. Your saved copy is unchanged and still works.`,
+            changed: `Edited ${ageWords(status?.version ?? "", now)}. Your saved copy is unchanged.`,
           }
         : undefined,
       title: itemTitle(item),
