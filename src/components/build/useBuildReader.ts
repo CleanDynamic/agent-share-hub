@@ -13,7 +13,7 @@ const STALE = 60_000;
 
 export interface BuildReading {
   /** Read and found, and live (not a draft someone else may not read). */
-  state: "loading" | "found" | "missing";
+  state: "loading" | "found" | "missing" | "failed";
   view: ReaderBuildView | null;
   published: boolean;
   build: { id: string; slug: string | null; title: string | null; builderId: string | null } | null;
@@ -28,6 +28,7 @@ export function useBuildReader(slug: string | null | undefined, enabled = true):
   const files = media.data;
   return useMemo<BuildReading>(() => {
     if (!on) return { state: "missing", view: null, published: false, build: null };
+    if (record.isError || media.isError) return { state: "failed", view: null, published: false, build: null };
     if (record.isPending || (data && media.isPending)) return { state: "loading", view: null, published: false, build: null };
     if (!data) return { state: "missing", view: null, published: false, build: null };
     const map = new Map<string, ReaderMedia>((files ?? []).map((row) => [row.id, row]));
@@ -37,5 +38,5 @@ export function useBuildReader(slug: string | null | undefined, enabled = true):
       published: data.build.status !== "draft",
       build: { id: data.build.id, slug: data.build.slug ?? null, title: data.build.title ?? null, builderId: data.build.creator_id ?? null },
     };
-  }, [on, data, files, record.isPending, media.isPending]);
+  }, [on, data, files, record.isPending, record.isError, media.isError, media.isPending]);
 }

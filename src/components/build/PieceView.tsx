@@ -202,7 +202,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
   const title = build.title?.trim() || null;
   const longer = piece.kind !== "step" && slice.count > 1;
-  const gone = source === "saved" && prefer !== "saved";
+  const gone = source === "saved" && prefer !== "saved" && reading.state !== "failed";
   const label = copy?.old ? PIECE_VIEW_COPY.old : null;
   const entry = slice.steps[0];
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
