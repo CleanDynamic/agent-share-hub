@@ -22,7 +22,7 @@ import { useBuildHistoryContext } from "./useBuildHistory";
 import { DONE, COPY_LINK_FAILED } from "@/lib/copy/copy";
 
 export const PUBLISHED_COPY = {
-  options: "Published build options",
+  options: "Posted build options",
   viewLive: "View live",
   copyLink: "Copy link",
   copied: DONE.linkCopied,

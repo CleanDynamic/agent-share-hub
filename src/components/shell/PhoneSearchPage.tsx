@@ -111,7 +111,7 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
               ref={input}
               type="search"
               aria-label="Search builds"
-              placeholder="Search builds, makers, tools"
+              placeholder="Search builds, builders, tools"
               maxLength={SEARCH_MAX}
               value={value}
               onChange={(event) => setValue(event.target.value)}

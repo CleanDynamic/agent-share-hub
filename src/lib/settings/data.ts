@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SettingsError } from "./useAction";
 
 export const DELETE_STATEMENT =
-  "Deleting your account removes your profile, your builds, drafts, topics, replies, comments, likes, follows, saves, collections and messages you sent. Rebuilds other people made from your builds stay, and say the original was removed. Replies in other people's topics are replaced by \"This reply was removed\" so the conversation still makes sense. This can't be undone.";
+  "Deleting your account removes your profile, your builds, drafts, posts, replies, comments, likes, follows, saves, collections and messages you sent. Rebuilds other people made from your builds stay, and say the original was removed. Replies in other people's posts are replaced by \"This reply was removed\" so the conversation still makes sense. This can't be undone.";
 
 export const DATA_COPY = {
   accountDeleted: "Your account was deleted.",

@@ -106,7 +106,7 @@ interface Shown {
   item?: LibrarySavedItem;
 }
 
-const ITEM_COLUMN: Record<LibraryKind, string> = { all: "Item", builds: "Build", parts: "Part", sessions: "Session", steps: "Step", "filter-sets": "Filter set", topics: "Topic" };
+const ITEM_COLUMN: Record<LibraryKind, string> = { all: "Item", builds: "Build", parts: "Part", sessions: "Session", steps: "Step", "filter-sets": "Filter set", topics: "Post" };
 const COUNTED_KINDS = new Set(["part", "step", "session"]);
 
 /** A query that is switched off (waiting on another, or not this page's) sits at pending and idle for ever: it is not out. */

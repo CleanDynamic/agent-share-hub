@@ -89,7 +89,7 @@ export const privateLine = (handle: string): string => `@${handle}'s profile is 
 export const FEED_OPTIONS: readonly { value: FeedFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "builds", label: "Builds" },
-  { value: "topics", label: "Topics" },
+  { value: "topics", label: "Posts" },
   { value: "replies", label: "Replies" },
 ];
 
@@ -130,7 +130,7 @@ export function emptyFeed(filter: FeedFilter, own: boolean): EmptyFeed {
     case "builds":
       return { line: "No builds yet.", action: own ? { label: "New build", to: "/compose/new" } : null };
     case "topics":
-      return { line: "No topics yet.", action: own ? { label: "New topic", to: "/openbuilds?new=1" } : null };
+      return { line: "No posts yet.", action: own ? { label: "New post", to: "/openbuilds?new=1" } : null };
     case "replies":
       return { line: "No replies yet.", action: null };
     case "notes":
@@ -143,7 +143,7 @@ export function emptyFeed(filter: FeedFilter, own: boolean): EmptyFeed {
 /** `Replied to @kit in <space>`, or `Replied to @kit's topic` when the topic is in no space. */
 export function repliedToLine(rootHandle: string | null, spaceName: string | null): string {
   const who = rootHandle ? `@${rootHandle}` : "someone";
-  return spaceName ? `Replied to ${who} in ${spaceName}` : `Replied to ${who}'s topic`;
+  return spaceName ? `Replied to ${who} in ${spaceName}` : `Replied to ${who}'s post`;
 }
 
 /** `Rebuilt from @maya`, or the source's title when the handle is not known. */

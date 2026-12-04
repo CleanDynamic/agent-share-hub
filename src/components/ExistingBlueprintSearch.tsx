@@ -63,7 +63,7 @@ export function ExistingBlueprintSearch({
   return (
     <div className="rounded-xl border border-border p-4 space-y-3" style={{ backgroundColor: "var(--recess)" }}>
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-bold text-foreground">Your published blueprints</h4>
+        <h4 className="text-sm font-bold text-foreground">Your posted blueprints</h4>
         <button type="button" onClick={onClose} className="p-1 rounded hover:bg-muted text-muted-foreground">
           <X className="h-4 w-4" />
         </button>
@@ -113,7 +113,7 @@ export function ExistingBlueprintSearch({
           </div>
         ) : (
           <div className="py-6 text-center space-y-2">
-            <p className="text-xs text-muted-foreground">No published blueprints found. Upload a blueprint first, then return to create your project.</p>
+            <p className="text-xs text-muted-foreground">No posted blueprints found. Upload a blueprint first, then return to create your project.</p>
             <a href="/upload" className="text-xs text-primary hover:underline">Upload a blueprint</a>
           </div>
         )}

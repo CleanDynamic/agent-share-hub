@@ -23,14 +23,14 @@ export const FRAMEWORK_COPY = {
 export const COMPATIBLE_MODELS_MAX = 8;
 export const COMPATIBLE_COPY = {
   add: "Add compatible models",
-  shown: "The maker says it also works with:",
+  shown: "The builder says it also works with:",
 } as const;
 
 /* ── Model routing ── */
 
 export const ROUTING_MODES = ["fixed", "maker_switches", "router"] as const;
 export type RoutingMode = (typeof ROUTING_MODES)[number];
-export const ROUTING_LABEL: Record<RoutingMode, string> = { fixed: "Always this model", maker_switches: "The maker switches it", router: "Chosen by a router" };
+export const ROUTING_LABEL: Record<RoutingMode, string> = { fixed: "Always this model", maker_switches: "The builder switches it", router: "Chosen by a router" };
 export const ROUTING_RULE_MAX = 120;
 export const ROUTING_COPY = { label: "Model routing", rule: "The rule", rulePlaceholder: "cheapest open model that week", router: "Router", needsRouter: "Name the router that chooses the model." } as const;
 

@@ -10,7 +10,7 @@ export default function ReportPage() {
       name="report"
       text={report}
       seoTitle="Report a problem"
-      description="How to report a build, a comment, a topic or a reply, how to block someone, and how to appeal a decision."
+      description="How to report a build, a comment, a post or a reply, how to block someone, and how to appeal a decision."
       path="/report"
       view={<FooterPageView text={report} path="/report" />}
     />

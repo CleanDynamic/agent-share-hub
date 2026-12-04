@@ -70,7 +70,7 @@ export function DiscussionCompose({
           <div style={{ flex: 1, minWidth: 0 }}>
             <textarea
               {...form.register('description')}
-              placeholder="What's on your mind? Share a question, challenge, or thought..."
+              placeholder="What's on your mind? Share a question or thought..."
               onChange={e => {
                 form.setValue('description', e.target.value);
                 adjustHeight(e.target);

@@ -67,7 +67,7 @@ export async function listSiteHiddenPosts(limit = SITE_HIDDEN_PAGE): Promise<Sit
     id: row.id,
     rootId: row.root_id,
     kind: row.parent_id === null ? "topic" : "reply",
-    text: excerpt(row.body) || (row.parent_id === null ? "A topic" : "A reply"),
+    text: excerpt(row.body) || (row.parent_id === null ? "A post" : "A reply"),
     hiddenAt: row.site_hidden_at,
     href: row.parent_id === null ? `/openbuilds/topics/${row.root_id}` : `/openbuilds/topics/${row.root_id}#reply-${row.id}`,
   }));

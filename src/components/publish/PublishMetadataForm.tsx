@@ -116,8 +116,8 @@ const POST_TYPE_THEMES: Record<PostType, PostTypeTheme> = {
     accent: "var(--action)",
     accentSoft: "color-mix(in srgb, var(--action) 10%, transparent)",
     publishGradient: "var(--action)",
-    pageTitle: "Publish blueprint",
-    publishedToast: "Blueprint published",
+    pageTitle: "Post blueprint",
+    publishedToast: "Blueprint posted",
     updatedToast: "Blueprint updated",
   },
   blog: {
@@ -127,8 +127,8 @@ const POST_TYPE_THEMES: Record<PostType, PostTypeTheme> = {
     accent: "var(--evidence)",
     accentSoft: "color-mix(in srgb, var(--evidence) 10%, transparent)",
     publishGradient: "var(--evidence)",
-    pageTitle: "Publish blog",
-    publishedToast: "Blog published",
+    pageTitle: "Post blog",
+    publishedToast: "Blog posted",
     updatedToast: "Blog updated",
   },
 };
@@ -226,7 +226,7 @@ export function PublishMetadataForm({
   onBack,
   onChange,
   isPublishing = false,
-  publishLabel = "Publish",
+  publishLabel = "Post",
   resetSignal = 0,
 }: PublishMetadataFormProps) {
   const [state, dispatch] = useReducer(formReducer, buildInitial(defaultValues));
@@ -267,7 +267,7 @@ export function PublishMetadataForm({
 
   const handlePublish = () => {
     if (!canPublish) {
-      sonnerToast.error("Fill all required fields to publish");
+      sonnerToast.error("Fill all required fields to post");
       return;
     }
     onPublish({ ...state, slug: state.slug.trim().toLowerCase() });
@@ -450,7 +450,7 @@ export function PublishMetadataForm({
               </FieldGroup>
 
               {isBlog && (
-                <FieldGroup label="Topic category">
+                <FieldGroup label="Post category">
                   <div className="flex flex-wrap gap-2">
                     {BLOG_TOPIC_CATEGORIES.map((t) => (
                       <ChipButton
@@ -707,7 +707,7 @@ export function PublishMetadataForm({
             }}
           >
             {isPublishing && <Loader2 size={14} className="animate-spin" />}
-            {isPublishing ? (isUpdate ? "Updating…" : "Publishing…") : publishLabel}
+            {isPublishing ? (isUpdate ? "Updating…" : "Posting…") : publishLabel}
           </button>
           {!canPublish && (
             <div
@@ -722,7 +722,7 @@ export function PublishMetadataForm({
             >
               {slugBlockingPublish
                 ? "That slug is taken — pick another"
-                : "Fill all required fields to publish"}
+                : "Fill all required fields to post"}
             </div>
           )}
         </div>

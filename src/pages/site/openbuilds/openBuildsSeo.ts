@@ -16,7 +16,7 @@ export const TOPIC_DESCRIPTION_MAX = 150;
 
 export const OPENBUILDS_SEO: PageSeo = {
   title: "OpenBuilds",
-  description: "Start a topic with anything, reply with anything. Spaces are made and run by the people in them.",
+  description: "Start a post with anything, reply with anything. Spaces are made and run by the people in them.",
 };
 
 /** A space: `<name> · OpenBuilds.ai`, with its own description. */
@@ -26,7 +26,7 @@ export function spaceSeo(space: { name: string; description: string } | null): P
 
 /** A topic: `<heading> · OpenBuilds.ai`, with the first 150 characters of its text (the heading when it has none). */
 export function topicSeo(topic: { body: string } | null): PageSeo {
-  if (!topic) return { title: `Topic · ${SITE_NAME}`, description: "A topic on OpenBuilds." };
+  if (!topic) return { title: `Post · ${SITE_NAME}`, description: "A post on OpenBuilds." };
   const { heading, text } = splitBody(topic.body);
-  return { title: `${heading || "Topic"} · ${SITE_NAME}`, description: text.slice(0, TOPIC_DESCRIPTION_MAX) || heading || "A topic on OpenBuilds." };
+  return { title: `${heading || "Post"} · ${SITE_NAME}`, description: text.slice(0, TOPIC_DESCRIPTION_MAX) || heading || "A post on OpenBuilds." };
 }

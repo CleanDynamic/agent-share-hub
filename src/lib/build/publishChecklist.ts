@@ -90,15 +90,15 @@ export interface Checklist {
 export function readyLine(checklist: Pick<Checklist, "required" | "openRequired">): string | null {
   const total = checklist.required.length;
   if (total === 0) return null;
-  return `${total - checklist.openRequired} of ${total} ready to publish`;
+  return `${total - checklist.openRequired} of ${total} ready to post`;
 }
 
 export const CHECKLIST_COPY = {
-  title: "Publish checklist",
+  title: "Post checklist",
   required: "Required",
   recommended: "Recommended",
   close: "Close",
-  publish: "Publish",
+  publish: "Post",
   none: "None added",
   notFilled: "Not filled",
   goTo: "Go to it",
@@ -107,7 +107,7 @@ export const CHECKLIST_COPY = {
   unsentWords: (session: number): string => `Unsent prompt in Session ${session}`,
   /** UX-03 P3: an empty session is not published, so the numbers on the build page match the composer's. */
   emptyWords: (session: number): string => `Session ${session} has no steps`,
-  emptyDetail: "Empty sessions are not published",
+  emptyDetail: "Empty sessions are not posted",
   removeSession: "Remove session",
   /** How much of the unsent text the detail shows. */
   unsentDetail: 80,
@@ -204,7 +204,7 @@ export function publishChecklist(input: ChecklistInput): Checklist {
     openRequired,
     openRecommended,
     line,
-    note: openRequired > 0 ? `Complete ${plural(openRequired, "required item", "required items")} to publish` : null,
+    note: openRequired > 0 ? `Complete ${plural(openRequired, "required item", "required items")} to post` : null,
     canPublish: openRequired === 0,
     // UX-08 P1: a build that opens topics opens the checklist, so the person can choose where they go; it blocks nothing.
     needed: openRequired > 0 || openRecommended > 0 || opens > 0,
@@ -233,7 +233,7 @@ export interface ConfirmRow {
 }
 
 export const CONFIRM_COPY = {
-  title: (title: string): string => `Publish ${title}?`,
+  title: (title: string): string => `Post ${title}?`,
   line: "Visible to anyone with the link.",
   /** CS-12: what posting allows, in one line under the button row. */
   reuse: POSTING_COPY.reuse,
@@ -241,7 +241,7 @@ export const CONFIRM_COPY = {
   private: "Private",
   privateRow: "Your sessions not in the build, Recently removed",
   cancel: "Cancel",
-  publish: "Publish",
+  publish: "Post",
   /** Files named before the rest are counted as `+N`. */
   filesShown: 3,
 } as const;
@@ -293,11 +293,11 @@ const dayOf = (at: Date): number => Date.UTC(at.getFullYear(), at.getMonth(), at
 /** "Published today", "Published yesterday", "Published 2 days ago" to 30, then "Published 3 Oct" ("3 Oct 2025" in another year). */
 export function publishedWords(publishedAt: string | null | undefined, now: Date = new Date()): string {
   const at = publishedAt ? new Date(publishedAt) : null;
-  if (!at || Number.isNaN(at.getTime())) return "Published";
+  if (!at || Number.isNaN(at.getTime())) return "Posted";
   const days = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
-  if (days <= 0) return "Published today";
-  if (days === 1) return "Published yesterday";
-  if (days <= 30) return `Published ${days} days ago`;
+  if (days <= 0) return "Posted today";
+  if (days === 1) return "Posted yesterday";
+  if (days <= 30) return `Posted ${days} days ago`;
   const date = `${at.getDate()} ${MONTHS[at.getMonth()]}`;
-  return at.getFullYear() === now.getFullYear() ? `Published ${date}` : `Published ${date} ${at.getFullYear()}`;
+  return at.getFullYear() === now.getFullYear() ? `Posted ${date}` : `Posted ${date} ${at.getFullYear()}`;
 }

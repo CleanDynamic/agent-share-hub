@@ -117,7 +117,7 @@ export function checkCurrent(view: V<"check">): CheckSeed {
   // The Optional rows' own values: the stored ones, so Save compares like with like.
   const rows = checkRows(payloadOf(view));
   const value = (name: string, key: string): string => rows.find((row) => row.name === name)?.values[key] ?? "";
-  const evidence = rows.find((row) => row.name === "Evidence");
+  const evidence = rows.find((row) => row.name === "Output");
   return {
     tested: check.tested,
     passing: check.passing,

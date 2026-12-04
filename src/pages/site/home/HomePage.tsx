@@ -502,7 +502,7 @@ export function HomePage() {
                       draftTitle={replyDraftTitle({ body: replyEntry.kind === "post" ? replyEntry.body : replyEntry.root.body })}
                       onSent={() => {
                         setReplyAt(null);
-                        toast("Replied.", { action: { label: "Open topic", onClick: () => navigate(topicHref(replyEntry.postId)) } });
+                        toast("Replied.", { action: { label: "Open post", onClick: () => navigate(topicHref(replyEntry.postId)) } });
                         void qc.invalidateQueries({ queryKey: feedKey(scope, userId) });
                       }}
                     />

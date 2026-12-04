@@ -178,7 +178,7 @@ async function write(operation: string, payload: Record<string, unknown>, attach
   if (!userId) throw signedOut(operation);
   const body = { ...payload, attachments: await Promise.all((attachments ?? []).map(attachmentPayload)) };
   const response = await db.rpc("create_post", { p: body });
-  if (response.error) throw postLayerError(operation, response, operation === "createReply" ? "You can't reply there." : "You can't start a topic there.");
+  if (response.error) throw postLayerError(operation, response, operation === "createReply" ? "You can't reply there." : "You can't start a post there.");
   return response.data as string;
 }
 
@@ -233,7 +233,7 @@ export async function editPost(postId: string, edit: PostEdit): Promise<void> {
   };
   const response = await db.from("openbuild_posts").update(patch).eq("id", postId).select("id").limit(1);
   if (response.error) throw postLayerError("editPost", response, "You can't change that post.");
-  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError("editPost", "Only the author can edit a topic or reply.");
+  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError("editPost", "Only the author can edit a post or reply.");
 }
 
 async function moderate(operation: string, postId: string, patch: (userId: string) => Record<string, unknown>): Promise<void> {
@@ -241,7 +241,7 @@ async function moderate(operation: string, postId: string, patch: (userId: strin
   if (!userId) throw signedOut(operation);
   const response = await db.from("openbuild_posts").update(patch(userId)).eq("id", postId).select("id").limit(1);
   if (response.error) throw postLayerError(operation, response);
-  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError(operation, "Only the topic's author or a moderator can do that.");
+  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError(operation, "Only the post's author or a moderator can do that.");
 }
 
 /** Pin a post as its root's author or a moderator of its space. */

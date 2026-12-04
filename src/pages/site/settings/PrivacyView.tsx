@@ -36,7 +36,7 @@ export function PrivacyView({ isPrivate, onTogglePrivate, blocked, onUnblock, bu
         />
         <SettingRow
           last
-          label="Who sees your notes and level"
+          label="Who sees your notes"
           hint="Set in Customise profile, with the rest of how your profile looks."
           control={
             <PageLink to={CUSTOMISE_PROFILE_HREF} style={{ fontSize: 13, color: t.text, textDecoration: "underline", textUnderlineOffset: 3, textDecorationThickness: 1 }}>

@@ -112,7 +112,7 @@ export function FeedPost({
   const phone = x ? x === "phone" : phoneFeed || (phoneOverride ?? windowPhone);
   const xm = x ? X_FEED[x] : null;
   const handle = (makerHandle ?? "").trim();
-  const name = (makerName ?? "").trim() || handle || "Maker";
+  const name = (makerName ?? "").trim() || handle || "Builder";
   const profileHref = handle && !preview ? `/profile/${encodeURIComponent(handle)}` : null;
   const title = (build.title ?? "").trim() || "Untitled build";
   const lines = useMemo(() => classificationLines(classification), [classification]);

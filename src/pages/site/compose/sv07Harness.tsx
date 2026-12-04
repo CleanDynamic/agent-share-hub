@@ -59,15 +59,15 @@ export function faultsIn(samples: readonly Sample[]): string[] {
     }
     const now = layout(sample);
     if (now !== seen[seen.length - 1]) {
-      if (seen.includes(now)) faults.add(`a layout that came back with no maker action (after "${sample.action}")`);
+      if (seen.includes(now)) faults.add(`a layout that came back with no builder action (after "${sample.action}")`);
       seen.push(now);
     }
     for (const session of sample.sessions) {
       const was = before.sessions.find((candidate) => candidate.key === session.key);
       if (!was) continue;
       // Adding the first part puts every session into it: that one change is the maker's.
-      if (was.part !== session.part && !(sample.action === "Add a part" && was.part === "")) faults.add(`a session's part changed with no maker action (after "${sample.action}")`);
-      if (was.number !== null && session.number !== null && was.number !== session.number) faults.add(`a number changed with no maker action (after "${sample.action}")`);
+      if (was.part !== session.part && !(sample.action === "Add a part" && was.part === "")) faults.add(`a session's part changed with no builder action (after "${sample.action}")`);
+      if (was.number !== null && session.number !== null && was.number !== session.number) faults.add(`a number changed with no builder action (after "${sample.action}")`);
     }
   }
   return [...faults];

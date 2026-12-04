@@ -61,7 +61,7 @@ export const EXTRAS_COPY = {
   modelId: "Model ID",
   modelIdHint: "claude-opus-4-5-20251101",
   effort: "Reasoning effort",
-  makersFigure: "Maker's figure",
+  makersFigure: "Builder's figure",
   fromRun: "From the run",
 } as const;
 

@@ -82,7 +82,7 @@ export const CUSTOMISE_COPY = {
 const FEED_ITEMS: readonly { value: FeedFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "builds", label: "Builds" },
-  { value: "topics", label: "Topics" },
+  { value: "topics", label: "Posts" },
   { value: "replies", label: "Replies" },
   { value: "notes", label: "Notes" },
 ];

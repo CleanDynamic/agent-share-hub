@@ -74,7 +74,7 @@ const POST_TYPE_DISPLAY: Record<string, {
   discovery: {
     label: 'Discovery', emoji: '🔍', color: 'var(--cat-agents)',
     bg: 'color-mix(in srgb, var(--cat-agents) 12%, transparent)', border: 'color-mix(in srgb, var(--cat-agents) 25%, transparent)',
-    blueprintLabel: 'Evidence',
+    blueprintLabel: 'Output',
   },
   discussion: {
     label: 'Blog', emoji: '💬', color: 'var(--cat-data)',
@@ -1437,13 +1437,13 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                   onPublish={async () => {
                     const title = form.getValues('title');
                     if (!title || !title.trim()) {
-                      toast({ title: 'Title required', description: 'Add a title before publishing.', variant: 'destructive' });
+                      toast({ title: 'Title required', description: 'Add a title before posting.', variant: 'destructive' });
                       return;
                     }
                     setSubmitting(true);
                     try {
                       const id = await saveDraft(true);
-                      if (!id) throw new Error('Could not save draft before publishing');
+                      if (!id) throw new Error('Could not save draft before posting');
                       try {
                         await flushRecompute(id);
                       } catch (err) {
@@ -1453,7 +1453,7 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                       }
                       navigate(`/publish/${id}`);
                     } catch (err: any) {
-                      toast({ title: screenError(err, 'Could not prepare publish'), variant: 'destructive' });
+                      toast({ title: screenError(err, 'Could not prepare post'), variant: 'destructive' });
                     } finally {
                       setSubmitting(false);
                     }
@@ -2530,7 +2530,7 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                       fontFamily: 'var(--font-ui)',
                     }}
                   >
-                    {submitting ? 'Publishing…' : 'Publish'}
+                    {submitting ? 'Posting…' : 'Post'}
                   </button>
                 </div>
               </div>

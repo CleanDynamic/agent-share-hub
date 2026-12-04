@@ -170,7 +170,7 @@ function modelLines(node: NodeTree, all: readonly NodeTree[], tiles: readonly De
   const servedBy = server ? `served by ${providerName(str((server.payload as unknown as Raw).provider))}${str((server.payload as unknown as Raw).api) ? ` (${str((server.payload as unknown as Raw).api)} API)` : ""}` : engine ? `run with ${engine}` : null;
   const lines = [`Model: ${parts.join(", ")}${servedBy ? `, ${servedBy}` : ""}.`];
   const also = agentFieldsOf(p).compatibleModels ?? [];
-  if (also.length > 0) lines[0] += ` The maker reports it also works with ${join(also)}.`;
+  if (also.length > 0) lines[0] += ` The builder reports it also works with ${join(also)}.`;
   return lines;
 }
 
@@ -347,7 +347,7 @@ function runsLine(payload: Raw, tiles: readonly DeploymentTile[]): string | null
     case "parallel":
       return `Run ${typeof runs?.count === "number" ? count(runs.count) : "several"} at the same time.`;
     case "goal":
-      return `Work towards the goal the maker set${detail ? `: ${detail}` : ""}.`;
+      return `Work towards the goal the builder set${detail ? `: ${detail}` : ""}.`;
     case "script":
       return "Run it from a script.";
     default:
@@ -482,7 +482,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
     const held = gate.blocks.filter((blocked) => inside.has(blocked));
     if (held.length === 0) return [];
     const numbers = held.map((blocked) => flatSteps.find((step) => step.id === blocked)?.number).filter(Boolean) as string[];
-    const who = gate.by === "maker" ? "the maker" : gate.by === "client" ? "the client" : gate.by === "team" ? "someone on the team" : agentLabel(all.find((candidate) => candidate.id === gate.reviewer_agent));
+    const who = gate.by === "maker" ? "the builder" : gate.by === "client" ? "the client" : gate.by === "team" ? "someone on the team" : agentLabel(all.find((candidate) => candidate.id === gate.reviewer_agent));
     return [`Before step${numbers.length === 1 ? "" : "s"} ${join(numbers)}, wait for ${who} to approve ${lowerFirst(gate.approves)}.`];
   });
   add(...gates);

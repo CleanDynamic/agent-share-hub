@@ -145,7 +145,7 @@ export const DECISION_COPY = {
   fewShotHint: "Few-shot sends the examples below in the prompt",
   baseModel: "Base model",
   knownLimits: "Known limits",
-  knownLimitsLine: "Where the maker says it performs badly, one per line, up to 5",
+  knownLimitsLine: "Where the builder says it performs badly, one per line, up to 5",
 } as const;
 
 export interface DecisionFieldsProps {
@@ -470,7 +470,7 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
             />
           ))}
           {Object.keys(draft.answer).length > 0 ? (
-            <SegmentedField<"run" | "maker"> label="Where the answer came from" phone={phone} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Maker's figure" }]} value={draft.source} onChange={(source) => set({ source })} />
+            <SegmentedField<"run" | "maker"> label="Where the answer came from" phone={phone} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={draft.source} onChange={(source) => set({ source })} />
           ) : null}
         </OptionalField>
 

@@ -19,8 +19,8 @@ import { text, typedArea, typedField } from "./refinedStyles";
 
 import { textStep } from "@/lib/theme/type";
 export const EVIDENCE_COPY = {
-  kind: "Kind of evidence",
-  url: "Evidence URL",
+  kind: "Kind of output",
+  url: "Output URL",
   metric: "What was measured",
   unit: "Unit",
   before: "Before",

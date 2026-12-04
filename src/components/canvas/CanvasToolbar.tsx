@@ -599,7 +599,7 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
             type="button"
             onClick={onPublish}
             disabled={submitting}
-            title="Publish"
+            title="Post"
             style={{
               display: 'flex', alignItems: 'center', gap: 4,
               padding: '6px 18px',

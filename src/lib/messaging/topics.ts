@@ -55,7 +55,7 @@ export async function getSharedTopics(topicIds: readonly string[]): Promise<Map<
   for (const row of (response.data ?? []) as unknown as TopicRow[]) {
     if (row.parent_id !== null) continue;
     const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    out.set(row.id, { id: row.id, heading: splitBody(row.body).heading || "A topic", handle: author?.username ?? null });
+    out.set(row.id, { id: row.id, heading: splitBody(row.body).heading || "A post", handle: author?.username ?? null });
   }
   return out;
 }
@@ -95,7 +95,7 @@ export async function sendTopicMessage(threadId: string, topicId: string, note?:
     .from("dm_threads")
     .update({
       last_message_at: new Date().toISOString(),
-      last_message_preview: "Shared a topic",
+      last_message_preview: "Shared a post",
       last_message_sender_id: userId,
     })
     .eq("id", threadId);

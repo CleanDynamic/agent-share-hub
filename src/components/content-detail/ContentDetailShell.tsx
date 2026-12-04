@@ -77,11 +77,11 @@ export interface ContentDetailShellProps {
 function formatRelativeTime(date: Date): string {
   const diffMs = Date.now() - date.getTime();
   const diffDays = Math.floor(diffMs / 86400000);
-  if (diffDays <= 0) return "Published today";
-  if (diffDays === 1) return "Published 1d ago";
-  if (diffDays < 30) return `Published ${diffDays}d ago`;
+  if (diffDays <= 0) return "Posted today";
+  if (diffDays === 1) return "Posted 1d ago";
+  if (diffDays < 30) return `Posted ${diffDays}d ago`;
   const m = Math.floor(diffDays / 30);
-  return m === 1 ? "Published 1mo ago" : `Published ${m}mo ago`;
+  return m === 1 ? "Posted 1mo ago" : `Posted ${m}mo ago`;
 }
 
 function formatCount(n: number): string {

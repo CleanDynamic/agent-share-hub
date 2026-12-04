@@ -467,8 +467,8 @@ export function LayerReview({
     return () => window.removeEventListener("keydown", onKey);
   }, [committing, onCancel]);
 
-  const approveLabel = mode === "publish" ? "Approve and publish" : "Approve these";
-  const skipLabel = mode === "publish" ? "Publish without these" : "Not now";
+  const approveLabel = mode === "publish" ? "Approve and post" : "Approve these";
+  const skipLabel = mode === "publish" ? "Post without these" : "Not now";
 
   return createPortal(
     <div

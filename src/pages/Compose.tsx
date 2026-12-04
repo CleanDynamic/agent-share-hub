@@ -296,7 +296,7 @@ export default function Compose() {
       <Shell>
         <Message
           heading="This build isn't yours"
-          detail="Only its creator can edit a build. You can still read it as it was published."
+          detail="Only its creator can edit a build. You can still read it as it was posted."
         >
           <Link
             to={`/b2/${compose.build.slug}`}

@@ -482,7 +482,7 @@ export function ComposeView(props: ComposeViewProps) {
   const statusLine = (
     <>
     <p data-testid="compose-status" style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: textStep.meta, color: t.text2 }}>
-      {published ? "Published" : "Draft"}
+      {published ? "Posted" : "Draft"}
       <SaveLine save={save} lastSavedAt={props.lastSavedAt} pending={props.pendingWrites} onRetry={props.onRetrySave} />
     </p>
     {props.intakeHref ? (
@@ -493,7 +493,7 @@ export function ComposeView(props: ComposeViewProps) {
     </>
   );
 
-  const publishLabel = published ? "Published" : props.publishing ? "Publishing…" : "Publish";
+  const publishLabel = published ? "Posted" : props.publishing ? "Posting…" : "Post";
   // The plain check (publishCheck.ts) blocks Post until a title and a step both exist.
   const publishDisabled = Boolean(published) || props.publishing || needs;
   const lines = needs && !published ? <MissingLines keys={missing} /> : null;

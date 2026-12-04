@@ -97,7 +97,7 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
 /** The picker's groups, in order, each only when it has rows. */
 export const ATTACH_GROUPS: readonly { origin: AttachableWork["origin"]; title: string }[] = [
   { origin: "draft", title: "Your drafts" },
-  { origin: "published", title: "Your published builds" },
+  { origin: "published", title: "Your posted builds" },
   { origin: "earlier_post", title: "Your posts and replies" },
   { origin: "others", title: "Other people's" },
 ];

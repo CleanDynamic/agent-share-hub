@@ -86,7 +86,7 @@ export function notificationHref(n: Notification): string | null {
 /** The words each build kind is written with (rc_notify's messages), should a row arrive without them. */
 const BUILD_MESSAGES: Record<BuildNotificationKind, string> = {
   rebuilt: "rebuilt your build",
-  published: "published a new build",
+  published: "posted a new build",
   reproduced: "ran your build",
   comment: "commented on your build",
   reply: "replied to your comment",
@@ -104,11 +104,11 @@ export function isBuildNotificationKind(kind: string): kind is BuildNotification
 /** UX-07 P5: UX-04's kinds about topics and replies (20261107160000_ux04_notifications.sql), and the words each is written with. */
 export const POST_NOTIFICATION_MESSAGES = {
   post_reply: "replied to your post",
-  post_thread: "replied in your topic",
+  post_thread: "replied in your post",
   post_mention: "mentioned you",
-  post_like: "liked your topic",
+  post_like: "liked your post",
   post_pinned: "pinned your reply",
-  post_started: "started a topic from your build",
+  post_started: "started a post from your build",
 } as const;
 
 export type PostNotificationKind = keyof typeof POST_NOTIFICATION_MESSAGES;

@@ -44,7 +44,7 @@ import { t, tokenAlpha } from "@/lib/theme/tokens";
 export type CentreView = "anatomy" | "sequence";
 
 const TABS: { view: CentreView; label: string; Icon: typeof GitBranch }[] = [
-  { view: "anatomy", label: "Anatomy", Icon: GitBranch },
+  { view: "anatomy", label: "Steps", Icon: GitBranch },
   { view: "sequence", label: "Sequence", Icon: ListOrdered },
 ];
 

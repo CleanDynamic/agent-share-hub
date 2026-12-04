@@ -25,7 +25,7 @@ const endpoints = [
       { name: "type", type: "string", desc: "Filter by content_type (e.g. 'Prompt File', 'Agent Blueprint')" },
       { name: "tool", type: "string", desc: "Filter by AI tool name (e.g. 'ChatGPT', 'Claude')" },
       { name: "difficulty", type: "string", desc: "Filter by difficulty ('Beginner', 'Intermediate', 'Advanced')" },
-      { name: "topic", type: "string", desc: "Filter by topic (e.g. 'Prompt Engineering', 'CI/CD & DevOps')" },
+      { name: "topic", type: "string", desc: "Filter by post (e.g. 'Prompt Engineering', 'CI/CD & DevOps')" },
     ],
     example: `curl "${BASE_URL}/blueprints?type=Agent%20Blueprint&per_page=5"`,
   },

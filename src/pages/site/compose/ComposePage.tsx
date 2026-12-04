@@ -336,7 +336,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     } catch (cause) {
       // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
       console.error("[Compose] publish failed", cause);
-      toast.error("Couldn't publish the build. Try again.", { action: { label: "Retry", onClick: () => void onPublish() } });
+      toast.error("Couldn't post the build. Try again.", { action: { label: "Retry", onClick: () => void onPublish() } });
     }
   };
 

@@ -228,7 +228,7 @@ function ChangeCount({ count }: { count: number }) {
       data-testid="rebuild-change-count"
       title={
         none
-          ? "A rebuild has to change something before it can be published."
+          ? "A rebuild has to change something before it can be posted."
           : "What this rebuild changed about the build it came from."
       }
       style={{

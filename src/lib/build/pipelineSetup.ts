@@ -75,10 +75,10 @@ function harnessLines(check: Step): string[] {
     lines.push(`Collect test cases from ${from}${tag}${set.file ? ` into ${set.file}` : ""}, each with the expected answer${rule}.`);
   }
   const types = (c.harness?.failureTypesWritten ?? []).filter((type) => type.fixIn !== "people");
-  if (types.length > 0) lines.push(`Read the failures first. The maker found: ${types.map((type) => `${type.name} (${type.count} of ${type.read})`).join(", ")}.`);
+  if (types.length > 0) lines.push(`Read the failures first. The builder found: ${types.map((type) => `${type.name} (${type.count} of ${type.read})`).join(", ")}.`);
   for (const type of (c.harness?.failureTypes ?? []).filter((entry) => entry.fixIn === "people" && entry.note)) lines.push(`Ask a person to decide: ${type.note?.replace(/[.\s]+$/, "")}.`);
   for (const grader of c.harness?.graders ?? []) lines.push(graderInstruction(grader, c.harness?.judgeModel, c.harness?.framework ? (toolName(c.harness.framework) ?? c.harness.framework) : undefined));
-  if (c.harness?.runsPerCase) lines.push(`Run each case ${c.harness.runsPerCase} times. Treat mixed results as flaky and read them before trusting a score.`);
+  if (c.harness?.runsPerCase) lines.push(`Run each case ${c.harness.runsPerCase} times. Treat mixed results as flaky and read them before trusting a rating.`);
   const gate = c.harness?.gate;
   if (gate) {
     lines.push(`Add a CI gate in ${toolName(gate.runsIn) ?? gate.runsIn} ${GATE_ON_LABEL[gate.on]}${gate.paths ? ` for changes to ${gate.paths}` : ""} that ${gateRuleClause(gate).replace(", over", " over")}. ${gate.missingResultFails ? "Treat a missing result as a failure." : ""}`.trim());

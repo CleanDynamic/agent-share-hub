@@ -78,12 +78,12 @@ function MetaRow({
   if (post.postType === "blueprint" && post.blueprintMeta) {
     items.push(`${post.blueprintMeta.stageCount} stages`);
     items.push(`${post.blueprintMeta.blockCount} blocks`);
-    items.push(`published ${formatDate(post.publishedAt)}`);
+    items.push(`posted ${formatDate(post.publishedAt)}`);
   } else if (post.postType === "blog" && post.blogMeta) {
     items.push(`${post.blogMeta.readingMinutes} min read`);
-    items.push(`published ${formatDate(post.publishedAt)}`);
+    items.push(`posted ${formatDate(post.publishedAt)}`);
   } else {
-    items.push(`published ${formatDate(post.publishedAt)}`);
+    items.push(`posted ${formatDate(post.publishedAt)}`);
   }
 
   return (

@@ -221,7 +221,7 @@ const findStepIn = (steps: readonly Step[], id: string): Step | null => {
 };
 
 /** Shown when Publish is pressed with no connection. */
-const PUBLISH_OFFLINE = "You're offline. Publish when you reconnect.";
+const PUBLISH_OFFLINE = "You're offline. Post when you reconnect.";
 
 /** The later of two moments, either of which may be missing. */
 /** SV-07 P3: where a jump tab puts a session's head: this far below the sticky header. */

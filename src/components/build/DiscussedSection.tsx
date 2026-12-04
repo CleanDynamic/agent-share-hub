@@ -23,7 +23,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 
 export const DISCUSSED_TITLE = "Discussed in OpenBuilds";
-export const START_TOPIC = "Start a topic about this build";
+export const START_TOPIC = "Start a post about this build";
 /** Rows shown before Show all. */
 export const DISCUSSED_ROWS = 5;
 

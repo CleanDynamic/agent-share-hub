@@ -164,7 +164,7 @@ export function EvidenceRenderer(props: NodeProps) {
             <MediaFigure
               reference={mediaRef}
               resolveMedia={props.resolveMedia}
-              alt={caption ?? props.node.title ?? "Evidence"}
+              alt={caption ?? props.node.title ?? "Output"}
               width={FIGURE_WIDTH}
             />
             {caption ? (

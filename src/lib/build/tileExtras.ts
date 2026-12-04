@@ -228,7 +228,7 @@ export function cleanContextValue(value: unknown): Json | null {
 
 export const TOOL_PERMISSIONS = ["read", "write", "delegated"] as const;
 export type ToolPermission = (typeof TOOL_PERMISSIONS)[number];
-export const TOOL_PERMISSION_LABEL: Record<ToolPermission, string> = { read: "Read only", write: "Read and write", delegated: "Acts as the maker" };
+export const TOOL_PERMISSION_LABEL: Record<ToolPermission, string> = { read: "Read only", write: "Read and write", delegated: "Acts as the builder" };
 
 export const TOOL_PLAN_MAX = 80;
 export const TOOL_SETUP_MAX = 12;
@@ -257,7 +257,7 @@ export const CHECK_METHOD_LABEL: Record<CheckMethod, string> = { manual: "Manual
 
 export const CHECK_REVIEWERS = ["you", "user", "client"] as const;
 export type CheckReviewer = (typeof CHECK_REVIEWERS)[number];
-export const CHECK_REVIEWER_LABEL: Record<CheckReviewer, string> = { you: "Maker", user: "User", client: "Client" };
+export const CHECK_REVIEWER_LABEL: Record<CheckReviewer, string> = { you: "Builder", user: "User", client: "Client" };
 
 export const SCORING_HOWS = ["pass_fail", "metric", "rating", "ab"] as const;
 export type ScoringHow = (typeof SCORING_HOWS)[number];
@@ -407,7 +407,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     evidence: (value) => {
       if (!isRecord(value)) return null;
       // SV-30 P8: a kind says what the evidence is; one kind, one thing attached.
-      if (value.kind !== undefined && value.kind !== null && !EVIDENCE_KINDS.includes(value.kind as EvidenceKind)) throw new ShownError("Evidence is a recording, a video, a measurement, test output or a link.");
+      if (value.kind !== undefined && value.kind !== null && !EVIDENCE_KINDS.includes(value.kind as EvidenceKind)) throw new ShownError("Output is a recording, a video, a measurement, test output or a link.");
       const kind = value.kind as EvidenceKind | undefined | null;
       if (kind === "measurement") {
         const why = measurementRefusal(value.measurement);

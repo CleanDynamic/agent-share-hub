@@ -113,7 +113,7 @@ export function datasetOf(payload: Raw): DatasetFacts {
 
 export const REPO_OWNERSHIPS = ["created", "owned", "third_party"] as const;
 export type RepoOwnership = (typeof REPO_OWNERSHIPS)[number];
-export const REPO_OWNERSHIP_LABEL: Record<RepoOwnership, string> = { created: "Created in this build", owned: "Maker's existing repository", third_party: "Third-party repository" };
+export const REPO_OWNERSHIP_LABEL: Record<RepoOwnership, string> = { created: "Created in this build", owned: "Builder's existing repository", third_party: "Third-party repository" };
 
 export const REPO_USAGES = ["dependency", "copied", "docs", "tool", "context", "fork"] as const;
 export type RepoUsage = (typeof REPO_USAGES)[number];

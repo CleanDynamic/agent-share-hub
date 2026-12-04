@@ -182,7 +182,7 @@ const rowOfDraft = (draft: RowDraft): ComparisonRow => {
   };
 };
 
-const SOURCES = [{ value: "run" as const, label: "From the run" }, { value: "maker" as const, label: "Maker's figure" }];
+const SOURCES = [{ value: "run" as const, label: "From the run" }, { value: "maker" as const, label: "Builder's figure" }];
 
 /** The rows editor: starts from the stored rows, or two empty ones for a comparison that has none. */
 function RowsEditor({ rows, onChange, phone, tiles }: { rows: ComparisonRow[]; onChange: (rows: ComparisonRow[]) => void; phone: boolean; tiles: EvalChoices["tiles"] }) {
@@ -211,7 +211,7 @@ function RowsEditor({ rows, onChange, phone, tiles }: { rows: ComparisonRow[]; o
               <FieldInput phone={phone} mono width={NARROW.date} aria-label={`Cost per item of row ${at + 1}, dollars`} inputMode="decimal" value={draft.cost} placeholder="0.0005" onChange={(event) => edit(at, { cost: decimal(event.target.value) })} />
               <SegmentedField<"run" | "maker"> label={`Where the cost of row ${at + 1} came from`} phone={phone} items={SOURCES} value={draft.costSource === "run" ? "run" : "maker"} onChange={(costSource) => edit(at, { costSource })} />
             </Inline>
-            <LabelText>{`Evidence for row ${at + 1}`}</LabelText>
+            <LabelText>{`Output for row ${at + 1}`}</LabelText>
             <EvidenceControl draft={draft.evidence} prefix={`Row ${at + 1}: `} phone={phone} onChange={(evidence) => edit(at, { evidence })} />
             <SegmentedField<Outcome | "none"> label={`Outcome of row ${at + 1}`} phone={phone} items={[{ value: "none", label: "Not decided" }, ...OUTCOMES_FOR[draft.kind].map((value) => ({ value, label: OUTCOME_LABEL[value] }))]} value={draft.outcome || "none"} onChange={(next) => edit(at, { outcome: next === "none" ? "" : next })} />
             {draft.outcome === "rejected" || draft.outcome === "ruled out" ? (

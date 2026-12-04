@@ -227,7 +227,7 @@ function LeftBones() {
 function RightBones() {
   return (
     <>
-      <SectionBones rows={3} height={56} what="open topics" />
+      <SectionBones rows={3} height={56} what="open posts" />
     </>
   );
 }

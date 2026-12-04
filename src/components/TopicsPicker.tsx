@@ -119,7 +119,7 @@ export function TopicsPicker({ value, onChange }: TopicsPickerProps) {
           type="text"
           value={search}
           onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Search topics..."
+          placeholder="Search posts..."
           className="w-full h-10 pl-9 pr-3 text-sm rounded-xl border border-border bg-card/60 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 ring-offset-background"
         />
       </div>

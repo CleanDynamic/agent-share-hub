@@ -178,7 +178,7 @@ export function goalRefusal(goal: SessionGoal): string | null {
     if ((target.unit ?? "").trim().length > TARGET_UNIT_MAX) return `Unit: ${TARGET_UNIT_MAX} characters max`;
     if (!finiteNumber(target.baseline) || !finiteNumber(target.target)) return "Baseline and target are numbers.";
     if (target.achieved !== undefined && !finiteNumber(target.achieved)) return "What it reached is a number.";
-    if (target.source !== "run" && target.source !== "maker") return "The figure is from the run or the maker.";
+    if (target.source !== "run" && target.source !== "maker") return "The figure is from the run or the builder.";
   }
   return null;
 }

@@ -51,7 +51,7 @@ export function attachmentLabel(attachment: CardAttachment): string {
 
 /** "4 drafts", "2 published builds": each group states what it holds. */
 const heading = (origin: string, count: number): string =>
-  origin === "Your drafts" ? `${count} ${count === 1 ? "draft" : "drafts"}` : `${count} published ${count === 1 ? "build" : "builds"}`;
+  origin === "Your drafts" ? `${count} ${count === 1 ? "draft" : "drafts"}` : `${count} posted ${count === 1 ? "build" : "builds"}`;
 
 /** The half sheet: the reader's drafts and published builds, the queries the desktop picker uses (at the Build size). */
 export function PhoneAttachSheet({
@@ -74,7 +74,7 @@ export function PhoneAttachSheet({
     enabled: open,
     placeholderData: keepPreviousData,
   });
-  const groups = groupAttachable(work.data ?? []).filter((group) => group.title === "Your drafts" || group.title === "Your published builds");
+  const groups = groupAttachable(work.data ?? []).filter((group) => group.title === "Your drafts" || group.title === "Your posted builds");
   return (
     <PhoneBottomSheet open={open} onOpenChange={onOpenChange} title="Attach work" height="half" dirty={false}>
       <div data-testid="attach-sheet" style={{ paddingBottom: 8 }}>

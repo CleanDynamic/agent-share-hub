@@ -55,7 +55,7 @@ export const PHONE_CHIPS: ReadonlyArray<{ kind: ActivityKind; label: string }> =
   { kind: "reply", label: "Replies" },
   { kind: "like", label: "Likes" },
   { kind: "follow", label: "Follows" },
-  { kind: "published", label: "Published" },
+  { kind: "published", label: "Posted" },
 ];
 
 /** What each kind's switch in Show me is called. */
@@ -66,7 +66,7 @@ export const KIND_LABEL: Readonly<Record<ActivityKind, string>> = {
   reply: "Replies",
   like: "Likes",
   follow: "Follows",
-  published: "Published",
+  published: "Posted",
   suggestion: "Suggestions",
   suggestion_used: "Suggestions used",
   piece_used: "Steps used",
@@ -176,7 +176,7 @@ const LEAD: Record<ActivityKind, string> = {
   reply: "replied to your comment",
   like: "liked your build",
   follow: "started following you",
-  published: "published a new build",
+  published: "posted a new build",
   suggestion: "suggested an edit to",
   suggestion_used: "used your suggestion in",
   piece_used: "used a step of your build in",
@@ -193,7 +193,7 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
     "ran your build and it did not work": "it did not work",
   },
   rebuilt: { "rebuilt your build": null },
-  published: { "published a new build": null },
+  published: { "posted a new build": null },
   comment: { "commented on your build": null },
   reply: { "replied to your comment": null },
   like: { "liked your build": null },

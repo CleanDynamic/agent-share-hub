@@ -424,7 +424,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
           <ReadyButton words={ready} onClick={() => setReadyOpen(true)} />
           <BigButton main disabled={props.publishing} onClick={() => void pressPublish()} style={{ flexShrink: 0, gap: 8, height: 44, borderRadius: 22, fontSize: 16, fontWeight: 650 }}>
             <MobileIcon name="publish" size={18} />
-            {props.publishing ? "Publishing…" : "Publish"}
+            {props.publishing ? "Posting…" : "Post"}
           </BigButton>
         </>
       )}
@@ -471,7 +471,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
         </ClickToEdit>
       </BottomSheet>
 
-      <PhoneBottomSheet open={readyOpen} onOpenChange={setReadyOpen} title={ready ?? "Publish checklist"} data-testid="ready-sheet">
+      <PhoneBottomSheet open={readyOpen} onOpenChange={setReadyOpen} title={ready ?? "Post checklist"} data-testid="ready-sheet">
         <div role="list" style={{ display: "flex", flexDirection: "column", paddingBottom: 8 }}>
           {rows.map((row) => {
             const step = row.item.stepId ? extras?.stepOf(row.item.stepId) : null;
@@ -525,7 +525,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
         onOpenChange={setAsking}
         title={PHONE_EDITOR_COPY.publishAsk(isUntitled(props.title) ? UNTITLED : props.title.trim())}
         explanation={PHONE_EDITOR_COPY.publishLine}
-        action={{ label: "Publish", onSelect: () => props.onPublish() }}
+        action={{ label: "Post", onSelect: () => props.onPublish() }}
       />
 
       {previewOpen && props.previewTo ? (

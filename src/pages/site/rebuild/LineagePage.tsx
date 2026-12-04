@@ -149,7 +149,7 @@ function LineagePageBody() {
     <>
       <SeoHead
         title={`The family of ${build.title}`}
-        description={`Every published rebuild of ${build.title}, and what each one changed.`}
+        description={`Every posted rebuild of ${build.title}, and what each one changed.`}
         path={`/b2/${build.slug}/lineage`}
         noIndex={build.status === "draft"}
       />

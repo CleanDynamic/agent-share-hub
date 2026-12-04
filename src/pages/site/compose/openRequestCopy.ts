@@ -10,13 +10,13 @@ export const OPEN_REQUEST_COPY = {
   titleSession: (number: number) => `Still open: Session ${number}`,
   titleNext: (part: string) => `Still open: next session in ${part}`,
   titleTile: (label: string) => `Still open: ${label}`,
-  description: "Say what is missing. It becomes a topic on OpenBuilds when you publish, and you can take it back before then.",
+  description: "Say what is missing. It becomes a post on OpenBuilds when you post, and you can take it back before then.",
   label: "What's missing",
   submit: "Mark still open",
   empty: "Say what's missing.",
   /** Prompt 24: on a phone, the line above the footer. */
-  topicNote: "A topic is started on OpenBuilds when the build is published.",
+  topicNote: "A post is started on OpenBuilds when the build is posted.",
 } as const;
 
 /** UX-08 P1: when the topics a publish should start did not all go. The build is live whatever happens here. */
-export const STILL_OPEN_FAILED = "Your still-open topics didn't send. Try again from the build page.";
+export const STILL_OPEN_FAILED = "Your still-open posts didn't send. Try again from the build page.";

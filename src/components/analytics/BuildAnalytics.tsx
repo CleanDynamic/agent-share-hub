@@ -182,7 +182,7 @@ export function YourBuilds({ stats, loading, error, onRetry }: YourBuildsProps) 
   } else if (!stats || stats.builds.length === 0) {
     content = (
       <div data-testid="build-stats-empty" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
-        <p style={plain(textStep.body, t.text2)}>Publish a build and its numbers show up here.</p>
+        <p style={plain(textStep.body, t.text2)}>Post a build and its numbers show up here.</p>
         <Button asChild variant="secondary">
           <Link to="/compose/new">New build</Link>
         </Button>

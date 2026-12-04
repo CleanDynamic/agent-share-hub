@@ -293,7 +293,7 @@ const CHECK: readonly SectionDef[] = [
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
   }),
-  S("reviewer", "Reviewer", "Maker, user or client", (tile) => {
+  S("reviewer", "Reviewer", "Builder, user or client", (tile) => {
     const reviewer = checkExtrasOf(payloadOf(tile)).reviewer;
     return reviewer ? one("Reviewer", CHECK_REVIEWER_LABEL[reviewer]) : null;
   }),
@@ -305,9 +305,9 @@ const CHECK: readonly SectionDef[] = [
     const tested = checkExtrasOf(payloadOf(tile)).modelTested;
     return tested ? rows([["Model", tested.model ? modelLabel(tested.model) : null], ["Version", tested.version]]) : null;
   }),
-  S("evidence", "Evidence", "Log, screenshot or link", (tile) => {
+  S("evidence", "Output", "Log, screenshot or link", (tile) => {
     const evidence = checkExtrasOf(payloadOf(tile)).evidence;
-    if (!evidence) return rows([["Evidence", STATED_NO_ARTEFACT]]);
+    if (!evidence) return rows([["Output", STATED_NO_ARTEFACT]]);
     return rows([["Kind", evidence.kind ? EVIDENCE_KIND_LABEL[evidence.kind] : null], ["File", evidence.mediaId ? (evidence.name ?? "A file") : null], ["Link", evidence.url], ["Measured", evidence.measurement ? `${evidence.measurement.metric} · ${measurementLine(evidence.measurement)}` : null], ["Output", evidence.text ? "Pasted output" : null]]);
   }),
   USES,
@@ -358,7 +358,7 @@ const FILE: readonly SectionDef[] = [
      never asked for, so neither is named as not set. */
   /* F46: one section headed File: its type, its size and who added it. */
   S("file", "File", "", (tile) => (tile.kind === "file" ? rows([["Type", tile.type], ["Size", tile.size], ["Added by", tile.from]]) : null)),
-  S("place", "In the build", "", (tile) => (tile.kind === "file" && tile.place ? rows([["Session", `Session ${tile.place.session}`], ["On the published page", `Step ${tile.place.step} · File`]]) : null)),
+  S("place", "In the build", "", (tile) => (tile.kind === "file" && tile.place ? rows([["Session", `Session ${tile.place.session}`], ["On the posted page", `Step ${tile.place.step} · File`]]) : null)),
   S("usedBy", "Used by", "The steps that take it in", usedByOf),
 ];
 
@@ -369,7 +369,7 @@ const TOOL: readonly SectionDef[] = [
     return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Web" : tile.runsAt === "local" ? "Local" : null) : null]]);
   }),
   S("did", "Actions performed", "", (tile) => (tile.kind === "tool" ? prose(tile.scopes) : null)),
-  S("permissions", "Permissions", "Read only, read and write, or acts as the maker", (tile) => {
+  S("permissions", "Permissions", "Read only, read and write, or acts as the builder", (tile) => {
     const permissions = toolExtrasOf(payloadOf(tile)).permissions;
     return permissions ? one("Permissions", TOOL_PERMISSION_LABEL[permissions]) : null;
   }),

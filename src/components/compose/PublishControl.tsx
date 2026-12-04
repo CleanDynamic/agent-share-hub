@@ -291,7 +291,7 @@ export function PublishControl({
   /** The pill only opens a sheet, so nothing but a write in flight closes it. */
   const canOpen = !isPublishing;
 
-  const label = isPublishing ? "Publishing…" : isLive ? "Published" : "Publish";
+  const label = isPublishing ? "Posting…" : isLive ? "Posted" : "Post";
 
   const explanation = publishError
     ? publishError.message
@@ -589,7 +589,7 @@ function PublishConfirmation({
               padding: "2px 8px",
             }}
           >
-            {promoted ? "In the gallery" : "Published"}
+            {promoted ? "In the gallery" : "Posted"}
           </span>
         </div>
 

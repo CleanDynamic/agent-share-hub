@@ -37,7 +37,7 @@ export const PART_FIELD_COPY = {
   reviewer: "Who judged it",
   scoring: "Scored by",
   modelTested: "Model tested",
-  evidence: "Evidence",
+  evidence: "Output",
   cases: "Test cases",
   perRun: "Cases in each run",
   runsPerCase: "Runs of each case",

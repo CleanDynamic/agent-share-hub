@@ -552,7 +552,7 @@ function ComposeWorkspace({
 
           <section
             data-visual-slot="compose-centre"
-            aria-label="Anatomy and sequence"
+            aria-label="Steps and sequence"
             style={{ flex: 1, minWidth: 0, ...railScroll }}
           >
             <CentrePanel

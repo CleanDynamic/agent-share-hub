@@ -815,9 +815,9 @@ export function planConversion({ item, blocks }: ConversionSource): ConversionPl
   };
 
   const notes = [
-    "The post stays exactly as it is: published, unchanged, at the same URL. This makes a second record beside it.",
+    "The post stays exactly as it is: posted, unchanged, at the same URL. This makes a second record beside it.",
     "Images are referenced, not copied. The build points at the same files the post already serves.",
-    "The build starts as a draft. Nothing is published until you publish it.",
+    "The build starts as a draft. Nothing is posted until you post it.",
   ];
   if (text(item.difficulty)) {
     notes.push(`Difficulty ("${text(item.difficulty)}") is not carried across — a build record has no such field.`);

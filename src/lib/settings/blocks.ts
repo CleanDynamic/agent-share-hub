@@ -21,7 +21,7 @@ export const BLOCK_COPY = {
   collapsedReply: "A reply from someone you blocked",
   showReply: "Show reply",
   none: "You haven't blocked anyone.",
-  how: "When you block someone, you stop following each other. They can't follow you, message you, reply to you, mention you or like your work, and you won't see each other's builds, topics or replies in your feeds. They aren't told. Your public builds stay public.",
+  how: "When you block someone, you stop following each other. They can't follow you, message you, reply to you, mention you or like your work, and you won't see each other's builds, posts or replies in your feeds. They aren't told. Your public builds stay public.",
 } as const;
 
 export interface BlockedPerson {

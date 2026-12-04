@@ -37,7 +37,7 @@ export interface ShareDescriptionInput {
 export function shareDescription({ outcome, makerName }: ShareDescriptionInput): string {
   const text = (outcome ?? "").trim();
   if (text.length > 0) return cutAtWord(text);
-  const by = (makerName ?? "").trim() || "a maker";
+  const by = (makerName ?? "").trim() || "a builder";
   return cutAtWord(`A build by ${by}, to read, reuse and rebuild.`);
 }
 
