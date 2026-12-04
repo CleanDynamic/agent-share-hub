@@ -5,7 +5,6 @@
    DEV ONLY: reached through ConnectedDemo. */
 
 import { useEffect } from "react";
-import { MemoryRouter } from "react-router-dom";
 
 import { AttachedStep } from "@/components/post/AttachedStep";
 import { WorkTile } from "@/components/social/CommentWork";
@@ -48,13 +47,9 @@ export function PiecesShot({ place, collapsed, phone }: { place: string | null; 
   return (
     <div data-testid="pieces-shot" data-place={place ?? "library"} style={{ width: 876, maxWidth: "100%", background: t.surface }}>
       {place === "comment" ? (
-        <MemoryRouter>
-          <WorkTile comment={COMMENT} directory={null} slug="cafe-homepage" phone={phone} />
-        </MemoryRouter>
+        <WorkTile comment={COMMENT} directory={null} slug="cafe-homepage" phone={phone} />
       ) : place === "post" ? (
-        <MemoryRouter>
-          <AttachedStep attachment={{ kind: "piece", key: "p:0", piece: { postId: "p", position: 0, buildId: "b1", nodeId: null, slug: null, builderId: null, badge: "P", place: "Part", snapshot: { type: "part", title: "Design", payload: {} }, origin: null, suggestion: false, size: "part", pieceKey: "design", raw: LONG_PART, buildTitle: "Café homepage" } }} phone={phone} />
-        </MemoryRouter>
+        <AttachedStep attachment={{ kind: "piece", key: "p:0", piece: { postId: "p", position: 0, buildId: "b1", nodeId: null, slug: null, builderId: null, badge: "P", place: "Part", snapshot: { type: "part", title: "Design", payload: {} }, origin: null, suggestion: false, size: "part", pieceKey: "design", raw: LONG_PART, buildTitle: "Café homepage" } }} phone={phone} />
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           <ItemRow row={row} selected={false} usedIn onSelect={none} />
