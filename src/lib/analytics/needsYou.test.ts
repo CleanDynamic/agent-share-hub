@@ -21,14 +21,11 @@ function row(over: Partial<BuildStatRow>): BuildStatRow {
     id: "b",
     slug: "b",
     title: "B",
-    last_confirmed_model: "claude-sonnet-4-5",
     published_at: ago(40),
     rebuild_count: 0,
     like_count: 0,
     comment_count: 0,
     save_count: 0,
-    runs: 1,
-    worked: 1,
     failed_last_30_days: 0,
     still_open: 0,
     ...over,
@@ -46,7 +43,7 @@ describe("needsYouReasons", () => {
 
   it("names a recent run that did not work, when nothing confirmed it working since", () => {
     expect(needsYouReasons(row({ }), NOW)).toEqual([{ kind: "failing" }]);
-    expect(needsYouReasons(row({ reproduction_count: 0, published_at: ago(10) }), NOW)).toEqual([
+    expect(needsYouReasons(row({ published_at: ago(10) }), NOW)).toEqual([
       { kind: "failing" },
     ]);
   });
@@ -66,7 +63,7 @@ describe("needsYou", () => {
     const builds = [
       row({ id: "stale", title: "Stale", }),
       row({ id: "fine", title: "Fine", }),
-      row({ id: "failing", title: "Failing", last_confirmed_at: ago(60) }),
+      row({ id: "failing", title: "Failing", }),
       row({ id: "open", title: "Open", still_open: 1, }),
     ];
     const lines = needsYou(builds, NOW);

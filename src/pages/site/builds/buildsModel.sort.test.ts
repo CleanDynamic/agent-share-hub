@@ -10,7 +10,7 @@ import { SERVER_SORT, SORT_COLUMN, nextSort, sortRows, sortedBy } from "./builds
 
 const row = (id: string, over: Partial<TableRowView> = {}): TableRowView => ({
   id, href: `/b2/${id}`, title: id, maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null, 
-  confirmed: "", runs: [], rebuilds: 0, open: "", cost: "", confirmedAt: null, publishedAt: null, ...over,
+  rebuilds: 0, open: "", cost: "", publishedAt: null, ...over,
 });
 const ids = (rows: readonly TableRowView[]) => rows.map((entry) => entry.id);
 

@@ -16,8 +16,6 @@ const DAY = 86_400_000;
 const NOW = Date.parse("2026-09-01T12:00:00Z");
 const BUILD: PlaqueBuild = {
   rebuild_count: 0,
-  last_confirmed_model: "sonnet-4.5",
-  published_at: new Date(NOW - 90 * DAY).toISOString(),
 };
 
 describe("Plaque tone", () => {

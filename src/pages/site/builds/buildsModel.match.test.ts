@@ -14,7 +14,7 @@ const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DAY = 86_400_000;
 const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: null };
 const build = (over: Partial<BuildsTableBuild> = {}): BuildsTableBuild => ({
-  id: "b1", slug: "b1", title: "B", shape: "app", madeWith: [], lastConfirmedModel: null, publishedAt: null,
+  id: "b1", slug: "b1", title: "B", shape: "app", madeWith: [], publishedAt: null,
   rebuildCount: 0, maker: null, open: { count: 0 }, stepCount: null, sessionCount: null, likeCount: 0, patterns: [], ...over,
 });
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();

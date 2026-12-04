@@ -9,7 +9,7 @@ import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
 
 const row = (over: Partial<TableRowView> = {}): TableRowView => ({
   id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, 
-  confirmed: "", runs: [], rebuilds: 1, open: "", cost: "Free", ...over,
+  rebuilds: 1, open: "", cost: "Free", ...over,
 });
 
 describe("the columns", () => {
