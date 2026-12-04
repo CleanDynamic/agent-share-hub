@@ -40,7 +40,7 @@ import { PAGE_TITLE } from "@/components/shell/PageHeader";
 
 import { FEED_COPY, ProfileRebuildNote, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
 import { HEAD_COPY, type ProfileHeadProps } from "./ProfileHead";
-import { Progress, SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
+import { SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
 import { linkHostOf } from "./profileFeedModel";
 
 export const PHONE_HEADER_HEIGHT = 170;
@@ -332,28 +332,17 @@ function PhoneSection({ id, props }: { id: SideSectionKey; props: ProfileSidePro
           </div>
         </Section>
       );
-    case "marks":
-      return (
-        <Section id="marks" title={SIDE_TITLES.marks}>
-          <p style={{ ...line(t.text2), padding: `0 ${PHONE_MARGIN}px` }}>{props.marks.join(" · ")}</p>
-        </Section>
-      );
   }
 }
 
 export function ProfileSidePhone(props: ProfileSideProps) {
   const sections = props.order.filter((section) => !section.hidden && sectionHasContent(section.key, props));
-  if (!props.progress && sections.length === 0) return null;
+  if (sections.length === 0) return null;
   return (
     <aside aria-label="About this person" data-testid="profile-side" data-phone="" style={{ minWidth: 0, paddingBottom: 24 }}>
       {sections.map((section) => (
         <PhoneSection key={section.key} id={section.key} props={props} />
       ))}
-      {props.progress ? (
-        <div style={{ paddingTop: 8 }}>
-          <Progress progress={props.progress} />
-        </div>
-      ) : null}
     </aside>
   );
 }

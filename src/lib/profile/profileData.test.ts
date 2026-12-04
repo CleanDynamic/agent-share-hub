@@ -55,7 +55,6 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { isPermissionError } from "@/lib/errors/permission";
 import { FollowError, followMaker, unfollowMaker } from "./follow";
-import { asTrack, getProfileProgress } from "./profileProgress";
 
 const MAKER = "maker-1";
 const VIEWER = "viewer-1";
@@ -69,54 +68,6 @@ beforeEach(() => {
   stand.calls = [];
   stand.rpcs = [];
   stand.answers = [{ data: null, error: null, status: 200 }];
-});
-
-describe("getProfileProgress", () => {
-  it("reads the maker's own row by named columns, and reads nothing else when it is there", async () => {
-    answer({
-      data: { track: "curator", streak_days: 12, streak_best: 31, last_respec_at: "2026-09-01T00:00:00Z" },
-      error: null,
-    });
-
-    await expect(getProfileProgress(MAKER)).resolves.toEqual({
-      track: "curator",
-      streakDays: 12,
-      streakBest: 31,
-      lastRespecAt: "2026-09-01T00:00:00Z",
-    });
-    expect(stand.calls).toHaveLength(1);
-    const { table, chain } = stand.calls[0];
-    expect(table).toBe("user_progress");
-    expect(method(chain, "select")).toEqual([["track, streak_days, streak_best, last_respec_at"]]);
-    expect(method(chain, "eq")).toEqual([["user_id", MAKER]]);
-    expect(stand.rpcs).toEqual([]);
-  });
-
-  it("falls back to the visible-surfaces function for somebody else's track", async () => {
-    answer({ data: null, error: null }, { data: { track: "mentor" }, error: null });
-
-    await expect(getProfileProgress(MAKER)).resolves.toEqual({
-      track: "mentor",
-      streakDays: 0,
-      streakBest: 0,
-      lastRespecAt: null,
-    });
-    expect(stand.rpcs).toEqual([{ fn: "get_visible_surfaces", params: { _user_id: MAKER } }]);
-  });
-
-  it("never reads a track that is not one of the four", () => {
-    expect(asTrack("curator")).toBe("curator");
-    expect(asTrack("wizard")).toBeNull();
-    expect(asTrack(null)).toBeNull();
-  });
-
-  it("throws a refusal it can be told by, never a made-up start", async () => {
-    answer({ data: null, error: { code: "42501", message: "permission denied for table user_progress" }, status: 403 });
-
-    const error = await getProfileProgress(MAKER).catch((caught: unknown) => caught);
-    expect(isPermissionError(error)).toBe(true);
-    expect((error as Error).message).toBe(`getProfileProgress failed (user ${MAKER})`);
-  });
 });
 
 describe("followMaker and unfollowMaker", () => {

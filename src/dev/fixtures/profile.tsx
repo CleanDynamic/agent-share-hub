@@ -15,7 +15,6 @@ import type { FeedEntry } from "@/pages/site/profile/ProfileFeed";
 import type { ProfileViewProps } from "@/pages/site/profile/ProfileView";
 import { entryOf } from "@/pages/site/profile/profileEntries";
 import { emptyFeed, feedOptions, metaParts, othersLines, recordParts } from "@/pages/site/profile/profileFeedModel";
-import { TRACK_ITEMS } from "@/pages/site/profile/profileModel";
 
 const noop = () => undefined;
 export const PROFILE_NOW = VISION_HOME_NOW;
@@ -148,8 +147,6 @@ export function profileFixture(state: DesignState = "populated", own = false): P
           ],
       others: othersLines("maya", side),
       collections: [],
-      marks: empty ? [] : ["First build", "Reproduced by ten"],
-      progress: own ? { streak: "12-day streak", track: "curator", tracks: TRACK_ITEMS, onTrack: noop } : null,
     },
   };
 }

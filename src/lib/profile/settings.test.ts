@@ -33,8 +33,8 @@ describe("profile settings", () => {
   });
 
   it("keep the stored side order, each section once, and add any left out", () => {
-    const s = parseProfileSettings({ side_sections: [{ key: "marks", hidden: true }, { key: "about", hidden: false }, { key: "marks", hidden: false }] });
-    expect(s.sideSections.map((one) => one.key)).toEqual(["marks", "about", "spaces", "others", "collections"]);
+    const s = parseProfileSettings({ side_sections: [{ key: "others", hidden: true }, { key: "about", hidden: false }, { key: "others", hidden: false }, { key: "marks", hidden: false }] });
+    expect(s.sideSections.map((one) => one.key)).toEqual(["others", "about", "spaces", "collections"]);
     expect(s.sideSections[0].hidden).toBe(true);
   });
 

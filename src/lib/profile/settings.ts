@@ -12,7 +12,7 @@ export type FeedFilter = (typeof FEED_FILTERS)[number];
 export const BUILD_DISPLAYS = ["first_post", "map"] as const;
 export type BuildDisplay = (typeof BUILD_DISPLAYS)[number];
 
-export const SIDE_KEYS = ["about", "spaces", "others", "collections", "marks"] as const;
+export const SIDE_KEYS = ["about", "spaces", "others", "collections"] as const;
 export type SideKey = (typeof SIDE_KEYS)[number];
 
 export const NOTES_VISIBLE = ["everyone", "followers", "only_me"] as const;
