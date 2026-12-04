@@ -13,16 +13,11 @@ import {
   homeItemOf,
   isHomeFeedRow,
   type HomeFeedRow,
-  homeWeek,
   matchesFilter,
   newerThan,
   readHomeSeen,
   shortAgo,
-  streakLength,
   timeLeft,
-  weekDays,
-  weekHeading,
-  weekSummary,
   writeHomeSeen,
   type HomeItemContext,
 } from "./homeModel";
@@ -153,51 +148,6 @@ describe("deadlines", () => {
     expect(timeLeft(new Date(NOW + 9.5 * DAY).toISOString(), NOW)).toBe("9 days left");
     expect(timeLeft(new Date(NOW + 15 * DAY).toISOString(), NOW)).toBe("2 weeks left");
     expect(timeLeft(new Date(NOW + 1.5 * DAY).toISOString(), NOW)).toBe("1 day left");
-  });
-});
-
-describe("your week", () => {
-  it("leaves out the challenges that count runs and confirmations", () => {
-    const progress = [
-      { challenge: { slug: "run-three-new", title: "Run three", event: "run_reported" as const, count: 3 }, done: 1, target: 3 },
-      { challenge: { slug: "solve-a-gap", title: "Solve a gap", event: "solution_accepted" as const, count: 1 }, done: 0, target: 1 },
-      { challenge: { slug: "reconfirm-stale", title: "Re-confirm", event: "build_reconfirmed" as const, count: 1 }, done: 0, target: 1 },
-    ];
-    expect(homeWeek([], progress, new Date(NOW)).challenges.map((row) => row.slug)).toEqual(["solve-a-gap"]);
-  });
-
-  const days = (entries: Record<string, "active" | "frozen">) =>
-    Object.entries(entries).map(([date, kind]) => ({ date, kind }));
-  const now = new Date(NOW);
-
-  it("lays out Monday to Sunday of the UTC week, with days to come empty", () => {
-    const rows = days({ "2026-09-28": "active", "2026-09-29": "frozen", "2026-09-30": "active", "2026-09-20": "active" });
-    expect(weekDays(rows, now)).toEqual(["active", "frozen", "active", "none", "none", "none", "none"]);
-  });
-
-  it("counts active days back from today, bridging a frozen one", () => {
-    const rows = days({
-      "2026-09-30": "active",
-      "2026-09-29": "frozen",
-      "2026-09-28": "active",
-      "2026-09-27": "active",
-      "2026-09-25": "active", // a gap on the 26th ends it
-    });
-    expect(streakLength(rows, now)).toBe(3);
-  });
-
-  it("keeps yesterday's streak alive while today is still open, and is zero after a gap", () => {
-    expect(streakLength(days({ "2026-09-29": "active", "2026-09-28": "active" }), now)).toBe(2);
-    expect(streakLength(days({ "2026-09-20": "active" }), now)).toBe(0);
-  });
-
-  it("knows today, and says the week in words", () => {
-    const week = homeWeek(days({ "2026-09-28": "active", "2026-09-29": "active" }), [], now);
-    expect(week.today).toBe(2);
-    expect(week.streak).toBe(2);
-    expect(weekHeading(week)).toBe("2 day streak");
-    expect(weekHeading({ streak: 0, days: week.days })).toBe("2 days active this week");
-    expect(weekSummary(week.days)).toBe("Active 2 of 7 days");
   });
 });
 

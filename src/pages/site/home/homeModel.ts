@@ -13,7 +13,6 @@ import type { Classification } from "@/lib/classify/types";
 import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
 import type { FeedItem, FeedItemKind } from "@/lib/feed/getBuildFeed";
-import type { StreakDayRow } from "@/lib/progress";
 import { weekStartUtc, type ChallengeProgress } from "@/lib/progress/weekly";
 
 import type { HomePostItem } from "./homeTopics";
@@ -139,17 +138,6 @@ export interface HomeSessionRow {
   meta: string;
 }
 
-export type HomeDayState = "active" | "frozen" | "none";
-
-export interface HomeWeek {
-  /** Monday to Sunday of the current UTC week. */
-  days: readonly HomeDayState[];
-  /** 0 to 6: today, Monday first. */
-  today: number;
-  streak: number;
-  challenges: readonly HomeChallengeRow[];
-}
-
 /** UX-03 P6: how many of the maker's published builds "Your published builds" lists. Home's own; not the composer's GROUP_ROWS. */
 export const HOME_BUILD_ROWS = 5;
 
@@ -172,13 +160,6 @@ export interface HomePublished {
   total: number;
   /** The newest first, up to HOME_BUILD_ROWS. */
   rows: readonly { id: string; title: string; href: string; slug: string; published: string }[];
-}
-
-export interface HomeChallengeRow {
-  slug: string;
-  title: string;
-  done: number;
-  target: number;
 }
 
 export interface HomeRequestRow {
@@ -401,57 +382,6 @@ export const FIRST_SCREEN_POSTS = 3;
 /** The ids of the first screen's build posts, in order. */
 export function firstScreenPosts(items: readonly FeedItem[]): string[] {
   return items.filter((item) => item.kind === "build").slice(0, FIRST_SCREEN_POSTS).map((item) => item.build.id);
-}
-
-/* ── your week ── */
-
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-/** Monday to Sunday of the UTC week that holds `now`: active, frozen, or neither (including days still to come). */
-export function weekDays(rows: readonly StreakDayRow[], now: Date): HomeDayState[] {
-  const kinds = new Map(rows.map((row) => [row.date, row.kind]));
-  const monday = weekStartUtc(now).getTime();
-  return Array.from({ length: 7 }, (_, index) => kinds.get(isoDay(monday + index * DAY_MS)) ?? "none");
-}
-
-/**
- * The streak's length: consecutive UTC days back from today, or from yesterday while today is still open, each an active
- * day or a frozen one. Only active days count toward the length; a frozen day keeps the run unbroken.
- */
-export function streakLength(rows: readonly StreakDayRow[], now: Date): number {
-  const kinds = new Map(rows.map((row) => [row.date, row.kind]));
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  let cursor = kinds.has(isoDay(today)) ? today : today - DAY_MS;
-  let count = 0;
-  for (let kind = kinds.get(isoDay(cursor)); kind; kind = kinds.get(isoDay(cursor))) {
-    if (kind === "active") count += 1;
-    cursor -= DAY_MS;
-  }
-  return count;
-}
-
-const RUN_CHALLENGES: ReadonlySet<string> = new Set(["run-three-new", "reconfirm-stale"]);
-
-export function homeWeek(rows: readonly StreakDayRow[], progress: readonly ChallengeProgress[], now: Date): HomeWeek {
-  return {
-    days: weekDays(rows, now),
-    today: (now.getUTCDay() + 6) % 7,
-    streak: streakLength(rows, now),
-    // The challenges that count runs and confirmations are not on Home.
-    challenges: progress.filter(({ challenge }) => !RUN_CHALLENGES.has(challenge.slug)).map(({ challenge, done, target }) => ({ slug: challenge.slug, title: challenge.title, done, target })),
-  };
-}
-
-/** The week's heading is its fact: "4 day streak", or the days done when there is no streak. */
-export function weekHeading(week: Pick<HomeWeek, "streak" | "days">): string {
-  if (week.streak > 0) return `${week.streak} day streak`;
-  const active = week.days.filter((day) => day === "active").length;
-  return `${active} ${active === 1 ? "day" : "days"} active this week`;
-}
-
-/** The bars' words: "Active 5 of 7 days". */
-export function weekSummary(days: readonly HomeDayState[]): string {
-  return `Active ${days.filter((day) => day === "active").length} of 7 days`;
 }
 
 /* ── "since you looked" ── */

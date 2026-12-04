@@ -44,10 +44,9 @@ const PUBLISHED: HomeViewProps["published"] = {
   },
 };
 
-/** Nothing open, and a week with no progress. */
+/** Nothing open. */
 const NOTHING: Partial<HomeViewProps> = {
   requests: { status: "ready", data: [] },
-  week: { status: "ready", data: { days: ["none", "none", "none", "none", "none", "none", "none"], today: 2, streak: 0, challenges: [{ slug: "solve-a-gap", title: "Solve a gap", done: 0, target: 1 }] } },
   published: PUBLISHED,
   onCopyLink,
 };
@@ -65,8 +64,6 @@ describe("Home hides what has nothing to show", () => {
     expect(module.textContent).not.toContain("reproduc");
     fireEvent.click(within(module).getByRole("button", { name: "Copy link" }));
     expect(onCopyLink).toHaveBeenCalledWith("build-1");
-    // Your week with no progress is not drawn either.
-    expect(screen.queryByRole("region", { name: "Your week" })).toBeNull();
   });
 
   it("with the studio off the page and nothing open, the right panel holds the published builds, once", () => {

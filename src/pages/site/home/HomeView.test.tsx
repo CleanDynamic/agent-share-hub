@@ -100,10 +100,10 @@ describe("HomeView · the three columns", () => {
 
   it("heads each section by its fact", () => {
     mount();
-    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "3 day streak", "2 published builds", "3 open in your spaces"]) {
+    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "2 published builds", "3 open in your spaces"]) {
       expect(screen.getByRole("heading", { level: 2, name }), name).toBeTruthy();
     }
-    expect(within(screen.getByRole("complementary", { name: "Your studio" })).getAllByRole("heading", { level: 2 })).toHaveLength(5);
+    expect(within(screen.getByRole("complementary", { name: "Your studio" })).getAllByRole("heading", { level: 2 })).toHaveLength(4);
     expect(screen.getByRole("complementary", { name: "Your studio" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Feed" })).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "The room" })).toBeTruthy();
@@ -145,14 +145,6 @@ describe("HomeView · the three columns", () => {
     expect(screen.getByRole("link", { name: "Open OpenBuilds" }).getAttribute("href")).toBe("/openbuilds?open=1");
   });
 
-  it("names the week's bars in words and hides them from screen readers", () => {
-    mount();
-    const days = screen.getByRole("img", { name: "Active 3 of 7 days" });
-    expect(days.querySelectorAll('[aria-hidden="true"]')).toHaveLength(7);
-    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
-    expect(screen.queryByText(/Run three builds/)).toBeNull();
-  });
-
   it("adds a session to a new build", () => {
     const onAddSession = vi.fn();
     mount({ onAddSession });
@@ -161,7 +153,7 @@ describe("HomeView · the three columns", () => {
   });
 
   it("asks a signed-out reader to sign in where the studio would be", () => {
-    mount({ drafts: { status: "signed-out" }, sessions: { status: "signed-out" }, week: { status: "signed-out" }, published: { status: "signed-out" } });
+    mount({ drafts: { status: "signed-out" }, sessions: { status: "signed-out" }, published: { status: "signed-out" } });
     const studio = screen.getByRole("complementary", { name: "Your studio" });
     expect(within(studio).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?redirect=/");
     expect(within(studio).getByRole("link", { name: "Sign in" }).getAttribute("data-ui")).toBe("button");

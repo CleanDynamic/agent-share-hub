@@ -49,8 +49,6 @@ import {
   shortAgo,
   sinceHeading,
   COMMENT_ITEM_COPY,
-  weekHeading,
-  weekSummary,
   type HomeBuildPost,
   type HomeDraftRow,
   type HomeEndCard,
@@ -62,7 +60,6 @@ import {
   type HomeRequestRow,
   type HomeSessionRow,
   type HomeSinceRow,
-  type HomeWeek,
   type HomePublished,
   STILL_OPEN_HREF,
   STILL_OPEN_PHRASE,
@@ -116,7 +113,6 @@ export interface HomeViewProps {
   drafts: Loadable<{ rows: readonly HomeDraftRow[]; total: number }>;
   sessions: Loadable<{ rows: readonly HomeSessionRow[]; total: number }>;
   onAddSession: (sessionId: string) => void;
-  week: Loadable<HomeWeek>;
 
   /* the feed */
   scope: HomeScope;
@@ -317,78 +313,6 @@ export function SessionsSection({ sessions, onAdd }: { sessions: HomeViewProps["
   );
 }
 
-const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
-
-function dayBar(state: HomeWeek["days"][number], today: boolean): CSSProperties {
-  const base: CSSProperties = { display: "block", width: "100%", height: 6, borderRadius: 3, boxSizing: "border-box" };
-  if (state === "active") return { ...base, background: t.text };
-  if (state === "frozen") return { ...base, background: t.text2 };
-  if (today) return { ...base, background: t.well, border: `1px dashed ${t.line}` };
-  return { ...base, background: t.control };
-}
-
-function ChallengeBar({ done, target, title }: { done: number; target: number; title: string }) {
-  const share = Math.max(0, Math.min(1, done / Math.max(1, target)));
-  return (
-    <span
-      role="progressbar"
-      aria-label={title}
-      aria-valuemin={0}
-      aria-valuemax={target}
-      aria-valuenow={Math.min(done, target)}
-      aria-valuetext={`${done} of ${target}`}
-      style={{ display: "block", marginTop: 8, height: 4, borderRadius: 2, background: t.control }}
-    >
-      {share > 0 ? <span style={{ display: "block", width: `${Math.round(share * 100)}%`, height: 4, borderRadius: 2, background: done >= target ? t.text : t.evidence }} /> : null}
-    </span>
-  );
-}
-
-/** UX-03 P6: the week has progress to show: a streak, a day done, or a challenge started. */
-const weekHasProgress = (week: HomeWeek): boolean => week.streak > 0 || week.days.some((day) => day !== "none") || week.challenges.some((row) => row.done > 0);
-
-export function WeekSection({ week }: { week: HomeViewProps["week"] }) {
-  if (week.status === "signed-out") return null;
-  const title = week.status === "ready" ? weekHeading(week.data) : "Your week";
-  return (
-    <PageState
-      read={readOfLoadable(week)}
-      thing="your week"
-      region="Your week"
-      skeleton={<SectionBones rows={2} height={40} what="your week" />}
-      frame={sectionFrame("Your week", <SectionHead title={title} headingLevel={2} />)}
-      style={SECTION_NOTE}
-    >
-      {() =>
-        week.status === "ready" && (
-          <div style={{ padding: "0 16px" }}>
-            <div role="img" aria-label={weekSummary(week.data.days)} data-testid="home-week-days" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 6, marginBottom: week.data.challenges.length > 0 ? 16 : 0 }}>
-              {week.data.days.map((state, index) => {
-                const today = index === week.data.today;
-                return (
-                  <div key={index} aria-hidden="true" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                    <span style={dayBar(state, today)} />
-                    <span style={text(13, today ? 500 : 400, today ? t.text : t.label, { lineHeight: "18px" })}>{DAY_LETTERS[index]}</span>
-                  </div>
-                );
-              })}
-            </div>
-            {week.data.challenges.map((row, index) => (
-              <div key={row.slug} data-testid="weekly-challenge" style={{ padding: index === week.data.challenges.length - 1 ? "8px 0 0" : "8px 0" }}>
-                <span style={{ display: "flex", justifyContent: "space-between", gap: 8, ...text(15, 500, t.text) }}>
-                  <span>{row.title}</span>
-                  <span style={{ color: t.label, fontWeight: 400, whiteSpace: "nowrap" }}>{`${row.done} / ${row.target}`}</span>
-                </span>
-                <ChallengeBar done={row.done} target={row.target} title={row.title} />
-              </div>
-            ))}
-          </div>
-        )
-      }
-    </PageState>
-  );
-}
-
 function StudioSignedOut() {
   return (
     <section aria-label="Your studio" style={{ padding: "0 16px" }}>
@@ -439,8 +363,6 @@ function Studio(props: HomeViewProps) {
   if (props.comments) parts.push(<SinceSection key="comments" rows={props.comments.rows} now={props.now} heading={COMMENT_ITEM_COPY.heading(props.comments.rows.length)} label="New comments" testId="home-comment-item" />);
   parts.push(<ContinueSection key="drafts" drafts={props.drafts} />);
   parts.push(<SessionsSection key="sessions" sessions={props.sessions} onAdd={props.onAddSession} />);
-  // UX-03 P6: a week with nothing done yet is not drawn.
-  if (props.week.status !== "ready" || weekHasProgress(props.week.data)) parts.push(<WeekSection key="week" week={props.week} />);
   if (publishedHas(props.published)) parts.push(<PublishedSection key="published" published={props.published.data} onCopyLink={props.onCopyLink} />);
   return <>{parts.flatMap((part, index) => (index === 0 ? [part] : [<Rule key={`rule-${index}`} />, part]))}</>;
 }

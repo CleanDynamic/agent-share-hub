@@ -12,7 +12,6 @@ import { toFeedItem, type BuildFeedRow } from "@/lib/feed/getBuildFeed";
 
 const auth = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null, loading: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: auth.user, loading: auth.loading }) }));
-vi.mock("@/hooks/useProgressPage", () => ({ useMyWeek: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useLibrarySessions", () => ({ librarySessionsKey: ["build", "listLibrarySessions"], useLibrarySessions: () => ({ data: [], isLoadingError: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useEngagement", () => ({ useEngagement: () => ({ counts: {}, liked: new Set(), saved: new Set(), loaded: true }), engagementFor: () => undefined }));
 vi.mock("@/lib/build/whereNext", async (original) => ({ ...(await original<typeof import("@/lib/build/whereNext")>()), getWhereNextForViewer: async () => [] }));
