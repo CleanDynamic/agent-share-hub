@@ -337,9 +337,9 @@ function cardSamples() {
       }),
     },
     {
-      label: "never reproduced · stale · rebuilt",
+      label: "stale · rebuilt",
       build: sampleBuild({
-        title: "Nobody has run this one yet",
+        title: "Nobody has rebuilt this one yet",
         media: postOf([{ width: 1600, height: 1000 }]),
       }),
     },

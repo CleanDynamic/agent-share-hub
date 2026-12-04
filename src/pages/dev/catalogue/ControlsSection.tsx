@@ -91,7 +91,7 @@ export function ControlsSection() {
             onChange={setLens}
             items={[
               { value: "all", label: "All 1,284" },
-              { value: "proven", label: "Proven 512" },
+              { value: "fresh", label: "Fresh 512" },
               { value: "rebuilt", label: "Rebuilt 148" },
               { value: "unsolved", label: "Unsolved 23" },
             ]}
@@ -133,10 +133,10 @@ export function ControlsSection() {
         <Example caption="filter chips (mobile)">
           <FilterChip label="All" on={filter === "all"} onClick={() => setFilter("all")} />
           <FilterChip
-            label="Proven"
+            label="Fresh"
             count={512}
-            on={filter === "proven"}
-            onClick={() => setFilter("proven")}
+            on={filter === "fresh"}
+            onClick={() => setFilter("fresh")}
           />
         </Example>
       </Row>
@@ -167,7 +167,7 @@ export function ControlsSection() {
       <Row>
         <Example caption="pill">
           <Row gap={8}>
-            <Pill tone="evidence">41 reproduced</Pill>
+            <Pill tone="evidence">41 rebuilt</Pill>
             <Pill tone="breakage">1 secret found</Pill>
             <Pill tone="lit-ink">new</Pill>
             <Pill tone="instruction">instruction</Pill>

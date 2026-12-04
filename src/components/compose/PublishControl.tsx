@@ -616,7 +616,7 @@ function PublishConfirmation({
         <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
           <h2 style={{ ...headingText, margin: 0 }}>It’s live.</h2>
           {/* The state, as a measured `--evidence` pair rather than as the hue
-              on whatever ground it lands on. This is a live, reproduced-family
+              on whatever ground it lands on. This is a live
               signal, which is the job `--evidence` names. */}
           <span
             data-testid="publish-state"
@@ -755,7 +755,7 @@ function GalleryLine({
       >
         <p style={{ ...bodyText, margin: 0, color: t.text }}>
           {promoted
-            ? "This build has been promoted to the gallery by an editor, and appears there whatever it scores."
+            ? "This build has been promoted to the gallery by an editor, and appears there whatever it holds."
             : "This record carries enough for the gallery."}{" "}
           <Link
             to="/gallery"

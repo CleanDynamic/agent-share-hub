@@ -1,5 +1,5 @@
 /* UI-P14 — the Build cards section: fresh, rebuilt (credit and Δ), stale, never
-   reproduced, and a gap, in the reference's own order and at its 280px column.
+   rebuilt, and a gap, in the reference's own order and at its 280px column.
 
    The cards are the pure `BuildCard` with the fixture builds' own pieces, so a
    comparison tests the card and not the database. */
@@ -24,7 +24,7 @@ const SAMPLES: readonly Sample[] = [
   { caption: "fresh · rebuilt (credit + Δ)", build: 1, rebuilt: true },
   { caption: "fresh", build: 2 },
   { caption: "stale · lamp dimmed", build: 6 },
-  { caption: "never reproduced · no lamp", build: 8 },
+  { caption: "no rebuilds · no lamp", build: 8 },
   { caption: "gap · dashed breakage edge", build: 4, gap: true },
 ];
 

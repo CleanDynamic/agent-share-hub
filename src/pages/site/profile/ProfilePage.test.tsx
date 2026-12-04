@@ -58,7 +58,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   links: [],
   ...over,
 });
-const SIDE = { counts: { builds: 14, topics: 22, replies: 9, notes: 5 }, reproducedByOthers: 9, rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 0, topicsStarted: 0, worksIn: [], spaces: [] };
+const SIDE = { counts: { builds: 14, topics: 22, replies: 9, notes: 5 }, rebuiltFrom: 6, firstRebuildSlug: "x", stepsAdded: 0, topicsStarted: 0, worksIn: [], spaces: [] };
 
 function renderAt(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

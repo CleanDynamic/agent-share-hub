@@ -30,26 +30,26 @@ function RefinedBlocks() {
         <div style={{ width: 360 }}>
           <Panel surface="glass" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <CardHead
-              title="This week’s challenges"
-              subtitle="Resets Monday 00:00 UTC"
+              title="Recent builds"
+              subtitle="Updated today"
               action={<IconButton icon={ChevronRight} label="Open this week" size={34} />}
             />
-            <StripedBar value={33} colour={t.lit} height={6} label="Run three builds, 1 of 3" />
+            <StripedBar value={33} colour={t.lit} height={6} label="Steps written, 1 of 3" />
           </Panel>
         </div>
       </Example>
-      <Example caption="tile · completeness, ticks at publish 60 and gallery 80">
+      <Example caption="tile · bar with two ticks">
         <div style={{ width: 420 }}>
           <Tile style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <DataRow label="Completeness" value="86 / 100" style={{ borderBottom: "none", minHeight: 0 }} />
+            <DataRow label="Steps written" value="86 / 100" style={{ borderBottom: "none", minHeight: 0 }} />
             <StripedBar
               value={86}
               colour={t.evidence}
               height={6}
-              label="Completeness"
+              label="Steps written"
               ticks={[
-                { at: 60, colour: t.label, label: "Publish 60" },
-                { at: 80, colour: t.label, label: "Gallery 80" },
+                { at: 60, colour: t.label, label: "Mark 60" },
+                { at: 80, colour: t.label, label: "Mark 80" },
               ]}
             />
           </Tile>
@@ -58,10 +58,10 @@ function RefinedBlocks() {
       <Example caption="rows · in a module, 40 and 48 · figure">
         <div style={{ width: 300 }}>
           <Panel surface="glass" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <Figure label="Streak" lamp value="12" unit="days" />
+            <Figure label="Steps" value="12" unit="steps" />
             <div>
-              <DataRow inModule label="Reproductions" value="41" />
-              <DataRow inModule height={48} label="Last confirmed" value="3 days ago" />
+              <DataRow inModule label="Rebuilds" value="41" />
+              <DataRow inModule height={48} label="Last edited" value="3 days ago" />
             </div>
           </Panel>
         </div>
@@ -155,15 +155,15 @@ export function PanelsSection() {
                 <Stat key="a" label="In the gallery" value="1,284" />,
                 <Stat
                   key="b"
-                  label="Reproduced this week"
+                  label="Rebuilt this week"
                   value="312"
-                  bar={{ value: 78, colour: t.lit, label: "Reproduced this week, 78% of target" }}
+                  bar={{ value: 78, colour: t.lit, label: "Rebuilt this week, 78% of target" }}
                 />,
                 <Stat
                   key="c"
-                  label="Fresh"
+                  label="Edited lately"
                   value="86%"
-                  bar={{ value: 86, colour: t.evidence, label: "Builds confirmed within 120 days" }}
+                  bar={{ value: 86, colour: t.evidence, label: "Builds edited within 120 days" }}
                 />,
               ]}
             />
@@ -184,13 +184,13 @@ export function PanelsSection() {
             />
           </div>
         </Example>
-        <Example caption="striped bar · lamp · ticks at publish 60 and gallery threshold">
+        <Example caption="striped bar · lamp · two ticks">
           <div style={{ width: 360 }}>
             <StripedBar
               value={86}
               colour={t.lit}
               height={11}
-              label="Completeness"
+              label="Steps written"
               ticks={[
                 { at: 60, colour: t.text2 },
                 { at: 80, colour: t.text },

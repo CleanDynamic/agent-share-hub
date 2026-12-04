@@ -85,7 +85,6 @@ export function profileFixture(state: DesignState = "populated", own = false): P
   const entries = empty ? [] : profileEntries();
   const side = {
     counts: empty ? { builds: 0, topics: 0, replies: 0, notes: 0 } : COUNTS,
-    reproducedByOthers: empty ? 0 : 9,
     rebuiltFrom: empty ? 0 : 6,
     firstRebuildSlug: "call-notes-local",
     stepsAdded: empty ? 0 : 11,
