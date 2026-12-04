@@ -596,6 +596,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const backing = useRef(false);
   /** The tile that opened the window: focus goes back to it when the window closes. */
   const opener = useRef<string | null>(null);
+  /* CS-16: a session's name that opened its window takes focus back when the window closes. */
+  const sessionOpener = useRef<HTMLElement | null>(null);
   /* A tile a link, an address or a window names is never left inside a folded session. */
   const targetId = open ?? ringed ?? (part ? (parseRefTo(part)?.kind === "node" ? (parseRefTo(part)?.id ?? null) : null) : null);
   useEffect(() => {
@@ -668,6 +670,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** A window closed: focus goes back to the tile that opened it (or, for a link, to the part, outlined again). */
   const onCloseAutoFocus = (event: Event) => {
+    const head = sessionOpener.current;
+    sessionOpener.current = null;
+    if (head && !backing.current && head.isConnected) {
+      event.preventDefault();
+      head.focus({ preventScroll: true });
+      return;
+    }
     const id = shown.current;
     shown.current = null;
     if (backing.current) {
@@ -774,6 +783,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     onSelect: select,
     onOpenPrompt: openStep,
     onEditTile: openStep,
+    onOpenSession: (key: string) => {
+      sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPart(refTo({ kind: "session", id: key }));
+    },
     onOpenBox: (id, field) => {
       boxOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setBox({ id, field });

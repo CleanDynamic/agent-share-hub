@@ -120,6 +120,8 @@ export interface SessionHeadProps {
   readerMenu?: ReactNode;
   /** CS-13b: a piece's own control ("Hide steps"), just before the menu. */
   readerExtra?: ReactNode;
+  /** CS-16: on the build page the session's name opens its window (read only), in the form the width gives a window. */
+  onOpenWindow?: () => void;
   onOpenSetup?: (key: string) => void;
   onPickApp?: (key: string, tool: string | null) => void;
   /** Opens the colour picker for the session, anchored to the element. Absent: no colour. */
@@ -241,7 +243,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
@@ -292,6 +294,22 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
       )}
     </span>
   );
+
+  /* CS-16: a reader opens the session's window from its name; the visible words stay its name. */
+  const named = onOpenWindow ? (
+    <button
+      type="button"
+      data-testid="session-open"
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpenWindow();
+      }}
+      style={{ background: "none", border: 0, padding: 0, margin: 0, font: "inherit", color: "inherit", textAlign: "inherit", cursor: "pointer", minHeight: 30, display: "inline-flex", alignItems: "center", borderRadius: 4 }}
+    >
+      {app}
+    </button>
+  ) : app;
 
   /** The title, the count while folded, the date, Setup and the colour: after the name on a computer, on a line of their own under the app's mark on a phone. */
   const metaRow = (
@@ -419,7 +437,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         ) : (
           <ToolMark tool={session.tool} size={20} />
         )}
-        {app}
+        {named}
         {importing ? <ImportingTag /> : null}
         {phone ? <div data-testid="session-head-meta" style={{ order: 3, flex: "1 1 100%", display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, minWidth: 0, paddingLeft: 40 }}>{metaRow}</div> : metaRow}
         {maker ? (

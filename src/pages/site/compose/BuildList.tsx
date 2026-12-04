@@ -319,6 +319,8 @@ export interface BuildListProps {
   onSelect: (id: string) => void;
   /** UI-P67's full prompt window. Absent: nothing opens and "Read all" is disabled. */
   onOpenPrompt?: (id: string) => void;
+  /** CS-16: reader mode: a session's name opens the session's window. */
+  onOpenSession?: (key: string) => void;
   /** CA-18: a double click on any other tile opens its own window, to change it. Absent: nothing opens. A phone has no double click. */
   onEditTile?: (id: string) => void;
   /** Synth 09: a tile's titled text box was pressed: open that box in the notepad over the tile's window. */
@@ -2813,6 +2815,7 @@ export function BuildList(raw: BuildListProps) {
                 canMove={editable ? (by) => canMoveIn(moveModel, run.head.key, by) : undefined}
                 ops={props.sessionOps}
                 readerExtra={props.pieceHead && !parts && run.head === runs.find((r) => r.head)?.head ? props.pieceHead : undefined}
+                onOpenWindow={props.reader && props.onOpenSession ? () => props.onOpenSession?.(run.head.key) : undefined}
                 readerMenu={props.reader ? <PieceMenu size="session" piece={{ key: run.head.key, name: `Session ${run.head.number}`, firstStep: run.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}

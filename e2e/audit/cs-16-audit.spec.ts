@@ -2,7 +2,7 @@
 
    1. Every place in inventory table 1 that the dev page draws: the composer's tile with the notepad layer (`key-text`), a picture
       of each in Noon and Dusk, and the counts written to design/audits/connected/cs-16/places.json for the audit file.
-   2. Keyboard: a tile's menu, a step's window, a titled box's notepad, the post group, a session and a part each open and close from
+   2. Keyboard: a tile's menu, a step's window, a session's window, a titled box's notepad, the post group, a session and a part each open and close from
       the keyboard, and focus goes back to what opened them.
 
      PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run audit -- cs-16-audit
@@ -114,6 +114,23 @@ test.describe("CS-16 audits", () => {
     await expect(page.getByTestId("notepad")).toHaveCount(0);
     await expect(row).toBeFocused();
   });
+
+  for (const width of [1440, 900, 390]) {
+    test(`a session's name opens its window at ${width}, Escape closes it, and focus goes back to the name`, async ({ page }) => {
+      await go(page, width, "shot=page&fluid=1");
+      const name = page.getByTestId("session-open").first();
+      const label = ((await name.textContent()) ?? "").replace(/\s+/g, " ").trim();
+      const number = /^Session (\d+) ·/.exec(label)?.[1];
+      expect(number, label).toBeTruthy();
+      await name.focus();
+      await page.keyboard.press("Enter");
+      const window_ = page.getByRole("dialog", { name: new RegExp(`Session ${number}`) });
+      await expect(window_).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(window_).toHaveCount(0);
+      await expect(name).toBeFocused();
+    });
+  }
 
   test("the post group, a session and a part fold and unfold from the keyboard", async ({ page }) => {
     await go(page, 1440, "shot=page&fluid=1");
