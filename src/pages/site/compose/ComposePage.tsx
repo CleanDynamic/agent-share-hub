@@ -30,7 +30,7 @@ import { SeoHead } from "@/components/SeoHead";
 import { useMediaSrc } from "@/components/build/MediaFigure";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useComposeBuild, composeBuildQueryKey } from "@/hooks/useComposeBuild";
-import { computeCompleteness, createBuild, galleryShortfall, getGalleryFacets, inGallery, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
+import { computeCompleteness, createBuild, getGalleryFacets, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
 import type { BuildMedia, BuildPatch, NodeTree } from "@/lib/build";
 import {
   addComposerCover,
@@ -348,13 +348,8 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   const live = build !== null && build.status !== "draft";
   const published = useMemo(() => {
     if (!build || !live) return null;
-    const shortfall = galleryShortfall(build.shape, build.completeness ?? 0, compose.completeness?.missing ?? []);
-    return {
-      slug: build.slug,
-      inGallery: inGallery(build),
-      shortfall: shortfall.map((item) => item.copy).join(" and "),
-    };
-  }, [build, live, compose.completeness]);
+    return { slug: build.slug };
+  }, [build, live]);
 
   /* ── the audiences the Gallery already knows ── */
 

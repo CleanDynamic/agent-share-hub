@@ -2,15 +2,12 @@
 // who has not come looking for any one of them.
 //
 // MEMBERSHIP IS COMPUTED, NOT STORED. There is no 'in the gallery' flag on a
-// build. A record qualifies when its completeness clears the threshold for its
-// shape, and that is evaluated when the gallery is queried. The alternative —
-// a stored flag, or the 'gallery' status used for everything — drifts out of
-// date the moment a creator edits a record, and nothing in the product would
-// ever notice.
+// build. A build is in the gallery when it is published: the publish control
+// will not publish a build that has no title and no step, so that is the bar.
+// There is no score to clear (CS-14 stopped writing builds.completeness).
 //
-// status = 'gallery' IS RESERVED FOR EDITORIAL PROMOTION by an admin, and such
-// a build is included whatever its completeness. That is the escape hatch for
-// the record a rule table gets wrong, and it is the only one.
+// status = 'gallery' IS RESERVED FOR EDITORIAL PROMOTION by an admin. Promotion
+// changes the build's standing, not whether it appears.
 //
 // ONE QUERY. The home feed's fifteen-query pattern is the thing this file
 // exists not to repeat. Everything a card renders — the header, the nodes its
@@ -32,8 +29,6 @@ import { hasClassification, readClassification } from "@/lib/classify/facets";
 import type { Classification } from "@/lib/classify/types";
 import {
   SHAPE_RULES,
-  type MissingItem,
-  type RequirementKey,
 } from "./signals";
 import {
   buildLayerError,
@@ -49,125 +44,19 @@ import {
 // =============================================================================
 
 /**
- * What the gallery asks for, on top of nothing.
- *
- * The three minimum publishable items, plus who the build is for and what it
- * was made with. Those last two are not decoration: they are what the Made for
- * and Made with filters read, and a build carrying neither cannot be found
- * through either of them. A gallery of records nobody can filter to is a wall.
+ * The bar the database functions are told, per shape. Every one is 0: a
+ * published build clears it, and builds.completeness is no longer written, so
+ * any other number would hide every build published from now on. The shape
+ * stays as the parameter because gallery_facets and classification_facets take
+ * it; the migration that drops the parameter is not part of CS-14.
  */
-export const GALLERY_REQUIREMENT_KEYS: readonly RequirementKey[] = [
-  "outcome",
-  "instruction_or_artefact",
-  "evidence",
-  "made_for",
-  "made_with",
-] as const;
-
-/**
- * The bar never asks for a perfect record.
- *
- * Without this cap the small shapes price themselves out: a prompt's rules
- * total 72 across five items, so "the core plus the audience" IS every rule it
- * has, and the threshold would land on 100. A gallery whose entry price is a
- * flawless record is a gallery with nothing in it, and it leaves a creator no
- * headroom — there would be no such thing as a build that is in and could still
- * be better.
- */
-export const GALLERY_MAX_THRESHOLD = 90;
-
-/**
- * The completeness a build of each shape must reach, out of 100.
- *
- * Derived from SHAPE_RULES rather than hand-picked, so a weight changed in the
- * rule table moves the bar with it and the two cannot disagree. The numbers it
- * produces today:
- *
- *   app, agent, workflow  72   nine rules; the core, plus both audience fields
- *   dataset, study        88   eight rules
- *   media, technique      90   capped from 92
- *   prompt, other         90   capped from 100
- *
- * Read the low number for an app carefully: it is low because an app's rules
- * total 100 across nine items, so the same five items are a smaller share of a
- * bigger record. That is what shape-relative means. It is not a lower standard.
- */
-export const GALLERY_THRESHOLD: Record<BuildShape, number> =
-  deriveGalleryThresholds();
-
-function deriveGalleryThresholds(): Record<BuildShape, number> {
-  const wanted = new Set<string>(GALLERY_REQUIREMENT_KEYS);
-  const out = {} as Record<BuildShape, number>;
-
-  for (const shape of Object.keys(SHAPE_RULES) as BuildShape[]) {
-    const rules = SHAPE_RULES[shape];
-    const total = rules.reduce((sum, rule) => sum + rule.weight, 0);
-    const asked = rules
-      .filter((rule) => wanted.has(rule.key))
-      .reduce((sum, rule) => sum + rule.weight, 0);
-
-    const bar = total === 0 ? 100 : Math.round((asked / total) * 100);
-    out[shape] = Math.min(bar, GALLERY_MAX_THRESHOLD);
-  }
-
-  return out;
-}
-
-/** The bar for one shape. An unknown shape is held to 'other'. */
-export function galleryThreshold(shape: string | null | undefined): number {
-  return GALLERY_THRESHOLD[(shape ?? "other") as BuildShape] ?? GALLERY_THRESHOLD.other;
-}
+export const GALLERY_THRESHOLD: Record<BuildShape, number> = Object.fromEntries(
+  (Object.keys(SHAPE_RULES) as BuildShape[]).map((shape) => [shape, 0]),
+) as Record<BuildShape, number>;
 
 /** Whether one loaded build would appear in the gallery, by the same rule. */
-export function inGallery(
-  build: Pick<Build, "status" | "shape" | "completeness">
-): boolean {
-  if (build.status === "gallery") return true;
-  if (build.status !== "published") return false;
-  return (build.completeness ?? 0) >= galleryThreshold(build.shape);
-}
-
-/**
- * What would put this build in the gallery: the outstanding items, heaviest
- * first, taken until they close the gap to the threshold.
- *
- * NOT simply "every gallery requirement it is missing". Membership is decided
- * by the SCORE, and the weights are fungible — an app that has stated its cost
- * and how long it takes clears 72 without naming an audience. Listing items
- * the build does not actually need would be telling a creator to do work that
- * changes nothing, so this answers the question the query will actually ask.
- *
- * Returns an empty array when the build already qualifies.
- */
-export function galleryShortfall(
-  shape: string | null | undefined,
-  score: number,
-  missing: MissingItem[]
-): MissingItem[] {
-  const threshold = galleryThreshold(shape);
-  if (score >= threshold) return [];
-
-  const rules = SHAPE_RULES[(shape ?? "other") as BuildShape] ?? SHAPE_RULES.other;
-  const total = rules.reduce((sum, rule) => sum + rule.weight, 0);
-  const weightOf = new Map(rules.map((rule) => [rule.key, rule.weight]));
-
-  // Heaviest first, so the list is the shortest one that closes the gap. Ties
-  // keep rule order, which is the order the checklist already shows.
-  const byWeight = [...missing].sort(
-    (a, b) => (weightOf.get(b.key) ?? 0) - (weightOf.get(a.key) ?? 0)
-  );
-
-  const needed = Math.ceil((threshold / 100) * total) - (score / 100) * total;
-  const out: MissingItem[] = [];
-  let gained = 0;
-
-  for (const item of byWeight) {
-    if (gained >= needed) break;
-    out.push(item);
-    gained += weightOf.get(item.key) ?? 0;
-  }
-
-  return out;
+export function inGallery(build: Pick<Build, "status">): boolean {
+  return build.status === "gallery" || build.status === "published";
 }
 
 // =============================================================================
@@ -641,19 +530,9 @@ async function listGalleryRows(options: ListGalleryOptions, reviews: boolean): P
   return { builds, total: count ?? null };
 }
 
-/**
- * status = 'gallery', OR this shape's threshold met.
- *
- * Written per shape rather than as one number because the thresholds are
- * shape-relative and live in TypeScript, where the rule table they derive from
- * lives. The database is told the answers, not asked to work them out — which
- * is also why there is no view here to fall out of step with SHAPE_RULES.
- */
+/** A published build, or one an admin promoted. */
 function galleryPredicate(): string {
-  const clauses = (Object.keys(GALLERY_THRESHOLD) as BuildShape[]).map(
-    (shape) => `and(shape.eq.${shape},completeness.gte.${GALLERY_THRESHOLD[shape]})`
-  );
-  return ["status.eq.gallery", ...clauses].join(",");
+  return "status.eq.gallery,status.eq.published";
 }
 
 /** The row as PostgREST returns it: embeds keyed by table name. */

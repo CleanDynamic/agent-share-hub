@@ -65,7 +65,7 @@ export default function Ca25Demo({ fit = "board", state = "populated" }: DesignP
       title={show === "checklist-full" ? "" : "Bakery homepage"}
       lens="list"
       onLens={noop}
-      published={published ? { slug: "bakery-homepage-p2m8z4", inGallery: true, shortfall: "" } : null}
+      published={published ? { slug: "bakery-homepage-p2m8z4" } : null}
       publishedAt={publishedAt}
       onUnpublish={async () => {
         setPublished(false);

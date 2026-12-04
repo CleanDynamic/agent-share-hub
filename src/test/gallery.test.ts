@@ -128,19 +128,15 @@ describe("the gallery query", () => {
   });
 
   // ACCEPTANCE 2 and 3
-  it("asks for published and gallery builds, and for each shape's threshold", async () => {
+  it("asks for published and gallery builds, and reads no completeness", async () => {
     await listGallery();
 
     const statuses = call("in").find((entry) => entry.args[0] === "status");
     expect(statuses?.args[1]).toEqual(["published", "gallery"]);
 
     const predicate = firstArg("or") as string;
-    // Editorial promotion is included whatever the record scores.
-    expect(predicate).toContain("status.eq.gallery");
-    // Every shape names its own bar, because the bars are shape-relative.
-    for (const [shape, threshold] of Object.entries(GALLERY_THRESHOLD)) {
-      expect(predicate).toContain(`and(shape.eq.${shape},completeness.gte.${threshold})`);
-    }
+    expect(predicate).toBe("status.eq.gallery,status.eq.published");
+    expect(predicate).not.toContain("completeness");
   });
 
   it("orders by newest published", async () => {
@@ -218,14 +214,8 @@ describe("gallery membership, as a predicate", () => {
   const build = (over: Record<string, unknown> = {}) =>
     ({ status: "published", shape: "app", completeness: 0, ...over }) as never;
 
-  // ACCEPTANCE 2
-  it("admits a build at its shape's threshold and refuses one below", () => {
-    expect(inGallery(build({ completeness: GALLERY_THRESHOLD.app }))).toBe(true);
-    expect(inGallery(build({ completeness: GALLERY_THRESHOLD.app - 1 }))).toBe(false);
-  });
-
-  // ACCEPTANCE 3
-  it("admits an editorially promoted build whatever it scores", () => {
+  it("admits a published build and a promoted one, whatever completeness holds", () => {
+    expect(inGallery(build({ completeness: 0 }))).toBe(true);
     expect(inGallery(build({ status: "gallery", completeness: 0 }))).toBe(true);
   });
 
@@ -233,18 +223,8 @@ describe("gallery membership, as a predicate", () => {
     expect(inGallery(build({ status: "draft", completeness: 100 }))).toBe(false);
   });
 
-  it("holds an unknown shape to the 'other' bar rather than letting it through", () => {
-    expect(inGallery(build({ shape: "sculpture", completeness: 0 }))).toBe(false);
-    expect(inGallery(build({ shape: "sculpture", completeness: 100 }))).toBe(true);
-  });
-
-  it("puts every shape's bar above the minimum publishable score", () => {
-    // The whole design: publication is ungated, gallery placement is gated. A
-    // bar at or below what publishing asks for would collapse the distinction.
-    for (const threshold of Object.values(GALLERY_THRESHOLD)) {
-      expect(threshold).toBeGreaterThan(60);
-      expect(threshold).toBeLessThanOrEqual(90);
-    }
+  it("tells the database a bar of 0 for every shape, so no build is hidden by an unwritten score", () => {
+    for (const threshold of Object.values(GALLERY_THRESHOLD)) expect(threshold).toBe(0);
   });
 });
 

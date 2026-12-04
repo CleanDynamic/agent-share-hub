@@ -60,7 +60,6 @@ import {
   readRebuildStored,
   collectGaps,
   firstTool,
-  galleryThreshold,
   getApprovedLayers,
   getBuild,
   getBuildBySlug,

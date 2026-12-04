@@ -30,7 +30,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { resolveCover } from "./cover";
 import {
-  GALLERY_THRESHOLD,
   gallerySelect,
   toGalleryBuild,
   withCardEmbeds,
@@ -68,17 +67,11 @@ export interface WhereNext {
 const CARD_SELECT = gallerySelect();
 
 /**
- * The gallery's eligibility rule, written from the same exported thresholds:
- * promoted to the gallery, or this shape's completeness bar met. listGallery's
- * own galleryPredicate is module-private and locked (CONTRACT §4), so this is
- * built the same way from GALLERY_THRESHOLD rather than edited out of it;
- * whereNext.test.ts holds the two strings equal.
+ * The gallery's eligibility rule: published, or promoted to the gallery. The
+ * same string listGallery builds, which whereNext.test.ts holds equal.
  */
 export function galleryEligible(): string {
-  const clauses = (Object.keys(GALLERY_THRESHOLD) as BuildShape[]).map(
-    (shape) => `and(shape.eq.${shape},completeness.gte.${GALLERY_THRESHOLD[shape]})`,
-  );
-  return ["status.eq.gallery", ...clauses].join(",");
+  return "status.eq.gallery,status.eq.published";
 }
 
 /** The first tool this build names, tidied; null when it names none. */

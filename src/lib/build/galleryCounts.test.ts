@@ -140,13 +140,11 @@ describe("countGalleryLenses", () => {
     }
   });
 
-  it("uses the gallery's thresholds in the membership clause", async () => {
+  it("counts published and promoted builds, and reads no completeness", async () => {
     await countGalleryLenses();
     const clause = String(named(callsOf(1), "or")[0][0]);
-    expect(clause).toContain("status.eq.gallery");
-    for (const [shape, bar] of Object.entries(GALLERY_THRESHOLD)) {
-      expect(clause).toContain(`and(shape.eq.${shape},completeness.gte.${bar})`);
-    }
+    expect(clause).toBe("status.eq.gallery,status.eq.published");
+    expect(clause).not.toContain("completeness");
   });
 
   it("UX-08 P4: joins no bounties under any lens while has_open_ask is there", async () => {
