@@ -202,13 +202,11 @@ describe("the publish action", () => {
     const button = await screen.findByRole("button", { name: "Publish" });
     await waitFor(() => expect(button).not.toBeDisabled());
 
-    // The same record the button just accepted scores 60 of an app's 100 — the
-    // three core rules and none of the other six. Publication is ungated, and
-    // this is the number that proves it was not quietly gated on the score.
-    // CA-10: opening writes nothing, so the score goes out with the publish.
+    // The same record holds only the minimum. Publication is not gated on the
+    // rest, and CS-14 stopped writing a score with it.
     await pressPublish();
     await waitFor(() => expect(publishPatches()).toHaveLength(1));
-    expect(publishPatches()[0].completeness).toBe(60);
+    expect(publishPatches()[0]).not.toHaveProperty("completeness");
   });
 
   it("refuses a short record, for the same reason, on the control that publishes", async () => {
@@ -243,7 +241,7 @@ describe("the publish action", () => {
     expect(updateBuild.mock.calls.filter(([, p]) => "status" in (p as object))).toHaveLength(0);
   });
 
-  it("shows the /b2/:slug link and what would put it in the gallery", async () => {
+  it("shows the /b2/:slug link and that it is in the gallery", async () => {
     getBuild.mockResolvedValue(minimumRecord());
     renderCompose();
 
@@ -252,14 +250,10 @@ describe("the publish action", () => {
     const dialog = await screen.findByRole("dialog", { name: /Your build is live/i });
     expect(dialog).toHaveTextContent("/b2/inbox-triage-agent-demo");
 
-    // Live and forkable, on the profile — the gallery is a further thing, never
-    // a refusal. The words matter here, so they are asserted.
-    expect(dialog).toHaveTextContent(/live and forkable/i);
-    expect(dialog).toHaveTextContent(/sits on your profile/i);
+    // A published build is in the gallery: one line, no list of what to add.
+    expect(dialog).toHaveTextContent("This build is in the gallery.");
     expect(dialog.textContent ?? "").not.toMatch(/reject|not good enough|denied/i);
-
-    // An app at 60 is short of its 72 bar; the heaviest outstanding item leads.
-    expect(dialog).toHaveTextContent(/add a link to the live thing/i);
+    expect(dialog).not.toHaveTextContent(/add a link to the live thing/i);
   });
 
   it("carries unsaved header edits into the publish write rather than racing them", async () => {

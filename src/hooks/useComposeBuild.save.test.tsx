@@ -68,13 +68,15 @@ describe("CA-10 · the header save", () => {
     expect(patches()).toEqual([]);
   });
 
-  it("the score goes out with the maker's next real edit", async () => {
+  it("no score goes out with the maker's next real edit (CS-14)", async () => {
     const hook = await open();
+    const stored = hook.result.current.build?.completeness;
     act(() => hook.result.current.patchBuild({ title: "Pantry" }));
     await waitFor(() => expect(patches()).toHaveLength(1), { timeout: 3_000 });
     await waitFor(() => expect(hook.result.current.lastSavedAt).not.toBeNull());
     expect(hook.result.current.build?.title).toBe("Pantry");
-    expect(hook.result.current.build?.completeness).toBe(hook.result.current.completeness?.score);
+    // The stored score is left as it was: nothing writes it.
+    expect(hook.result.current.build?.completeness).toBe(stored);
   });
 
   it("23514 stops after one try, keeps the change, says why with the code, and logs it once", async () => {
