@@ -2,6 +2,7 @@
 // against the step as it was, and its builder (and only its builder) sees Use this until it is used.
 
 import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +10,7 @@ let me: string | null = "ana";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: me ? { id: me } : null, isLoggedIn: me !== null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/useSavedPieces", () => ({ useSavedPieces: () => null }));
+vi.mock("@/components/build/useBuildReader", () => ({ useBuildReader: () => ({ state: "found", view: null, published: true, build: null }) }));
 
 import { NO_PIECE_STATE, type PieceState } from "@/lib/openbuilds/pieceState";
 
@@ -34,6 +36,7 @@ const step = (over: Partial<Step["piece"]> = {}): Step => ({
     place: "Step 4 · Prompt",
     snapshot: { type: "prompt", title: "Score the CVs", payload: { text: "Score each CV from 1 to 5.", model: "claude-opus-4" } },
     origin: "from Café homepage by @ana",
+    buildTitle: "Café homepage",
     suggestion: false,
     ...over,
   },
@@ -44,11 +47,13 @@ const suggestion = (): Step =>
 
 function draw(attachment: Step, state: PieceState = NO_PIECE_STATE) {
   return render(
-    <MemoryRouter>
-      <PieceStateProvider value={state}>
-        <AttachedStep attachment={attachment} />
-      </PieceStateProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PieceStateProvider value={state}>
+          <AttachedStep attachment={attachment} />
+        </PieceStateProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -57,26 +62,25 @@ beforeEach(() => {
 });
 
 describe("an attached step", () => {
-  it("is the composer's tile: its number, kind and title, the key text on the notepad layer, and where it came from", () => {
+  it("is the build page's tile: its number, kind and title and the key text, with one line that opens the step in its build (CS-13b)", async () => {
     draw(step());
     const tile = screen.getByTestId("attached-step-tile");
-    expect(within(tile).getByText("4")).toBeInTheDocument();
-    expect(within(tile).getByTestId("piece-tile-kind")).toHaveTextContent("Prompt");
+    expect(await within(tile).findByText("Score each CV from 1 to 5.")).toBeInTheDocument();
+    expect(within(tile).getByTestId("number-badge")).toHaveTextContent("1");
     expect(within(tile).getByText("Score the CVs")).toBeInTheDocument();
-    expect(within(tile).getByTestId("key-text")).toHaveTextContent("Score each CV from 1 to 5.");
-    expect(within(tile).getByTestId("piece-origin")).toHaveTextContent("from Café homepage by @ana");
-    expect(within(tile).getByRole("link", { name: "from Café homepage by @ana" })).toHaveAttribute("href", expect.stringContaining("/b2/cafe-homepage"));
+    expect(within(tile).getByTestId("piece-view-open")).toHaveTextContent("Open in Café homepage");
+    expect(within(tile).getByRole("link", { name: "Open in Café homepage" })).toHaveAttribute("href", expect.stringContaining("/b2/cafe-homepage"));
   });
 
-  it("has the piece menu", () => {
+  it("has the piece menu", async () => {
     draw(step());
-    expect(screen.getByRole("button", { name: "Step 4 · Prompt options" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Step 4 · Prompt options" })).toBeInTheDocument();
   });
 
-  it("keeps the origin as words when the build has no address (a draft's copy)", () => {
+  it("says No longer in the build beside the line when the copy is what is drawn (the build has no address, or no longer has the step)", async () => {
     draw(step({ slug: null, buildId: null }));
-    expect(screen.getByTestId("piece-origin")).toHaveTextContent("from Café homepage by @ana");
-    expect(screen.queryByRole("link", { name: /from Café/ })).toBeNull();
+    expect(await screen.findByTestId("piece-view-gone")).toHaveTextContent("No longer in the build");
+    expect(screen.queryByRole("link", { name: /Open in/ })).toBeNull();
   });
 });
 

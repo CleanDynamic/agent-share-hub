@@ -19,7 +19,7 @@ import { PartRegistryProvider, type PartRegistry } from "@/components/build/part
 import { EditedStepTile } from "@/components/build/pieceParts";
 import { sliceOf, type PieceSlice } from "@/components/build/pieceSlice";
 import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
-import { useBuildReader } from "@/components/build/useBuildReader";
+import { useBuildReader, type BuildReading } from "@/components/build/useBuildReader";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { pieceAddress } from "@/lib/build/addresses";
 import { groupKey } from "@/lib/build/graph";
@@ -142,9 +142,21 @@ interface Drawn {
   copy: SavedCopy | null;
 }
 
-export function PieceView({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, testId = "piece-view", noLink = false }: PieceViewProps) {
+const IDLE: BuildReading = { state: "missing", view: null, published: false, build: null };
+
+/** A piece that draws from what it was given (a view, or the copy it keeps) reads nothing, and needs no query client. */
+export function PieceView(props: PieceViewProps) {
+  if (props.reader || (props.prefer === "saved" && props.saved)) return <PieceDrawing {...props} reading={IDLE} />;
+  return <ReadingPiece {...props} />;
+}
+
+function ReadingPiece(props: PieceViewProps) {
+  const reading = useBuildReader(props.build.slug);
+  return <PieceDrawing {...props} reading={reading} />;
+}
+
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
-  const reading = useBuildReader(build.slug, !reader && !(prefer === "saved" && saved));
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
 
@@ -208,7 +220,7 @@ export function PieceView({ piece, build, saved, prefer = "live", name, phone = 
   );
 
   return (
-    <section data-testid={testId} data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={name ?? piece.kind} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
+    <section data-testid={testId} role="group" data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
       {!editing && (menu || longer) ? (
         <div data-testid="piece-view-head" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: space[2], minWidth: 0 }}>
           {longer ? (

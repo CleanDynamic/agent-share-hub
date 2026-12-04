@@ -92,7 +92,7 @@ export function copyOf(stored: unknown, piece: PieceKey): SavedCopy | null {
     const own = Array.isArray(stored.children) ? children : [];
     return { kind: "part", title: str(stored.title), sessions: [{ key: `${piece.key}-0`, title: null, model: null, tool: null, date: null, nodes: own }], old: !Array.isArray(stored.children) && !Array.isArray(stored.steps) };
   }
-  const step = nodeOf({ ...stored, id: piece.id, payload: isRecord(stored.payload) ? stored.payload : {}, children: stored.children }, piece.id);
+  const step = nodeOf({ ...stored, id: piece.id || "copied", payload: isRecord(stored.payload) ? stored.payload : {}, children: stored.children }, piece.id || "copied");
   return step ? { kind: "step", title: step.title, step, sessions: [], old: false } : null;
 }
 

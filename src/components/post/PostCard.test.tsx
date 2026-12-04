@@ -1,8 +1,13 @@
 // UX-05 Part 1: the post card. Each attachment kind renders; one heading link per card; the replies strip is absent at zero.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, isLoggedIn: false, loading: false }) }));
+vi.mock("@/components/build/useBuildReader", () => ({ useBuildReader: () => ({ state: "missing", view: null, published: false, build: null }) }));
+vi.mock("@/hooks/useSavedPieces", () => ({ useSavedPieces: () => null }));
 
 import { PostCard } from "./PostCard";
 import { PostControl } from "./postControls";
@@ -30,9 +35,11 @@ const base: PostCardData = {
 
 const draw = (card: Partial<PostCardData> = {}, clamp = true) =>
   render(
-    <MemoryRouter>
-      <PostCard card={{ ...base, ...card }} clamp={clamp} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PostCard card={{ ...base, ...card }} clamp={clamp} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe("PostCard", () => {
@@ -115,16 +122,13 @@ describe("PostCard", () => {
     draw({
       attachments: [
         { kind: "step", key: "a", head: "Step 4 · Prompt", text: "Score each CV from 1 to 5.", piece: { postId: "p1", position: 0, buildId: null, nodeId: null, slug: null, builderId: null, badge: "4", place: "Step 4 · Prompt", snapshot: { type: "prompt", title: null, payload: { text: "Score each CV from 1 to 5." } }, origin: "from Hiring tool by @sam", suggestion: false } },
-        { kind: "line", key: "b", text: "Session 3 · Claude Code · 6 prompts" },
-        { kind: "line", key: "c", text: "Part B · 3 sessions" },
+        { kind: "piece", key: "b", piece: { postId: "p1", position: 1, buildId: null, nodeId: null, slug: null, builderId: null, badge: "S", place: "Session", snapshot: { type: "session", title: "Theme", payload: {} }, origin: null, suggestion: false, size: "session", pieceKey: "s3", raw: { type: "session", title: "Theme", payload: {}, steps: [], nodes: [{ id: "x1", type: "prompt", title: null, note: null, payload: { text: "First prompt of the session" }, children: [] }, { id: "x2", type: "prompt", title: null, note: null, payload: { text: "Second prompt of the session" }, children: [] }] } } },
       ],
     });
-    // CS-10: the composer's tile, with its origin line.
-    expect(screen.getByRole("group", { name: "Step 4 · Prompt" })).toBeInTheDocument();
-    expect(screen.getByText("Score each CV from 1 to 5.")).toBeInTheDocument();
-    expect(screen.getByTestId("piece-origin")).toHaveTextContent("from Hiring tool by @sam");
-    expect(screen.getByText("Session 3 · Claude Code · 6 prompts")).toBeInTheDocument();
-    expect(screen.getByText("Part B · 3 sessions")).toBeInTheDocument();
+    // CS-13b: a step and a session are drawn in full, each from its copy here (a draft), with the line that the build has no address.
+    expect(screen.getAllByText("Score each CV from 1 to 5.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("First prompt of the session").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Second prompt of the session").length).toBeGreaterThan(0);
   });
 
   it("draws pictures as a build's posts do: the post media grid, and a file with a Download control", () => {
