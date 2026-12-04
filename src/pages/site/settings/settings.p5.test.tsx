@@ -88,7 +88,7 @@ describe("the list", () => {
   it("explains blocking in the words that match the database", () => {
     render(<MemoryRouter><PrivacyView isPrivate={false} onTogglePrivate={vi.fn()} blocked={[]} onUnblock={vi.fn()} /></MemoryRouter>);
     expect(BLOCK_COPY.how).toBe(
-      "When you block someone, you stop following each other. They can't follow you, message you, reply to you, mention you or like your work, and you won't see each other's builds, topics or replies in your feeds. They aren't told. Your public builds stay public.",
+      "When you block someone, you stop following each other. They can't follow you, message you, reply to you, mention you or like your work, and you won't see each other's builds, posts or replies in your feeds. They aren't told. Your public builds stay public.",
     );
     expect(screen.getByText(BLOCK_COPY.how)).toBeTruthy();
   });
@@ -259,7 +259,7 @@ const card: PostCardData = {
   author: { id: "u1", name: "Sam Ellis", handle: "sam", avatarUrl: null },
   age: "2h",
   spaces: [],
-  heading: "A topic",
+  heading: "A post",
   text: "Words.",
   attachments: [],
   stillOpen: false,
@@ -270,16 +270,16 @@ const card: PostCardData = {
   engagementBuild: null,
 };
 
-describe("a topic's ···", () => {
+describe("a post's ···", () => {
   it("offers Block @sam when the page passes it, and not otherwise", async () => {
     const onSelect = vi.fn();
     render(<MemoryRouter><PostCard card={card} onBlock={{ label: BLOCK_COPY.action("sam"), onSelect }} /></MemoryRouter>);
-    fireEvent.keyDown(screen.getByRole("button", { name: "More for this topic" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for this post" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Block @sam" }));
     expect(onSelect).toHaveBeenCalledTimes(1);
     cleanup();
     render(<MemoryRouter><PostCard card={card} /></MemoryRouter>);
-    expect(screen.queryByRole("button", { name: "More for this topic" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for this post" })).toBeNull();
   });
 });
 

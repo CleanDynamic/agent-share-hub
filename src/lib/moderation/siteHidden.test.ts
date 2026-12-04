@@ -63,7 +63,7 @@ describe("listSiteHiddenPosts", () => {
       ["reply", "/openbuilds/topics/p1#reply-x1"],
       ["topic", "/openbuilds/topics/p2"],
     ]);
-    expect(rows[1].text).toBe("A topic");
+    expect(rows[1].text).toBe("A post");
   });
 
   it("says nothing was hidden before the migration (no such column)", async () => {
@@ -86,7 +86,7 @@ describe("unhideForSite", () => {
 });
 
 describe("siteHiddenPostsOf", () => {
-  it("asks the RPC about this topic, for the signed-in reader", async () => {
+  it("asks the RPC about this post, for the signed-in reader", async () => {
     session = { user: { id: "rob" } };
     answer = () => ({ data: [{ id: "x1", parent_id: "p1", heading: " A bad reply ", hidden_at: null }], error: null });
     await expect(siteHiddenPostsOf("p1")).resolves.toEqual([{ id: "x1", kind: "reply", heading: "A bad reply" }]);

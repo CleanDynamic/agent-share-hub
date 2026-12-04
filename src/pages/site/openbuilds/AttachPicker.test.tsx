@@ -53,16 +53,16 @@ describe("AttachPicker", () => {
     expect(screen.getByPlaceholderText("e.g. screener")).toBeInTheDocument();
   });
 
-  it("groups the work: Your drafts, Your published builds, Your posts and replies, Other people's, in that order", async () => {
+  it("groups the work: Your drafts, Your posted builds, Your posts and replies, Other people's, in that order", async () => {
     draw();
     await screen.findByRole("region", { name: "Your drafts" });
     const heads = screen.getAllByRole("heading", { level: 4 }).map((head) => head.textContent);
-    expect(heads).toEqual(["Your drafts", "Your published builds", "Your posts and replies", "Other people's"]);
+    expect(heads).toEqual(["Your drafts", "Your posted builds", "Your posts and replies", "Other people's"]);
     const others = screen.getByRole("region", { name: "Other people's" });
     expect(within(others).getByRole("button", { name: /@kit · Cover letter checker/ })).toBeInTheDocument();
   });
 
-  it("asks for work that may go on a root post, so a build whose maker opted out never reaches Other people's", async () => {
+  it("asks for work that may go on a root post, so a build whose builder opted out never reaches Other people's", async () => {
     // The read filters on allow_as_post_source (UX-04's test pins that query); the picker shows only what it returns.
     listAttachableWork.mockResolvedValue([work("draft", "Scorer draft")]);
     draw();
@@ -90,7 +90,7 @@ describe("AttachPicker", () => {
 
   it("picking a row hands it over and closes the picker", async () => {
     const onPick = draw();
-    fireEvent.click(within(await screen.findByRole("region", { name: "Your published builds" })).getByRole("button"));
+    fireEvent.click(within(await screen.findByRole("region", { name: "Your posted builds" })).getByRole("button"));
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ origin: "published", buildId: "b-Resume screener" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Size of work" })).toBeNull());
   });
@@ -126,7 +126,7 @@ describe("AttachPicker in a reply", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it("puts the maker's @handle in the box from Mention instead", async () => {
+  it("puts the builder's @handle in the box from Mention instead", async () => {
     const { onPick, onMention } = drawReply();
     const others = await screen.findByRole("region", { name: "Other people's" });
     fireEvent.click(within(others).getByRole("button", { name: "Mention @kit instead" }));

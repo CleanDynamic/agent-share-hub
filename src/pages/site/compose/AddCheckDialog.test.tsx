@@ -52,7 +52,7 @@ describe("Add › Check", () => {
       "Reviewer",
       "Scoring method",
       "Model tested",
-      "Evidence",
+      "Output",
       "Test set",
       "Metric",
       "Failure types",
@@ -117,7 +117,7 @@ describe("Add › Check", () => {
     expect(onAdd.mock.calls[0][0].cases).toEqual([{ input: "2 loaves", expected: "£9.00", actual: "", passed: true }]);
   });
 
-  it("keeps failure notes, method, reviewer, scoring, model tested and evidence for the writer", () => {
+  it("keeps failure notes, method, reviewer, scoring, model tested and output for the writer", () => {
     const { onAdd } = open();
     fill();
     openRow("Failure notes");
@@ -131,8 +131,8 @@ describe("Add › Check", () => {
     type("Target", "95% correct");
     openRow("Model tested");
     type("Version", "2026-09-30");
-    openRow("Evidence");
-    type("Evidence URL", "example.com/results");
+    openRow("Output");
+    type("Output URL", "example.com/results");
     fireEvent.click(add());
     expect(onAdd).toHaveBeenCalledWith({
       tested: "Places a test order",
@@ -160,21 +160,21 @@ describe("Add › Check", () => {
     expect(screen.getByLabelText("Target")).toBeTruthy();
   });
 
-  it("takes one evidence file, or a URL, not both", () => {
+  it("takes one output file, or a URL, not both", () => {
     const { onAdd } = open();
     fill();
-    openRow("Evidence");
+    openRow("Output");
     const file = new File(["x"], "results.csv", { type: "text/csv" });
     fireEvent.change(screen.getByTestId("check-evidence-file"), { target: { files: [file] } });
-    expect((screen.getByLabelText("Evidence URL") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Output URL") as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(add());
     expect(onAdd.mock.calls[0][0].evidenceFile).toBe(file);
     expect(onAdd.mock.calls[0][0].evidence).toBeUndefined();
   });
 
-  it("refuses an evidence file that holds keys, by name", () => {
+  it("refuses an output file that holds keys, by name", () => {
     open();
-    openRow("Evidence");
+    openRow("Output");
     fireEvent.change(screen.getByTestId("check-evidence-file"), { target: { files: [new File(["x"], ".env", { type: "" })] } });
     expect(screen.getByRole("alert").textContent).toContain("can hold keys or passwords");
   });
@@ -191,8 +191,8 @@ describe("Add › Check", () => {
     fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("Format: 2026-10-12");
     type("Last run date", "");
-    openRow("Evidence");
-    type("Evidence URL", "not a url");
+    openRow("Output");
+    type("Output URL", "not a url");
     fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("Format: example.com/results");
     expect(onAdd).not.toHaveBeenCalled();

@@ -422,13 +422,13 @@ describe("Inspector", () => {
       });
       await settle();
 
-      expect(lastPayload().variables).toEqual([{ name: "topic" }, { name: "tone" }]);
+      expect(lastPayload().variables).toEqual([{ name: "post" }, { name: "tone" }]);
     });
 
     it("persists the new array order after a reorder", async () => {
       renderInspector(
         makeNode("n1", "prompt", {
-          variables: [{ name: "topic" }, { name: "tone" }, { name: "length" }],
+          variables: [{ name: "post" }, { name: "tone" }, { name: "length" }],
         })
       );
       openMoreDetail();
@@ -441,7 +441,7 @@ describe("Inspector", () => {
       await settle();
       expect(lastPayload().variables).toEqual([
         { name: "tone" },
-        { name: "topic" },
+        { name: "post" },
         { name: "length" },
       ]);
 
@@ -450,7 +450,7 @@ describe("Inspector", () => {
       act(() => sortable.onDragEnd?.({ active: { id: first }, over: { id: second } }));
       await settle();
       expect(lastPayload().variables).toEqual([
-        { name: "topic" },
+        { name: "post" },
         { name: "tone" },
         { name: "length" },
       ]);
@@ -458,7 +458,7 @@ describe("Inspector", () => {
 
     it("removes the row the creator asked for, not the one at its old index", async () => {
       renderInspector(
-        makeNode("n1", "prompt", { variables: [{ name: "topic" }, { name: "tone" }] })
+        makeNode("n1", "prompt", { variables: [{ name: "post" }, { name: "tone" }] })
       );
       openMoreDetail();
 
@@ -497,7 +497,7 @@ describe("Inspector", () => {
       const summary = screen.getByText("0 of 6 suggested fields filled");
       expect(summary.textContent).toMatch(/suggested/);
       // No score, no percentage, no incomplete/missing verdict on the node.
-      expect(screen.queryByText(/%|complete|incomplete|score/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/%|complete|incomplete|rating/i)).not.toBeInTheDocument();
     });
 
     it("says nothing at all for a type that stores no fields", () => {
@@ -590,19 +590,19 @@ describe("Inspector", () => {
 
     it("offers the build's other nodes and stores the id of the one picked", async () => {
       renderBuild({
-        nodes: [makeNode("n1", "prompt"), withTitle(makeNode("n2", "result"), "The score")],
+        nodes: [makeNode("n1", "prompt"), withTitle(makeNode("n2", "result"), "The rating")],
         selectedNodeId: "n1",
         nodeTypes: [PROMPT, RESULT],
       });
       openMoreDetail();
 
       fireEvent.click(screen.getByRole("combobox", { name: "Output" }));
-      fireEvent.click(screen.getByRole("option", { name: /The score/ }));
+      fireEvent.click(screen.getByRole("option", { name: /The rating/ }));
       await settle();
 
       expect(lastPayload().output_ref).toBe("n2");
       // Resolved by title, once set — the uuid is never what the creator reads.
-      expect(screen.getByRole("combobox", { name: "Output" })).toHaveTextContent("The score");
+      expect(screen.getByRole("combobox", { name: "Output" })).toHaveTextContent("The rating");
     });
 
     it("offers tray nodes too, since unplaced material is still referenceable", () => {
@@ -633,14 +633,14 @@ describe("Inspector", () => {
 
     it("renders a reference whose target was deleted as missing node, not a uuid", async () => {
       const { client } = renderBuild({
-        nodes: [makeNode("n1", "prompt"), withTitle(makeNode("n2", "result"), "The score")],
+        nodes: [makeNode("n1", "prompt"), withTitle(makeNode("n2", "result"), "The rating")],
         selectedNodeId: "n1",
         nodeTypes: [PROMPT, RESULT],
       });
       openMoreDetail();
 
       fireEvent.click(screen.getByRole("combobox", { name: "Output" }));
-      fireEvent.click(screen.getByRole("option", { name: /The score/ }));
+      fireEvent.click(screen.getByRole("option", { name: /The rating/ }));
       await settle();
       expect(lastPayload().output_ref).toBe("n2");
 

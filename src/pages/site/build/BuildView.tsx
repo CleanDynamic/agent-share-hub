@@ -712,7 +712,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
               {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
               <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
                 {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
-                {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${posted}` : `posted ${posted}`}</span> : null}
+                {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
                 {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
               </span>
               {follow ? (

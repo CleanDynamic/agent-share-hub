@@ -58,7 +58,7 @@ describe("screenError (prompt 9, G4): no server or library text reaches the scre
   it("reads a raised exception through SQL_SENTENCES, and an unlisted one is the fallback", async () => {
     const { screenError } = await import("./authMessages");
     const { PostError } = await import("@/lib/openbuilds/types");
-    expect(screenError(new PostError("createPost", "A topic or reply needs words or something attached.", "P0001", 400), fallback, false)).toBe(
+    expect(screenError(new PostError("createPost", "A post or reply needs words or something attached.", "P0001", 400), fallback, false)).toBe(
       "Couldn't post that. Add words or attach something.",
     );
     expect(screenError({ code: "P0001", message: "A profile holds 3 pins. Unpin one first." }, fallback, false)).toBe(

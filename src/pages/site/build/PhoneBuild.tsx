@@ -90,7 +90,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
   const follow = thread?.follow;
   const rebuilt = hero.credit.rebuiltFrom;
   const profileHref = handle ? `/profile/${encodeURIComponent(handle)}` : null;
-  const meta = [handle ? `@${handle}` : null, published ? `posted ${posted}` : null, withLine || null].filter(Boolean).join(" · ");
+  const meta = [handle ? `@${handle}` : null, published ? `posted ${published}` : null, withLine || null].filter(Boolean).join(" · ");
   return (
     <div data-testid="build-phone-head" style={{ display: "flex", flexDirection: "column", gap: 4, padding: `4px ${PHONE_MARGIN}px 0`, minWidth: 0 }}>
       <h1 style={{ margin: 0, fontFamily: SENTIENT, fontSize: 26, fontWeight: 400, lineHeight: "30px", letterSpacing: "-0.02em", color: t.text, overflowWrap: "anywhere" }}>{hero.title}</h1>

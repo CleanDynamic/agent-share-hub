@@ -128,18 +128,18 @@ describe("the gallery query", () => {
   });
 
   // ACCEPTANCE 2 and 3
-  it("asks for published and gallery builds, and reads no completeness", async () => {
+  it("asks for posted and gallery builds, and reads no completeness", async () => {
     await listGallery();
 
     const statuses = call("in").find((entry) => entry.args[0] === "status");
     expect(statuses?.args[1]).toEqual(["published", "gallery"]);
 
     const predicate = firstArg("or") as string;
-    expect(predicate).toBe("status.eq.gallery,status.eq.published");
+    expect(predicate).toBe("status.eq.gallery,status.eq.posted");
     expect(predicate).not.toContain("completeness");
   });
 
-  it("orders by newest published", async () => {
+  it("orders by newest posted", async () => {
     await listGallery();
 
     const orders = call("order").filter(
@@ -214,7 +214,7 @@ describe("gallery membership, as a predicate", () => {
   const build = (over: Record<string, unknown> = {}) =>
     ({ status: "published", shape: "app", completeness: 0, ...over }) as never;
 
-  it("admits a published build and a promoted one, whatever completeness holds", () => {
+  it("admits a posted build and a promoted one, whatever completeness holds", () => {
     expect(inGallery(build({ completeness: 0 }))).toBe(true);
     expect(inGallery(build({ status: "gallery", completeness: 0 }))).toBe(true);
   });
@@ -223,7 +223,7 @@ describe("gallery membership, as a predicate", () => {
     expect(inGallery(build({ status: "draft", completeness: 100 }))).toBe(false);
   });
 
-  it("tells the database a bar of 0 for every shape, so no build is hidden by an unwritten score", () => {
+  it("tells the database a bar of 0 for every shape, so no build is hidden by an unwritten rating", () => {
     for (const threshold of Object.values(GALLERY_THRESHOLD)) expect(threshold).toBe(0);
   });
 });

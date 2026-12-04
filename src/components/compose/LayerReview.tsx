@@ -567,7 +567,7 @@ export function LayerReview({
           }}
         >
           <span style={{ ...labelText, fontSize: 11, color: TEXT_MUTED, marginRight: "auto" }}>
-            Escape goes back without publishing.
+            Escape goes back without posting.
           </span>
 
           <button

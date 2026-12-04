@@ -50,7 +50,7 @@ describe("UX-07 P6: the switch in the Card", () => {
     mount({ onTopicSourceSwitch });
     fireEvent.click(row("Build details"));
     expect(screen.queryByText("Open a bounty")).toBeNull();
-    fireEvent.click(row("Topics"));
+    fireEvent.click(row("Posts"));
     const toggle = screen.getByRole("switch", { name: TOPIC_SOURCE_LABEL });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("topic-source-note").textContent).toBe(TOPIC_SOURCE_NOTE);
@@ -63,7 +63,7 @@ describe("UX-07 P6: the switch in the Card", () => {
   it("is not offered where the page gives no way to write it", () => {
     mount({});
     fireEvent.click(row("Build details"));
-    expect(within(card()).queryByRole("button", { name: /^Topics/ })).toBeNull();
+    expect(within(card()).queryByRole("button", { name: /^Posts/ })).toBeNull();
   });
 });
 
@@ -83,14 +83,14 @@ describe("UX-07 P6: the column", () => {
     expect(result.current.details.allowAsTopicSource).toBe(false);
   });
 
-  it("reads as off when the maker switched it off", async () => {
+  it("reads as off when the builder switched it off", async () => {
     read.mockResolvedValue({ data: { allow_as_post_source: false }, error: null });
     const build = { id: "b2", cost_monthly: null, cost_setup: null, time_to_first_result: null } as unknown as Build;
     const { result } = renderHook(() => useComposeDetails({ build, hydrate: true, nodes, ensureBuild: () => Promise.resolve("b2"), edit: vi.fn() }), { wrapper });
     await waitFor(() => expect(result.current.details.allowAsTopicSource).toBe(false));
   });
 
-  it("is no checklist item, so it never blocks publishing", () => {
-    expect(JSON.stringify(CHECKLIST_COPY).toLowerCase()).not.toContain("topic");
+  it("is no checklist item, so it never blocks posting", () => {
+    expect(JSON.stringify(CHECKLIST_COPY).toLowerCase()).not.toContain("post");
   });
 });

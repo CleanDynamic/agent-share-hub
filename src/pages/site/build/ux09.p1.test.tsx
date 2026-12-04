@@ -29,20 +29,20 @@ const gap = (over: Partial<OpenGapView> = {}): OpenGapView => ({
   ...over,
 });
 
-describe("UX-09 P1: Start a topic on each breakage row", () => {
-  it("each row has a Start a topic control that hands the row to the page", () => {
+describe("UX-09 P1: Start a post on each breakage row", () => {
+  it("each row has a Start a post control that hands the row to the page", () => {
     const onStartTopic = vi.fn();
     render(<BreakageBody breakage={{ rows: [row(), row({ key: "node-b2", name: "Rate limit", start: null, span: null })], gaps: [], onStartTopic }} />);
-    const controls = screen.getAllByRole("button", { name: /^Start a topic/ });
+    const controls = screen.getAllByRole("button", { name: /^Start a post/ });
     expect(controls).toHaveLength(2);
-    expect(controls[0].textContent).toBe("Start a topic");
-    fireEvent.click(screen.getByRole("button", { name: "Start a topic: Webhook timed out" }));
+    expect(controls[0].textContent).toBe("Start a post");
+    fireEvent.click(screen.getByRole("button", { name: "Start a post: Webhook timed out" }));
     expect(onStartTopic).toHaveBeenCalledWith(expect.objectContaining({ key: "node-b1", start: 4 }));
   });
 
-  it("draws no Start a topic when the page gives no way to start one (signed out on a draft, a fixture)", () => {
+  it("draws no Start a post when the page gives no way to start one (signed out on a draft, a fixture)", () => {
     render(<BreakageBody breakage={{ rows: [row()], gaps: [] }} />);
-    expect(screen.queryByRole("button", { name: /^Start a topic/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Start a post/ })).toBeNull();
   });
 
   it("the prefill is failedRunDraft's: the build attached and the step in the words", () => {
@@ -69,7 +69,7 @@ describe("UX-09 P1: a gap's Solve it is Reply", () => {
     expect(screen.queryByRole("button", { name: /Solve it/ })).toBeNull();
   });
 
-  it("a gap with a still-open topic replies in that topic", () => {
+  it("a gap with a still-open post replies in that post", () => {
     const onReply = vi.fn();
     render(<BreakageBody breakage={{ rows: [], gaps: [gap({ topicId: "t-1" })], onReply }} />);
     const button = screen.getByRole("button", { name: "Reply: Auth for the second account" });
@@ -83,7 +83,7 @@ describe("UX-09 P1: a gap's Solve it is Reply", () => {
     expect(screen.queryByRole("button", { name: /^Reply/ })).toBeNull();
   });
 
-  it("openGaps takes the still-open topic about the gap, newest given first", () => {
+  it("openGaps takes the still-open post about the gap, newest given first", () => {
     const tree = [{ id: "g1", type: "step", title: "Auth", is_gap: true, payload: {}, children: [] }] as unknown as Parameters<typeof openGaps>[0];
     const gaps = openGaps(tree, new Map([["g1", "t-9"]]));
     expect(gaps[0]?.topicId).toBe("t-9");
@@ -92,7 +92,7 @@ describe("UX-09 P1: a gap's Solve it is Reply", () => {
 });
 
 describe("UX-09 P1: stillOpenTopicsByNode", () => {
-  it("takes the newest still-open topic about each step, and no reply or closed topic", async () => {
+  it("takes the newest still-open post about each step, and no reply or closed post", async () => {
     const { stillOpenTopicsByNode } = await import("@/lib/openbuilds/connections");
     const post = (id: string, over: Record<string, unknown>) => ({ id, parentId: null, stillOpen: true, aboutNodeId: "g1", createdAt: "2026-11-01T00:00:00Z", ...over });
     const topics = [

@@ -1310,7 +1310,7 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         <CheckCircle2 className="h-12 w-12 text-secondary" />
         <h2 className="text-xl font-bold text-foreground">Your post is live!</h2>
         <p className="text-sm text-muted-foreground max-w-md">
-          Your blueprint has been published and is now visible in the feed.
+          Your blueprint has been posted and is now visible in the feed.
         </p>
         <div className="flex gap-3 mt-4">
           {insertedContentId && (

@@ -23,7 +23,7 @@ const tone: DecisionQuestion = { id: "tone", type: "score", instructions: "How a
 const esc: DecisionQuestion = { id: "escalation", type: "yesno", instructions: "Escalate?" };
 
 describe("decision lines", () => {
-  it("reads a choice, a score and a yes or no as the tile shows them", () => {
+  it("reads a choice, a rating and a yes or no as the tile shows them", () => {
     expect(answerLine(team, { value: "billing", probabilities: { billing: 0.92, support: 0.08 } })).toBe("team → billing · 92% confidence");
     expect(answerLine(tone, { value: 1, probabilities: { Annoyed: 0.71 } })).toBe("tone → Annoyed (2 of 3) · 71% confidence");
     expect(answerLine(esc, { value: 0.18 })).toBe("escalation → no · 0.18");
@@ -80,13 +80,13 @@ describe("copy as a request", () => {
     expect(request.python).toContain("TYPESAFE_API_KEY");
     expect(request.curl).toContain("$TYPESAFE_API_KEY");
     expect(request.curl).toContain("Where is my refund?");
-    expect(request.python).toContain("Written from the settings on this page, not the maker's own code");
+    expect(request.python).toContain("Written from the settings on this page, not the builder's own code");
     expect(JSON.parse(request.json).questions.team.options.billing).toBe("");
   });
 });
 
 describe("Runs when", () => {
-  it("reads and words a choice, a score and a yes or no", () => {
+  it("reads and words a choice, a rating and a yes or no", () => {
     const choice = runsWhenOf({ decision: "d", question: "team", is: ["billing", "support"] })!;
     expect(runsWhenLabel(choice, team)).toBe("Runs when team is billing or support");
     expect(branchHead(choice, team)).toBe("If team is billing or support");

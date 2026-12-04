@@ -78,7 +78,7 @@ describe("an agent's window (CA-13 P5 to P7)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy as a starting point" }));
     await waitFor(() => expect(written).toContain("create_deep_agent("));
     expect(written).toContain("ScaledownSummarizationMiddleware");
-    expect(screen.getByText(/not the maker's own code/)).toBeTruthy();
+    expect(screen.getByText(/not the builder's own code/)).toBeTruthy();
   });
 
   it("copies the setting for the Claude API as output_config.format", async () => {

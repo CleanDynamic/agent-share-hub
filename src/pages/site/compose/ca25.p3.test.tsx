@@ -16,25 +16,25 @@ const daysAgo = (days: number) => new Date(2026, 9, 24 - days, 9, 0, 0).toISOStr
 
 describe("publishedWords", () => {
   it("reads today, yesterday, then N days ago to 30", () => {
-    expect(publishedWords(daysAgo(0), NOW)).toBe("Published today");
-    expect(publishedWords(daysAgo(1), NOW)).toBe("Published yesterday");
-    expect(publishedWords(daysAgo(2), NOW)).toBe("Published 2 days ago");
-    expect(publishedWords(daysAgo(30), NOW)).toBe("Published 30 days ago");
+    expect(publishedWords(daysAgo(0), NOW)).toBe("Posted today");
+    expect(publishedWords(daysAgo(1), NOW)).toBe("Posted yesterday");
+    expect(publishedWords(daysAgo(2), NOW)).toBe("Posted 2 days ago");
+    expect(publishedWords(daysAgo(30), NOW)).toBe("Posted 30 days ago");
   });
 
   it("reads the day and month after 30 days, with the year once it is not this year", () => {
-    expect(publishedWords(new Date(2026, 8, 20, 9).toISOString(), NOW)).toBe("Published 20 Sep");
-    expect(publishedWords(new Date(2026, 0, 3, 9).toISOString(), NOW)).toBe("Published 3 Jan");
-    expect(publishedWords(new Date(2025, 9, 3, 9).toISOString(), NOW)).toBe("Published 3 Oct 2025");
+    expect(publishedWords(new Date(2026, 8, 20, 9).toISOString(), NOW)).toBe("Posted 20 Sep");
+    expect(publishedWords(new Date(2026, 0, 3, 9).toISOString(), NOW)).toBe("Posted 3 Jan");
+    expect(publishedWords(new Date(2025, 9, 3, 9).toISOString(), NOW)).toBe("Posted 3 Oct 2025");
   });
 
   it("goes by calendar days, not hours", () => {
-    expect(publishedWords(new Date(2026, 9, 23, 23, 59).toISOString(), new Date(2026, 9, 24, 0, 1))).toBe("Published yesterday");
+    expect(publishedWords(new Date(2026, 9, 23, 23, 59).toISOString(), new Date(2026, 9, 24, 0, 1))).toBe("Posted yesterday");
   });
 
-  it("says only Published when there is no date", () => {
-    expect(publishedWords(null, NOW)).toBe("Published");
-    expect(publishedWords("not a date", NOW)).toBe("Published");
+  it("says only Posted when there is no date", () => {
+    expect(publishedWords(null, NOW)).toBe("Posted");
+    expect(publishedWords("not a date", NOW)).toBe("Posted");
   });
 });
 
@@ -95,39 +95,39 @@ function Harness({ onUnpublish, start = true, notify, extra }: { onUnpublish?: S
   );
 }
 
-const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "Published build options" }), { key: "Enter" });
+const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "Posted build options" }), { key: "Enter" });
 
-describe("a published build's title row", () => {
-  it("says when it was published, in place of Draft", () => {
+describe("a posted build's title row", () => {
+  it("says when it was posted, in place of Draft", () => {
     render(<Harness />);
     expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Published today/);
   });
 
-  it("has Card, then View live (a link to /b2/{slug}), then the options button, and no Preview or Publish", () => {
+  it("has Card, then View live (a link to /b2/{slug}), then the options button, and no Preview or Post", () => {
     render(<Harness onUnpublish={async () => "done"} />);
     const row = screen.getByTestId("sandbox-tabrow");
     const names = within(row)
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
     expect(names.indexOf("Classification")).toBeGreaterThan(-1);
-    expect(names.indexOf("Classification")).toBeLessThan(names.indexOf("Published build options"));
+    expect(names.indexOf("Classification")).toBeLessThan(names.indexOf("Posted build options"));
     const live = within(row).getByRole("link", { name: "View live" });
     expect(live.getAttribute("href")).toBe("/b2/bakery-homepage-p2m8z4");
     expect(within(row).queryByRole("link", { name: "Preview" })).toBeNull();
-    expect(within(row).queryByRole("button", { name: "Publish" })).toBeNull();
-    expect(within(row).queryByRole("button", { name: "Published" })).toBeNull();
-    const options = within(row).getByRole("button", { name: "Published build options" });
+    expect(within(row).queryByRole("button", { name: "Post" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Posted" })).toBeNull();
+    const options = within(row).getByRole("button", { name: "Posted build options" });
     expect(options.getAttribute("style")).toContain("width: 28px");
     expect(options.getAttribute("style")).toContain("height: 28px");
   });
 
-  it("leaves a draft's title row as it was: Card, Preview and Publish", () => {
+  it("leaves a draft's title row as it was: Card, Preview and Post", () => {
     render(<Harness start={false} />);
     const row = screen.getByTestId("sandbox-tabrow");
     expect(within(row).getByRole("link", { name: "Preview" })).toBeTruthy();
-    expect(within(row).getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Post" })).toBeTruthy();
     expect(within(row).queryByRole("link", { name: "View live" })).toBeNull();
-    expect(within(row).queryByRole("button", { name: "Published build options" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Posted build options" })).toBeNull();
     expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Draft/);
   });
 });
@@ -176,7 +176,7 @@ describe("the Unpublish window", () => {
     expect(confirm.getAttribute("data-tone")).toBe("danger");
   });
 
-  it("Cancel leaves the build published", async () => {
+  it("Cancel leaves the build posted", async () => {
     const onUnpublish = vi.fn(async () => "done" as const);
     render(<Harness onUnpublish={onUnpublish} />);
     await ask();
@@ -186,7 +186,7 @@ describe("the Unpublish window", () => {
     expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Published/);
   });
 
-  it("Unpublish returns the page to a draft: Draft in the status line, Preview and Publish in the row", async () => {
+  it("Unpublish returns the page to a draft: Draft in the status line, Preview and Post in the row", async () => {
     const onUnpublish = vi.fn(async () => "done" as const);
     render(<Harness onUnpublish={onUnpublish} />);
     await ask();
@@ -194,11 +194,11 @@ describe("the Unpublish window", () => {
     await waitFor(() => expect(screen.getByTestId("sandbox-status").textContent).toMatch(/^Draft/));
     expect(onUnpublish).toHaveBeenCalledTimes(1);
     const row = screen.getByTestId("sandbox-tabrow");
-    expect(within(row).getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Post" })).toBeTruthy();
     expect(within(row).getByRole("link", { name: "Preview" })).toBeTruthy();
   });
 
-  it("a refusal leaves the build published and takes Unpublish… out of the menu", async () => {
+  it("a refusal leaves the build posted and takes Unpublish… out of the menu", async () => {
     render(<Harness onUnpublish={async () => "refused"} />);
     await ask();
     fireEvent.click(screen.getByTestId("unpublish-confirm"));

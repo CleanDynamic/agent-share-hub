@@ -91,7 +91,7 @@ describe("the build page with a thread", () => {
 
     const row = within(hero).getByTestId("build-author-row");
     expect(within(row).getByText("Maya Okafor")).toBeTruthy();
-    expect(row.textContent).toContain("@maya · published 6 Oct");
+    expect(row.textContent).toContain("@maya · posted 6 Oct");
     expect(row.querySelector("[data-made-with]")).toBeNull();
     expect(row.querySelector('[data-ui="avatar"]')?.getAttribute("style") ?? row.innerHTML).toMatch(/20px/);
     expect(screen.queryByTestId("build-shape-tag")).toBeNull();

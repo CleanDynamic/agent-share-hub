@@ -399,7 +399,7 @@ function StepTwo({ phone }: { phone: boolean }) {
         }}
       >
         <strong style={{ fontWeight: 600 }}>What gets sent.</strong> The whole conversation, word for word. Anything that
-        looks like an API key or other secret is removed before it is saved. Nothing is published unless you publish it,
+        looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it,
         and the connector cannot change or delete anything you have made.
       </div>
     </>
@@ -664,7 +664,7 @@ function ConnectStepsPhone({ tool, onTool, onDone, doneLabel }: ConnectStepsProp
             <RowCopy value={phrase.say} label={`Copy “${phrase.say}”`} />
           </div>
           <p style={line13}>
-            The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is published unless you publish it.
+            The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it.
           </p>
         </PhoneStep>
 
@@ -722,7 +722,7 @@ export function ConnectSteps({ tool, onTool, onDone, doneLabel }: ConnectStepsPr
           </span>
         </div>
         <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>
-          The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is published unless you publish it.
+          The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it.
         </p>
       </NumberedStep>
 

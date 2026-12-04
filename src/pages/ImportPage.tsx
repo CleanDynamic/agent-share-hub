@@ -621,7 +621,7 @@ export default function ImportPage() {
                   instruction. */}
               <p style={{ ...dataText, ...measure, margin: 0, color: t.label }}>
                 You see what it found before anything is saved, and nothing is
-                published until you say so.
+                posted until you say so.
               </p>
             </Step>
           </ol>

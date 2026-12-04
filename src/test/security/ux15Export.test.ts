@@ -57,7 +57,7 @@ const seed = (): Record<string, Row[]> => ({
     { id: B, username: "ben", display_name: "Ben", stripe_account_id: "acct_B" },
   ],
   builds: [
-    { id: "b1", creator_id: A, status: "published", title: "A published" },
+    { id: "b1", creator_id: A, status: "published", title: "A posted" },
     { id: "b2", creator_id: A, status: "draft", title: "A draft" },
     { id: "b9", creator_id: B, status: "draft", title: "B-SECRET draft" },
   ],
@@ -68,7 +68,7 @@ const seed = (): Record<string, Row[]> => ({
   ],
   build_media: [{ id: "m1", build_id: "b1", bucket: "build-media", path: "user-a/pic.png", mime: "image/png", bytes: 10, caption: "c" }],
   openbuild_posts: [
-    { id: "p1", author_id: A, body: "A topic", parent_id: null },
+    { id: "p1", author_id: A, body: "A post", parent_id: null },
     { id: "p9", author_id: B, body: "B-SECRET reply", parent_id: "p1" },
   ],
   build_likes: [{ user_id: A, build_id: "b9" }, { user_id: B, build_id: "b1" }],

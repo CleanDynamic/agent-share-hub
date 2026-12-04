@@ -48,7 +48,7 @@ describe("the UX-10 migration", () => {
     const text = code();
     const feed = text.slice(text.indexOf("FUNCTION public.get_profile_feed"), text.indexOf("FUNCTION public.profile_level_of"));
     expect(feed).toMatch(/SECURITY INVOKER SET search_path = ''/);
-    expect(feed).toMatch(/b\.status IN \('published', 'gallery'\)/);
+    expect(feed).toMatch(/b\.status IN \('posted', 'gallery'\)/);
     expect(feed).toMatch(/profile_notes_shown\(who\.own, who\.follows, who\.notes_visible\)/);
     expect(feed).not.toMatch(/saved_items|saves/);
     expect(feed).toMatch(/WHERE p_cursor IS NULL/);

@@ -95,7 +95,7 @@ export function ComparisonBlock({ check, indent = 0 }: { check: CheckFacts; inde
                 <th scope="row" style={{ ...CELL, ...text(textStep.meta, row.outcome === "chosen" ? 500 : 400, t.text) }}>
                   {row.label}
                   <span style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{ROW_KIND_LABEL[row.kind]}</span>
-                  {row.evidence ? <span data-testid="comparison-evidence" style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{`Output: ${evidenceText(evidenceDraftToFacts(row.output))}`}</span> : null}
+                  {row.evidence ? <span data-testid="comparison-evidence" style={{ display: "block", ...text(textStep.meta, 400, t.label) }}>{`Output: ${evidenceText(evidenceDraftToFacts(row.evidence))}`}</span> : null}
                   {row.reason ? <span data-testid="comparison-reason" style={{ display: "block", ...text(textStep.meta, 400, t.text2) }}>{row.reason}</span> : null}
                 </th>
                 <td style={CELL}>

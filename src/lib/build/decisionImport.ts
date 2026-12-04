@@ -298,7 +298,7 @@ function curlBodies(text: string): string[] {
 /** A literal Python question (Choice, Score or Noul) as a request-shaped record, so the JSON reader reads it. */
 function pyQuestion(value: Py): unknown {
   if (!isCall(value)) return value;
-  const type = value.call === "Choice" ? "choice" : value.call === "Rating" ? "score" : "noul";
+  const type = value.call === "Choice" ? "choice" : value.call === "Score" ? "score" : "noul";
   const first = typeof value.args[0] === "string" ? value.args[0] : undefined;
   return { type, instructions: value.kwargs.instructions ?? value.kwargs.instruction ?? first, ...value.kwargs };
 }

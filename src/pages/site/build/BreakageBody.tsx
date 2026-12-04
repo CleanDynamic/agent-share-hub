@@ -75,7 +75,7 @@ function Row({ row, onOpenReplay, onStartTopic }: { row: BreakageRowView; onOpen
         {row.attempts ? <span style={{ fontFamily: DM_MONO, fontSize: 13, color: t.label }}>{row.attempts}</span> : null}
         {onStartTopic ? (
           <Button variant="ghost" size={28} fontSize={13} aria-label={`Start a post: ${row.name}`} onClick={() => onStartTopic(row)}>
-            Start a topic
+            Start a post
           </Button>
         ) : null}
       </div>
@@ -152,7 +152,7 @@ function PhoneRow({ row, onOpenReplay, onStartTopic }: { row: BreakageRowView; o
           ) : null}
           {onStartTopic ? (
             <Button variant="secondary" size={32} fontSize={13} data-hit="" aria-label={`Start a post: ${row.name}`} onClick={() => onStartTopic(row)}>
-              Start a topic
+              Start a post
             </Button>
           ) : null}
         </div>

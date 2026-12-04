@@ -43,18 +43,18 @@ describe("the view", () => {
   it("has the four groups, one switch per row, each named for what it does", () => {
     render(<NotificationsView prefs={parsePreferences({})} onToggle={vi.fn()} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Notifications");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Your builds", "Topics and replies", "People", "Saved things"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Your builds", "Posts and replies", "People", "Saved things"]);
     const labels = PREFERENCE_GROUPS.flatMap((g) => g.rows.map((r) => r.label));
     expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-labelledby")).length).toBe(labels.length);
     for (const label of [
       "Someone rebuilds one of your builds",
       "Someone comments on one of your builds",
       "Someone likes one of your builds",
-      "Someone replies to your topic or reply",
+      "Someone replies to your post or reply",
       "Someone mentions you",
-      "Someone likes your topic or reply",
+      "Someone likes your post or reply",
       "Your entry is pinned",
-      "Someone starts a topic from your build",
+      "Someone starts a post from your build",
       "Someone follows you",
       "Something you saved changes",
     ]) {
@@ -81,7 +81,7 @@ describe("the container", () => {
   it("shows a missing key as on and a stored false as off", async () => {
     db.prefs = { new_follower: true, content_approved: true, post_like: false };
     mount();
-    const like = await screen.findByRole("switch", { name: "Someone likes your topic or reply" });
+    const like = await screen.findByRole("switch", { name: "Someone likes your post or reply" });
     expect(like.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("switch", { name: "Someone mentions you" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getAllByRole("switch").filter((s) => s.getAttribute("aria-checked") === "true")).toHaveLength(PREFERENCE_KEYS.length - 2); // one off, and build_reproduced has no switch (CS-14)

@@ -92,10 +92,10 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Failure notes", "What failed and what changed"],
       ["Last run date", ""],
       ["Test method", "Manual, automated, test suite, peer review, comparison"],
-      ["Reviewer", "Maker, user or client"],
+      ["Reviewer", "Builder, user or client"],
       ["Scoring method", "Pass or fail, metric vs target, rating, comparison of approaches"],
       ["Model tested", ""],
-      ["Evidence", "Log, screenshot or link"],
+      ["Output", "Log, screenshot or link"],
       /* SV-29 P3, P4. */
       ["Test set", "How many items, and who labelled them"],
       ["Metric", "What the comparison measures"],
@@ -146,7 +146,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     mount(<AddDecisionDialog open onOpenChange={() => {}} onAdd={() => {}} codeTiles={[]} stepChoices={[]} />);
     header("Add a decision", "Structured answer from a model");
     expect(
-      inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Model", "Model or service", "Version", "Invocation", "Direct", "Through an adapter", "Questions", "1 question", "Question 1", "Key", "Type", "Single choice", "Multiple choice", "Score", "Ranking", "Yes or no", "Extraction", "Instructions", "Options", "Add an option", "Add a question", "13 optional details"]),
+      inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Model", "Model or service", "Version", "Invocation", "Direct", "Through an adapter", "Questions", "1 question", "Question 1", "Key", "Type", "Single choice", "Multiple choice", "Rating", "Ranking", "Yes or no", "Extraction", "Instructions", "Options", "Add an option", "Add a question", "13 optional details"]),
     ).toEqual([]);
     expect(optionalRows()).toEqual([
       ["Option descriptions", ""],
@@ -159,7 +159,7 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Candidates from", "An earlier step offers this decision a short list"],
       ["How it covers the label set", "One call, every label, a tree walk, or one call per node"],
       ["Adaptation", "Zero-shot, few-shot, or fine-tuned"],
-      ["Known limits", "Where the maker says it performs badly, one per line, up to 5"],
+      ["Known limits", "Where the builder says it performs badly, one per line, up to 5"],
       ["Installation command", "As typed"],
       ["Examples", "Real inputs and their outputs"],
       ["Low-confidence handling", "Threshold or escalation"],
@@ -177,7 +177,7 @@ describe("each modal as its board (CA-15b P2)", () => {
         "From GitHub. No recent commits: flagged as possibly unmaintained",
         "Ownership",
         "Created in this build",
-        "Maker's existing repository",
+        "Builder's existing repository",
         "Third-party repository",
         "Description",
         "0 / 500",

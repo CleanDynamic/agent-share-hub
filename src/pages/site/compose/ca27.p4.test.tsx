@@ -133,11 +133,11 @@ describe("the panel", () => {
 });
 
 describe("the title row (Synth 09)", () => {
-  it("below 1101 Preview and Publish stay; Find and List/Map move to a second line", () => {
+  it("below 1101 Preview and Post stay; Find and List/Map move to a second line", () => {
     view(1024);
     const row = screen.getByTestId("sandbox-tabrow");
     expect(within(row).getByRole("link", { name: "Preview" })).toBeTruthy();
-    expect(within(row).getByRole("button", { name: "Publish" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Post" })).toBeTruthy();
     const second = within(row).getByTestId("sandbox-tabrow-second");
     expect(within(second).getByTestId("sandbox-tabs")).toBeTruthy();
   });

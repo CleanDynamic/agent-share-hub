@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("listDraftTopics", () => {
-  it("is one request for this maker's drafts made in a topic, with the topic's author", async () => {
+  it("is one request for this builder's drafts made in a post, with the post's author", async () => {
     result = {
       data: [
         { id: "d1", topic: { id: "t1", author: { username: "maya" } } },
@@ -66,8 +66,8 @@ describe("listDraftTopics", () => {
 });
 
 describe("the line", () => {
-  it("says For @maya's topic", () => {
-    expect(draftForLine({ madeFor: { topicId: "t1", handle: "maya" } })).toBe("For @maya's topic");
+  it("says For @maya's post", () => {
+    expect(draftForLine({ madeFor: { topicId: "t1", handle: "maya" } })).toBe("For @maya's post");
     expect(draftForLine({ madeFor: null })).toBeNull();
     expect(draftForLine({})).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("the line", () => {
     render(tree);
     const row = screen.getByTestId("draft-row");
     const line = within(row).getByTestId("draft-for-topic");
-    expect(line.textContent).toBe("For @maya's topic");
+    expect(line.textContent).toBe("For @maya's post");
     expect(line.previousElementSibling?.getAttribute("data-testid")).toBe("draft-title");
     // jsdom drops var() colours from live styles; the markup keeps them.
     const { renderToStaticMarkup } = await import("react-dom/server");

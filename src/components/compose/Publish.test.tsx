@@ -103,7 +103,7 @@ function record(build: Record<string, unknown>, tree: unknown[] = []) {
   return { build, tree, tray: [], events: [], nodeTypes: NODE_TYPES };
 }
 
-/** The minimum publishable record: an outcome, an instruction, an evidence. */
+/** The minimum publishable record: an outcome, an instruction, an output. */
 function minimumRecord() {
   return record(draft({ outcome: "Triages an inbox in under a minute." }), [
     node("n1", "prompt", "The triage prompt"),
@@ -130,7 +130,7 @@ function renderCompose() {
 
 function publishButton(): HTMLButtonElement {
   return screen.getAllByRole("button", {
-    name: /^Publish$|^Published$|^Publishing/,
+    name: /^Post$|^Posted$|^Posting/,
   })[0] as HTMLButtonElement;
 }
 
@@ -139,8 +139,8 @@ async function confirmInSheet(): Promise<HTMLButtonElement> {
   return (await screen.findByTestId("publish-confirm", {}, { timeout: 8000 })) as HTMLButtonElement;
 }
 
-/** Open the sheet and press its Publish: the whole path, end to end. */
-async function pressPublish(name: "Publish" | "Published" = "Publish") {
+/** Open the sheet and press its Post: the whole path, end to end. */
+async function pressPublish(name: "Post" | "Posted" = "Post") {
   const pill = await screen.findByRole("button", { name });
   await waitFor(() => expect(pill).not.toBeDisabled());
   fireEvent.click(pill);
@@ -156,7 +156,7 @@ function publishPatches(): Record<string, unknown>[] {
     .filter((patch) => "status" in patch || "published_at" in patch);
 }
 
-describe("the publish action", () => {
+describe("the post action", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getMediaForBuild.mockResolvedValue([]);
@@ -198,7 +198,7 @@ describe("the publish action", () => {
     getBuild.mockResolvedValue(minimumRecord());
     renderCompose();
 
-    const button = await screen.findByRole("button", { name: "Publish" });
+    const button = await screen.findByRole("button", { name: "Post" });
     await waitFor(() => expect(button).not.toBeDisabled());
 
     // A title and a step is all the check asks, and nothing is written beside the publish but the publish: no figure goes out.
@@ -214,7 +214,7 @@ describe("the publish action", () => {
 
     // The pill OPENS: a creator whose record is short is exactly the one who
     // needs to read what is left, and refusing to open would hide it from them.
-    const pill = await screen.findByRole("button", { name: "Publish" });
+    const pill = await screen.findByRole("button", { name: "Post" });
     expect(pill).not.toBeDisabled();
     fireEvent.click(pill);
 
@@ -254,7 +254,7 @@ describe("the publish action", () => {
 
   });
 
-  it("carries unsaved header edits into the publish write rather than racing them", async () => {
+  it("carries unsaved header edits into the post write rather than racing them", async () => {
     getBuild.mockResolvedValue(
       record(draft({ outcome: "Triages an inbox." }), [
         node("n1", "prompt", "The prompt"),
@@ -294,7 +294,7 @@ describe("the publish action", () => {
     );
     renderCompose();
 
-    await pressPublish("Published");
+    await pressPublish("Posted");
 
     await screen.findByRole("dialog", { name: /Your build is live/i });
     // Nothing to write: an editorial promotion is not undone by its creator

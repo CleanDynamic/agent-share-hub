@@ -230,7 +230,7 @@ const team = (): NodeTree[] => {
       source_ref: { source: "transcript", session_id: "x", index: 0, import_session_id: "s1" },
       payload: { runs: { how: "schedule", detail: "Mondays 07:00" }, uses: [{ kind: "output", node_id: "p1" }, { kind: "output", node_id: "p2" }] },
       children: [
-        agent("a1", 1, "Lead", "claude-sonnet-5-5", "Split the topic into three questions."),
+        agent("a1", 1, "Lead", "claude-sonnet-5-5", "Split the post into three questions."),
         agent("a2", 2, "Researcher", "claude-haiku-5-5", "Answer with sources.", {
           runs: { how: "parallel", count: 3 },
           uses: [{ kind: "output", node_id: "a1" }, { kind: "tool", node_id: "t1" }],
@@ -293,7 +293,7 @@ describe("readerSteps · B3 the team", () => {
     expect(md).toContain("### 3.3 Writer · Opus 5.5\n\nUses what 3.2 gives it × 3, template.md and what 3.4 sends back.");
     expect(md).toContain("### 3.4 Checker · Haiku 5.5\n\nAgain until every claim has a source.");
     expect(md).toContain("Used by 3.3, until every claim has a source, then the result.");
-    for (const text of ["Split the topic into three questions.", "Answer with sources.", "Combine the answers.", "Check every claim."]) {
+    for (const text of ["Split the post into three questions.", "Answer with sources.", "Combine the answers.", "Check every claim."]) {
       expect(md).toContain(text);
     }
   });
@@ -305,7 +305,7 @@ describe("readerSteps · B4 and the edges", () => {
   it("a typed prompt is a new chat in its own tool, with no model recorded", () => {
     const tree = [prompt("p1", 1, "A fox in loose watercolour.", null, { title: "Fox poster", payload: { tool: "chatgpt" } })];
     const [step] = readerSteps(tree, { sessions: [], excluded_models: [] });
-    expect(step.chat).toMatchObject({ kind: "new", typed: true, headline: "Session 1 · ChatGPT", detail: "model not recorded · typed in by the maker" });
+    expect(step.chat).toMatchObject({ kind: "new", typed: true, headline: "Session 1 · ChatGPT", detail: "model not recorded · typed in by the builder" });
     const need = whatYouNeed([step], tree, { sessions: [], excluded_models: [] });
     expect(need).toEqual([{ key: "tools", label: "Tools and models", rows: [{ title: "ChatGPT", detail: "model not recorded · step 1", kind: "harness", model: null, where: "Step 1" }] }]);
     expect(buildCounts([step])).toBe("1 prompt");
@@ -327,7 +327,7 @@ describe("readerSteps · B4 and the edges", () => {
     expect(steps[1].chat).toMatchObject({ kind: "same", step: "1" });
   });
 
-  it("a build with a system_prompt part lists it under Other parts, and the cover's evidence is not one", () => {
+  it("a build with a system_prompt part lists it under Other parts, and the cover's output is not one", () => {
     const tree = [
       prompt("p1", 1, "One.", null, { payload: { tool: "claude" } }),
       node("sp", { position: 2, type: "system_prompt", title: "House style", payload: {} }),
@@ -377,7 +377,7 @@ describe("readerSteps · a file a step makes (TF-08)", () => {
     expect(steps[1].makes).toEqual([]);
   });
 
-  it("has no maker for a file that was added, and none for a maker that is not a step", () => {
+  it("has no builder for a file that was added, and none for a builder that is not a step", () => {
     const added = readerSteps([...tree, prompt("p3", 5, "Use the menu.", null, { payload: { uses: [{ kind: "file", node_id: "f1" }] } })], null);
     expect(added[2].attach[0]).toMatchObject({ name: "menu.pdf", madeBy: null, madeIn: null, download: "https://example.com/menu.pdf" });
     const orphan = [prompt("p1", 1, "One.", null), node("bg", { position: 2, type: "document", payload: { title: "gone.md", made_by: "nope" } })];
@@ -389,7 +389,7 @@ describe("readerSteps · a file a step makes (TF-08)", () => {
     expect(rows.find((row) => row.title === "brand-guide.md")).toEqual({ title: "brand-guide.md", detail: "Made in step 1 · used in step 2", download: null, kind: "file" });
   });
 
-  it("Copy for AI tells the maker to save it and the user to attach it, and leaves an added file's line alone", () => {
+  it("Copy for AI tells the builder to save it and the user to attach it, and leaves an added file's line alone", () => {
     const withMenu = [...tree, prompt("p3", 5, "Use the menu.", null, { payload: { uses: [{ kind: "file", node_id: "f1" }] } })];
     const text = stepsMarkdown({ title: "Brand" }, readerSteps(withMenu, null));
     expect(text).toContain("Save what this step gives you as brand-guide.md.");

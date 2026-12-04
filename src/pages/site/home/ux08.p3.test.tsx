@@ -48,7 +48,7 @@ const mount = (over: Partial<HomeViewProps>) =>
   );
 
 describe("UX-08 P3 · stillOpenRows", () => {
-  it("is the heading, `@maya · in Claude Code` and the topic's address, three at most, and never a reward", () => {
+  it("is the heading, `@maya · in Claude Code` and the post's address, three at most, and never a reward", () => {
     const rows = stillOpenRows(POSTS);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toEqual({ id: "p1", title: "Session 3 is missing", detail: "@maya · in Claude Code", href: "/openbuilds/topics/p1" });
@@ -58,7 +58,7 @@ describe("UX-08 P3 · stillOpenRows", () => {
 });
 
 describe("UX-08 P3 · Home's Still open section", () => {
-  it("populated: headed by its fact, the chevron to /openbuilds?open=1, a row per topic", () => {
+  it("populated: headed by its fact, the chevron to /openbuilds?open=1, a row per post", () => {
     mount({ requests: { status: "ready", data: stillOpenRows(POSTS) }, stillOpenScope: "spaces" });
     const section = screen.getByRole("region", { name: "Still open" });
     expect(within(section).getByRole("heading", { level: 2, name: "3 open in your spaces" })).toBeTruthy();

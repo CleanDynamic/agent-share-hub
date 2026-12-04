@@ -56,7 +56,7 @@ describe("setupPromptOf: what it says", () => {
   });
 
   it("says the Approval step before the step it holds back", () => {
-    expect(setupPromptOf("cs-t1", { tree: chiefOfStaffTree.map((n) => (n.id === "cs-g1" ? ({ ...n, payload: { gate: { approves: "The client email draft", by: "maker", blocks: ["cs-a3"] } } } as NodeTree) : n)) }).text).toContain("wait for the maker to approve the client email draft.");
+    expect(setupPromptOf("cs-t1", { tree: chiefOfStaffTree.map((n) => (n.id === "cs-g1" ? ({ ...n, payload: { gate: { approves: "The client email draft", by: "builder", blocks: ["cs-a3"] } } } as NodeTree) : n)) }).text).toContain("wait for the builder to approve the client email draft.");
   });
 
   it("holds no Not shared item, secret value, deployment address or front end URL", () => {
@@ -108,7 +108,7 @@ describe("SV-30: plugins and prompt origin in the setup prompt", () => {
     expect(text).toContain("Install the plugin review-kit from acme marketplace: /plugin install review-kit@acme");
     expect(text).not.toMatch(/Create .*review-kit/);
   });
-  it("says a job prompt was not typed by the maker", () => {
+  it("says a job prompt was not typed by the builder", () => {
     const job = node("j", 0, "prompt", { text: "Check the queue", sent_by: "heartbeat", interval: "daily 09:00", deliverable: { kind: "report", name: "Queue" } }, "Queue check");
     const tree = [node("a", 0, "agent_config", { model: "m", system_prompt: "Help." }, null, [job])];
     const text = setupPromptOf("a", { tree }).text;

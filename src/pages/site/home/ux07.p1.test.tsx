@@ -79,13 +79,13 @@ const mount = (over: Partial<HomeViewProps>) =>
 
 const feedOf = (items: HomeViewProps["feed"]["items"]): HomeViewProps["feed"] => ({ status: "ready", items, hasMore: false, loadingMore: false, onMore: () => undefined, onRetry: () => undefined });
 
-describe("UX-07 P1: the Topics filter", () => {
-  it("keeps four filters, with Asks labelled Topics and no Notes", () => {
-    expect(HOME_FILTERS.map((item) => item.label)).toEqual(["All", "Builds", "Rebuilds", "Topics"]);
-    expect(HOME_FILTERS.find((item) => item.value === "asks")?.label).toBe("Topics");
+describe("UX-07 P1: the Posts filter", () => {
+  it("keeps four filters, with Asks labelled Posts and no Notes", () => {
+    expect(HOME_FILTERS.map((item) => item.label)).toEqual(["All", "Builds", "Rebuilds", "Posts"]);
+    expect(HOME_FILTERS.find((item) => item.value === "asks")?.label).toBe("Posts");
   });
 
-  it("matches topics and reply groups, and nothing else", () => {
+  it("matches posts and reply groups, and nothing else", () => {
     expect(matchesFilter("topic", "asks")).toBe(true);
     expect(matchesFilter("reply_group", "asks")).toBe(true);
     expect(matchesFilter("build", "asks")).toBe(false);
@@ -95,7 +95,7 @@ describe("UX-07 P1: the Topics filter", () => {
 });
 
 describe("UX-07 P1: the two kinds of item", () => {
-  it("draws a topic from its feed row, then from the post read", () => {
+  it("draws a post from its feed row, then from the post read", () => {
     const fromRow = homePostItemOf(TOPIC, undefined, NOW) as HomeTopicPost;
     expect(fromRow.kind).toBe("topic");
     expect(fromRow.card.heading).toBe("How do you keep a long agent run on track?");
@@ -105,7 +105,7 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect((homePostItemOf(TOPIC, READ, NOW) as HomeTopicPost).liked).toBe(true);
   });
 
-  it("draws a reply group as the topic's head and heading, the new count, and the newest reply with its attachment", () => {
+  it("draws a reply group as the post's head and heading, the new count, and the newest reply with its attachment", () => {
     const group = homePostItemOf(GROUP, READ, NOW) as HomeReplyGroup;
     expect(group.kind).toBe("reply_group");
     expect(group.topic.heading).toBe("Which model for a code review step?");
@@ -120,11 +120,11 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect(replyGroupCount({ ...(GROUP as Extract<PostFeedEntry, { kind: "reply_group" }>), newReplyCount: null }, { p2: 1 })).toBe("1 new reply");
   });
 
-  it("asks the second read for the topics and each group's newest reply", () => {
+  it("asks the second read for the posts and each group's newest reply", () => {
     expect(feedTopicIds([TOPIC, GROUP])).toEqual({ topics: ["p1", "p2"], replies: ["r9"] });
   });
 
-  it("renders a topic as the post card with Reply in the comment slot, and the reply box under it", () => {
+  it("renders a post as the post card with Reply in the comment slot, and the reply box under it", () => {
     const onReply = vi.fn();
     const items = [homePostItemOf(TOPIC, READ, NOW), homePostItemOf(GROUP, READ, NOW)];
     const { rerender } = mount({ feed: feedOf(items), topics: { onLike: vi.fn(), onReply, box: null } });
@@ -145,7 +145,7 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect(within(screen.getByTestId("home-reply-box")).getByRole("textbox", { name: "Your reply" })).toBeTruthy();
   });
 
-  it("renders a reply group linking to the topic at that reply", () => {
+  it("renders a reply group linking to the post at that reply", () => {
     mount({ feed: feedOf([homePostItemOf(GROUP, READ, NOW)]) });
     const group = screen.getByRole("article", { name: "3 new replies in Which model for a code review step?" });
     expect(within(group).getByTestId("home-reply-group-count").textContent).toBe("3 new replies");
@@ -154,7 +154,7 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect(within(group).getAllByText("Review only the diff.").length).toBeGreaterThan(0);
   });
 
-  it("keeps the Topics filter to its kinds when chosen", () => {
+  it("keeps the Posts filter to its kinds when chosen", () => {
     mount({ filter: "asks", feed: feedOf([homePostItemOf(TOPIC, READ, NOW), ...visionHomeProps("populated").feed.items]) });
     const kinds = screen.getAllByTestId("home-feed-item").map((node) => node.getAttribute("data-kind"));
     expect(kinds.length).toBeGreaterThan(0);

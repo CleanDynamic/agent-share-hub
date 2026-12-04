@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe("openTopicThread", () => {
-  it("opens the one direct thread with the topic's author", async () => {
+  it("opens the one direct thread with the post's author", async () => {
     await expect(openTopicThread("maya")).resolves.toBe("thread-1");
     expect(direct.createDirectThread).toHaveBeenCalledWith("maya");
   });
@@ -72,7 +72,7 @@ describe("openTopicThread", () => {
 });
 
 describe("sendTopicMessage", () => {
-  it("sends a text message carrying the topic, its note, and says so in the thread's preview", async () => {
+  it("sends a text message carrying the post, its note, and says so in the thread's preview", async () => {
     await sendTopicMessage("thread-1", "topic-1", "  have a look  ");
     expect(callsOf("dm_messages", "insert")[0].args[0]).toEqual({
       thread_id: "thread-1",
@@ -83,7 +83,7 @@ describe("sendTopicMessage", () => {
       text_content: "have a look",
       shared_post_id: "topic-1",
     });
-    expect(callsOf("dm_threads", "update")[0].args[0]).toMatchObject({ last_message_preview: "Shared a topic", last_message_sender_id: "reader-1" });
+    expect(callsOf("dm_threads", "update")[0].args[0]).toMatchObject({ last_message_preview: "Shared a post", last_message_sender_id: "reader-1" });
     expect(callsOf("dm_threads", "eq")[0].args).toEqual(["id", "thread-1"]);
   });
 
@@ -115,18 +115,18 @@ describe("getSharedTopics", () => {
     expect(callsOf("openbuild_posts", "limit")[0].args).toEqual([3]);
     expect([...topics.values()]).toEqual([
       { id: "topic-1", heading: "Speaker names from audio", handle: "maya" },
-      { id: "topic-2", heading: "A topic", handle: null },
+      { id: "topic-2", heading: "A post", handle: null },
     ]);
   });
 
-  it("asks nothing for no topics", async () => {
+  it("asks nothing for no posts", async () => {
     await expect(getSharedTopics([])).resolves.toEqual(new Map());
     expect(calls).toEqual([]);
   });
 });
 
 describe("isTopicShareState", () => {
-  it("knows the router state a topic arrives in", () => {
+  it("knows the router state a post arrives in", () => {
     expect(isTopicShareState({ shareTopic: { id: "topic-1", label: "Speaker names" } })).toBe(true);
     expect(isTopicShareState(null)).toBe(false);
     expect(isTopicShareState({ shareTopic: { id: 1 } })).toBe(false);

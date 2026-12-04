@@ -43,7 +43,7 @@ describe("the tile", () => {
     expect(SELECT_RING).toBe("0 0 0 2px var(--surface), 0 0 0 4px var(--brand-accent)");
   });
 
-  it("draws a maker's colour as its border and a 35% inset, at the theme's edge width", () => {
+  it("draws a builder's colour as its border and a 35% inset, at the theme's edge width", () => {
     expect(borderFor("#3366FF")).toEqual({ borderColor: "#3366FF", borderWidth: "var(--maker-edge)", boxShadow: "inset 0 0 0 1px rgba(51,102,255,0.35)" });
   });
 
@@ -112,9 +112,9 @@ describe("a window's box titles", () => {
 
 describe("modal pieces", () => {
   it("draws a single choice as pills that wrap, the chosen one on the action fill", () => {
-    render(<SegmentedField label="Permissions" phone={false} value="read" onChange={() => undefined} items={[{ value: "read", label: "Read only" }, { value: "write", label: "Read and write" }, { value: "delegated", label: "Acts as the maker" }]} />);
+    render(<SegmentedField label="Permissions" phone={false} value="read" onChange={() => undefined} items={[{ value: "read", label: "Read only" }, { value: "write", label: "Read and write" }, { value: "delegated", label: "Acts as the builder" }]} />);
     const group = screen.getByRole("radiogroup", { name: "Permissions" });
-    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Read only", "Read and write", "Acts as the maker"]);
+    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Read only", "Read and write", "Acts as the builder"]);
     expect(getComputedStyle(group).flexWrap).toBe("wrap");
     expect(within(group).getByRole("radio", { name: "Read only" })).toHaveAttribute("aria-checked", "true");
   });
@@ -180,7 +180,7 @@ describe("where every editor window stands", () => {
 describe("the status line's ready count and live titles", () => {
   it("says how many required items are done", async () => {
     const { readyLine } = await import("@/lib/build/publishChecklist");
-    expect(readyLine({ required: [{}, {}, {}, {}] as never, openRequired: 2 })).toBe("2 of 4 ready to publish");
+    expect(readyLine({ required: [{}, {}, {}, {}] as never, openRequired: 2 })).toBe("2 of 4 ready to post");
     expect(readyLine({ required: [], openRequired: 0 })).toBeNull();
   });
 

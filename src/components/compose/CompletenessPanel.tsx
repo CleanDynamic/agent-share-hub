@@ -504,7 +504,7 @@ export function CompletenessPanel({
 
           {/* The consequence, said once and said straight. */}
           <p style={{ ...bodyText, margin: 0, fontSize: 12, color: TEXT_MUTED }}>
-            Everything you publish is live, searchable and forkable. The gallery
+            Everything you post is live, searchable and forkable. The gallery
             asks for a bit more.
           </p>
         </>

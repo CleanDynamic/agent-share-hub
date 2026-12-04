@@ -52,7 +52,7 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, SAVE
 
 describe("UX-01 P2 · a live build always has a title", () => {
   it("the rule: live and no title (or the draft's own) is refused; a draft is not", () => {
-    expect(LIVE_NEEDS_TITLE).toBe("A published build needs a title.");
+    expect(LIVE_NEEDS_TITLE).toBe("A posted build needs a title.");
     for (const status of ["published", "gallery"]) {
       expect(refusesLiveTitle(status, "")).toBe(true);
       expect(refusesLiveTitle(status, "  ")).toBe(true);

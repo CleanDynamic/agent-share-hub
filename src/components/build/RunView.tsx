@@ -313,7 +313,7 @@ export function RunView({ tree, nodeTypes, build }: RunViewProps) {
   if (steps.length === 0 && prerequisites.length === 0) {
     return (
       <p style={{ ...bodyType, ...measure, color: t.text2, margin: 0 }}>
-        Nothing in this build is runnable yet. The anatomy has no copyable nodes in it.
+        Nothing in this build is runnable yet. The steps have no copyable nodes in it.
       </p>
     );
   }

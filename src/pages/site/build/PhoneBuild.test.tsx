@@ -149,7 +149,7 @@ describe("the Steps lens and the replay on a phone", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("System prompt")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /in the anatomy/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /in the steps/ })).toBeTruthy();
   });
 });
 

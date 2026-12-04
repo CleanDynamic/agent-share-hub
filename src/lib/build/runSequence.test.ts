@@ -45,7 +45,7 @@ describe("the run view's steps (CA-13 P13)", () => {
     expect(decision.copyText).toContain("On the example, the original answered: team → billing (92% confidence).");
   });
 
-  it("puts the maker's code first: a Code tile that calls the Decision is the step, and the Decision sits inside it as what it sets up", () => {
+  it("puts the builder's code first: a Code tile that calls the Decision is the step, and the Decision sits inside it as what it sets up", () => {
     const { items } = run({ calledFrom: ["code1"] });
     expect(items.map((item) => item.id)).not.toContain("dec");
     const code = items.find((item) => item.id === "code1")!;
@@ -83,7 +83,7 @@ describe("the run view's steps (CA-13 P13)", () => {
     const agent = items.find((item) => item.id === "b1")!;
     expect(agent.copyText).toContain("Refund them.");
     expect(agent.copyText).toContain("Helpers it used:\n- Summarize at 80%\n- Compress fetch_docs");
-    expect(agent.copyText).toContain("Written from the settings on this page, not the maker's own code");
+    expect(agent.copyText).toContain("Written from the settings on this page, not the builder's own code");
     expect(agent.copyText).toContain("create_deep_agent(");
   });
 
@@ -106,7 +106,7 @@ describe("the run view's steps (CA-13 P13)", () => {
     expect(item.copyText).toContain("output_config");
   });
 
-  it("never puts a cost or a time in the copied text, and shows the original's as quiet lines only when the maker shows costs", () => {
+  it("never puts a cost or a time in the copied text, and shows the original's as quiet lines only when the builder shows costs", () => {
     const hidden = run();
     for (const item of hidden.items) {
       expect(item.copyText ?? "").not.toMatch(/£|\bms\b|took the original|The original took/);

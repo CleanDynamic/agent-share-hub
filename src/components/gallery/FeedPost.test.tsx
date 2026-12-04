@@ -150,7 +150,7 @@ describe("the author row", () => {
   it("falls back to the handle for a name, and to plain text when there is no handle", () => {
     renderRow(build(), { makerName: null, makerHandle: null });
     const name = screen.getByTestId("feed-author-name");
-    expect(name).toHaveTextContent("Maker");
+    expect(name).toHaveTextContent("Builder");
     expect(name.tagName).toBe("SPAN");
   });
 });

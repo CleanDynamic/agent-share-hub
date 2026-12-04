@@ -233,7 +233,7 @@ describe("BuildsPage", () => {
     expect(await screen.findByText("No builds match these filters.")).toBeTruthy();
     // G25: nothing matched, so no count and no statistics are drawn: the head is the title alone.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Builds");
-    expect(headText()).not.toMatch(/\d+ builds?|published|reproductions/);
+    expect(headText()).not.toMatch(/\d+ builds?|posted|reproductions/);
   });
 
   it("says so when the list fails, offers Try again, draws no count, and leaves the report to the query client", async () => {
@@ -556,7 +556,7 @@ describe("BF-01 the head line", () => {
     getGalleryStats.mockResolvedValue({ inGallery: 2, reproducedThisWeek: 0, weeklyGoal: null, freshPct: 50 });
     renderAt(`/builds?f=${encodeURIComponent(`autonomy:${AUTONOMY_VALUES[0].id}`)}`);
     await waitFor(() => expect(headText()).toBe("1 of 2 builds"));
-    expect(screen.getByTestId("builds-head").textContent).not.toMatch(/this week|published/);
+    expect(screen.getByTestId("builds-head").textContent).not.toMatch(/this week|posted/);
   });
 
   it("Synth 08: the head says the count alone, with no run statistics", async () => {
@@ -933,13 +933,13 @@ describe("BF-12 every head sorts when its answer is true", () => {
     for (const cell of heads) expect(within(cell).queryByRole("button")).toBeTruthy();
   });
 
-  it("with more pages to load, only Rebuilds, Steps, Sessions and Published are buttons; the rest are text", async () => {
+  it("with more pages to load, only Rebuilds, Steps, Sessions and Posted are buttons; the rest are text", async () => {
     many(true);
     localStorage.setItem("builds:layout:v1", JSON.stringify({ columns: ["build", "field", "steps", "sessions", "rebuilds", "published", "skill"], calculations: [] }));
     renderAt("/builds");
     await screen.findByRole("link", { name: "Build 1" });
     const buttons = screen.getAllByRole("columnheader").filter((cell) => within(cell).queryByRole("button")).map((cell) => cell.textContent?.replace(/[↑↓2]/g, ""));
-    expect(buttons).toEqual(["Steps", "Sessions", "Rebuilds", "Published"]);
+    expect(buttons).toEqual(["Steps", "Sessions", "Rebuilds", "Posted"]);
   });
 
   it("pressing Field (whole list loaded) writes by=field and reorders the rows without asking the list again", async () => {
@@ -1146,7 +1146,7 @@ describe("BF-14 match some conditions", () => {
     expect(titles()).toEqual(["Build 1", "Build 3"]);
   });
 
-  it('the head reads "<shown> of <published> builds" from the rows shown', async () => {
+  it('the head reads "<shown> of <posted> builds" from the rows shown', async () => {
     candidates();
     renderAt(`${THREE}&match=2`);
     await screen.findByRole("link", { name: "Build 1" });

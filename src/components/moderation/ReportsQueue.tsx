@@ -38,7 +38,7 @@ export const SITE_HIDDEN_KEY = ["moderation", "listSiteHiddenPosts"] as const;
 function hideWords(report: OpenReport | null): { title: string; description: string } {
   if (report?.targetType === "comment") return { title: "Hide this comment?", description: "Only its author and admins will see it. Every open report on it closes." };
   if (report?.targetType === "openbuild_post") {
-    const what = report.postKind === "reply" ? "reply" : "topic";
+    const what = report.postKind === "reply" ? "reply" : "post";
     return {
       title: `Hide this ${what}?`,
       description: `It leaves every feed, space and search. Its author sees it was hidden by the site's moderators; only admins can unhide it. Every open report on it closes.`,

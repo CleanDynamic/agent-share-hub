@@ -43,9 +43,9 @@ describe("the support bot's eval harness", () => {
 
   it("collects test cases, reads the failures first and runs each case three times", () => {
     expect(prompt).toContain("Collect test cases from real users' questions (tag customer) into harness/goldens.json, each with the expected answer and the rule behind it.");
-    expect(prompt).toContain("Read the failures first. The maker found: Wrong policy decision (5 of 20), Made-up answers (6 of 20).");
+    expect(prompt).toContain("Read the failures first. The builder found: Wrong policy decision (5 of 20), Made-up answers (6 of 20).");
     expect(prompt).toContain("Ask a person to decide: No help-centre page covers damaged items.");
-    expect(prompt).toContain("Run each case 3 times. Treat mixed results as flaky and read them before trusting a score.");
+    expect(prompt).toContain("Run each case 3 times. Treat mixed results as flaky and read them before trusting a rating.");
   });
 
   it("gives a grader line for each grader, with what it is given", () => {

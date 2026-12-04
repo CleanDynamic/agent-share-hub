@@ -208,7 +208,7 @@ describe("reading posts", () => {
     expect(of("openbuild_posts", "order").map((call) => call.args[0])).toEqual(["pinned_at", "created_at"]);
   });
 
-  it("lists every topic for Everyone, in a space or in none", async () => {
+  it("lists every post for Everyone, in a space or in none", async () => {
     answer = () => ({ data: [postRow({ post_spaces: [] })], error: null });
     const page = await listPosts({ scope: "everyone" });
     expect(String(of("openbuild_posts", "select")[0].args[0])).not.toContain("!inner");
@@ -286,7 +286,7 @@ describe("writing posts", () => {
     expect(sent).not.toHaveProperty("reward_gbp");
   });
 
-  it("refers to published work and copies work from a draft at attach time", async () => {
+  it("refers to posted work and copies work from a draft at attach time", async () => {
     header = { id: "b1", status: "published", creator_id: "me", title: "Bot", slug: "bot", making: {} };
     await createPost({ body: "x", attachments: [{ kind: "build", buildId: "b1" }, { kind: "media", mediaPath: "me/pic.png", mediaKind: "image" }] });
     const published = (of("rpc", "create_post")[0].args[0] as { p: { attachments: Record<string, unknown>[] } }).p.attachments;
@@ -304,7 +304,7 @@ describe("writing posts", () => {
   });
 
   it("lets the authorship refusals reach the caller unchanged", async () => {
-    for (const message of ["A reply can attach only your own work.", "This build's maker doesn't allow it to start topics."]) {
+    for (const message of ["A reply can attach only your own work.", "This build's builder doesn't allow it to start posts."]) {
       rpcAnswer = refusal(message);
       const error = await createReply({ parentId: "p1", attachments: [{ kind: "media", mediaPath: "me/a.png", mediaKind: "image" }] }).catch((caught) => caught);
       expect(error).toBeInstanceOf(PostError);
@@ -318,7 +318,7 @@ describe("writing posts", () => {
     expect(error.message).toBe("createPost failed (23514)");
     expect(error.message).not.toContain("private");
     rpcAnswer = refusal("new row violates row-level security policy", "42501");
-    expect((await createPost({ body: "x", spaceIds: ["s1"] }).catch((caught) => caught)).message).toBe("You can't start a topic there.");
+    expect((await createPost({ body: "x", spaceIds: ["s1"] }).catch((caught) => caught)).message).toBe("You can't start a post there.");
     expect((await createReply({ parentId: "p1" }).catch((caught) => caught)).message).toBe("You can't reply there.");
     session = null;
     await expect(createPost({ body: "x" })).rejects.toThrow("Sign in to post.");
@@ -329,23 +329,23 @@ describe("writing posts", () => {
     await editPost("p1", { body: "better", stillOpen: false });
     expect(of("openbuild_posts", "update")[0].args[0]).toEqual({ body: "better", still_open: false });
     answer = () => ({ data: [], error: null });
-    await expect(editPost("p1", { body: "mine now" })).rejects.toThrow("Only the author can edit a topic or reply.");
+    await expect(editPost("p1", { body: "mine now" })).rejects.toThrow("Only the author can edit a post or reply.");
   });
 
   it("pins, unpins, hides and unhides as the signed-in user", async () => {
     answer = () => ({ data: [{ id: "p1" }], error: null });
     await pinPost("p1");
     await unpinPost("p1");
-    await hidePost("p1", " off topic ");
+    await hidePost("p1", " off post ");
     await unhidePost("p1");
     expect(of("openbuild_posts", "update").map((call) => call.args[0])).toEqual([
       { pinned_by: "me" },
       { pinned_by: null },
-      { hidden_by: "me", hidden_reason: "off topic" },
+      { hidden_by: "me", hidden_reason: "off post" },
       { hidden_by: null },
     ]);
     answer = () => ({ data: [], error: null });
-    await expect(hidePost("p1")).rejects.toThrow("Only the topic's author or a moderator can do that.");
+    await expect(hidePost("p1")).rejects.toThrow("Only the post's author or a moderator can do that.");
   });
 
   it("likes and unlikes as the signed-in user; liking twice is not an error", async () => {
@@ -371,7 +371,7 @@ describe("writing posts", () => {
 });
 
 describe("what a reader has seen", () => {
-  it("marks a topic seen once a minute, and not again inside the minute", async () => {
+  it("marks a post seen once a minute, and not again inside the minute", async () => {
     expect(await markTopicSeen("t1", 1_000_000)).toBe(true);
     expect(await markTopicSeen("t1", 1_030_000)).toBe(false);
     expect(await markTopicSeen("t2", 1_030_000)).toBe(true);
@@ -385,7 +385,7 @@ describe("what a reader has seen", () => {
     expect(await markTopicSeen("t9", 5_000_000)).toBe(false);
   });
 
-  it("counts the new replies only for topics the reader has a mark on, from the mark, not by them", async () => {
+  it("counts the new replies only for posts the reader has a mark on, from the mark, not by them", async () => {
     answer = (table, own) =>
       table === "topic_reads" ? { data: [{ root_id: "t1", seen_at: "2026-11-01T10:00:00Z" }], error: null }
       : own.some((call) => call.method === "gt") ? { data: [{ id: "a" }, { id: "b" }], error: null }
@@ -399,7 +399,7 @@ describe("what a reader has seen", () => {
   });
 });
 
-describe("media on topics and replies", () => {
+describe("media on posts and replies", () => {
   it("goes in the build-media bucket under entries/<author id>/", () => {
     expect(entryMediaPath("u1", ".PNG")).toMatch(/^entries\/u1\/[0-9a-f-]{36}\.png$/);
   });
@@ -457,7 +457,7 @@ describe("attachable work", () => {
     expect(of("builds", "neq")).toHaveLength(0);
   });
 
-  it("offers steps by who made them: the contributor's, not the build maker's, where one is named", async () => {
+  it("offers steps by who made them: the contributor's, not the build builder's, where one is named", async () => {
     const node = (id: string, contributor: string | null, creator: string) => ({ id, build_id: `b-${creator}`, title: id, contributor_id: contributor, build: build(`b-${creator}`, creator) });
     answer = (table, own) => {
       if (table !== "build_nodes") return { data: [], error: null };

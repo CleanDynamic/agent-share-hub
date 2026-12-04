@@ -440,7 +440,7 @@ export function familyFact(root: FamilyNodeView | null): string {
 
 /** "Rebuilding Invoice triage agent by @maya." */
 export const rebuildingLine = (source: { title: string; maker: string | null }): string =>
-  `Rebuilding ${source.title}${source.builder ? ` by ${source.maker}` : ""}.`;
+  `Rebuilding ${source.title}${source.maker ? ` by ${source.maker}` : ""}.`;
 
 export { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 

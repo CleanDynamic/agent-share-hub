@@ -271,7 +271,7 @@ function PhoneMapCard({ card, direction, index }: { card: MapCardView; direction
         <Link to={card.href} style={{ display: "block", ...ellipsis, ...phoneText(15, 600, t.text), textDecoration: "none" }}>
           {card.title}
         </Link>
-        <span style={phoneText(13, 400, t.label)}>{`${card.builder ? `@${card.maker} · ` : ""}${line}`}</span>
+        <span style={phoneText(13, 400, t.label)}>{`${card.maker ? `@${card.maker} · ` : ""}${line}`}</span>
       </span>
       <PhoneWell
         drawing={card.drawings ? card.drawings[direction] : null}
@@ -304,7 +304,7 @@ export function MapCard({ card, direction, index }: { card: MapCardView; directi
           <Link to={card.href} style={{ display: "block", ...ellipsis, ...hitArea(2), ...text(13, 500, t.text), textDecoration: "none", borderRadius: r.chip }}>
             {card.title}
           </Link>
-          <span style={text(12, 400, t.label)}>{`${card.builder ? `@${card.maker} · ` : ""}${card.summary}`}</span>
+          <span style={text(12, 400, t.label)}>{`${card.maker ? `@${card.maker} · ` : ""}${card.summary}`}</span>
         </span>
       </div>
     </article>

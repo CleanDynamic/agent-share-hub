@@ -46,11 +46,11 @@ const wrap = (node: ReactNode) => (
 const NOW = Date.parse("2026-11-04T12:00:00Z");
 const PERSON = { id: "u-maya", handle: "maya", name: "Maya Chen", avatarUrl: null };
 const topicItems = [
-  homePostItemOf({ kind: "post", key: "post:p1", at: "2026-11-04T10:00:00Z", postId: "p1", author: PERSON, body: "A topic", stillOpen: false, replyCount: 2 }, undefined, NOW),
-  homePostItemOf({ kind: "reply_group", key: "reply_group:p2", at: "2026-11-04T11:00:00Z", postId: "p2", root: { author: PERSON, body: "Another topic", createdAt: "2026-11-04T09:00:00Z", replyCount: 3 }, reply: { id: "r1", author: PERSON, body: "A reply", at: "2026-11-04T11:00:00Z" }, newReplyCount: 1 }, undefined, NOW),
+  homePostItemOf({ kind: "post", key: "post:p1", at: "2026-11-04T10:00:00Z", postId: "p1", author: PERSON, body: "A post", stillOpen: false, replyCount: 2 }, undefined, NOW),
+  homePostItemOf({ kind: "reply_group", key: "reply_group:p2", at: "2026-11-04T11:00:00Z", postId: "p2", root: { author: PERSON, body: "Another post", createdAt: "2026-11-04T09:00:00Z", replyCount: 3 }, reply: { id: "r1", author: PERSON, body: "A reply", at: "2026-11-04T11:00:00Z" }, newReplyCount: 1 }, undefined, NOW),
 ];
 const feed = (items: HomeViewProps["feed"]["items"]): HomeViewProps["feed"] => ({ status: "ready", items, hasMore: false, loadingMore: false, onMore: () => undefined, onRetry: () => undefined });
-const CARD: PostCardData = { id: "t1", to: "/openbuilds/topics/t1", author: { id: "maya", name: "Maya Chen", handle: "maya", avatarUrl: null }, age: "2h", spaces: [], heading: "A topic", text: "", attachments: [], stillOpen: false, tags: [], replies: null, pinned: false, hidden: null, engagementBuild: null };
+const CARD: PostCardData = { id: "t1", to: "/openbuilds/topics/t1", author: { id: "maya", name: "Maya Chen", handle: "maya", avatarUrl: null }, age: "2h", spaces: [], heading: "A post", text: "", attachments: [], stillOpen: false, tags: [], replies: null, pinned: false, hidden: null, engagementBuild: null };
 
 describe("UX-07 P8: the counts", () => {
   it("keeps Home's filters at four", () => {
@@ -65,24 +65,24 @@ describe("UX-07 P8: the counts", () => {
 });
 
 describe("UX-07 P8: one primary", () => {
-  it("adds no primary to Home's feed with its topics and reply groups", () => {
+  it("adds no primary to Home's feed with its posts and reply groups", () => {
     render(wrap(<HomeView {...visionHomeProps("populated")} feed={feed(topicItems)} topics={{ onLike: vi.fn(), onReply: vi.fn(), save: { isSaved: () => false, onSave: vi.fn() }, box: null }} />));
     expect(primaries(screen.getByTestId("home-feed"))).toHaveLength(0);
   });
 
   it("gives Home's open reply box the view's one primary, Reply", () => {
-    const box = <ReplyBox pageId="p1" rootId="p1" parentId="p1" about={null} onRemoveAbout={() => undefined} signInTo="/login" draftTitle="Reply: A topic" />;
+    const box = <ReplyBox pageId="p1" rootId="p1" parentId="p1" about={null} onRemoveAbout={() => undefined} signInTo="/login" draftTitle="Reply: A post" />;
     render(wrap(<HomeView {...visionHomeProps("populated")} feed={feed(topicItems)} topics={{ onLike: vi.fn(), onReply: vi.fn(), box: { at: "p1", node: box } }} />));
     const found = primaries(screen.getByTestId("home-feed"));
     expect(found).toHaveLength(1);
     expect(found[0].textContent).toBe("Reply");
   });
 
-  it("adds no primary with Discussed in OpenBuilds, a topic card, a compact card or the reaction row", () => {
+  it("adds no primary with Discussed in OpenBuilds, a post card, a compact card or the reaction row", () => {
     render(
       wrap(
         <>
-          <DiscussedSection counts={{ topics: 1, replies: 0, started: 0 }} rows={[{ id: "t1", heading: "A topic", to: "/openbuilds/topics/t1", meta: "@maya" }]} isMaker onStart={() => undefined} />
+          <DiscussedSection counts={{ topics: 1, replies: 0, started: 0 }} rows={[{ id: "t1", heading: "A post", to: "/openbuilds/topics/t1", meta: "@maya" }]} isMaker onStart={() => undefined} />
           <PostCard card={CARD} topic={{ likes: 0, liked: false, onLike: () => undefined, replies: 0, onReply: () => undefined, save: { saved: false, onSave: () => undefined } }} />
           <PostCard card={CARD} compact />
           <ReactionRow kinds={["dislike", "rating"]} reactions={NO_REACTIONS} what="topic" onDislike={() => undefined} onRate={() => undefined} />

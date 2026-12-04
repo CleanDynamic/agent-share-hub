@@ -55,34 +55,34 @@ const room = () => screen.getByRole("complementary", { name: "The room" });
 const headings = (within_: HTMLElement) => within(within_).queryAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 
 describe("Home hides what has nothing to show", () => {
-  it("with nothing open, the studio holds the published builds and the right panel holds nothing", () => {
+  it("with nothing open, the studio holds the posted builds and the right panel holds nothing", () => {
     mount(NOTHING);
     expect(headings(room())).toEqual([]);
-    const module = screen.getByRole("region", { name: "Your published builds" });
-    expect(within(module).getByRole("heading", { level: 2, name: "7 published builds" })).toBeTruthy();
+    const module = screen.getByRole("region", { name: "Your posted builds" });
+    expect(within(module).getByRole("heading", { level: 2, name: "7 posted builds" })).toBeTruthy();
     expect(within(module).getAllByTestId("home-published-row")).toHaveLength(HOME_BUILD_ROWS);
     expect(module.textContent).not.toContain("reproduc");
     fireEvent.click(within(module).getByRole("button", { name: "Copy link" }));
     expect(onCopyLink).toHaveBeenCalledWith("build-1");
   });
 
-  it("with the studio off the page and nothing open, the right panel holds the published builds, once", () => {
+  it("with the studio off the page and nothing open, the right panel holds the posted builds, once", () => {
     width = 1000;
     mount(NOTHING);
-    expect(headings(room())).toEqual(["7 published builds"]);
-    expect(screen.getAllByRole("region", { name: "Your published builds" })).toHaveLength(1);
+    expect(headings(room())).toEqual(["7 posted builds"]);
+    expect(screen.getAllByRole("region", { name: "Your posted builds" })).toHaveLength(1);
   });
 
-  it("with an open topic, the right panel shows it and not the published builds", () => {
+  it("with an open post, the right panel shows it and not the posted builds", () => {
     width = 1000;
     mount({ ...NOTHING, requests: { status: "ready", data: [{ id: "r1", title: "Make it work offline", detail: "@maya · in Bakery site", href: "/bounties/r1/solve" }] } });
     expect(headings(room())).toEqual(["1 open in your spaces"]);
-    expect(screen.queryByRole("region", { name: "Your published builds" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your posted builds" })).toBeNull();
   });
 
-  it("signed out, says across OpenBuilds and has no published builds", () => {
+  it("signed out, says across OpenBuilds and has no posted builds", () => {
     mount({ published: { status: "signed-out" }, onCopyLink, stillOpenScope: "everyone" }, "populated");
     expect(headings(room())).toEqual(["3 open across OpenBuilds"]);
-    expect(screen.queryByRole("region", { name: "Your published builds" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your posted builds" })).toBeNull();
   });
 });

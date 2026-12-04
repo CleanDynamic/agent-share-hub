@@ -330,7 +330,7 @@ function StudioSignedOut() {
  */
 export function PublishedSection({ published, onCopyLink }: { published: HomePublished; onCopyLink?: (slug: string) => void }) {
   const newest = published.rows[0];
-  const title = `${posted.total} posted ${posted.total === 1 ? "build" : "builds"}`;
+  const title = `${published.total} posted ${published.total === 1 ? "build" : "builds"}`;
   return (
     <section aria-label="Your posted builds">
       <SectionHead title={title} headingLevel={2} />

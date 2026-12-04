@@ -664,7 +664,7 @@ export function ContentDetailShell({
               Related {post.postType === "blog" ? "blogs" : "blueprints"}
             </h3>
             <p style={{ fontFamily: "var(--font-ui)", fontSize: 12, color: "var(--text2)", margin: "4px 0 0" }}>
-              From similar topics or referencing this content
+              From similar posts or referencing this content
             </p>
           </div>
           <div

@@ -453,7 +453,7 @@ export default function OAuthConsent() {
         <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text2 }}>
           This will let {applicationName} upload conversations to your
           {SITE_NAME} account as waiting imports for you to review. It cannot
-          publish anything, and it cannot change or delete anything you have
+          post anything, and it cannot change or delete anything you have
           already made.
         </p>
 

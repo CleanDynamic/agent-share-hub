@@ -60,7 +60,7 @@ describe("the new copy", () => {
     }
   });
 
-  it("never calls a topic a post or a thread", () => {
+  it("never calls a post a post or a thread", () => {
     for (const line of shown) expect(line, line).not.toMatch(/\b(thread)\b/i);
     expect(readFileSync(`${DIR}/profileEntries.ts`, "utf8")).not.toMatch(/Untitled post/);
   });

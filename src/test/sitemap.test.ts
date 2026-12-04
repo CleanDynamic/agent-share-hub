@@ -164,7 +164,7 @@ describe("UX-13 P3 · loadSitemapRows", () => {
     };
     const out = await loadSitemapRows(db);
     expect(out.builds).toHaveLength(1);
-    expect(seen.builds).toContain("in status published,gallery");
+    expect(seen.builds).toContain("in status posted,gallery");
     expect(seen.profiles).toEqual(expect.arrayContaining(["eq is_private false", "not username is"]));
     expect(seen.content_items).toContain("eq status approved");
     expect(seen.spaces).toContain("order slug");

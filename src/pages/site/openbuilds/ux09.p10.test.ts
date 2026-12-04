@@ -10,14 +10,14 @@ const EM_DASH = String.fromCharCode(0x2014);
 
 describe("UX-09 P10: titles", () => {
   it("/openbuilds is the name alone, with the new description", () => {
-    expect(OPENBUILDS_SEO).toEqual({ title: "OpenBuilds", description: "Start a topic with anything, reply with anything. Spaces are made and run by the people in them." });
+    expect(OPENBUILDS_SEO).toEqual({ title: "OpenBuilds", description: "Start a post with anything, reply with anything. Spaces are made and run by the people in them." });
   });
 
   it("a space: <name> · OpenBuilds, with its description", () => {
     expect(spaceSeo({ name: "Claude Code", description: "Work made with Claude Code" })).toEqual({ title: "Claude Code · OpenBuilds.ai", description: "Work made with Claude Code" });
   });
 
-  it("a topic: <heading> · OpenBuilds, with the first 150 characters of its text", () => {
+  it("a post: <heading> · OpenBuilds, with the first 150 characters of its text", () => {
     const text = "x".repeat(200);
     const seo = topicSeo({ body: `Can anyone make the scorer faster?\n${text}` });
     expect(seo.title).toBe("Can anyone make the scorer faster? · OpenBuilds.ai");

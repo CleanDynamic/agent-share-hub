@@ -54,7 +54,7 @@ const plural = (n: number, one: string, many: string): string => `${n.toLocaleSt
 
 /** "3 topics · 6 replies · used to start 2 topics", each clause left out at zero. */
 export function discussedMeta({ topics, replies, started }: DiscussedCounts): string {
-  return [topics > 0 ? plural(topics, "topic", "topics") : null, replies > 0 ? plural(replies, "reply", "replies") : null, started > 0 ? `used to start ${plural(started, "topic", "topics")}` : null]
+  return [topics > 0 ? plural(topics, "post", "posts") : null, replies > 0 ? plural(replies, "reply", "replies") : null, started > 0 ? `used to start ${plural(started, "topic", "topics")}` : null]
     .filter(Boolean)
     .join(" · ");
 }

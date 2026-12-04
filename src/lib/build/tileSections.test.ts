@@ -59,7 +59,7 @@ describe("the list", () => {
   it("keeps the modals' hints for the Optional rows, and none where a window has none", () => {
     const hint = (kind: TileKind, label: string) => sectionsOf(kind).find((section) => section.label === label)?.hint;
     expect(hint("tool", "Permissions")).toBe(TOOL_DIALOG_COPY.permissionsLine);
-    expect(hint("check", "Evidence")).toBe(CHECK_DIALOG_COPY.evidenceLine);
+    expect(hint("check", "Output")).toBe(CHECK_DIALOG_COPY.evidenceLine);
     expect(hint("dataset", "Sample records")).toBe(DATASET_DIALOG_COPY.sampleLine);
     expect(hint("repo", "Run instructions")).toBe(REPO_DIALOG_COPY.runLine);
     expect(hint("prompt", "Variables")).toBe(FULL_PROMPT_COPY.variablesLine);
@@ -118,7 +118,7 @@ describe("read", () => {
 
 // UX-02 P9: the "Not set: … Edit to add them." line is gone (Details draws Add details in its place); what is empty is still named.
 describe("what is not set", () => {
-  it("is named once for each empty section a maker can fill, and never for what is read from the tile", () => {
+  it("is named once for each empty section a builder can fill, and never for what is read from the tile", () => {
     const file = readSections(tileView("file", "empty"), buildFacts);
     expect(file.notSet).not.toContain("Type");
     expect(file.notSet).not.toContain("In the build");
