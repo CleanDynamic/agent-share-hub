@@ -114,6 +114,9 @@ test.describe("the connected site (CS-16)", () => {
     await page.getByRole("button", { name: "Prompt 1 options" }).click();
     await page.getByRole("menuitem", { name: "Suggest an edit" }).click();
     await page.getByRole("textbox", { name: "Text, Step 1" }).fill("Write the homepage copy in a warm voice.");
+    // CS-16: the suggestion's tile in the box carries no remove control.
+    await expect(page.getByTestId("work-suggestion").getByRole("button", { name: "Remove the output" })).toHaveCount(0);
+    await expect(page.getByTestId("work-remove")).toHaveCount(0);
     await page.getByRole("textbox", { name: "Add a comment" }).fill("Warmer reads better.");
     await page.getByRole("button", { name: "Post", exact: true }).click();
     await expect.poll(() => table(db, "build_comments").length).toBe(1);
