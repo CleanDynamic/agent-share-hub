@@ -36,7 +36,6 @@ function row(over: Partial<BuildFeedRow> = {}): BuildFeedRow {
     rebuild_note: null,
     status: "published",
     made_for: ["lawyer"],
-    last_confirmed_model: null,
     cover_bucket: null,
     cover_path: null,
     cover_kind: null,

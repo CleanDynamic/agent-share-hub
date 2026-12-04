@@ -56,7 +56,7 @@ const row = (id: string, at: string, over: Partial<BuildFeedRow> = {}) =>
     item_kind: "build", item_at: at, build_id: id, slug: id, title: id, outcome: null, shape: "agent", cover_media_id: null, creator_id: "c1",
     creator_username: "maya", creator_display: null, creator_avatar: null, rebuild_count: 0, parent_build_id: null,
     source_title_at_fork: null, source_handle_at_fork: null, rebuild_note: null, 
-    status: "published", made_for: null, last_confirmed_model: null, cover_bucket: null, cover_path: null, cover_kind: null,
+    status: "published", made_for: null, cover_bucket: null, cover_path: null, cover_kind: null,
     cover_poster_path: null, repro_worked: null, ...over,
   });
 

@@ -26,7 +26,6 @@ function row(over: Partial<BuildStatRow>): BuildStatRow {
     like_count: 0,
     comment_count: 0,
     save_count: 0,
-    failed_last_30_days: 0,
     still_open: 0,
     ...over,
   };
