@@ -153,7 +153,7 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   for (const [name, words] of [["Add title", "Photo renamer"], ["Add description", "Renames photos by the date they were taken."]] as const) {
     await tabTo(page, /BUTTON \[\] "Publish"$/, true, 160);
     await page.keyboard.press("Enter");
-    const checklist = page.getByRole("dialog", { name: "Publish checklist" });
+    const checklist = page.getByRole("dialog", { name: "Post checklist" });
     await expect(checklist).toBeVisible();
     await tabTo(page, new RegExp(`"${name}:`), false, 40);
     await page.keyboard.press("Enter");

@@ -260,7 +260,7 @@ async function openSheet(page: Page, theme: string, scenario: Scenario = "ready"
   // UI-P47: an ordinary draft opens the new composer now; this spec is about the
   // legacy workspace's publish confirmation, which a conversion still opens.
   await page.goto(`/compose/${BUILD}?from=convert`);
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await page.getByRole("button", { name: "Post", exact: true }).first().click();
   await expect(page.getByTestId("publish-sheet")).toBeVisible();
 }
 
@@ -421,7 +421,7 @@ test.describe("the gate behaves exactly as before", () => {
 
       const confirm = page.getByTestId("publish-confirm");
       await expect(confirm).toBeEnabled();
-      await expect(confirm).toHaveText("Publish");
+      await expect(confirm).toHaveText("Post");
 
       // The kit's primary: --action fill, --on-action label, --r-control.
       await expect(confirm).toHaveCSS("background-color", await token(page, "--action"));

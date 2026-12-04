@@ -55,7 +55,7 @@ for (const theme of THEMES) {
 
     test("focus back on the ⋯ button after its window closes", async ({ page }) => {
       await open(page, theme, "show=published", false, "ca25");
-      const options = page.getByRole("button", { name: "Published build options" });
+      const options = page.getByRole("button", { name: "Posted build options" });
       await options.click();
       await page.getByTestId("published-copy-link").waitFor();
       await page.getByRole("menuitem", { name: /Unpublish/ }).click();

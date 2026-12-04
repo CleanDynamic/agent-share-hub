@@ -115,7 +115,7 @@ test.describe(`UX-03 composer shots (${STAGE})`, () => {
 
   test("1440: the Publish checklist with an empty session (P3)", async ({ page }) => {
     await openComposer(page, 1440);
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: "Post", exact: true }).click();
     await page.waitForTimeout(600);
     await shot(page, "1440-publish-checklist");
   });
@@ -130,7 +130,7 @@ test.describe(`UX-03 composer shots (${STAGE})`, () => {
 
   test("390: the Publish checklist on a phone (P3)", async ({ page }) => {
     await openComposer(page, 390, [], 844);
-    const publish = page.getByRole("button", { name: "Publish", exact: true });
+    const publish = page.getByRole("button", { name: "Post", exact: true });
     if ((await publish.count()) === 0) return;
     await publish.first().click();
     await page.waitForTimeout(600);

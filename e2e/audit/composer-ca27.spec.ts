@@ -450,16 +450,16 @@ for (const width of TABLETS) {
         // From 1152 the box is 816 wide: Card, Preview and Publish sit beside the title.
         await expect(actions).toHaveCount(0);
         await expect(row.getByRole("link", { name: "Preview" })).toHaveCount(1);
-        await expect(row.getByRole("button", { name: "Publish" })).toBeVisible();
+        await expect(row.getByRole("button", { name: "Post", exact: true })).toBeVisible();
         return;
       }
       await expect(actions).toHaveCount(1);
       const size = (await actions.boundingBox())!;
       expect([Math.round(size.width), Math.round(size.height)]).toEqual([28, 28]);
       await expect(row.getByRole("link", { name: "Preview" })).toHaveCount(0);
-      await expect(row.getByRole("button", { name: "Publish" })).toBeVisible();
+      await expect(row.getByRole("button", { name: "Post", exact: true })).toBeVisible();
       // The row is one row: Card, the menu and Publish are level with the tabs.
-      const [tabs, publish] = await Promise.all([page.getByTestId("sandbox-tabs").boundingBox(), row.getByRole("button", { name: "Publish" }).boundingBox()]);
+      const [tabs, publish] = await Promise.all([page.getByTestId("sandbox-tabs").boundingBox(), row.getByRole("button", { name: "Post", exact: true }).boundingBox()]);
       expect(Math.abs((tabs!.y + tabs!.height / 2) - (publish!.y + publish!.height / 2))).toBeLessThanOrEqual(30);
       await actions.click();
       await expect(page.getByRole("menuitem", { name: "Preview" })).toBeVisible();

@@ -27,7 +27,7 @@ for (const theme of ["dusk", "noon"]) {
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/${name}-${theme}-${size.name}.png` });
     };
-    const publish = (page: Page) => page.getByRole("button", { name: "Publish", exact: true }).first();
+    const publish = (page: Page) => page.getByRole("button", { name: "Post", exact: true }).first();
 
     test(`composer/ca-25/${theme}/${size.name}/checklist-required-and-recommended`, async ({ page }) => {
       await open(page, "checklist-full");
@@ -52,14 +52,14 @@ for (const theme of ["dusk", "noon"]) {
 
     test(`composer/ca-25/${theme}/${size.name}/published-menu`, async ({ page }) => {
       await open(page, "published");
-      await page.getByRole("button", { name: "Published build options" }).click();
+      await page.getByRole("button", { name: "Posted build options" }).click();
       await page.getByTestId("published-copy-link").waitFor();
       await shot(page, "published-menu");
     });
 
     test(`composer/ca-25/${theme}/${size.name}/unpublish`, async ({ page }) => {
       await open(page, "published");
-      await page.getByRole("button", { name: "Published build options" }).click();
+      await page.getByRole("button", { name: "Posted build options" }).click();
       await page.getByRole("menuitem", { name: "Unpublish…" }).click();
       await page.getByTestId("unpublish-window").waitFor();
       await shot(page, "unpublish-window");

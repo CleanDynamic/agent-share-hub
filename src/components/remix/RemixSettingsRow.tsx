@@ -2,6 +2,9 @@ import { GitFork, ShieldCheck, LayoutTemplate, Crown } from 'lucide-react'
 import { tokens } from './tokens'
 import { feedback } from '@/lib/theme/motion';
 
+/** CS-16: CONNECTIVITY.md says Post, not Publish. */
+const REMIX_SETTINGS_COPY = { template: 'Post as a reusable template for the Architect track.' } as const;
+
 interface ToggleProps {
   checked: boolean
   onChange: (next: boolean) => void
@@ -183,7 +186,7 @@ export default function RemixSettingsRow({
                 )}
               </span>
               <span style={{ fontSize: 12, color: hasPerk ? tokens.textMuted : tokens.locked }}>
-                Publish as a reusable template for the Architect track.
+                {REMIX_SETTINGS_COPY.template}
               </span>
             </div>
             <div className="ml-auto">
