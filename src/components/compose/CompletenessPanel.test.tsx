@@ -229,7 +229,7 @@ describe("CompletenessPanel", () => {
     expect(title.value).toBe("91% agreement");
   });
 
-  it("raises builds.completeness when cost and made_for are filled in", async () => {
+  it("writes the filled-in columns and no completeness", async () => {
     getBuild.mockResolvedValue(record(emptyDraft()));
 
     renderCompose();
@@ -256,9 +256,8 @@ describe("CompletenessPanel", () => {
     const patch = calls[calls.length - 1][1] as Record<string, unknown>;
     expect(patch.made_for).toEqual(["founders", "solo developers"]);
     expect(patch.cost_setup).toBe(40);
-    expect(patch.completeness).toBeGreaterThan(0);
-    // Two of an app's nine rules, weighted 6 each out of 100.
-    expect(patch.completeness).toBe(12);
+    // CS-14: builds.completeness is no longer written.
+    expect(patch).not.toHaveProperty("completeness");
     await waitFor(() =>
       expect(screen.getByText("7 things left to add")).toBeTruthy()
     );
