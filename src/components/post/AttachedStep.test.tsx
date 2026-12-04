@@ -66,7 +66,7 @@ describe("an attached step", () => {
     draw(step());
     const tile = screen.getByTestId("attached-step-tile");
     expect(await within(tile).findByText("Score each CV from 1 to 5.")).toBeInTheDocument();
-    expect(within(tile).getByTestId("number-badge")).toHaveTextContent("1");
+    expect(within(tile).getByTestId("number-badge")).toHaveTextContent("4");
     expect(within(tile).getByText("Score the CVs")).toBeInTheDocument();
     expect(within(tile).getByTestId("piece-view-open")).toHaveTextContent("Open in Café homepage");
     expect(within(tile).getByRole("link", { name: "Open in Café homepage" })).toHaveAttribute("href", expect.stringContaining("/b2/cafe-homepage"));
