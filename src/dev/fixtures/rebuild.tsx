@@ -9,7 +9,7 @@
    no Retry policy row, the values cut down ("data · 38"), and a Δ line without
    its third clause. `rebuildFixture` takes the viewport. */
 
-import type { ChangeGroupView, ChangeRowKind, FamilyLamp, FamilyNodeView } from "@/pages/site/rebuild/rebuildModel";
+import type { ChangeGroupView, ChangeRowKind, FamilyNodeView } from "@/pages/site/rebuild/rebuildModel";
 import type { RebuildViewProps } from "@/pages/site/rebuild/RebuildView";
 
 import { fixtures } from "../designFixtures";
@@ -28,18 +28,14 @@ interface RebuildSample {
 const sample = () => fixtures.rebuild as unknown as RebuildSample;
 const noop = () => undefined;
 
-const LAMP: Record<FamilyRow[4], FamilyLamp> = { on: "healthy", stale: "stale", draft: "draft" };
-
 /** The family, nested from its parent indices, in the sample's own order. */
 export function familyFixture({ currentIndex = null }: { currentIndex?: number | null } = {}): FamilyNodeView {
   const rows = sample().family;
-  const nodes: FamilyNodeView[] = rows.map(([title, maker, sky, reproduced, state], index) => ({
+  const nodes: FamilyNodeView[] = rows.map(([title, maker, sky, , state], index) => ({
     id: `family-${index}`,
     to: `/b2/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
     title,
     maker,
-    reproduced,
-    lamp: LAMP[state],
     seed: `family-${index}`,
     sky,
     draft: state === "draft",

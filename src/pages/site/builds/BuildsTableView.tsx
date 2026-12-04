@@ -47,7 +47,7 @@ import { BuildsControl, BuildsTextButton, FiltersButton, TABLE_ROW, UpdatingStat
 /* ── props ── */
 
 /** The board's twelve columns. */
-export type BoardColumnId = "build" | "built" | "field" | "tools" | "steps" | "sessions" | "reproductions" | "confirmed" | "runs" | "rebuilds" | "open" | "cost";
+export type BoardColumnId = "build" | "built" | "field" | "tools" | "steps" | "sessions" | "rebuilds" | "open" | "cost";
 
 /** SV-24 P2: the twelve more the Columns chooser offers, 24 in all: Shape and the classification facets that are not already a column.
     BF-10: and four more, 28: Works on model, Likes, Patterns (each a filter with no column till now) and Published (Newest's). */
@@ -55,9 +55,9 @@ export type ExtraColumnId = "shape" | "task" | "setting" | "role" | "technique" 
 
 export type ColumnId = BoardColumnId | ExtraColumnId;
 
-export const COLUMN_ORDER: readonly ColumnId[] = ["build", "built", "field", "tools", "steps", "sessions", "reproductions", "confirmed", "runs", "rebuilds", "open", "cost"];
+export const COLUMN_ORDER: readonly ColumnId[] = ["build", "built", "field", "tools", "steps", "sessions", "rebuilds", "open", "cost"];
 
-/** The default columns, in order. Synth 08: Tools, Reproductions, Confirmed and Runs are no longer drawn or offered. */
+/** The default columns, in order. Synth 08: Tools is no longer drawn or offered. */
 export const DEFAULT_COLUMNS: readonly ColumnId[] = ["build", "built", "field", "steps", "sessions", "rebuilds", "open", "cost"];
 
 export const EXTRA_COLUMNS: readonly ExtraColumnId[] = ["shape", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "works", "likes", "patterns", "published"];
@@ -73,9 +73,6 @@ export const COLUMN_NAME: Record<ColumnId, string> = {
   tools: "Harness",
   steps: "Steps",
   sessions: "Sessions",
-  reproductions: "Reproductions",
-  confirmed: "Confirmed",
-  runs: "Runs, 12 weeks",
   rebuilds: "Rebuilds",
   open: "Open",
   cost: "Cost to run",
@@ -116,18 +113,12 @@ export interface TableRowView {
   tools: readonly TableTool[];
   steps: number | null;
   sessions: number | null;
-  /** Kept as data; no column draws these three since Synth 08. */
-  reproductions: number;
-  lit: boolean;
-  confirmed: string;
-  runs: readonly number[];
   rebuilds: number;
   open: string;
   cost: string;
   /** SV-24 P2: the extra columns' values; absent where the dev page draws only the board's twelve. */
   extra?: Readonly<Partial<Record<ExtraColumnId, string>>>;
   /** BF-12: what a row is sorted on where its cell is words: the raw times and the open topics' number. Absent on the dev page. */
-  confirmedAt?: string | null;
   publishedAt?: string | null;
   openCount?: number;
   /** BF-10: the Likes number, and the lists Works on model and Patterns are joined from, for the footer's calculations. */

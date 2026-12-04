@@ -230,9 +230,6 @@ function previewBuild(
       hero_node_id: cover ? PREVIEW_COVER_NODE_ID : null,
       cover_media_id: build.cover_media_id,
       completeness: build.completeness,
-      reproduction_count: build.reproduction_count,
-      last_confirmed_at: build.last_confirmed_at,
-      last_confirmed_model: build.last_confirmed_model,
       published_at: build.published_at,
       // The lineage columns the card reads (NS-P40). Copied through rather than
       // defaulted, so the preview shows what the row holds — including a

@@ -60,8 +60,7 @@ import type { Pattern } from "@/lib/build/patterns";
 import type { Classification } from "@/lib/classify/types";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { gapEdge } from "@/components/brand/GapMarker";
-import { PictureLamp } from "@/components/brand/PictureLamp";
-import { Plaque, plaqueState, type PlaqueBuild } from "@/components/brand/Plaque";
+import { Plaque, type PlaqueBuild } from "@/components/brand/Plaque";
 import { BranchIcon } from "@/components/build/BranchIcon";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { modelLabel } from "@/lib/models/registry";
@@ -337,7 +336,6 @@ function RowCard({
 
   return (
     <div data-ui="build-card" data-card-layout="row" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <PictureLamp state={plaqueState(plaqueBuild, now)} />
       <article
         aria-labelledby={titleId}
         data-visual-slot="gallery-card"
@@ -449,7 +447,7 @@ function RowCard({
             </div>
           ) : null}
 
-          <Plaque build={plaqueBuild} size="card" trailing={<Rebuilds count={build.rebuild_count ?? 0} />} now={now} />
+          <Plaque size="card" trailing={<Rebuilds count={build.rebuild_count ?? 0} />} />
 
           {chips.length > 0 ? (
             <div data-card-part="chips" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>

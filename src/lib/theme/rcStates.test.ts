@@ -14,7 +14,7 @@ import { Check } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { CategoryChip } from "@/components/brand/CategoryChip";
 import { GapMarker, gapEdge } from "@/components/brand/GapMarker";
-import { Plaque, plaqueState } from "@/components/brand/Plaque";
+import { Plaque } from "@/components/brand/Plaque";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 // The phone nav: MobileBottomNav became the dock (UI-P19); row 6 cites it.
 import { Dock } from "@/components/shell/Dock";
@@ -47,7 +47,6 @@ const NAMES: Record<string, unknown> = {
   GapMarker,
   gapEdge,
   Plaque,
-  plaqueState,
   GalleryCard,
   Dock,
   Check,

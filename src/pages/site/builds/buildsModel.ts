@@ -1,10 +1,9 @@
 /* SV-11: Builds' words and shapes, pure: what the list is asked for, and how a row, a filter and the head are put. */
 
-import { BUILDS_TABLE_PAGE_SIZE, GALLERY_SHAPES, confirmedCutoff, hasFilters, madeWithSpellings, type LensCountFilters, type BuildsTableBuild, type CountSpread, type ModelCount, type BuildsTableOptions, type BuildsTablePage, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
-import { DEFAULT_GALLERY_SORT, type ConfirmedState, type ConfirmedWithin, type GalleryParams } from "@/lib/build/galleryParams";
+import { BUILDS_TABLE_PAGE_SIZE, GALLERY_SHAPES, hasFilters, madeWithSpellings, type LensCountFilters, type BuildsTableBuild, type CountSpread, type ModelCount, type BuildsTableOptions, type BuildsTablePage, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
+import { DEFAULT_GALLERY_SORT, type GalleryParams } from "@/lib/build/galleryParams";
 import { RANGE_FILTERS, RANGE_KEYS, rangeWords, type NumberRange, type RangeKey } from "@/lib/build/galleryRanges";
 import { PATTERN_LABEL, type Pattern } from "@/lib/build/patterns";
-import { STALE_AFTER_DAYS, isStale } from "@/lib/build/signals";
 import { shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
 import { FACET_LABEL, TAXONOMY, valueOf, type Facet } from "@/lib/classify/taxonomy";
@@ -28,8 +27,6 @@ export function listParamsOf(params: GalleryParams): BuildsTableOptions {
     stillOpen: params.open === true,
     query: params.query ?? undefined,
     ranges: params.ranges,
-    confirmedWithin: params.within,
-    confirmedState: params.state,
     worksOn: params.model,
     sort: params.sort ?? DEFAULT_GALLERY_SORT,
     /* BF-12: the direction is the server sort's only while no browser key (`by`) holds it. */
@@ -105,9 +102,7 @@ export interface PanelState {
   /** SV-23: the number filters, drawn once their spread has answered (the stored counts are live). */
   ranges?: Partial<Record<RangeKey, NumberRange>>;
   spread?: CountSpread | null;
-  /** SV-23 P2: the proof filters in the address. CS-13: and the models the builds' steps used (null: not counted yet, so no Model). */
-  within?: ConfirmedWithin;
-  confirmState?: ConfirmedState;
+  /** CS-13: the models the builds' steps used (null: not counted yet, so no Model). */
   model?: string;
   worksOn?: readonly ModelCount[] | null;
 }
@@ -242,19 +237,16 @@ export function activeChips(params: GalleryParams): TableChip[] {
 
 /* ── a filter's column (BF-11, B1) ── */
 
-/** The column each filter of the panel is about: a facet its own, Tools and stack the Tools column, the proof and structure
-    filters the column that shows what they test. Last confirmed and Confirmed or stale share Confirmed. */
+/** The column each filter of the panel is about: a facet its own, Tools and stack the Tools column, the structure
+    filters the column that shows what they test. */
 export const FILTER_COLUMN: Record<string, ColumnId> = {
   ...(Object.fromEntries((["field", "task", "setting", "built", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "cost"] as const).map((facet) => [facet, facet])) as Record<string, ColumnId>),
   stack: "tools",
-  reproductions: "reproductions",
   rebuilds: "rebuilds",
   likes: "likes",
   steps: "steps",
   sessions: "sessions",
   model: "works",
-  within: "confirmed",
-  state: "confirmed",
   shape: "shape",
   pattern: "patterns",
   open: "open",
@@ -268,8 +260,6 @@ export function activeFilterIds(params: GalleryParams): string[] {
   if (params.pattern) ids.push("pattern");
   if (params.open) ids.push("open");
   if (params.model) ids.push("model");
-  if (params.within !== undefined) ids.push("within");
-  if (params.state) ids.push("state");
   for (const key of RANGE_KEYS) if (params.ranges?.[key]) ids.push(key);
   return [...new Set(ids)];
 }
@@ -289,7 +279,7 @@ export function drawnColumns(chosen: readonly ColumnId[], filtered: readonly Col
 /* ── match some conditions (BF-14, B6) ── */
 
 /** The filters whose database rule the browser applies to a row with proof (BF-14 A1): the rest are required, ANDed on the server. */
-export const COUNTABLE: ReadonlySet<string> = new Set(["stack", "shape", "pattern", "model", "within", "state", "reproductions", "rebuilds", "likes", "steps"]);
+export const COUNTABLE: ReadonlySet<string> = new Set(["stack", "shape", "pattern", "model", "rebuilds", "likes", "steps"]);
 
 /** The filters holding a value that count towards "n of m". Tools is countable only from `tool` alone: a Tools and stack facet
     also reads `builds.facets`, which the row does not carry. */
@@ -307,8 +297,6 @@ const inRange = (value: number | null | undefined, range: NumberRange | undefine
  * while the list carries the stored counts (`countsLive`); without them the database applies none of them, so neither does this.
  */
 export function meets(build: BuildsTableBuild, id: string, params: GalleryParams, now: number, countsLive = true): boolean {
-  const confirmed = build.lastConfirmedAt ? Date.parse(build.lastConfirmedAt) : NaN;
-  const since = (days: number) => Date.parse(confirmedCutoff(days, new Date(now)));
   switch (id) {
     case "stack":
       return madeWithSpellings(params.tool).some((spelling) => build.madeWith.includes(spelling));
@@ -321,13 +309,6 @@ export function meets(build: BuildsTableBuild, id: string, params: GalleryParams
       if (!model) return true;
       return (build.modelsUsed ?? []).some((used) => normaliseModel(used)?.id === model.id);
     }
-    case "within":
-      return params.within !== undefined && !Number.isNaN(confirmed) && confirmed >= since(params.within);
-    case "state":
-      if (build.reproductionCount < 1 || Number.isNaN(confirmed)) return false;
-      return params.state === "confirmed" ? confirmed >= since(STALE_AFTER_DAYS) : confirmed < since(STALE_AFTER_DAYS);
-    case "reproductions":
-      return !countsLive || inRange(build.reproductionCount, params.ranges?.reproductions);
     case "rebuilds":
       return !countsLive || inRange(build.rebuildCount, params.ranges?.rebuilds);
     case "likes":
@@ -368,8 +349,6 @@ export function requiredOnly(params: GalleryParams): GalleryParams {
     ...(ids.has("shape") ? { shapes: undefined } : null),
     ...(ids.has("pattern") ? { pattern: undefined } : null),
     ...(ids.has("model") ? { model: undefined } : null),
-    ...(ids.has("within") ? { within: undefined } : null),
-    ...(ids.has("state") ? { state: undefined } : null),
     ranges: Object.keys(ranges).length > 0 ? ranges : undefined,
   };
 }
@@ -384,8 +363,6 @@ export function withoutChip(params: GalleryParams, key: string): GalleryParams {
   if (key === "q") return { ...params, query: null };
   if (key === "match") return { ...params, match: undefined };
   if (key === "model") return { ...params, model: undefined };
-  if (key === "within") return { ...params, within: undefined };
-  if (key === "state") return { ...params, state: undefined };
   if (key.startsWith("range:")) {
     const { [key.slice(6) as RangeKey]: _removed, ...rest } = params.ranges ?? {};
     return { ...params, ranges: Object.keys(rest).length > 0 ? rest : undefined };
@@ -399,10 +376,8 @@ export function toggled(params: GalleryParams, sectionId: string, key: string): 
   if (sectionId === "shape") return { ...params, shapes: flip(params.shapes ?? []) };
   if (sectionId === "pattern") return { ...params, pattern: params.pattern === key ? undefined : (key as Pattern) };
   if (sectionId === "open") return { ...params, open: params.open ? undefined : true };
-  // SV-23 P2: Model, Last confirmed and Confirmed or stale are each a choice of one: choosing the one held clears it.
+  // SV-23 P2: Model is a choice of one: choosing the one held clears it.
   if (sectionId === "model") return { ...params, model: params.model === key ? undefined : key };
-  if (sectionId === "within") return { ...params, within: params.within === Number(key.slice(7)) ? undefined : (Number(key.slice(7)) as ConfirmedWithin) };
-  if (sectionId === "state") return { ...params, state: params.state === key.slice(6) ? undefined : (key.slice(6) as ConfirmedState) };
   return { ...params, facets: flip(params.facets ?? []) };
 }
 
@@ -436,8 +411,6 @@ export function tableRow(build: BuildsTableBuild, now: number, extras: readonly 
     const tool = toolFor(name);
     if (tool && !tools.some((entry) => entry.id === tool.id)) tools.push({ id: tool.id, name: tool.name });
   }
-  const ago = build.lastConfirmedAt ? shortAgo(build.lastConfirmedAt, now) : "";
-  const model = modelLabel(build.lastConfirmedModel);
   /* BF-10: the four columns the filters had without one. */
   const works = [...new Set((build.modelsUsed ?? []).map(modelLabel).filter(Boolean))];
   const patterns = (build.patterns ?? []).map((pattern) => PATTERN_LABEL[pattern as Pattern] ?? pattern);
@@ -460,14 +433,9 @@ export function tableRow(build: BuildsTableBuild, now: number, extras: readonly 
     tools: tools.slice(0, 3),
     steps: build.stepCount ?? null,
     sessions: build.sessionCount ?? null,
-    reproductions: build.reproductionCount,
-    lit: build.reproductionCount > 0 && !isStale({ last_confirmed_at: build.lastConfirmedAt, published_at: build.publishedAt }, now),
-    confirmed: ago ? `${agoWords(ago)}${model ? ` on ${model}` : ""}` : "",
-    runs: build.runs ?? [],
     rebuilds: build.rebuildCount,
     open: build.open.count === 0 ? "" : `${build.open.count} open`,
     cost: first("cost"),
-    confirmedAt: build.lastConfirmedAt,
     publishedAt: build.publishedAt,
     openCount: build.open.count,
     ...(extras.length > 0 ? { extra: Object.fromEntries(extras.map((id) => [id, extraOf(id)])) } : null),
@@ -506,17 +474,12 @@ function sortKey(row: TableRowView, column: ColumnId): SortKey {
     case "steps":
     case "sessions":
       return row[column];
-    case "reproductions":
     case "rebuilds":
       return row[column];
     case "likes":
       return row.likes ?? null;
-    case "confirmed":
-      return timeOf(row.confirmedAt);
     case "published":
       return timeOf(row.publishedAt);
-    case "runs":
-      return row.runs.length === 0 ? null : row.runs.reduce((total, value) => total + value, 0);
     case "open":
       return row.openCount ? row.openCount : null;
     case "cost":
@@ -559,8 +522,8 @@ export function columnsFor(countsLive: boolean): readonly ColumnId[] {
 
 /* ── the columns the reader chose (SV-24 P2) ── */
 
-/** Synth 08: the columns that are no longer drawn or offered: Tools and the three about reproductions and runs. */
-export const REMOVED_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["tools", "reproductions", "confirmed", "runs"]);
+/** Synth 08: the column that is no longer drawn or offered: Tools. */
+export const REMOVED_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["tools"]);
 
 /** The columns the chooser offers: all 28, less Steps and Sessions until the list carries the stored counts. */
 export function availableColumns(countsLive: boolean): ColumnId[] {
@@ -643,7 +606,6 @@ export function toggledColumns(chosen: readonly ColumnId[], id: ColumnId): strin
 const NUMBERS: Partial<Record<ColumnId, (row: TableRowView) => number | null>> = {
   steps: (row) => row.steps,
   sessions: (row) => row.sessions,
-  reproductions: (row) => row.reproductions,
   rebuilds: (row) => row.rebuilds,
   likes: (row) => row.likes ?? null,
 };
@@ -734,7 +696,7 @@ export function tableFooter(total: number | null, rows: readonly TableRowView[])
 
 /* ── the head and the lenses ── */
 
-export const LENS_LABEL: Record<GalleryLens, string> = { all: "All", proven: "Reproduced", rebuilt: "Rebuilt", unsolved: "Still open" };
+export const LENS_LABEL: Record<GalleryLens, string> = { all: "All", rebuilt: "Rebuilt", unsolved: "Still open" };
 
 /** BF-12 (B4): the Sort menu's choice: the column's first step, descending, from no sort at all. */
 export function sortedBy(params: GalleryParams, column: ColumnId, allLoaded: boolean): GalleryParams {
@@ -745,7 +707,7 @@ export function sortedBy(params: GalleryParams, column: ColumnId, allLoaded: boo
 
 /** The column each sort draws its arrow on; Newest has none. */
 /** BF-12: the columns the database can sort, so their answer is true for the whole list however many pages there are. */
-export const SERVER_SORT: Partial<Record<ColumnId, GalleryFeedSort>> = { reproductions: "reproduced", confirmed: "confirmed", rebuilds: "rebuilt", steps: "steps", sessions: "sessions", published: "newest" };
+export const SERVER_SORT: Partial<Record<ColumnId, GalleryFeedSort>> = { rebuilds: "rebuilt", steps: "steps", sessions: "sessions", published: "newest" };
 
 /** A server sort's column. */
 export const SORT_COLUMN = Object.fromEntries(Object.entries(SERVER_SORT).map(([column, sort]) => [sort, column])) as Partial<Record<GalleryFeedSort, ColumnId>>;
@@ -782,17 +744,4 @@ export function nextSort(params: GalleryParams, column: ColumnId, allLoaded: boo
   if (params.by !== column) return { ...kept, by: column, dir: undefined };
   if (params.dir !== "asc") return { ...kept, dir: "asc" };
   return { ...kept, by: undefined, dir: undefined };
-}
-
-/** Synth 08: an address from before the run filters left the interface (Last confirmed, Confirmed or stale, the Reproductions
-    range, the Reproduced lens) is read without them, so no filter is on that the page cannot show or remove. */
-export function withoutRunFilters(params: GalleryParams): GalleryParams {
-  const { reproductions: _gone, ...ranges } = params.ranges ?? {};
-  return {
-    ...params,
-    within: undefined,
-    state: undefined,
-    ranges: Object.keys(ranges).length > 0 ? ranges : undefined,
-    lens: params.lens === "proven" ? "all" : params.lens,
-  };
 }

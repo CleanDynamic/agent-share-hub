@@ -62,16 +62,13 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
     /* SV-10: the first screen's reads that need nothing else: the Everyone feed, the room's counts and lists, and a
        signed-in reader's drafts. Same keys and functions as HomePage. */
     prefetch: async (_params, queryClient, { userId }) => {
-      const [{ getBuildFeed }, signals, { listPosts, postKey }, { listDraftsWithSessions, listDraftFirstPrompts }, { weekStartUtc }, { listPublishedBuildsByCreator }, { HOME_BUILD_ROWS, STILL_OPEN_SHOWN }] = await Promise.all([
+      const [{ getBuildFeed }, { listPosts, postKey }, { listDraftsWithSessions, listDraftFirstPrompts }, { listPublishedBuildsByCreator }, { HOME_BUILD_ROWS, STILL_OPEN_SHOWN }] = await Promise.all([
         import("@/lib/feed/getBuildFeed"),
-        import("@/lib/build/signals"),
         import("@/lib/openbuilds"),
         import("@/lib/build/drafts"),
-        import("@/lib/progress/weekly"),
         import("@/lib/build/builds"),
         import("@/pages/site/home/homeModel"),
       ]);
-      const weekStart = weekStartUtc(new Date()).toISOString();
       await Promise.all([
         queryClient.prefetchInfiniteQuery({
           queryKey: ["feed", "getBuildFeed", "everyone"],
@@ -80,14 +77,6 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
           getNextPageParam: (last) => last.nextBefore ?? undefined,
           staleTime: LIST_STALE_MS,
           pages: 1,
-        }),
-        queryClient.prefetchQuery({ queryKey: ["build", "countLitToday"], queryFn: signals.countLitToday, staleTime: SLOW_STALE_MS }),
-        queryClient.prefetchQuery({ queryKey: ["build", "countReproducedToday"], queryFn: () => signals.countReproducedToday(), staleTime: SLOW_STALE_MS }),
-        queryClient.prefetchQuery({ queryKey: ["build", "countRunsThisWeek"], queryFn: () => signals.countRunsThisWeek(), staleTime: SLOW_STALE_MS }),
-        queryClient.prefetchQuery({
-          queryKey: ["build", "listMostReproduced", weekStart],
-          queryFn: () => signals.listMostReproduced({ since: new Date(weekStart), limit: 3 }),
-          staleTime: SLOW_STALE_MS,
         }),
         // UX-08 P3: Still open (the topics still waiting for a piece), where the Open requests read was. Same key as HomePage.
         queryClient.prefetchQuery({

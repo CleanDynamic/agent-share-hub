@@ -57,7 +57,6 @@ export interface BuildFeedRow {
   creator_username: string | null;
   creator_display: string | null;
   creator_avatar: string | null;
-  reproduction_count: number;
   rebuild_count: number;
   parent_build_id: string | null;
   source_title_at_fork: string | null;
@@ -68,8 +67,6 @@ export interface BuildFeedRow {
   repro_user_username: string | null;
   status: string;
   made_for: string[] | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   cover_bucket: string | null;
   cover_path: string | null;
   cover_kind: string | null;
@@ -389,11 +386,7 @@ function toGalleryBuild(row: BuildFeedRow): GalleryBuild {
     hero_node_id: null,
     cover_media_id: row.cover_media_id,
     completeness: null,
-    reproduction_count: row.reproduction_count,
-    last_confirmed_at: row.last_confirmed_at,
-    last_confirmed_model: row.last_confirmed_model,
-    // item_at IS published_at on a build and a rebuild row, and isStale() reads
-    // this column when a build has never been confirmed.
+    // item_at IS published_at on a build and a rebuild row.
     published_at: row.item_at,
     parent_build_id: row.parent_build_id,
     rebuild_count: row.rebuild_count,

@@ -358,26 +358,14 @@ export {
 export {
   MINIMUM_PUBLISHABLE_KEYS,
   MINIMUM_PUBLISHABLE_SCORE,
-  REPRODUCTION_COLUMNS,
   SHAPE_RULES,
-  STALE_AFTER_DAYS,
   computeCompleteness,
-  freshnessLabel,
-  getReproductions,
-  isStale,
-  recordReproduction,
-  recordSelfConfirmation,
   requirementCopy,
   type Completeness,
   type CompletenessSource,
-  type FreshnessSource,
   type MissingItem,
-  type RecordReproductionInput,
-  type RecordSelfConfirmationInput,
   type RequirementKey,
-  type SelfConfirmation,
   type ShapeRequirement,
-  type StalenessSource,
 } from "./signals";
 export { SEARCH_MAX, SEARCH_MIN, normaliseQuery, searchBuildIds } from "./search";
 export {

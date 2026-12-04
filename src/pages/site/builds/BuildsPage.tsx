@@ -86,7 +86,6 @@ import {
   toggled,
   toggledColumns,
   withRange,
-  withoutRunFilters,
   withoutChip,
   type PanelOrder,
 } from "./buildsModel";
@@ -136,13 +135,13 @@ export default function BuildsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const params = withoutRunFilters(parseGalleryParams(search));
+  const params = parseGalleryParams(search);
   const view: GalleryViewMode = params.view ?? "table";
   /* BF-14 (B6): with a match applied, the list is asked for the lens and the required filters only: the candidates, every one of
      which the browser checks against the countable filters once all are loaded. */
   const applied = matchOf(params);
   const listParams = listParamsOf(applied !== null ? requiredOnly(params) : params);
-  const sort = (listParams.sort ?? "reproduced") as GalleryFeedSort;
+  const sort = (listParams.sort ?? "newest") as GalleryFeedSort;
   const go = (next: GalleryParams) => navigate(galleryHref(next), { preventScrollReset: true });
   const hrefFor = (next: GalleryViewMode) => galleryHref({ ...params, view: next === "table" ? undefined : next });
 
@@ -278,8 +277,6 @@ export default function BuildsPage() {
     order,
     ranges: shown.ranges,
     spread: countsLive ? (spread.data ?? null) : null,
-    within: shown.within,
-    confirmState: shown.state,
     model: shown.model,
     worksOn: worksOn.data ?? null,
   });
@@ -485,7 +482,7 @@ export default function BuildsPage() {
         view === "table" && !(shownList.error && !shownList.data)
           ? {
               /* BF-14: with a match applied, the lens on screen counts the rows the match leaves; the other lenses' builds are not loaded. */
-              lenses: GALLERY_LENSES.filter((lens) => lens !== "proven").map((lens) => ({ value: lens, label: LENS_LABEL[lens], count: lens === "all" ? undefined : matchLive && lens === params.lens ? builds.length : lensCounts.data?.[lens] })),
+              lenses: GALLERY_LENSES.map((lens) => ({ value: lens, label: LENS_LABEL[lens], count: lens === "all" ? undefined : matchLive && lens === params.lens ? builds.length : lensCounts.data?.[lens] })),
               lens: params.lens,
               setName: openDetail?.name,
               onLens: (lens) => go({ ...params, lens: lens as GalleryLens }),

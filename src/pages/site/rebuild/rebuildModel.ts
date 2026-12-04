@@ -6,7 +6,6 @@
 
 import type { CSSProperties } from "react";
 
-import { plaqueState } from "@/components/brand/Plaque";
 import {
   MINIMUM_PUBLISHABLE_KEYS,
   NOTE_REQUIRED_REASON,
@@ -28,9 +27,6 @@ import { partMeta } from "@/pages/site/build/buildModel";
 
 /* ══ the family ══════════════════════════════════════════════════════════════ */
 
-/** A node's lamp: plaqueState's three, and the viewer's own draft, which has no lamp yet — only its outline. */
-export type FamilyLamp = "healthy" | "stale" | "unreproduced" | "draft";
-
 export interface FamilyNodeView {
   id: string;
   /** The node's build: `/b2/:slug`. */
@@ -38,9 +34,6 @@ export interface FamilyNodeView {
   title: string;
   /** "@kofi", or "you · draft". */
   maker: string;
-  /** How many reproduced it. */
-  reproduced: number;
-  lamp: FamilyLamp;
   /** Seeds the cover's sky. */
   seed: string;
   /** A fixed sky (the sample's), else the seed decides. */
@@ -73,8 +66,7 @@ const timeOf = (iso: string | null | undefined): number => {
 };
 
 /**
- * The family as the views draw it: each build with its maker, its count and
- * its lamp (plaqueState, read from the clocks), siblings oldest first by
+ * The family as the views draw it: each build with its maker, siblings oldest first by
  * created_at, and the viewer's draft — which rebuild_tree never returns below
  * the root — hung under the build it rebuilds, newest of its siblings.
  */
@@ -82,15 +74,13 @@ export function familyView(
   root: RebuildTreeNode | null,
   {
     clocks = new Map(),
-    now,
     draft = null,
     currentId = null,
-  }: { clocks?: ReadonlyMap<string, BuildClock>; now?: number; draft?: FamilyDraft | null; currentId?: string | null } = {},
+  }: { clocks?: ReadonlyMap<string, BuildClock>; draft?: FamilyDraft | null; currentId?: string | null } = {},
 ): FamilyNodeView | null {
   if (!root) return null;
 
   const convert = (node: RebuildTreeNode): FamilyNodeView => {
-    const clock = clocks.get(node.id);
     const children = [...node.children]
       .map((child, index) => ({ child, index }))
       .sort(
@@ -104,17 +94,6 @@ export function familyView(
       to: `/b2/${node.slug}`,
       title: (node.title ?? "").trim() || "Untitled build",
       maker: makerOf(node),
-      reproduced: node.reproduction_count ?? 0,
-      lamp: plaqueState(
-        {
-          reproduction_count: node.reproduction_count,
-          last_confirmed_at: clock?.last_confirmed_at ?? null,
-          /* The lamp reads the clock, not the model: plaqueState never looks at this. */
-          last_confirmed_model: null,
-          published_at: node.published_at,
-        },
-        now,
-      ),
       seed: node.id,
       draft: false,
       current: node.id === currentId,
@@ -130,8 +109,6 @@ export function familyView(
       to: `/b2/${draft.slug}`,
       title: (draft.title ?? "").trim() || "Untitled build",
       maker: "you · draft",
-      reproduced: 0,
-      lamp: "draft",
       seed: draft.id,
       draft: true,
       current: draft.id === currentId,

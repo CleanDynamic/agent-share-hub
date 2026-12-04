@@ -16,7 +16,6 @@ vi.mock("@/hooks/useLibrarySessions", () => ({ librarySessionsKey: ["build", "li
 vi.mock("@/hooks/useEngagement", () => ({ useEngagement: () => ({ counts: {}, liked: new Set(), saved: new Set(), loaded: true }), engagementFor: () => undefined }));
 vi.mock("@/lib/build/whereNext", async (original) => ({ ...(await original<typeof import("@/lib/build/whereNext")>()), getWhereNextForViewer: async () => [] }));
 vi.mock("@/lib/build/drafts", () => ({ listDraftsWithSessions: async () => [] }));
-vi.mock("@/lib/build/signals", async (original) => ({ ...(await original<typeof import("@/lib/build/signals")>()), countLitToday: async () => 1, countReproducedToday: async () => 1, countRunsThisWeek: async () => 1, listMostReproduced: async () => [] }));
 vi.mock("@/components/gallery/cardMedia", async (original) => ({ ...(await original<typeof import("@/components/gallery/cardMedia")>()), useSignedMedia: () => new Map() }));
 const getGalleryBuildsByIds = vi.hoisted(() => vi.fn(async (ids: string[]) => ids.map((id) => ({ id, slug: id, title: id, nodes: [], media: [], models_used: [] }))));
 vi.mock("@/lib/build/gallery", async (original) => ({ ...(await original<typeof import("@/lib/build/gallery")>()), listGallery: async () => ({ builds: [], total: 0 }), getGalleryBuildsByIds }));

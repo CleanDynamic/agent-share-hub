@@ -51,8 +51,7 @@ import { display, FIGTREE, SENTIENT } from "@/lib/theme/type";
 import { CategoryChip } from "./CategoryChip";
 import { FramedWork } from "./FramedWork";
 import { gapEdge } from "./GapMarker";
-import { PictureLamp } from "./PictureLamp";
-import { Plaque, plaqueState, type PlaqueBuild } from "./Plaque";
+import { Plaque, type PlaqueBuild } from "./Plaque";
 
 export { COVER_HEIGHT } from "./coverHeight";
 import { COVER_HEIGHT } from "./coverHeight";
@@ -145,7 +144,6 @@ export function BuildCard({
 
   return (
     <div data-ui="build-card" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <PictureLamp state={plaqueState(build, now)} />
       <Link
         to={to}
         aria-labelledby={titleId}
@@ -232,7 +230,7 @@ export function BuildCard({
             </div>
           ) : null}
 
-          <Plaque build={build} size="card" trailing={plaqueTrailing} now={now} />
+          <Plaque size="card" trailing={plaqueTrailing} />
 
           {chips.length > 0 ? (
             <div data-card-part="chips" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>

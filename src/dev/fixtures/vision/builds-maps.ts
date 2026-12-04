@@ -17,18 +17,18 @@ import type { BuildsMapsViewProps } from "@/pages/site/builds/BuildsMapsView";
 
 const noop = () => undefined;
 
-/** The board's date; the lamp of a build confirmed in the last 120 days is lit. */
+/** The board's date. */
 export const MAPS_NOW = Date.parse("2026-10-26T12:00:00Z");
 
-type Sample = readonly [title: string, maker: string, reproduced: number, lit: boolean, parts: readonly string[], sessions: readonly (readonly [part: number, title: string, model: string, tiles: number, parallel?: boolean])[], links: readonly (readonly [number, number])[]];
+type Sample = readonly [title: string, maker: string, parts: readonly string[], sessions: readonly (readonly [part: number, title: string, model: string, tiles: number, parallel?: boolean])[], links: readonly (readonly [number, number])[]];
 
 const SAMPLES: readonly Sample[] = [
-  ["Call notes that write themselves", "maya", 6, true, ["Part A"], [[0, "Transcribe", "opus", 4], [0, "Clean-up", "agent", 3], [0, "Summary", "opus", 7]], [[1, 2], [2, 3], [1, 3]]],
-  ["Account research brief", "mira", 4, true, ["Part A", "Part B"], [[0, "Plan", "opus", 3], [0, "Search", "agent", 6], [0, "Rank", "gpt-5", 4], [1, "Draft", "opus", 5], [1, "Edit", "opus", 2]], [[1, 2], [2, 3], [1, 4], [4, 5]]],
-  ["Cold email personaliser", "jay", 7, false, ["Part A"], [[0, "Leads", "opus", 2], [0, "Research", "agent", 5], [0, "Tone", "opus", 3, true], [0, "Send", "code", 4]], [[1, 2], [1, 3], [2, 4], [3, 4]]],
-  ["Weekly pipeline digest", "dax", 8, true, ["Part A"], [[0, "Pull CRM", "opus", 6], [0, "Digest", "opus", 5], [0, "Schedule", "code", 3]], [[1, 2], [2, 3]]],
-  ["Quote to invoice", "suntzu", 3, true, ["Part A", "Part B"], [[0, "Scaffold", "cc", 9], [0, "Quotes", "cc", 7], [1, "Stripe", "cc", 5], [1, "Invoices", "cc", 4]], [[2, 4], [3, 4]]],
-  ["Inbox triage in one prompt", "kit", 31, true, ["Part A"], [[0, "Triage", "opus", 6]], []],
+  ["Call notes that write themselves", "maya", ["Part A"], [[0, "Transcribe", "opus", 4], [0, "Clean-up", "agent", 3], [0, "Summary", "opus", 7]], [[1, 2], [2, 3], [1, 3]]],
+  ["Account research brief", "mira", ["Part A", "Part B"], [[0, "Plan", "opus", 3], [0, "Search", "agent", 6], [0, "Rank", "gpt-5", 4], [1, "Draft", "opus", 5], [1, "Edit", "opus", 2]], [[1, 2], [2, 3], [1, 4], [4, 5]]],
+  ["Cold email personaliser", "jay", ["Part A"], [[0, "Leads", "opus", 2], [0, "Research", "agent", 5], [0, "Tone", "opus", 3, true], [0, "Send", "code", 4]], [[1, 2], [1, 3], [2, 4], [3, 4]]],
+  ["Weekly pipeline digest", "dax", ["Part A"], [[0, "Pull CRM", "opus", 6], [0, "Digest", "opus", 5], [0, "Schedule", "code", 3]], [[1, 2], [2, 3]]],
+  ["Quote to invoice", "suntzu", ["Part A", "Part B"], [[0, "Scaffold", "cc", 9], [0, "Quotes", "cc", 7], [1, "Stripe", "cc", 5], [1, "Invoices", "cc", 4]], [[2, 4], [3, 4]]],
+  ["Inbox triage in one prompt", "kit", ["Part A"], [[0, "Triage", "opus", 6]], []],
 ];
 
 const PART_NAMES: Record<string, readonly string[]> = {
@@ -37,7 +37,7 @@ const PART_NAMES: Record<string, readonly string[]> = {
 };
 
 function mapOf(sample: Sample, index: number): { build: BuildsTableBuild; map: BuildMap } {
-  const [title, maker, reproduced, lit, parts, sessions, links] = sample;
+  const [title, maker, parts, sessions, links] = sample;
   const id = `maps-${index + 1}`;
   const key = (n: number) => `${id}-s${n}`;
   const names = PART_NAMES[title] ?? [];
@@ -62,9 +62,6 @@ function mapOf(sample: Sample, index: number): { build: BuildsTableBuild; map: B
       title,
       shape: "",
       madeWith: [],
-      reproductionCount: reproduced,
-      lastConfirmedAt: lit ? "2026-10-20T09:00:00Z" : "2025-01-01T09:00:00Z",
-      lastConfirmedModel: null,
       publishedAt: "2025-01-01T09:00:00Z",
       rebuildCount: 0,
       maker: { handle: maker, name: null },

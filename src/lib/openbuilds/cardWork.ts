@@ -23,9 +23,6 @@ export interface CardBuildFacts {
   title: string | null;
   madeWith: string | null;
   status: string;
-  reproduction_count: number | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   published_at: string | null;
   /** CS-10: who built it, for a piece's origin line ("from Café homepage by @ana"). */
   builderId?: string | null;
@@ -61,7 +58,7 @@ export interface CardWork {
 
 export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
 
-const BUILD_FACTS = "id, slug, title, made_with, status, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
+const BUILD_FACTS = "id, slug, title, made_with, status, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
 const NODE_COLUMNS =
   "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool";
 
@@ -72,9 +69,6 @@ interface BuildRow {
   /** UX-06: the database keeps a list of tools (text[]). */
   made_with: string[] | string | null;
   status: string;
-  reproduction_count: number | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   published_at: string | null;
   creator_id?: string | null;
   creator?: { username: string | null } | { username: string | null }[] | null;

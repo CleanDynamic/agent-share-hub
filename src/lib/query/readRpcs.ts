@@ -18,8 +18,6 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "is_blocked_between",
   "list_filter_set_groups",
   "list_profile_follows",
-  "maker_build_metrics",
-  "maker_stats",
   "rebuild_tree",
   "saved_items_used_in",
   "search_build_ids",

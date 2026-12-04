@@ -10,7 +10,6 @@ import { Figure } from "@/components/brand/Figure";
 import { FramedWork, PictureLight, ResultWindow } from "@/components/brand/FramedWork";
 import { IconButton } from "@/components/brand/IconButton";
 import { Panel, PanelHead } from "@/components/brand/Panel";
-import { Plaque } from "@/components/brand/Plaque";
 import { Row as DataRow } from "@/components/brand/Row";
 import { Stat } from "@/components/brand/Stat";
 import { StripedBar } from "@/components/brand/StripedBar";
@@ -25,14 +24,6 @@ const TOP = { alignItems: "flex-start" } as const;
 
 /** UI-P85 — the refined look's layers and data marks, drawn from `components.html` (Progress, Rows, Timeline, Card). */
 function RefinedBlocks() {
-  const now = Date.parse("2026-10-14T12:00:00Z");
-  const day = 86_400_000;
-  const build = (count: number, confirmedDaysAgo: number | null) => ({
-    reproduction_count: count,
-    last_confirmed_at: confirmedDaysAgo === null ? null : new Date(now - confirmedDaysAgo * day).toISOString(),
-    last_confirmed_model: confirmedDaysAgo === null ? null : "sonnet-4.5",
-    published_at: new Date(now - 200 * day).toISOString(),
-  });
   return (
     <Row style={TOP}>
       <Example caption="card · head, action, progress">
@@ -87,13 +78,6 @@ function RefinedBlocks() {
               { kind: "deploy", at: "26:30", text: "Running on the shared inbox" },
             ]}
           />
-        </div>
-      </Example>
-      <Example caption="plaque · fresh, stale">
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Plaque build={build(41, 3)} now={now} />
-          <Plaque build={build(12, 130)} now={now} />
-          <Plaque build={build(0, null)} now={now} />
         </div>
       </Example>
     </Row>

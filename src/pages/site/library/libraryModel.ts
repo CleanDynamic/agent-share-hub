@@ -294,8 +294,7 @@ const handleOf = (person: { handle: string | null; name: string }) => (person.ha
 /** The changes on the reader's SAVED builds, as the list draws them. Builds they made are Home's and Builds' to report. */
 export function libraryChanges(events: readonly ActivityEvent[], now: number): LibraryChange[] {
   return events
-    /* Run-based events (a run, a stale build) are not drawn: the Library reports what happened to what was saved. */
-    .filter((event) => event.role === "saver" && event.kind !== "run" && event.kind !== "stale")
+    .filter((event) => event.role === "saver")
     .map((event): LibraryChange => {
       const age = shortAgo(event.at, now);
       switch (event.kind) {
@@ -304,7 +303,7 @@ export function libraryChanges(events: readonly ActivityEvent[], now: number): L
         case "edited":
           return { id: event.id, tag: "EDITED", item: itemTitle(event.item), detail: "its source was edited after you saved it", age };
         case "removed":
-          return { id: event.id, tag: "REMOVED", item: itemTitle(event.item), detail: "its source is gone; your saved copy still works", age };
+          return { id: event.id, tag: "REMOVED", item: itemTitle(event.item), detail: "its source is gone; your saved copy is kept", age };
       }
     });
 }

@@ -23,11 +23,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { MODEL_VERSIONS, modelById, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
 import { TOOLS, toolFor } from "@/lib/tools/registry";
 import { isPattern, type Pattern } from "./patterns";
-import { weekStartUtc } from "@/lib/progress/weekly";
-import { WEEKLY_REPRODUCTION_GOAL } from "@/lib/progress/goals";
 import { moreCountOf, type ThreadDoc } from "./thread";
 import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./galleryRanges";
-import { runsPerWeek, runsSince } from "./runsPerWeek";
 import { normaliseQuery, searchBuildIds } from "./search";
 import { isMissingColumn } from "@/lib/classify/storage";
 import { findAcross, isKnown, valueOf, type Facet } from "@/lib/classify/taxonomy";
@@ -35,11 +32,7 @@ import { hasClassification, readClassification } from "@/lib/classify/facets";
 import type { Classification } from "@/lib/classify/types";
 import {
   SHAPE_RULES,
-  STALE_AFTER_DAYS,
-  countRunsThisWeek,
-  getReproductionsByModel,
   type MissingItem,
-  type ModelProof,
   type RequirementKey,
 } from "./signals";
 import {
@@ -301,7 +294,7 @@ const GALLERY_MEDIA_KINDS = ["image", "video"] as const;
  * beside the reproduction count.
  */
 export const GALLERY_BUILD_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, completeness, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, parent_build_id, rebuild_count, rebuild_note, source_title_at_fork, source_handle_at_fork, post_doc";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, completeness, published_at, parent_build_id, rebuild_count, rebuild_note, source_title_at_fork, source_handle_at_fork, post_doc";
 
 const GALLERY_NODE_COLUMNS = "id, type, title, payload, position, is_gap";
 
@@ -432,9 +425,6 @@ export interface GalleryBuild
     | "hero_node_id"
     | "cover_media_id"
     | "completeness"
-    | "reproduction_count"
-    | "last_confirmed_at"
-    | "last_confirmed_model"
     | "published_at"
     | "parent_build_id"
     | "rebuild_count"
@@ -457,24 +447,19 @@ export interface GalleryBuild
 }
 
 /**
- * The four ways a reader arrives at the gallery (RC-P10; CONTRACT §14), in the
+ * The three ways a reader arrives at the gallery (RC-P10; CONTRACT §14), in the
  * order the lens row shows them ⟦hicks-law › Budgets: lens row⟧.
  *
  *   all        nothing narrowed: the gallery as it has always been
- *   proven     reproduced at least once and confirmed working within
- *              STALE_AFTER_DAYS: "does it work?"
  *   rebuilt    rebuilt at least once: "can I build on it?"
  *   unsolved   has an open ask (a still-open topic about it): "where can I help?"
  *
  * A LENS FILTERS; IT NEVER REORDERS. Every lens reads the same ORDER BY below,
  * so a build keeps its place relative to its neighbours whichever lens is on.
  */
-export type GalleryLens = "all" | "proven" | "rebuilt" | "unsolved";
+export type GalleryLens = "all" | "rebuilt" | "unsolved";
 
-export const GALLERY_LENSES: readonly GalleryLens[] = ["all", "proven", "rebuilt", "unsolved"];
-
-/** One day in milliseconds, for the proven lens's freshness cut-off. */
-const DAY_MS = 86_400_000;
+export const GALLERY_LENSES: readonly GalleryLens[] = ["all", "rebuilt", "unsolved"];
 
 export interface GalleryFilters {
   /** Roles from made_for. Several are an OR: any one of them matches. */
@@ -559,11 +544,6 @@ function withAskFilter<Q>(query: Q): Q {
   return (query as unknown as LensQuery).eq(ASK_FILTER, true) as unknown as Q;
 }
 
-/** The oldest last_confirmed_at that still counts as fresh: the window isStale reads. */
-function freshSince(now: number): string {
-  return new Date(now - STALE_AFTER_DAYS * DAY_MS).toISOString();
-}
-
 /**
  * What a lens adds to a gallery query, on top of the membership clauses.
  *
@@ -572,12 +552,8 @@ function freshSince(now: number): string {
  * with an open ask: `has_open_ask`, a computed column of `builds` (a still-open
  * topic that attaches the build or is about it).
  */
-function applyLensFilters<Q>(query: Q, lens: GalleryLens, now: number = Date.now()): Q {
+function applyLensFilters<Q>(query: Q, lens: GalleryLens): Q {
   const builder = query as unknown as LensQuery;
-  if (lens === "proven") {
-    // Confirmed within the same window isStale reads, from the same constant.
-    return builder.gte("reproduction_count", 1).gte("last_confirmed_at", freshSince(now)) as unknown as Q;
-  }
   if (lens === "rebuilt") {
     return builder.gte("rebuild_count", 1) as unknown as Q;
   }
@@ -590,22 +566,7 @@ function applyLensFilters<Q>(query: Q, lens: GalleryLens, now: number = Date.now
 /**
  * One page of the gallery, in one request.
  *
- * THE ORDER, and what each key is for:
- *
- *   reproduction_count desc     someone other than the creator ran it. Nothing
- *                               else on the page is evidence in the same way.
- *   last_confirmed_at desc,     THE STALENESS DOWN-WEIGHT. Among builds with
- *     nulls last                the same reproduction count, the one confirmed
- *                               working most recently leads, so a stale build
- *                               falls below a fresh one of equal standing
- *                               without a second concept being invented for it.
- *   published_at desc           the tiebreak among never-confirmed builds.
- *
- * The residual case this ordering does not cover: a long-stale build with one
- * reproduction still outranks a never-confirmed build published yesterday,
- * because the second key sorts nulls last within the tie group rather than
- * against a clock. Fixing that needs now() in the ORDER BY, which means a view
- * or an RPC; the cards mark staleness in the freshness line either way.
+ * THE ORDER: newest published first (CS-14: no proof counts rank a build).
  */
 export function listGallery(options: ListGalleryOptions = {}): Promise<GalleryPage> {
   return withReviewFilter((reviews) => listGalleryRows(options, reviews));
@@ -664,8 +625,6 @@ async function listGalleryRows(options: ListGalleryOptions, reviews: boolean): P
   query = leaveOutReviews(applyLensFilters(query, lens), reviews);
 
   const { data, error, count } = await query
-    .order("reproduction_count", { ascending: false })
-    .order("last_confirmed_at", { ascending: false, nullsFirst: false })
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("position", {
       referencedTable: "build_nodes",
@@ -831,110 +790,6 @@ export async function countStillOpenBuilds(): Promise<number> {
 }
 
 // =============================================================================
-// The featured build
-// =============================================================================
-
-/** The window "most reproduced" looks back over. */
-const FEATURED_WINDOW_DAYS = 30;
-
-/** The most reproduction rows read to rank builds; past it the ranking is partial. */
-const FEATURED_ROWS_LIMIT = 5000;
-
-/**
- * The top builds by count that are checked against the gallery's rule. Ties
- * are settled among these, which is far more than ever tie at the top.
- */
-const FEATURED_CANDIDATES = 100;
-
-/** The columns inGallery reads, and the tie-break. */
-const FEATURED_RANK_COLUMNS = "id, status, shape, completeness, last_confirmed_at";
-
-/** The build the Gallery's hero shows, and the numbers beside it. */
-export interface FeaturedBuild {
-  build: GalleryBuild;
-  /** Reproductions recorded in the 30 days before `now`. */
-  reproductions30d: number;
-  /** The one-line outcome, as the build header shows it. */
-  outcome: string | null;
-}
-
-/**
- * "Most reproduced this month": the gallery build with the most reproductions
- * in the 30 days before `now`, or null when nothing was reproduced.
- *
- * Counted in code from `build_id` rows, newest window first, because grouping
- * is not something PostgREST does. The read is capped at FEATURED_ROWS_LIMIT
- * rows; if the cap is reached the ranking covers only those rows, which is
- * logged and still returned.
- *
- * Ties go to the most recently confirmed build. A build outside the gallery
- * (a draft is never visible; a record under its bar is) is passed over for the
- * next one down, by the rule `inGallery` applies to a loaded build.
- */
-export async function getFeaturedBuild(now: Date = new Date()): Promise<FeaturedBuild | null> {
-  const since = new Date(now.getTime() - FEATURED_WINDOW_DAYS * DAY_MS).toISOString();
-
-  const reproductions = await supabase
-    .from("build_reproductions")
-    .select("build_id")
-    .gte("created_at", since)
-    .limit(FEATURED_ROWS_LIMIT);
-
-  if (reproductions.error) throw buildLayerError("getFeaturedBuild (reproductions)", reproductions.error);
-
-  const rows = (reproductions.data ?? []) as Array<{ build_id: string }>;
-  if (rows.length >= FEATURED_ROWS_LIMIT) {
-    // TODO: replace with an RPC that groups build_reproductions by build_id in
-    // SQL (a `most_reproduced_builds(since, limit)` function, security invoker),
-    // which has no row cap to rank around.
-    // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
-    console.warn(`[getFeaturedBuild] read the ${FEATURED_ROWS_LIMIT}-row cap; the ranking is partial`);
-  }
-
-  const counts = new Map<string, number>();
-  for (const { build_id } of rows) counts.set(build_id, (counts.get(build_id) ?? 0) + 1);
-  if (counts.size === 0) return null;
-
-  const ranked = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, FEATURED_CANDIDATES);
-
-  const candidates = await supabase
-    .from("builds")
-    .select(FEATURED_RANK_COLUMNS)
-    .in("id", ranked.map(([id]) => id))
-    .limit(FEATURED_CANDIDATES);
-
-  if (candidates.error) throw buildLayerError("getFeaturedBuild (candidates)", candidates.error);
-
-  type RankRow = Pick<Build, "id" | "status" | "shape" | "completeness" | "last_confirmed_at">;
-  const inGalleryById = new Map<string, RankRow>();
-  for (const row of (candidates.data ?? []) as unknown as RankRow[]) {
-    if (inGallery(row)) inGalleryById.set(row.id, row);
-  }
-
-  const confirmedAt = (id: string) => Date.parse(inGalleryById.get(id)?.last_confirmed_at ?? "") || 0;
-  const top = ranked
-    .filter(([id]) => inGalleryById.has(id))
-    .sort((a, b) => b[1] - a[1] || confirmedAt(b[0]) - confirmedAt(a[0]))[0];
-  if (!top) return null;
-
-  const [id, reproductions30d] = top;
-
-  // The card's own select, so the hero has the nodes and pictures a card has.
-  const loaded = await withCardEmbeds(
-    supabase.from("builds").select(gallerySelect()).eq("id", id).limit(1),
-  );
-  if (loaded.error) throw buildLayerError("getFeaturedBuild (build)", loaded.error);
-
-  const row = ((loaded.data ?? []) as unknown as GalleryRow[])[0];
-  if (!row) return null;
-
-  const build = toGalleryBuild(row);
-  return { build, reproductions30d, outcome: build.outcome?.trim() || null };
-}
-
-// =============================================================================
 // The lens counts
 // =============================================================================
 
@@ -946,23 +801,18 @@ export async function getFeaturedBuild(now: Date = new Date()): Promise<Featured
  * until the table is large enough for the planner's figure to be close, so a
  * small gallery is counted exactly and a large one cheaply. Unsolved joins
  * the open-ask filter as countStillOpenBuilds does.
- *
- * `freshOnly` adds the confirmed-within-STALE_AFTER_DAYS clause on its own,
- * without Proven's reproduction clause: the freshness figure getGalleryStats
- * reports counts every gallery build, run by someone or not.
  */
-function countGalleryBuilds(operation: string, lens: GalleryLens, now: number, freshOnly = false, shape?: BuildShape): Promise<number> {
-  return withReviewFilter((reviews) => countGalleryBuildRows(operation, lens, now, freshOnly, shape, reviews));
+function countGalleryBuilds(operation: string, lens: GalleryLens, shape?: BuildShape): Promise<number> {
+  return withReviewFilter((reviews) => countGalleryBuildRows(operation, lens, shape, reviews));
 }
 
-async function countGalleryBuildRows(operation: string, lens: GalleryLens, now: number, freshOnly: boolean, shape: BuildShape | undefined, reviews: boolean): Promise<number> {
+async function countGalleryBuildRows(operation: string, lens: GalleryLens, shape: BuildShape | undefined, reviews: boolean): Promise<number> {
   let query = supabase
     .from("builds")
     .select("id", { count: "estimated", head: true })
     .in("status", ["published", "gallery"])
     .or(galleryPredicate());
-  query = leaveOutReviews(applyLensFilters(query, lens, now), reviews);
-  if (freshOnly) query = query.gte("last_confirmed_at", freshSince(now));
+  query = leaveOutReviews(applyLensFilters(query, lens), reviews);
   if (shape) query = query.eq("shape", shape);
   const { count, error } = await query;
   if (error) throw buildLayerError(operation, error);
@@ -984,8 +834,6 @@ export function hasFilters(options: LensCountFilters | undefined): boolean {
     options.stillOpen === true ||
     Boolean(options.query?.trim()) ||
     ranges ||
-    options.confirmedWithin !== undefined ||
-    options.confirmedState !== undefined ||
     Boolean(options.worksOn)
   );
 }
@@ -1002,9 +850,8 @@ export async function countGalleryLenses(filters?: LensCountFilters): Promise<Re
     const counts = await Promise.all(GALLERY_LENSES.map((lens) => countBuildsTable({ ...filters, lens })));
     return Object.fromEntries(GALLERY_LENSES.map((lens, index) => [lens, counts[index]])) as Record<GalleryLens, number>;
   }
-  const now = Date.now();
   const counts = await Promise.all(
-    GALLERY_LENSES.map((lens) => countGalleryBuilds("countGalleryLenses", lens, now)),
+    GALLERY_LENSES.map((lens) => countGalleryBuilds("countGalleryLenses", lens)),
   );
 
   const out = {} as Record<GalleryLens, number>;
@@ -1037,9 +884,8 @@ export interface GalleryShapeFacet {
  * Shapes with no builds are left out; the rest are ordered by count, then name.
  */
 export async function getGalleryShapeFacets(): Promise<GalleryShapeFacet[]> {
-  const now = Date.now();
   const counts = await Promise.all(
-    GALLERY_SHAPES.map((shape) => countGalleryBuilds("getGalleryShapeFacets", "all", now, false, shape)),
+    GALLERY_SHAPES.map((shape) => countGalleryBuilds("getGalleryShapeFacets", "all", shape)),
   );
 
   return GALLERY_SHAPES.map((value, index) => ({ value, count: counts[index] }))
@@ -1047,41 +893,15 @@ export async function getGalleryShapeFacets(): Promise<GalleryShapeFacet[]> {
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
 }
 
-/** The numbers on the Gallery's stats row. */
+/** The number on the Gallery's stats row. */
 export interface GalleryStats {
   /** Builds in the gallery: the All lens' count. */
   inGallery: number;
-  /** Reproductions recorded since Monday 00:00 UTC. */
-  reproducedThisWeek: number;
-  /** WEEKLY_REPRODUCTION_GOAL; null while no target is set. */
-  weeklyGoal: number | null;
-  /** Gallery builds confirmed within STALE_AFTER_DAYS, as a whole percentage of inGallery. */
-  freshPct: number;
 }
 
-/**
- * The stats row: how many builds the gallery holds, how many runs this week,
- * and how much of the gallery is still fresh. Three head counts, sent together.
- *
- * `freshPct` reads the same window isStale does, over the same builds the
- * gallery shows, and is 0 for an empty gallery rather than a divide by zero.
- */
+/** The stats row: how many builds the gallery holds. */
 export async function getGalleryStats(): Promise<GalleryStats> {
-  const now = Date.now();
-  const [inGalleryCount, freshCount, reproducedThisWeek] = await Promise.all([
-    countGalleryBuilds("getGalleryStats", "all", now),
-    countGalleryBuilds("getGalleryStats (fresh)", "all", now, true),
-    countRunsThisWeek(new Date(now)),
-  ]);
-
-  return {
-    inGallery: inGalleryCount,
-    reproducedThisWeek,
-    weeklyGoal: WEEKLY_REPRODUCTION_GOAL,
-    // Counts are estimates, so the fresh figure can overshoot the total.
-    freshPct:
-      inGalleryCount > 0 ? Math.min(100, Math.round((freshCount / inGalleryCount) * 100)) : 0,
-  };
+  return { inGallery: await countGalleryBuilds("getGalleryStats", "all") };
 }
 
 // =============================================================================
@@ -1115,7 +935,7 @@ function cleanShapes(values: string[] | undefined): BuildShape[] {
 const FEED_HANDLE_LIMIT = 20;
 const FEED_ID_CHUNK = 100;
 
-export type GalleryFeedSort = "newest" | "reproduced" | "confirmed" | "rebuilt" | "steps" | "sessions";
+export type GalleryFeedSort = "newest" | "rebuilt" | "steps" | "sessions";
 
 /** The builder methods the feed calls on a builds query. */
 interface FeedQuery extends PromiseLike<{ data: unknown; error: unknown; count?: number | null }> {
@@ -1227,11 +1047,7 @@ function feedOrder(query: FeedQuery, sort: GalleryFeedSort, ascending = false, w
   const desc = { ascending: false, nullsFirst: false };
   const first = { ascending, nullsFirst: false };
   let q = query;
-  if (sort === "reproduced") {
-    q = q.order("reproduction_count", first).order("last_confirmed_at", desc);
-  } else if (sort === "confirmed") {
-    q = q.order("last_confirmed_at", first);
-  } else if (sort === "rebuilt") {
+  if (sort === "rebuilt") {
     q = q.order("rebuild_count", first);
   } else if (sort === "steps" && withCounts) {
     q = q.order("step_count", first);
@@ -1296,18 +1112,10 @@ export const BUILDS_TABLE_PAGE_SIZE = 50;
  * request), the classification gives What was built, Field and Cost to run, and the open asks give the Open column.
  */
 const BUILDS_TABLE_COLUMNS =
-  "id, slug, title, shape, made_with, reproduction_count, last_confirmed_at, last_confirmed_model, published_at, rebuild_count, classification, " +
+  "id, slug, title, shape, made_with, published_at, rebuild_count, classification, " +
   // BF-10: Likes and Patterns, columns older than the UX-08 migration this read already needs.
   "like_count, patterns, models_used, " +
   "maker:profiles!builds_creator_id_fkey(username, display_name)";
-
-/**
- * SV-23 P2: Runs, 12 weeks. The runs of the last twelve weeks of each build on the page, embedded in the list's own select, so they
- * cost no request; counted by week on the client (`runsPerWeek`). At most this many per build: a run is one person's, and a build
- * on the page has rarely more than a few in twelve weeks.
- */
-const RUNS_EMBED = "build_reproductions!build_reproductions_build_id_fkey(confirmed_at)";
-const RUNS_PER_BUILD = 200;
 
 /**
  * SV-23 P1: the stored counts the Steps and Sessions columns and range filters read. They are in the list's own select, so they cost no
@@ -1338,9 +1146,6 @@ export interface BuildsTableBuild {
   title: string;
   shape: string;
   madeWith: string[];
-  reproductionCount: number;
-  lastConfirmedAt: string | null;
-  lastConfirmedModel: string | null;
   publishedAt: string | null;
   rebuildCount: number;
   /** Absent when the build is not classified. */
@@ -1352,8 +1157,6 @@ export interface BuildsTableBuild {
   /** SV-23 P1: the stored counts; null until the composer has saved the build since they existed. */
   stepCount?: number | null;
   sessionCount?: number | null;
-  /** SV-23 P2: runs in each of the last twelve calendar weeks, oldest first. */
-  runs?: number[];
   /** BF-10: the Likes, Patterns and Model columns. `modelsUsed` is `builds.models_used`, the models its steps' sessions used, as
       stored. Optional, since other pages (Profile) make rows of this shape without them. */
   likeCount?: number;
@@ -1377,10 +1180,6 @@ export interface BuildsTableOptions {
   query?: string;
   /** SV-23 P1: number filters on the stored counts. A build with no count is left out of a range on it. */
   ranges?: Partial<Record<RangeKey, NumberRange>>;
-  /** SV-23 P2: last confirmed within this many days (a build nobody has run is left out). */
-  confirmedWithin?: number;
-  /** SV-23 P2: run, and last confirmed within the stale window (`confirmed`) or before it (`stale`). */
-  confirmedState?: "confirmed" | "stale";
   /** CS-13: Model: a registry model id; builds whose steps used it (`builds.models_used`). */
   worksOn?: string;
   sort?: GalleryFeedSort;
@@ -1435,9 +1234,6 @@ interface BuildsTableRow {
   title: string | null;
   shape: string | null;
   made_with: string[] | null;
-  reproduction_count: number | null;
-  last_confirmed_at: string | null;
-  last_confirmed_model: string | null;
   published_at: string | null;
   rebuild_count: number | null;
   classification?: unknown;
@@ -1446,13 +1242,12 @@ interface BuildsTableRow {
   like_count?: number | null;
   patterns?: string[] | null;
   models_used?: string[] | null;
-  build_reproductions?: { confirmed_at: string | null }[] | null;
   maker: { username: string | null; display_name: string | null } | null;
   /** UX-08 P4: still-open topics that attach the build or are about it. */
   still_open_topics?: number | null;
 }
 
-function toBuildsTableBuild(row: BuildsTableRow, now: Date): BuildsTableBuild {
+function toBuildsTableBuild(row: BuildsTableRow): BuildsTableBuild {
   const read = readClassification(row.classification);
   return {
     id: row.id,
@@ -1460,9 +1255,6 @@ function toBuildsTableBuild(row: BuildsTableRow, now: Date): BuildsTableBuild {
     title: row.title ?? "",
     shape: row.shape ?? "",
     madeWith: row.made_with ?? [],
-    reproductionCount: Math.max(0, row.reproduction_count ?? 0),
-    lastConfirmedAt: row.last_confirmed_at,
-    lastConfirmedModel: row.last_confirmed_model,
     publishedAt: row.published_at,
     rebuildCount: Math.max(0, row.rebuild_count ?? 0),
     ...(hasClassification(read) ? { classifiedAs: read } : null),
@@ -1472,16 +1264,10 @@ function toBuildsTableBuild(row: BuildsTableRow, now: Date): BuildsTableBuild {
     // BF-03 (D3): session_count defaults to 0 and an older writer filled it, so only a build the SV-23 writer has saved (its
     // step_count written) has a session count to trust; any other shows the empty mark, as its steps do.
     sessionCount: typeof row.step_count === "number" && typeof row.session_count === "number" ? row.session_count : null,
-    runs: runsPerWeek((row.build_reproductions ?? []).map((run) => run.confirmed_at), now),
     likeCount: Math.max(0, row.like_count ?? 0),
     patterns: row.patterns ?? [],
     ...(Array.isArray(row.models_used) ? { modelsUsed: row.models_used } : null),
   };
-}
-
-/** A moment `days` before the start of today (UTC): the same all day, so the list's cache is not a new request every millisecond. */
-export function confirmedCutoff(days: number, now: Date): string {
-  return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS - days * DAY_MS).toISOString();
 }
 
 /**
@@ -1497,8 +1283,8 @@ export function listBuildsTable(options: BuildsTableOptions = {}): Promise<Build
  * BF-08: the Table's filters, between the base query and the lens: what the list applies and what its counts apply, so a count
  * cannot drift from the rows. `search` is the feed's clause for the query, worked out (awaited) before the request.
  */
-function applyTableFilters(query: TableQuery, options: BuildsTableOptions, context: { lens: GalleryLens; now: Date; withCounts: boolean; search: string | null }): TableQuery {
-  const { lens, now, withCounts, search } = context;
+function applyTableFilters(query: TableQuery, options: BuildsTableOptions, context: { lens: GalleryLens; withCounts: boolean; search: string | null }): TableQuery {
+  const { lens, withCounts, search } = context;
   if (options.stillOpen && lens !== "unsolved") query = withAskFilter(query);
 
   const madeWith = madeWithSpellings(options.tool);
@@ -1519,10 +1305,6 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
       if (range?.max !== undefined) query = query.lte(RANGE_FILTERS[key].column, range.max);
     }
   }
-  // SV-23 P2: the proof. Last confirmed and Confirmed or stale read `last_confirmed_at` of builds that have been run.
-  if (options.confirmedWithin !== undefined) query = query.gte("last_confirmed_at", confirmedCutoff(options.confirmedWithin, now));
-  if (options.confirmedState === "confirmed") query = query.gte("reproduction_count", 1).gte("last_confirmed_at", confirmedCutoff(STALE_AFTER_DAYS, now));
-  if (options.confirmedState === "stale") query = query.gte("reproduction_count", 1).lt("last_confirmed_at", confirmedCutoff(STALE_AFTER_DAYS, now));
   // Model: `models_used` holds the models the build's steps used, as written; any spelling of the chosen version matches.
   const model = options.worksOn ? modelById(options.worksOn) : null;
   if (model) query = query.overlaps("models_used", modelUsedSpellings(model));
@@ -1534,21 +1316,18 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
   const offset = Math.max(0, options.offset ?? 0);
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
   const search = await feedSearchClause(options.query, true);
-  const now = new Date();
 
   const request = async (withCounts: boolean) => {
-    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${RUNS_EMBED}, ${ASK_COLUMNS}`;
+    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}`;
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact" }) => TableQuery } })
       .from("builds")
       .select(columns, { count: "exact" })
       .in("status", ["published", "gallery"])
-      .or(galleryPredicate())
-      .gte("build_reproductions.confirmed_at", runsSince(now).toISOString());
-    query = applyTableFilters(query, options, { lens, now, withCounts, search });
+      .or(galleryPredicate());
+    query = applyTableFilters(query, options, { lens, withCounts, search });
     query = leaveOutReviews(applyLensFilters(query, lens), reviews);
 
-    return (feedOrder(query as unknown as FeedQuery, options.sort ?? "reproduced", options.ascending === true, withCounts) as unknown as TableQuery)
-      .limit(RUNS_PER_BUILD, { referencedTable: "build_reproductions" })
+    return (feedOrder(query as unknown as FeedQuery, options.sort ?? "newest", options.ascending === true, withCounts) as unknown as TableQuery)
       .range(offset, offset + limit - 1);
   };
 
@@ -1563,7 +1342,7 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
   const { data, error, count } = answer;
   if (error) throw buildLayerError("listBuildsTable", error);
 
-  return { countsLive: withCounts, builds: ((data ?? []) as BuildsTableRow[]).map((row) => toBuildsTableBuild(row, now)), total: typeof count === "number" ? count : null };
+  return { countsLive: withCounts, builds: ((data ?? []) as BuildsTableRow[]).map((row) => toBuildsTableBuild(row)), total: typeof count === "number" ? count : null };
 }
 
 /**
@@ -1579,7 +1358,6 @@ export function countBuildsTable(options: BuildsTableOptions = {}): Promise<numb
 async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolean): Promise<number> {
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
   const search = await feedSearchClause(options.query, true);
-  const now = new Date();
 
   const request = (withCounts: boolean) => {
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact"; head: true }) => TableQuery } })
@@ -1587,7 +1365,7 @@ async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolea
       .select("id", { count: "exact", head: true })
       .in("status", ["published", "gallery"])
       .or(galleryPredicate());
-    query = applyTableFilters(query, options, { lens, now, withCounts, search });
+    query = applyTableFilters(query, options, { lens, withCounts, search });
     return leaveOutReviews(applyLensFilters(query, lens), reviews);
   };
 
