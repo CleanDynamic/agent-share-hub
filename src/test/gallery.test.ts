@@ -93,7 +93,7 @@ describe("the gallery query", () => {
 
     const [columns, options] = call("select")[0].args as [string, { count: string }];
     expect(columns).not.toContain("*");
-    expect(columns).toContain("completeness");
+    expect(columns).not.toContain("completeness");
     // Monetisation is on the table and not on a card.
     expect(columns).not.toContain("monetisation_type");
     expect(columns).not.toContain("cost_monthly");
