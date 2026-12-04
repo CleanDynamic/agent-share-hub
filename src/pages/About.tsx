@@ -47,9 +47,7 @@ const About = () => {
               Every item is reviewed before it goes live. No junk, no untested prompts.
             </p>
             <p style={prose}>
-              The platform is free to browse and download. Creators who invest time building
-              high-quality content have five ways to earn from it: donations, subscriptions, direct
-              sales, personalised commissions, and a share of ad revenue as the platform grows.
+              The platform is free to browse and download.
             </p>
           </div>
 

@@ -1,5 +1,5 @@
 /* /admin. Synth 15 Part F: in the site frame, two panels, `minmax(0, 1fr) 340px` (AdminFrame): the h1 "Admin" at 20/600 with
-   Sign Out at the right and the site's counts as one line under it, then the tabs (Reports, Service Listings, AI Tools,
+   Sign Out at the right and the site's counts as one line under it, then the tabs (Reports, AI Tools,
    Projects, Learning Paths, Curators; prompt 06's tabs at content width). Each tab is a table; the selected row is
    Card-filled and its detail fills the side panel, headed by its fact, with the same actions as its row. Confirmations
    and the rejection reason use the modal recipe. Every read, write, query key and toast is the page's own. */
@@ -29,7 +29,6 @@ import {
   countOf,
   useAdminMode,
 } from "@/components/admin/AdminFrame";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/brand/Button";
 import { TextTabs } from "@/components/vision/TextTabs";
 import { SITE_NAME } from "@/lib/site";
@@ -38,11 +37,10 @@ import { textStep } from "@/lib/theme/type";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the admin's reads are untyped joins, as they were */
 
-type TabValue = "reports" | "services" | "tools" | "projects" | "paths" | "curators";
+type TabValue = "reports" | "tools" | "projects" | "paths" | "curators";
 
 const TABS: ReadonlyArray<{ value: TabValue; label: string }> = [
   { value: "reports", label: "Reports" },
-  { value: "services", label: "Service Listings" },
   { value: "tools", label: "AI Tools" },
   { value: "projects", label: "Projects" },
   { value: "paths", label: "Learning Paths" },
@@ -70,33 +68,6 @@ const Admin = () => {
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data;
-    },
-  });
-
-  // ── Service listings ──
-  const { data: allListings, isLoading: listingsLoading } = useQuery({
-    queryKey: ["admin_service_listings"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("service_listings")
-        .select("*, profiles(username, display_name)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  const toggleListingMutation = useMutation({
-    mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await supabase
-        .from("service_listings")
-        .update({ is_active })
-        .eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin_service_listings"] });
-      toast({ title: "Listing updated" });
     },
   });
 
@@ -360,14 +331,6 @@ const Admin = () => {
         <div role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
           {/* RC-P17b: the reports queue. It takes the Content Queue's place: that tab moderated legacy posts, all of which the clear deletes. */}
           {tab === "reports" ? <ReportsQueue /> : null}
-          {tab === "services" ? (
-            <ServicesTab
-              listings={allListings}
-              loading={listingsLoading}
-              onToggle={(id, is_active) => toggleListingMutation.mutate({ id, is_active })}
-              busy={toggleListingMutation.isPending}
-            />
-          ) : null}
           {tab === "tools" ? (
             <ToolsTab
               tools={allTools}
@@ -410,51 +373,6 @@ const Admin = () => {
     </>
   );
 };
-
-/* ── Service listings ── */
-
-function ServicesTab({ listings, loading, onToggle, busy }: { listings: any[] | undefined; loading: boolean; onToggle: (id: string, active: boolean) => void; busy: boolean }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const picked = listings?.find((listing) => listing.id === selected) ?? null;
-  const price = (listing: any) => `£${Number(listing.price_gbp ?? 0).toFixed(2)}`;
-  /* The listing's on/off switch, as it was before Synth 15: the same Switch, on when the listing is active, off when it is not. The
-     Status column and the detail's Status fact already say which, so no word sits beside it. */
-  const toggle = (listing: any) => (
-    <Switch checked={Boolean(listing.is_active)} onCheckedChange={(checked) => onToggle(listing.id, checked)} disabled={busy} />
-  );
-  return (
-    <AdminSection fact={loading ? "Service listings" : countOf(listings?.length ?? 0, "service listing")}>
-      {loading ? (
-        <AdminRowsLoading />
-      ) : !listings || listings.length === 0 ? (
-        <AdminEmpty>No service listings yet.</AdminEmpty>
-      ) : (
-        <AdminTable
-          label="Service listings"
-          rows={listings}
-          rowKey={(listing) => listing.id}
-          selected={selected}
-          onSelect={setSelected}
-          name={{ head: "Listing", cell: (listing) => listing.title, label: (listing) => listing.title }}
-          columns={[
-            { head: "By", meta: (listing) => handle(listing.profiles), cell: (listing) => handle(listing.profiles) },
-            { head: "Price", numeric: true, meta: price, cell: price },
-            { head: "Status", meta: (listing) => (listing.is_active ? "Active" : "Inactive"), cell: (listing) => (listing.is_active ? "Active" : "Inactive") },
-          ]}
-          actions={toggle}
-        />
-      )}
-      {picked ? (
-        <AdminDetail fact={picked.title} onClose={() => setSelected(null)}>
-          <DetailFact label="By">{handle(picked.profiles)}</DetailFact>
-          <DetailFact label="Price" mono>{price(picked)}</DetailFact>
-          <DetailFact label="Status">{picked.is_active ? "Active" : "Deactivated"}</DetailFact>
-          <DetailActions>{toggle(picked)}</DetailActions>
-        </AdminDetail>
-      ) : null}
-    </AdminSection>
-  );
-}
 
 /* ── AI tools ── */
 

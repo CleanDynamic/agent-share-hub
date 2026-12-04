@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link, useSearchParams, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { NotFoundHere } from "@/pages/site/notfound/NotFoundPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +7,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { SeoHead } from "@/components/SeoHead";
 import { ContentBlockViewer } from "@/components/ContentBlockViewer";
 import { BookmarkButton } from "@/components/BookmarkButton";
-import { AccountGateModal } from "@/components/AccountGateModal";
 import { CommentsSection } from "@/components/CommentsSection";
 import { ChangelogTab } from "@/components/ChangelogTab";
 import { PortfolioCard } from "@/components/PortfolioCard";
@@ -17,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
-  ArrowLeft, Eye, User, Lock, ChevronDown, ChevronUp, CheckCircle2, Calendar, Plus,
+  ArrowLeft, Eye, User, ChevronDown, ChevronUp, Calendar, Plus,
 } from "lucide-react";
 import { DIFFICULTY_LABEL_CLASS, TYPE_COLORS, displayContentType } from "@/lib/content-types";
 import { screenError } from "@/lib/auth/authMessages";
@@ -112,59 +111,15 @@ function WteBlock({ block }: { block: any }) {
   return <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{text}</p>;
 }
 
-/* ── Package Pricing Banner ─────────────────────────────── */
-function PackageBanner({ project, paidCount, totalPrice, hasPackage, onUnlock, unlocking }: {
-  project: any; paidCount: number; totalPrice: number; hasPackage: boolean; onUnlock: () => void; unlocking: boolean;
-}) {
-  const pkgPrice = Number(project.package_price_gbp ?? 0);
-  const saving = totalPrice - pkgPrice;
-
-  if (hasPackage) {
-    return (
-      <div className="rounded-xl border border-[var(--evidence)] bg-card p-5 mb-4">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-5 w-5 text-[var(--evidence)]" />
-          <span className="text-sm font-semibold text-[var(--evidence)]">You own this project ✓</span>
-        </div>
-        <p className="text-xs text-muted-foreground mt-1">All blueprints unlocked</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-xl border border-primary bg-card p-5 mb-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <Lock className="h-6 w-6 text-primary mt-0.5 shrink-0" />
-          <div>
-            <p className="text-base font-semibold text-foreground">Unlock everything — £{pkgPrice.toFixed(2)}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Get instant access to all {paidCount} paid blueprint{paidCount !== 1 ? "s" : ""}.
-              {saving > 0 && <> Save <span className="text-[var(--evidence)] font-medium">£{saving.toFixed(2)}</span> vs buying individually.</>}
-            </p>
-          </div>
-        </div>
-        <Button onClick={onUnlock} disabled={unlocking} className="ns-btn-primary shrink-0">
-          {unlocking ? "Redirecting…" : "Unlock full project"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 // ─── Main component ─────────────────────────────────────────
 
 const ProjectDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
   const { isLoggedIn, profile } = useAuth();
   const { toast } = useToast();
   const [expandedComponents, setExpandedComponents] = useState<Record<string, boolean>>({});
-  const [accountGateOpen, setAccountGateOpen] = useState(false);
-  const [accountGateContentId, setAccountGateContentId] = useState("");
-  const [unlocking, setUnlocking] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "blueprints" | "changelog" | "comments">("overview");
   const [showAddDropdown, setShowAddDropdown] = useState(false);
   const [showAddExistingSearch, setShowAddExistingSearch] = useState(false);
@@ -219,27 +174,6 @@ const ProjectDetail = () => {
     enabled: contentIds.length > 0,
   });
 
-  // Package purchase check
-  const { data: packagePurchase, refetch: refetchPurchase } = useQuery({
-    queryKey: ["project_package_purchase", id, profile?.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("project_package_purchases").select("id").eq("project_id", id!).eq("user_id", profile!.id).maybeSingle();
-      return data;
-    },
-    enabled: !!id && !!profile?.id,
-  });
-  const hasPackage = !!packagePurchase;
-
-  // Verify payment
-  useEffect(() => {
-    const pkgStatus = searchParams.get("package");
-    const sessionId = searchParams.get("session_id");
-    if (pkgStatus === "success" && id && profile?.id) {
-      supabase.functions.invoke("verify-project-package", { body: { session_id: sessionId, project_id: id } })
-        .then(() => { refetchPurchase(); toast({ title: "Purchase complete!", description: "All blueprints are now unlocked." }); });
-    }
-  }, [searchParams, id, profile?.id]);
-
   // Cover image signed URL
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -251,8 +185,6 @@ const ProjectDetail = () => {
 
   const creator = project?.profiles as { id: string; username: string; display_name: string | null } | null;
   const isProjectOwner = !!profile?.id && project?.creator_id === profile.id;
-  const paidComponents = (contentItems ?? []).filter((c) => c.monetisation_type === "paid");
-  const totalIndividualPrice = paidComponents.reduce((sum, c) => sum + Number(c.price_gbp ?? 0), 0);
   const projectDifficulty = computeDifficulty(contentItems ?? []);
   const existingLinkedIds = contentIds;
 
@@ -279,25 +211,6 @@ const ProjectDetail = () => {
     setShowAddExistingSearch(false);
     setShowAddDropdown(false);
     toast({ title: "Blueprint added to project" });
-  };
-
-  const handlePaywall = (contentId: string) => {
-    if (!isLoggedIn) { setAccountGateContentId(contentId); setAccountGateOpen(true); return; }
-    window.location.href = `/content/${contentId}`;
-  };
-
-  const handleUnlockPackage = async () => {
-    if (!isLoggedIn) { window.location.href = `/signup?after_purchase=project:${id}`; return; }
-    setUnlocking(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("create-project-package-session", {
-        body: { project_id: id, success_url: `${window.location.origin}/project/${id}?package=success`, cancel_url: `${window.location.origin}/project/${id}` },
-      });
-      if (error || data?.error) throw new Error(data?.error || "Failed");
-      if (data?.url) window.location.href = data.url;
-    } catch (err: any) {
-      toast({ title: screenError(err, "Error"), variant: "destructive" });
-    } finally { setUnlocking(false); }
   };
 
   if (isLoading) {
@@ -337,11 +250,6 @@ const ProjectDetail = () => {
         <div className="flex flex-wrap items-center gap-2 mb-2.5">
           <Badge variant="outline" className="text-[10px] font-medium bg-[var(--cat-data-fill)] text-[var(--cat-data)] border-[var(--cat-data)]">Project</Badge>
           <Badge variant="outline" className={`text-[10px] font-medium ${difficultyColor(projectDifficulty)}`}>{projectDifficulty}</Badge>
-          {(project as any).package_price_enabled && (
-            <Badge variant="outline" className="text-[10px] font-medium bg-primary/15 text-primary border-primary/30">
-              £{Number((project as any).package_price_gbp ?? 0).toFixed(2)} package
-            </Badge>
-          )}
         </div>
 
         {/* 4. Title */}
@@ -370,18 +278,6 @@ const ProjectDetail = () => {
 
         {/* 7. What to Expect */}
         <WhatToExpectSection blocks={(project as any).what_to_expect_blocks} fallbackText={null} />
-
-        {/* 8. Action box — package CTA */}
-        {(project as any).package_price_enabled && paidComponents.length > 0 && (
-          <PackageBanner
-            project={project}
-            paidCount={paidComponents.length}
-            totalPrice={totalIndividualPrice}
-            hasPackage={hasPackage}
-            onUnlock={handleUnlockPackage}
-            unlocking={unlocking}
-          />
-        )}
 
         {/* 9. Created By card */}
         {creator && (
@@ -435,10 +331,7 @@ const ProjectDetail = () => {
                     const content = contentItems?.find((c) => c.id === contentId);
                     if (!content) return null;
 
-                    const isPaid = content.monetisation_type === "paid";
-                    const isFree = content.monetisation_type === "free" || content.monetisation_type === "donation";
                     const isExpanded = !!expandedComponents[comp.id];
-                    const unlockedViaPackage = isPaid && hasPackage;
 
                     return (
                       <div key={comp.id} className="relative">
@@ -458,12 +351,6 @@ const ProjectDetail = () => {
                               <p className="text-sm font-semibold text-foreground">{content.title}</p>
                               <div className="flex flex-wrap gap-1.5 mt-1.5">
                                 <Badge variant="outline" className={`text-[10px] ${difficultyColor(content.difficulty)}`}>{content.difficulty}</Badge>
-                                {isPaid && !unlockedViaPackage && (
-                                  <Badge variant="outline" className="text-[10px] bg-primary/15 text-primary border-primary/30">£{Number(content.price_gbp ?? 0).toFixed(2)}</Badge>
-                                )}
-                                {(isFree || unlockedViaPackage) && (
-                                  <Badge variant="outline" className="text-[10px] bg-secondary/15 text-secondary border-secondary/30">{unlockedViaPackage ? "Unlocked" : "Free"}</Badge>
-                                )}
                               </div>
                             </div>
                             {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />}
@@ -479,24 +366,11 @@ const ProjectDetail = () => {
                                 <WhatToExpectSection blocks={(content as any).what_to_expect_blocks} fallbackText={(content as any).what_to_expect} />
                               )}
 
-                              {/* Content blocks (blurred/reveal as normal) */}
-                              {(isFree || unlockedViaPackage) ? (
-                                <ContentBlockViewer
-                                  contentId={content.id}
-                                  monetisationType={unlockedViaPackage ? "free" : content.monetisation_type}
-                                  creatorId={content.creator_id}
-                                  useInstructions={content.use_instructions}
-                                  onTriggerPaywall={() => handlePaywall(content.id)}
-                                />
-                              ) : isPaid ? (
-                                <div className="text-center py-6">
-                                  <Lock className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
-                                  <p className="text-sm text-muted-foreground mb-3">This blueprint requires payment to unlock.</p>
-                                  <Button size="sm" className="ns-btn-primary" onClick={() => handlePaywall(content.id)}>
-                                    Unlock — £{Number(content.price_gbp ?? 0).toFixed(2)}
-                                  </Button>
-                                </div>
-                              ) : null}
+                              <ContentBlockViewer
+                                contentId={content.id}
+                                creatorId={content.creator_id}
+                                useInstructions={content.use_instructions}
+                              />
                             </div>
                           )}
                         </div>
@@ -578,7 +452,6 @@ const ProjectDetail = () => {
         </div>
       </div>
 
-      <AccountGateModal open={accountGateOpen} onOpenChange={setAccountGateOpen} contentId={accountGateContentId} mode="purchase" />
     </div>
   );
 };

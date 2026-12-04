@@ -12,9 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -47,8 +45,6 @@ interface BlueprintSlot {
   useCases: string[];
   tags: string[];
   tagInput: string;
-  monetisationType: "free" | "paid";
-  priceGbp: number | undefined;
   collapsed: boolean;
 }
 
@@ -62,22 +58,12 @@ interface LinkedBlueprintSlot {
   difficulty: string;
   aiTools: string[] | null;
   otherToolName: string | null;
-  monetisationType: string;
-  priceGbp: number | null;
   stepLabel: string;
   stepNote: string;
   collapsed: boolean;
 }
 
 type AnySlot = BlueprintSlot | LinkedBlueprintSlot;
-
-interface InlineSplit {
-  userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  percentage: number;
-}
 
 let _slotUid = 0;
 const slotUid = () => `slot_${Date.now()}_${++_slotUid}`;
@@ -97,8 +83,6 @@ const emptySlot = (): BlueprintSlot => ({
   useCases: [],
   tags: [],
   tagInput: "",
-  monetisationType: "free",
-  priceGbp: undefined,
   collapsed: false,
 });
 
@@ -339,27 +323,6 @@ function BlueprintSlotCard({
             </div>
           )}
         </div>
-
-        {/* k. Monetisation */}
-        <div className="border border-border rounded-lg p-3 space-y-3">
-          <Label className="text-xs font-medium">Monetisation</Label>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-foreground">Free</p>
-            <Switch checked={slot.monetisationType === "free"} onCheckedChange={(c) => onChange({ monetisationType: c ? "free" : "paid" })} />
-          </div>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-foreground">Paid</p>
-            <Switch checked={slot.monetisationType === "paid"} onCheckedChange={(c) => onChange({ monetisationType: c ? "paid" : "free" })} />
-          </div>
-          {slot.monetisationType === "paid" && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-foreground font-medium">£</span>
-              <Input type="number" step="0.01" min="1" placeholder="4.99"
-                value={slot.priceGbp ?? ""} onChange={(e) => onChange({ priceGbp: e.target.value ? Number(e.target.value) : undefined })}
-                className="bg-background border-border rounded-xl w-28 text-sm" />
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -465,18 +428,6 @@ function LinkedBlueprintSlotCard({
             placeholder="Context for readers"
             className="bg-background border-border rounded-xl text-sm" maxLength={120} />
         </div>
-
-        {/* Read-only monetisation */}
-        <div className="border border-border rounded-lg p-3">
-          <div className="flex items-center gap-2">
-            {slot.monetisationType === "paid" ? (
-              <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px]">£{Number(slot.priceGbp ?? 0).toFixed(2)}</Badge>
-            ) : (
-              <Badge className="bg-secondary/15 text-secondary border-secondary/30 text-[10px]">Free</Badge>
-            )}
-          </div>
-          <p className="text-[10px] text-muted-foreground mt-1.5">Pricing set on original post — manage there.</p>
-        </div>
       </div>
     </div>
   );
@@ -495,35 +446,12 @@ export function ProjectUploadForm() {
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [wteBlocks, setWteBlocks] = useState<WteBlock[]>([]);
   const [slots, setSlots] = useState<AnySlot[]>([emptySlot()]);
-  const [packageEnabled, setPackageEnabled] = useState(false);
-  const [packagePrice, setPackagePrice] = useState<number | undefined>(undefined);
   const [collabInvitees, setCollabInvitees] = useState<CollabInvitee[]>([]);
-  const [inlineSplits, setInlineSplits] = useState<InlineSplit[]>([]);
   const [dependencies, setDependencies] = useState<Dependency[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showExistingSearch, setShowExistingSearch] = useState(false);
 
-  const hasPaidSlots = slots.some((s) => s.kind === "inline" ? s.monetisationType === "paid" : s.monetisationType === "paid");
-  const showRevenueSplit = (hasPaidSlots || packageEnabled) && collabInvitees.length > 0;
-  const totalSplitPct = inlineSplits.reduce((s, x) => s + (x.percentage || 0), 0);
-  const keepPct = 100 - totalSplitPct;
-  const splitError = totalSplitPct > 90;
-
-  useEffect(() => {
-    setInlineSplits((prev) => {
-      const existing = new Map(prev.map((s) => [s.userId, s]));
-      return collabInvitees.map((inv) => existing.get(inv.id) ?? {
-        userId: inv.id, username: inv.username, displayName: inv.displayName, avatarUrl: inv.avatarUrl, percentage: 10,
-      });
-    });
-  }, [collabInvitees]);
-
-  const individualTotal = slots.reduce((sum, s) => {
-    if (s.kind === "inline") return sum + (s.monetisationType === "paid" ? (s.priceGbp ?? 0) : 0);
-    return sum + (s.monetisationType === "paid" ? Number(s.priceGbp ?? 0) : 0);
-  }, 0);
-  const saving = packagePrice ? individualTotal - packagePrice : 0;
   const projectDifficulty = computeProjectDifficulty(slots);
 
   // IDs of linked content to exclude from search
@@ -567,8 +495,6 @@ export function ProjectUploadForm() {
       difficulty: item.difficulty,
       aiTools: item.ai_tools,
       otherToolName: item.other_tool_name,
-      monetisationType: item.monetisation_type,
-      priceGbp: item.price_gbp,
       stepLabel: "",
       stepNote: "",
       collapsed: false,
@@ -627,8 +553,6 @@ export function ProjectUploadForm() {
           description: description.trim(),
           cover_image_url: coverUrl,
           status: "pending",
-          package_price_enabled: packageEnabled,
-          package_price_gbp: packageEnabled && packagePrice ? packagePrice : null,
         } as any)
         .select("id")
         .single();
@@ -678,8 +602,8 @@ export function ProjectUploadForm() {
               what_to_expect_blocks: slotWteJsonb,
               other_tool_name: slot.aiTools.includes("Other") && slot.otherToolName.trim() ? slot.otherToolName.trim() : null,
               status: "pending",
-              monetisation_type: slot.monetisationType,
-              price_gbp: slot.monetisationType === "paid" ? slot.priceGbp ?? null : null,
+              monetisation_type: "free",
+              price_gbp: null,
               donation_enabled: false,
             } as any)
             .select("id")
@@ -701,9 +625,8 @@ export function ProjectUploadForm() {
         }
       }
 
-      // Co-author invites & revenue splits
+      // Co-author invites
       for (const inv of collabInvitees) {
-        const splitForInv = inlineSplits.find((s) => s.userId === inv.id);
         const { data: inviteData } = await supabase.from("collab_invites").insert({
           content_id: project.id,
           inviter_id: user.id,
@@ -711,21 +634,12 @@ export function ProjectUploadForm() {
           status: "pending",
         } as any).select("id").single();
 
-        if (showRevenueSplit && splitForInv && splitForInv.percentage > 0) {
-          await supabase.from("revenue_splits").insert({
-            project_id: project.id,
-            recipient_id: splitForInv.userId,
-            percentage: splitForInv.percentage,
-            set_by: user.id,
-          } as any);
-        }
-
         await supabase.from("notifications").insert({
           recipient_id: inv.id,
           notification_type: "collab_invite",
           project_id: project.id,
           actor_id: user.id,
-          metadata: { content_title: title, invite_id: inviteData?.id, split_percentage: splitForInv?.percentage ?? null },
+          metadata: { content_title: title, invite_id: inviteData?.id },
         } as any);
       }
 
@@ -869,70 +783,14 @@ export function ProjectUploadForm() {
         Project difficulty: <span className="font-medium text-foreground">{projectDifficulty}</span>
       </p>
 
-      {/* 7. Package pricing */}
-      <div className="border border-border rounded-xl p-4 bg-card space-y-3">
-        <div>
-          <Label className="text-sm font-medium">Offer a full project package price?</Label>
-          <p className="text-xs text-muted-foreground mt-0.5">Set a single price that unlocks all paid blueprints.</p>
-        </div>
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-foreground">Enable package price</p>
-          <Switch checked={packageEnabled} onCheckedChange={setPackageEnabled} />
-        </div>
-        {packageEnabled && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-foreground font-medium">£</span>
-              <Input type="number" step="0.01" min="1" placeholder="9.99"
-                value={packagePrice ?? ""} onChange={(e) => setPackagePrice(e.target.value ? Number(e.target.value) : undefined)}
-                className="bg-background border-border rounded-xl w-32 text-sm" />
-            </div>
-            {saving > 0 && (
-              <p className="text-xs text-[var(--cat-configuration)]">Saves users £{saving.toFixed(2)} vs buying individually</p>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* 8. Co-authors */}
       <CollabInvitePicker invitees={collabInvitees} onChange={setCollabInvitees} />
-
-      {/* Revenue Split */}
-      {showRevenueSplit && (
-        <div className="border border-border rounded-xl p-5 bg-card space-y-4">
-          <div className="border-b border-border pb-3">
-            <h3 className="text-sm font-semibold text-foreground">Split your earnings</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Set how your earnings are split. Co-authors can propose a change after accepting.</p>
-          </div>
-          {inlineSplits.map((split) => (
-            <div key={split.userId} className="flex items-center gap-3">
-              <Avatar className="h-7 w-7 shrink-0">
-                {split.avatarUrl && <AvatarImage src={split.avatarUrl} />}
-                <AvatarFallback className="text-[10px] bg-accent text-muted-foreground">
-                  {(split.displayName || split.username).slice(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-sm text-foreground min-w-0 truncate">@{split.username}</span>
-              <div className="flex items-center gap-1 ml-auto shrink-0">
-                <Input type="number" min={1} max={89} value={split.percentage}
-                  onChange={(e) => setInlineSplits((prev) => prev.map((s) => s.userId === split.userId ? { ...s, percentage: Number(e.target.value) || 0 } : s))}
-                  className="w-20 h-8 text-sm bg-background border-border" />
-                <span className="text-xs text-muted-foreground">%</span>
-              </div>
-            </div>
-          ))}
-          <div className={`text-xs ${splitError ? "text-destructive" : "text-muted-foreground"} pt-2 border-t border-border`}>
-            You keep {keepPct}%{inlineSplits.map((s) => <span key={s.userId}> · {s.displayName} gets {s.percentage}%</span>)}
-          </div>
-          {splitError && <p className="text-xs text-destructive">You must keep at least 10% of your share.</p>}
-        </div>
-      )}
 
       {/* 9. Dependencies */}
       <DependencyPicker dependencies={dependencies} onChange={setDependencies} />
 
       {/* 10. Submit */}
-      <Button type="submit" size="lg" className="w-full" disabled={submitting || splitError}>
+      <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting project…</> : "Submit Project for Review"}
       </Button>
     </form>

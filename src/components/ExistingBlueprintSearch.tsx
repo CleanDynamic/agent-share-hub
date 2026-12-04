@@ -15,8 +15,6 @@ export interface ExistingBlueprintItem {
   difficulty: string;
   ai_tools: string[] | null;
   other_tool_name: string | null;
-  monetisation_type: string;
-  price_gbp: number | null;
   cover_image_url: string | null;
 }
 
@@ -46,7 +44,7 @@ export function ExistingBlueprintSearch({
 
       let q = supabase
         .from("content_items")
-        .select("id, title, content_type, description, difficulty, ai_tools, other_tool_name, monetisation_type, price_gbp, cover_image_url")
+        .select("id, title, content_type, description, difficulty, ai_tools, other_tool_name, cover_image_url")
         .eq("creator_id", user.id)
         .eq("status", "approved")
         .order("created_at", { ascending: false })
@@ -96,11 +94,6 @@ export function ExistingBlueprintSearch({
                 <div className="flex flex-wrap gap-1 mt-0.5">
                   <Badge variant="outline" className="text-[9px]">{displayContentType(item.content_type)}</Badge>
                   <Badge variant="outline" className={`text-[9px] ${diffBadgeClass(item.difficulty)}`}>{item.difficulty}</Badge>
-                  {item.monetisation_type === "paid" ? (
-                    <Badge variant="outline" className="text-[9px] bg-primary/15 text-primary border-primary/30">£{Number(item.price_gbp ?? 0).toFixed(2)}</Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[9px] bg-secondary/15 text-secondary border-secondary/30">Free</Badge>
-                  )}
                 </div>
               </div>
               <Button

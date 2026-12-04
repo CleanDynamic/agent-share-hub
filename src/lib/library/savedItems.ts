@@ -98,15 +98,6 @@ export interface SessionSnapshot {
   source: SnapshotSource;
 }
 
-export interface RequestSnapshot {
-  bountyId: string;
-  status: string;
-  rewardGbp: number | null;
-  /** The step the request asks to have filled, as a step is stored; null when the request has none. */
-  gap: { type: string; title: string | null; payload: Payload } | null;
-  source: SnapshotSource | null;
-}
-
 const asPayload = (value: unknown): Payload => (value && typeof value === "object" && !Array.isArray(value) ? (value as Payload) : {});
 
 const sourceOf = (build: Pick<Build, "id" | "title" | "slug" | "creator_id">, node?: Pick<NodeTree, "id"> & { contributor_id?: string | null }): SnapshotSource => ({
@@ -239,7 +230,7 @@ export interface SaveItemInput {
   kind: SavedKind;
   /** The build the item is in. Required for a part, a session and a step. */
   buildId?: string | null;
-  /** A tile id (part, step), a session key, a bounty id, a collection id, or a filter set's id. */
+  /** A tile id (part, step), a session key, a collection id, or a filter set's id. */
   ref?: string | null;
   /** Given for a filter set and a collection, whose content is the caller's; read from the source for the rest. */
   snapshot?: Payload;
@@ -391,7 +382,8 @@ export async function listSavedItems(options: ListSavedItemsOptions = {}): Promi
 
   const order = ORDER[options.sort ?? "used"];
   let query = db.from("saved_items").select(SAVED_COLUMNS).eq("user_id", userId);
-  if (options.kind) query = query.eq("kind", options.kind);
+  // CS-14: kept requests (bounties) are no longer listed; their rows stay in the table.
+  query = options.kind ? query.eq("kind", options.kind) : query.neq("kind", "request");
   query = query.order(order.column, { ascending: order.ascending, nullsFirst: false });
   if (order.column !== "last_used_at") query = query.order("last_used_at", { ascending: false });
   const response = await query.range(from, from + limit - 1);

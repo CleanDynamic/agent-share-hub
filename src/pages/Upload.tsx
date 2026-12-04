@@ -15,10 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MentionInput } from "@/components/MentionInput";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -111,22 +109,9 @@ const schema = z.object({
   use_cases: z.array(z.string()),
   use_instructions: z.string().trim().max(5000).optional().or(z.literal("")),
   what_to_expect: z.string().trim().max(2000).optional().or(z.literal("")),
-  monetisation_type: z.enum(["free", "paid", "donation"]),
-  price_gbp: z.coerce.number().min(1, "Minimum price is £1").optional(),
-  donation_enabled: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
-
-// ─── Revenue Split Row (inline) ─────────────────────────────
-
-interface InlineSplit {
-  userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  percentage: number;
-}
 
 // Flatten groups into a linear list of ContentBlocks for DB storage.
 // Each group produces: a section_heading (for the group title) + its child
@@ -287,8 +272,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
   const [submitToolOpen, setSubmitToolOpen] = useState(false);
   const [dependencies, setDependencies] = useState<Dependency[]>([]);
   const [collabInvitees, setCollabInvitees] = useState<CollabInvitee[]>([]);
-  const [inlineSplits, setInlineSplits] = useState<InlineSplit[]>([]);
-  const [pwywFloor, setPwywFloor] = useState<number>(0);
   const [customTags, setCustomTags] = useState<string[]>([]);
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [githubUrl, setGithubUrl] = useState("");
@@ -343,9 +326,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
       use_cases: [],
       use_instructions: "",
       what_to_expect: "",
-      monetisation_type: "free",
-      price_gbp: undefined,
-      donation_enabled: false,
     },
   });
 
@@ -365,7 +345,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
   useEffect(() => {
     if (isBlogType) {
       form.setValue("ai_tools", ["Any Tool"]);
-      form.setValue("monetisation_type", "free");
       form.setValue("description", "");
     }
   }, [isBlogType, form]);
@@ -425,9 +404,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         form.setValue("use_cases", (item as any).use_cases || []);
         form.setValue("use_instructions", (item as any).use_instructions || "");
         form.setValue("what_to_expect", (item as any).what_to_expect || "");
-        form.setValue("monetisation_type", (item as any).monetisation_type || "free");
-        form.setValue("donation_enabled", (item as any).donation_enabled || false);
-        if ((item as any).price_gbp) form.setValue("price_gbp", Number((item as any).price_gbp));
         if ((item as any).other_tool_name) setOtherToolName((item as any).other_tool_name);
         if ((item as any).custom_use_case_description) setCustomUseCaseDesc((item as any).custom_use_case_description);
         if ((item as any).tool_url) setToolUrl((item as any).tool_url);
@@ -440,7 +416,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
           if (rs.length) setResults(rs);
         }
         if ((item as any).topics?.length > 0) setSelectedTopics((item as any).topics);
-        if ((item as any).pwyw_floor_gbp) setPwywFloor(Number((item as any).pwyw_floor_gbp));
         if (typeof (item as any).is_remixable === "boolean") setIsRemixable((item as any).is_remixable);
 
         // WTE blocks
@@ -532,27 +507,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
     })();
   }, [draftId]);
 
-  const monetisationType = form.watch("monetisation_type");
-  const showRevenueSplit = (monetisationType === "paid" || pwywFloor > 0) && collabInvitees.length > 0;
-
-  // Sync inline splits when co-authors change
-  useEffect(() => {
-    setInlineSplits((prev) => {
-      const existing = new Map(prev.map((s) => [s.userId, s]));
-      return collabInvitees.map((inv) => existing.get(inv.id) ?? {
-        userId: inv.id,
-        username: inv.username,
-        displayName: inv.displayName,
-        avatarUrl: inv.avatarUrl,
-        percentage: 10,
-      });
-    });
-  }, [collabInvitees]);
-
-  const totalSplitPct = inlineSplits.reduce((s, x) => s + (x.percentage || 0), 0);
-  const keepPct = 100 - totalSplitPct;
-  const splitError = totalSplitPct > 90;
-
   const toggleToolGroup = (category: string) => {
     setExpandedToolGroups((prev) => {
       const next = new Set(prev);
@@ -615,7 +569,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         return null;
       }
 
-      const isPwyw = values.monetisation_type === "paid" && pwywFloor >= 0 && values.price_gbp === undefined;
       const wteBlocksJsonb = wteBlocks.length > 0
         ? wteBlocks.map((b, i) => ({
             id: b.id, position: i + 1, block_type: b.type,
@@ -658,12 +611,9 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         tags: customTags,
         custom_tags: customTags,
         topics: selectedTopics,
-        monetisation_type: values.monetisation_type,
-        price_gbp: values.monetisation_type === "paid" && !isPwyw ? values.price_gbp ?? null : null,
-        donation_enabled: values.donation_enabled,
-        pwyw_enabled: isPwyw,
-        pwyw_floor_gbp: isPwyw ? pwywFloor : null,
-        is_pwyw: isPwyw,
+        monetisation_type: "free",
+        price_gbp: null,
+        donation_enabled: false,
         status: "draft",
         draft_saved_at: new Date().toISOString(),
         draft_name: (draftName?.trim() || values.title || draftMeta?.name || "Untitled draft").slice(0, 100),
@@ -774,7 +724,7 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
     } finally {
       if (!silent) setSavingDraft(false);
     }
-  }, [form, contentBlocks, wteBlocks, currentDraftId, customTags, customUseCaseDesc, toolUrl, otherToolName, isOtherSelected, pwywFloor, toast, draftMeta, canvasDoc, selectedTopics, coverImage, results]);
+  }, [form, contentBlocks, wteBlocks, currentDraftId, customTags, customUseCaseDesc, toolUrl, otherToolName, isOtherSelected, toast, draftMeta, canvasDoc, selectedTopics, coverImage, results]);
 
   // ── Autosave every 60 seconds (fallback) ──
   useEffect(() => {
@@ -965,11 +915,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         return;
       }
 
-      const isPwyw = monetisationType === "paid" && pwywFloor >= 0 && form.getValues("price_gbp") === undefined;
-      const actualMonetisationType = monetisationType;
-      const actualPriceGbp = monetisationType === "paid" && !isPwyw ? values.price_gbp ?? null : null;
-      const actualPwywEnabled = isPwyw;
-      const actualPwywFloor = isPwyw ? pwywFloor : null;
 
       // Serialize WTE blocks to jsonb
       const wteBlocksJsonb = wteBlocks.length > 0
@@ -1009,12 +954,9 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         other_tool_name: isOtherSelected && otherToolName.trim() ? otherToolName.trim() : null,
         status: "approved",
         approved_at: new Date().toISOString(),
-        monetisation_type: actualMonetisationType,
-        price_gbp: actualPriceGbp,
-        donation_enabled: values.donation_enabled,
-        pwyw_enabled: actualPwywEnabled,
-        pwyw_floor_gbp: actualPwywFloor,
-        is_pwyw: actualPwywEnabled,
+        monetisation_type: "free",
+        price_gbp: null,
+        donation_enabled: false,
         custom_tags: customTags,
         topics: selectedTopics,
         post_category: isBlogType ? "blog" : "blueprint",
@@ -1330,19 +1272,7 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
         });
       }
 
-      for (const split of inlineSplits) {
-        if (showRevenueSplit && split.percentage > 0) {
-          await supabase.from("revenue_splits").insert({
-            content_id: contentId,
-            recipient_id: split.userId,
-            percentage: split.percentage,
-            set_by: user.id,
-          } as any);
-        }
-      }
-
       for (const inv of collabInvitees) {
-        const splitForInv = inlineSplits.find((s) => s.userId === inv.id);
         const { data: inviteData } = await supabase.from("collab_invites").insert({
           content_id: contentId,
           inviter_id: user.id,
@@ -1359,7 +1289,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
             inviter_username: user.email?.split("@")[0] || "",
             content_title: values.title,
             invite_id: inviteData?.id,
-            split_percentage: splitForInv?.percentage ?? null,
           },
         } as any);
       }
@@ -1885,23 +1814,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                 setSelectedTopics(topics);
               }}
             />
-
-            {/* Blog: Monetisation — donation only */}
-            <div className="border border-border rounded-xl p-5 bg-card space-y-5">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">Monetisation</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">Blogs are always free. You can add a donation button.</p>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-foreground">Donation button</p>
-                  <p className="text-xs text-muted-foreground">Add a tip button so readers can support your work</p>
-                </div>
-                <FormField control={form.control} name="donation_enabled" render={({ field }) => (
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
-                )} />
-              </div>
-            </div>
 
             {/* Blog: Co-authors */}
             <CollabInvitePicker invitees={collabInvitees} onChange={setCollabInvitees} />
@@ -2448,66 +2360,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                 )}
               </div>
 
-              {/* Pricing */}
-              <div>
-                <div style={{
-                  fontSize: 11, fontWeight: 600,
-                  color: 'var(--text2)',
-                  textTransform: 'none',
-                  letterSpacing: '0.10em',
-                  marginBottom: 12,
-                }}>
-                  Pricing
-                </div>
-                <div className="border border-border rounded-xl p-5 bg-card space-y-5">
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">Monetisation</h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">Optional — free by default</p>
-                  </div>
-                  <div className="space-y-4">
-                    {!isBlogType && (["free", "paid"] as const).map((type) => (
-                      <div key={type} className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm text-foreground">{type === "free" ? "Free download" : "Paid (fixed price)"}</p>
-                          <p className="text-xs text-muted-foreground">{type === "free" ? "Anyone can download for free" : "Set a price in GBP"}</p>
-                        </div>
-                        <Switch
-                          checked={monetisationType === type && !pwywFloor && !(monetisationType === "paid" && form.getValues("price_gbp") === undefined)}
-                          onCheckedChange={(checked) => {
-                            if (checked) { form.setValue("monetisation_type", type); setPwywFloor(0); }
-                            else if (type === monetisationType) form.setValue("monetisation_type", "free");
-                          }}
-                        />
-                      </div>
-                    ))}
-
-                    {monetisationType === "paid" && (
-                      <FormField control={form.control} name="price_gbp" render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-foreground font-medium">£</span>
-                            <FormControl>
-                              <Input type="number" step="0.01" min="1" placeholder="4.99" className="bg-background border-border rounded-xl w-32" {...field} />
-                            </FormControl>
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                    )}
-
-                    <div className="flex items-center justify-between pt-2 border-t border-border">
-                      <div>
-                        <p className="text-sm text-foreground">Donation button</p>
-                        <p className="text-xs text-muted-foreground">Add a tip button so readers can support your work</p>
-                      </div>
-                      <FormField control={form.control} name="donation_enabled" render={({ field }) => (
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      )} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               {/* Co-authors */}
               <div>
                 <div style={{
@@ -2521,44 +2373,6 @@ const Upload = ({ mode = 'blueprint' }: UploadProps = {}) => {
                 </div>
                 <CollabInvitePicker invitees={collabInvitees} onChange={setCollabInvitees} />
               </div>
-
-              {/* Revenue Split — inline after co-authors when paid + co-authors */}
-              {showRevenueSplit && (
-                <div className="border border-border rounded-xl p-5 bg-card space-y-4">
-                  <div className="border-b border-border pb-3">
-                    <h3 className="text-sm font-semibold text-foreground">Split your earnings</h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">Set how your earnings are split. Co-authors can propose a change after accepting.</p>
-                  </div>
-
-                  {inlineSplits.map((split) => (
-                    <div key={split.userId} className="flex items-center gap-3">
-                      <Avatar className="h-7 w-7 shrink-0">
-                        {split.avatarUrl && <AvatarImage src={split.avatarUrl} />}
-                        <AvatarFallback className="text-[10px] bg-accent text-muted-foreground">
-                          {(split.displayName || split.username).slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm text-foreground min-w-0 truncate">@{split.username}</span>
-                      <div className="flex items-center gap-1 ml-auto shrink-0">
-                        <Input
-                          type="number" min={1} max={89}
-                          value={split.percentage}
-                          onChange={(e) => setInlineSplits((prev) => prev.map((s) => s.userId === split.userId ? { ...s, percentage: Number(e.target.value) || 0 } : s))}
-                          className="w-20 h-8 text-sm bg-background border-border"
-                        />
-                        <span className="text-xs text-muted-foreground">% of your creator share</span>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Live summary */}
-                  <div className={`text-xs ${splitError ? "text-destructive" : "text-muted-foreground"} pt-2 border-t border-border`}>
-                    You keep {keepPct}%
-                    {inlineSplits.map((s) => <span key={s.userId}> · {s.displayName} gets {s.percentage}%</span>)}
-                  </div>
-                  {splitError && <p className="text-xs text-destructive">You must keep at least 10% of your share.</p>}
-                </div>
-              )}
 
               {/* Remix settings — light-touch creator credit */}
               <div>

@@ -1,10 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { insertNotification } from "@/lib/notifications";
 
-export function getDownloadLabel(contentType: string, monetisationType: string, priceGbp?: number): string {
-  if (monetisationType === "paid") {
-    return `Unlock for £${(priceGbp ?? 0).toFixed(2)}`;
-  }
+export function getDownloadLabel(contentType: string): string {
   switch (contentType) {
     case "Workflow Template":
     case "Agent Stack":

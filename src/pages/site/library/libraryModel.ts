@@ -14,7 +14,7 @@ import { shortAgo } from "@/pages/site/home/homeModel";
 
 /* ── the kinds ── */
 
-export type LibraryKind = "all" | "builds" | "parts" | "sessions" | "steps" | "requests" | "filter-sets" | "topics";
+export type LibraryKind = "all" | "builds" | "parts" | "sessions" | "steps" | "filter-sets" | "topics";
 
 /** The board's order: All saved first, then each kind a reader can keep. */
 export const LIBRARY_KINDS: readonly { value: LibraryKind; label: string }[] = [
@@ -23,14 +23,13 @@ export const LIBRARY_KINDS: readonly { value: LibraryKind; label: string }[] = [
   { value: "parts", label: "Parts" },
   { value: "sessions", label: "Sessions" },
   { value: "steps", label: "Steps" },
-  { value: "requests", label: "Requests" },
   { value: "filter-sets", label: "Filter sets" },
   // UX-07 P4: saved topics, one more kind.
   { value: "topics", label: "Topics" },
 ];
 
 /** The kinds with a source: a build is in build_saves, the rest are saved_items (SV-17). */
-export const LIVE_KINDS: readonly LibraryKind[] = ["all", "builds", "parts", "sessions", "steps", "requests", "filter-sets", "topics"];
+export const LIVE_KINDS: readonly LibraryKind[] = ["all", "builds", "parts", "sessions", "steps", "filter-sets", "topics"];
 
 /** The saved_items kind a Library kind lists, or null for All saved (which lists them all) and Builds (build_saves). */
 export function savedKindOf(kind: LibraryKind): SavedKind | null {
@@ -38,7 +37,6 @@ export function savedKindOf(kind: LibraryKind): SavedKind | null {
     case "parts": return "part";
     case "sessions": return "session";
     case "steps": return "step";
-    case "requests": return "request";
     case "filter-sets": return "filter_set";
     case "topics": return "post";
     default: return null;
