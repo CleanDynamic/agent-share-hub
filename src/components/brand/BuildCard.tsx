@@ -10,7 +10,7 @@
 //
 // THE ORDER IS FIXED, and it is the one thing this card has to get right:
 //
-//   lamp → cover (with the shape tag) → title → credit and Δ → plaque →
+//   cover (with the shape tag) → title → credit and Δ → plaque →
 //   part chips → open ask
 //
 // The title sits under the picture and still wins, by weight (the display role,
@@ -19,11 +19,7 @@
 // The density pass took the card's padding and gaps from 7 to 5 and the body's
 // from 6 to 4; the cover heights are over the table's band and stay.
 // There is no way to render the plaque without the title above it: the title is
-// a required prop, and the plaque comes from `build`, which is required too.
-//
-// THE LAMP IS DATA (RULES §5): `plaqueState(build)` decides it, the same call the
-// plaque makes, so the lamp above the card and the claim inside it cannot
-// disagree.
+// a required prop. CS-14: the plaque holds only what rides at its end (the rebuild count).
 //
 // THE WHOLE CARD IS ONE LINK to the build, and its accessible name is the title:
 // `aria-labelledby` points at the `h3`, so the credit, the counts and the chips
@@ -51,7 +47,7 @@ import { display, FIGTREE, SENTIENT } from "@/lib/theme/type";
 import { CategoryChip } from "./CategoryChip";
 import { FramedWork } from "./FramedWork";
 import { gapEdge } from "./GapMarker";
-import { Plaque, type PlaqueBuild } from "./Plaque";
+import { Plaque } from "./Plaque";
 
 export { COVER_HEIGHT } from "./coverHeight";
 import { COVER_HEIGHT } from "./coverHeight";
@@ -74,16 +70,12 @@ export interface BuildCardProps {
   credit?: ReactNode;
   /** The change summary on a rebuild, without its "Δ ": "swapped model, added retry". */
   delta?: string | null;
-  /** The one record the lamp and the plaque both read. */
-  build: PlaqueBuild;
   /** Anything riding at the end of the plaque (the rebuild count). */
   plaqueTrailing?: ReactNode;
   /** Part categories present, in the order to show them. `breakage` is never one. */
   categories?: readonly string[];
   /** An open gap: the border goes dashed in `--cat-breakage`. */
   gap?: boolean;
-  /** Frozen "now", for a fixture or a test. */
-  now?: number;
   /**
    * REPLACES THE COVER BOX. The feed's thread draws its own pictures and
    * unfolds in place, so it takes the cover's place whole — no fixed height, no
@@ -127,11 +119,9 @@ export function BuildCard({
   titleSize = 19,
   credit,
   delta,
-  build,
   plaqueTrailing,
   categories = [],
   gap = false,
-  now,
   media,
   footer,
   layout,

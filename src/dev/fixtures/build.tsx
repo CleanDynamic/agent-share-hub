@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { BuildCard, CardCredit } from "@/components/brand/BuildCard";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import type { TimelineEvent } from "@/components/brand/Timeline";
-import { LAYER_ATTRIBUTION, LAYER_BLURB, MINIMUM_PUBLISHABLE_SCORE } from "@/lib/build";
+import { LAYER_ATTRIBUTION, LAYER_BLURB } from "@/lib/build";
 import { t } from "@/lib/theme/tokens";
 import { BreakageBody } from "@/pages/site/build/BreakageBody";
 import { WhereNextPanels } from "@/pages/site/build/BuildLower";
@@ -28,7 +28,7 @@ import { RebuildsBody, REBUILD_CARD } from "@/pages/site/build/RebuildsBody";
 import { ReplayBody } from "@/pages/site/build/ReplayBody";
 import { LayerSteps, RunBody } from "@/pages/site/build/RunBody";
 
-import { FIXTURE_NOW, fixturePlaque, fixtures, type FixtureBuild } from "../designFixtures";
+import { FIXTURE_NOW, fixtures, type FixtureBuild } from "../designFixtures";
 
 type PartRow = [category: string, title: string, meta: string, gap: boolean];
 type EventRow = [kind: TimelineEvent["kind"], at: string, text: string];
@@ -39,15 +39,11 @@ interface BuildPageSample {
   created_via: string;
   rebuilt_from: { title: string; maker: string };
   change_summary: string;
-  last_reproduced: string;
   made_for: string;
   made_with: string;
   cost: { setup: number; monthly: number; currency: string };
   time_to_first_result_min: number;
   needs: string;
-  completeness: number;
-  gallery_threshold: number;
-  next_missing: string;
   parts: PartRow[];
   selected_part_text: string;
   events: EventRow[];
@@ -59,12 +55,6 @@ const yes = async () => true;
 /** The phone board draws a shorter outcome under its 32px title. */
 const PHONE_OUTCOME =
   "Checks every supplier invoice against its purchase order and routes mismatches to a person, with the reason.";
-
-/** "Add a link to where it runs." as the view says it: "Next: add a link to where it runs." */
-const asNext = (copy: string) => {
-  const bare = copy.trim().replace(/\.$/, "");
-  return bare.charAt(0).toLowerCase() + bare.slice(1);
-};
 
 /** The selected part's text, with its last sentence in the quieter ink, as the board draws it. */
 function partText(text: string, phone: boolean) {
@@ -118,15 +108,6 @@ export function buildFixture(viewport: "desktop" | "mobile" = "desktop"): Omit<B
         { label: "First result", value: formatFirstResult(page.time_to_first_result_min) ?? "—" },
         { label: "Needs", value: page.needs },
       ],
-      // The creator's block: drawn on the desktop board, left off the phone board.
-      completeness: phone
-        ? null
-        : {
-            score: page.completeness,
-            publishAt: MINIMUM_PUBLISHABLE_SCORE,
-            galleryAt: page.gallery_threshold,
-            next: asNext(page.next_missing),
-          },
     },
     anatomy: {
       parts,
@@ -184,10 +165,8 @@ function sampleCard(b: FixtureBuild, size: "rebuild" | "wall"): CardView {
         shape={b.shape}
         credit={<CardCredit rebuiltFrom={b.rebuilt_from} by={b.maker} />}
         delta={b.change_summary}
-        build={fixturePlaque(b)}
         categories={b.part_categories}
         gap={b.has_open_gap}
-        now={now}
       />
     ),
   };

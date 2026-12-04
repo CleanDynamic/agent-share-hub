@@ -206,13 +206,11 @@ function PhoneCard({ entry, now }: { entry: FeedEntry; now: number }) {
     case "topic":
     case "reply":
       return <PostCard card={entry.card} headingLevel={2} phone="home" />;
-    case "repro_note":
-      return null;
   }
 }
 
 export function ProfileFeedPhone(props: ProfileFeedProps) {
-  const entries = props.entries.filter((entry) => entry.kind !== "repro_note");
+  const { entries } = props;
   const small: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px" };
   return (
     <section aria-label="Feed" data-testid="profile-feed" data-phone="" style={{ fontFamily: FIGTREE, minWidth: 0, marginTop: 8 }}>

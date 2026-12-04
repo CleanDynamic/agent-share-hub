@@ -10,7 +10,6 @@
                  carries `Rebuilt from @maya` above it
      topic       the post card (`PostCard`), unchanged
      reply       the post card with `Replied to @kit in <space>` above it, linking to the reply
-     repro_note  Home's note card, headed `Reproduced @kit's Podcast clipper on Opus 5.5: it worked`
 
    Every card keeps its own engagement row; nothing new is counted. On your own profile each item has a `···` with Pin to profile
    or Unpin, and a build's has Show as first post and Show as Map card. Show more at the end, as Home has it; no infinite scroll.
@@ -33,7 +32,6 @@ import { PageLink as Link } from "@/lib/routing/PageLink";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { MapCard, type MapCardView } from "@/pages/site/builds/BuildsMapsView";
-import type { HomeReproNote } from "@/pages/site/home/homeModel";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 
@@ -74,14 +72,7 @@ export interface ReplyEntry extends EntryBase {
   repliedTo: { text: string; to: string };
 }
 
-export interface NoteEntry extends EntryBase {
-  kind: "repro_note";
-  note: HomeReproNote;
-  /** `Reproduced @kit's Podcast clipper on Opus 5.5: `, before `it worked`. */
-  lead: string;
-}
-
-export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry | NoteEntry;
+export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry;
 
 export interface ProfileFeedProps {
   filter: FeedFilterValue;
@@ -191,8 +182,6 @@ function Card({ entry, now }: { entry: FeedEntry; now: number }) {
     case "reply":
       // G12: the feed sits right under the profile's h1, so a post's heading is an h2.
       return <PostCard card={entry.card} headingLevel={2} />;
-    case "repro_note":
-      return null;
   }
 }
 
@@ -200,7 +189,7 @@ export function ProfileFeed(props: ProfileFeedProps) {
   const phone = useIsPhone();
   if (phone) return <ProfileFeedPhone {...props} />;
   const { isOwn } = props;
-  const entries = props.entries.filter((entry) => entry.kind !== "repro_note");
+  const { entries } = props;
   return (
     <section aria-label="Feed" data-testid="profile-feed" style={{ fontFamily: FIGTREE, minWidth: 0 }}>
       {props.options.length > 1 ? (

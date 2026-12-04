@@ -58,7 +58,6 @@ import {
   feedKey,
   feedWaitsForSession,
   homeItemOf,
-  isHomeFeedRow,
   type HomeFeedRow,
   newerThan,
   newAuthorsOf,
@@ -162,8 +161,7 @@ export function HomePage() {
 
   const items = useMemo(() => {
     const byKey = new Map<string, HomeFeedRow>();
-    // A run note is not drawn on Home, so it is not counted as new either.
-    for (const page of feedQuery.data?.pages ?? []) for (const item of page.items) if (isHomeFeedRow(item)) byKey.set(item.key, item);
+    for (const page of feedQuery.data?.pages ?? []) for (const item of page.items) byKey.set(item.key, item);
     return [...byKey.values()];
   }, [feedQuery.data]);
 
@@ -194,7 +192,7 @@ export function HomePage() {
     if (result.isError) throw result.error;
     const after = new Set<string>();
     for (const page of result.data?.pages ?? []) {
-      for (const item of page.items) if (isHomeFeedRow(item)) after.add(item.key);
+      for (const item of page.items) after.add(item.key);
       for (const entry of page.postItems ?? []) after.add(entry.key);
     }
     setRevealed(true);

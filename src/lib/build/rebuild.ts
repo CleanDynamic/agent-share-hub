@@ -1103,7 +1103,7 @@ export async function publishRebuild(
  * contradicts its own timestamps is a list a reader cannot trust.
  */
 export const REBUILD_LIST_COLUMNS =
-  "id, slug, title, rebuild_note, created_at, forked_from_event_id, reproduction_count, " +
+  "id, slug, title, rebuild_note, created_at, forked_from_event_id, " +
   "creator:profiles!builds_creator_id_fkey(id, username, display_name, avatar_url)";
 
 /** The statuses that mean "a reader can open this". See above. */
@@ -1133,7 +1133,6 @@ export interface RebuildSummary {
   created_at: string;
   /** The event of the SOURCE this was forked at, when the fork named one. */
   forked_from_event_id: string | null;
-  reproduction_count: number;
 }
 
 export interface ListRebuildsOptions {

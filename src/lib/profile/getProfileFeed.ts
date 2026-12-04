@@ -6,10 +6,10 @@
 //
 //   build       getGalleryBuildsByIds (the build with its first post, as Home reads it) and the builds' own display choice
 //   topic/reply readPostsByIds, then readCardExtras and the replies' topics together (as listTopicsBy reads them)
-//   repro_note  one read of build_reproductions with the build and its maker embedded
 //
 // A row whose card did not come back (removed between the two reads, or no longer readable) is left out, never drawn half.
-// WHAT THE READER MAY SEE is decided in the function: drafts, hidden replies and notes the owner keeps to themselves never arrive.
+// WHAT THE READER MAY SEE is decided in the function: drafts and hidden replies never arrive. A row of any other kind (CS-14: a
+// reproduction note, pinned or not) is left out.
 
 import { getGalleryBuildsByIds, type GalleryPostBuild } from "@/lib/build/gallery";
 import { buildLayerError } from "@/lib/build/types";
@@ -59,23 +59,7 @@ export interface ProfileReplyItem extends ItemBase {
   root: Post | null;
 }
 
-export interface ProfileNote {
-  buildId: string;
-  slug: string;
-  title: string;
-  /** The build's maker, without the @. */
-  makerHandle: string | null;
-  model: string | null;
-  worked: boolean;
-  note: string;
-}
-
-export interface ProfileNoteItem extends ItemBase {
-  kind: "repro_note";
-  note: ProfileNote;
-}
-
-export type ProfileFeedItem = ProfileBuildItem | ProfileTopicItem | ProfileReplyItem | ProfileNoteItem;
+export type ProfileFeedItem = ProfileBuildItem | ProfileTopicItem | ProfileReplyItem;
 
 export interface ProfileFeedPage {
   items: ProfileFeedItem[];
@@ -114,39 +98,6 @@ export async function readBuildDisplays(ids: readonly string[]): Promise<Map<str
   return new Map(((data ?? []) as { build_id: string; display: BuildDisplay }[]).map((row) => [row.build_id, row.display]));
 }
 
-const NOTE_COLUMNS =
-  "id, build_id, model_used, worked, note, confirmed_at, build:builds!build_reproductions_build_id_fkey(id, slug, title, maker:profiles!builds_creator_id_fkey(username))";
-
-interface NoteRow {
-  id: string;
-  build_id: string;
-  model_used: string | null;
-  worked: boolean;
-  note: string | null;
-  build: { id: string; slug: string; title: string; maker: { username: string | null } | null } | null;
-}
-
-/** Reproduction notes by id, with the build each is about. One request. */
-export async function readReproNotes(ids: readonly string[]): Promise<Map<string, ProfileNote>> {
-  if (ids.length === 0) return new Map();
-  const { data, error } = await db.from("build_reproductions").select(NOTE_COLUMNS).in("id", ids).limit(ids.length);
-  if (error) throw buildLayerError("readReproNotes", error);
-  const out = new Map<string, ProfileNote>();
-  for (const row of (data ?? []) as unknown as NoteRow[]) {
-    if (!row.build || !row.note?.trim()) continue;
-    out.set(row.id, {
-      buildId: row.build.id,
-      slug: row.build.slug,
-      title: row.build.title,
-      makerHandle: row.build.maker?.username ?? null,
-      model: row.model_used?.trim() || null,
-      worked: row.worked,
-      note: row.note.trim(),
-    });
-  }
-  return out;
-}
-
 const NO_EXTRAS: CardExtras = { work: NO_CARD_WORK, digests: new Map(), signed: new Map() };
 
 /** Topics and replies by id, then their extras and the replies' topics together. */
@@ -175,11 +126,10 @@ export async function getProfileFeed(handle: string, options: GetProfileFeedOpti
   const buildIds = ids("build");
   const postIds = [...ids("topic"), ...ids("reply")];
 
-  const [builds, displays, posts, notes] = await Promise.all([
+  const [builds, displays, posts] = await Promise.all([
     buildIds.length ? getGalleryBuildsByIds(buildIds) : Promise.resolve([] as GalleryPostBuild[]),
     readBuildDisplays(buildIds),
     readProfilePosts(postIds),
-    readReproNotes(ids("repro_note")),
   ]);
   const buildById = new Map(builds.map((build) => [build.id, build]));
 
@@ -194,9 +144,6 @@ export async function getProfileFeed(handle: string, options: GetProfileFeedOpti
       if (!post) continue;
       if (row.kind === "topic") items.push({ ...base, kind: "topic", post });
       else items.push({ ...base, kind: "reply", post, root: posts.roots.get(post.rootId) ?? null });
-    } else if (row.kind === "repro_note") {
-      const note = notes.get(row.id);
-      if (note) items.push({ ...base, kind: "repro_note", note });
     }
   }
   return { items, extras: posts.extras, next: nextCursor(rows, limit) };

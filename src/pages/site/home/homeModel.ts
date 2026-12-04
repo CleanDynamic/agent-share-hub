@@ -13,7 +13,6 @@ import type { Classification } from "@/lib/classify/types";
 import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
 import type { FeedItem, FeedItemKind } from "@/lib/feed/getBuildFeed";
-import { weekStartUtc, type ChallengeProgress } from "@/lib/progress/weekly";
 
 import type { HomePostItem } from "./homeTopics";
 
@@ -77,20 +76,6 @@ export interface HomeBuildPost {
   engagement?: RowEngagement;
 }
 
-/** Not drawn on Home any more; the profile still draws its own notes with it until its prompt. */
-export interface HomeReproNote {
-  kind: "repro_note";
-  key: string;
-  at: string;
-  runner: HomePerson;
-  buildTitle: string;
-  href: string;
-  /** Null when they did not say. */
-  model: string | null;
-  note: string;
-  worked: boolean;
-}
-
 export interface HomeRebuildPost {
   kind: "rebuild";
   key: string;
@@ -107,9 +92,8 @@ export interface HomeRebuildPost {
 
 export type HomeFeedItem = HomeBuildPost | HomeRebuildPost | HomePostItem;
 
-/** The feed rows Home draws: a run note is not one of them. */
-export type HomeFeedRow = Exclude<FeedItem, { kind: "repro_note" }>;
-export const isHomeFeedRow = (item: FeedItem): item is HomeFeedRow => item.kind !== "repro_note";
+/** The feed rows Home draws. */
+export type HomeFeedRow = FeedItem;
 
 /* ── the columns' rows ── */
 

@@ -5,11 +5,7 @@
    (`src/pages/BuildPage.tsx`) is not edited: `FrameRoute` picks one by the
    `site_frame` flag.
 
-   EVERYTHING THE OLD FIRST SCREEN DID STILL WORKS, in its new places:
-     reproducing      the proof panel's primary → which model → recordReproduction()
-     re-confirming    the creator's primary → recordSelfConfirmation(); the
-                      reproduction insert policy refuses a creator, and the count
-                      stays other people
+   EVERYTHING THE OLD FIRST SCREEN DID IS HERE, in its new places:
      copying          Copy for AI → toPortable() → toMarkdown() → clipboard
      downloading      Download → the portable file, as PortableExport writes it
      rebuilding       Rebuild → /rebuild/:slug (which calls startRebuild()), or
@@ -59,12 +55,10 @@ import { useToast } from "@/hooks/use-toast";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import {
   LAYER_BLURB,
-  MINIMUM_PUBLISHABLE_SCORE,
   changeSet,
   firstChangeLine,
   readRebuildStored,
   collectGaps,
-  computeCompleteness,
   firstTool,
   galleryThreshold,
   getApprovedLayers,
@@ -938,7 +932,6 @@ function BuildPageBody() {
     };
   });
 
-  const completeness = viewerIsCreator ? computeCompleteness(build, tree, nodeTypes) : null;
   const delta = firstChangeLine(stored.data?.get(build.id)?.first ?? null, tree) ?? (source.data ? deltaLine(serialiseChangeSet(changeSet(source.data, record))) : null);
   const timeline = timelineFrom(record.events);
   const hasRebuilds = (rebuilds.data ?? []).length > 0;
@@ -1133,7 +1126,6 @@ function BuildPageBody() {
         description={shareDescription({
           outcome: build.outcome,
           makerName: makerName.data ?? null,
-          reproductionCount: build.reproduction_count,
         })}
         path={`/b2/${build.slug}`}
         ogType="article"
@@ -1255,14 +1247,6 @@ function BuildPageBody() {
         }}
         proof={{
           details: [...proofDetails(build, tree), ...((inCollections.data ?? 0) > 0 ? [{ label: "Collections", value: inCollectionsText(inCollections.data as number) }] : [])],
-          completeness: completeness
-            ? {
-                score: completeness.score,
-                publishAt: MINIMUM_PUBLISHABLE_SCORE,
-                galleryAt: galleryThreshold(build.shape),
-                next: completeness.missing[0]?.copy ?? null,
-              }
-            : null,
         }}
         anatomy={{
           parts,

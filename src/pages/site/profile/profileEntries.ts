@@ -14,7 +14,7 @@ import type { BuildDisplay } from "@/lib/profile/settings";
 import { cardOf } from "@/pages/site/builds/mapsModel";
 
 import type { FeedEntry } from "./ProfileFeed";
-import { buildDisplayOf, noteHeading, rebuiltFromLine, repliedToLine } from "./profileFeedModel";
+import { buildDisplayOf, rebuiltFromLine, repliedToLine } from "./profileFeedModel";
 
 export interface EntryContext {
   maker: { id: string; handle: string; name: string; avatarUrl: string | null };
@@ -69,7 +69,6 @@ export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry
           makerName: context.maker.name,
           makerAvatar: context.maker.avatarUrl,
           modelsUsed: build.models_used ?? [],
-          plaqueBuild: build,
           classification: build.classifiedAs ?? null,
           engagement: context.engagement(build.id),
         },
@@ -92,28 +91,6 @@ export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry
         pinned,
         card,
         repliedTo: { text: repliedToLine(item.root?.author?.handle ?? null, item.root?.spaces[0]?.name ?? null), to },
-      };
-    }
-    case "repro_note": {
-      const { note } = item;
-      return {
-        kind: "repro_note",
-        key: item.key,
-        id: item.id,
-        heading: `${noteHeading(note.makerHandle, note.title, note.model)}${note.worked ? "it worked" : "it didn't work"}`,
-        pinned,
-        lead: noteHeading(note.makerHandle, note.title, note.model),
-        note: {
-          kind: "repro_note",
-          key: item.key,
-          at: item.at,
-          runner: { id: context.maker.id, handle: context.maker.handle, name: context.maker.name, avatarUrl: context.maker.avatarUrl },
-          buildTitle: note.title,
-          href: `/b2/${note.slug}`,
-          model: note.model,
-          note: note.note,
-          worked: note.worked,
-        },
       };
     }
   }

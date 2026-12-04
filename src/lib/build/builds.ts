@@ -34,7 +34,7 @@ import {
 // (`sessions`, `sessions_meta`: the sessions made here, their app and their day, and which were added the CA-12 way), and a
 // record without it showed none of them after a reload.
 export const BUILD_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, reproduction_count, last_confirmed_at, last_confirmed_model, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id, post_doc, making";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id, post_doc, making";
 
 /**
  * SV-03 P2: BUILD_COLUMNS without `post_doc` and `making`, the two large ones. A list of builds (a maker's builds, their
@@ -43,7 +43,7 @@ export const BUILD_COLUMNS =
  * One string literal for the same reason as above: PostgREST parses the list at the type level.
  */
 export const BUILD_LIST_COLUMNS =
-  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, reproduction_count, last_confirmed_at, last_confirmed_model, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id";
+  "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, cost_setup, cost_monthly, currency, time_to_first_result, completeness, parent_build_id, root_build_id, forked_from_event_id, source_content_item_id, monetisation_type, price_gbp, donation_enabled, created_at, updated_at, published_at, rebuild_note, rebuild_count, source_title_at_fork, source_handle_at_fork, solves_node_id";
 
 /** A build as a list reads it: the header with no post and no making. */
 export type BuildListRow = Omit<Build, "post_doc" | "making">;
@@ -419,46 +419,33 @@ export async function listDraftBuildsByCreator(
 }
 
 /** UX-03 P6: what Home's "Your published builds" reads of each build. */
-export const PUBLISHED_LIST_COLUMNS = "id, slug, title, published_at, reproduction_count";
+export const PUBLISHED_LIST_COLUMNS = "id, slug, title, published_at";
 
 export interface PublishedBuildRow {
   id: string;
   slug: string;
   title: string;
   published_at: string | null;
-  reproduction_count: number | null;
 }
 
 /** The statuses a build is live in. */
 const LIVE_STATUSES = ["published", "gallery"];
 
-/**
- * UX-03 P6: a creator's live builds, newest published first, at most `limit`, with how many they have in all and how many of
- * those anyone has reproduced. Two requests, started together: the rows with an exact count, and a head count of the reproduced.
- */
+/** UX-03 P6: a creator's live builds, newest published first, at most `limit`, with how many they have in all (an exact count). */
 export async function listPublishedBuildsByCreator(
   creatorId: string,
   { limit }: { limit: number }
-): Promise<{ rows: PublishedBuildRow[]; total: number; reproduced: number }> {
-  const [list, reproduced] = await Promise.all([
-    supabase
-      .from("builds")
-      .select(PUBLISHED_LIST_COLUMNS, { count: "exact" })
-      .eq("creator_id", creatorId)
-      .in("status", LIVE_STATUSES)
-      .order("published_at", { ascending: false })
-      .limit(limit),
-    supabase
-      .from("builds")
-      .select("id", { count: "exact", head: true })
-      .eq("creator_id", creatorId)
-      .in("status", LIVE_STATUSES)
-      .gt("reproduction_count", 0),
-  ]);
+): Promise<{ rows: PublishedBuildRow[]; total: number }> {
+  const list = await supabase
+    .from("builds")
+    .select(PUBLISHED_LIST_COLUMNS, { count: "exact" })
+    .eq("creator_id", creatorId)
+    .in("status", LIVE_STATUSES)
+    .order("published_at", { ascending: false })
+    .limit(limit);
   if (list.error) throw buildLayerError("listPublishedBuildsByCreator", list.error);
-  if (reproduced.error) throw buildLayerError("listPublishedBuildsByCreator (reproduced)", reproduced.error);
   const rows = (list.data ?? []) as unknown as PublishedBuildRow[];
-  return { rows, total: list.count ?? rows.length, reproduced: reproduced.count ?? 0 };
+  return { rows, total: list.count ?? rows.length };
 }
 
 /** Delete a build. Nodes and events go with it — the FKs cascade. */

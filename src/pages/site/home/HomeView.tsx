@@ -23,7 +23,6 @@ import { Button } from "@/components/brand/Button";
 import { FilterChip } from "@/components/brand/FilterChip";
 import { Glyph } from "@/components/brand/Glyph";
 import { IconButton } from "@/components/brand/IconButton";
-import { LampBar } from "@/components/brand/LampDot";
 import { FeedPost } from "@/components/gallery/FeedPost";
 import { X_FEED, xGrid } from "@/components/gallery/xFeed";
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
@@ -56,7 +55,6 @@ import {
   type HomePerson,
   type HomeFilter,
   type HomeRebuildPost,
-  type HomeReproNote,
   type HomeRequestRow,
   type HomeSessionRow,
   type HomeSinceRow,
@@ -480,49 +478,11 @@ export function BuildItem({ item, srcByPath, now, onNear }: { item: HomeBuildPos
           makerName={item.maker.name}
           makerAvatar={item.maker.avatarUrl ?? null}
           modelsUsed={item.modelsUsed}
-          plaqueBuild={item.plaque}
           classification={item.classification}
           engagement={item.engagement}
           now={now}
           x="desktop"
         />
-      </div>
-    </FeedItemFrame>
-  );
-}
-
-/** The profile's own first line over a run note. Home does not draw run notes; the profile does until its own prompt. */
-export function NoteItem({ item, now, heading }: { item: HomeReproNote; now: number; heading?: ReactNode }) {
-  const handle = atHandle(item.runner.handle) ?? "Someone";
-  return (
-    <FeedItemFrame height={80} divided data-kind="repro_note" data-testid="home-feed-item">
-      <div style={{ display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) auto", columnGap: 12, alignItems: "start", padding: "12px 4px" }}>
-        <span style={{ justifySelf: "center", display: "inline-flex" }}>
-          <Avatar size={28} userId={item.runner.id} name={item.runner.name} hue={item.runner.hue} src={item.runner.avatarUrl} />
-        </span>
-        <div style={{ minWidth: 0 }}>
-          {heading ? <div>{heading}</div> : <div>
-            <span style={{ fontWeight: 500 }}>{handle}</span> <span style={{ color: t.text2 }}>ran</span>{" "}
-            <PlainLink to={item.href} style={{ fontWeight: 500 }}>
-              {item.buildTitle}
-            </PlainLink>
-            {item.worked ? (
-              <span style={{ color: t.text2 }}>{`, and it worked${item.model ? ` on ${item.model}` : ""}`}</span>
-            ) : (
-              <>
-                <span style={{ color: t.breakageInk }}>, and it didn&rsquo;t work</span>
-                {item.model ? <span style={{ color: t.text2 }}>{` on ${item.model}`}</span> : null}
-              </>
-            )}
-          </div>}
-          {item.note ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, ...text(13, 400, t.text2) }}>
-              {item.worked ? <LampBar width={8} /> : null}
-              {`"${item.note}"`}
-            </div>
-          ) : null}
-        </div>
-        <span style={text(13, 400, t.label)}>{shortAgo(item.at, now)}</span>
       </div>
     </FeedItemFrame>
   );

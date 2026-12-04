@@ -6,7 +6,7 @@
 
 import { BuildCard, CardCredit, COVER_HEIGHT } from "@/components/brand/BuildCard";
 import { CoverFallback } from "@/components/brand/CoverFallback";
-import { fixturePlaque, fixtures, FIXTURE_NOW, type FixtureBuild } from "@/dev/designFixtures";
+import { fixtures, type FixtureBuild } from "@/dev/designFixtures";
 
 import { Example, Row, Section } from "./parts";
 
@@ -38,8 +38,6 @@ function Card({ build, rebuilt, gap }: { build: FixtureBuild; rebuilt?: boolean;
       coverHeight={COVER_HEIGHT.catalogue}
       credit={<CardCredit rebuiltFrom={rebuilt ? build.rebuilt_from : null} by={build.maker} />}
       delta={rebuilt ? build.change_summary : null}
-      build={fixturePlaque(build)}
-      now={FIXTURE_NOW.getTime()}
       categories={build.part_categories}
       gap={gap}
     />

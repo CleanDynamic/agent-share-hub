@@ -32,7 +32,6 @@ import { MEDIA_WIDTH } from "@/components/build/MediaFigure";
 import { stillFor, useSignedMedia, type CardMedia } from "@/components/gallery/cardMedia";
 import { useAuth } from "@/contexts/AuthContext";
 import { refreshUnreadNotifications } from "@/hooks/useUnreadNotifications";
-import { countPeopleWhoRanMyBuildsThisWeek, getRunsOfMyBuilds } from "@/lib/build/runs";
 import {
   getNotifications,
   getUnreadCount,
@@ -48,13 +47,12 @@ import type { GetNotificationsResult } from "@/lib/notifications/getNotification
 
 import { useLoadingCeiling } from "@/components/shell/PageArrival";
 import { useRegisterPageBar } from "@/components/shell/phoneBarRegistry";
-import { ActivityView, type ActivityListProps, type ActivityLoad, type ActivityRuns } from "./ActivityView";
-import { isSaverComment, activityRowOf, countKinds, groupByDay, runsLabel, scaleSeries, type ActivityRow } from "./activityModel";
+import { ActivityView, type ActivityListProps } from "./ActivityView";
+import { isSaverComment, activityRowOf, countKinds, groupByDay, type ActivityRow } from "./activityModel";
 
 /** Notifications per page. */
 const PAGE_SIZE = 50;
 /** The chart's window. */
-const RUN_DAYS = 90;
 /** The list and the count are kept fresh by the channel; this is only for a return visit. */
 const STALE_MS = 30_000;
 /** The orb and the chart move when a run arrives; otherwise a few minutes is as fresh as they mean to be. */
@@ -153,30 +151,12 @@ export function ActivityPage() {
 
   /* ── the right column ── */
 
-  const peopleQuery = useQuery({
-    queryKey: ["build", "countPeopleWhoRanMyBuildsThisWeek", userId],
-    enabled: Boolean(userId),
-    queryFn: () => countPeopleWhoRanMyBuildsThisWeek(userId as string),
-    staleTime: FIGURES_STALE_MS,
-  });
-
-  const runsQuery = useQuery({
-    queryKey: ["build", "getRunsOfMyBuilds", userId, RUN_DAYS],
-    enabled: Boolean(userId),
-    queryFn: () => getRunsOfMyBuilds(userId as string, RUN_DAYS),
-    staleTime: FIGURES_STALE_MS,
-  });
-
   /* ── live ── */
 
   const arrived = useCallback(
     (row: NotificationRow) => {
       void qc.invalidateQueries({ queryKey: ["notifications", "getNotifications", userId] });
       void qc.invalidateQueries({ queryKey: ["notifications", "getUnreadCount", userId] });
-      if (row.notification_type === "reproduced") {
-        void qc.invalidateQueries({ queryKey: ["build", "countPeopleWhoRanMyBuildsThisWeek", userId] });
-        void qc.invalidateQueries({ queryKey: ["build", "getRunsOfMyBuilds", userId] });
-      }
     },
     [qc, userId],
   );
@@ -276,24 +256,6 @@ export function ActivityPage() {
     read: late ? undefined : listQuery,
   };
 
-  const runs: ActivityLoad<ActivityRuns> = runsQuery.data
-    ? {
-        status: "ready",
-        data: {
-          values: scaleSeries(runsQuery.data.series),
-          markerIndex: runsQuery.data.rebuildLiveIndex,
-          label: runsLabel(runsQuery.data.series, runsQuery.data.rebuildLiveIndex),
-        },
-      }
-    : runsQuery.isError
-      ? { status: "error", onRetry: () => void runsQuery.refetch(), error: runsQuery.error }
-      : { status: "loading" };
-
-  const peopleError =
-    peopleQuery.isError && peopleQuery.data === undefined
-      ? { onRetry: () => void peopleQuery.refetch(), error: peopleQuery.error }
-      : undefined;
-
   // G18: drawn again when the session's phase moves, so allFailed below is read again (it holds while checking).
   useSessionPhase();
   return (
@@ -306,12 +268,7 @@ export function ActivityPage() {
         unread={typeof unreadQuery.data === "number" ? unreadQuery.data : null}
         live={live}
         kindCounts={kindCounts}
-        peopleThisWeek={typeof peopleQuery.data === "number" ? peopleQuery.data : null}
-        peopleError={peopleError}
-        runs={runs}
-        peopleRead={peopleQuery}
-        runsRead={runsQuery}
-        pageFailed={allFailed([listQuery, peopleQuery, runsQuery]) ? [listQuery, peopleQuery, runsQuery] : undefined}
+        pageFailed={allFailed([listQuery]) ? [listQuery] : undefined}
         writeError={writeError}
         onOpen={open}
         onMarkAllRead={markAll}

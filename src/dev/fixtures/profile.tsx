@@ -58,7 +58,6 @@ const REPLY = post("r-1", "Trim to the nearest silence first. It fixed it for me
 export const profileItems: ProfileFeedItem[] = [
   { kind: "topic", key: "topic:t-scoring", id: TOPIC.id, at: minutes(5), pinned: 1, post: TOPIC },
   { kind: "build", key: "build:call-notes", id: "call-notes", at: minutes(60), pinned: null, build: homeBuild("build"), display: null },
-  { kind: "repro_note", key: "repro_note:n1", id: "n1", at: minutes(120), pinned: null, note: { buildId: "b-clip", slug: "podcast-clipper", title: "Podcast clipper", makerHandle: "kit", model: "Opus 5.5", worked: true, note: "Worked first time on a 40 minute episode." } },
   { kind: "reply", key: "reply:r-1", id: REPLY.id, at: minutes(200), pinned: null, post: REPLY, root: KIT_TOPIC },
   { kind: "build", key: "build:call-notes-local", id: "call-notes-local", at: minutes(600), pinned: null, build: homeBuild("rebuild"), display: "map" },
 ];

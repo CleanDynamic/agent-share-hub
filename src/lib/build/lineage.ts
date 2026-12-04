@@ -47,7 +47,6 @@ export interface RebuildTreeRow {
   title: string;
   creator_id: string;
   published_at: string | null;
-  reproduction_count: number;
   rebuild_note: string | null;
   /** Attached by getRebuildTree; absent on rows straight from the function. */
   maker?: RebuildTreeMaker | null;
@@ -63,7 +62,6 @@ export interface RebuildTreeNode {
   title: string;
   creator_id: string;
   published_at: string | null;
-  reproduction_count: number;
   rebuild_note: string | null;
   maker: RebuildTreeMaker | null;
   /** Its rebuilds, in the order the rows arrived: oldest first. */
@@ -108,7 +106,6 @@ export function buildTree(rows: readonly RebuildTreeRow[]): RebuildTreeNode | nu
     title: row.title,
     creator_id: row.creator_id,
     published_at: row.published_at,
-    reproduction_count: row.reproduction_count,
     rebuild_note: row.rebuild_note,
     maker: row.maker ?? null,
     children: [],
@@ -189,18 +186,16 @@ export async function getRebuildTree(rootId: string): Promise<RebuildTreeNode | 
   return buildTree(rows.map((row) => ({ ...row, maker: byId.get(row.creator_id) ?? null })));
 }
 
-/** When one build in a family was made, and when it was last confirmed working. */
+/** When one build in a family was made. */
 export interface BuildClock {
   created_at: string;
-  last_confirmed_at: string | null;
 }
 
 /**
- * The two clocks a drawn family reads (UI-P31), by build id: when each build
- * was made — siblings stand in that order — and when each was last confirmed
- * working, which is what lights, dims or leaves dark its lamp (plaqueState).
+ * The clock a drawn family reads (UI-P31), by build id: when each build
+ * was made — siblings stand in that order.
  *
- * rebuild_tree returns neither, and widening its RETURNS TABLE is a migration;
+ * rebuild_tree does not return it, and widening its RETURNS TABLE is a migration;
  * this is one request by id instead, named columns, capped at the family's own
  * row cap plus one (a draft drawn into the family is not one of its rows). A
  * build the reader cannot see is simply absent from the map.
@@ -211,16 +206,13 @@ export async function getBuildClocks(ids: readonly string[]): Promise<Map<string
 
   const { data, error } = await supabase
     .from("builds")
-    .select("id, created_at, last_confirmed_at")
+    .select("id, created_at")
     .in("id", wanted)
     .limit(wanted.length);
   if (error) throw buildLayerError("getBuildClocks", error);
 
   return new Map(
-    ((data ?? []) as Array<BuildClock & { id: string }>).map(({ id, created_at, last_confirmed_at }) => [
-      id,
-      { created_at, last_confirmed_at },
-    ]),
+    ((data ?? []) as Array<BuildClock & { id: string }>).map(({ id, created_at }) => [id, { created_at }]),
   );
 }
 
