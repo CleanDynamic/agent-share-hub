@@ -163,7 +163,7 @@ export interface ColumnsMenu {
   /** BF-10 (C9): `group` heads the options under it; options of a group come together. */
   options: readonly { id: ColumnId; name: string; group?: string; on: boolean; locked?: boolean; move?: { left: boolean; right: boolean } }[];
   onToggle: (id: ColumnId) => void;
-  /** Prompt 21: each column's own group (Identity, Classification, Proof, Structure, OpenBuilds), for the phone's Columns sheet,
+  /** Prompt 21: each column's own group (Identity, Classification, Use, Structure, OpenBuilds), for the phone's Columns sheet,
       where the shown columns are not set apart (they cannot be moved there). Absent: the options' own groups. */
   groups?: Readonly<Partial<Record<ColumnId, string>>>;
   /** BF-13 (C6): a shown column one place left or right; the keyboard's way to what a head's drag does. */
@@ -581,7 +581,7 @@ function Footer({ columns, footer, scrolled }: { columns: readonly ColumnId[]; f
 /** The columns whose value is a number the cards can show. The first three of these the reader chose, in their order. */
 const CARD_NUMBERS: ReadonlySet<ColumnId> = new Set(["steps", "rebuilds", "likes", "cost"]);
 
-const GROUP_ORDER = ["Identity", "Classification", "Proof", "Structure", "OpenBuilds"] as const;
+const GROUP_ORDER = ["Identity", "Classification", "Use", "Structure", "OpenBuilds"] as const;
 
 function numbersOf(columns: readonly ColumnId[], row: TableRowView): PhoneNumber[] {
   return columns

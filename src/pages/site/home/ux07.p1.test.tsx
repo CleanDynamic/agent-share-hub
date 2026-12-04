@@ -89,7 +89,6 @@ describe("UX-07 P1: the Topics filter", () => {
     expect(matchesFilter("topic", "asks")).toBe(true);
     expect(matchesFilter("reply_group", "asks")).toBe(true);
     expect(matchesFilter("build", "asks")).toBe(false);
-    expect(matchesFilter("repro_note", "asks")).toBe(false);
     expect(matchesFilter("topic", "builds")).toBe(false);
     expect(matchesFilter("topic", "all")).toBe(true);
   });

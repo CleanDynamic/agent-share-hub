@@ -10,7 +10,6 @@ import {
   feedWaitsForSession,
   filterOf,
   homeItemOf,
-  isHomeFeedRow,
   type HomeFeedRow,
   matchesFilter,
   newerThan,
@@ -47,7 +46,6 @@ function row(over: Partial<BuildFeedRow> = {}): BuildFeedRow {
     cover_path: null,
     cover_kind: null,
     cover_poster_path: null,
-    repro_worked: null,
     ...over,
   };
 }
@@ -76,8 +74,6 @@ describe("matchesFilter", () => {
     expect(matchesFilter("rebuild", "all")).toBe(true);
     expect(matchesFilter("rebuild", "rebuilds")).toBe(true);
     expect(matchesFilter("rebuild", "builds")).toBe(false);
-    expect(matchesFilter("repro_note", "all")).toBe(true);
-    expect(matchesFilter("repro_note", "builds")).toBe(false);
     expect(matchesFilter("topic", "asks")).toBe(true);
     expect(matchesFilter("topic", "builds")).toBe(false);
   });
@@ -85,20 +81,12 @@ describe("matchesFilter", () => {
 
 const DAY = 86_400_000;
 const none: HomeItemContext = { details: new Map(), engagement: () => undefined };
-/** A feed row Home draws: a run note is not one. */
+/** A feed row Home draws. */
 const feedRow = (over: Partial<BuildFeedRow> = {}): HomeFeedRow => {
-  const item = toFeedItem(row(over));
-  if (!isHomeFeedRow(item)) throw new Error("a run note");
-  return item;
+  return toFeedItem(row(over));
 };
 
 describe("the feed's items", () => {
-  it("leaves a run note out of the rows Home draws", () => {
-    expect(isHomeFeedRow(toFeedItem(row({ item_kind: "repro_note", repro_user_username: "kit", repro_note: "Worked first time.", repro_worked: true })))).toBe(false);
-    expect(isHomeFeedRow(toFeedItem(row()))).toBe(true);
-    expect(isHomeFeedRow(toFeedItem(row({ item_kind: "rebuild" })))).toBe(true);
-  });
-
   it("gives a build post its read post when the batch has it, and the feed row's build until then", () => {
     const feed = feedRow();
     const before = homeItemOf(feed, none);
@@ -159,13 +147,11 @@ describe("sinceSection", () => {
     expect(sinceSection([], now - 2 * 86_400_000, now)).toBeNull();
   });
 
-  it("keeps the rebuilds of the reader's builds and drops runs and out-of-date notes", async () => {
+  it("keeps the rebuilds of the reader's builds", async () => {
     const { sinceSection, sinceHeading } = await import("./homeModel");
     const section = sinceSection(
       [
-        { ...base, id: "run:1", kind: "run", runner: person, worked: false, model: "gpt-5", note: null },
         { ...base, id: "rebuild:2", kind: "rebuild", rebuildId: "b2", rebuildSlug: "call-notes-2", rebuildTitle: "On a local model", rebuilder: person },
-        { ...base, id: "stale:b1", kind: "stale" },
       ],
       now - 2 * 86_400_000,
       now,
@@ -175,10 +161,6 @@ describe("sinceSection", () => {
     expect(sinceHeading(2)).toBe("2 rebuilds of your builds");
   });
 
-  it("is left out when there are only runs", async () => {
-    const { sinceSection } = await import("./homeModel");
-    expect(sinceSection([{ ...base, id: "run:1", kind: "run", runner: person, worked: true, model: null, note: null }], now - 86_400_000, now)).toBeNull();
-  });
 });
 
 describe("UX-01 P5: the feed's key and when it may start", () => {

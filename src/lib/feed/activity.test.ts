@@ -30,24 +30,16 @@ const NOW = Date.parse("2026-10-28T12:00:00.000Z");
 const SINCE = new Date(NOW - 2 * DAY).toISOString();
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 
-const build = (over: Record<string, unknown> = {}) => ({ id: "b1", slug: "call-notes", title: "Call notes", creator_id: "u1", status: "published", last_confirmed_at: ago(1), published_at: ago(30), ...over });
+const build = (over: Record<string, unknown> = {}) => ({ id: "b1", slug: "call-notes", title: "Call notes", creator_id: "u1", status: "published", published_at: ago(30), ...over });
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   calls.length = 0;
-  tables = { builds: [build()], build_saves: [], build_reproductions: [], profiles: [{ id: "u2", username: "kit", display_name: "Kit" }] };
+  tables = { builds: [build()], build_saves: [], profiles: [{ id: "u2", username: "kit", display_name: "Kit" }] };
 });
 
 describe("listActivityFor", () => {
-  it("returns a run by someone else on a build the reader made", async () => {
-    tables.build_reproductions = [{ id: "r1", build_id: "b1", user_id: "u2", confirmed_at: ago(0.5), model_used: "opus-5.5", worked: true, note: " fine " }];
-    const [event] = await listActivityFor({ userId: "u1", since: SINCE });
-    expect(event).toMatchObject({ kind: "run", id: "run:r1", role: "maker", buildSlug: "call-notes", worked: true, model: "opus-5.5", note: "fine", runner: { handle: "kit" } });
-    const read = calls.find((c) => c.table === "build_reproductions");
-    expect(read?.filters).toContainEqual(["neq", "user_id", "u1"]);
-  });
-
   it("returns a rebuild of a build the reader saved, as a saver", async () => {
     tables.builds = [];
     tables.build_saves = [{ build: build({ id: "b9", slug: "triage", title: "Triage", creator_id: "u3" }) }];
@@ -57,37 +49,28 @@ describe("listActivityFor", () => {
     expect(events.find((e) => e.kind === "rebuild")).toMatchObject({ role: "saver", buildId: "b9", rebuildId: "b2", rebuildSlug: "triage-2", rebuilder: { handle: "kit" } });
   });
 
-  it("returns a build that went stale since `since`, and not one that was already stale", async () => {
-    tables.builds = [build({ id: "fresh-then", last_confirmed_at: ago(121) }), build({ id: "old", slug: "old", last_confirmed_at: ago(300) })];
-    // 121 days ago confirmed: stale now (>120), fresh two days ago (119). 300 days: stale at both times.
-    const events = await listActivityFor({ userId: "u1", since: SINCE });
-    const stale = events.filter((e) => e.kind === "stale");
-    expect(stale.map((e) => e.buildId)).toEqual(["fresh-then"]);
-  });
-
-  it("leaves out an event at or before `since`", async () => {
-    tables.build_reproductions = [{ id: "r1", build_id: "b1", user_id: "u2", confirmed_at: ago(3), model_used: null, worked: false, note: null }];
-    await listActivityFor({ userId: "u1", since: SINCE });
-    const read = calls.find((c) => c.table === "build_reproductions");
-    expect(read?.filters).toContainEqual(["gt", "confirmed_at", SINCE]);
-  });
-
   it("starts every hop-2 read together, and reads nothing for a reader with no builds", async () => {
     tables.builds = [];
     expect(await listActivityFor({ userId: "u1", since: SINCE })).toEqual([]);
     expect(calls.map((c) => c.table).sort()).toEqual(["build_saves", "builds"].sort());
   });
 
-  it("savedOnly reads neither the reader's builds nor their requests, and leaves out a saved build they made", async () => {
+  it("savedOnly does not read the reader's own builds", async () => {
     tables.builds = [];
-    tables.build_saves = [{ build: build({ id: "b9", creator_id: "u3" }) }, { build: build({ id: "b1" }) }];
-    tables.build_reproductions = [
-      { id: "r1", build_id: "b9", user_id: "u2", confirmed_at: ago(1), model_used: null, worked: true, note: null },
-      { id: "r2", build_id: "b1", user_id: "u2", confirmed_at: ago(1), model_used: null, worked: true, note: null },
-    ];
-    const events = await listActivityFor({ userId: "u1", since: SINCE, savedOnly: true });
-    expect(events.map((e) => [e.id, e.role])).toEqual([["run:r1", "saver"]]);
+    tables.build_saves = [{ build: build({ id: "b9", creator_id: "u3" }) }];
+    await listActivityFor({ userId: "u1", since: SINCE, savedOnly: true });
     expect(calls.find((c) => c.table === "builds")?.filters).not.toContainEqual(["eq", "creator_id", "u1"]);
+  });
+
+  it("orders newest first and cuts to the limit", async () => {
+    tables.build_saves = [{ build: build({ id: "b9", slug: "triage", title: "Triage", creator_id: "u3" }) }];
+    tables.builds = [
+      { id: "b2", slug: "triage-2", title: "Triage 2", creator_id: "u2", parent_build_id: "b9", published_at: ago(1.5) },
+      { id: "b3", slug: "triage-3", title: "Triage 3", creator_id: "u2", parent_build_id: "b9", published_at: ago(0.2) },
+    ];
+    const events = await listActivityFor({ userId: "u1", since: SINCE, limit: 1 });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "rebuild", rebuildId: "b3" });
   });
 
   it("savedOnly reports a saved step whose source was edited since it was saved, and one whose source is gone (SV-19)", async () => {
@@ -118,12 +101,4 @@ describe("listActivityFor", () => {
     expect(calls.some((c) => c.table === "saved_items" || c.table === "build_nodes")).toBe(false);
   });
 
-  it("orders newest first and cuts to the limit", async () => {
-    tables.build_reproductions = [
-      { id: "r1", build_id: "b1", user_id: "u2", confirmed_at: ago(1.5), model_used: null, worked: true, note: null },
-      { id: "r2", build_id: "b1", user_id: "u2", confirmed_at: ago(0.2), model_used: null, worked: false, note: null },
-    ];
-    const events = await listActivityFor({ userId: "u1", since: SINCE, limit: 1 });
-    expect(events.map((e) => e.id)).toEqual(["run:r2"]);
-  });
 });

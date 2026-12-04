@@ -13,8 +13,8 @@ describe("parseGalleryParams", () => {
     expect(parse("")).toEqual({ lens: "all", madeFor: [], madeWith: [], query: null });
   });
 
-  it("reads each of the four lenses", () => {
-    for (const lens of ["all", "proven", "rebuilt", "unsolved"]) {
+  it("reads each of the three lenses", () => {
+    for (const lens of ["all", "rebuilt", "unsolved"]) {
       expect(parse(`lens=${lens}`).lens).toBe(lens);
     }
   });
@@ -50,9 +50,9 @@ describe("galleryHref", () => {
         query: "inbox agent",
         madeWith: ["Claude"],
         madeFor: ["lawyers", "designers"],
-        lens: "proven",
+        lens: "rebuilt",
       }),
-    ).toBe("/builds?lens=proven&for=lawyers&for=designers&with=Claude&q=inbox+agent");
+    ).toBe("/builds?lens=rebuilt&for=lawyers&for=designers&with=Claude&q=inbox+agent");
   });
 
   it("drops what the gallery does not recognise", () => {
@@ -65,7 +65,7 @@ describe("galleryHref", () => {
       "lens=unsolved",
       "lens=rebuilt&for=lawyers&with=Claude&with=n8n&q=invoice+chaser",
       "for=a%26b&q=%25off%20%26%20on",
-      "lens=proven&q=caf%C3%A9",
+      "lens=rebuilt&q=caf%C3%A9",
     ];
     for (const search of addresses) {
       const once = parse(search);
@@ -101,14 +101,14 @@ describe("shapes (UI-P28)", () => {
 
 describe("SV-11: the view, open and the resting sort", () => {
   it("reads view, model and sort, and writes them back in their places", () => {
-    const params = parse("q=inbox&sort=newest&model=sonnet-5-5&for=lawyers&view=maps");
-    expect(params).toMatchObject({ view: "maps", model: "sonnet-5-5", sort: "newest", madeFor: ["lawyers"], query: "inbox" });
-    expect(galleryHref(params)).toBe("/builds?view=maps&for=lawyers&model=sonnet-5-5&sort=newest&q=inbox");
+    const params = parse("q=inbox&sort=rebuilt&model=sonnet-5-5&for=lawyers&view=maps");
+    expect(params).toMatchObject({ view: "maps", model: "sonnet-5-5", sort: "rebuilt", madeFor: ["lawyers"], query: "inbox" });
+    expect(galleryHref(params)).toBe("/builds?view=maps&for=lawyers&model=sonnet-5-5&sort=rebuilt&q=inbox");
   });
 
-  it("leaves the defaults out: the Table, any model, most reproduced", () => {
-    expect(parse("view=table&sort=reproduced")).toEqual({ lens: "all", madeFor: [], madeWith: [], query: null });
-    expect(galleryHref({ sort: "reproduced" })).toBe("/builds");
+  it("leaves the defaults out: the Table, any model, newest first", () => {
+    expect(parse("view=table&sort=newest")).toEqual({ lens: "all", madeFor: [], madeWith: [], query: null });
+    expect(galleryHref({ sort: "newest" })).toBe("/builds");
   });
 
   it("drops the retired views, a model the registry does not name and a sort it does not know", () => {
@@ -120,7 +120,7 @@ describe("SV-11: the view, open and the resting sort", () => {
   it("reads open=1 as the Open requests filter and writes it after f", () => {
     expect(parse("open=1").open).toBe(true);
     expect(parse("open=yes").open).toBeUndefined();
-    expect(galleryHref({ facets: ["field:education"], open: true, sort: "newest" })).toBe("/builds?f=field%3Aeducation&open=1&sort=newest");
+    expect(galleryHref({ facets: ["field:education"], open: true, sort: "rebuilt" })).toBe("/builds?f=field%3Aeducation&open=1&sort=rebuilt");
   });
 
   // BF-12 gave `by` a new meaning, a Table column to sort by in the browser; the board's tab values (by=makers) are not columns.
@@ -152,9 +152,9 @@ describe("TF-14 — the tool parameter", () => {
 
 describe("CA-13 P12 — the pattern parameter", () => {
   it("reads one of the three, writes it after tool and before sort, and drops anything else", () => {
-    const params = parse("sort=confirmed&pattern=router&tool=lovable");
+    const params = parse("sort=rebuilt&pattern=router&tool=lovable");
     expect(params).toMatchObject({ pattern: "router", tool: "lovable" });
-    expect(galleryHref(params)).toBe("/builds?tool=lovable&pattern=router&sort=confirmed");
+    expect(galleryHref(params)).toBe("/builds?tool=lovable&pattern=router&sort=rebuilt");
     expect(parse("pattern=nonsense")).toEqual({ lens: "all", madeFor: [], madeWith: [], query: null });
     expect(galleryHref(parse("pattern=structured-output"))).toBe("/builds?pattern=structured-output");
   });

@@ -74,9 +74,8 @@ describe("CoverFallback under the refined look", () => {
 });
 
 describe("BuildCard's cover under the refined look", () => {
-  const build = { reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: null };
   it("hangs in an unlit framed work: the card's one lamp is the picture lamp", () => {
-    const html = refined(<BuildCard to="/b2/x" title="Inbox sorter" cover={<CoverFallback seed="x" radius={2} />} build={build} />);
+    const html = refined(<BuildCard to="/b2/x" title="Inbox sorter" cover={<CoverFallback seed="x" radius={2} />} />);
     expect(html).toContain('data-ui="framed-work"');
     expect(html).not.toContain("data-lit");
   });

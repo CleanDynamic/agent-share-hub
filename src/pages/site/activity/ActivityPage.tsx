@@ -22,7 +22,6 @@
    reads everything again from the server. */
 
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
-import { allFailed } from "@/components/pagestate/pageStateModel";
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
@@ -256,7 +255,7 @@ export function ActivityPage() {
     read: late ? undefined : listQuery,
   };
 
-  // G18: drawn again when the session's phase moves, so allFailed below is read again (it holds while checking).
+  // G18: drawn again when the session's phase moves.
   useSessionPhase();
   return (
     <>
@@ -268,7 +267,6 @@ export function ActivityPage() {
         unread={typeof unreadQuery.data === "number" ? unreadQuery.data : null}
         live={live}
         kindCounts={kindCounts}
-        pageFailed={allFailed([listQuery]) ? [listQuery] : undefined}
         writeError={writeError}
         onOpen={open}
         onMarkAllRead={markAll}

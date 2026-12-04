@@ -60,7 +60,6 @@ import {
   partCategories,
   type GalleryLens,
 } from "@/lib/build/gallery";
-import { STALE_AFTER_DAYS } from "@/lib/build/signals";
 
 const of = (method: string) => calls.filter((entry) => entry.method === method);
 const requests = () => of("request");
@@ -81,34 +80,13 @@ describe("the gallery's lenses", () => {
     searchHits = [];
   });
 
-  it("names four lenses, All first", () => {
-    expect(GALLERY_LENSES).toEqual(["all", "proven", "rebuilt", "unsolved"]);
+  it("names three lenses, All first", () => {
+    expect(GALLERY_LENSES).toEqual(["all", "rebuilt", "unsolved"]);
   });
 
   it("adds nothing under All", async () => {
     await listGallery({ lens: "all" });
     expect(lensFilters()).toEqual({ gte: [], openAsk: false, bountyEmbed: false });
-  });
-
-  it("adds reproduced-at-least-once and confirmed within the stale window under Proven", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-28T12:00:00Z"));
-    try {
-      await listGallery({ lens: "proven" });
-    } finally {
-      vi.useRealTimers();
-    }
-
-    const cutoff = new Date(
-      Date.parse("2026-09-28T12:00:00Z") - STALE_AFTER_DAYS * 86_400_000,
-    ).toISOString();
-    expect(lensFilters()).toEqual({
-      gte: [
-        ["reproduction_count", 1],
-        ["last_confirmed_at", cutoff],
-      ],
-      openAsk: false, bountyEmbed: false,
-    });
   });
 
   it("adds rebuilt-at-least-once under Rebuilt", async () => {

@@ -189,7 +189,7 @@ export function panelSections(state: PanelState): FilterSection[] {
     if (chosen && !options.some((option) => option.checked)) options.push({ key: chosen.id, label: chosen.name, count: 0, checked: true });
     sections.push({ kind: "word", id: "model", name: "Model", group: "Classification", order: state.order, value: chosen?.name ?? "Any", options: inOrder(options, state.order) });
   }
-  rangeSections(["rebuilds", "likes"], "Proof");
+  rangeSections(["rebuilds", "likes"], "Use");
   const shapeValue = state.shapes.length === 1 ? shapeWord(state.shapes[0]) : state.shapes.length > 1 ? `${state.shapes.length} chosen` : "Any";
   sections.push({ kind: "word", id: "shape", name: "Shape", group: "Structure", order: state.order, value: shapeValue, options: inOrder(GALLERY_SHAPES.map((shape) => ({ key: shape, label: shapeWord(shape), count: 0, checked: state.shapes.includes(shape) })), state.order) });
   rangeSections(["steps", "sessions"], "Structure");
@@ -559,11 +559,11 @@ export function placedColumn(chosen: readonly ColumnId[], id: ColumnId, index: n
 export const columnsLabel = (chosen: readonly ColumnId[], countsLive: boolean): string => `${chosen.length} of ${availableColumns(countsLive).length}`;
 
 /** BF-10 (C9): the chooser's groups, the dialog's four after Identity, each in the order it lists its columns. */
-export type ColumnGroup = "Identity" | "Classification" | "Proof" | "Structure" | "OpenBuilds";
+export type ColumnGroup = "Identity" | "Classification" | "Use" | "Structure" | "OpenBuilds";
 const COLUMN_GROUPS: readonly (readonly [ColumnGroup, readonly ColumnId[]])[] = [
   ["Identity", ["build", "published"]],
   ["Classification", ["built", "field", "works", "cost", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill"]],
-  ["Proof", ["rebuilds", "likes"]],
+  ["Use", ["rebuilds", "likes"]],
   ["Structure", ["shape", "steps", "sessions", "patterns"]],
   ["OpenBuilds", ["open"]],
 ];

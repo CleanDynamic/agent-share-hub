@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseGalleryParams } from "@/lib/build/galleryParams";
 
-import { activeChips, histogramOf, medianOf, panelSections, tableFooter, toggled, withRange, withoutChip, withoutRunFilters } from "./buildsModel";
+import { activeChips, histogramOf, medianOf, panelSections, tableFooter, toggled, withRange, withoutChip } from "./buildsModel";
 import type { RangeSection } from "./BuildsFiltersView";
 
 const params = (search: string) => parseGalleryParams(new URLSearchParams(search));
@@ -112,21 +112,13 @@ describe("the proof (SV-23 P2)", () => {
   it("is a choice of one: choosing the held value clears it, another replaces it", () => {
     expect(toggled(params("model=opus-5-5"), "model", "opus-5-5").model).toBeUndefined();
     expect(toggled(params(""), "model", "opus-5-5").model).toBe("opus-5-5");
-    expect(toggled(params("within=7"), "within", "within:30").within).toBe(30);
-    expect(toggled(params("within=7"), "within", "within:7").within).toBeUndefined();
-    expect(toggled(params("state=stale"), "state", "state:confirmed").state).toBe("confirmed");
-    expect(toggled(params("state=stale"), "state", "state:stale").state).toBeUndefined();
   });
 
-  it("has a chip for each, in words, and removing it clears only it", () => {
+  it("has a chip for the model, in words, and removing it clears only it", () => {
     const chosen = params("model=opus-5-5&within=30&state=stale&reps=2");
-    // An address from before Synth 08 may still carry the run filters; they have no chip, and the page reads them away (`withoutRunFilters`).
+    // An address from before Synth 08 may still carry the run filters; the page does not read them, so they have no chip.
     expect(activeChips(chosen).map((chip) => [chip.name, chip.value])).toEqual([["Model", "Opus 5.5"]]);
-    expect(withoutRunFilters(chosen)).toMatchObject({ within: undefined, state: undefined, ranges: undefined, model: "opus-5-5" });
     expect(withoutChip(chosen, "model").model).toBeUndefined();
-    expect(withoutChip(chosen, "within").within).toBeUndefined();
-    expect(withoutChip(chosen, "state").state).toBeUndefined();
-    expect(withoutChip(chosen, "within").state).toBe("stale");
   });
 
 });
@@ -136,15 +128,15 @@ describe("the proof (SV-23 P2)", () => {
 describe("the groups", () => {
   const ALL = { ...STATE, counts: { "field:education": 2 }, patterns: [], spread: { reproductions: new Map(), rebuilds: new Map(), likes: new Map(), steps: new Map(), sessions: new Map() }, worksOn: [{ model: { id: "opus-5-5", name: "Opus 5.5" }, builds: 3 }] as never };
 
-  it("every section carries its group, and the groups are Classification, Proof, Structure and OpenBuilds in that order", () => {
+  it("every section carries its group, and the groups are Classification, Use, Structure and OpenBuilds in that order", () => {
     const sections = panelSections(ALL);
     const groups = sections.map((section) => section.group);
-    expect([...new Set(groups)]).toEqual(["Classification", "Proof", "Structure", "OpenBuilds"]);
+    expect([...new Set(groups)]).toEqual(["Classification", "Use", "Structure", "OpenBuilds"]);
     const of = (group: string) => sections.filter((section) => section.group === group).map((section) => section.id);
     expect(of("Classification")).toHaveLength(16);
     expect(of("Classification")).toContain("model");
     expect(of("Classification")).toContain("stack");
-    expect(of("Proof")).toEqual(["rebuilds", "likes"]);
+    expect(of("Use")).toEqual(["rebuilds", "likes"]);
     /* Patterns has no value yet, so it follows the rest of Structure (Part 2). */
     expect(of("Structure")).toEqual(["shape", "steps", "sessions", "pattern"]);
     expect(of("OpenBuilds")).toEqual(["open"]);

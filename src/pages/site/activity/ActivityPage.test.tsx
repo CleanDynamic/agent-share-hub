@@ -21,8 +21,6 @@ const getUnreadCount = vi.fn();
 const markNotificationRead = vi.fn();
 const markAllNotificationsRead = vi.fn();
 const resolveNotificationCovers = vi.fn();
-const countPeople = vi.fn();
-const getRuns = vi.fn();
 const refreshUnread = vi.fn();
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -32,10 +30,6 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: auth.user, isLoggedIn: Boolean(auth.user), loading: false }),
 }));
 vi.mock("@/hooks/useUnreadNotifications", () => ({ refreshUnreadNotifications: (...args: unknown[]) => refreshUnread(...args) }));
-vi.mock("@/lib/build/runs", () => ({
-  countPeopleWhoRanMyBuildsThisWeek: (...args: unknown[]) => countPeople(...args),
-  getRunsOfMyBuilds: (...args: unknown[]) => getRuns(...args),
-}));
 vi.mock("@/lib/notifications/covers", () => ({ resolveNotificationCovers: (...args: unknown[]) => resolveNotificationCovers(...args) }));
 vi.mock("@/lib/notifications", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifications")>()),
@@ -125,23 +119,16 @@ beforeEach(() => {
   markNotificationRead.mockResolvedValue(undefined);
   markAllNotificationsRead.mockResolvedValue(undefined);
   resolveNotificationCovers.mockResolvedValue(new Map([["build-1", null]]));
-  countPeople.mockResolvedValue(4);
-  getRuns.mockResolvedValue({ series: Array.from({ length: 90 }, (_, i) => i % 5), rebuildLiveIndex: 40 });
 });
 
 describe("ActivityPage loading", () => {
-  it("loads the list, the count, the people and the runs through the data layer, and draws them", async () => {
+  it("loads the list and the count through the data layer, and draws them", async () => {
     mount();
     expect(await screen.findAllByTestId("activity-row")).toHaveLength(2);
     expect(await screen.findByText("1 unread · live")).toBeTruthy();
-    // Synth 12: the run-based count and the runs chart are still read, and no longer drawn.
-    expect(await screen.findByText("1 person this week")).toBeTruthy();
-    expect(screen.queryByRole("img", { name: /runs of your builds/ })).toBeNull();
 
     expect(getNotifications).toHaveBeenCalledWith({ userId: "viewer-1", limit: 50, offset: 0 });
     expect(getUnreadCount).toHaveBeenCalledWith("viewer-1");
-    expect(countPeople).toHaveBeenCalledWith("viewer-1");
-    expect(getRuns).toHaveBeenCalledWith("viewer-1", 90);
     expect(channel.userId).toBe("viewer-1");
   });
 
@@ -160,14 +147,12 @@ describe("ActivityPage loading", () => {
     expect(resolveNotificationCovers).toHaveBeenCalledWith(["build-1", "build-2"]);
   });
 
-  it("does not hold the list back for a slow chart, and draws a refused count as nothing", async () => {
-    getRuns.mockReturnValue(new Promise(() => undefined));
+  it("draws a refused count as nothing", async () => {
     getUnreadCount.mockRejectedValue(new Error("refused"));
     mount();
     expect(await screen.findAllByTestId("activity-row")).toHaveLength(2);
     await waitFor(() => expect(getUnreadCount).toHaveBeenCalled());
     expect(screen.queryByText(/unread/)).toBeNull();
-    expect(screen.queryByRole("img", { name: /runs of your builds/ })).toBeNull();
   });
 
   it("asks for the next fifty when a page is full, and stops when one is not", async () => {
@@ -208,8 +193,6 @@ describe("ActivityPage loading", () => {
     mount();
     expect(getNotifications).not.toHaveBeenCalled();
     expect(getUnreadCount).not.toHaveBeenCalled();
-    expect(countPeople).not.toHaveBeenCalled();
-    expect(getRuns).not.toHaveBeenCalled();
     expect(screen.getByTestId("activity-loading")).toBeTruthy();
   });
 });
@@ -301,23 +284,14 @@ describe("ActivityPage reading", () => {
 });
 
 describe("ActivityPage live", () => {
-  it("reads the list and the count again when a notification arrives, and the orb and the chart too for a run", async () => {
+  it("reads the list and the count again when a notification arrives", async () => {
     mount();
     expect(await screen.findAllByTestId("activity-row")).toHaveLength(2);
-    await waitFor(() => expect(getRuns).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(countPeople).toHaveBeenCalledTimes(1));
     expect(typeof channel.arrive).toBe("function");
 
     act(() => channel.arrive?.({ notification_type: "like" }));
     await waitFor(() => expect(getNotifications).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(2));
-    expect(countPeople).toHaveBeenCalledTimes(1);
-    expect(getRuns).toHaveBeenCalledTimes(1);
-
-    act(() => channel.arrive?.({ notification_type: "reproduced" }));
-    await waitFor(() => expect(countPeople).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(getRuns).toHaveBeenCalledTimes(2));
-    expect(getNotifications).toHaveBeenCalledTimes(3);
   });
 
   it("says live only while the channel is up, and Reconnecting while it is not (Synth 12)", async () => {

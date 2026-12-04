@@ -84,14 +84,11 @@ describe("the calculations", () => {
     expect(calculationsFor("field")).toEqual(["common"]);
     expect(calculationsFor("skill")).toEqual(["common"]);
     expect(calculationsFor("build")).toEqual([]);
-    expect(calculationsFor("runs")).toEqual([]);
   });
 
   it("work out from the rows on the page, leaving out a row with no count", () => {
     expect(calculate({ column: "steps", kind: "sum" }, rows)).toBe("14");
     expect(calculate({ column: "steps", kind: "median" }, rows)).toBe("7");
-    expect(calculate({ column: "reproductions", kind: "sum" }, rows)).toBe("8");
-    expect(calculate({ column: "reproductions", kind: "median" }, rows)).toBe("3");
     expect(calculate({ column: "field", kind: "common" }, rows)).toBe("Sales");
     expect(calculate({ column: "tools", kind: "common" }, rows)).toBe("Claude Code");
   });
@@ -110,7 +107,7 @@ describe("the calculations", () => {
   });
 
   it("make the menu from the drawn columns that can have one, with the ones added ticked", () => {
-    const options = calculationOptions([{ column: "steps", kind: "sum" }], ["build", "steps", "field", "runs"]);
+    const options = calculationOptions([{ column: "steps", kind: "sum" }], ["build", "steps", "field"]);
     expect(options.map((option) => option.column)).toEqual(["steps", "field"]);
     expect(options[0].kinds).toEqual([{ kind: "sum", label: "Sum", on: true }, { kind: "median", label: "Median", on: false }]);
     expect(options[1].kinds).toEqual([{ kind: "common", label: "Most common", on: false }]);
@@ -150,7 +147,6 @@ describe("the four new columns", () => {
   it("Published is how long ago, as Last confirmed writes it", () => {
     const at = "2026-11-08T12:00:00Z";
     expect(extra({ publishedAt: at }).published).toBe("2d ago");
-    expect(tableRow({ ...base, }, NOW).confirmed).toBe("2d ago");
     expect(extra({ publishedAt: null }).published).toBe("");
   });
 
@@ -196,11 +192,11 @@ describe("BF-13 the reader's order", () => {
   });
 
   it("placedColumn: a column dropped at an index lands there among the reader's columns", () => {
-    const chosen = ["build", "field", "tools", "steps", "reproductions"] as const;
+    const chosen = ["build", "field", "tools", "steps", "rebuilds"] as const;
     expect(placedColumn(chosen, "field", 3)).toEqual(["build", "tools", "steps", "field", "reproductions"]);
     expect(placedColumn(chosen, "steps", 1)).toEqual(["build", "steps", "field", "tools", "reproductions"]);
-    expect(placedColumn(chosen, "tools", 0)).toEqual(["build", "tools", "field", "steps", "reproductions"]);
-    expect(placedColumn(chosen, "field", 99)).toEqual(["build", "tools", "steps", "reproductions", "field"]);
+    expect(placedColumn(chosen, "tools", 0)).toEqual(["build", "tools", "field", "steps", "rebuilds"]);
+    expect(placedColumn(chosen, "field", 99)).toEqual(["build", "tools", "steps", "rebuilds", "field"]);
     expect(placedColumn(chosen, "build", 3)).toEqual([...chosen]);
   });
 

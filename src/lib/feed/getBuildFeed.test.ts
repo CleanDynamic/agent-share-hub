@@ -40,7 +40,6 @@ function row(over: Partial<BuildFeedRow> = {}): BuildFeedRow {
     cover_path: null,
     cover_kind: null,
     cover_poster_path: null,
-    repro_worked: null,
     ...over,
   };
 }
@@ -91,21 +90,6 @@ describe("the maker on every kind of item (UI-P27)", () => {
     expect(toFeedItem(row({ item_kind: "rebuild", parent_build_id: "b0" }))).toMatchObject({ kind: "rebuild", maker });
   });
 
-  it("gives a reproduction note the build it is about, beside the reproducer's handle", () => {
-    const item = toFeedItem(
-      row({
-        item_kind: "repro_note",
-        repro_note: "worked first try",
-        repro_user_username: "ada",
-        reproduction_count: 9,
-        last_confirmed_at: "2026-09-18T10:00:00.000Z",
-      }),
-    );
-
-    expect(item).toMatchObject({ kind: "repro_note", handle: "ada", maker });
-    if (item.kind !== "repro_note") throw new Error("expected a note");
-    expect(item.build).toMatchObject({ id: "b1", reproduction_count: 9, last_confirmed_at: "2026-09-18T10:00:00.000Z" });
-  });
 });
 
 // UX-04 P6: the two kinds that carry posts, and the function that predates them.

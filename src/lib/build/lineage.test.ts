@@ -144,12 +144,10 @@ describe("buildTree", () => {
       row("r", null, 0, { }),
       row("a", "r", 1, { rebuild_note: "Swapped the model", }),
     ]);
-    expect(tree?.reproduction_count).toBe(5);
     expect(tree?.children[0]).toMatchObject({
       slug: "slug-a",
       title: "Build a",
       rebuild_note: "Swapped the model",
-      reproduction_count: 2,
       maker: null,
     });
   });

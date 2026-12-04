@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { confirmedCutoff, type BuildsTableBuild } from "@/lib/build/gallery";
+import { type BuildsTableBuild } from "@/lib/build/gallery";
 import type { GalleryParams } from "@/lib/build/galleryParams";
 import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
 
@@ -47,24 +47,7 @@ describe("BF-14 meets: one evaluator per countable filter", () => {
     expect(meets(build({ modelsUsed: [] }), "model", { ...base, model: model.id }, NOW)).toBe(false);
   });
 
-  it("within: last confirmed at or after the cutoff from the start of today; never run is out", () => {
-    const params = { ...base, within: 30 as const };
-    const cutoff = confirmedCutoff(30, new Date(NOW));
-    expect(meets(build({ }), "within", params, NOW)).toBe(true);
-    expect(meets(build({ }), "within", params, NOW)).toBe(false);
-    expect(meets(build({ }), "within", params, NOW)).toBe(false);
-  });
-
-  it("state: run, and confirmed in the 120-day window or before it", () => {
-    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(true);
-    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(false);
-    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(true);
-    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(false);
-  });
-
   it("the ranges: from and to on the counts, a build with no steps left out", () => {
-    expect(meets(build({ }), "reproductions", { ...base, ranges: { } }, NOW)).toBe(true);
-    expect(meets(build({ }), "reproductions", { ...base, ranges: { } }, NOW)).toBe(false);
     expect(meets(build({ rebuildCount: 9 }), "rebuilds", { ...base, ranges: { rebuilds: { max: 8 } } }, NOW)).toBe(false);
     expect(meets(build({ likeCount: 0 }), "likes", { ...base, ranges: { likes: { max: 8 } } }, NOW)).toBe(true);
     expect(meets(build({ stepCount: 12 }), "steps", { ...base, ranges: { steps: { min: 5, max: 30 } } }, NOW)).toBe(true);
