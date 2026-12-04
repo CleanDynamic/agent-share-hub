@@ -88,7 +88,7 @@ test.describe("the rebuild page, with the sample", () => {
     await expect(page.getByTestId("change-row")).toHaveCount(isPhone(page) ? 5 : 7);
     await expect(page.getByTestId("rebuild-credit-line")).toHaveText("Rebuilt from Invoice triage agent by @maya");
     // One thing is missing, so Publish says no, and the missing thing is the way on.
-    await expect(page.getByRole("button", { name: "Publish rebuild" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Post rebuild" })).toBeDisabled();
     await expect(page.getByTestId("rebuild-next")).toHaveAttribute("href", "/compose/sample-draft?from=rebuild");
     if (isPhone(page)) {
       await expect(page.getByRole("heading", { level: 1, name: "Multi-currency triage" })).toBeVisible();
