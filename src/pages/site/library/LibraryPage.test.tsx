@@ -93,7 +93,6 @@ function card(n: number): GalleryBuild {
     repo_url: null,
     hero_node_id: null,
     cover_media_id: null,
-    completeness: 90,
     published_at: "2026-09-01T00:00:00.000Z",
     parent_build_id: null,
     rebuild_count: 0,

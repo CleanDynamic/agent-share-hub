@@ -46,7 +46,7 @@ export function sandboxViewProps(which: SandboxFixture = "fox", state: DesignSta
 
     save: "saved",
     onRetrySave: noop,
-    missing: [{ key: "evidence", label: PUBLISH_WORDS.evidence }],
+    missing: [{ key: "step", label: PUBLISH_WORDS.step }],
     slug: fox ? "a-fox-poster-k3f9x1" : "bakery-homepage-p2m8z4",
     published: null,
     publishing: false,

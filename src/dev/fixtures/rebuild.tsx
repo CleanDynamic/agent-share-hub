@@ -19,7 +19,6 @@ type ChangeRow = [kind: "header" | ChangeRowKind, name: string, value: string];
 
 interface RebuildSample {
   title: string;
-  readiness_pct: number;
   missing: string;
   changes: ChangeRow[];
   family: FamilyRow[];
@@ -85,7 +84,6 @@ export function rebuildFixture(viewport: "desktop" | "mobile" = "desktop"): Omit
     family: familyFixture(),
     changes: changesFixture(viewport),
     readiness: {
-      pct: rebuild.readiness_pct,
       headline: "One thing before it can be published",
       next: rebuild.missing,
       ready: false,

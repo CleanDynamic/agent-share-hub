@@ -14,8 +14,6 @@ import type { MediaCrop } from "@/lib/build/thread";
 
 import type { ProfileSettings } from "./settings";
 
-export type ProfileLevel = "reader" | "builder" | "creator" | "curator";
-
 export interface ProfileSummary {
   id: string;
   displayName: string;
@@ -24,7 +22,6 @@ export interface ProfileSummary {
   coverUrl: string | null;
   isVerified: boolean;
   isPrivate: boolean;
-  level: ProfileLevel;
   derivedBio: string | null;
   customBio: string | null;
   joinedAt: string;

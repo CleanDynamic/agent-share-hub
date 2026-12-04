@@ -1,18 +1,12 @@
-// What the record itself is still missing (CS-14: the reproduction and freshness
-// signals that used to live here are gone). Whether enough of the record is
-// written down to follow it at all.
+// What the record itself still lacks, as a list of things to do. It is a checklist for the composer's side panel and nothing
+// more: nothing here is scored, stored or shown as a number, and nothing here decides whether a build can be posted (that is
+// publishCheck.ts: a title and one step).
 //
-// COMPLETENESS IS SHAPE-RELATIVE. A prompt that lands its outcome, the prompt
-// itself and one result is a finished record. An app with those three and
-// nothing else is missing the link, the cost and the prerequisites. So the
-// rule table below is data, one entry per shape, and every shape's rule set
-// clears MINIMUM_PUBLISHABLE_SCORE on the same three items: an outcome line,
-// one instruction or artefact node, one evidence node.
+// THE LIST IS SHAPE-RELATIVE. A prompt needs an outcome line, the prompt itself and one result. An app with those three and
+// nothing else still lacks the link, the cost and the prerequisites. So the rule table below is data, one entry per shape.
 //
-// WHAT THIS FILE WILL NOT DO. It reports a number and a list of instructions.
-// It does not judge the build, and it does not judge the person: `missing`
-// reads "add what it costs to run", never "no cost information". The number is
-// how much of the shape's record is filled in, nothing more.
+// WHAT THIS FILE WILL NOT DO. It does not judge the build, and it does not judge the person: `missing` reads "add what it
+// costs to run", never "no cost information".
 
 import {
   type Build,
@@ -47,8 +41,6 @@ export interface MissingItem {
 }
 
 export interface Completeness {
-  /** 0-100: how much of this shape's record is filled in. */
-  score: number;
   /** In rule order, so the first item is the one worth doing first. */
   missing: MissingItem[];
 }
@@ -67,100 +59,60 @@ export type CompletenessSource = Pick<
   | "repo_url"
 >;
 
-/**
- * The three items the minimum publishable record is made of. Every shape's
- * rules weight these so that having them, and nothing else, clears
- * MINIMUM_PUBLISHABLE_SCORE.
- */
-const CORE_WEIGHT = 20;
-
-/** A header field that makes a record followable rather than merely readable. */
-const CONTEXT_WEIGHT = 6;
-
-/** The one node or link a particular shape is not itself without. */
-const ANCHOR_WEIGHT = 10;
-
-/** Three core items out of any shape's rules land at or above this. */
-export const MINIMUM_PUBLISHABLE_SCORE = 60;
-
-/**
- * The three items a record cannot be published without.
- *
- * PUBLICATION IS NOT GATED ON THE SCORE, and this list is why it does not have
- * to be. MINIMUM_PUBLISHABLE_SCORE is what the weights above are calibrated
- * against; these keys are what the publish control actually tests, one at a
- * time, so it can name the missing piece instead of reporting a number a
- * creator cannot act on. Every shape's rules open with exactly these three, so
- * the two never disagree.
- */
-export const MINIMUM_PUBLISHABLE_KEYS: readonly RequirementKey[] = [
-  "outcome",
-  "instruction_or_artefact",
-  "evidence",
-] as const;
+/** The three rows every shape's list opens with. */
+const CORE_KEYS: readonly RequirementKey[] = ["outcome", "instruction_or_artefact", "evidence"] as const;
 
 export interface ShapeRequirement {
   key: RequirementKey;
-  weight: number;
 }
 
 /** What each shape asks for. Shared by every shape, in this order, first. */
-const CORE: ShapeRequirement[] = MINIMUM_PUBLISHABLE_KEYS.map((key) => ({
-  key,
-  weight: CORE_WEIGHT,
-}));
+const CORE: ShapeRequirement[] = CORE_KEYS.map((key) => ({ key }));
 
 const AUDIENCE: ShapeRequirement[] = [
-  { key: "made_for", weight: CONTEXT_WEIGHT },
-  { key: "made_with", weight: CONTEXT_WEIGHT },
+  { key: "made_for" },
+  { key: "made_with" },
 ];
 
 const RUNNING_COST: ShapeRequirement[] = [
-  { key: "cost", weight: CONTEXT_WEIGHT },
-  { key: "time_to_first_result", weight: CONTEXT_WEIGHT },
+  { key: "cost" },
+  { key: "time_to_first_result" },
 ];
 
-/**
- * The rule table. One entry per shape, each a list of weighted requirements.
- *
- * The three shapes that ship something runnable ask for nine things, weighted
- * to total 100. A prompt asks for five, weighted to total 72. That is what
- * "shape-relative" means in practice: the same three core items earn 60 of an
- * app's 100 and 60 of a prompt's 72, and both records are publishable.
- */
+/** The rule table. One entry per shape, each a list of requirements in the order they are shown. */
 export const SHAPE_RULES: Record<BuildShape, ShapeRequirement[]> = {
   app: [
     ...CORE,
     ...AUDIENCE,
     ...RUNNING_COST,
-    { key: "prerequisite", weight: CONTEXT_WEIGHT },
-    { key: "link", weight: ANCHOR_WEIGHT },
+    { key: "prerequisite" },
+    { key: "link" },
   ],
   agent: [
     ...CORE,
     ...AUDIENCE,
     ...RUNNING_COST,
-    { key: "prerequisite", weight: CONTEXT_WEIGHT },
-    { key: "link", weight: ANCHOR_WEIGHT },
+    { key: "prerequisite" },
+    { key: "link" },
   ],
   workflow: [
     ...CORE,
     ...AUDIENCE,
     ...RUNNING_COST,
-    { key: "prerequisite", weight: CONTEXT_WEIGHT },
-    { key: "link", weight: ANCHOR_WEIGHT },
+    { key: "prerequisite" },
+    { key: "link" },
   ],
   // A prompt is the artefact. There is nothing to deploy, nothing to stand up
   // first, and no monthly bill.
   prompt: [...CORE, ...AUDIENCE],
   // The dataset node is the thing itself; without it the record describes
   // something the reader cannot get hold of.
-  dataset: [...CORE, ...AUDIENCE, { key: "dataset", weight: ANCHOR_WEIGHT }],
+  dataset: [...CORE, ...AUDIENCE, { key: "dataset" }],
   // A study is its comparison. The finding without the run behind it is a
   // claim.
-  study: [...CORE, ...AUDIENCE, { key: "comparison", weight: ANCHOR_WEIGHT }],
-  media: [...CORE, ...AUDIENCE, { key: "cost", weight: CONTEXT_WEIGHT }],
-  technique: [...CORE, ...AUDIENCE, { key: "prerequisite", weight: CONTEXT_WEIGHT }],
+  study: [...CORE, ...AUDIENCE, { key: "comparison" }],
+  media: [...CORE, ...AUDIENCE, { key: "cost" }],
+  technique: [...CORE, ...AUDIENCE, { key: "prerequisite" }],
   other: [...CORE, ...AUDIENCE],
 };
 
@@ -230,7 +182,7 @@ const REQUIREMENTS: Record<RequirementKey, Requirement> = {
 };
 
 /**
- * How much of this shape's record is filled in, and what to do next.
+ * What this shape's record still lacks, and what to do next.
  *
  * `tree` is the PLACED tree, as getNodeTree returns it. Tray nodes never count
  * — unplaced material is not part of the record — and nodes flagged is_gap do
@@ -261,22 +213,14 @@ export function computeCompleteness(
   const rules = SHAPE_RULES[build.shape as BuildShape] ?? SHAPE_RULES.other;
   const present = collectPresence(tree, nodeTypes);
 
-  let total = 0;
-  let earned = 0;
   const missing: MissingItem[] = [];
 
   for (const rule of rules) {
     const requirement = REQUIREMENTS[rule.key];
-    total += rule.weight;
-    if (requirement.met(build, present)) {
-      earned += rule.weight;
-    } else {
-      missing.push({ key: rule.key, copy: requirement.copy });
-    }
+    if (!requirement.met(build, present)) missing.push({ key: rule.key, copy: requirement.copy });
   }
 
-  const score = total === 0 ? 100 : Math.round((earned / total) * 100);
-  return { score, missing };
+  return { missing };
 }
 
 /** Which node types and categories the placed tree actually contains. */

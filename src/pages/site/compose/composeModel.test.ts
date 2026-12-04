@@ -20,40 +20,26 @@ import {
   UNTITLED,
 } from "./composeModel";
 
-const missing = (...keys: string[]) => ({ missing: keys.map((key) => ({ key, copy: "" })) }) as never;
-
 describe("missingForPublish", () => {
-  it("is everything before the draft exists", () => {
-    expect(missingForPublish({ title: "", completeness: null })).toEqual([
-      "evidence",
-      "title",
-      "outcome",
-      "instruction_or_artefact",
-    ]);
+  it("is a title and a step before the draft has either", () => {
+    expect(missingForPublish({ title: "", hasStep: false })).toEqual(["title", "step"]);
   });
 
-  it("keeps the canvas's order, whatever order the registry reports", () => {
-    const keys = missingForPublish({
-      title: "",
-      completeness: missing("instruction_or_artefact", "outcome", "evidence"),
-    });
-    expect(keys).toEqual(["evidence", "title", "outcome", "instruction_or_artefact"]);
+  it("names the one thing still missing", () => {
+    expect(missingForPublish({ title: "", hasStep: true })).toEqual(["title"]);
+    expect(missingForPublish({ title: "Pantry", hasStep: false })).toEqual(["step"]);
   });
 
   it("counts an untitled title as missing, and a real one as present", () => {
-    expect(missingForPublish({ title: UNTITLED, completeness: missing() })).toEqual(["title"]);
-    expect(missingForPublish({ title: "   ", completeness: missing() })).toEqual(["title"]);
-    expect(missingForPublish({ title: "Photo renamer", completeness: missing() })).toEqual([]);
-  });
-
-  it("ignores requirements that do not gate publishing", () => {
-    expect(missingForPublish({ title: "A", completeness: missing("made_for", "cost", "link") })).toEqual([]);
+    expect(missingForPublish({ title: UNTITLED, hasStep: true })).toEqual(["title"]);
+    expect(missingForPublish({ title: "   ", hasStep: true })).toEqual(["title"]);
+    expect(missingForPublish({ title: "Photo renamer", hasStep: true })).toEqual([]);
   });
 });
 
 describe("missingList", () => {
   it("joins with commas", () => {
-    expect(missingList(["title", "outcome"])).toBe("a title, a description");
+    expect(missingList(["title", "step"])).toBe("Add a title, Add a step");
   });
 });
 
@@ -195,13 +181,5 @@ describe("parseAmount", () => {
     expect(parseAmount("-3")).toBeUndefined();
     expect(parseAmount("abc")).toBeUndefined();
     expect(parseAmount("12.6", { whole: true })).toBe(13);
-  });
-});
-
-describe("CA-12 P8: a file never satisfies 'a prompt'", () => {
-  it("lists a prompt as missing when the build holds no prompt, agent or team, whatever the completeness says", () => {
-    expect(missingForPublish({ title: "T", completeness: { missing: [] }, hasPrompt: false })).toEqual(["instruction_or_artefact"]);
-    expect(missingForPublish({ title: "T", completeness: { missing: [] }, hasPrompt: true })).toEqual([]);
-    expect(missingForPublish({ title: "T", completeness: { missing: [] } })).toEqual([]);
   });
 });

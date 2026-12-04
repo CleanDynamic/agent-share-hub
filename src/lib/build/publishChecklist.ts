@@ -1,6 +1,6 @@
 /* CA-25: what Publish asks before it publishes. Pure.
 
-   THE CHECKLIST has two sections. Required is the four things `missingForPublish` names, in `PUBLISH_ORDER`, each with its
+   THE CHECKLIST has two sections. Required is the two things `missingForPublish` names (a title and a step), in `PUBLISH_ORDER`, each with its
    value once it is done, then what the checks stop on (`runtimeIssues.blockers`, the post's `threadHold`). Recommended is
    what is open and does not stop Publish: the sessions with no app, the Classification Card, and `runtimeIssues.reminders`.
    A recommended item that is done is not listed. The line counts what is still open in each section.
@@ -14,10 +14,10 @@ import { canSucceedLater } from "@/lib/errors/code";
 import { POSTING_COPY } from "./secretScan";
 import { postPlainText, splitThread, type ThreadDoc } from "./thread";
 
-export type ChecklistAction = "add_cover" | "add_title" | "add_description" | "add_prompt" | "go_to" | "show_apps" | "open_card" | "add_unsent" | "discard_unsent" | "remove_session";
+export type ChecklistAction = "add_title" | "add_prompt" | "go_to" | "show_apps" | "open_card" | "add_unsent" | "discard_unsent" | "remove_session";
 
 export interface ChecklistItem {
-  /** `evidence`, `title`, `outcome`, `instruction_or_artefact`, `blocker-0`, `thread`, `apps`, `card`, `reminder-0`. */
+  /** `title`, `step`, `blocker-0`, `thread`, `apps`, `card`, `reminder-0`. */
   key: string;
   section: "required" | "recommended";
   done: boolean;
@@ -119,10 +119,8 @@ export const CHECKLIST_COPY = {
 } as const;
 
 const REQUIRED_WORDS: Record<PublishKey, { words: string; action: { id: ChecklistAction; label: string } }> = {
-  evidence: { words: "Cover picture or video", action: { id: "add_cover", label: "Add cover" } },
   title: { words: "Title", action: { id: "add_title", label: "Add title" } },
-  outcome: { words: "Description", action: { id: "add_description", label: "Add description" } },
-  instruction_or_artefact: { words: "Prompt", action: { id: "add_prompt", label: "Add prompt" } },
+  step: { words: "Step", action: { id: "add_prompt", label: "Add step" } },
 };
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -133,9 +131,7 @@ const listOf = (numbers: readonly number[]): string => (numbers.length <= 1 ? nu
 export function publishChecklist(input: ChecklistInput): Checklist {
   const open = new Set(input.missing);
   const done = (key: PublishKey): string | null => {
-    if (key === "evidence") return input.cover === "video" ? "Video" : "Picture";
     if (key === "title") return input.title.trim();
-    if (key === "outcome") return input.description.trim();
     return plural(input.tiles, "step", "steps");
   };
   const required: ChecklistItem[] = PUBLISH_ORDER.map((key) => {

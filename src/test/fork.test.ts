@@ -477,8 +477,6 @@ describe("forkBuild and what it refuses to take", () => {
   it("does not inherit the source's earned numbers or its deployment", async () => {
     const fork = await forkBuild({ sourceBuildId: SOURCE });
 
-    expect(fork.reproduction_count).not.toBe(12);
-    expect(fork.last_confirmed_at).toBeFalsy();
     expect(fork.live_url).toBeFalsy();
     expect(fork.repo_url).toBeFalsy();
     expect(fork.published_at).toBeFalsy();

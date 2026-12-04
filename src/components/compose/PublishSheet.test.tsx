@@ -265,9 +265,9 @@ describe("the publish sheet", () => {
 
   // ACCEPTANCE 3 — the gate did not move with the surface.
   it("asks for what is left in the checklist's own words, and takes a press to the field", async () => {
-    // No description yet, so the row that asks for one is on the list — and
+    // No title yet, so the row that asks for one is on the list — and
     // that row is the reason the sheet's Publish is not armed.
-    getBuild.mockResolvedValue(publishable({ outcome: null }));
+    getBuild.mockResolvedValue(publishable({ title: "" }));
     renderCompose();
 
     const sheet = await openSheet();
@@ -275,16 +275,11 @@ describe("the publish sheet", () => {
     // Only what the Publish button is waiting on is listed: no optional items and no score.
     expect(sheet).not.toHaveTextContent("say who this is for");
 
-    // The description is the line the card renders, so its row goes to the
-    // header field rather than anywhere else.
-    fireEvent.click(
-      within(sheet).getByRole("button", {
-        name: /add the one line that says what this does for someone/i,
-      })
-    );
+    // The row goes to the title field in the bar above.
+    fireEvent.click(within(sheet).getByRole("button", { name: /add a title/i }));
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByTestId("outcome-input"));
+      expect(document.activeElement).toBe(document.querySelector('input[aria-label="Build title"]'));
     });
   });
 
@@ -391,7 +386,7 @@ describe("the publish sheet", () => {
 
   it("marks every checklist row with what it is and whether the button waits on it", async () => {
     getBuild.mockResolvedValue(
-      record(draft({ outcome: null }), [node("n1", "prompt", "The triage prompt")])
+      record(draft({ title: "" }), [node("n1", "prompt", "The triage prompt")])
     );
     renderCompose();
 
@@ -432,7 +427,7 @@ describe("the publish sheet", () => {
 
   it("gives Publish the kit's primary surface and says why, inline, when it refuses", async () => {
     getBuild.mockResolvedValue(
-      record(draft({ outcome: null }), [node("n1", "prompt", "The triage prompt")])
+      record(draft({ title: "" }), [node("n1", "prompt", "The triage prompt")])
     );
     renderCompose();
 

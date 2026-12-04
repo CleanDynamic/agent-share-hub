@@ -1,10 +1,8 @@
 /* UI-P47 — the composer's small rules, pure: what publishing still needs, how
    it is said, how "Who it's for" is parsed and what the status line reads.
 
-   WHAT PUBLISHING NEEDS is `computeCompleteness(...).missing` restricted to
-   `MINIMUM_PUBLISHABLE_KEYS`, plus the title. The title counts as missing when
-   it is empty or "Untitled build". The order is the canvas's, not the
-   registry's: a cover picture or video, a title, a description, a prompt.
+   WHAT PUBLISHING NEEDS is `publishNeeds` (publishCheck.ts): a title, and one step. The title counts as missing when
+   it is empty or "Untitled build". Each is one line under the Post button, with a link to where it is fixed.
 
    UI-P48 adds the words of Prompts, Your sessions, Made with and More details,
    and the overlay that keeps the composer's own node writes on screen while
@@ -14,12 +12,12 @@ import { promptModel, promptOrigin } from "@/lib/build/composePrompts";
 import { toolLabel, type MadeWithState } from "@/lib/build/making";
 import { numberSessions } from "@/lib/build/sessionNumbers";
 import type { SessionSummary } from "@/lib/build/sessions";
-import { MINIMUM_PUBLISHABLE_KEYS, type Completeness, type RequirementKey } from "@/lib/build/signals";
 import { nestNodes } from "@/lib/build/nodes";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { modelLabel } from "@/lib/models/registry";
 import { sessionDate, sessionSource } from "@/pages/site/drafts/draftsModel";
 import { hasTitle } from "@/lib/build/publish";
+import { PUBLISH_CHECK_COPY, PUBLISH_NEED_ORDER, publishNeeds, type PublishNeedKey } from "@/lib/build/publishCheck";
 import { SAVING_PAUSED } from "@/lib/copy/copy";
 
 export const UNTITLED = "Untitled build";
@@ -30,45 +28,26 @@ export const AUDIENCE_MAX = 4;
 /** The description's length. `builds.outcome` has no limit of its own, so this is the composer's. */
 export const DESCRIPTION_MAX = 200;
 
-export type PublishKey = "evidence" | "title" | "outcome" | "instruction_or_artefact";
+export type PublishKey = PublishNeedKey;
 
-/** The canvas's order. */
-export const PUBLISH_ORDER: readonly PublishKey[] = ["evidence", "title", "outcome", "instruction_or_artefact"];
+/** The order they are listed in. */
+export const PUBLISH_ORDER: readonly PublishKey[] = PUBLISH_NEED_ORDER;
 
-/** In plain words. */
-export const PUBLISH_WORDS: Record<PublishKey, string> = {
-  evidence: "a cover picture or video",
-  title: "a title",
-  outcome: "a description",
-  instruction_or_artefact: "a prompt",
-};
+/** In plain words, as a line: "Add a title". */
+export const PUBLISH_WORDS: Record<PublishKey, string> = PUBLISH_CHECK_COPY;
 
 /** SV-07 P8: the one rule every publish path uses (`hasTitle`): empty, or the title a new draft is given. */
 export const isUntitled = (title: string | null | undefined): boolean => !hasTitle(title);
 
 /**
- * What the build still needs before it can be published, in the canvas's order.
- * `completeness` is null before the draft exists, when everything is missing.
+ * What the build still needs before it can be posted, in order: a title, and one step. Empty when nothing is missing, and
+ * the Post button waits for it to be. Each key is one line under the button (`PUBLISH_WORDS`), linked to where it is fixed.
  */
-export function missingForPublish(input: {
-  title: string | null | undefined;
-  completeness: Pick<Completeness, "missing"> | null;
-  /**
-   * CA-12 P8: whether the build holds a prompt or an agent. A file never satisfies "a prompt", whatever category the
-   * registry gives it. Absent: the completeness decides, as before.
-   */
-  hasPrompt?: boolean;
-}): PublishKey[] {
-  const open = new Set<RequirementKey>(
-    input.completeness
-      ? input.completeness.missing.map((item) => item.key)
-      : (MINIMUM_PUBLISHABLE_KEYS as readonly RequirementKey[]),
-  );
-  if (input.hasPrompt === false) open.add("instruction_or_artefact");
-  return PUBLISH_ORDER.filter((key) => (key === "title" ? isUntitled(input.title) : open.has(key)));
+export function missingForPublish(input: { title: string | null | undefined; hasStep: boolean }): PublishKey[] {
+  return publishNeeds(input).map((need) => need.key);
 }
 
-/** "a cover picture or video, a title, a description, a prompt". */
+/** "Add a title, Add a step". */
 export function missingList(keys: readonly PublishKey[]): string {
   return keys.map((key) => PUBLISH_WORDS[key]).join(", ");
 }

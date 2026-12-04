@@ -29,7 +29,9 @@ describe("profile settings", () => {
     expect(s.feedFilter).toBe("notes");
     expect(s.buildDisplay).toBe("first_post");
     expect(s.notesVisible).toBe("followers");
-    expect(s.levelVisible).toBe("only_me");
+    // A stored level_visible from before CS-14b is read past, and never written back.
+    expect(Object.keys(s)).not.toContain("levelVisible");
+    expect(Object.keys(storedSettings(s))).not.toContain("level_visible");
   });
 
   it("keep the stored side order, each section once, and add any left out", () => {

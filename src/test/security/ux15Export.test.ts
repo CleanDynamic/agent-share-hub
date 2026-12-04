@@ -115,6 +115,16 @@ describe("the export", () => {
     for (const column of NEVER) expect(text, column).not.toContain(`"${column}"`);
   });
 
+  it("lists exactly these datasets, with none for a table CS-14b drops", () => {
+    expect(SOURCES.map((s) => s.key)).toEqual([
+      "profile", "builds", "drafts", "topics_and_replies", "build_likes", "entry_likes", "entry_reactions", "follows", "followers",
+      "saves", "build_saves", "collections", "comments", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
+    ]);
+    const dropped = ["build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
+    for (const source of SOURCES) expect(dropped, source.key).not.toContain(source.table);
+    expect(SOURCES.find((s) => s.key === "profile")?.columns.split(",").map((c) => c.trim())).not.toContain("level");
+  });
+
   it("lists no column that carries someone else's words or the site's secrets", () => {
     for (const source of SOURCES) {
       const columns = source.columns.split(",").map((c) => c.trim());

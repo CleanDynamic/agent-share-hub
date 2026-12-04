@@ -61,8 +61,6 @@ function renderBar({
             selectedNodeId={selectedNodeId}
             heroEligible={heroEligible}
             tree={[]}
-            nodeTypes={[]}
-            completeness={null}
             onPublish={() => Promise.reject(new Error("not under test"))}
             isPublishing={false}
             publishError={null}

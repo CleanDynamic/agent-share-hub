@@ -55,7 +55,6 @@ import type {
   Build,
   BuildPatch,
   BuildShape,
-  Completeness,
   NodeTree,
   NodeType,
   RequirementKey,
@@ -140,9 +139,6 @@ interface ComposeTopBarProps {
   heroEligible: boolean;
   /** The PLACED tree, for the publish readiness test. */
   tree: NodeTree[];
-  nodeTypes: NodeType[];
-  /** The hook's answer. This bar does not compute a second one. */
-  completeness: Completeness | null;
   /** Passed straight through. The optional note is the rebuild variant. */
   onPublish: (rebuildNote?: string | null, stored?: RebuildStored) => Promise<Build>;
   isPublishing: boolean;
@@ -406,8 +402,6 @@ export function ComposeTopBar({
   selectedNodeId,
   heroEligible,
   tree,
-  nodeTypes,
-  completeness,
   onPublish,
   isPublishing,
   publishError,
@@ -511,8 +505,6 @@ export function ComposeTopBar({
       <PublishControl
         build={build}
         tree={tree}
-        nodeTypes={nodeTypes}
-        completeness={completeness}
         onPublish={onPublish}
         isPublishing={isPublishing}
         publishError={publishError}

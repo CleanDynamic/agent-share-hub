@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const OPEN = { missing: ["evidence", "title"] as const, cardFilled: false, appless: [{ key: "s2", number: 2 }, { key: "s4", number: 4 }] };
+const OPEN = { missing: ["step", "title"] as const, cardFilled: false, appless: [{ key: "s2", number: 2 }, { key: "s4", number: 4 }] };
 
 describe("the checklist window", () => {
   it("opens on Publish while something is open, with its title, its line and both sections", async () => {
@@ -134,26 +134,16 @@ describe("the checklist's actions, each of which closes the window", () => {
     expect(screen.queryByTestId("publish-checklist")).toBeNull();
   };
 
-  it("Add cover goes to the post, with the caret in it", async () => {
-    view({ ...OPEN, missing: [...OPEN.missing] });
-    await choose("Add cover");
-    await waitFor(() => expect(document.activeElement?.getAttribute("contenteditable")).toBe("true"));
-  });
-
-  it("Add title opens the Card on its title, and Add description on its summary", async () => {
-    view({ ...OPEN, missing: ["title", "outcome"] });
+  it("Add title opens the Card on its title", async () => {
+    view({ ...OPEN, missing: ["title"] });
     await choose("Add title");
     await waitFor(() => expect(screen.getByTestId("sandbox-card")).toBeTruthy());
     await waitFor(() => expect(document.activeElement?.id).toBe("card-title"));
-    cleanup();
-    view({ ...OPEN, missing: ["title", "outcome"] });
-    await choose("Add description");
-    await waitFor(() => expect(document.activeElement?.id).toBe("card-summary"));
   });
 
-  it("Add prompt asks the page to put the cursor in the add field", async () => {
-    const { props } = view({ ...OPEN, missing: ["instruction_or_artefact"] });
-    await choose("Add prompt");
+  it("Add step asks the page to put the cursor in the add field", async () => {
+    const { props } = view({ ...OPEN, missing: ["step"] });
+    await choose("Add step");
     await waitFor(() => expect(props.onAddPromptFocus).toHaveBeenCalledTimes(1));
   });
 

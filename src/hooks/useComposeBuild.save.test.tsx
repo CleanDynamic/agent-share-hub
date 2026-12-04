@@ -32,17 +32,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A stored score the draft no longer has: what the old hook "corrected" with a PATCH on opening. */
-const STALE = 77;
-
 async function open(faults: Fault[] = []) {
   startAuditBackend({
     schema: REPO_SCHEMA,
     faults,
-    seed: (rows) => {
-      const draft = rows.builds.find((row) => row.id === DRAFT);
-      if (draft) draft.completeness = STALE;
-    },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -60,21 +53,19 @@ async function open(faults: Fault[] = []) {
 const lines = () => logged.mock.calls.map(([first]) => first).filter((first): first is string => typeof first === "string" && first.startsWith("[Compose]"));
 
 describe("CA-10 · the header save", () => {
-  it("opening a draft sends no PATCH, though its stored score is out of date", async () => {
-    const hook = await open();
-    expect(hook.result.current.build?.completeness).toBe(STALE);
-    expect(hook.result.current.completeness?.score).not.toBe(STALE);
+  it("opening a draft sends no PATCH", async () => {
+    await open();
     await act(() => new Promise((resolve) => setTimeout(resolve, SAVE_DEBOUNCE_MS + 400)));
     expect(patches()).toEqual([]);
   });
 
-  it("the score goes out with the maker's next real edit", async () => {
+  it("the maker's next real edit goes out alone, with no figure beside it", async () => {
     const hook = await open();
     act(() => hook.result.current.patchBuild({ title: "Pantry" }));
     await waitFor(() => expect(patches()).toHaveLength(1), { timeout: 3_000 });
     await waitFor(() => expect(hook.result.current.lastSavedAt).not.toBeNull());
     expect(hook.result.current.build?.title).toBe("Pantry");
-    expect(hook.result.current.build?.completeness).toBe(hook.result.current.completeness?.score);
+    expect(JSON.stringify(patches()[0])).not.toContain("completeness");
   });
 
   it("23514 stops after one try, keeps the change, says why with the code, and logs it once", async () => {

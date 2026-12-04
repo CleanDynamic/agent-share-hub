@@ -1,17 +1,7 @@
 // The Publish control, and the one screen a creator sees after using it.
 //
-// WHAT THIS CONTROL IS ALLOWED TO ASK FOR. Three things: a line saying what the
-// build does for someone, one thing someone would run, one piece of evidence it
-// worked. That is the whole gate. Cost, prerequisites, audience, links and
-// every other field raise completeness and decide GALLERY PLACEMENT; none of
-// them stands between a creator and a live page.
-//
-// WHAT THE CONFIRMATION IS NOT. A build below the gallery threshold has not
-// been rejected, and nothing here says so. It is live, it is forkable, it is on
-// its creator's profile, and the gallery is a further thing it can reach — the
-// line names what would get it there, in the same instructing voice the
-// completeness checklist uses. "Not good enough" is not a sentence this file
-// is permitted to imply.
+// WHAT THIS CONTROL IS ALLOWED TO ASK FOR. Two things: a title, and one step (publishCheck.ts). That is the whole gate.
+// Everything else is the builder's to add, and none of it stands between a builder and a live page.
 //
 // WHAT THE PRESS NOW DOES. Since NS-P29 the pill is a TRIGGER, not the write.
 // It opens PublishSheet, which shows the creator the card the feed will render
@@ -65,12 +55,10 @@ import {
   NOTE_REQUIRED_REASON,
   NO_CHANGES_REASON,
   publishReadiness,
-  readinessFrom,
   rebuildReadiness,
   storedOf,
   type Build,
   type ChangeLine,
-  type Completeness,
   type MissingItem,
   type NodeTree,
   type NodeType,
@@ -109,9 +97,6 @@ export interface PublishControlProps {
   build: Build;
   /** The PLACED tree. Tray nodes are not part of the record. */
   tree: NodeTree[];
-  nodeTypes: NodeType[];
-  /** Computed once by the hook; this control never computes a second answer. */
-  completeness: Completeness | null;
   /**
    * The workspace's publish path. The optional note is the rebuild variant —
    * see useComposeBuild. An ordinary draft is published with no argument.
@@ -171,8 +156,6 @@ const controlBase: React.CSSProperties = {
 export function PublishControl({
   build,
   tree,
-  nodeTypes,
-  completeness,
   onPublish,
   isPublishing,
   publishError,
@@ -231,12 +214,8 @@ export function PublishControl({
    */
   const asked = useRef(false);
 
-  // The hook has already computed this record's completeness, memoised on the
-  // same inputs. Deriving readiness from it keeps the bar off the tree on every
-  // keystroke of the title; the second branch is for a caller without one.
-  const readiness = completeness
-    ? readinessFrom(completeness)
-    : publishReadiness(build, tree, nodeTypes);
+  // A title and one step: a walk over the placed tree that stops at the first one.
+  const readiness = publishReadiness(build, tree);
   const isLive = build.status === "published" || build.status === "gallery";
 
   /**
@@ -257,7 +236,7 @@ export function PublishControl({
    *
    * Memoised on the SETTLED pair the diff itself was computed from, so the
    * tree walk inside it happens on the save beat rather than on the keystroke
-   * of a title — the same reason readinessFrom exists above.
+   * of a title.
    */
   const rebuildGate = useMemo<PublishReadiness | null>(() => {
     if (!isRebuild) return null;
@@ -274,9 +253,8 @@ export function PublishControl({
    * What the sheet gates on: the live base requirements, plus the divergence
    * rule.
    *
-   * The two are taken from different places on purpose. `readiness` is derived
-   * from the completeness the hook recomputes on every edit, so it answers
-   * about THIS keystroke; rebuildGate re-tests the same base requirements
+   * The two are taken from different places on purpose. `readiness` is read off
+   * the live build and tree, so it answers about THIS keystroke; rebuildGate re-tests the same base requirements
    * against the settled snapshot, which lags it by the save debounce. Letting
    * the stale copy speak would have a creator who has just typed their outcome
    * line read a complaint about not having typed it. So the base gate stays
