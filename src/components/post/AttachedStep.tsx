@@ -51,6 +51,7 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
 
   return (
     <div data-testid="attached-step" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <PostPieceActions build={build}>
       <PieceView
         testId={piece.suggestion ? "attached-suggestion" : size === "step" ? "attached-step-tile" : `attached-${size}`}
         piece={size === "step" ? { kind: "step", id: piece.nodeId ?? "" } : { kind: size, key: piece.pieceKey ?? "" }}
@@ -62,12 +63,10 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
         mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
         marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
-        menu={
-          <PostPieceActions build={build}>
-            <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />
-          </PostPieceActions>
-        }
+        /* A plain step keeps the menu of its own tile; the head's menu is for a session, a part and a suggestion. */
+        menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />
+      </PostPieceActions>
       {offerUse ? (
         <div>
           <PostControl to={`/compose/${piece.buildId}?use=${encodeURIComponent(replyUseId(piece.postId, piece.position))}`}>{USE_THIS_COPY.button}</PostControl>

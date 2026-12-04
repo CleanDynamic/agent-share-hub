@@ -204,6 +204,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         snapshot: read ?? { type: type || "step", title: null, payload: { text } },
         origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
         suggestion,
+        buildTitle: title || null,
       },
     };
   }

@@ -74,7 +74,7 @@ describe("an attached step", () => {
 
   it("has the piece menu", async () => {
     draw(step());
-    expect(await screen.findByRole("button", { name: "Step 4 · Prompt options" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /options$/ })).toBeInTheDocument();
   });
 
   it("says No longer in the build beside the line when the copy is what is drawn (the build has no address, or no longer has the step)", async () => {
