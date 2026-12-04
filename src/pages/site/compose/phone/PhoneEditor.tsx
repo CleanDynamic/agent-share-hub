@@ -640,7 +640,7 @@ function PreviewScreen({ to, onClose, onPublish, published }: { to: string; onCl
         <div style={{ ...FOOTER, position: "static", justifyContent: "flex-end" }}>
           <BigButton main onClick={onPublish} style={{ gap: 8 }}>
             <MobileIcon name="publish" size={18} />
-            Publish
+            {PHONE_EDITOR_COPY.post}
           </BigButton>
         </div>
       )}

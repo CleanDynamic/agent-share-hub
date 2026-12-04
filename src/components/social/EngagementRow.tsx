@@ -69,6 +69,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { tabular, DM_MONO } from "@/lib/theme/type";
 import { X_FEED, type XSize } from "@/components/gallery/xFeed";
+import { pieceAddress } from "@/lib/build/addresses";
 
 /** The glyph, at the size the row draws it everywhere. */
 export const ENGAGEMENT_ICON_SIZE = 18;
@@ -227,7 +228,7 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
   const comment = () => {
     if (!isLoggedIn) return signIn();
     if (variant === "card") {
-      navigate(`/b2/${build.slug}#comments`);
+      navigate(pieceAddress(build.slug, { kind: "comments" }) ?? `/b2/${build.slug}`);
       return;
     }
     focusComments();

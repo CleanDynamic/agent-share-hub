@@ -1,0 +1,67 @@
+{
+  "composer-list": {
+    "tiles": 7,
+    "layers": 5,
+    "errors": []
+  },
+  "build-page": {
+    "tiles": 7,
+    "layers": 5,
+    "errors": []
+  },
+  "build-page-map": {
+    "tiles": 18,
+    "layers": 14,
+    "errors": []
+  },
+  "build-page-phone": {
+    "tiles": 7,
+    "layers": 5,
+    "errors": []
+  },
+  "comments": {
+    "tiles": 9,
+    "layers": 9,
+    "errors": []
+  },
+  "openbuilds-post": {
+    "tiles": 1,
+    "layers": 2,
+    "errors": []
+  },
+  "post-attachment-part": {
+    "tiles": 12,
+    "layers": 12,
+    "errors": []
+  },
+  "comment-quote-part": {
+    "tiles": 12,
+    "layers": 12,
+    "errors": []
+  },
+  "library-steps": {
+    "tiles": 2,
+    "layers": 2,
+    "errors": []
+  },
+  "post-steps": {
+    "tiles": 2,
+    "layers": 2,
+    "errors": []
+  },
+  "home": {
+    "tiles": 0,
+    "layers": 0,
+    "errors": []
+  },
+  "library": {
+    "tiles": 6,
+    "layers": 6,
+    "errors": []
+  },
+  "use-this": {
+    "tiles": 0,
+    "layers": 3,
+    "errors": []
+  }
+}

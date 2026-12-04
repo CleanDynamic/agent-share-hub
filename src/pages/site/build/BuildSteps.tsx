@@ -701,6 +701,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* Part 3: a titled box row on a tile opens the read-only notepad: the field's name, the box's title, the words. */
   const [box, setBox] = useState<{ id: string; field: string } | null>(null);
+  /* CS-16: the row that opened the notepad takes focus back when it closes. */
+  const boxOpener = useRef<HTMLElement | null>(null);
   const boxStep = box ? flat.get(box.id)?.step : undefined;
   const ownBox = box ? /^box:(\d+)$/.exec(box.field) : null;
   const boxTitle = box && boxStep ? (ownBox ? boxStep.boxes?.[Number(ownBox[1])]?.title : boxStep.boxTitles?.find((entry) => entry.field === box.field)?.title) : undefined;
@@ -772,7 +774,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     onSelect: select,
     onOpenPrompt: openStep,
     onEditTile: openStep,
-    onOpenBox: (id, field) => setBox({ id, field }),
+    onOpenBox: (id, field) => {
+      boxOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setBox({ id, field });
+    },
     collapsed: collapsedKeys,
     onToggleCollapsed: (key) => setFolded((before) => { const next = new Set(before); if (next.has(key)) next.delete(key); else next.add(key); return next; }),
     parts: listParts,
@@ -839,6 +844,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       <Notepad
         open={box !== null && boxStep !== undefined}
         onClose={() => setBox(null)}
+        returnFocusTo={boxOpener}
         field={ownBox ? "Text" : (box?.field ?? "")}
         value={box && boxStep ? boxTextOf(boxStep, box.field) : ""}
         title={boxTitle}

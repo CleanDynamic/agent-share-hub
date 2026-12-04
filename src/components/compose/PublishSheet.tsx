@@ -462,7 +462,7 @@ export function PublishSheet({
             border: 0,
           }}
         >
-          Publish {build.title?.trim() || "this build"}
+          Post {build.title?.trim() || "this build"}
         </DialogTitle>
 
         {/* ------------------------------------------------ the card, live */}

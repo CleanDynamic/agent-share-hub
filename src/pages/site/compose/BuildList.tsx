@@ -1809,12 +1809,15 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           <TeamHead team={step} style={{ paddingLeft: INDENT }} />
         </>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: INDENT, minWidth: 0 }}>
-          {instructions ? (
-            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis }}>
+        <>
+        {instructions ? (
+          <KeyText phone={phone}>
+            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
               {instructions}
             </span>
-          ) : null}
+          </KeyText>
+        ) : null}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: INDENT, minWidth: 0 }}>
           <AgentRules agent={step} />
           <DotLine testId="runs-line">{triggerLine(step)}</DotLine>
           {toolNames.length > 0 ? (
@@ -1828,6 +1831,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
             </span>
           ) : null}
         </div>
+        </>
       )}
       {isTeam && stepRunsLabel(step) ? <DotLine testId="runs-line" style={{ paddingLeft: INDENT }}>{stepRunsLabel(step)}</DotLine> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
@@ -1984,7 +1988,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={(indent) => <ManualTileBody step={step} picture={false} lean all={all} indent={indent} />}
+      body={() => <KeyText phone={props.phone}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
       link={
         steps > MANUAL_LEAN_LINES || step.mediaId ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -2020,7 +2024,7 @@ function RetrievalCard({ step, index, last, props }: { step: Step; index: number
 
 /** CA-15 P9: a system prompt as a tile: its text in two lines, with its variables as chips; what it applies to is in its type line. */
 function SystemPromptCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={(indent) => <SystemPromptTileBody step={step} indent={indent} />} />;
+  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone}><SystemPromptTileBody step={step} /></KeyText>} />;
 }
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
@@ -2185,10 +2189,12 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
       {showText && criteria ? (
-        <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: INDENT, overflowWrap: "anywhere", ...clamp2 }}>
-          <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
-          {criteria}
-        </p>
+        <KeyText phone={phone}>
+          <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>
+            <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
+            {criteria}
+          </p>
+        </KeyText>
       ) : null}
       {showText && status ? (
         <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>

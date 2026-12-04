@@ -55,6 +55,9 @@ import { PromptsPanel, type ComposePromptRow, type PromptFocus } from "./Prompts
 import { SessionsPanel, type ComposeSession } from "./SessionsPanel";
 import { space, size } from "@/lib/theme/space";
 
+/** CS-16: the line once a build is posted, as SandboxView words it. */
+const COMPOSE_VIEW_COPY = { posted: "Posted. It is in the Gallery now." } as const;
+
 export type { ComposeDetailKey, ComposeDetails } from "./MoreDetails";
 export type { ComposePromptRow, PromptFocus } from "./PromptsPanel";
 export type { ComposeSession, ComposeSessionPrompt } from "./SessionsPanel";
@@ -610,7 +613,7 @@ export function ComposeView(props: ComposeViewProps) {
       }}
     >
       <span>
-        Published. It is in the Gallery now.
+        {COMPOSE_VIEW_COPY.posted}
       </span>
       <Link to={`/b2/${published.slug}`} style={{ color: "inherit", fontWeight: 600, textDecoration: "underline" }}>
         See it

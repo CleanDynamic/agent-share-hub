@@ -94,7 +94,7 @@ import { runtimeFolder } from "@/lib/build/runtimeFolder";
 import { hasRuntimeFacts } from "@/lib/build/runSequence";
 import { type Step } from "@/lib/build/graph";
 import { sessionContributorIds, tallyContributors } from "@/lib/build/contributors";
-import { parseAddress, type AddressKind } from "@/lib/build/addresses";
+import { parseAddress, pieceHash, type AddressKind } from "@/lib/build/addresses";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { toast } from "sonner";
@@ -724,7 +724,7 @@ function BuildPageBody() {
       onComment: (target) => ask(target.kind === "step" ? { kind: "step", id: target.id } : { kind: "session", key: target.key }, "quote", target.kind === "session" ? target.firstStep : null),
       onSuggest: (id) => ask({ kind: "step", id }, "suggest"),
       onEdit: viewerIsCreator ? (id) => navigate(`/compose/${build.id}?step=${encodeURIComponent(id)}`) : undefined,
-      onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? `#session-${encodeURIComponent(key)}` : ""}`),
+      onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? pieceHash({ kind: "session", id: key }) : ""}`),
     };
   }, [build, viewerIsCreator, navigate, ask]);
 
@@ -756,7 +756,7 @@ function BuildPageBody() {
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
       rebuild: (size, piece, answers) => {
-        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? pieceHash({ kind: "node", id: piece.id }) : (size === "session" || size === "part") && piece.key ? pieceHash({ kind: size, id: piece.key }) : ""}`;
         navigate(isLoggedIn ? to : loginBack(to));
       },
       save:
