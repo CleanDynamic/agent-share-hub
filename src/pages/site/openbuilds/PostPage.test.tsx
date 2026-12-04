@@ -40,7 +40,7 @@ import { attachment, entry } from "./postModel.fixtures";
 import PostPage from "./PostPage";
 
 const crowd = (role: "none" | "member" | "moderator") => ({
-  space: { id: "s1", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", rewardsAllowed: false, reactions: [], createdAt: "" },
+  space: { id: "s1", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", reactions: [], createdAt: "" },
   creator: { id: "sam", handle: "sam" },
   moderators: [{ id: "sam", handle: "sam", name: "Sam", avatarUrl: null }],
   members: 412,

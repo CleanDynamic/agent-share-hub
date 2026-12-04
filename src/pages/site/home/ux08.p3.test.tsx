@@ -26,13 +26,13 @@ afterEach(() => {
 });
 
 const post = (over: Partial<Post> & Pick<Post, "id" | "body">): Post => ({
-  authorId: "u1", parentId: null, rootId: over.id, aboutBuildId: null, aboutNodeId: null, rewardGbp: null, stillOpen: true, tags: [], closesAt: null, pinnedBy: null, pinnedAt: null,
+  authorId: "u1", parentId: null, rootId: over.id, aboutBuildId: null, aboutNodeId: null, stillOpen: true, tags: [], pinnedBy: null, pinnedAt: null,
   hiddenBy: null, hiddenReason: null, likeCount: 0, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
   author: { id: "u1", handle: "maya", name: "Maya", avatarUrl: null }, attachments: [], spaces: [{ id: "s1", slug: "claude-code", name: "Claude Code" }], replyCount: 0, ...over,
 });
 
 const POSTS = [
-  post({ id: "p1", body: "Session 3 is missing\nThe prompt that fixed the retries.", rewardGbp: 40 }),
+  post({ id: "p1", body: "Session 3 is missing\nThe prompt that fixed the retries." }),
   post({ id: "p2", body: "A step for the sitemap", spaces: [] }),
   post({ id: "p3", body: "Third", author: null }),
   post({ id: "p4", body: "Fourth is not shown" }),

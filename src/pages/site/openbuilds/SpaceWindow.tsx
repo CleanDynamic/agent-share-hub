@@ -121,7 +121,7 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
         return;
       }
       if (!space) return;
-      await updateSpace(space.id, { whoCanPost: draft.whoCanPost, rules: draft.rules, postOrder: draft.postOrder, defaultView: draft.defaultView, rewardsAllowed: draft.rewardsAllowed, reactions: draft.reactions });
+      await updateSpace(space.id, { whoCanPost: draft.whoCanPost, rules: draft.rules, postOrder: draft.postOrder, defaultView: draft.defaultView, reactions: draft.reactions });
       void qc.invalidateQueries({ queryKey: spaceCrowdKey(space.slug, viewerId) });
       void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
       onClose();
@@ -211,9 +211,6 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
             onChange={(value) => !locked && set("defaultView", value)}
             phone={phone}
           />
-        </Row>
-        <Row label="Allow rewards on posts" id="space-rewards" phone={phone}>
-          <Switch id="space-rewards" checked={draft.rewardsAllowed} disabled={locked} onCheckedChange={(on) => set("rewardsAllowed", on)} />
         </Row>
         <Row label="Extra reactions" id="space-reactions" group phone={phone} top>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>

@@ -42,10 +42,8 @@ export { inputOf };
 const keyOf = (input: AttachmentInput): string => JSON.stringify(input);
 
 const ADDABLE: readonly { value: NewPostDraft["added"][number]; label: string }[] = [
-  { value: "reward", label: "Reward" },
   { value: "open", label: "Still open" },
   { value: "tags", label: "Tags" },
-  { value: "closes", label: "Closes on" },
 ];
 
 const mergeWork = (a: CardWork, b: CardWork): CardWork => ({ builds: new Map([...a.builds, ...b.builds]), nodes: new Map([...a.nodes, ...b.nodes]) });
@@ -90,7 +88,6 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   }, []);
 
   const chosen = postable.filter((space) => draft.spaceIds.includes(space.id));
-  const rewardOk = chosen.every((space) => space.rewardsAllowed);
   const change = (patch: Partial<NewPostDraft>) => {
     setNotice(null);
     setBoxError(false);
@@ -129,17 +126,14 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   const dropRow = (row: NewPostDraft["added"][number]) =>
     change({
       added: draft.added.filter((entry) => entry !== row),
-      ...(row === "reward" ? { reward: "" } : null),
       ...(row === "tags" ? { tags: "" } : null),
-      ...(row === "closes" ? { closes: "" } : null),
       ...(row === "open" ? { stillOpen: false, openNodeId: null } : null),
     });
 
   const toggleSpace = (id: string) => {
     picked.current = true;
     const next = draft.spaceIds.includes(id) ? draft.spaceIds.filter((entry) => entry !== id) : [...draft.spaceIds, id];
-    const rewardsOk = postable.filter((space) => next.includes(space.id)).every((space) => space.rewardsAllowed);
-    change({ spaceIds: next, ...(rewardsOk ? null : { added: draft.added.filter((row) => row !== "reward"), reward: "" }) });
+    change({ spaceIds: next });
   };
 
   const addFile = async (picked: File | undefined) => {
@@ -287,10 +281,8 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
       {draft.added.map((row) => (
         <Row key={row} label={ADDABLE.find((entry) => entry.value === row)?.label ?? row} id={`np-${row}`} phone={phone} noRule>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {row === "reward" ? <FieldInput id="np-reward" phone={phone} inputMode="decimal" placeholder="Pounds, like 40" value={draft.reward} onChange={(event) => change({ reward: event.target.value.replace(/[^0-9.]/g, "") })} /> : null}
             {row === "open" ? <span style={{ ...HINT, flex: 1 }}>Marked as wanted</span> : null}
             {row === "tags" ? <FieldInput id="np-tags" phone={phone} placeholder="scoring, cv" value={draft.tags} onChange={(event) => change({ tags: event.target.value })} /> : null}
-            {row === "closes" ? <FieldInput id="np-closes" phone={phone} type="date" value={draft.closes} onChange={(event) => change({ closes: event.target.value })} /> : null}
             <PostControl aria-label={`Remove ${ADDABLE.find((entry) => entry.value === row)?.label ?? row}`} onClick={() => dropRow(row)}>
               Remove
             </PostControl>
@@ -304,7 +296,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
             <PostControl>+ Add</PostControl>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>
-            {ADDABLE.filter((entry) => !draft.added.includes(entry.value) && (entry.value !== "reward" || rewardOk)).map((entry) => (
+            {ADDABLE.filter((entry) => !draft.added.includes(entry.value)).map((entry) => (
               <DropdownMenuItem key={entry.value} onSelect={() => addRow(entry.value)}>
                 {entry.label}
               </DropdownMenuItem>

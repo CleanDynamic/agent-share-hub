@@ -88,7 +88,6 @@ export interface BuildFeedRow {
   /** The first 1000 characters. */
   post_body?: string | null;
   post_still_open?: boolean | null;
-  post_reward_gbp?: number | string | null;
   /** Replies in the whole conversation, exact (openbuild_posts.reply_count). */
   post_reply_count?: number | null;
   reply_id?: string | null;
@@ -192,8 +191,6 @@ export interface PostFeedItem {
   /** The first 1000 characters of the post's words; empty for a post that is only media or work. */
   body: string;
   stillOpen: boolean;
-  /** Pounds, or null for a post with no reward. */
-  reward: number | string | null;
   /** Replies in the whole conversation, exact. A page does not show a zero. */
   replyCount: number;
 }
@@ -329,7 +326,6 @@ export function toPostFeedEntry(row: BuildFeedRow): PostFeedEntry | null {
       author,
       body: row.post_body ?? "",
       stillOpen: row.post_still_open === true,
-      reward: row.post_reward_gbp ?? null,
       replyCount: row.post_reply_count ?? 0,
     };
   }

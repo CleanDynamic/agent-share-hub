@@ -259,33 +259,6 @@ export function atHandle(handle: string | null | undefined): string | null {
   return clean ? `@${clean}` : null;
 }
 
-const DAY_MS = 86_400_000;
-
-/** "closes in 5 days", "closes tomorrow", "closes today"; empty when past or unknown. */
-export function closesIn(iso: string | null, now: number): string {
-  const days = daysLeft(iso, now);
-  if (days === null) return "";
-  if (days === 0) return "closes today";
-  if (days === 1) return "closes tomorrow";
-  return `closes in ${days} days`;
-}
-
-/** "5 days left", "2 weeks left", "1 day left"; empty when past or unknown. */
-export function timeLeft(iso: string | null, now: number): string {
-  const days = daysLeft(iso, now);
-  if (days === null) return "";
-  if (days === 0) return "Last day";
-  if (days >= 14) return `${Math.floor(days / 7)} weeks left`;
-  return `${days} ${days === 1 ? "day" : "days"} left`;
-}
-
-function daysLeft(iso: string | null, now: number): number | null {
-  if (!iso) return null;
-  const at = Date.parse(iso);
-  if (!Number.isFinite(at) || at < now) return null;
-  return Math.floor((at - now) / DAY_MS);
-}
-
 /** "1 solution", "3 solutions". */
 export const solutionsLabel = (n: number) => `${n} ${n === 1 ? "solution" : "solutions"}`;
 

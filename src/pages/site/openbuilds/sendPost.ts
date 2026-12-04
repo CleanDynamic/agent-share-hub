@@ -18,16 +18,14 @@ export interface NewPostDraft {
   spaceIds: string[];
   attachments: { key: string; input: AttachmentInput; /** A file's name, for the row that stands for it. */ name?: string }[];
   /** The rows added from + Add, in the order they were added. */
-  added: ("reward" | "open" | "tags" | "closes")[];
-  reward: string;
+  added: ("open" | "tags")[];
   stillOpen: boolean;
   /** The step of an attached build that is still open. */
   openNodeId: string | null;
   tags: string;
-  closes: string;
 }
 
-export const EMPTY_DRAFT: NewPostDraft = { body: "", spaceIds: [], attachments: [], added: [], reward: "", stillOpen: false, openNodeId: null, tags: "", closes: "" };
+export const EMPTY_DRAFT: NewPostDraft = { body: "", spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "" };
 
 /** Whether there is anything to send: words, or one attachment. */
 export const hasContent = (draft: NewPostDraft): boolean => draft.body.trim().length > 0 || draft.attachments.length > 0;
@@ -35,18 +33,12 @@ export const hasContent = (draft: NewPostDraft): boolean => draft.body.trim().le
 /** "scoring, #cv" to ["scoring", "cv"]. */
 export const tagsOf = (text: string): string[] => [...new Set(text.split(/[\s,]+/).map((tag) => tag.replace(/^#+/, "").toLowerCase()).filter(Boolean))].slice(0, 10);
 
-/** The day a post closes, to the end of that day (UTC). */
-export const closesIso = (day: string): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T23:59:59.000Z` : null);
-
 /** The post's fields as the draft's added rows say them. */
 export function fieldsOf(draft: NewPostDraft) {
-  const reward = draft.added.includes("reward") ? Number(draft.reward) : NaN;
   return {
-    rewardGbp: Number.isFinite(reward) && reward > 0 ? reward : null,
     stillOpen: draft.added.includes("open") || draft.stillOpen,
     aboutNodeId: draft.stillOpen ? draft.openNodeId : null,
     tags: draft.added.includes("tags") ? tagsOf(draft.tags) : [],
-    closesAt: draft.added.includes("closes") ? closesIso(draft.closes) : null,
   };
 }
 
@@ -89,10 +81,8 @@ export function pendingPost(draft: NewPostDraft, spaces: readonly Space[], sende
     body: draft.body.trim(),
     aboutBuildId: fields.aboutNodeId && buildInput && "buildId" in buildInput ? buildInput.buildId : null,
     aboutNodeId: fields.aboutNodeId,
-    rewardGbp: fields.rewardGbp,
     stillOpen: fields.stillOpen,
     tags: fields.tags,
-    closesAt: fields.closesAt,
     pinnedBy: null,
     pinnedAt: null,
     hiddenBy: null,
@@ -149,11 +139,9 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
       attachments: draft.attachments.map((attachment) => attachment.input),
       aboutBuildId: post.aboutBuildId,
       aboutNodeId: fields.aboutNodeId,
-      rewardGbp: fields.rewardGbp,
-      stillOpen: fields.stillOpen,
+        stillOpen: fields.stillOpen,
       tags: fields.tags,
-      closesAt: fields.closesAt,
-      mentionIds: await resolveMentionIds(draft.body),
+        mentionIds: await resolveMentionIds(draft.body),
     });
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });

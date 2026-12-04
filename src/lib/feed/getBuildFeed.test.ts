@@ -132,7 +132,6 @@ describe("posts and reply groups in the feed (UX-04)", () => {
       post_author_avatar: null,
       post_body: "How do I route support mail?",
       post_still_open: true,
-      post_reward_gbp: 25,
       post_reply_count: 3,
       ...over,
     });
@@ -170,7 +169,6 @@ describe("posts and reply groups in the feed (UX-04)", () => {
         author: { id: "u1", handle: "maya", name: "Maya", avatarUrl: null },
         body: "How do I route support mail?",
         stillOpen: true,
-        reward: 25,
         replyCount: 3,
       },
     ]);

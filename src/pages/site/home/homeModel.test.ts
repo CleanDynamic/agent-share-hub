@@ -6,7 +6,6 @@ import { toFeedItem, type BuildFeedRow } from "@/lib/feed/getBuildFeed";
 
 import {
   HOME_SEEN_KEY,
-  closesIn,
   feedKey,
   feedWaitsForSession,
   filterOf,
@@ -17,7 +16,6 @@ import {
   newerThan,
   readHomeSeen,
   shortAgo,
-  timeLeft,
   writeHomeSeen,
   type HomeItemContext,
 } from "./homeModel";
@@ -136,18 +134,6 @@ describe("the filter from the address", () => {
     expect(filterOf("notes")).toBe("all");
     expect(filterOf("junk")).toBe("all");
     expect(filterOf(null)).toBe("all");
-  });
-});
-
-describe("deadlines", () => {
-  it("says how long an ask stays open, and nothing for one past or unknown", () => {
-    expect(closesIn(new Date(NOW + 5.5 * DAY).toISOString(), NOW)).toBe("closes in 5 days");
-    expect(closesIn(new Date(NOW + 1.2 * DAY).toISOString(), NOW)).toBe("closes tomorrow");
-    expect(closesIn(new Date(NOW - DAY).toISOString(), NOW)).toBe("");
-    expect(closesIn(null, NOW)).toBe("");
-    expect(timeLeft(new Date(NOW + 9.5 * DAY).toISOString(), NOW)).toBe("9 days left");
-    expect(timeLeft(new Date(NOW + 15 * DAY).toISOString(), NOW)).toBe("2 weeks left");
-    expect(timeLeft(new Date(NOW + 1.5 * DAY).toISOString(), NOW)).toBe("1 day left");
   });
 });
 

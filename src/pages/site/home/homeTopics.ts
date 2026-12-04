@@ -44,7 +44,6 @@ const author = (person: PostFeedPerson): PostAuthor => ({ id: person.id, handle:
 /** A post as far as the feed row tells it: no spaces, tags or attachments until the second read brings them. */
 export function postOfRow(entry: PostFeedEntry): Post {
   const root = entry.kind === "post" ? { author: entry.author, body: entry.body, createdAt: entry.at, replyCount: entry.replyCount } : entry.root;
-  const reward = entry.kind === "post" && entry.reward !== null ? Number(entry.reward) : null;
   return {
     id: entry.postId,
     authorId: root.author.id,
@@ -53,10 +52,8 @@ export function postOfRow(entry: PostFeedEntry): Post {
     body: root.body,
     aboutBuildId: null,
     aboutNodeId: null,
-    rewardGbp: reward !== null && Number.isFinite(reward) ? reward : null,
     stillOpen: entry.kind === "post" ? entry.stillOpen : false,
     tags: [],
-    closesAt: null,
     pinnedBy: null,
     pinnedAt: null,
     hiddenBy: null,
@@ -81,7 +78,6 @@ function replyOfRow(entry: ReplyGroupFeedItem): PostThread {
     rootId: entry.postId,
     body: entry.reply.body,
     stillOpen: false,
-    rewardGbp: null,
     createdAt: entry.reply.at,
     updatedAt: entry.reply.at,
     author: author(entry.reply.author),

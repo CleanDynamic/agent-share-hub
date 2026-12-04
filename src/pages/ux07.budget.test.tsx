@@ -46,7 +46,7 @@ const wrap = (node: ReactNode) => (
 const NOW = Date.parse("2026-11-04T12:00:00Z");
 const PERSON = { id: "u-maya", handle: "maya", name: "Maya Chen", avatarUrl: null };
 const topicItems = [
-  homePostItemOf({ kind: "post", key: "post:p1", at: "2026-11-04T10:00:00Z", postId: "p1", author: PERSON, body: "A topic", stillOpen: false, reward: null, replyCount: 2 }, undefined, NOW),
+  homePostItemOf({ kind: "post", key: "post:p1", at: "2026-11-04T10:00:00Z", postId: "p1", author: PERSON, body: "A topic", stillOpen: false, replyCount: 2 }, undefined, NOW),
   homePostItemOf({ kind: "reply_group", key: "reply_group:p2", at: "2026-11-04T11:00:00Z", postId: "p2", root: { author: PERSON, body: "Another topic", createdAt: "2026-11-04T09:00:00Z", replyCount: 3 }, reply: { id: "r1", author: PERSON, body: "A reply", at: "2026-11-04T11:00:00Z" }, newReplyCount: 1 }, undefined, NOW),
 ];
 const feed = (items: HomeViewProps["feed"]["items"]): HomeViewProps["feed"] => ({ status: "ready", items, hasMore: false, loadingMore: false, onMore: () => undefined, onRetry: () => undefined });

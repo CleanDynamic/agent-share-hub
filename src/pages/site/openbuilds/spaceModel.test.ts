@@ -15,7 +15,7 @@ const space: Space = {
   whoCanPost: "members",
   postOrder: "pinned_first",
   defaultView: "wall",
-  rewardsAllowed: false,
+ 
   reactions: ["dislike"],
   createdAt: "2026-10-01T00:00:00Z",
 };
@@ -57,7 +57,7 @@ describe("the tab and the settings", () => {
   });
   it("copies settings but never a name, description or member", () => {
     const copied = copySettings(space);
-    expect(copied).toEqual({ whoCanPost: "members", rules: "Be kind.\nShow the build.", postOrder: "pinned_first", defaultView: "wall", rewardsAllowed: false, reactions: ["dislike"] });
+    expect(copied).toEqual({ whoCanPost: "members", rules: "Be kind.\nShow the build.", postOrder: "pinned_first", defaultView: "wall", reactions: ["dislike"] });
     expect(Object.keys(copied)).not.toContain("name");
     expect(Object.keys(copied)).not.toContain("description");
   });
