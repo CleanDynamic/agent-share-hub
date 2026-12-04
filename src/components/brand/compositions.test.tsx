@@ -15,9 +15,7 @@ const markup = (node: React.ReactElement) => renderToStaticMarkup(node);
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-09-01T12:00:00Z");
 const BUILD: PlaqueBuild = {
-  reproduction_count: 63,
   rebuild_count: 0,
-  last_confirmed_at: new Date(NOW - DAY).toISOString(),
   last_confirmed_model: "sonnet-4.5",
   published_at: new Date(NOW - 90 * DAY).toISOString(),
 };

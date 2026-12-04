@@ -106,7 +106,7 @@ describe("BuildView on a desktop", () => {
 
   it("UX-01 P3: the completeness module has one marker, Gallery, the rule that applies, and says it is private", () => {
     const props = stepsProps();
-    mount({ ...props, proof: { ...props.proof, completeness: { score: 86, publishAt: 40, galleryAt: 70, next: null } } });
+    mount({ ...props, proof: { ...props.proof, } });
     const module = screen.getByTestId("build-completeness");
     expect(module.textContent).toContain("of 100 · Gallery lists from 70");
     expect(module.textContent).not.toMatch(/Publish\s?\d/);

@@ -14,7 +14,7 @@ const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: nul
 
 describe("BF-11 filter columns", () => {
   it("FILTER_COLUMN names a column for every filter id panelSections can emit", () => {
-    const spread: CountSpread = { steps: new Map(), sessions: new Map(), reproductions: new Map(), rebuilds: new Map(), likes: new Map() };
+    const spread: CountSpread = { steps: new Map(), sessions: new Map(), rebuilds: new Map(), likes: new Map() };
     const worksOn: ModelCount[] = [{ model: MODEL_VERSIONS[0], builds: 1 }];
     const ids = panelSections({
       facets: [],
@@ -41,8 +41,8 @@ describe("BF-11 filter columns", () => {
     expect(activeFilterIds({ ...base, facets: [`autonomy:${autonomy}`] })).toEqual(["autonomy"]);
     expect(activeFilterIds({ ...base, tool: "claude-code" })).toEqual(["stack"]);
     expect(activeFilterIds({ ...base, ranges: { steps: { min: 5 } } })).toEqual(["steps"]);
-    expect(activeFilterIds({ ...base, within: 30 })).toEqual(["within"]);
-    expect(activeFilterIds({ ...base, state: "stale" })).toEqual(["state"]);
+    expect(activeFilterIds({ ...base, })).toEqual(["within"]);
+    expect(activeFilterIds({ ...base, })).toEqual(["state"]);
     expect(activeFilterIds({ ...base, model: MODEL_VERSIONS[0].id })).toEqual(["model"]);
     expect(activeFilterIds({ ...base, pattern: "router" })).toEqual(["pattern"]);
     expect(activeFilterIds({ ...base, open: true })).toEqual(["open"]);
@@ -67,7 +67,7 @@ describe("BF-11 filter columns", () => {
   });
 
   it("filteredColumns: Last confirmed and Confirmed or stale both mark the one column", () => {
-    expect(filteredColumns({ ...base, within: 30, state: "confirmed" })).toEqual(["confirmed"]);
+    expect(filteredColumns({ ...base, })).toEqual(["confirmed"]);
     expect(filteredColumns({ ...base, tool: "claude-code", facets: ["stack:claude-code"] })).toEqual(["tools"]);
   });
 

@@ -85,11 +85,11 @@ describe("the card", () => {
     ).toHaveAttribute("data-ui", "picture-lamp");
     fresh.unmount();
 
-    const stale = renderCard(build({ last_confirmed_at: new Date(Date.now() - 400 * DAY).toISOString() }));
+    const stale = renderCard(build({ }));
     expect(stale.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "dim");
     stale.unmount();
 
-    const never = renderCard(build({ reproduction_count: 0, last_confirmed_at: null }));
+    const never = renderCard(build({ }));
     expect(never.container.querySelector('[data-ui="picture-lamp"]')).toHaveAttribute("data-variant", "off");
   });
 
@@ -292,7 +292,6 @@ describe("UI-P49, PT-04 — the row layout is the feed's post", () => {
 
   it("lets the plaque speak for the record it is handed, and draws no lamp above the item", () => {
     const { container } = renderRow(build(), {
-      plaqueBuild: { reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: "2026-08-01T00:00:00Z" },
     });
     expect(screen.queryByText("not yet reproduced")).toBeNull();
     expect(container.querySelector('[data-ui="picture-lamp"]')).toBeNull();

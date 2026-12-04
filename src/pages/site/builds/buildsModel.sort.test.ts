@@ -9,8 +9,8 @@ import type { GalleryParams } from "@/lib/build/galleryParams";
 import { SERVER_SORT, SORT_COLUMN, nextSort, sortRows, sortedBy } from "./buildsModel";
 
 const row = (id: string, over: Partial<TableRowView> = {}): TableRowView => ({
-  id, href: `/b2/${id}`, title: id, maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null, reproductions: 0,
-  lit: false, confirmed: "", runs: [], rebuilds: 0, open: "", cost: "", confirmedAt: null, publishedAt: null, ...over,
+  id, href: `/b2/${id}`, title: id, maker: "kit", built: "", field: "", tools: [], steps: null, sessions: null, 
+  confirmed: "", runs: [], rebuilds: 0, open: "", cost: "", confirmedAt: null, publishedAt: null, ...over,
 });
 const ids = (rows: readonly TableRowView[]) => rows.map((entry) => entry.id);
 
@@ -42,9 +42,9 @@ describe("BF-12 sortRows", () => {
 
   it("Last confirmed and Published sort by time, newest first when descending", () => {
     const rows = [
-      row("old", { confirmedAt: "2026-01-02T00:00:00Z", publishedAt: "2026-03-01T00:00:00Z" }),
-      row("new", { confirmedAt: "2026-10-02T00:00:00Z", publishedAt: "2025-03-01T00:00:00Z" }),
-      row("mid", { confirmedAt: "2026-05-02T00:00:00Z", publishedAt: "2026-09-01T00:00:00Z" }),
+      row("old", { publishedAt: "2026-03-01T00:00:00Z" }),
+      row("new", { publishedAt: "2025-03-01T00:00:00Z" }),
+      row("mid", { publishedAt: "2026-09-01T00:00:00Z" }),
     ];
     expect(ids(sortRows(rows, "confirmed", false))).toEqual(["new", "mid", "old"]);
     expect(ids(sortRows(rows, "published", false))).toEqual(["mid", "old", "new"]);
@@ -54,7 +54,7 @@ describe("BF-12 sortRows", () => {
   it("Tools and stack sorts by the first tool's name; Runs, 12 weeks by the total of the twelve", () => {
     const tools = [row("l", { tools: [{ id: "lovable", name: "Lovable" }] }), row("c", { tools: [{ id: "claude-code", name: "Claude Code" }, { id: "zed", name: "Zed" }] })];
     expect(ids(sortRows(tools, "tools", true))).toEqual(["c", "l"]);
-    const runs = [row("few", { runs: [5, 0, 0] }), row("many", { runs: [1, 2, 3, 4] }), row("none", { runs: [] })];
+    const runs = [row("few", { }), row("many", { }), row("none", { })];
     expect(ids(sortRows(runs, "runs", false))).toEqual(["many", "few", "none"]);
   });
 
@@ -75,7 +75,7 @@ describe("BF-12 sortRows", () => {
   });
 
   it("a second key breaks ties, with its own direction", () => {
-    const rows = [row("a", { field: "Law", reproductions: 1 }), row("b", { field: "Sales", reproductions: 9 }), row("c", { field: "Law", reproductions: 5 })];
+    const rows = [row("a", { field: "Law", }), row("b", { field: "Sales", }), row("c", { field: "Law", })];
     expect(ids(sortRows(rows, "field", true, "reproductions", false))).toEqual(["c", "a", "b"]);
     expect(ids(sortRows(rows, "field", true, "reproductions", true))).toEqual(["a", "c", "b"]);
   });

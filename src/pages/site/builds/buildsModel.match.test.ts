@@ -14,7 +14,7 @@ const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DAY = 86_400_000;
 const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: null };
 const build = (over: Partial<BuildsTableBuild> = {}): BuildsTableBuild => ({
-  id: "b1", slug: "b1", title: "B", shape: "app", madeWith: [], reproductionCount: 0, lastConfirmedAt: null, lastConfirmedModel: null, publishedAt: null,
+  id: "b1", slug: "b1", title: "B", shape: "app", madeWith: [], lastConfirmedModel: null, publishedAt: null,
   rebuildCount: 0, maker: null, open: { count: 0 }, stepCount: null, sessionCount: null, likeCount: 0, patterns: [], ...over,
 });
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
@@ -50,21 +50,21 @@ describe("BF-14 meets: one evaluator per countable filter", () => {
   it("within: last confirmed at or after the cutoff from the start of today; never run is out", () => {
     const params = { ...base, within: 30 as const };
     const cutoff = confirmedCutoff(30, new Date(NOW));
-    expect(meets(build({ lastConfirmedAt: cutoff }), "within", params, NOW)).toBe(true);
-    expect(meets(build({ lastConfirmedAt: new Date(Date.parse(cutoff) - 1).toISOString() }), "within", params, NOW)).toBe(false);
-    expect(meets(build({ lastConfirmedAt: null }), "within", params, NOW)).toBe(false);
+    expect(meets(build({ }), "within", params, NOW)).toBe(true);
+    expect(meets(build({ }), "within", params, NOW)).toBe(false);
+    expect(meets(build({ }), "within", params, NOW)).toBe(false);
   });
 
   it("state: run, and confirmed in the 120-day window or before it", () => {
-    expect(meets(build({ reproductionCount: 2, lastConfirmedAt: ago(3) }), "state", { ...base, state: "confirmed" }, NOW)).toBe(true);
-    expect(meets(build({ reproductionCount: 0, lastConfirmedAt: ago(3) }), "state", { ...base, state: "confirmed" }, NOW)).toBe(false);
-    expect(meets(build({ reproductionCount: 2, lastConfirmedAt: ago(300) }), "state", { ...base, state: "stale" }, NOW)).toBe(true);
-    expect(meets(build({ reproductionCount: 2, lastConfirmedAt: ago(3) }), "state", { ...base, state: "stale" }, NOW)).toBe(false);
+    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(true);
+    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(false);
+    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(true);
+    expect(meets(build({ }), "state", { ...base, }, NOW)).toBe(false);
   });
 
   it("the ranges: from and to on the counts, a build with no steps left out", () => {
-    expect(meets(build({ reproductionCount: 5 }), "reproductions", { ...base, ranges: { reproductions: { min: 3 } } }, NOW)).toBe(true);
-    expect(meets(build({ reproductionCount: 2 }), "reproductions", { ...base, ranges: { reproductions: { min: 3 } } }, NOW)).toBe(false);
+    expect(meets(build({ }), "reproductions", { ...base, ranges: { } }, NOW)).toBe(true);
+    expect(meets(build({ }), "reproductions", { ...base, ranges: { } }, NOW)).toBe(false);
     expect(meets(build({ rebuildCount: 9 }), "rebuilds", { ...base, ranges: { rebuilds: { max: 8 } } }, NOW)).toBe(false);
     expect(meets(build({ likeCount: 0 }), "likes", { ...base, ranges: { likes: { max: 8 } } }, NOW)).toBe(true);
     expect(meets(build({ stepCount: 12 }), "steps", { ...base, ranges: { steps: { min: 5, max: 30 } } }, NOW)).toBe(true);

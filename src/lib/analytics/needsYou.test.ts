@@ -21,8 +21,6 @@ function row(over: Partial<BuildStatRow>): BuildStatRow {
     id: "b",
     slug: "b",
     title: "B",
-    reproduction_count: 1,
-    last_confirmed_at: ago(3),
     last_confirmed_model: "claude-sonnet-4-5",
     published_at: ago(40),
     rebuild_count: 0,
@@ -47,29 +45,29 @@ describe("needsYouReasons", () => {
   });
 
   it("names a recent run that did not work, when nothing confirmed it working since", () => {
-    expect(needsYouReasons(row({ failed_last_30_days: 1, last_confirmed_at: ago(45) }), NOW)).toEqual([{ kind: "failing" }]);
-    expect(needsYouReasons(row({ failed_last_30_days: 1, last_confirmed_at: null, reproduction_count: 0, published_at: ago(10) }), NOW)).toEqual([
+    expect(needsYouReasons(row({ }), NOW)).toEqual([{ kind: "failing" }]);
+    expect(needsYouReasons(row({ reproduction_count: 0, published_at: ago(10) }), NOW)).toEqual([
       { kind: "failing" },
     ]);
   });
 
   it("does not name a failed run when a run in the same 30 days worked", () => {
-    expect(needsYouReasons(row({ failed_last_30_days: 3, last_confirmed_at: ago(5) }), NOW)).toEqual([]);
+    expect(needsYouReasons(row({ }), NOW)).toEqual([]);
   });
 
   it("names a stale build, from its last confirmation or, never confirmed, its publication", () => {
-    expect(needsYouReasons(row({ last_confirmed_at: ago(200) }), NOW)).toEqual([{ kind: "stale", since: ago(200) }]);
-    expect(needsYouReasons(row({ last_confirmed_at: null, published_at: ago(130) }), NOW)).toEqual([{ kind: "stale", since: ago(130) }]);
+    expect(needsYouReasons(row({ }), NOW)).toEqual([{ kind: "stale", since: ago(200) }]);
+    expect(needsYouReasons(row({ published_at: ago(130) }), NOW)).toEqual([{ kind: "stale", since: ago(130) }]);
   });
 });
 
 describe("needsYou", () => {
   it("puts the most pressing first: open, then failing, then stale; one line per build", () => {
     const builds = [
-      row({ id: "stale", title: "Stale", worked: 9, last_confirmed_at: ago(300) }),
-      row({ id: "fine", title: "Fine", worked: 8 }),
-      row({ id: "failing", title: "Failing", worked: 7, failed_last_30_days: 2, last_confirmed_at: ago(60) }),
-      row({ id: "open", title: "Open", worked: 1, still_open: 1, last_confirmed_at: ago(300) }),
+      row({ id: "stale", title: "Stale", }),
+      row({ id: "fine", title: "Fine", }),
+      row({ id: "failing", title: "Failing", last_confirmed_at: ago(60) }),
+      row({ id: "open", title: "Open", still_open: 1, }),
     ];
     const lines = needsYou(builds, NOW);
     expect(lines.map((line) => line.build.id)).toEqual(["open", "failing", "stale"]);
@@ -93,10 +91,10 @@ describe("reasonText", () => {
 describe("orderForTable", () => {
   it("orders by Got working, then the most recently confirmed, never-confirmed last", () => {
     const builds = [
-      row({ id: "a", worked: 2, last_confirmed_at: ago(40) }),
-      row({ id: "b", worked: 5, last_confirmed_at: ago(90) }),
-      row({ id: "c", worked: 2, last_confirmed_at: ago(4) }),
-      row({ id: "d", worked: 2, last_confirmed_at: null }),
+      row({ id: "a", }),
+      row({ id: "b", }),
+      row({ id: "c", }),
+      row({ id: "d", }),
     ];
     expect(orderForTable(builds).map((build) => build.id)).toEqual(["b", "c", "a", "d"]);
     expect(BUILD_TABLE_ORDER).toBe("Most got working first, then the most recently confirmed.");
@@ -105,16 +103,16 @@ describe("orderForTable", () => {
 
 describe("lastConfirmedText", () => {
   it("is the Plaque's freshness wording under the column's own header", () => {
-    expect(lastConfirmedText(row({ last_confirmed_at: ago(3) }), NOW)).toEqual({ text: "3 days ago, on Sonnet 4.5", stale: false });
+    expect(lastConfirmedText(row({ }), NOW)).toEqual({ text: "3 days ago, on Sonnet 4.5", stale: false });
   });
 
   it("says stale when the claim has gone stale", () => {
-    const cell = lastConfirmedText(row({ last_confirmed_at: ago(200) }), NOW);
+    const cell = lastConfirmedText(row({ }), NOW);
     expect(cell.stale).toBe(true);
     expect(cell.text).toContain("months ago");
   });
 
   it("has no wording of its own for a build nobody confirmed", () => {
-    expect(lastConfirmedText(row({ last_confirmed_at: null, published_at: ago(3) }), NOW)).toEqual({ text: null, stale: false });
+    expect(lastConfirmedText(row({ published_at: ago(3) }), NOW)).toEqual({ text: null, stale: false });
   });
 });

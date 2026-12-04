@@ -97,7 +97,6 @@ describe("PostCard", () => {
           harness: "Claude Code",
           steps: 6,
           sessions: 3,
-          plaque: null,
           to: null,
           tiles: [
             { id: "s3", number: "Step 3", kind: "Code", title: "Rubric", open: false },

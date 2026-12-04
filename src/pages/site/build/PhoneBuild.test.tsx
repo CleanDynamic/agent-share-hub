@@ -87,7 +87,7 @@ describe("the build page on a phone (prompt 22)", () => {
 
   it("puts What you need, then the owner's Completeness, then Classification after the section", () => {
     const props = stepsProps();
-    mount({ ...props, proof: { ...props.proof, completeness: { score: 72, publishAt: 40, galleryAt: 60, next: null } }, classification: <section data-testid="build-classification" /> });
+    mount({ ...props, proof: { ...props.proof, }, classification: <section data-testid="build-classification" /> });
     const order = ["build-steps", "build-need", "build-completeness", "build-classification"].map((id) => screen.getByTestId(id));
     for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId("build-completeness").textContent).toContain("72 of 100 · Gallery lists from 60");

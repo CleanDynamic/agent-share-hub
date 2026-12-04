@@ -46,7 +46,6 @@ function treeNode(id: string, children: RebuildTreeNode[] = [], over: Partial<Re
     title: `Build ${id}`,
     creator_id: `maker-${id}`,
     published_at: daysAgo(30),
-    reproduction_count: 1,
     rebuild_note: null,
     maker: { id: `maker-${id}`, username: `m${id}`, display_name: null, avatar_url: null },
     children,
@@ -56,7 +55,7 @@ function treeNode(id: string, children: RebuildTreeNode[] = [], over: Partial<Re
 
 describe("the family", () => {
   const root = treeNode("root", [
-    treeNode("late", [], { parent_build_id: "root", depth: 1, reproduction_count: 0 }),
+    treeNode("late", [], { parent_build_id: "root", depth: 1, }),
     treeNode("early", [], { parent_build_id: "root", depth: 1 }),
   ]);
   const clocks = new Map([
@@ -104,7 +103,7 @@ describe("the tree's geometry", () => {
       treeNode("b", [treeNode("d", [], { depth: 2 }), treeNode("e", [], { depth: 2 })], { depth: 1 }),
       treeNode("c", [], { depth: 1 }),
     ]),
-    { now: NOW },
+    { },
   )!;
   const layout = layoutFamily(view);
   const at = (id: string) => layout.nodes.find((placed) => placed.node.id === id)!;

@@ -8,8 +8,8 @@ import { emptyClassification } from "@/lib/classify/facets";
 import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
 
 const row = (over: Partial<TableRowView> = {}): TableRowView => ({
-  id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, reproductions: 4,
-  lit: true, confirmed: "", runs: [], rebuilds: 1, open: "", cost: "Free", ...over,
+  id: "b1", href: "/b2/b1", title: "T", maker: "kit", built: "Agent", field: "Sales", tools: [{ id: "claude-code", name: "Claude Code" }], steps: 10, sessions: 2, 
+  confirmed: "", runs: [], rebuilds: 1, open: "", cost: "Free", ...over,
 });
 
 describe("the columns", () => {
@@ -77,7 +77,7 @@ describe("the extra columns' values", () => {
 });
 
 describe("the calculations", () => {
-  const rows = [row({ steps: 10, reproductions: 4, field: "Sales" }), row({ id: "b2", steps: 4, reproductions: 1, field: "Law" }), row({ id: "b3", steps: null, reproductions: 3, field: "Sales", tools: [{ id: "lovable", name: "Lovable" }] })];
+  const rows = [row({ steps: 10, field: "Sales" }), row({ id: "b2", steps: 4, field: "Law" }), row({ id: "b3", steps: null, field: "Sales", tools: [{ id: "lovable", name: "Lovable" }] })];
 
   it("offer a sum and a median of a count, and the most common of a word", () => {
     expect(calculationsFor("steps")).toEqual(["sum", "median"]);
@@ -150,7 +150,7 @@ describe("the four new columns", () => {
   it("Published is how long ago, as Last confirmed writes it", () => {
     const at = "2026-11-08T12:00:00Z";
     expect(extra({ publishedAt: at }).published).toBe("2d ago");
-    expect(tableRow({ ...base, lastConfirmedAt: at }, NOW).confirmed).toBe("2d ago");
+    expect(tableRow({ ...base, }, NOW).confirmed).toBe("2d ago");
     expect(extra({ publishedAt: null }).published).toBe("");
   });
 
@@ -164,7 +164,7 @@ describe("the four new columns", () => {
 
 describe("BF-13 the footer by column", () => {
   it("tableFooter puts each value under its own column", () => {
-    const rows = [row(), row({ id: "b2", steps: 14, reproductions: 2 })];
+    const rows = [row(), row({ id: "b2", steps: 14, })];
     expect(tableFooter(5, rows)).toEqual({ count: "5 builds", byColumn: { field: "Sales", steps: "Median 12" } });
     expect(tableFooter(null, [row({ field: "", tools: [], steps: null })]).byColumn).toEqual({});
   });

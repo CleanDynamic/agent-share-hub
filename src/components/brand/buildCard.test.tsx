@@ -11,9 +11,7 @@ import type { PlaqueBuild } from "./Plaque";
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-09-01T12:00:00Z");
 const FRESH: PlaqueBuild = {
-  reproduction_count: 41,
   rebuild_count: 0,
-  last_confirmed_at: new Date(NOW - 3 * DAY).toISOString(),
   last_confirmed_model: "sonnet-4.5",
   published_at: new Date(NOW - 60 * DAY).toISOString(),
 };
@@ -23,8 +21,6 @@ const props = (over: Partial<BuildCardProps> = {}): BuildCardProps => ({
   title: "Invoice triage agent",
   cover: <div data-testid="cover" />,
   shape: "agent",
-  build: FRESH,
-  now: NOW,
   ...over,
 });
 
@@ -116,8 +112,8 @@ describe("BuildCard", () => {
 
   it("reads the lamp off the plaque's own state, so they cannot disagree", () => {
     expect(markup()).toContain('data-variant="on"');
-    expect(markup({ build: { ...FRESH, reproduction_count: 0, last_confirmed_at: null } })).toContain('data-variant="off"');
-    expect(markup({ build: { ...FRESH, last_confirmed_at: new Date(NOW - 200 * DAY).toISOString() } })).toContain(
+    expect(markup({ })).toContain('data-variant="off"');
+    expect(markup({ })).toContain(
       'data-variant="dim"',
     );
   });

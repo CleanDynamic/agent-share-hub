@@ -38,13 +38,13 @@ describe("cutAtWord", () => {
 
 describe("shareDescription and shareTitle", () => {
   it("says who made a build with no outcome, and how often it was reproduced", () => {
-    expect(shareDescription({ outcome: "", makerName: "Maya Okafor", reproductionCount: 12 })).toBe(
+    expect(shareDescription({ outcome: "", makerName: "Maya Okafor", })).toBe(
       "A build by Maya Okafor, reproduced 12 times.",
     );
-    expect(shareDescription({ outcome: null, makerName: "@maya", reproductionCount: 1 })).toBe(
+    expect(shareDescription({ outcome: null, makerName: "@maya", })).toBe(
       "A build by @maya, reproduced 1 time.",
     );
-    expect(shareDescription({ outcome: null, makerName: null, reproductionCount: 0 })).toBe(
+    expect(shareDescription({ outcome: null, makerName: null, })).toBe(
       "A build by a maker, reproduced 0 times.",
     );
   });

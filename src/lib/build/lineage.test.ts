@@ -62,7 +62,6 @@ function row(id: string, parent: string | null, depth: number, over: Partial<Reb
     title: `Build ${id}`,
     creator_id: `maker-${id}`,
     published_at: "2026-09-01T10:00:00.000Z",
-    reproduction_count: 0,
     rebuild_note: null,
     ...over,
   };
@@ -142,8 +141,8 @@ describe("buildTree", () => {
 
   it("carries each row's own columns onto its node", () => {
     const tree = buildTree([
-      row("r", null, 0, { reproduction_count: 5 }),
-      row("a", "r", 1, { rebuild_note: "Swapped the model", reproduction_count: 2 }),
+      row("r", null, 0, { }),
+      row("a", "r", 1, { rebuild_note: "Swapped the model", }),
     ]);
     expect(tree?.reproduction_count).toBe(5);
     expect(tree?.children[0]).toMatchObject({

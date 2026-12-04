@@ -82,7 +82,7 @@ describe("the address", () => {
 /* ── Part 5: the Wall ── */
 
 
-const cardFacts = (id: string, slug: string, title: string): CardBuildFacts => ({ id, slug, title, madeWith: "Claude Code", status: "published", reproduction_count: 2, last_confirmed_at: "2026-11-01T00:00:00Z", last_confirmed_model: null, published_at: "2026-10-01T00:00:00Z" });
+const cardFacts = (id: string, slug: string, title: string): CardBuildFacts => ({ id, slug, title, madeWith: "Claude Code", status: "published", last_confirmed_model: null, published_at: "2026-10-01T00:00:00Z" });
 const wallFacts = (id: string, parent: string | null, handle: string | null): WallBuildFacts => ({ id, slug: id, title: id, status: "published", creatorId: "x", parentBuildId: parent, sourceHandle: handle });
 
 describe("the Wall's cards", () => {

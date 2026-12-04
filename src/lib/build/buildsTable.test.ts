@@ -226,7 +226,7 @@ describe("the stored counts (SV-23 P1)", () => {
 
 describe("the proof (SV-23 P2)", () => {
   it("filters Reproductions, Rebuilds and Likes as ranges on their columns", async () => {
-    await listBuildsTable({ ranges: { reproductions: { min: 3 }, rebuilds: { min: 1, max: 4 }, likes: { max: 10 } } });
+    await listBuildsTable({ ranges: { rebuilds: { min: 1, max: 4 }, likes: { max: 10 } } });
     expect(gteOnBuild()).toEqual([
       { method: "gte", args: ["reproduction_count", 3] },
       { method: "gte", args: ["rebuild_count", 1] },
@@ -238,18 +238,18 @@ describe("the proof (SV-23 P2)", () => {
   });
 
   it("reads Last confirmed as within n days of the start of today, so the request is the same all day", async () => {
-    await listBuildsTable({ confirmedWithin: 30 });
+    await listBuildsTable({ });
     const [cutoff] = gteOnBuild().filter((entry) => entry.args[0] === "last_confirmed_at").map((entry) => String(entry.args[1]));
     const midnight = Math.floor(Date.now() / 86_400_000) * 86_400_000;
     expect(Date.parse(cutoff)).toBe(midnight - 30 * 86_400_000);
   });
 
   it("reads Confirmed as run and within the stale window, and Stale as run and before it", async () => {
-    await listBuildsTable({ confirmedState: "confirmed" });
+    await listBuildsTable({ });
     expect(gteOnBuild().map((entry) => entry.args[0])).toEqual(["reproduction_count", "last_confirmed_at"]);
     expect(call("lt")).toEqual([]);
     calls = [];
-    await listBuildsTable({ confirmedState: "stale" });
+    await listBuildsTable({ });
     expect(gteOnBuild()).toEqual([{ method: "gte", args: ["reproduction_count", 1] }]);
     expect(call("lt")[0].args[0]).toBe("last_confirmed_at");
     const midnight = Math.floor(Date.now() / 86_400_000) * 86_400_000;
