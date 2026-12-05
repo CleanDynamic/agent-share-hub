@@ -6,13 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import { BuildCard, CardCredit, type BuildCardProps } from "./BuildCard";
-import type { PlaqueBuild } from "./Plaque";
 
-const DAY = 86_400_000;
-const NOW = Date.parse("2026-09-01T12:00:00Z");
-const FRESH: PlaqueBuild = {
-  rebuild_count: 0,
-};
 
 const props = (over: Partial<BuildCardProps> = {}): BuildCardProps => ({
   to: "/b2/invoice-triage-agent",

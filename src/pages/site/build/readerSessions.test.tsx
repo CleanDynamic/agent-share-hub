@@ -130,9 +130,9 @@ describe("a prompt's name on the build page", () => {
     const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
     mount({ ...rest, steps, groups, counts: buildCounts(steps) });
     const [first, second] = screen.getAllByTestId("step-card");
-    expect(first.getAttribute("aria-label")).toMatch(/^Prompt 1:/);
+    expect(first.getAttribute("aria-label")).toMatch(/^Step 1:/);
     expect(first.querySelector("h3")?.getAttribute("data-default-title")).toBe("true");
-    expect(second.getAttribute("aria-label")).toBe("Prompt 2: ccc");
+    expect(second.getAttribute("aria-label")).toBe("Step 2: ccc");
     expect(second.querySelector("h3")?.textContent).toBe("ccc");
   });
 });

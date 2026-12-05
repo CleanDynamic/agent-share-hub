@@ -16,7 +16,7 @@
    Use in a build; the Changed and Removed tabs;
    In collections (SV-25); the Filters and Sort controls (SV-24). */
 
-import { pieceAddress } from "@/lib/build/addresses";
+import { pieceAddress, pieceHash } from "@/lib/build/addresses";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -519,7 +519,7 @@ export default function LibraryPage() {
         copy: () => void copyToClipboard(itemCopyText(item)).then((ok) => toast(ok ? "Copied." : "Couldn't copy that. Try again.")),
         comment: to ? () => navigate(to) : undefined,
         suggest: to ? () => navigate(to) : undefined,
-        rebuild: slug ? () => navigate(`/rebuild/${slug}${size === "session" ? `#session-${ref}` : `#node-${ref}`}`) : undefined,
+        rebuild: slug ? () => navigate(`/rebuild/${slug}${pieceHash({ kind: size === "session" ? "session" : "node", id: ref })}`) : undefined,
         draft: () => (size === "session" ? { kind: "session", buildId, sessionKey: ref } : { kind: "published", buildId, nodeId: ref }),
       },
     };
@@ -542,7 +542,7 @@ export default function LibraryPage() {
         openHref: `/b2/${chosenBuild.slug}`,
         onCopy: () => void copyLink(chosenBuild.slug),
         copyLabel: "Copy link",
-        piece: { size: "build", ref: { name: chosenBuild.title?.trim() || "Untitled build" }, build: { id: chosenBuild.id, slug: chosenBuild.slug }, actions: { comment: () => navigate(`/b2/${chosenBuild.slug}#comments`), rebuild: () => navigate(`/rebuild/${chosenBuild.slug}`) } },
+        piece: { size: "build", ref: { name: chosenBuild.title?.trim() || "Untitled build" }, build: { id: chosenBuild.id, slug: chosenBuild.slug }, actions: { comment: () => navigate(pieceAddress(chosenBuild.slug, { kind: "comments" }) ?? `/b2/${chosenBuild.slug}`), rebuild: () => navigate(`/rebuild/${chosenBuild.slug}`) } },
         onAddToCollection: viewerId ? () => requestAddToCollection(chosenBuild.id) : undefined,
         onRemoveFromCollection:
           own && open

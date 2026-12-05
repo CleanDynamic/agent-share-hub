@@ -9,7 +9,7 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { CodeLines } from "@/components/code/CodeLines";
-import { CONNECTION_LABEL, MESSAGE_CHANNEL_LABEL, RESULT_THUMBS, resultHolds, stepRunsLabel, type CheckCase, type FileKind, type ResultFacts, type Step } from "@/lib/build/graph";
+import { CONNECTION_LABEL, MESSAGE_CHANNEL_LABEL, RESULT_THUMBS, resultHolds, stepRunsLabel, type FileKind, type ResultFacts, type Step } from "@/lib/build/graph";
 import { manualLinesOf, manualWhereLabel, siteNameOf } from "@/lib/build/graph";
 import { decisionHeadline, decisionLines, expectedLine } from "@/lib/build/decision";
 import { decisionPipelineLines } from "@/lib/build/pipelineFields";
@@ -288,25 +288,6 @@ export function ReplyBlock({ reply, onRead, indent = 0, lean = false }: { reply:
           <TextButton underline onClick={onRead} style={{ ...TEXT_LINK_BOX, ...text(textStep.meta, 500, t.text2) }}>
             {TILE_COPY.readAll}
           </TextButton>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/* ── a check's cases ── */
-
-/** The case total, and the first failing case when there is one. */
-export function CheckCasesBody({ cases = [], indent = 0 }: { cases?: readonly CheckCase[]; indent?: number }) {
-  if (cases.length === 0) return null;
-  const failing = cases.find((c) => !c.passed);
-  return (
-    <div data-testid="check-cases" style={{ display: "flex", flexDirection: "column", gap: space[1], paddingLeft: indent, minWidth: 0 }}>
-      <Quiet>{`${TILE_COPY.cases(cases.length)} · ${failing ? `${cases.filter((c) => c.passed).length} passed` : TILE_COPY.allPassed}`}</Quiet>
-      {failing ? (
-        <div data-testid="check-first-failing" style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
-          <span style={text(textStep.meta, 500, t.text2)}>{TILE_COPY.failing}</span>
-          <span style={{ ...text(textStep.meta, 400, t.text), overflowWrap: "anywhere" }}>{[failing.input && `In: ${failing.input}`, failing.expected && `Expected: ${failing.expected}`, failing.actual && `Got: ${failing.actual}`].filter(Boolean).join(" · ")}</span>
         </div>
       ) : null}
     </div>

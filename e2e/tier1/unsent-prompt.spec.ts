@@ -18,7 +18,7 @@ const unsentCount = (page: Page) => page.evaluate(() => Object.keys(sessionStora
 
 const TEXT = "Build me an ordering site for a small bakery.";
 
-test("unsent text comes back after a reload, blocks Publish with two working links, and is named when leaving", async ({ page }) => {
+test("unsent text comes back after a reload, blocks Post with two working links, and is named when leaving", async ({ page }) => {
   await fakeThreadBackend(page);
   await page.goto("/compose/new");
   await toBuild(page);
@@ -29,7 +29,7 @@ test("unsent text comes back after a reload, blocks Publish with two working lin
   await expect(box(page)).toHaveValue(TEXT);
 
   // Publish: the checklist shows it as required.
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
   const checklist = page.getByTestId("publish-checklist");
   await expect(checklist.getByText("Unsent prompt in Session 1")).toBeVisible();
   await expect(checklist.getByText(TEXT.slice(0, 80))).toBeVisible();
@@ -45,7 +45,7 @@ test("Add as step tile sends the unsent prompt as a tile and clears the box", as
   await page.goto("/compose/new");
   await toBuild(page);
   await box(page).fill(TEXT);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
   await page.getByTestId("publish-checklist").getByRole("button", { name: /^Add as step tile/ }).click();
   await expect(page.getByTestId("publish-checklist")).toBeHidden();
   await expect(page.getByText(TEXT).first()).toBeVisible();

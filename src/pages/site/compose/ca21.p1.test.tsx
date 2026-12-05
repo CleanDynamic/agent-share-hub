@@ -26,7 +26,7 @@ describe("Move up and Move down (CA-21 P1)", () => {
 
   it("moves a tile that is not a prompt: the team swaps with its neighbour in its own session", async () => {
     await mountCa20(seedCa20);
-    await openMenu("Team 3 options");
+    await openMenu("Step 3 options");
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
     await waitFor(() => expect(nodeRow(IDS.team)?.position).toBeGreaterThan(Number(nodeRow(IDS.p3)?.position)), { timeout: 15_000 });
     expect(sessionOf(IDS.team)).toBe(KEY_B);
@@ -34,7 +34,7 @@ describe("Move up and Move down (CA-21 P1)", () => {
 
   it("at the top of its session goes to the end of the session above, says so, and Undo takes it back", async () => {
     await mountCa20(seedCa20);
-    await openMenu("Team 3 options");
+    await openMenu("Step 3 options");
     expect(screen.getByRole("menuitem", { name: "Move up" }).getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     await waitFor(() => expect(sessionOf(IDS.team)).toBe(KEY_A), { timeout: 15_000 });
@@ -48,7 +48,7 @@ describe("Move up and Move down (CA-21 P1)", () => {
 
   it("at the bottom of its session goes to the start of the session below, even an empty one", async () => {
     await mountCa20(seedCa20);
-    await openMenu("Prompt 5 options");
+    await openMenu("Step 5 options");
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
     await waitFor(() => expect(sessionOf(IDS.p4)).toBe(KEY_C), { timeout: 15_000 });
     await waitFor(() => expect(said()).toMatch(/to Session 3\.$/), { timeout: 15_000 });
@@ -56,13 +56,13 @@ describe("Move up and Move down (CA-21 P1)", () => {
 
   it("is greyed only at the very first tile of the build", async () => {
     await mountCa20(seedCa20);
-    await openMenu("Prompt 1 options");
+    await openMenu("Step 1 options");
     expect(screen.getByRole("menuitem", { name: "Move up" }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("menuitem", { name: "Move down" }).getAttribute("aria-disabled")).toBeNull();
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull());
     // Prompt 2 is the last tile of Session 1, and Session 2 is below it: it can move down.
-    await openMenu("Prompt 2 options");
+    await openMenu("Step 2 options");
     expect(screen.getByRole("menuitem", { name: "Move down" }).getAttribute("aria-disabled")).toBeNull();
   });
 

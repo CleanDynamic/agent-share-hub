@@ -223,7 +223,7 @@ describe.each([
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Brand voice" } });
     fireEvent.change(dialog.getByLabelText("Text"), { target: { value: "Write in plain English." } });
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
-    const tile = await screen.findByRole("group", { name: /^System prompt \d+: Brand voice$/ }, { timeout: 5_000 });
+    const tile = await screen.findByRole("group", { name: /^Step \d+: Brand voice$/ }, { timeout: 5_000 });
     expect(within(tile).getByTestId("system-prompt-text").textContent).toBe("Write in plain English.");
     expect(screen.queryByRole("dialog", { name: /system prompt/i })).toBeNull();
   });
@@ -233,7 +233,7 @@ describe.each([
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Tickets" } });
     fireEvent.change(dialog.getByLabelText("Description"), { target: { value: "Support tickets from 2025" } });
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
-    const tile = await screen.findByRole("group", { name: /^Dataset \d+: Tickets$/ }, { timeout: 5_000 });
+    const tile = await screen.findByRole("group", { name: /^Step \d+: Tickets$/ }, { timeout: 5_000 });
     expect(within(tile).getByTestId("dataset-description").textContent).toBe("Support tickets from 2025");
   });
 });

@@ -24,7 +24,7 @@ describe("dragging by the keys", () => {
       fireEvent.keyDown(handle, { code: "Enter", key: "Enter" });
     });
     await waitFor(() => expect(screen.getByTestId("held-copy")).toBeTruthy());
-    expect(said()).toMatch(/^Picked up Prompt 1\. Session 1, 1 of \d+\.$/);
+    expect(said()).toMatch(/^Picked up Step 1\. Session 1, 1 of \d+\.$/);
     await press("ArrowDown");
     expect(inSession(keys()[0]).slice(0, 2)).toEqual([second, first]);
     expect(said()).toMatch(/^Over Session 1, 2 of \d+\.$/);
@@ -65,7 +65,7 @@ describe("dragging by the keys", () => {
     await press("ArrowDown");
     await press("Enter");
     expect(props.onMoveToSession).toHaveBeenCalledTimes(1);
-    expect(said()).toMatch(/^Moved Prompt 1 to 2 of \d+ in Session 1\.$/);
+    expect(said()).toMatch(/^Moved Step 1 to 2 of \d+ in Session 1\.$/);
   });
 
   it("keeps focus on the moved thing afterwards, on its grip, with the page's own focus ring", async () => {

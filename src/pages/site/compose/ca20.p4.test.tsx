@@ -53,7 +53,7 @@ describe("Undo and Redo", () => {
 
   it("name the step in their tooltips, take it back and put it again", async () => {
     await mountCa20(seedCa20);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     await waitFor(() => expect((undoButton() as HTMLButtonElement).disabled).toBe(false));
@@ -69,7 +69,7 @@ describe("Undo and Redo", () => {
 
   it("take back a move to a session, which has no notice, in the same way", async () => {
     await mountCa20(seedCa20);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Move to session…" }), { key: "ArrowRight" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /^Session 3/ }));
     await waitFor(() => expect((nodeRow(IDS.p1)?.payload as { session?: string }).session).toBe(KEY_C), { timeout: 15_000 });

@@ -13,6 +13,9 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { colourAlpha } from "@/lib/theme/tokens";
 import { feedback } from '@/lib/theme/motion';
 
+/** CS-16: CONNECTIVITY.md says Post, not Publish. */
+const CANVAS_TOOLBAR_COPY = { post: 'Post' } as const;
+
 const BLOCK_TYPE_ICONS: Record<string, any> = {
   text: Type,
   prompt: MessageSquare,
@@ -594,7 +597,7 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
             Save
           </button>
 
-          {/* Publish — ONLY orange element */}
+          {/* Post: the only orange element */}
           <button
             type="button"
             onClick={onPublish}
@@ -618,7 +621,7 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
             }}
           >
             {submitting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-            Publish
+            {CANVAS_TOOLBAR_COPY.post}
           </button>
         </div>
       </div>

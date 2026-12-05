@@ -53,7 +53,7 @@ describe("a tile", () => {
     await mountCa20(seedCa20);
     const before = shape();
     const row = { ...nodeRow(IDS.p2) };
-    await openMenu("Prompt 2 options");
+    await openMenu("Step 2 options");
     const items = screen.getAllByRole("menuitem");
     expect(items.at(-1)?.textContent).toMatch(/^Remove step(Delete)?$/);
     expect(items.at(-1)?.getAttribute("data-tone")).toBe("danger");
@@ -70,7 +70,7 @@ describe("a tile", () => {
   it("goes with what is nested in it, and a team comes back whole", async () => {
     await mountCa20(seedCa20);
     const before = shape();
-    await openMenu(/^Team 3 options/);
+    await openMenu(/^Step 3 options/);
     await choose("Remove step");
     await waitFor(() => expect(ids()).not.toContain(IDS.team), { timeout: 15_000 });
     expect(ids()).not.toContain(IDS.g1);
@@ -87,7 +87,7 @@ describe("a tile", () => {
     const before = shape();
     const used = JSON.stringify(nodeRow(IDS.p4)?.payload);
     // Prompt 4 makes orders.csv; Prompt 5 uses it.
-    await openMenu("Prompt 4 options");
+    await openMenu("Step 4 options");
     await choose("Remove step");
     await waitFor(() => expect(ids()).not.toContain(IDS.p3), { timeout: 15_000 });
     expect(ids()).not.toContain(IDS.file);
@@ -202,7 +202,7 @@ describe("groups and the post's links", () => {
   it("a removed tile leaves its group (a group left with one ends), its words become plain, and Undo brings both back", async () => {
     await mountCa20(seedCa20);
     expect(linked()).toContain(`node:${IDS.p1}`);
-    await openMenu("Prompt 1 options");
+    await openMenu("Step 1 options");
     await choose("Remove step");
     await waitFor(() => expect(ids()).not.toContain(IDS.p1), { timeout: 15_000 });
     // The size rule: the group of two is down to one, so it ends and the one left keeps its colour.

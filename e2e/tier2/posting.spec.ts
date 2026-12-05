@@ -47,14 +47,14 @@ const status = (db: FakeDb) => (db.tables.get("builds")?.find((row) => row.id ==
 test.describe("posting (CS-12)", () => {
   test("a draft with a token can't be posted until it is removed", async ({ page }) => {
     const db = await open(page);
-    await page.getByRole("button", { name: /^Publish/ }).first().click();
+    await page.getByRole("button", { name: "Post", exact: true }).click();
 
-    // Held: the Publish checklist names the step, shows the value masked, and Publish waits.
+    // Held: the Post checklist names the step, shows the value masked, and Publish waits.
     const row = page.getByTestId("checklist-blocker-0");
     await expect(row).toContainText("Step 2 contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting.");
     await expect(row).not.toContainText("1234567890abcdefghij");
     await expect(page.getByTestId("checklist-publish")).toBeDisabled();
-    await expect(page.getByTestId("checklist-note")).toContainText("Complete 1 required item to publish");
+    await expect(page.getByTestId("checklist-note")).toContainText("Complete 1 required item to post");
     expect(status(db)).toBe("draft");
 
     // The row's link goes to the step; take the key out.
@@ -67,12 +67,12 @@ test.describe("posting (CS-12)", () => {
     await page.getByRole("button", { name: "Close", exact: true }).click();
 
     // Free: nothing is held (no checklist stands in the way), and it posts, with what posting allows said under the buttons.
-    await page.getByRole("button", { name: /^Publish/ }).first().click();
+    await page.getByRole("button", { name: "Post", exact: true }).click();
     await expect(page.getByTestId("checklist-blocker-0")).toHaveCount(0);
     if (await page.getByTestId("checklist-publish").isVisible()) await page.getByTestId("checklist-publish").click();
     await expect(page.getByTestId("confirm-reuse")).toHaveText("Anyone can copy, quote, suggest edits to and rebuild this, with credit.");
     await page.getByTestId("confirm-publish").click();
-    await page.getByRole("button", { name: "Publish without these" }).click().catch(() => undefined);
+    await page.getByRole("button", { name: "Post without these" }).click().catch(() => undefined);
     await expect.poll(() => status(db)).toBe("published");
   });
 });

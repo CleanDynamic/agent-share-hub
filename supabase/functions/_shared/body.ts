@@ -8,7 +8,6 @@
 // (src/test/edgeBundles.test.ts). Every function takes `z` from here, so there is one import to keep.
 
 import { z } from "npm:zod@3.25.76";
-import { isAllowedReturnUrl } from "./origins.ts";
 
 // Not a discriminated union: the app's tsconfig is not strict, and a union on `ok` does not narrow without it.
 // `error` is set when `ok` is false; `data` when it is true.
@@ -19,12 +18,6 @@ export interface Body<T> {
   data: T;
   error: string;
 }
-
-/** Where Stripe may send a buyer back to: an address on an allowed origin. */
-export const returnUrl = z
-  .string({ required_error: "Required" })
-  .max(2048)
-  .refine(isAllowedReturnUrl, "must start with an allowed origin");
 
 export async function readBody<S extends z.ZodTypeAny>(req: Request, schema: S): Promise<Body<z.infer<S>>> {
   let raw: unknown;

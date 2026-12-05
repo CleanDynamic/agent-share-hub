@@ -16,7 +16,6 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { PostControl } from "@/components/post/postControls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
 import { addModeratorByHandle, createSpace, getSpaceCrowd, listMySpaces, listSpaces, slugOf, updateSpace, type Space, type SpaceReaction, type SpaceWhoCanPost } from "@/lib/openbuilds";

@@ -2,7 +2,7 @@
    rest is what a reader of the post's build can do: copy the step's text, copy its link, suggest an edit (on the build page, where the
    comment box is), add it to a draft, save it, rebuild from it. A build that is only a draft's copy has no address or Save. */
 
-import { pieceAddress } from "@/lib/build/addresses";
+import { pieceAddress, pieceHash } from "@/lib/build/addresses";
 import { useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -37,7 +37,7 @@ export function PostPieceActions({ build, children }: { build: PostPieceBuild; c
         if (text) void copyText(text);
       },
       suggest: slug ? (_size, piece) => navigate(pieceAddress(slug, { kind: "node", id: piece.id ?? "" }) ?? `/b2/${slug}`) : undefined,
-      rebuild: slug ? (_size, piece) => navigate(isLoggedIn ? `/rebuild/${slug}#node-${piece.id}` : `/login?redirect=${encodeURIComponent(`/rebuild/${slug}#node-${piece.id}`)}`) : undefined,
+      rebuild: slug ? (_size, piece) => { const to = `/rebuild/${slug}${pieceHash({ kind: "node", id: piece.id ?? "" })}`; navigate(isLoggedIn ? to : `/login?redirect=${encodeURIComponent(to)}`); } : undefined,
       save: build.buildId ? (saved ? { isSaved: (size, piece) => (size === "step" || size === "session") && saved.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && saved.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") } : null) : undefined,
       signIn: isLoggedIn ? undefined : loginBack,
       draft: (size, piece) => (size === "step" && piece.id ? build.toCopy(piece.id) : null),

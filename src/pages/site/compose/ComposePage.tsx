@@ -31,7 +31,7 @@ import { useMediaSrc } from "@/components/build/MediaFigure";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useComposeBuild, composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import { createBuild, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
-import type { BuildMedia, BuildPatch, NodeTree } from "@/lib/build";
+import type { BuildMedia, BuildPatch } from "@/lib/build";
 import {
   addComposerCover,
   coverMediaTypes,

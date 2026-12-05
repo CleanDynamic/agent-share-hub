@@ -180,5 +180,3 @@ export function evidenceDraftFromJson(text: string | null | undefined): Evidence
   };
 }
 
-/** Stored evidence in the shape `evidenceText` reads. */
-export const evidenceDraftToFacts = (payload: EvidencePayload): EvidenceFacts => ({ kind: payload.kind, url: payload.url ?? null, mediaId: payload.media_id ?? null, name: payload.name ?? null, measurement: payload.measurement ?? null, text: payload.text ?? null });

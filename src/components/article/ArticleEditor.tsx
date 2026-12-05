@@ -51,6 +51,9 @@ import {
   useReferenceResults,
 } from '@/components/blog/useReferencePicker';
 
+/** CS-16: CONNECTIVITY.md says Post, not Publish. */
+const ARTICLE_EDITOR_COPY = { post: "Post" } as const;
+
 const lowlight = createLowlight(common);
 
 interface ArticleEditorProps {
@@ -1118,7 +1121,7 @@ export function ArticleEditor({
               }}
             >
               <Send size={13} strokeWidth={1.8} />
-              Publish
+              {ARTICLE_EDITOR_COPY.post}
             </button>
           </div>
           <div style={{ width: '100%', minWidth: 0 }}>

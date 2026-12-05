@@ -12,7 +12,6 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 
-import { Segmented } from "@/components/brand/Segmented";
 import { PostControl } from "@/components/post/postControls";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { r } from "@/lib/theme/radius";

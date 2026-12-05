@@ -21,7 +21,7 @@ import { IconButton } from "@/components/brand/IconButton";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { REF_COPY } from "@/components/post/RefLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKey, groupKind, stepLabel, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
@@ -592,7 +592,7 @@ export function PartWindow(props: PartWindowProps) {
   }, [shown, props.open]);
 
   const eyebrow = step
-    ? [`${REF_KIND[step.kind] ?? "Prompt"}${step.number ? ` ${step.number}` : ""}`, step.inside ? `attached to ${step.inside.label}` : null].filter(Boolean).join(" · ")
+    ? [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside ? `attached to ${step.inside.label}` : null].filter(Boolean).join(" · ")
     : group
       ? `Session ${group.number}`
       : "";

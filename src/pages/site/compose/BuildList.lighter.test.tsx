@@ -180,7 +180,7 @@ describe("every tile, with every optional field given (CA-15 P10)", () => {
     const link = (kind: string, name: string) => within(cards().find((el) => el.getAttribute("data-kind") === kind) as HTMLElement).getByRole("button", { name });
     expect(link("code", "Show all 5 lines").closest('[data-testid="tile-footer"]')).toBeTruthy();
     expect(link("manual", "Show all steps").closest('[data-testid="tile-footer"]')).toBeTruthy();
-    const team = screen.getByRole("group", { name: /^Team/ });
+    const team = (document.querySelector('[data-testid="step-card"][data-kind="team"]') as HTMLElement);
     expect(within(team).getByRole("button", { name: "Show agents" }).closest('[data-testid="tile-footer"]')).toBeTruthy();
   });
 });
@@ -188,7 +188,7 @@ describe("every tile, with every optional field given (CA-15 P10)", () => {
 describe("what a tile folds away (CA-15 P10)", () => {
   it("starts with an agent's prompts folded, and Show prompts opens them as they were drawn, Hide prompts folds them again", () => {
     show(buildListWithAgent());
-    const agent = screen.getByRole("group", { name: /^Agent/ });
+    const agent = (document.querySelector('[data-testid="step-card"][data-kind="agent"]') as HTMLElement);
     expect(within(agent).queryAllByTestId("inner-card")).toHaveLength(0);
     const open = within(agent).getByRole("button", { name: "Show prompts" });
     expect(open.getAttribute("aria-expanded")).toBe("false");
@@ -202,7 +202,7 @@ describe("what a tile folds away (CA-15 P10)", () => {
 
   it("an agent with no prompts has no link to fold, and keeps its way to add one", () => {
     show([node("ag", "agent_config", { system_prompt: "", model: "Opus 5.5" }, { title: "Empty" })]);
-    const agent = screen.getByRole("group", { name: /^Agent/ });
+    const agent = (document.querySelector('[data-testid="step-card"][data-kind="agent"]') as HTMLElement);
     expect(within(agent).queryByRole("button", { name: /^Show prompts/ })).toBeNull();
     expect(within(agent).getByRole("button", { name: "Add a prompt to this agent" })).toBeTruthy();
   });
@@ -224,9 +224,9 @@ describe("what a tile draws only when it is near (CA-15 P10)", () => {
 
   it("keeps the drag handle's label and draws it only while its tile is hovered or has focus, with no fade", () => {
     show(twoPrompts(), { onNest: vi.fn(() => Promise.resolve(true)), canNest: () => true } as never);
-    const tile = screen.getByRole("group", { name: /^Prompt 2/ });
+    const tile = screen.getByRole("group", { name: /^Step 2:/ });
     const handle = within(tile).getByTestId("drag-handle");
-    expect(handle.getAttribute("aria-label")).toBe("Move Prompt 2");
+    expect(handle.getAttribute("aria-label")).toBe("Move Step 2");
     expect(handle.style.opacity).toBe("0");
     near(tile, "pointerenter");
     expect(handle.style.opacity).toBe("1");
@@ -239,13 +239,13 @@ describe("what a tile draws only when it is near (CA-15 P10)", () => {
 
   it("puts 'Send with the step tile above' on the footer's line, so a tile that can take it has no row of its own", () => {
     show(twoPrompts(), { onNest: vi.fn(() => Promise.resolve(true)), canNest: () => true } as never);
-    const tile = screen.getByRole("group", { name: /^Prompt 2/ });
+    const tile = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(within(tile).getByTestId("tile-footer")).getByTestId("nest-control")).toBeTruthy();
   });
 
   it("draws 'Send with the step tile above' the same way, with no fade", () => {
     show(twoPrompts(), { onNest: vi.fn(() => Promise.resolve(true)), canNest: () => true } as never);
-    const tile = screen.getByRole("group", { name: /^Prompt 2/ });
+    const tile = screen.getByRole("group", { name: /^Step 2:/ });
     const control = within(tile).getByTestId("nest-control");
     expect(control.style.opacity).toBe("0");
     near(tile, "pointerenter");
@@ -257,7 +257,7 @@ describe("what a tile draws only when it is near (CA-15 P10)", () => {
     cleanup();
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: /max-width/.test(query), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
     show(twoPrompts(), { phone: true, onNest: vi.fn(() => Promise.resolve(true)), canNest: () => true } as never);
-    const tile = screen.getByRole("group", { name: /^Prompt 2/ });
+    const tile = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(tile).getByTestId("drag-handle").style.opacity).toBe("1");
     expect(within(tile).getByTestId("nest-control").style.opacity).toBe("1");
   });

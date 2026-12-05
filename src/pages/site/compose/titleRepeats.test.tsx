@@ -43,13 +43,13 @@ describe("the List", () => {
       step({ id: "b", number: "2", title: "ccc", defaultTitle: "Prompt 2", text: "ccc" }),
       step({ id: "c", number: "3", title: null, defaultTitle: "Prompt 3", text: "A different opening" }),
     ]);
-    const first = screen.getByRole("group", { name: /^Prompt 1:/ });
+    const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("title-hidden")).toBeNull();
     expect(within(first).getByRole("heading", { level: 3 }).textContent).toBe("Prompt 1");
     expect(within(first).queryByTestId("prompt-place")).toBeNull();
-    const second = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const second = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(second).getByRole("heading", { level: 3 }).textContent).toBe("ccc");
-    expect(within(screen.getByRole("group", { name: /^Prompt 3:/ })).getByRole("heading", { level: 3 }).textContent).toBe("Prompt 3");
+    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).getByRole("heading", { level: 3 }).textContent).toBe("Prompt 3");
   });
 
 });

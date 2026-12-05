@@ -111,10 +111,10 @@ describe("on the page", () => {
 
   it("moving a tile is a step", async () => {
     await mountCa20(seedCa20);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]), { timeout: 15_000 });
-    await waitUndo("Moved Prompt 2 up");
+    await waitUndo("Moved Step 2 up");
     fireEvent.click(undoButton());
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p1, IDS.p2]), { timeout: 15_000 });
     fireEvent.click(redoButton());
@@ -160,18 +160,18 @@ describe("on the page", () => {
   it("mixed steps undo in the order they were made, and redo the other way", async () => {
     await mountCa20(seedCa20);
     // 1. Move Prompt 2 up (it is Prompt 1 now, and the login prompt is Prompt 2). 2. Remove the login prompt.
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]), { timeout: 15_000 });
-    await waitUndo("Moved Prompt 2 up");
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    await waitUndo("Moved Step 2 up");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
     await waitFor(() => expect(ids()).not.toContain(IDS.p1), { timeout: 15_000 });
     await waitUndo("Removed Prompt 2");
     fireEvent.click(undoButton());
     await waitFor(() => expect(ids()).toContain(IDS.p1), { timeout: 15_000 });
     expect(top().slice(0, 2)).toEqual([IDS.p2, IDS.p1]);
-    await waitUndo("Moved Prompt 2 up");
+    await waitUndo("Moved Step 2 up");
     fireEvent.click(undoButton());
     await waitFor(() => expect(top().slice(0, 2)).toEqual([IDS.p1, IDS.p2]), { timeout: 15_000 });
     fireEvent.click(redoButton());
@@ -183,7 +183,7 @@ describe("on the page", () => {
 
   it("the old 10-second toast is gone: moving a tile to a session says nothing but the title row's Undo", async () => {
     await mountCa20(seedCa20, {});
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Move to session…" }), { key: "ArrowRight" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /^Session 2/ }));
     await waitFor(() => expect((nodeRow(IDS.p1)?.payload as { session?: string }).session).toBe(KEY_B), { timeout: 15_000 });
@@ -204,7 +204,7 @@ describe("Save in a tile's window", () => {
       rows.build_nodes.push({ id: MANUAL, build_id: "0d0d0d0d-0000-4000-8000-000000000003", parent_id: null, position: 6, type: "manual_step", title: null, note: null, payload: { tool: "Figma", text: "Laid out the hero", session: KEY_B }, source_ref: null, event_id: null, is_gap: false, created_at: "2026-10-20T10:00:00Z" });
     });
     // UX-02 P5: its footer's Open link, where a double click used to be.
-    fireEvent.click(within(screen.getByRole("group", { name: /^Manual step/ })).getByRole("button", { name: "Open manual step" }));
+    fireEvent.click(within((document.querySelector('[data-testid="step-card"][data-kind="manual"]') as HTMLElement)).getByRole("button", { name: "Open manual step" }));
     const dialog = await screen.findByRole("dialog");
     const title = within(dialog).getByLabelText("Title");
     fireEvent.change(title, { target: { value: "Hero layout" } });
@@ -231,7 +231,7 @@ describe("a step whose undo fails", () => {
     // The toast host, since the failure is said there.
     const { render } = await import("@testing-library/react");
     render(<Toaster />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
     await waitFor(() => expect(positions().map((row) => row.id)).not.toContain(IDS.p2), { timeout: 15_000 });
     await waitFor(() => expect((screen.getByTestId("title-undo") as HTMLButtonElement).disabled).toBe(false));

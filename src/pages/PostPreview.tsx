@@ -18,6 +18,9 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** CS-16: CONNECTIVITY.md says Post, not Publish. */
+const POST_PREVIEW_COPY = { confirm: (title: string) => `Post '${title}'?` } as const;
+
 // BG-P05. Difficulty is not a part category and carries no colour: one
 // uncoloured mono label, defined once in @/lib/content-types.
 function difficultyColor(_level?: string) {
@@ -333,7 +336,7 @@ export default function PostPreviewPage() {
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish '{draft.title}'?</AlertDialogTitle>
+            <AlertDialogTitle>{POST_PREVIEW_COPY.confirm(draft.title)}</AlertDialogTitle>
             <AlertDialogDescription>
               Your post will go live immediately and be visible in the feed.
             </AlertDialogDescription>

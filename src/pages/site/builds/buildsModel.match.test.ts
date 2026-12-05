@@ -6,18 +6,16 @@ import { describe, expect, it } from "vitest";
 
 import { type BuildsTableBuild } from "@/lib/build/gallery";
 import type { GalleryParams } from "@/lib/build/galleryParams";
-import { MODEL_VERSIONS, modelKeysOf } from "@/lib/models/registry";
+import { MODEL_VERSIONS } from "@/lib/models/registry";
 
 import { COUNTABLE, conditionsMet, countableIds, matchChoices, matchOf, meets, requiredOnly } from "./buildsModel";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
-const DAY = 86_400_000;
 const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: null };
 const build = (over: Partial<BuildsTableBuild> = {}): BuildsTableBuild => ({
   id: "b1", slug: "b1", title: "B", shape: "app", madeWith: [], publishedAt: null,
   rebuildCount: 0, maker: null, open: { count: 0 }, stepCount: null, sessionCount: null, likeCount: 0, patterns: [], ...over,
 });
-const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 
 describe("BF-14 meets: one evaluator per countable filter", () => {
   it("COUNTABLE holds the seven filters left after CS-14", () => {

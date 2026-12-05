@@ -111,7 +111,7 @@ describe("the panel's lists", () => {
     expect(options).toEqual(["group:rg-login", "session:typed-a", "node:p2", "node:c1", "session:typed-b"]);
     const row = body.getByRole("option", { name: /Login flow/ });
     expect(row.textContent).toContain("2 components");
-    expect(body.getByText("Prompt 1, Check 3")).toBeTruthy();
+    expect(body.getByText("Step 1, Step 3")).toBeTruthy();
   });
 
   it("indents sessions 12 and tiles 24, and leaves out a part row with one part", () => {
@@ -156,13 +156,13 @@ describe("choosing", () => {
     fireEvent.click(button());
     fireEvent.click(within(panel()).getByRole("option", { name: /Launch email/ }));
     const move = screen.getByTestId("link-move");
-    expect(move.textContent).toContain('Prompt 2 is linked to "the schema" in post 1. Linking here moves it.');
+    expect(move.textContent).toContain('Step 2 is linked to "the schema" in post 1. Linking here moves it.');
     fireEvent.click(within(move).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByTestId("link-move")).toBeNull();
     fireEvent.click(within(panel()).getByRole("option", { name: /Launch email/ }));
     fireEvent.click(within(screen.getByTestId("link-move")).getByRole("button", { name: "Move it here" }));
     expect(json(editor)).toEqual(doc({ type: "paragraph", content: [{ type: "text", text: "the schema and the " }, { type: "text", text: "email", marks: [ref("node:p2")] }] } as never));
-    expect(screen.getByTestId("reference-notice").textContent).toContain("Moved the link to Prompt 2");
+    expect(screen.getByTestId("reference-notice").textContent).toContain("Moved the link to Step 2");
   });
 
   it("replaces a link the words carry, and removes one from the footer", () => {

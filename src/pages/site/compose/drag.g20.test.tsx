@@ -21,12 +21,12 @@ describe("G20: the drag's words", () => {
     mountList();
     const [first] = tileIds();
     await pickUp(grip(first));
-    expect(said()).toMatch(/^Picked up Prompt 1\. Session 1, 1 of (\d+)\.$/);
+    expect(said()).toMatch(/^Picked up Step 1\. Session 1, 1 of (\d+)\.$/);
     const count = Number(/of (\d+)\.$/.exec(said() ?? "")?.[1]);
     await press("ArrowDown");
     expect(said()).toBe(`Over Session 1, 2 of ${count}.`);
     await press("Space");
-    expect(said()).toBe(`Moved Prompt 1 to 2 of ${count} in Session 1.`);
+    expect(said()).toBe(`Moved Step 1 to 2 of ${count} in Session 1.`);
     // Heard, not seen: the record is hidden from view and from screen readers (the announcer says it once).
     expect(screen.getByTestId("nest-said").getAttribute("aria-hidden")).toBe("true");
   });

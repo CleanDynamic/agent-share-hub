@@ -125,11 +125,11 @@ test.describe("rebuilds (CS-09b)", () => {
   const draftRow = (db: FakeDb) => db.tables.get("builds")?.find((row) => row.id === DRAFT) as Record<string, unknown>;
 
   async function post(page: Page, note: string) {
-    await page.getByRole("button", { name: /^Publish/ }).first().click();
+    await page.getByRole("button", { name: "Post", exact: true }).first().click();
     await page.getByTestId("rebuild-note").fill(note);
     await page.getByTestId("publish-confirm").click();
     // The review of the generated readings comes up on a build with a record; this run takes neither.
-    await page.getByRole("button", { name: "Publish without these" }).click();
+    await page.getByRole("button", { name: "Post without these" }).click();
   }
 
   test("posting with a note stores the first change and the note, in the same write as the post", async ({ page }) => {
@@ -187,21 +187,21 @@ test.describe("rebuilds (CS-09b)", () => {
       await page.waitForTimeout(600);
     };
     await edit("Classify and label the email.");
-    await page.getByRole("button", { name: /^Publish/ }).first().click();
+    await page.getByRole("button", { name: "Post", exact: true }).first().click();
     await expect(page.getByTestId("rebuild-reply-toggle")).toBeChecked();
     await page.getByTestId("rebuild-note").fill("Labels the email first.");
     await page.getByTestId("publish-confirm").click();
-    await page.getByRole("button", { name: "Publish without these" }).click();
+    await page.getByRole("button", { name: "Post without these" }).click();
     await expect.poll(() => replies().length).toBe(1);
     expect(replies()[0]).toMatchObject({ parent_id: COMMENT, build_id: SOURCE, body: "Labels the email first.", rebuild_build_id: forked.id, author_id: ME });
 
     // Edit and post again: the same reply, new words.
     await page.getByRole("button", { name: "Back to the workspace" }).click();
     await edit("Classify, label and prioritise the email.");
-    await page.getByRole("button", { name: /^Publish/ }).first().click();
+    await page.getByRole("button", { name: "Post", exact: true }).first().click();
     await page.getByTestId("rebuild-note").fill("Labels and prioritises.");
     await page.getByTestId("publish-confirm").click();
-    await page.getByRole("button", { name: "Publish without these" }).click().catch(() => undefined);
+    await page.getByRole("button", { name: "Post without these" }).click().catch(() => undefined);
     await expect.poll(() => replies()[0]?.body).toBe("Labels and prioritises.");
     expect(replies()).toHaveLength(1);
   });

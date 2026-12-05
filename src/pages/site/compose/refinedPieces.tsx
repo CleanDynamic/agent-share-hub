@@ -5,8 +5,6 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { ModelMark } from "@/components/brand/ModelMark";
 import { markFor } from "@/lib/models/marks";
-import { checkHistoryLine, checkStatus, type CheckFacts } from "@/lib/build/graph";
-import { casesLine } from "@/lib/build/testCases";
 import { CONTROL } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, textStep } from "@/lib/theme/type";
@@ -74,16 +72,6 @@ export function DotLine({ dot = t.label, children, style, testId }: { dot?: stri
   );
 }
 
-/** CA-03: a label over its value, as the reference's lists draw them: 12 `--text2` over 13 `--text`, a hairline under. */
-export function LabelValue({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
-  return (
-    <div data-testid={testId ?? "label-value"} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 0", borderBottom: `1px solid ${t.hairlineModule}`, minWidth: 0 }}>
-      <span style={text(textStep.meta, 400, t.text2)}>{label}</span>
-      <span style={{ ...text(textStep.body, 400, t.text), overflowWrap: "anywhere" }}>{children}</span>
-    </div>
-  );
-}
-
 /** CA-03 P5: the words a check is shown with, in the composer and on the build page. */
 export const CHECK_COPY = {
   eyebrow: "Check · how it checked its work",
@@ -92,41 +80,3 @@ export const CHECK_COPY = {
   failed: "Failure notes",
 } as const;
 
-/** CA-05 P7: the lines a check says beyond its status, only the ones it has: the cases it was tested on, and how its runs went. */
-export function CheckExtraLines({ check, style }: { check: CheckFacts; style?: CSSProperties }) {
-  const history = checkHistoryLine(check.runs);
-  return (
-    <>
-      {check.cases ? (
-        <DotLine testId="check-cases" style={style}>
-          <span style={tnum}>{casesLine(check.cases)}</span>
-        </DotLine>
-      ) : null}
-      {history ? (
-        <DotLine testId="check-history" style={style}>
-          <span style={tnum}>{history}</span>
-        </DotLine>
-      ) : null}
-    </>
-  );
-}
-
-/** CA-03 P5: a check's one status line (a 7px `--evidence` or `--cat-breakage` dot) and its three answers, label over value. */
-export function CheckBlock({ check, style }: { check: CheckFacts; style?: CSSProperties }) {
-  const status = checkStatus(check);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, ...style }}>
-      {status ? (
-        <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage}>
-          <span style={tnum}>{status.line}</span>
-        </DotLine>
-      ) : null}
-      <CheckExtraLines check={check} />
-      <div>
-        <LabelValue label={CHECK_COPY.tested}>{check.tested}</LabelValue>
-        {check.passing ? <LabelValue label={CHECK_COPY.passing}>{check.passing}</LabelValue> : null}
-        {check.onFail ? <LabelValue label={CHECK_COPY.failed}>{check.onFail}</LabelValue> : null}
-      </div>
-    </div>
-  );
-}

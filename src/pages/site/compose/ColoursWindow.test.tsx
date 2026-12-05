@@ -89,7 +89,7 @@ describe("the lists", () => {
     const panel = within(win).getByTestId("colours-shared");
     expect(panel.textContent).toContain("Data model and Landing page: same colour, not grouped");
     fireEvent.click(within(panel).getByRole("button", { name: "Make them a group" }));
-    expect(notice()).toContain("Made a group of Manual step 2 and Manual step 6");
+    expect(notice()).toContain("Made a group of Step 2 and Step 6");
     await waitFor(() => expect(within(screen.getByTestId("colours-groups")).getByText("3")).toBeTruthy());
   });
 

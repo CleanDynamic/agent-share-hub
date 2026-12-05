@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture, type BuildStepsSample } from "@/dev/fixtures/buildSteps";
 import { SHAPES } from "@/dev/fixtures/shapes";
-import { buildCounts, readerSteps, whatYouNeed, type ReaderFile } from "@/lib/build/readerSteps";
+import { readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 
 import { MISSING, type BuildStepsView } from "./buildModel";
@@ -55,7 +55,7 @@ describe("StepsList", () => {
     const onCopy = vi.fn().mockResolvedValue(true);
     const steps = view("list", { onCopy });
     const announce = mountList(steps);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["Copy"]);
     await act(async () => {

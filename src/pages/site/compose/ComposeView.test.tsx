@@ -76,7 +76,7 @@ describe("ComposeView", () => {
 
   it("draws the posted banner and disables Post", () => {
     view({ missing: [], published: { slug: "x" } });
-    expect(screen.getByTestId("compose-published").textContent).toContain("Published. It is in the Gallery now.");
+    expect(screen.getByTestId("compose-published").textContent).toContain("Posted. It is in the Gallery now.");
     expect(screen.getByRole("link", { name: "See it" }).getAttribute("href")).toBe("/b2/x");
     const done = screen.getByRole("button", { name: "Posted" }) as HTMLButtonElement;
     expect(done.disabled).toBe(true);

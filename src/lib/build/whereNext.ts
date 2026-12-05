@@ -28,16 +28,14 @@
 // alone, and every card here drew its text body with no picture.
 
 import { supabase } from "@/integrations/supabase/client";
-import { resolveCover } from "./cover";
 import {
   gallerySelect,
   toGalleryBuild,
   withCardEmbeds,
   type GalleryBuild,
-  type GalleryMedia,
   type GalleryRow,
 } from "./gallery";
-import { buildLayerError, type BuildShape } from "./types";
+import { buildLayerError } from "./types";
 
 /** At most this many builds in a row. */
 export const WHERE_NEXT_PER_ROW = 3;

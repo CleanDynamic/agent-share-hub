@@ -96,7 +96,7 @@ describe("the Check's lines", () => {
   it("are in the List: the history is a line, and the cases are a counted fact in the footer (CA-15 P10)", () => {
     list(buildSteps(tree({ runs: RUNS }, [file("f1", "cases.csv", 40)])));
     expect(screen.queryByTestId("check-cases")).toBeNull();
-    expect(within(screen.getByRole("group", { name: /^Check/ })).getByTestId("tile-footer-facts").textContent).toBe("40 test cases · Last run 14 Oct 2026");
+    expect(within((document.querySelector('[data-testid="step-card"][data-kind="check"]') as HTMLElement)).getByTestId("tile-footer-facts").textContent).toBe("40 test cases · Last run 14 Oct 2026");
     expect(screen.getByTestId("check-history").textContent).toBe("31 of 40 → 37 of 40 → 40 of 40");
   });
 

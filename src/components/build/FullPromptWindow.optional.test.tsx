@@ -33,8 +33,6 @@ function open(payload: Record<string, unknown>, over: Partial<FullPromptWindowPr
   return props;
 }
 
-const readerRow = (name: string) => screen.getAllByTestId("optional-field").find((el) => within(el).queryByText(name)) as HTMLElement;
-const head = (name: string) => within(readerRow(name)).getByRole("button", { name: new RegExp(name) });
 
 function select(word: string) {
   const box = screen.getByTestId("full-prompt-text");

@@ -148,7 +148,6 @@ export function buildFixture(viewport: "desktop" | "mobile" = "desktop"): Omit<B
    the sections under the first screen. The default (no parameter) is the board,
    unchanged. */
 
-const now = FIXTURE_NOW.getTime();
 const sample = () => fixtures.build_page as unknown as BuildPageSample;
 
 /** A sample build as a card, the way the gallery fixture draws one. */

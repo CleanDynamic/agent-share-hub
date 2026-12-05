@@ -30,14 +30,14 @@ const rgb = (hex: string) => hex.toLowerCase();
 describe("the List", () => {
   it("draws a coloured tile's border in its colour, and a nested tile keeps its own, never its parent's", () => {
     inRouter(createElement(BuildList, shapeListProps("one-sitting", source)));
-    const prompt = screen.getByRole("group", { name: /^Prompt 2:/ });
+    const prompt = screen.getByRole("group", { name: /^Step 2:/ });
     expect(prompt.style.borderColor).toBe(rgb(LINKS_COLOURS.prompt));
     const [code, file] = within(prompt).getAllByTestId("sent-with-tile");
     expect(code.getAttribute("data-kind")).toBe("code");
     expect(code.style.borderColor).toBe(rgb(LINKS_COLOURS.code));
     expect(file.getAttribute("data-kind")).toBe("file");
     expect(file.style.borderColor).not.toBe(rgb(LINKS_COLOURS.code));
-    expect(screen.getByRole("group", { name: /^Prompt 1:/ }).style.borderColor).toBe("");
+    expect(screen.getByRole("group", { name: /^Step 1:/ }).style.borderColor).toBe("");
   });
 
   it("draws a coloured session's line round its head and tiles, with room inside it only then", () => {
@@ -54,17 +54,17 @@ describe("the List", () => {
     const onColour = vi.fn();
     const sessionOps = { onTitle: vi.fn(), onMove: vi.fn(), onRemove: vi.fn() };
     inRouter(createElement(BuildList, { ...shapeListProps("one-sitting", source), onColour, sessionOps }));
-    expect(screen.getByRole("button", { name: `Prompt 2 colour` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Step 2 colour` })).toBeTruthy();
     expect(screen.getByRole("button", { name: `Session 2 colour` })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prompt 1 colour" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Step 1 colour" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Session 1 colour" })).toBeNull();
     const code = screen.getByRole("button", { name: `Code order-form.tsx colour` });
     fireEvent.click(code);
     expect(onColour).toHaveBeenCalledWith("node:o-c1", code, "Code order-form.tsx", LINKS_COLOURS.code);
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Colour…" }));
-    expect(onColour).toHaveBeenLastCalledWith("node:o-p1", expect.anything(), "Prompt 1", null);
+    expect(onColour).toHaveBeenLastCalledWith("node:o-p1", expect.anything(), "Step 1", null);
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Session 1 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Colour…" }));
@@ -77,13 +77,13 @@ describe("the List", () => {
   it("draws a set colour as a filled circle, and no circle at all for none", () => {
     inRouter(createElement(BuildList, { ...shapeListProps("one-sitting", source), onColour: vi.fn() }));
     expect(document.querySelectorAll('[data-colour-dot="none"]')).toHaveLength(0);
-    const set = screen.getByRole("button", { name: `Prompt 2 colour` }).querySelector("[data-colour-dot]") as HTMLElement;
+    const set = screen.getByRole("button", { name: `Step 2 colour` }).querySelector("[data-colour-dot]") as HTMLElement;
     expect(set.style.background).toBe("rgb(201, 168, 107)");
   });
 
-  it("names a part by its kind and number, or its title when it has none", () => {
+  it("names a step by its number, or by its kind and title when it has none", () => {
     const [, two] = build.steps;
-    expect(partName(two)).toBe("Prompt 2");
+    expect(partName(two)).toBe("Step 2");
     expect(partName(two.sentWith?.[0] as never)).toBe("Code order-form.tsx");
   });
 });

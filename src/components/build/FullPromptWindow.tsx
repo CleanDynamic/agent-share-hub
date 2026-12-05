@@ -38,7 +38,6 @@ import { useWindowFocus } from "@/lib/focus/windowFocus";
 
 import { Button } from "@/components/brand/Button";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
-import { ModelTag } from "@/components/brand/ModelTag";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
@@ -63,7 +62,6 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { OptionalField, OptionalSection, summaryOf } from "@/pages/site/compose/OptionalSection";
-import { OptionalRow, OptionalRows } from "@/pages/site/compose/OptionalRows";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
 import { Block, BlockHead, Count, FOOT_NOTE, FieldArea, FieldInput, HEADER, HEADER_ICONS, HEADER_TEXT, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SUBTITLE, SegmentedField, areaStyle, bodyStyle, footerStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, windowPlacement } from "@/pages/site/compose/modalRecipes";
 
@@ -411,15 +409,6 @@ function ReplyField({ step, onReply, phone }: { step: Step; onReply?: (id: strin
   );
 }
 
-/** One read-only line of a label and its value, for a reader's Optional rows. */
-function ReadLine({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={geist(12, 400, t.text2)}>{label}</span>
-      <span style={{ ...geist(13, 400, t.text), overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{children}</span>
-    </div>
-  );
-}
 
 /** CA-15 P2: the Optional section of a prompt: Model settings and Variables. A reader sees only the rows that hold something. */
 function PromptOptional({ props, step, tool, model, phone, picked, onMarked, modelElsewhere = false }: { props: FullPromptWindowProps; step: Step; tool: string | null; model: string | null; phone: boolean; picked: ChangeRange | null; onMarked: () => void; /** F36: the window draws its Model section above (`PromptEdits`), so Model settings does not draw the model again. */ modelElsewhere?: boolean }) {
@@ -432,8 +421,6 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   // A reader of a message reads its model and effort in the meta line under the text, so this row does not say them again.
   const metaSays = mode === "reader" && isMessage(step);
   const effortHeld = settings.effort !== "default" && !metaSays;
-  const modelHeld = Boolean(model) && !modelElsewhere && !metaSays;
-  const settingsHeld = modelHeld || effortHeld || Boolean(settings.instructions);
   const shownModel = model && !modelElsewhere && !metaSays ? modelLabel(model) : null;
   const settingsLine = summaryOf(shownModel, effortHeld ? `${EFFORT_LABEL[settings.effort]} effort` : null, settings.instructions);
   const variablesLine = summaryOf(variables.map((variable) => `{${variable.name}}`));

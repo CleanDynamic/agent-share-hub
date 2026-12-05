@@ -74,9 +74,6 @@ import { DONE } from "@/lib/copy/copy";
 /** How long the step a chip or an address named stays ringed. */
 export const RING_MS = 1200;
 
-/** How long Copy says it worked. */
-export const COPIED_MS = 1500;
-
 /** At most this many rows in a What you need group, then "Show {n} more". */
 export const NEED_ROWS = 6;
 
@@ -110,18 +107,6 @@ export function teamText(entry: ReaderStep): string {
 
 /** The words a copy puts on the clipboard for a step: CA-04 P2, a step and what is sent with it, together. */
 export const copyTextOf = (entry: ReaderStep): string => (isContainer(entry) ? teamText(entry) : copiesTogether(entry.step) ? copyTogether(entry.step) : bracketed(entry.step.text, entry.step.changes));
-
-export function useConfirmed(): [boolean, () => void] {
-  const [on, setOn] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const confirm = useCallback(() => {
-    setOn(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOn(false), COPIED_MS);
-  }, []);
-  return [on, confirm];
-}
 
 export const modelOf = (step: Step): string => (step.model ? modelRunLine(modelLabel(step.model) || step.model, step.modelRun) : "");
 
@@ -611,6 +596,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const backing = useRef(false);
   /** The tile that opened the window: focus goes back to it when the window closes. */
   const opener = useRef<string | null>(null);
+  /* CS-16: a session's name that opened its window takes focus back when the window closes. */
+  const sessionOpener = useRef<HTMLElement | null>(null);
   /* A tile a link, an address or a window names is never left inside a folded session. */
   const targetId = open ?? ringed ?? (part ? (parseRefTo(part)?.kind === "node" ? (parseRefTo(part)?.id ?? null) : null) : null);
   useEffect(() => {
@@ -683,6 +670,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** A window closed: focus goes back to the tile that opened it (or, for a link, to the part, outlined again). */
   const onCloseAutoFocus = (event: Event) => {
+    const head = sessionOpener.current;
+    sessionOpener.current = null;
+    if (head && !backing.current && head.isConnected) {
+      event.preventDefault();
+      head.focus({ preventScroll: true });
+      return;
+    }
     const id = shown.current;
     shown.current = null;
     if (backing.current) {
@@ -716,6 +710,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* Part 3: a titled box row on a tile opens the read-only notepad: the field's name, the box's title, the words. */
   const [box, setBox] = useState<{ id: string; field: string } | null>(null);
+  /* CS-16: the row that opened the notepad takes focus back when it closes. */
+  const boxOpener = useRef<HTMLElement | null>(null);
   const boxStep = box ? flat.get(box.id)?.step : undefined;
   const ownBox = box ? /^box:(\d+)$/.exec(box.field) : null;
   const boxTitle = box && boxStep ? (ownBox ? boxStep.boxes?.[Number(ownBox[1])]?.title : boxStep.boxTitles?.find((entry) => entry.field === box.field)?.title) : undefined;
@@ -787,7 +783,14 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     onSelect: select,
     onOpenPrompt: openStep,
     onEditTile: openStep,
-    onOpenBox: (id, field) => setBox({ id, field }),
+    onOpenSession: (key: string) => {
+      sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPart(refTo({ kind: "session", id: key }));
+    },
+    onOpenBox: (id, field) => {
+      boxOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setBox({ id, field });
+    },
     collapsed: collapsedKeys,
     onToggleCollapsed: (key) => setFolded((before) => { const next = new Set(before); if (next.has(key)) next.delete(key); else next.add(key); return next; }),
     parts: listParts,
@@ -854,6 +857,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       <Notepad
         open={box !== null && boxStep !== undefined}
         onClose={() => setBox(null)}
+        returnFocusTo={boxOpener}
         field={ownBox ? "Text" : (box?.field ?? "")}
         value={box && boxStep ? boxTextOf(boxStep, box.field) : ""}
         title={boxTitle}

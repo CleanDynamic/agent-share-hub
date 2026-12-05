@@ -50,7 +50,7 @@ export async function recomputeDerivedBio(userId: string): Promise<void> {
 
       const parts: string[] = [];
       if (domains.length) {
-        parts.push(`Publishes mostly in ${domains.join(" and ")}.`);
+        parts.push(`Posts mostly in ${domains.join(" and ")}.`);
       }
       if (works.length) {
         parts.push(`Works with ${works.join(", ")}.`);

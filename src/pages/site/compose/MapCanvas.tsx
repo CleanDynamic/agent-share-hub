@@ -62,11 +62,13 @@ import {
   dotGrid,
   fillFor,
   inkFor,
+  themeScope,
 } from "./canvasRecipes";
 import { ChevronRight } from "lucide-react";
 
 import { IconButton } from "@/components/brand/IconButton";
 import { t } from "@/lib/theme/tokens";
+import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
 import { PieceMenu } from "@/components/build/PieceMenu";
@@ -941,6 +943,8 @@ function BoxItemView({
   const standsFor = region !== undefined && selected.includes(region);
   /** A focus from the pointer is a click's, which selects on its own (and Shift-click must not select twice). */
   const pointer = useRef(false);
+  /* CS-16: tiles take the page's theme, not the paint's (see themeScope). */
+  const tileScope = themeScope(useResolvedTheme());
   const tiles = box.tiles.filter((id) => geometry.tiles[id] && (exists(id) || !reader)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   return (
     <li
@@ -1094,7 +1098,7 @@ function BoxItemView({
                         }
                       : undefined
                   }
-                  style={{ position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
+                  style={{ ...tileScope, position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
                   {step ? (
                     <>

@@ -106,14 +106,14 @@ describe("the build page's buttons (the ca22 build)", () => {
 describe("the patterns", () => {
   it("{Name} options, Move {Name}, Collapse {Name}: for a prompt, a session and a part", async () => {
     await page();
-    for (const name of ["Prompt 2", "Prompt 1", "Session 1", "Part 1"]) {
+    for (const name of ["Step 2", "Step 1", "Session 1", "Part 1"]) {
       expect(screen.getByRole("button", { name: `${name} options`, hidden: true }), `${name} options`).toBeTruthy();
       expect(document.querySelector(`[aria-label="Move ${name}"]`), `Move ${name}`).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: "Collapse Session 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Collapse Part 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Agent 5 options" })).toBeTruthy();
-    expect(document.querySelector('[aria-label="Move Agent 5"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Step 5 options" })).toBeTruthy();
+    expect(document.querySelector('[aria-label="Move Step 5"]')).toBeTruthy();
   });
 
   it("Collapse becomes Expand, and the name follows the target", async () => {
@@ -153,7 +153,7 @@ describe("the patterns", () => {
     const names = screen.getAllByTestId("colour-button").map((button) => nameOf(button));
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) expect(name).toMatch(/ colour$/);
-    expect(names).toContain("Prompt 2 colour");
+    expect(names).toContain("Step 2 colour");
     const codeStep = coloured.steps.find((step) => step.kind === "code");
     if (codeStep?.filename) {
       expect(names).toContain(`Code ${codeStep.filename} colour`);
@@ -183,7 +183,7 @@ describe("greyed buttons keep their name and say why", () => {
 
   it("a tile's Move up and Move down, greyed at the ends of the build, name their tile and point at a reason", async () => {
     await page();
-    const trigger = screen.getByRole("button", { name: "Prompt 1 options" });
+    const trigger = screen.getByRole("button", { name: "Step 1 options" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const up = await screen.findByRole("menuitem", { name: /^Move up/ });
@@ -199,9 +199,9 @@ describe("the check itself", () => {
       <div>
         <button type="button" />
         <button type="button">More</button>
-        <div data-testid="step-card" aria-label="Prompt 2: untitled">
-          <button type="button" aria-label="Move prompt 5" />
-          <button type="button" aria-label="Move Prompt 2" />
+        <div data-testid="step-card" aria-label="Step 2: untitled">
+          <button type="button" aria-label="Move Step 5" />
+          <button type="button" aria-label="Move Step 2" />
         </div>
         <div role="button" aria-label="Menu" />
       </div>,

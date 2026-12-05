@@ -102,7 +102,7 @@ test.describe("Back to the post", () => {
     await page.goto(COMPOSER);
     await link(page, "sandbox-post", "node:o-k1").click();
     await page.getByTestId("part-window").getByRole("button", { name: "Done" }).click();
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Check 5: Totals add up");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Step 5: Totals add up");
   });
 
   test("every part the post links to says so in the List, with its own way back", async ({ page }) => {

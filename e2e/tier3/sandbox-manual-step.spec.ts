@@ -44,7 +44,7 @@ for (const theme of ["noon", "dusk"] as const) {
       expect(paint.background).toBe(await resolved(page, "--cell", "backgroundColor"));
       expect(paint.border).toBe(await resolved(page, "--text2", "borderTopColor"));
       expect(paint.width).toBe("1px");
-      const prompt = await page.getByRole("group", { name: /^Prompt 2:/ }).evaluate((el) => getComputedStyle(el).backgroundColor);
+      const prompt = await page.getByRole("group", { name: /^Step 2:/ }).evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(prompt).not.toBe(paint.background);
       await expect(page.getByTestId("manual-eyebrow")).toHaveText("Manual step · Figma · added by maker");
       await expect(card.getByText("1 screenshot")).toBeVisible();

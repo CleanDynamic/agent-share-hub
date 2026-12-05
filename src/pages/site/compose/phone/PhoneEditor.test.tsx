@@ -68,7 +68,7 @@ const props = (over: Partial<PhoneEditorProps> = {}): PhoneEditorProps => ({
   hint: null,
   banner: null,
   strips: null,
-  list: <div data-node-id="s5" role="group" aria-label="Prompt 5: Write the order page" tabIndex={0}>Write the order page</div>,
+  list: <div data-node-id="s5" role="group" aria-label="Step 5: Write the order page" tabIndex={0}>Write the order page</div>,
   emptyBuild: null,
   post: null,
   sessionList: null,
@@ -192,7 +192,7 @@ describe("the editor on a phone", () => {
     draw({ extras: x });
     fireEvent.click(within(screen.getByRole("group", { name: "Build view" })).getByRole("button", { name: "Map" }));
     expect(screen.getByText("Pinch to zoom, drag to move around. Reorder steps in List.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Prompt 5: Write the order page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Step 5: Write the order page" }));
     expect(x.onOpenStep).toHaveBeenCalledWith("s5");
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Fit the map" })).toBeTruthy();
@@ -212,7 +212,7 @@ describe("the editor on a phone", () => {
 
   it("opens the step's sheet on a tap on its tile", async () => {
     draw();
-    fireEvent.click(screen.getByRole("group", { name: "Prompt 5: Write the order page" }));
+    fireEvent.click(screen.getByRole("group", { name: "Step 5: Write the order page" }));
     expect(await screen.findByRole("dialog", { name: "Details" })).toBeTruthy();
   });
 });

@@ -34,10 +34,9 @@ import { CoverFallback } from "@/components/brand/CoverFallback";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import type { PartViewerMode } from "@/components/brand/PartViewer";
 import { AnatomyTree } from "@/components/build/AnatomyTree";
-import { BuildConnectionsProvider, inCollectionsText, type BuildConnections, type SaveKind } from "@/components/build/BuildConnections";
+import { BuildConnectionsProvider, inCollectionsText, type BuildConnections } from "@/components/build/BuildConnections";
 import { inCollectionsCount, usedInCounts } from "@/lib/build/connections";
 import { useSavedPieces } from "@/hooks/useSavedPieces";
-import { reportError } from "@/lib/errors/report";
 import { CreditLine } from "@/components/build/CreditLine";
 import { useForkBuild } from "@/components/build/ForkControl";
 import { MEDIA_WIDTH, useMediaSrc, type ResolveMedia } from "@/components/build/MediaFigure";
@@ -88,16 +87,15 @@ import {
 } from "@/lib/build";
 import { BUILD_PAGE_STEPS_ENABLED } from "@/lib/build/flags";
 import { toMarkdown, toPortable } from "@/lib/build/portable";
-import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed, type ReaderMedia, type ReaderSetupItem } from "@/lib/build/readerSteps";
+import { stepsMarkdown, type ReaderMedia, type ReaderSetupItem } from "@/lib/build/readerSteps";
 import { setupFolderFor } from "@/lib/build/setupFolder";
 import { harnessEntry } from "@/lib/build/harnessMap";
 import { runtimeFolder } from "@/lib/build/runtimeFolder";
 import { hasRuntimeFacts } from "@/lib/build/runSequence";
-import { shownGroups, type Step } from "@/lib/build/graph";
+import { type Step } from "@/lib/build/graph";
 import { sessionContributorIds, tallyContributors } from "@/lib/build/contributors";
-import { parseAddress, type AddressKind } from "@/lib/build/addresses";
-import { readerSeesMap, sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
-import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
+import { parseAddress, pieceHash, type AddressKind } from "@/lib/build/addresses";
+import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { toast } from "sonner";
 import { writeZip } from "@/lib/build/zip";
@@ -726,7 +724,7 @@ function BuildPageBody() {
       onComment: (target) => ask(target.kind === "step" ? { kind: "step", id: target.id } : { kind: "session", key: target.key }, "quote", target.kind === "session" ? target.firstStep : null),
       onSuggest: (id) => ask({ kind: "step", id }, "suggest"),
       onEdit: viewerIsCreator ? (id) => navigate(`/compose/${build.id}?step=${encodeURIComponent(id)}`) : undefined,
-      onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? `#session-${encodeURIComponent(key)}` : ""}`),
+      onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? pieceHash({ kind: "session", id: key }) : ""}`),
     };
   }, [build, viewerIsCreator, navigate, ask]);
 
@@ -758,7 +756,7 @@ function BuildPageBody() {
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
       rebuild: (size, piece, answers) => {
-        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? `#node-${encodeURIComponent(piece.id)}` : size === "session" && piece.key ? `#session-${encodeURIComponent(piece.key)}` : size === "part" && piece.key ? `#part-${encodeURIComponent(piece.key)}` : ""}`;
+        const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? pieceHash({ kind: "node", id: piece.id }) : (size === "session" || size === "part") && piece.key ? pieceHash({ kind: size, id: piece.key }) : ""}`;
         navigate(isLoggedIn ? to : loginBack(to));
       },
       save:

@@ -5,7 +5,7 @@
 import type { Json } from "@/integrations/supabase/types";
 
 import type { QuestionType } from "./decision";
-import { SOURCE_WORD, type FigureSource } from "./pipelineFields";
+import { type FigureSource } from "./pipelineFields";
 import { evidenceDraftOf, evidenceDraftRefusal, evidenceFromDraft, type EvidencePayload } from "./evidenceKinds";
 import { clean, cleanUrl, registerCleaners } from "./tileExtras";
 
@@ -277,16 +277,6 @@ export function chartPoints(rows: readonly ComparisonRow[]): { label: string; va
   const priced = rows.flatMap((row) => (row.value && row.costPerItem ? [{ label: row.label, value: row.value.value, cost: row.costPerItem.cost, currency: row.costPerItem.currency, ...(row.outcome ? { outcome: row.outcome } : null) }] : []));
   const first = priced[0]?.currency;
   return priced.filter((point) => point.currency === first);
-}
-
-/** The words a figure's source is shown with. */
-export const figureSourceWord = (source: FigureSource): string => SOURCE_WORD[source];
-
-/** A text summary of the chart for screen readers: the bars themselves are hidden. */
-export function chartSummary(rows: readonly ComparisonRow[], metric: Metric | null): string {
-  const points = chartPoints(rows);
-  const name = metric ? metricName(metric) : "Metric";
-  return points.length === 0 ? "" : `${name} against cost per item: ${points.map((point) => `${point.label} ${metricValue(point.value)} at ${point.cost}`).join("; ")}.`;
 }
 
 /* ── the controlled experiment ── */

@@ -143,7 +143,7 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
 
   const view = directory?.get(draft.piece) ?? null;
   const remove = (
-    <IconAction label={draft.kind === "quote" ? WORK_COPY.quoteRemove : WORK_COPY.removeOutput} onPress={() => onChange(null)} phone={phone} testId="work-remove">
+    <IconAction label={WORK_COPY.quoteRemove} onPress={() => onChange(null)} phone={phone} testId="work-remove">
       <X size={14} strokeWidth={1.5} aria-hidden />
     </IconAction>
   );
@@ -184,7 +184,8 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
       name={view.name}
       mark={WORK_COPY.suggestion}
       phone={phone}
-      menu={remove}
+      /* CS-16: a suggestion's tile carries no remove control. */
+      menu={null}
       noLink
       editor={<NotepadInput label={`${WORK_COPY.suggestText}, ${view.name}`} value={draft.text} onChange={(text) => onChange({ ...draft, text })} />}
       controls={

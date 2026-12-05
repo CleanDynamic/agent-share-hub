@@ -40,7 +40,7 @@ for (const width of WIDTHS) {
         const title = (await page.getByTestId("sandbox-heading").boundingBox())!;
         expect(Math.abs(title.x - (sources.x + 16)), `${details}: the title is 16 inside the row`).toBeLessThanOrEqual(1);
       }
-      const publish = (await page.getByRole("button", { name: "Publish", exact: true }).boundingBox())!;
+      const publish = (await page.getByRole("button", { name: "Post", exact: true }).boundingBox())!;
       publishes.push(Math.round(publish.x + publish.width));
       const aside = page.getByTestId("details-aside");
       if ((await aside.count()) === 0) continue;

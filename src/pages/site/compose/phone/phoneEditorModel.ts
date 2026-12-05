@@ -12,6 +12,8 @@ export const PHONE_EDITOR_COPY = {
   /** The choosing bar's count: "2 chosen". */
   chosen: (count: number): string => `${count} chosen`,
   move: "Move",
+  /** The preview's primary (CS-16: CONNECTIVITY.md says Post, not Publish). */
+  post: "Post",
   group: "Group",
   colour: "Colour",
   duplicate: "Duplicate",

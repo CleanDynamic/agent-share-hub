@@ -157,7 +157,7 @@ test("with no published build, the page says so and offers New build", async ({ 
   await page.goto("/analytics");
 
   const empty = page.getByTestId("build-stats-empty");
-  await expect(empty).toContainText("Publish a build and its numbers show up here.");
+  await expect(empty).toContainText("Post a build and its numbers show up here.");
   await expect(empty.getByRole("link", { name: "New build" })).toHaveAttribute("href", "/compose/new");
   await expect(page.getByTestId("needs-you")).toHaveCount(0);
 });

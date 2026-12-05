@@ -48,7 +48,7 @@ describe("buildSteps reads tiles inside tiles", () => {
       ["p3", "3"],
     ]);
     const [code] = steps[1].sentWith ?? [];
-    expect([code.id, code.kind, code.number, code.defaultTitle, code.inside]).toEqual(["c1", "code", "", "order-form.tsx", { id: "p2", label: "prompt 2" }]);
+    expect([code.id, code.kind, code.number, code.defaultTitle, code.inside]).toEqual(["c1", "code", "", "order-form.tsx", { id: "p2", label: "step 2" }]);
     const [file] = code.sentWith ?? [];
     expect([file.id, file.kind, file.number, file.filename, file.inside]).toEqual(["f1", "file", "", "menu.pdf", { id: "c1", label: "order-form.tsx" }]);
     expect(withSentWith(steps[1]).map((step) => step.id)).toEqual(["p2", "c1", "f1"]);

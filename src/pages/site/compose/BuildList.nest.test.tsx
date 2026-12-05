@@ -69,7 +69,7 @@ describe("the List (CA-04 P2)", () => {
     list(buildSteps(tree()));
     const tiles = screen.getAllByTestId("sent-with-tile");
     expect(tiles.map((tile) => tile.getAttribute("data-kind"))).toEqual(["code", "file"]);
-    expect(within(tiles[0]).getAllByText("Attached to prompt 2")).toHaveLength(1);
+    expect(within(tiles[0]).getAllByText("Attached to step 2")).toHaveLength(1);
     expect(within(tiles[1]).getByText("Attached to order-form.tsx")).toBeTruthy();
     // CA-11: a code tile's own line numbers are in the page now, so "no number" means no step number beside them.
     expect(within(tiles[0]).queryAllByText("1").filter((node) => !node.closest('[data-testid="code-gutter"]'))).toHaveLength(0);
@@ -77,7 +77,7 @@ describe("the List (CA-04 P2)", () => {
 
   it("CA-12 P6: 'Send with the step tile above' is a button with a join glyph; on a computer it shows while its tile is hovered or focused, on a phone always", () => {
     list(buildSteps(tree()));
-    const second = screen.getByRole("group", { name: /^Prompt 2/ });
+    const second = screen.getByRole("group", { name: /^Step 2:/ });
     const control = within(second).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove) as HTMLElement;
     const button = within(control).getByRole("button", { name: NEST_LIST_COPY.sendWithAbove });
     expect(button.querySelector("svg")).toBeTruthy();
@@ -90,20 +90,20 @@ describe("the List (CA-04 P2)", () => {
     expect(control.style.opacity).toBe("1");
     cleanup();
     list(buildSteps(tree()), { phone: true });
-    expect((within(screen.getByRole("group", { name: /^Prompt 2/ })).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove) as HTMLElement).style.opacity).toBe("1");
+    expect((within(screen.getByRole("group", { name: /^Step 2:/ })).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove) as HTMLElement).style.opacity).toBe("1");
   });
 
   it("gives each tile a grip handle at its left, the only drag start", () => {
     list(buildSteps(tree()));
-    expect(screen.getAllByTestId("drag-handle").map((handle) => handle.getAttribute("aria-label"))).toEqual(["Move Prompt 1", "Move Prompt 2", "Move order-form.tsx", "Move menu.pdf"]);
+    expect(screen.getAllByTestId("drag-handle").map((handle) => handle.getAttribute("aria-label"))).toEqual(["Move Step 1", "Move Step 2", "Move order-form.tsx", "Move menu.pdf"]);
   });
 
   it("moves without a pointer: Send with the step tile above, and Make it its own step, then says what happened", async () => {
     const props = list(buildSteps(tree()));
-    const second = screen.getByRole("group", { name: /^Prompt 2/ });
+    const second = screen.getByRole("group", { name: /^Step 2:/ });
     fireEvent.click(within(second).getAllByRole("button", { name: NEST_LIST_COPY.sendWithAbove })[0]);
     expect(props.onNest).toHaveBeenCalledWith("p2", "p1", Number.MAX_SAFE_INTEGER);
-    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("prompt 2 is now attached to prompt 1."));
+    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("step 2 is now attached to step 1."));
     const [code] = screen.getAllByTestId("sent-with-tile");
     fireEvent.click(within(code).getAllByRole("button", { name: NEST_LIST_COPY.ownStep }).at(-1) as HTMLElement);
     expect(props.onNest).toHaveBeenLastCalledWith("c1", null, 2);
@@ -111,7 +111,7 @@ describe("the List (CA-04 P2)", () => {
     expect(screen.getByTestId("nest-said").getAttribute("aria-live")).toBeNull();
     // F2: directly below the prompt it came from (that prompt's index + 1), and it is the selection.
     expect(props.onSelect).toHaveBeenCalledWith("c1");
-    expect(within(screen.getByRole("group", { name: /^Prompt 1/ })).queryByRole("button", { name: NEST_LIST_COPY.sendWithAbove })).toBeNull();
+    expect(within(screen.getByRole("group", { name: /^Step 1:/ })).queryByRole("button", { name: NEST_LIST_COPY.sendWithAbove })).toBeNull();
   });
 
   it("offers nothing to move in a one-step build", () => {
@@ -164,7 +164,7 @@ describe("the build page (CA-04 P2)", () => {
     const card = screen.getAllByTestId("step-card")[1];
     const blocks = within(card).getAllByTestId("sent-with");
     expect(blocks).toHaveLength(2);
-    expect(within(blocks[0]).getAllByText("Attached to prompt 2")).toHaveLength(1);
+    expect(within(blocks[0]).getAllByText("Attached to step 2")).toHaveLength(1);
     // CS-02: a file sent with a step is the composer's File tile, named in its title.
     expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });
@@ -177,7 +177,7 @@ describe("the build page (CA-04 P2)", () => {
       </MemoryRouter>,
     );
     // CS-02: Copy is in the tile's ··· menu.
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy" }));
     await waitFor(() => expect(steps.onCopy).toHaveBeenCalledWith("Build the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf"));
     const md = stepsMarkdown({ title: "T" }, steps.steps);
@@ -191,7 +191,7 @@ describe("Details (CA-04 P2)", () => {
     const t = tree();
     const steps = buildSteps(t);
     const ctx = { steps, groups: [], tree: t, sources: [], sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set<string>(), media: () => undefined };
-    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Attached to prompt 2", filename: "order-form.tsx" });
+    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Attached to step 2", filename: "order-form.tsx" });
     expect(resolveView({ ...ctx, selectedId: "f1" })).toMatchObject({ kind: "file", id: "f1", name: "menu.pdf", sentWithLine: "Attached to order-form.tsx" });
   });
 });

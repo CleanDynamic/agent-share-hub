@@ -314,7 +314,7 @@ describe("CA-14 P6 · View", () => {
 
 describe("CA-14 P7 · split and merge", () => {
   const tileMenu = async (number: number) => {
-    fireEvent.keyDown(screen.getByRole("button", { name: `Prompt ${number} options` }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: `Step ${number} options` }), { key: "Enter" });
     await screen.findByRole("menuitem", { name: "Move up" });
   };
 
@@ -398,7 +398,7 @@ describe("CA-14 P7 · split and merge", () => {
 describe("CA-14 P5 · Move to session", () => {
   it("lists the other sessions in a tile's menu and moves the tile to the end of the one chosen", async () => {
     await twoSessions();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Move to session…" }), { key: "ArrowRight" });
     const target = await screen.findByRole("menuitem", { name: /^Session 2 · Claude Code/ });
     fireEvent.click(target);

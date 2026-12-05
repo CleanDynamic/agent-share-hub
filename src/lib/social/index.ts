@@ -23,7 +23,6 @@ export {
   TEXT_COMMENT_SELECT,
   WORK_COMMENT_COLUMNS,
   resetWorkColumns,
-  workColumnsAvailable,
   addComment,
   deleteComment,
   editComment,

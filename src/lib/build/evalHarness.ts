@@ -5,7 +5,7 @@
 import type { Json } from "@/integrations/supabase/types";
 
 import type { MeasuredCost } from "./comparison";
-import { SOURCE_WORD, type FigureSource } from "./pipelineFields";
+import { type FigureSource } from "./pipelineFields";
 import { clean, registerCleaners } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
@@ -423,9 +423,6 @@ export function gateLine(gate: Gate, runsInName: (id: string) => string = (id) =
 
 /** "Tried and dropped: Fail on any regression, one run. A correct answer failed on judge noise." One line for each. */
 export const gateDroppedLines = (gate: Gate): string[] => gate.rejected.map((entry) => `Tried and dropped: ${entry.rule.replace(/[.\s]+$/, "")}.${entry.why ? ` ${entry.why.replace(/\s+$/, "").replace(/([^.!?])$/, "$1.")}` : ""}`);
-
-/** The figure's source in the words the page uses. */
-export const harnessSourceWord = (source: FigureSource): string => SOURCE_WORD[source];
 
 /* ── a Check's eval harness, together ── */
 

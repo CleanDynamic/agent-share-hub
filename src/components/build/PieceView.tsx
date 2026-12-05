@@ -215,7 +215,8 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
   const title = build.title?.trim() || null;
   const credit = by && title ? PIECE_VIEW_COPY.from(title, by) : null;
-  const gone = source === "saved" && prefer !== "saved" && reading.state !== "failed";
+  /* Gone only once the build is read and the piece is not in it: never while the read is on its way, nor for a draft's copy. */
+  const gone = source === "saved" && prefer !== "saved" && (reading.state === "missing" || (reading.state === "found" && reading.published));
   const label = copy?.old ? PIECE_VIEW_COPY.old : null;
   const entry = slice.steps[0];
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };

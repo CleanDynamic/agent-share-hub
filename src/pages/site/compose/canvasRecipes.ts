@@ -61,6 +61,15 @@ export function canvasScope(background: string): CSSProperties {
   return { ...(scopes.get(theme) as CSSProperties), background: backgroundOf(background), colorScheme: theme === "dusk" ? "dark" : "light" };
 }
 
+/**
+ * CS-16: a tile is the build page's tile, so it reads the page's own theme whatever the canvas is painted: every token re-declared
+ * from `theme` (the resolved page theme), undoing the canvas's scope for that tile alone. In Noon a tile is a Noon tile on any paint.
+ */
+export function themeScope(theme: ThemeKey): CSSProperties {
+  if (!scopes.has(theme)) scopes.set(theme, Object.fromEntries(TOKEN_NAMES.map((name) => [`--${name}`, resolveToken(theme, name)])) as CSSProperties);
+  return { ...(scopes.get(theme) as CSSProperties), colorScheme: theme === "dusk" ? "dark" : "light" };
+}
+
 /* ── fills ── */
 
 /** Each fill as a tint: a hue at an alpha, mixed over the background. Light paint takes a deeper alpha of the same hue. */

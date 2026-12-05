@@ -268,7 +268,3 @@ function isNumber(value: number | null | undefined): boolean {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function trimToNull(value: string | null | undefined): string | null {
-  const trimmed = (value ?? "").trim();
-  return trimmed.length > 0 ? trimmed : null;
-}

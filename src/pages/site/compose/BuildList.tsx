@@ -48,7 +48,7 @@ import {
 import { Button } from "@/components/brand/Button";
 import { drawBranches } from "@/components/build/BranchRows";
 import { LinkLines } from "@/components/build/LinkLines";
-import { HelperChips, ShapeChip } from "@/components/build/RuntimeChips";
+import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
 import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
@@ -74,13 +74,12 @@ import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
 import { Glyph } from "@/components/brand/Glyph";
-import { MenuButton } from "@/components/brand/MenuButton";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { TileAttachmentStrip } from "@/components/build/AttachmentStrip";
@@ -89,7 +88,6 @@ import { toast } from "sonner";
 import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
 import { codeInPrompt, SENT_WITH_COPY, type CodeSuggestion } from "@/lib/build/sentWithSuggest";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
-import { markFor } from "@/lib/models/marks";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { ring } from "@/lib/theme/controls";
@@ -99,11 +97,8 @@ import { t } from "@/lib/theme/tokens";
 import { DM_MONO, textStep } from "@/lib/theme/type";
 
 import {
-  agentEyebrow,
   inputLabel,
   TEAM_COPY,
-  teamEyebrow,
-  madeIn,
   madeLine,
   stepModel,
   suggestionKey,
@@ -112,7 +107,7 @@ import {
   type ListSuggestion,
 } from "./buildListModel";
 import { TextButton } from "./composeControls";
-import { CODE_COPY, firstLines, lineCount, looksLikeCode } from "./codeModel";
+import { CODE_COPY, lineCount, looksLikeCode } from "./codeModel";
 import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { ManualThumb } from "./ManualThumb";
 import { OutsideWarning } from "./OutsideWarning";
@@ -124,7 +119,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RESPONSE_WORD, RUN, SESSION_META, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
+import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -158,7 +153,7 @@ function ReaderMenu({ step, noun, phone }: { step: Step; noun: string; phone: bo
   const own = useMemo(() => (copy ? { copy: (_size: WorkSize, piece: PieceRef) => (piece.id ? copy(piece.id) : undefined) } : {}), [copy]);
   return (
     <PieceActionsProvider value={own}>
-      <PieceMenu size="step" piece={{ id: step.id, name: `${noun} ${step.number}` }} phone={phone} />
+      <PieceMenu size="step" piece={{ id: step.id, name: stepLabel(step.number) }} phone={phone} />
     </PieceActionsProvider>
   );
 }
@@ -214,7 +209,7 @@ import { FramePieces } from "./framePieces";
 import { AskNextSessionRow } from "./AskNextSessionRow";
 import { StillOpenLine, useStillOpenTile } from "./StillOpenTile";
 import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type WorkstreamOps } from "./WorkstreamHead";
-import { FLOATING_Z, ToolPicker } from "./ToolPicker";
+import { ToolPicker } from "./ToolPicker";
 import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
 import { EmptyPlace, SkeletonLayer } from "./skeleton";
 import { useBuildSorting, viewOf, type Commit, type IncomingAdd } from "./useBuildSorting";
@@ -252,9 +247,9 @@ import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceAct
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
 import { canMove as canMoveIn, locate, moveBy, moveModelOf, spotOf, type MoveModel, type MoveNames } from "@/lib/build/moveRules";
-import { shortcutLabel, type ShortcutId } from "@/lib/build/shortcuts";
+import { shortcutLabel } from "@/lib/build/shortcuts";
 import { COUNT, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT } from "./modalRecipes";
-import { RemoveRow, useReason } from "./removePieces";
+import { RemoveRow } from "./removePieces";
 import { useBuildActionsContext } from "./useBuildActions";
 import { useBuildSelectionContext } from "./useBuildSelection";
 import { size, space } from "@/lib/theme/space";
@@ -324,6 +319,8 @@ export interface BuildListProps {
   onSelect: (id: string) => void;
   /** UI-P67's full prompt window. Absent: nothing opens and "Read all" is disabled. */
   onOpenPrompt?: (id: string) => void;
+  /** CS-16: reader mode: a session's name opens the session's window. */
+  onOpenSession?: (key: string) => void;
   /** CA-18: a double click on any other tile opens its own window, to change it. Absent: nothing opens. A phone has no double click. */
   onEditTile?: (id: string) => void;
   /** Synth 09: a tile's titled text box was pressed: open that box in the notepad over the tile's window. */
@@ -585,9 +582,9 @@ const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLEl
 
 /** How a tile is named for its colour button: "Prompt 3", or by its title when it has no number ("Code order-form.tsx"). */
 export const partName = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle">): string =>
-  `${REF_KIND[step.kind] ?? "Prompt"} ${step.number || stepTitle(step)}`;
+  step.number ? stepLabel(step.number) : `${REF_KIND[step.kind] ?? "Prompt"} ${stepTitle(step)}`;
 
-/** What the colour picker's head says it colours: "Prompt 7 · Launch email", or the name alone without a title. */
+/** What the colour picker's head says it colours: "Step 7 · Launch email", or the name alone without a title. */
 const pickerName = (step: Step): string => (step.title && step.number ? `${partName(step)} · ${step.title}` : partName(step));
 
 /** CA-06 P4: a coloured tile's edge, through the one helper. */
@@ -1129,16 +1126,6 @@ function RenameField({ label, draft, placeholder, phone, onDraft, onFinish }: { 
   );
 }
 
-function StepTitle({ title, isDefault }: { title: string; isDefault: boolean }) {
-  return (
-    <h3
-      data-default-title={isDefault ? "true" : undefined}
-      style={{ ...text(textStep.body, 500, isDefault ? t.text2 : t.text), margin: 0, flexGrow: 1, minWidth: 0, letterSpacing: "-0.005em", ...ellipsis }}
-    >
-      {title}
-    </h3>
-  );
-}
 
 /** "Makes brand-guide.md", quiet, under a step's text. */
 function MadeLine({ names }: { names: readonly string[] | undefined }) {
@@ -1186,7 +1173,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
     <>
     <Menu.Root>
       <Menu.Trigger asChild>
-        <TileOptions label={`${noun} ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+        <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()} onCloseAutoFocus={rename.onCloseAutoFocus}>
@@ -1298,7 +1285,7 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
   const isDefault = step.title === null;
   const titleStyle = useTitleStyle();
   return rename.renaming ? (
-    <RenameField label={`Title of ${noun.toLowerCase()} ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
+    <RenameField label={`Title of step ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
     <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
@@ -1430,7 +1417,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={step.summary ? `${SUMMARY_COPY.title}: ${step.title ?? "untitled"}` : `Prompt ${step.number}: ${step.title ?? "untitled"}`}
+      aria-label={step.summary ? `${SUMMARY_COPY.title}: ${step.title ?? "untitled"}` : `${stepLabel(step.number)}: ${step.title ?? "untitled"}`}
       data-testid="step-card"
       data-kind={step.summary ? "summary" : "prompt"}
       data-selected={selected ? "true" : undefined}
@@ -1484,7 +1471,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         typeTestId="prompt-eyebrow"
         title={
           renaming ? (
-            <RenameField label={`Title of prompt ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
+            <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
           ) : isDefault && props.reader && showText ? null : (
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
@@ -1497,7 +1484,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           props.reader ? <ReaderMenu step={step} noun="Prompt" phone={phone} /> : editable ? (
           <Menu.Root>
             <Menu.Trigger asChild>
-              <TileOptions label={`Prompt ${step.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+              <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
             </Menu.Trigger>
             <Menu.Portal>
               <MenuContent
@@ -1770,7 +1757,6 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const noun = isTeam ? "Team" : "Agent";
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
-  const made = madeIn(step, props.steps);
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
   const unsentStore = useContext(UnsentContext);
   const [adding, setAdding] = useState(() => Boolean(unsentStore?.get(`agent:${step.id}`)));
@@ -1801,7 +1787,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${noun} ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind={step.kind}
       tabIndex={0}
@@ -1825,12 +1811,15 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           <TeamHead team={step} style={{ paddingLeft: INDENT }} />
         </>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: INDENT, minWidth: 0 }}>
-          {instructions ? (
-            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis }}>
+        <>
+        {instructions ? (
+          <KeyText phone={phone}>
+            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
               {instructions}
             </span>
-          ) : null}
+          </KeyText>
+        ) : null}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: INDENT, minWidth: 0 }}>
           <AgentRules agent={step} />
           <DotLine testId="runs-line">{triggerLine(step)}</DotLine>
           {toolNames.length > 0 ? (
@@ -1844,6 +1833,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
             </span>
           ) : null}
         </div>
+        </>
       )}
       {isTeam && stepRunsLabel(step) ? <DotLine testId="runs-line" style={{ paddingLeft: INDENT }}>{stepRunsLabel(step)}</DotLine> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
@@ -1919,19 +1909,6 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   );
 }
 
-/** The keyboard's way to move a tile, on its own row, when there is one. */
-function NestFoot({ step, phone }: { step: Step; phone: boolean }) {
-  const INDENT = useTileIndent();
-  const nest = useContext(ListNestContext);
-  if (!nest) return null;
-  const above = nest.above(step.id);
-  if (!above || !nest.canNest(step.id, above.id)) return null;
-  return (
-    <div style={footRow(INDENT)}>
-      <NestButtons step={step} phone={phone} />
-    </div>
-  );
-}
 
 /** Work done outside AI (UI-P70): a module like a prompt's, its eyebrow saying so; no new colour. */
 /**
@@ -1953,7 +1930,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${noun} ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind={step.kind}
       data-tile-id={step.id}
@@ -2013,7 +1990,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={(indent) => <ManualTileBody step={step} picture={false} lean all={all} indent={indent} />}
+      body={() => <KeyText phone={props.phone}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
       link={
         steps > MANUAL_LEAN_LINES || step.mediaId ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -2049,7 +2026,7 @@ function RetrievalCard({ step, index, last, props }: { step: Step; index: number
 
 /** CA-15 P9: a system prompt as a tile: its text in two lines, with its variables as chips; what it applies to is in its type line. */
 function SystemPromptCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={(indent) => <SystemPromptTileBody step={step} indent={indent} />} />;
+  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone}><SystemPromptTileBody step={step} /></KeyText>} />;
 }
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
@@ -2105,7 +2082,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`Code ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind="code"
       data-selected={selected ? "true" : undefined}
@@ -2137,7 +2114,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
           <CodePartLine step={step} />
           <div data-no-drag="" style={{ display: "contents" }}>
-            <SmallCodeWell text={step.text} lines={all ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={`Code ${step.number}`} />
+            <SmallCodeWell text={step.text} lines={all ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={stepLabel(step.number)} />
           </div>
         </div>
       ) : null}
@@ -2185,7 +2162,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`Check ${step.number}: ${stepTitle(step)}`}
+      aria-label={`${stepLabel(step.number)}: ${stepTitle(step)}`}
       data-testid="step-card"
       data-kind="check"
       data-selected={selected ? "true" : undefined}
@@ -2214,10 +2191,12 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
       {showText && criteria ? (
-        <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: INDENT, overflowWrap: "anywhere", ...clamp2 }}>
-          <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
-          {criteria}
-        </p>
+        <KeyText phone={phone}>
+          <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>
+            <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
+            {criteria}
+          </p>
+        </KeyText>
       ) : null}
       {showText && status ? (
         <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
@@ -2294,7 +2273,7 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
         <ResultTileBody facts={result.facts} />
         {/* UX-02 P5: a result has no menu: its one link opens its window, where it is read and changed. */}
         <TileFooter
-          facts={[resultHolds(result.facts) ? result.holds : null, result.from ? `from prompt ${result.from}` : null]}
+          facts={[resultHolds(result.facts) ? result.holds : null, result.from ? `from ${stepLabel(result.from).toLowerCase()}` : null]}
           link={
             onEdit ? (
               <TextButton
@@ -2836,6 +2815,7 @@ export function BuildList(raw: BuildListProps) {
                 canMove={editable ? (by) => canMoveIn(moveModel, run.head.key, by) : undefined}
                 ops={props.sessionOps}
                 readerExtra={props.pieceHead && !parts && run.head === runs.find((r) => r.head)?.head ? props.pieceHead : undefined}
+                onOpenWindow={props.reader && props.onOpenSession ? () => props.onOpenSession?.(run.head.key) : undefined}
                 readerMenu={props.reader ? <PieceMenu size="session" piece={{ key: run.head.key, name: `Session ${run.head.number}`, firstStep: run.steps[0]?.id ?? null }} phone={props.phone} /> : undefined}
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}
@@ -3063,10 +3043,6 @@ export function BuildList(raw: BuildListProps) {
     onSplitHere: props.onSplitHere,
     canMove: (id, by) => canMoveIn(moveModel, id, by),
     hidden: sorting.hidden,
-  };
-  const sessionLabel = (key: string) => {
-    const head = runs.find((run) => run.head?.key === key)?.head;
-    return head ? headName(head) : "that session";
   };
   /* Sessions move once there are two to put in order, even when no tile can move yet. */
   const sessionsMove = (Boolean(props.onDropSession) && headOrder.length > 1) || Boolean(parts?.ops);

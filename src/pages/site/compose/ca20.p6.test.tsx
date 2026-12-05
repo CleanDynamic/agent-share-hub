@@ -63,10 +63,11 @@ describe("Recently removed", () => {
 
   it("lists each removal, newest first, with its badge, name, what it held, how long ago and Restore", async () => {
     await mountCa20(seedCa20);
-    await removeTile("Prompt 2 options");
+    await removeTile("Step 2 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     await lifted(IDS.p2);
-    await removeTile(/^Team \d+ options/);
+    // The team is step 2 once the prompt before it is gone.
+    await removeTile("Step 2 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.team), { timeout: 15_000 });
     fireEvent.keyDown(screen.getByTestId("build-options"), { key: "Enter" });
     const item = await screen.findByTestId("build-options-removed");
@@ -80,7 +81,7 @@ describe("Recently removed", () => {
   it("Restore puts a tile back in its old place, with the same id, as a step of its own", async () => {
     await mountCa20(seedCa20);
     const before = JSON.stringify(nodeRow(IDS.p3));
-    await removeTile("Prompt 4 options");
+    await removeTile("Step 4 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p3), { timeout: 15_000 });
     const window_ = await openList();
     fireEvent.click(within(window_).getByRole("button", { name: "Restore Prompt 4" }));
@@ -101,11 +102,11 @@ describe("Recently removed", () => {
 
   it("Restore puts a tile at the end of its session when its old place has gone", async () => {
     await mountCa20(seedCa20);
-    await removeTile("Prompt 4 options");
+    await removeTile("Step 4 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p3), { timeout: 15_000 });
     await lifted(IDS.p3);
     // Prompt 4 is now the last of Session 2: it goes to Session 1, so the old place is inside Session 1's tiles.
-    fireEvent.keyDown(screen.getByRole("button", { name: "Prompt 4 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 4 options" }), { key: "Enter" });
     fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Move to session…" }), { key: "ArrowRight" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /^Session 1/ }));
     await waitFor(() => expect((nodeRow(IDS.p4)?.payload as { session?: string }).session).toBe(KEY_A), { timeout: 15_000 });
@@ -120,7 +121,7 @@ describe("Recently removed", () => {
 
   it("Restore brings the session back with a tile whose session was removed since", async () => {
     await mountCa20(seedCa20);
-    await removeTile("Prompt 4 options");
+    await removeTile("Step 4 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p3), { timeout: 15_000 });
     fireEvent.keyDown(screen.getByRole("button", { name: "Session 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove session" }));
@@ -154,7 +155,7 @@ describe("Recently removed", () => {
 
   it("an entry is not listed while its removal is undone, and is again once it is redone", async () => {
     await mountCa20(seedCa20);
-    await removeTile("Prompt 2 options");
+    await removeTile("Step 2 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     fireEvent.click(await screen.findByTestId("notice-undo"));
     await waitFor(() => expect(ids()).toContain(IDS.p2), { timeout: 15_000 });
@@ -170,7 +171,7 @@ describe("Recently removed", () => {
 
   it("is gone after a reload: the list is held for the visit and nothing is written for it", async () => {
     await mountCa20(seedCa20);
-    await removeTile("Prompt 2 options");
+    await removeTile("Step 2 options");
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     cleanup();
     // The page again, as after a reload: the draft as it was saved, with nothing listed.

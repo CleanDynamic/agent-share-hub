@@ -288,7 +288,7 @@ const writesTo = (backend: Backend, table: string, method?: string) =>
   backend.writes.filter((write) => write.url.includes(`/rest/v1/${table}`) && (!method || write.method === method));
 
 const heading = (page: Page) => page.getByTestId("compose-heading");
-const publish = (page: Page) => page.getByRole("button", { name: "Publish", exact: true });
+const publish = (page: Page) => page.getByRole("button", { name: "Post", exact: true });
 
 test("/compose/new makes no write until the first change", async ({ page }) => {
   const backend = await fakeBackend(page);
@@ -328,7 +328,7 @@ test("Publish with nothing opens the checklist, and writes nothing", async ({ pa
   await publish(page).click();
 
   const checklist = page.getByTestId("publish-checklist");
-  await expect(checklist.getByText("Publish checklist")).toBeVisible();
+  await expect(checklist.getByText("Post checklist")).toBeVisible();
   await expect(checklist.getByText("Complete 4 required items to publish")).toBeVisible();
   expect(backend.writes).toEqual([]);
 });
@@ -566,7 +566,7 @@ test("Publish goes through once there is a title, a description, a cover and one
   await expect(publish(page)).toBeEnabled();
 
   await publish(page).click();
-  await expect(page.getByTestId("compose-published")).toContainText("Published.");
+  await expect(page.getByTestId("compose-published")).toContainText("Posted.");
   const live = writesTo(backend, "builds", "PATCH").find((write) => write.body?.status === "published");
   expect(live?.body).toMatchObject({ status: "published" });
   expect(backend.nodes().filter((row) => row.type === "prompt").map((row) => (row.payload as Row).text)).toEqual([

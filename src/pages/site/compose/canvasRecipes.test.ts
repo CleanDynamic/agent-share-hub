@@ -4,7 +4,7 @@ import { MAP_FILLS } from "@/lib/build/mapLayout";
 import { contrast, over, parse } from "@/lib/theme/luminance";
 import { resolveToken } from "@/lib/theme/resolve";
 
-import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasReadable, canvasScope, fillFor, inkFor, type CanvasBackground } from "./canvasRecipes";
+import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasReadable, canvasScope, fillFor, inkFor, themeScope, type CanvasBackground } from "./canvasRecipes";
 
 const PRESETS = Object.keys(CANVAS_BACKGROUNDS) as CanvasBackground[];
 /** A token's value in the ink's theme, on a ground: composited first when it is translucent. */
@@ -70,5 +70,16 @@ describe("canvas paint", () => {
     expect(canvasReadable("#808080")).toBe(false);
     expect(canvasReadable("#000000")).toBe(true);
     expect(canvasReadable("#FFFFFF")).toBe(true);
+  });
+});
+
+describe("CS-16: a tile reads the page's theme, whatever the paint", () => {
+  it("re-declares every token from the page's theme, so a Noon page's tiles are Noon tiles on the grey paint", () => {
+    const noon = themeScope("noon") as Record<string, string>;
+    expect(noon["--text"]).toBe(resolveToken("noon", "text"));
+    expect(noon["--notepad"]).toBe(resolveToken("noon", "notepad"));
+    expect(noon.colorScheme).toBe("light");
+    expect((canvasScope("grey") as Record<string, string>)["--text"]).not.toBe(noon["--text"]);
+    expect((themeScope("dusk") as Record<string, string>)["--text"]).toBe(resolveToken("dusk", "text"));
   });
 });

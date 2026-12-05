@@ -65,7 +65,7 @@ async function describeAndPublish(page: Page) {
   await card.getByRole("textbox", { name: "One-line summary" }).fill("An ordering site for a small bakery, built in a weekend.");
   await card.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
   // CA-25: the checklist opens while a recommended item (the Classification Card) is open; Confirm follows.
   const checklist = page.getByTestId("publish-checklist");
   await expect(checklist.or(page.getByTestId("publish-confirm"))).toBeVisible();

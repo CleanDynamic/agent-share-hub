@@ -33,9 +33,9 @@ describe("labelAttachable", () => {
     expect(labelled).toMatchObject({ label: "Step 2 · Code · Rubric", context: "Resume screener" });
   });
 
-  it("names a draft prompt as the composer does: Prompt 3 · Session 2 · Scorer split", async () => {
+  it("names a draft prompt as the composer does: Step 3 · Prompt · Session 2 · Scorer split", async () => {
     const [labelled] = await labelAttachable([work({ origin: "draft", nodeId: "n3", title: "Scorer split" })]);
-    expect(labelled.label).toBe("Prompt 3 · Session 2 · Scorer split");
+    expect(labelled.label).toBe("Step 3 · Prompt · Session 2 · Scorer split");
   });
 
   it("credits another person's work: @kit · Resume screener", async () => {

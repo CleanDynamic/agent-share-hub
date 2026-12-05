@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
-import { MODEL_VERSIONS, modelKeysOf, modelLabel } from "@/lib/models/registry";
+import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
 
 const call = (method: string) => calls.filter((entry) => entry.method === method);
 /** The `gte` filters on the build's own columns (the runs window on the embedded runs is its own claim). */

@@ -13,6 +13,7 @@ import type { Classification } from "@/lib/classify/types";
 import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
 import type { FeedItem, FeedItemKind } from "@/lib/feed/getBuildFeed";
+import { pieceAddress } from "@/lib/build/addresses";
 
 import type { HomePostItem } from "./homeTopics";
 
@@ -208,7 +209,7 @@ export function commentSection(items: readonly CommentItem[]): { rows: HomeSince
     rows: items.map((item) => ({
       key: `comments:${item.buildId}`,
       at: item.at,
-      href: `/b2/${item.slug}#comments`,
+      href: pieceAddress(item.slug, { kind: "comments" }) ?? `/b2/${item.slug}`,
       title: COMMENT_ITEM_COPY.title(item.title),
       detail: `${COMMENT_ITEM_COPY.count(item.count)} · ${COMMENT_ITEM_COPY.newest[item.newest]}. ${COMMENT_ITEM_COPY.why[item.reason]}`,
     })),

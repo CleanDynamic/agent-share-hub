@@ -24,7 +24,7 @@ const box = (page: Page) => page.getByRole("textbox", { name: "Add a prompt" }).
  * Confirm would, so the build page reads what the composer wrote.
  */
 async function publish(page: Page, backend: ThreadBackend) {
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: "Post", exact: true }).click();
   // The checklist window on a computer, the ready sheet on a phone.
   const checklist = page.getByTestId("publish-checklist").or(page.getByTestId("ready-sheet"));
   const pictures = checklist.getByTestId("checklist-section-pictures");

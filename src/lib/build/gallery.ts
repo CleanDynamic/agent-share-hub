@@ -745,25 +745,6 @@ export interface GalleryShapeFacet {
   count: number;
 }
 
-/**
- * The shapes worth offering as a filter, counted over the gallery's builds.
- *
- * NOT PART OF `gallery_facets`, whose roles and tools come from one RPC: adding
- * shapes to it is a database change, and this is not one. One estimated head
- * count per shape, sent together over the same membership clauses the grid and
- * the lens counts use, so a shape's number and its page cannot drift apart.
- * Shapes with no builds are left out; the rest are ordered by count, then name.
- */
-export async function getGalleryShapeFacets(): Promise<GalleryShapeFacet[]> {
-  const counts = await Promise.all(
-    GALLERY_SHAPES.map((shape) => countGalleryBuilds("getGalleryShapeFacets", "all", shape)),
-  );
-
-  return GALLERY_SHAPES.map((value, index) => ({ value, count: counts[index] }))
-    .filter((facet) => facet.count > 0)
-    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-}
-
 /** The number on the Gallery's stats row. */
 export interface GalleryStats {
   /** Builds in the gallery: the All lens' count. */
