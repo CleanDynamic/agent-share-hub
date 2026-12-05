@@ -22,6 +22,12 @@
 
    `?w=<px>` sets the List's or the post's width; `?select=<id>` the selected tile (default b4).
 
+   - SW-00 `&build=grouped`: the ticket router build (`src/dev/fixtures/grouped.ts`) in place of the bakery, in every shot drawn from
+     the build here (list, post, prompt, editor, part, notepad, page, menus, comments); the defaults open and select Step 1 and Session 2.
+     home, library, pieces, use-this and `post&view=openbuilds` draw data of their own and stay as they are; `everywhere` draws the
+     grouped build in those places. Three shots of its own, in `ConnectedGrouped.tsx`: `groups` (its List, composer and build page),
+     `everywhere` (Step 1 in every place a step is drawn) and `windows&window=<key>` (each window, every optional detail filled).
+
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
@@ -67,9 +73,12 @@ import type { DesignPageProps } from "./KitPages";
 import { CommentsShot } from "./ConnectedComments";
 import { PiecesShot } from "./ConnectedPieces";
 import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
+import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, WindowsShot } from "./ConnectedGrouped";
+import { GROUPED_NAMES, groupedBuild, groupedTree } from "@/dev/fixtures/grouped";
+import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "everywhere" | "windows";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "everywhere", "windows"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -84,6 +93,17 @@ const RESULTS: ListResult[] = [
     from: "9",
   } as ListResult,
 ];
+
+/** SW-00: the grouped build's one Result, the hero photo Step 5 made. */
+const GROUPED_RESULTS: ListResult[] = groupedTree
+  .filter((node) => node.type === "result")
+  .map((node) => ({ id: node.id, title: "The hero photo, version 3", holds: resultHoldsWord(resultFactsOf(node)), facts: resultFactsOf(node), from: "5" }) as ListResult);
+
+/** SW-00: what changes with `&build=grouped`. */
+const BUILDS = {
+  bakery: { names: CONNECTED_NAMES, results: RESULTS, media: CONNECTED_MEDIA_BY_ID, src: CONNECTED_SRC, step: "b4", session: 3, build: { id: "connected-bakery", slug: "bakery-homepage", title: "Bakery homepage" }, line: "A homepage for Crumb, built in four sessions · @maya" },
+  grouped: { names: GROUPED_NAMES, results: GROUPED_RESULTS, media: new Map(), src: new Map(), step: "g1", session: 1, build: GROUPED_BUILD, line: "A ticket router, built in three sessions · @maya" },
+} as const;
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
 const DEMO_BUILD = "connected-bakery";
@@ -124,7 +144,9 @@ function ConnectedShots(_: DesignPageProps) {
   const theme = useDesignTheme();
   const phone = useIsPhone();
 
-  const build = useMemo(() => connectedBuild(), []);
+  const grouped = params.get("build") === "grouped";
+  const kit = grouped ? BUILDS.grouped : BUILDS.bakery;
+  const build = useMemo(() => (grouped ? groupedBuild() : connectedBuild()), [grouped]);
   const { steps, groups, making, post } = build;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);
@@ -138,14 +160,14 @@ function ConnectedShots(_: DesignPageProps) {
   const pageThread = useMemo<BuildThreadView>(
     () => ({
       posts,
-      mediaById: CONNECTED_MEDIA_BY_ID,
-      srcByPath: CONNECTED_SRC,
+      mediaById: kit.media,
+      srcByPath: kit.src,
       published: null,
-      build: { id: "connected-bakery", slug: "bakery-homepage", title: "Bakery homepage", rebuild_count: 0 },
+      build: { ...kit.build, rebuild_count: 0 },
       engagement: { counts: { likes: 0, comments: 0 }, liked: false, saved: false },
       refs: links ? { lookup: links.lookup, onGo: links.onGo } : refs,
     }),
-    [posts, refs, links],
+    [posts, refs, links, kit],
   );
   /** The bakery as the build page reads it: the steps, the sessions, the parts, the Result and the Map's data. */
   const pageView = useMemo<BuildStepsView>(() => {
@@ -177,8 +199,14 @@ function ConnectedShots(_: DesignPageProps) {
   );
 
   if (shot === "page") {
-    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} />;
+    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} />;
   }
+
+  if (shot === "groups") return page(<GroupsShot phone={phone} />);
+  if (shot === "everywhere") return page(<EverywhereShot phone={phone} />);
+  if (shot === "windows") return <WindowsShot which={params.get("window")} />;
+
+  if (shot === "comments" && grouped) return page(<GroupedCommentsShot view={pageView} phone={phone} />);
 
   if (shot === "comments") {
     return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
@@ -204,7 +232,7 @@ function ConnectedShots(_: DesignPageProps) {
     return page(
       <MediaViewerProvider>
         <PostRefsProvider value={refs}>
-          <PostThread posts={posts} mediaById={CONNECTED_MEDIA_BY_ID} srcByPath={CONNECTED_SRC} mode="page" phone={phone} />
+          <PostThread posts={posts} mediaById={kit.media} srcByPath={kit.src} mode="page" phone={phone} />
         </PostRefsProvider>
       </MediaViewerProvider>,
     );
@@ -216,11 +244,11 @@ function ConnectedShots(_: DesignPageProps) {
       steps,
       groups,
       dividers: dividers(steps, groups, {}, {}),
-      names: CONNECTED_NAMES,
+      names: kit.names,
       suggestions: [],
       intoResult: new Set<string>(),
-      results: RESULTS,
-      selectedId: params.get("select") ?? "b4",
+      results: kit.results,
+      selectedId: params.get("select") ?? kit.step,
       parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
       onSelect: none,
       onRename: none,
@@ -242,20 +270,21 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "notepad") {
+    if (grouped) return <Notepad open onClose={none} field="Response" title="Response" value={steps[0].reply ?? ""} context={`Prompt · ${steps[0].title ?? ""}`} />;
     return <Notepad open onClose={none} field="Response" title="What it built" value={CONNECTED_RESPONSE} context="Prompt · Build the homepage" />;
   }
 
   if (shot === "editor") {
-    return <FullPromptWindow steps={steps} groups={groups} names={CONNECTED_NAMES} openId={open ?? "b4"} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   }
 
   if (shot === "prompt") {
-    return <FullPromptWindow steps={steps} groups={groups} names={CONNECTED_NAMES} openId={open ?? "b4"} mode="reader" onClose={none} onNavigate={none} />;
+    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />;
   }
 
   return (
     <PartRegistryProvider registry={registry}>
-      <PartWindow steps={steps} groups={groups} names={CONNECTED_NAMES} open={open ?? `session:${groupKey(groups[3])}`} onClose={none} onGo={none} audience="reader" />
+      <PartWindow steps={steps} groups={groups} names={kit.names} open={open ?? `session:${groupKey(groups[kit.session])}`} onClose={none} onGo={none} audience="reader" />
     </PartRegistryProvider>
   );
 }
@@ -299,7 +328,7 @@ function MenusShot({ view, phone, open, builder }: { view: BuildStepsView; phone
 }
 
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
-function ConnectedPage({ view, phone, tier, thread, fold }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean }) {
+function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string }) {
   const side = !phone && tier !== "stacked";
   /* The viewer's kept choice is read once, as the group mounts: the shot sets it first (`?post=fold`), else clears it for the default. */
   useMemo(() => {
@@ -316,8 +345,8 @@ function ConnectedPage({ view, phone, tier, thread, fold }: { view: BuildStepsVi
         <div style={{ display: "grid", gridTemplateColumns: side ? `minmax(0, 1fr) ${tier === "full" ? 340 : 300}px` : "minmax(0, 1fr)", gap: 16, alignItems: "start", maxWidth: 1232, margin: "0 auto" }}>
           <div style={{ background: t.surface, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
             <header data-testid="page-title-block" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>Bakery homepage</h1>
-              <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>A homepage for Crumb, built in four sessions · @maya</p>
+              <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>{thread.build.title}</h1>
+              <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>{line}</p>
             </header>
             <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
               <PostGroup thread={thread} phone={phone} />

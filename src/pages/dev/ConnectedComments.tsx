@@ -39,7 +39,7 @@ const picture = (): string => {
   return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="${ground}"/><rect x="40" y="40" width="560" height="60" fill="${band}"/><rect x="40" y="130" width="360" height="24" fill="${ink}"/><rect x="40" y="170" width="440" height="24" fill="${ink}"/></svg>`)}`;
 };
 
-function row(id: string, over: Partial<BuildComment>): BuildComment {
+export function row(id: string, over: Partial<BuildComment>): BuildComment {
   return {
     id,
     buildId: BUILD,
@@ -64,7 +64,7 @@ function row(id: string, over: Partial<BuildComment>): BuildComment {
   };
 }
 
-const person = (handle: string, name: string): Pick<BuildComment, "authorId" | "author"> => ({ authorId: handle, author: { id: handle, username: handle, displayName: name, avatarUrl: null } });
+export const person = (handle: string, name: string): Pick<BuildComment, "authorId" | "author"> => ({ authorId: handle, author: { id: handle, username: handle, displayName: name, avatarUrl: null } });
 
 export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsView; phone: boolean; box: string | null; builder: boolean }) {
   const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? view.map.groups ?? [], making: view.making, build: { id: BUILD, title: "Bakery homepage", slug: SLUG } }), [view]);
