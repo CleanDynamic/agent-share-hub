@@ -157,6 +157,12 @@ export function toolLookup(steps: readonly ReaderStep[]): (id: string) => string
   return (id: string) => tools.get(id) ?? null;
 }
 
+/** SW-03 P3: the top-level step a tile sent with a step is part of, by the tile's id; null for a top-level step or none. */
+export function groupOfTile(steps: readonly ReaderStep[], id: string): string | null {
+  const holds = (list: readonly ReaderStep[]): boolean => list.some((entry) => entry.step.id === id || holds(entry.sentWith) || holds(entry.children));
+  return steps.find((entry) => entry.step.id !== id && (holds(entry.sentWith) || holds(entry.children)))?.step.id ?? null;
+}
+
 export function useStepsList(view: BuildStepsView, phone: boolean) {
   const { steps } = view;
   const [lens, setLens] = useState<"list" | "map">("list");
@@ -181,6 +187,11 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     // CS-06: a session or a part is opened and its head focused by `StepsList`, not rung here.
     if (!view.focus || view.focus.head) return;
     if (document.getElementById(stepDomId(view.focus.id))) go(view.focus.id);
+    else {
+      // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
+      const group = groupOfTile(steps, view.focus.id);
+      if (group) go(group);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
 

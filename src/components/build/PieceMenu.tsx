@@ -21,7 +21,7 @@ import { useAddToDraft } from "@/pages/site/openbuilds/AddToDraft";
 import { couldntLoad } from "@/lib/copy/copy";
 
 import { pieceAddress, usePieceActions, type PieceActions, type PieceBuild, type PieceRef } from "./pieceActions";
-import { PIECE_MENU_COPY, pieceMenuItems } from "./pieceMenuModel";
+import { PIECE_MENU_COPY, pieceMenuExtras, pieceMenuItems } from "./pieceMenuModel";
 
 
 /** In an OpenBuilds post the menu says Reply, and has one extra item after a separator. */
@@ -45,6 +45,8 @@ export interface PieceMenuProps {
   answersCommentId?: string;
   /** A dev page draws the menu open. */
   defaultOpen?: boolean;
+  /** SW-03 P3: a tile inside a step: its menu acts on the tile alone, and offers "Open Step 2" after a separator. */
+  inStep?: { number: string; onOpen: () => void };
 }
 
 export const LINK_COPIED = "Link copied.";
@@ -81,7 +83,7 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
-export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen }: PieceMenuProps) {
+export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen, inStep }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
   const from = build ?? actions.build;
@@ -113,7 +115,8 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
   const shown = pieceMenuItems(size, builder).filter((item) => rows[item]);
-  if (shown.length === 0 && !post) return null;
+  const extras = pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep) });
+  if (shown.length === 0 && extras.length === 0) return null;
 
   return (
     <Menu.Root defaultOpen={defaultOpen}>
@@ -121,12 +124,14 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} aria-label={PIECE_MENU_COPY.options(piece.name)} onClick={(event) => event.stopPropagation()}>
           {shown.map((item) => rows[item])}
-          {post && size === "step" ? (
-            <>
-              <Menu.Separator style={{ height: 1, margin: "4px 0", background: t.hairline }} />
-              <MenuRow phone={phone} onSelect={post.onShowReplies}>{PIECE_MENU_COPY.showReplies}</MenuRow>
-            </>
-          ) : null}
+          {extras.length > 0 ? <Menu.Separator style={{ height: 1, margin: "4px 0", background: t.hairline }} /> : null}
+          {extras.map((extra) =>
+            extra === "showReplies" && post ? (
+              <MenuRow key={extra} phone={phone} onSelect={post.onShowReplies}>{PIECE_MENU_COPY.showReplies}</MenuRow>
+            ) : extra === "openStep" && inStep ? (
+              <MenuRow key={extra} phone={phone} onSelect={inStep.onOpen}>{PIECE_MENU_COPY.openStep(inStep.number)}</MenuRow>
+            ) : null,
+          )}
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>

@@ -26,6 +26,17 @@ export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean): PieceI
   return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : item !== "edit"));
 }
 
+/**
+ * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this
+ * step" (CS-05); on a tile inside a step, "Open Step 2" (SW-03 P3). The seven items above keep their order.
+ */
+export type PieceExtra = "showReplies" | "openStep";
+
+export function pieceMenuExtras(size: WorkSize, context: { inPost?: boolean; inStep?: boolean }): PieceExtra[] {
+  if (size !== "step") return [];
+  return [...(context.inPost ? (["showReplies"] as const) : []), ...(context.inStep ? (["openStep"] as const) : [])];
+}
+
 export const PIECE_MENU_COPY = {
   copy: "Copy",
   copyLink: "Copy link",
@@ -42,6 +53,8 @@ export const PIECE_MENU_COPY = {
   /** CS-09: nobody should expect only the steps after this one. */
   rebuildHint: "Copies the whole build",
   showReplies: "Show replies on this step",
+  /** SW-03 P3: on a tile inside a step, the step it is part of. */
+  openStep: (number: string) => `Open Step ${number}`,
   newDraft: "New draft",
   options: (name: string) => `${name} options`,
 } as const;
