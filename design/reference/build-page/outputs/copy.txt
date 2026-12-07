@@ -1,0 +1,103 @@
+Inheritance tax desk calculator
+
+A Claude artifact a private banker uses to work out a client's inheritance tax bill under the 2026/27 rules, from hypothetical test data to a printed summary.
+
+A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at Coutts in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.
+Every client and figure here is hypothetical.
+
+The figures come from the rules table, gathered in Gemini with web search. The engine matches 40 estates worked by hand to the pound.
+For C-0147 the pension adds £534,600 of tax: £2,041,200 before 6 April 2027, £2,575,800 from it.
+
+No client name appears anywhere: the header shows the desk's client ref only. Print makes one A4 page for the client file, and the letter drafter writes the covering letter, checked against the compliance wording.
+
+Gifts sit on a seven-year timeline with taper relief, from the gift timeline session. Test data: 240 made-up estates and 612 gifts.
+How it was made: Rules and data, Engine, The calculator, Checks and rollout.
+
+Step 1. Desk voice
+You support a private banker on a London wealth planning desk. Write in plain British English. Quote every figure in pounds with its tax year, cite the gov.uk page it comes from, and never give a client-specific recommendation: say what the rules do, not what the client should do.
+
+Step 2. Every inheritance tax rule a 2026/27 estate can meet
+List every UK inheritance tax rule an estate can meet for a death between 6 April 2026 and 5 April 2028. For each: the rule, the figure, the date it starts or ends, and the gov.uk page. Cover the nil-rate band and its freeze, the residence nil-rate band and its taper above £2m, transfers between spouses, the new £2.5m allowance for 100% agricultural and business relief and the 50% rate above it, unused pensions coming into the estate from 6 April 2027, gifts and taper relief, the annual exemption, the 36% charity rate and the ten-year instalment option. Table first, then any rule you are unsure of.
+Gemini 3.1 Pro
+A table of 14 rules with figures, start dates and gov.uk sources. Flagged as uncertain: how the nil-rate band is shared between the free estate and a pension.
+
+Step 3. null
+The 14 rules as a table, with sources
+
+Step 4. Client estates (hypothetical)
+240 made-up client estates in the shape the desk's planning sheet uses. No real client is in it.
+
+Step 5. Gift ledger (hypothetical)
+Lifetime gifts for the same 240 estates, seven years back.
+
+Step 6. Check both datasets against the rules
+Here are two CSVs: client estates and their gift ledger, both made up for testing. Using the rules table, check every row: a residence passed to descendants needs a residence value; a transferred band can't exceed 100%; a gift older than seven years can be dropped; a CLT into a trust needs its own flag. Give me the rows you changed and why, then the cleaned files.
+238 estates kept, 2 dropped (residence missing). 41 gifts older than seven years removed. 6 CLTs flagged for the trust rules.
+
+Step 7. null
+238 estates, checked
+
+Step 8. null
+The desk's calculation engine and its tests.
+
+Step 9. Write the engine from the rules table
+In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the £2.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.
+Wrote iht.ts with 5 constants and 4 functions. Ran 238 estates; C-0147 owes £2,575,800 for a death after 6 April 2027 and £2,041,200 before it.
+
+Step 10. src/engine/iht.ts
+
+Step 11. Engine matches 40 worked cases
+Runs iht.ts over 40 estates worked by hand by the desk's tax specialist
+Every tax figure matches to the pound
+
+Step 12. Property tests for the taper
+Add property-based tests with fast-check: the residence band never rises as the estate grows; relief is never more than the qualifying value; moving a death across 6 April 2027 changes the estate by exactly the pension value.
+3 properties, 1,000 runs each, all pass.
+
+Step 13. Find the edge cases a banker will meet
+Read src/engine/iht.ts. List the estates where a banker's rough sum goes wrong: an estate over £2.35m with one residence band, a second death with both bands transferred, a pension that pushes an estate past the taper, farmland over £2.5m with a spouse's unused allowance. Write each as a failing test first.
+7 edge cases; 2 failed first (transferred residence band, the pension date) and pass now.
+
+Step 14. tests/edge-cases.test.ts
+
+Step 15. The seven-year gift timeline
+Write src/engine/gifts.ts: taperFactor for 3 to 7 years, the £3,000 annual exemption with one year carried forward, and a timeline for each client in gift-ledger.csv showing when each gift falls out of the estate.
+gifts.ts with taper bands and the exemption; 612 gifts placed on 238 timelines.
+
+Step 16. src/engine/gifts.ts
+
+Step 17. Build the desk calculator as an artifact
+Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
+Built the artifact: two columns, a waterfall chart, the pension toggle and a one-page print view.
+
+Step 18. null
+The artifact, as published
+
+Step 19. null
+Save the printed summary as a PDF to the desk's client folder
+
+Step 20. A waterfall chart style the client can read
+Draw a waterfall chart style for an estate summary: gross estate, reliefs, nil-rate band, residence band, charity, tax. Navy and stone on white, large numerals, no gradients, labels in sentence case.
+GPT Image 2
+Four versions; the third chosen.
+
+Step 21. null
+The chosen chart style
+
+Step 22. Estate letter drafter
+When a calculation is saved, draft a one-page letter that explains the figures to the client in plain English, lists each assumption, and ends with the line the compliance team requires. Never recommend an action.
+
+Step 23. Who reviews this estate
+
+Step 24. Letters pass the compliance wording
+Twelve draft letters from the agent
+Each has the required line, no recommendation, every figure sourced
+
+Step 25. Second-line review with the tax team
+Book thirty minutes with the tax specialist
+Walk through the 40 worked cases
+Sign off the letter wording
+Record the sign-off in the desk log
+
+Step 26. null
+The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.

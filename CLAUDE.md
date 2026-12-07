@@ -23,3 +23,7 @@ The prompts **CS-00 to CS-16** are in `design/prompts/cs-series/`: `README.md` h
 ## SW series (Steps and step windows)
 
 The prompts **SW-00 to SW-11** are in `design/prompts/sw-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `SW-nn-<name>.md`. They run only after CS-16 has merged, and take their look from the CS series. When asked to run "SW-01", "sw 1" or similar, open the file with that number and follow it.
+
+## BP series (Build page)
+
+The prompts **BP-00 to BP-08** are in `design/prompts/bp-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `BP-nn-<name>.md`. They run only after SW-11 has merged, and take their look from the CS series and their steps from the SW series. The finished build page they build towards, with its pictures, outputs, patch and fixture, is in `design/reference/build-page/`. When asked to run "BP-01", "bp 1" or similar, open the file with that number and follow it.
