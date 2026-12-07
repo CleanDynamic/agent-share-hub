@@ -10,6 +10,8 @@ Where each tile sits is worked out when the List is drawn; no node moves and no 
 
 The README's audit file and plan. List every kind with where it sits today (a step, a setup item through `payload.setup` in `src/lib/build/setup.ts`, a nested tile) and where it sits after this prompt, by the table in Part 2.
 
+The drop menu SW-02 Part 3 describes is built here, not in SW-02 (left for this prompt in PR #570): dropping a tile onto a step offers "Send with Step 2", "Add to Session 2 setup" and "Its own step", in the List's existing drop menu if there is one, else in the tile's menu after the drop. "Add to Session 2 setup" writes the item through `payload.setup` and the placement of Part 2. Each choice is announced through the List's live region and can be undone. Plan it here with the rest.
+
 ## Part 1: Setup on the session head
 
 Setup items are already kept on the session (`setup.ts`: instructions, skill, server, rule; no number, no place in the List). `SessionHead.tsx` gains one row under the session's facts line, in the head's own row recipe: "Setup" (label), then the items' names, cut with "and 3 more", each opening its window (`SetupPromptWindow.tsx` for instructions, the part window for the others). With no setup the row is not drawn. The build page draws the same row through CS-02's read-only head. Shared instructions and a system prompt set for the whole session are setup.

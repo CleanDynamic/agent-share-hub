@@ -154,6 +154,16 @@ describe("the List (CA-04 P2)", () => {
     expect(within(check).getByTestId("sent-with-tile").textContent).toContain("2.2");
   });
 
+  it("SW-02 (Decision 1): draws a prompt's attachments as tiles of its step, after its nested tiles, and no strip", async () => {
+    const { groupedBuild } = await import("@/dev/fixtures/grouped");
+    list(groupedBuild().steps);
+    const first = screen.getByRole("group", { name: /^Step 1:/ });
+    expect(within(first).queryByTestId("attachment-strip")).toBeNull();
+    const tile = within(first).getByTestId("attachment-tile");
+    expect(tile.getAttribute("aria-label")).toBe("Step 1.4 · File · Part of Step 1: categories.png");
+    expect(tile.textContent).toContain("1.4");
+  });
+
   it("offers nothing to move in a one-step build", () => {
     list(buildSteps([node("p1", "prompt", { text: "Only one." }, 1)]));
     expect(screen.queryByTestId("drag-handle")).toBeNull();

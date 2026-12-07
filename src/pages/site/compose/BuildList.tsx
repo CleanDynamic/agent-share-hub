@@ -83,7 +83,7 @@ import { usedFooter } from "@/lib/build/useThis";
 import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
-import { TileAttachmentStrip } from "@/components/build/AttachmentStrip";
+import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
 import { ATTACHMENT_COPY } from "@/lib/build/attachments";
 import { toast } from "sonner";
 import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
@@ -962,23 +962,74 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   const INDENT = useTileIndent();
   const indent = givenIndent ?? INDENT;
   const sent = step.sentWith ?? [];
+  // SW-02 (README Decision 1): a prompt's attachments are tiles of its step, numbered after the tiles nested in it. Drawing only:
+  // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
+  const shownAttachments = useShownAttachments(step);
+  const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${2 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
-  if (sent.length === 0 && outputs.length === 0) return null;
+  if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
   // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
   const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
   // A check's files are its test cases: always named so, as they are not tiles sent with an instruction.
   const check = step.kind === "check" && sent.length > 0;
   return (
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {(both || check) && sent.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
+      {(both || check) && sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
+      ))}
+      {shownAttachments.map((attachment) => (
+        <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
       ))}
       {both ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.output}</Quiet></div> : null}
       {outputs.map((output) => (
         <OutputTile key={output.id} output={output} of={step} props={props} />
       ))}
+    </div>
+  );
+}
+
+/** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Part of Step 1", the picture or file chip, its name and note. */
+function AttachmentTile({ attachment, number, of, props }: { attachment: Attachment; number: string; of: Step; props: BuildListProps }) {
+  const selected = props.selectedId === attachment.id;
+  const focus = useItemRing(attachment.id);
+  const side = props.phone ? ATTACHMENT_SIZE.phone : ATTACHMENT_SIZE.tile;
+  const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
+  return (
+    <div
+      role="group"
+      aria-label={`${[number ? stepLabel(number) : null, STEP_GROUP_COPY.file, part].filter(Boolean).join(" · ")}: ${attachment.name}`}
+      data-testid="attachment-tile"
+      data-skel-kind="nested"
+      data-skel-id={attachment.id}
+      data-selected={selected ? "true" : undefined}
+      tabIndex={0}
+      {...focus.bind}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onSelect(attachment.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onSelect(attachment.id);
+        }
+      }}
+      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        {number ? <InnerNumber number={number} /> : null}
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+        <AttachmentItem attachment={attachment} side={side} />
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{attachment.name}</span>
+          {attachment.note ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{attachment.note}</span> : null}
+        </span>
+      </div>
     </div>
   );
 }
@@ -1113,7 +1164,7 @@ function Suggestion({ label, onAccept, onDismiss }: { label: string; onAccept: (
 
 /** What a step's "Uses" row holds: its input chips, the suggestions waiting on it, and whether it goes into the result. */
 function usesParts(step: Step, props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "reader">, withGoes: boolean) {
-  // A prompt's attachments are drawn in its strip, so they are not named again as inputs.
+  // A prompt's attachments are drawn as tiles of its step (SW-02), so they are not named again as inputs.
   const attached = new Set((step.attachments ?? []).map((attachment) => attachment.id));
   const chips = step.uses
     .filter((use) => !(use.kind === "file" && attached.has(use.node_id)))
@@ -1486,7 +1537,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
   const still = useStillOpenTile(step, props.onStillOpen);
   const showText = useShows("text");
-  const attachments = useShownAttachments(step);
   const titleStyle = useTitleStyle();
 
   return (
@@ -1630,8 +1680,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           {[step.origin ? originLine(step.origin) : null, step.asksFor ? ASKS_FOR_LABEL[step.asksFor] : null].filter(Boolean).join(" · ")}
         </p>
       ) : null}
-      {/* The message's attachments, where they sat: above the text, or under it for "after". */}
-      {attachments.length > 0 && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {showText ? (
       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
       <KeyText phone={phone} testId="key-text">
@@ -1649,7 +1697,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       </p>
       </KeyText>
       ) : null}
-      {attachments.length > 0 && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
