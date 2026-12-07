@@ -48,6 +48,16 @@ describe("the Session modal", () => {
     expect([...order]).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it("SW-01 P1: holds the session's approvals, each mode with the harness's own name for it", () => {
+    open({ tool: "Claude Code", extras: { approval_mode: "risky" } });
+    const text = dialog().textContent ?? "";
+    expect(text).toContain("Approvals");
+    expect(text).toContain("Asks before risky actions · Claude Code calls this acceptEdits");
+    // Its place is above the folded details, after the model; the access grid stays folded.
+    expect(text.indexOf("Approvals")).toBeLessThan(text.indexOf("Date"));
+    expect(within(dialog()).queryByRole("group", { name: /Access/ })).toBeNull();
+  });
+
   it("writes the date through onSessionMeta", () => {
     const { h } = open();
     const field = within(dialog()).getByPlaceholderText("2026-10-12");

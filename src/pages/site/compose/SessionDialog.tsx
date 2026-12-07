@@ -23,6 +23,8 @@ import { isIsoDay } from "@/lib/build/graph";
 import { proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
 import { modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
+import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
+import { approvalWithHarness } from "@/lib/build/harnessMap";
 import { modelLabel } from "@/lib/models/registry";
 
 import type { DetailsHandlers, SessionView } from "./DetailsPanel";
@@ -65,6 +67,7 @@ import {
   tokensHeld,
 } from "./SessionExtrasFields";
 import { ToolPicker } from "./ToolPicker";
+import { PickMenu } from "./PickMenu";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { PageState } from "@/components/pagestate/PageState";
 import { readOf } from "@/components/pagestate/pageStateModel";
@@ -82,6 +85,9 @@ export const SESSION_DIALOG_COPY = {
   noApp: NO_HARNESS,
   model: "Model",
   notNamed: "Not named",
+  /** SW-01 P1: the session's approvals, the agent's modes with the harness's own name for each. */
+  approvals: APPROVALS_COPY.label,
+  approvalsNotSaid: APPROVALS_COPY.notSaid,
   date: "Date",
   dateHint: "2026-10-12",
   badDate: "Format: 2026-10-12",
@@ -317,6 +323,20 @@ function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "vi
         <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} phone={phone}>
           <span style={BODY_TEXT}>{modelWithId(view.model ? modelLabel(view.model) : null, extras.model_id) ?? SESSION_DIALOG_COPY.notNamed}</span>
         </Row>
+        {h.onSessionExtras ? (
+          <Row id={`${key}-approvals`} label={SESSION_DIALOG_COPY.approvals} phone={phone}>
+            <PickMenu<ApprovalMode | "not-said">
+              label={SESSION_DIALOG_COPY.approvals}
+              id={`${key}-approvals`}
+              field
+              phone={phone}
+              value={extras.approval_mode ?? "not-said"}
+              placeholder={SESSION_DIALOG_COPY.approvalsNotSaid}
+              options={[...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalWithHarness(mode, view.tool) })), { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid }]}
+              onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}
+            />
+          </Row>
+        ) : null}
 
         <Row id={`${key}-date`} label={SESSION_DIALOG_COPY.date} phone={phone}>
           {editableMeta ? (

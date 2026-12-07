@@ -9,7 +9,7 @@
 import { toolFor } from "@/lib/tools/registry";
 
 import { monthWord } from "./harnessFacts";
-import type { ApprovalMode, Sandbox } from "./agentFields";
+import { APPROVAL_LABEL, type ApprovalMode, type Sandbox } from "./agentFields";
 
 export interface HarnessEntry {
   /** The registry tool id. */
@@ -29,6 +29,11 @@ export interface HarnessEntry {
   hooksJson?: true;
   /** The approval modes it documents, by SV-27's names, each with the harness's own name for it. */
   approvalModes: Partial<Record<ApprovalMode, string>> | null;
+  /**
+   * SW-01 P5: the settings file and key a project folder sets the approval mode in, and the modes that take effect from it. Only
+   * where the documentation names the key; a mode left out of `modes` is listed as not carried, with the documentation's reason.
+   */
+  approvalSetting?: { file: string; key: string; modes: readonly ApprovalMode[]; otherwise: string };
   /** Where a documented mode behaves differently from SV-27's words for it, what the documentation says it does. */
   approvalNotes?: Partial<Record<ApprovalMode, string>>;
   /** Why a reviewer model the maker named does not carry over, when the harness's reviewer cannot be chosen. */
@@ -63,6 +68,9 @@ export const HARNESS_MAP: readonly HarnessEntry[] = [
     // in total. Its classifier cannot be chosen.
     approvalModes: { full: "bypassPermissions", risky: "acceptEdits", every: "default", reviewer: "auto" },
     approvalNotes: { reviewer: "it blocks risky actions rather than asking, and asks again after 3 blocks in a row or 20 in total" },
+    // SW-01, settings-reference: "permissions.defaultMode | Set the default permission mode for new sessions". settings: "values auto
+    // and bypassPermissions don't take effect from project or local settings; set them in user or managed settings instead".
+    approvalSetting: { file: ".claude/settings.json", key: "permissions.defaultMode", modes: ["risky", "every"], otherwise: "Claude Code takes it only from user or managed settings, or from --permission-mode" },
     reviewerModel: "Reviewer model: Claude Code's auto mode uses its own classifier, which can't be chosen",
     // sandboxing: "The sandbox is off by default"; containers and virtual machines run the whole Claude Code process.
     sandbox: { none: "sandbox off (its default)", container: "run Claude Code in a container", vm: "run Claude Code in a virtual machine" },
@@ -75,6 +83,8 @@ export const HARNESS_MAP: readonly HarnessEntry[] = [
       "https://code.claude.com/docs/en/permission-modes.md",
       "https://code.claude.com/docs/en/permission-modes",
       "https://code.claude.com/docs/en/sandboxing.md",
+      "https://code.claude.com/docs/en/settings-reference.md",
+      "https://code.claude.com/docs/en/settings.md",
     ],
     checked: "2026-11",
   },
@@ -172,5 +182,12 @@ export const notCarriedLine = (field: keyof typeof FIELD_WORDS, entry: HarnessEn
 
 /** A skill's folder in a harness: `skillsDir` with the name put in. */
 export const skillFolder = (entry: HarnessEntry, name: string): string | null => (entry.skillsDir ? entry.skillsDir.replace("<name>", name) : null);
+
+/** SW-01 P1: the plain label, then the harness's own name for the mode where its documentation gives one: "Asks before risky actions · Claude Code calls this acceptEdits". */
+export function approvalWithHarness(mode: ApprovalMode, harness: string | null | undefined): string {
+  const entry = harnessEntry(harness);
+  const own = entry?.approvalModes?.[mode];
+  return own ? `${APPROVAL_LABEL[mode]} · ${entry?.name} calls this ${own}` : APPROVAL_LABEL[mode];
+}
 
 export const REBUILD_COPY = { label: "Rebuild in", notCarried: "Doesn't carry over", file: "NOT-CARRIED.md" } as const;

@@ -14,6 +14,7 @@ import { ACCESS_SYSTEMS, ENVIRONMENTS, ISOLATIONS, accessLine, accessOf, environ
 import { reviewLine, reviewOf, reviewRefusal, type SessionReview } from "./sessionReview";
 import { outputsCountLine, outputsOf, outputsRefusal, type OutputLink } from "./sessionOutputs";
 import { traceUrlOf } from "./trace";
+import { APPROVAL_MODES, type ApprovalMode } from "./agentFields";
 import { SESSION_EFFORTS as EFFORTS, SESSION_EFFORT_LABEL as EFFORT_LABEL, type SessionEffort as Effort } from "./tileExtras";
 
 export type Currency = "GBP" | "USD";
@@ -51,6 +52,8 @@ export interface SessionExtras {
   isolation?: Isolation;
   can_install?: boolean;
   access?: AccessEntry[];
+  /** SW-01 P1: when the harness asked before acting, for the whole session, by the agent's own modes (`APPROVAL_MODES`). */
+  approval_mode?: ApprovalMode;
   /** SV-30 P6: how many turns the session had, and how many times it was compacted. */
   messages?: number;
   compactions?: number;
@@ -98,7 +101,7 @@ export const MODEL_ID_MAX = 80;
 /** A session over this many words is "long". */
 export const LONG_SESSION_WORDS = 100_000;
 
-const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original"] as const;
+const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -140,6 +143,7 @@ export function extrasOf(entry: unknown): SessionExtras {
   if (typeof entry.can_install === "boolean") out.can_install = entry.can_install;
   const access = accessOf(entry.access);
   if (access.length > 0) out.access = access;
+  if (APPROVAL_MODES.includes(entry.approval_mode as ApprovalMode)) out.approval_mode = entry.approval_mode as ApprovalMode;
   const messages = whole(entry.messages, TOKENS_MAX);
   if (messages !== undefined && messages > 0) out.messages = messages;
   const compactions = whole(entry.compactions, 10_000);
@@ -165,7 +169,7 @@ export function withExtras<T extends object>(entry: T, next: SessionExtras): T {
 }
 
 /** SV-30: the facts of a session that are METHOD, and travel with a copy of it. */
-export const METHOD_FACT_KEYS = ["model_id", "effort", "environment", "isolation", "can_install", "access"] as const;
+export const METHOD_FACT_KEYS = ["model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode"] as const;
 
 /**
  * SV-30: the facts a copy of a session starts with. How it was run (model, effort, environment, isolation, access) is method and is
@@ -201,6 +205,7 @@ export function extrasRefusal(extras: SessionExtras): string | null {
   if (extras.effort !== undefined && !EFFORTS.includes(extras.effort)) return "Reasoning effort is default, low or high.";
   if (extras.environment !== undefined && !ENVIRONMENTS.includes(extras.environment)) return "Where it ran is the builder's machine, a remote environment or a cloud sandbox.";
   if (extras.isolation !== undefined && !ISOLATIONS.includes(extras.isolation)) return "Isolation is a worktree, a container, a virtual machine or none.";
+  if (extras.approval_mode !== undefined && !APPROVAL_MODES.includes(extras.approval_mode)) return "Approvals is one of the modes listed.";
   if (extras.access && (extras.access.length > ACCESS_SYSTEMS.length || accessOf(extras.access).length !== extras.access.length)) return "Access is a system and read or write, once each.";
   if (extras.messages !== undefined && !(Number.isInteger(extras.messages) && extras.messages >= 0)) return "Messages is a whole number.";
   if (extras.compactions !== undefined && !(Number.isInteger(extras.compactions) && extras.compactions >= 0 && extras.compactions <= 10_000)) return "Compactions is a whole number.";
