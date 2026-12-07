@@ -17,6 +17,8 @@ export const PHONE_EDITOR_COPY = {
   group: "Group",
   colour: "Colour",
   duplicate: "Duplicate",
+  /** SW-02 P3: the chosen tiles go inside the one prompt among them. */
+  sentTogether: "Sent together",
   remove: "Remove",
   /** The Move sheet's title. */
   moveTo: "Move to",
@@ -82,11 +84,11 @@ export function phoneNoticeWords(sentence: string): string {
   return `${match[1]} removed`;
 }
 
-/** "2 sessions / 4 prompts / 1 file": the counts under the title, slash-joined on a phone. */
-export function phoneCountsLine(counts: { sessions: number; prompts: number; files: number }): string {
+/** "2 sessions / 4 steps / 1 file": the counts under the title, slash-joined on a phone. */
+export function phoneCountsLine(counts: { sessions: number; steps: number; files: number }): string {
   const parts: string[] = [];
   if (counts.sessions > 0) parts.push(`${counts.sessions} ${counts.sessions === 1 ? "session" : "sessions"}`);
-  if (counts.prompts > 0) parts.push(`${counts.prompts} ${counts.prompts === 1 ? "prompt" : "prompts"}`);
+  if (counts.steps > 0) parts.push(`${counts.steps} ${counts.steps === 1 ? "step" : "steps"}`);
   if (counts.files > 0) parts.push(`${counts.files} ${counts.files === 1 ? "file" : "files"}`);
   return parts.join(" / ");
 }

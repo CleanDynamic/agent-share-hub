@@ -37,10 +37,10 @@ describe("groupedBuild (SW-00)", () => {
   it("holds what was sent with each step in the shapes the code has today", () => {
     const { steps, making } = groupedBuild();
     const [plan, build, , , hero] = steps;
-    // Nested inside the prompt: the dataset and the repository, unnumbered (CA-04 P2).
+    // Nested inside the prompt: the dataset and the repository, numbered inside Step 1 (SW-02).
     expect(plan.sentWith?.map((tile) => [tile.id, tile.kind, tile.number])).toEqual([
-      ["g2", "dataset", ""],
-      ["g3", "repo", ""],
+      ["g2", "dataset", "1.2"],
+      ["g3", "repo", "1.3"],
     ]);
     // Attached to the prompt: the picture.
     expect(plan.attachments?.map((one) => one.name)).toEqual(["categories.png"]);

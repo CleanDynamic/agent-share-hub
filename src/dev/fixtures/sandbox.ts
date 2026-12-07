@@ -52,7 +52,7 @@ export function sandboxViewProps(which: SandboxFixture = "fox", state: DesignSta
     publishing: false,
     onPublish: noop,
 
-    counts: fox ? { sessions: 1, prompts: 1, files: 0 } : { sessions: 3, prompts: 12, files: 2 },
+    counts: fox ? { sessions: 1, steps: 1, files: 0 } : { sessions: 3, steps: 12, files: 2 },
     lens: "list",
     onLens: noop,
     mapAvailable: !fox,

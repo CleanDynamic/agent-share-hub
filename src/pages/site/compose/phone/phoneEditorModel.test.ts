@@ -15,8 +15,8 @@ describe("prompt 23: the phone editor's model", () => {
   });
 
   it("joins the counts with slashes", () => {
-    expect(phoneCountsLine({ sessions: 2, prompts: 4, files: 1 })).toBe("2 sessions / 4 prompts / 1 file");
-    expect(phoneCountsLine({ sessions: 1, prompts: 0, files: 0 })).toBe("1 session");
+    expect(phoneCountsLine({ sessions: 2, steps: 4, files: 1 })).toBe("2 sessions / 4 steps / 1 file");
+    expect(phoneCountsLine({ sessions: 1, steps: 0, files: 0 })).toBe("1 session");
   });
 
   it("lists the open items, required first, with the step's number", () => {

@@ -1,0 +1,107 @@
+// SW-02 — steps are groups: Sent together, Undo, Send separately and the window's "Sent with it", working in a browser.
+//
+// WHY /dev/kit. The real composer needs a signed-in maker and a build they own. The dev page draws the same List, selection
+// bar, notice and prompt window from the ticket router build (`src/dev/fixtures/grouped.ts`), before Sent together: the
+// dataset (tickets.csv) and the repository (owner/support-bot) are Steps 2 and 3 of their own. Its writes go to a tree kept
+// in memory (`moveMemory.ts`, the planners the composer's writers use), the dev page's stand-in for the database, so nothing
+// here signs in or reaches a server.
+//
+// BY KEYBOARD. Each of Session 1's three steps is chosen with Ctrl+Space on the focused card (the keydown carries the key the
+// selection reads), and the selection bar's Sent together is reached with Tab and pressed with Enter. Focus is put on each card
+// directly: in the composer the arrows choose plainly (and so end a selection) and Right stops at a session head's title
+// field, so the List itself offers no keyboard route from one chosen card to the next. The PR reports that gap.
+
+import { expect, test, type Page } from "@playwright/test";
+
+const PAGE = "/dev/kit/pages/connected?shot=groups-live&build=grouped";
+
+const step = (page: Page, label: RegExp) => page.getByRole("group", { name: label });
+
+async function openList(page: Page) {
+  await page.goto(PAGE);
+  await expect(page.getByTestId("grouped-live")).toBeVisible();
+  // Before: three steps of their own in Session 1.
+  await expect(step(page, /^Step 2: tickets\.csv/)).toBeVisible();
+  await expect(step(page, /^Step 3: owner\/support-bot/)).toBeVisible();
+}
+
+/** Session 1's three steps, chosen and sent together, by keyboard. */
+async function sendTogetherByKeyboard(page: Page) {
+  for (const label of [/^Step 1: Plan the ticket router/, /^Step 2: tickets\.csv/, /^Step 3: owner\/support-bot/]) {
+    const card = step(page, label);
+    await card.focus();
+    await expect(card).toBeFocused();
+    await page.keyboard.press("Control+Space");
+  }
+  const together = page.getByTestId("selection-sent-together");
+  await expect(together).toBeVisible();
+  await expect(together).toHaveAccessibleName("Sent together");
+  for (let i = 0; i < 40 && !(await together.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(together).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+async function expectGrouped(page: Page) {
+  const first = step(page, /^Step 1: Plan the ticket router/);
+  await expect(first.getByTestId("group-label-sent")).toHaveText("Sent with it");
+  await expect(step(page, /^Step 1\.2 · Dataset · Part of Step 1: tickets\.csv/)).toBeVisible();
+  await expect(step(page, /^Step 1\.3 · GitHub repository · Part of Step 1: owner\/support-bot/)).toBeVisible();
+  // Each step after moves up: the prompt of Session 2 is Step 2 now.
+  await expect(step(page, /^Step 2: Build the router/)).toBeVisible();
+  await expect(step(page, /^Step 2: tickets\.csv/)).toHaveCount(0);
+}
+
+async function expectLoose(page: Page) {
+  await expect(step(page, /^Step 2: tickets\.csv/)).toBeVisible();
+  await expect(step(page, /^Step 3: owner\/support-bot/)).toBeVisible();
+  await expect(step(page, /^Step 4: Build the router/)).toBeVisible();
+  // Nothing of the dataset or the repository is left inside Step 1 (its picture is still sent with it, so its label stays).
+  await expect(step(page, /^Step 1\.\d+ · (Dataset|GitHub repository) · Part of Step 1/)).toHaveCount(0);
+}
+
+test("Sent together, by keyboard: Session 1's dataset and repository go inside Step 1, numbered 1.2 and 1.3", async ({ page }) => {
+  await openList(page);
+  await sendTogetherByKeyboard(page);
+  await expectGrouped(page);
+  await expect(page.getByText("Sent with Step 1", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("selection-sent-together")).toHaveCount(0);
+});
+
+test("Undo puts the three steps back as they were", async ({ page }) => {
+  await openList(page);
+  await sendTogetherByKeyboard(page);
+  await expectGrouped(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expectLoose(page);
+});
+
+test("Send separately, in Step 1's menu, makes each tile a step of its own again, in the same order", async ({ page }) => {
+  await openList(page);
+  await sendTogetherByKeyboard(page);
+  await expectGrouped(page);
+  const first = step(page, /^Step 1: Plan the ticket router/);
+  await first.getByRole("button", { name: "Step 1 options" }).first().click();
+  await page.getByRole("menuitem", { name: "Send separately" }).click();
+  await expectLoose(page);
+  await expect(page.getByText("Sent separately", { exact: true })).toBeVisible();
+  // Its menu no longer offers it: nothing is sent with Step 1 now.
+  await step(page, /^Step 1: Plan the ticket router/).getByRole("button", { name: "Step 1 options" }).first().click();
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Send separately" })).toHaveCount(0);
+});
+
+test("the prompt window lists what was sent with the step, under Sent with it", async ({ page }) => {
+  await openList(page);
+  await sendTogetherByKeyboard(page);
+  await expectGrouped(page);
+  await step(page, /^Step 1: Plan the ticket router/).dblclick({ position: { x: 24, y: 12 } });
+  const window = page.getByRole("dialog");
+  await expect(window).toBeVisible();
+  const rows = window.getByTestId("sent-with-rows");
+  await expect(rows).toBeVisible();
+  await expect(window.getByText("Sent with it", { exact: true })).toBeVisible();
+  await expect(rows).toContainText("1.2");
+  await expect(rows).toContainText("tickets.csv");
+  await expect(rows).toContainText("1.3");
+  await expect(rows).toContainText("owner/support-bot");
+});

@@ -658,7 +658,8 @@ const KIND_OF_TYPE: Record<string, StepKind> = {
   [RETRIEVAL_TYPE]: "retrieval",
 };
 
-const KIND_NAME: Record<StepKind, string> = {
+/** The word for each kind of step: "Prompt", "Dataset". SW-02: the place line reads it after the number. */
+export const KIND_NAME: Record<StepKind, string> = {
   prompt: "Prompt",
   agent: "Agent",
   team: "Team",
@@ -1190,14 +1191,15 @@ export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "fi
 /**
  * One node read as a step, with what it holds. An agent's children are its instructions then its prompts; a team's
  * are its agents (an agent in a team has children only when it has prompts of its own, numbered one level further,
- * "3.1.2"). Any other step's children are the tiles sent with it (CA-04 P2), unnumbered, read the same way, to
- * `NEST_DEPTH_MAX` levels.
+ * "3.1.2"). Any other step's children are the tiles sent with it (CA-04 P2), read the same way, to `NEST_DEPTH_MAX` levels.
+ * SW-02: a step is a group, so a tile sent with Step 3 is Step 3.2, 3.3 and on (3.1 is the instruction itself).
  */
 function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, inTeam = false): Step {
   if (kind === "agent") {
     const prompts = byPosition((node.children ?? []).filter((child) => child.type === PROMPT_TYPE));
     if (inTeam && prompts.length === 0) return stepFor(node, number, kind, []);
-    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(stepFor(child, sub(number, i + 2), "prompt"), child))]);
+    // SW-02: a prompt inside an agent is read like any prompt, so what is sent with it is numbered one level further.
+    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(readStep(child, sub(number, i + 2), "prompt", depth + 1), child))]);
   }
   if (kind === "team") {
     const agents = byPosition((node.children ?? []).filter((child) => child.type === AGENT_TYPE));
@@ -1206,8 +1208,9 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
   const step = stepFor(node, number, kind);
   if (depth >= NEST_DEPTH_MAX) return step;
   const label = sentWithLabel(step);
-  const sent = byPosition((node.children ?? []).filter(isSentWithNode)).map((child) => ({
-    ...readStep(child, "", kindOfNode(child) as StepKind, depth + 1),
+  // SW-02 (README Decisions 2, 15): the step is n, its instruction n.1, and each tile sent with it n.2, n.3 in its stored order.
+  const sent = byPosition((node.children ?? []).filter(isSentWithNode)).map((child, i) => ({
+    ...readStep(child, sub(number, i + 2), kindOfNode(child) as StepKind, depth + 1),
     inside: { id: step.id, label },
   }));
   if (sent.length === 0) return step;
@@ -1223,7 +1226,7 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
  * agents. An agent in a team has children only when it has prompts of its own
  * (its instructions, then those prompts, numbered one level further, "3.1.2"),
  * which show when it is opened. CA-04 P2: any other step carries the tiles sent
- * with it in `sentWith`, recursively; only top-level steps take numbers.
+ * with it in `sentWith`, recursively, numbered inside its step (SW-02: "1.2").
  */
 export function buildSteps(tree: readonly NodeTree[]): Step[] {
   // A File tile that is one prompt's attachment is drawn inside that prompt, not as a step of its own.
@@ -1579,8 +1582,8 @@ export const promptNumbersOf = (group: Pick<SessionGroup, "stepNumbers">, steps:
 
 /**
  * F57: the one rule for counting a prompt: a step shown as a prompt step. An agent's `:instructions` prompt and a Summary tile are
- * not counted; a system prompt is a step of its own kind, so it is not a prompt either. The Build line, Details and the prompt
- * window's "of N" all count through this.
+ * not counted; a system prompt is a step of its own kind, so it is not a prompt either. Details' prompt checklist counts through
+ * this. SW-02 supersedes F57 for the Build line and the prompt window's "of N": both count steps (README Decision 10).
  */
 export const isCountedPrompt = (step: Pick<Step, "kind" | "id" | "summary">): boolean => step.kind === "prompt" && !step.summary && !step.id.endsWith(":instructions");
 
@@ -2343,7 +2346,7 @@ export async function addCode(
   if (entrypoint) payload.entrypoint = true;
   // CA-04 P2: with `parentId`, the code is sent with that step: a tile inside it, after what it holds.
   if (parentId) {
-    const why = nestHomeRefusal(tree, parentId);
+    const why = nestHomeRefusal(tree, parentId, CODE_TYPE);
     if (why) throw refuse("addCode", why);
     return placeChildNode(buildId, tree as NodeTree[], parentId, { type: CODE_TYPE, title: null, payload });
   }
@@ -2715,13 +2718,16 @@ export const NEST_COPY = {
   file: "Nothing goes inside a file.",
   agent: "An agent holds its own prompts only.",
   team: "A team holds its own agents only.",
+  manual: "A manual step is a step of its own.",
+  check: "A check holds only the files it was tested on.",
   depth: `Nesting: ${NEST_DEPTH_MAX} deep max`,
 } as const;
 
 /**
  * Why a tile cannot go inside `parentId` (null: its own step at the top level), or null when it can. Pure, so the
  * List can say no to a drop before anything is written. A tile never goes inside itself or anything it holds; a
- * result holds nothing; an agent and a team keep their meaning (an agent's prompts, a team's agents); and nothing
+ * result holds nothing; an agent and a team keep their meaning (an agent's prompts, a team's agents); a manual step holds
+ * nothing and a check only its test files (SW-02); and nothing
  * goes more than `NEST_DEPTH_MAX` deep.
  */
 export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: string | null): string | null {
@@ -2742,18 +2748,23 @@ export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: str
   if (!isStepNode(target.node)) return NEST_COPY.noParent;
   if (type === AGENT_TYPE && found.node.type !== PROMPT_TYPE) return NEST_COPY.agent;
   if (type === TEAM_TYPE && found.node.type !== AGENT_TYPE) return NEST_COPY.team;
+  // SW-02 (README Decision 3): a manual step and a check are never grouped. A check keeps the test files it is run on (CA-05 P7).
+  if (type === MANUAL_STEP_TYPE) return NEST_COPY.manual;
+  if (type === CHECK_TYPE && found.node.type !== FILE_TYPE) return NEST_COPY.check;
   if (target.depth + heightOf(found.node) > NEST_DEPTH_MAX) return NEST_COPY.depth;
   return null;
 }
 
 /** Why a new file or code tile cannot be made inside `parentId`, or null when it can: a step that is not an agent or a team, not too deep. */
-function nestHomeRefusal(tree: readonly NodeTree[], parentId: string): string | null {
+function nestHomeRefusal(tree: readonly NodeTree[], parentId: string, type: string = FILE_TYPE): string | null {
   const target = locate(tree, parentId);
   // CA-05 P10: the file a trained model was trained on goes inside its result.
   if (target && isTrainedModel(target.node)) return null;
   if (!target || !isStepNode(target.node)) return NEST_COPY.noParent;
   if (target.node.type === AGENT_TYPE) return NEST_COPY.agent;
   if (target.node.type === TEAM_TYPE) return NEST_COPY.team;
+  if (target.node.type === MANUAL_STEP_TYPE) return NEST_COPY.manual;
+  if (target.node.type === CHECK_TYPE && type !== FILE_TYPE) return NEST_COPY.check;
   if (target.depth + 1 > NEST_DEPTH_MAX) return NEST_COPY.depth;
   return null;
 }

@@ -87,7 +87,7 @@ export default function Ca24Demo({ fit = "board", state = "populated" }: DesignP
       title="Bakery homepage"
       lens="list"
       onLens={noop}
-      counts={show === "empty" ? { sessions: 0, prompts: 0, files: 0 } : base.counts}
+      counts={show === "empty" ? { sessions: 0, steps: 0, files: 0 } : base.counts}
       emptyBuild={
         show === "empty"
           ? {

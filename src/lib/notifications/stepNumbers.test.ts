@@ -19,6 +19,14 @@ describe("stepNumberOf", () => {
     expect(stepNumberOf(after, "d")).toBe("2");
   });
 
+  it("names a tile sent with a step by its number inside it, Step 1.2 (SW-02)", () => {
+    const code = { ...prompt("c", 1), type: "code", parent_id: "a", payload: { source: "x" } } as unknown as BuildNode;
+    const rows = [prompt("a", 1), code, prompt("b", 2)];
+    expect(stepNumberOf(rows, "c")).toBe("1.2");
+    expect(stepNumberOf(rows, "a")).toBe("1");
+    expect(stepNumberOf(rows, "b")).toBe("2");
+  });
+
   it("is null for a step that is gone or still in the tray", () => {
     expect(stepNumberOf([prompt("a", 1)], "zzz")).toBeNull();
     expect(stepNumberOf([{ ...prompt("a", 1), position: null as unknown as number }], "a")).toBeNull();

@@ -70,6 +70,7 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND } from "@/lib/build/postRefs";
+import { insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -79,10 +80,10 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, KIND_NAME, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
-import { TileAttachmentStrip } from "@/components/build/AttachmentStrip";
+import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
 import { ATTACHMENT_COPY } from "@/lib/build/attachments";
 import { toast } from "sonner";
 import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
@@ -371,6 +372,10 @@ export interface BuildListProps {
   onNameMade?: (id: string) => void;
   /** TF-08: the names of the files each step makes, by step id. */
   madeNames?: Readonly<Record<string, readonly string[]>>;
+  /** SW-02 P3: "Send separately" in a step's menu: every tile sent with it becomes a step of its own again. Absent: no row. */
+  onSendSeparately?: (id: string) => void;
+  /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
+  outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
   addSession?: Omit<AddSessionRowProps, "phone">;
   /** CA-14 P3: the sessions that are folded to their head, by key. Any session can be. */
@@ -693,12 +698,14 @@ function MentionedLine({ to, phone }: { to: string; phone: boolean }) {
 /* ── tiles inside tiles (CA-04 P2) ── */
 
 export const NEST_LIST_COPY = {
-  sendWithAbove: "Attach to the step above",
-  ownStep: "Make it its own step",
+  /** SW-02: "Send with Step 2", the number of the step above. */
+  sendWithAbove: (number: string) => STEP_GROUP_COPY.sentWithStep(number),
+  ownStep: STEP_GROUP_COPY.sendSeparately,
   copyTogether: "Copy together",
-  sentWith: (label: string) => `Attached to ${label}`,
-  nowSentWith: (name: string, label: string) => `${name} is now attached to ${label}.`,
-  nowOwnStep: (name: string) => `${name} is now its own step.`,
+  /** SW-02 (README Decision 10): a tile inside a step is part of it, "Part of Step 2". */
+  sentWith: (number: string) => STEP_GROUP_COPY.partOf(number),
+  nowSentWith: (_name: string, number: string) => `${STEP_GROUP_COPY.nowSentWith(number)}.`,
+  nowOwnStep: (_name: string) => `${STEP_GROUP_COPY.nowSeparate}.`,
   nowIn: (name: string, session: string) => `${name} is now in ${session}.`,
   copied: (name: string) => `Copied ${name} together.`,
 } as const;
@@ -757,7 +764,7 @@ function NestButtons({ step, phone }: { step: Step; phone: boolean }) {
         }}
       >
         <Icon size={size.icon} strokeWidth={1.6} aria-hidden="true" />
-        {own ? NEST_LIST_COPY.ownStep : NEST_LIST_COPY.sendWithAbove}
+        {own ? NEST_LIST_COPY.ownStep : NEST_LIST_COPY.sendWithAbove(above?.number ?? "")}
       </TextButton>
     </span>
   );
@@ -770,6 +777,16 @@ function CopyTogetherRow({ step, phone }: { step: Step; phone: boolean }) {
   return (
     <MenuRow phone={phone} onSelect={() => nest.copy(step)}>
       {NEST_LIST_COPY.copyTogether}
+    </MenuRow>
+  );
+}
+
+/** SW-02 P3: "Send separately" in a step's menu, when tiles were sent with it: each becomes a step of its own again, in order. */
+function SendSeparatelyRow({ step, props }: { step: Step; props: BuildListProps }) {
+  if (!props.onSendSeparately || step.inside || !step.sentWith?.length) return null;
+  return (
+    <MenuRow phone={props.phone} onSelect={() => props.onSendSeparately?.(step.id)}>
+      {NEST_LIST_COPY.ownStep}
     </MenuRow>
   );
 }
@@ -796,11 +813,22 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
-  if (!step.number && step.inside) return `${REF_KIND[step.kind] ?? "Prompt"} attached to ${step.inside.label}`;
+  if (step.inside) return [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
-/** A tile inside another: its eyebrow says what it is sent with; it has no number. It can hold more tiles. */
+/** SW-02: what a tile inside a step says of it: "Part of Step 2" (its number less its last part). */
+const insideWords = (step: Step): string => {
+  const parent = parentNumberOf(step.number);
+  return parent ? NEST_LIST_COPY.sentWith(parent) : `Part of ${step.inside?.label ?? "the step above"}`;
+};
+
+/** SW-02: a number inside a step ("1.2", "3.1"), in the inner tile's number style. */
+function InnerNumber({ number }: { number: string }) {
+  return <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>;
+}
+
+/** A tile inside another: its number in the step ("1.2") and the step it is part of. It can hold more tiles. */
 function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const focus = useItemRing(step.id);
   const nest = useNestTile(step.id);
@@ -809,13 +837,14 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   const named = step.kind === "code" ? (step.filename ?? step.language ?? null) : null;
-  const kind = step.kind === "manual" ? "Manual step" : step.kind === "file" ? "File" : step.kind === "code" ? "Code" : step.kind === "check" ? "Check" : step.kind === "agent" ? "Agent" : step.kind === "team" ? "Team" : "Prompt";
+  // Every kind by its one name (`KIND_NAME`): a dataset or a repository sent with a prompt is not a "Prompt".
+  const kind = KIND_NAME[step.kind] ?? KIND_NAME.prompt;
   return (
     <div
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${kind} attached to ${step.inside?.label ?? "a step"}: ${stepTitle(step)}`}
+      aria-label={`${[step.number ? stepLabel(step.number) : null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
       data-testid="sent-with-tile"
       data-kind={step.kind}
       data-skel-kind="nested"
@@ -853,11 +882,12 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
-        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{NEST_LIST_COPY.sentWith(step.inside?.label ?? "the step above")}</Quiet>
+        {step.number ? <InnerNumber number={step.number} /> : null}
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{insideWords(step)}</Quiet>
         <CardColour step={step} phone={props.phone} />
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
-        {[kind === "Prompt" ? null : kind, step.title ?? (kind === "Prompt" ? stepTitle(step) : named ?? (step.kind === "file" ? step.filename : null))].filter(Boolean).join(" · ")}
+        {[kind === KIND_NAME.prompt ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
       </span>
       {step.kind === "code" ? (
         <>
@@ -932,12 +962,111 @@ function SentWithSuggestions({ step, props }: { step: Step; props: BuildListProp
 function SentWithList({ step, props, indent: givenIndent }: { step: Step; props: BuildListProps; indent?: number }) {
   const INDENT = useTileIndent();
   const indent = givenIndent ?? INDENT;
-  if (!step.sentWith?.length) return null;
+  const sent = step.sentWith ?? [];
+  // SW-02 (README Decision 1): a prompt's attachments are tiles of its step, numbered after the tiles nested in it. Drawing only:
+  // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
+  const shownAttachments = useShownAttachments(step);
+  const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${2 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
+  // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
+  const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
+  if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
+  // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
+  const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
+  // A check's files are its test cases: always named so, as they are not tiles sent with an instruction.
+  const check = step.kind === "check" && sent.length > 0;
   return (
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {step.sentWith.map((tile) => (
+      {(both || check) && sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
+      {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
+      {shownAttachments.map((attachment) => (
+        <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
+      ))}
+      {both ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.output}</Quiet></div> : null}
+      {outputs.map((output) => (
+        <OutputTile key={output.id} output={output} of={step} props={props} />
+      ))}
+    </div>
+  );
+}
+
+/** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Part of Step 1", the picture or file chip, its name and note. */
+function AttachmentTile({ attachment, number, of, props }: { attachment: Attachment; number: string; of: Step; props: BuildListProps }) {
+  const selected = props.selectedId === attachment.id;
+  const focus = useItemRing(attachment.id);
+  const side = props.phone ? ATTACHMENT_SIZE.phone : ATTACHMENT_SIZE.tile;
+  const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
+  return (
+    <div
+      role="group"
+      aria-label={`${[number ? stepLabel(number) : null, STEP_GROUP_COPY.file, part].filter(Boolean).join(" · ")}: ${attachment.name}`}
+      data-testid="attachment-tile"
+      data-skel-kind="nested"
+      data-skel-id={attachment.id}
+      data-selected={selected ? "true" : undefined}
+      tabIndex={0}
+      {...focus.bind}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onSelect(attachment.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onSelect(attachment.id);
+        }
+      }}
+      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        {number ? <InnerNumber number={number} /> : null}
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+        <AttachmentItem attachment={attachment} side={side} />
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{attachment.name}</span>
+          {attachment.note ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{attachment.note}</span> : null}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
+function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
+  const selected = props.selectedId === output.id;
+  const focus = useItemRing(output.id);
+  return (
+    <div
+      role="group"
+      aria-label={`${stepLabel(output.number)} · ${STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      data-testid="output-tile"
+      data-skel-kind="nested"
+      data-skel-id={output.id}
+      data-selected={selected ? "true" : undefined}
+      tabIndex={0}
+      {...focus.bind}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onSelect(output.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onSelect(output.id);
+        }
+      }}
+      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <InnerNumber number={output.number} />
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{STEP_GROUP_COPY.output}</Quiet>
+      </div>
+      <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
     </div>
   );
 }
@@ -1036,7 +1165,7 @@ function Suggestion({ label, onAccept, onDismiss }: { label: string; onAccept: (
 
 /** What a step's "Uses" row holds: its input chips, the suggestions waiting on it, and whether it goes into the result. */
 function usesParts(step: Step, props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "reader">, withGoes: boolean) {
-  // A prompt's attachments are drawn in its strip, so they are not named again as inputs.
+  // A prompt's attachments are drawn as tiles of its step (SW-02), so they are not named again as inputs.
   const attached = new Set((step.attachments ?? []).map((attachment) => attachment.id));
   const chips = step.uses
     .filter((use) => !(use.kind === "file" && attached.has(use.node_id)))
@@ -1181,6 +1310,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <MenuRow phone={phone} onSelect={rename.ask}>Rename</MenuRow>
           <ConvertRows step={step} phone={phone} />
           <CopyTogetherRow step={step} phone={phone} />
+          <SendSeparatelyRow step={step} props={props} />
           {props.onSetupPrompt && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
           <MenuRow phone={phone} disabled={!can(-1)} shortcut="moveUp" reason={moveReason("tile", -1, !can(-1))} onSelect={() => props.onMove(step.id, -1)}>Move up</MenuRow>
           <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
@@ -1408,7 +1538,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
   const still = useStillOpenTile(step, props.onStillOpen);
   const showText = useShows("text");
-  const attachments = useShownAttachments(step);
   const titleStyle = useTitleStyle();
 
   return (
@@ -1513,6 +1642,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <ConvertRows step={step} phone={phone} />
                 <MenuRow phone={phone} disabled={!open} reason={REASONS.readAll} onSelect={open}>Read all</MenuRow>
                 <CopyTogetherRow step={step} phone={phone} />
+                <SendSeparatelyRow step={step} props={props} />
                 {step.attachments?.length ? (
                   <MenuRow
                     phone={phone}
@@ -1551,8 +1681,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           {[step.origin ? originLine(step.origin) : null, step.asksFor ? ASKS_FOR_LABEL[step.asksFor] : null].filter(Boolean).join(" · ")}
         </p>
       ) : null}
-      {/* The message's attachments, where they sat: above the text, or under it for "after". */}
-      {attachments.length > 0 && step.attachmentsAt !== "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {showText ? (
       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
       <KeyText phone={phone} testId="key-text">
@@ -1570,11 +1698,10 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       </p>
       </KeyText>
       ) : null}
-      {attachments.length > 0 && step.attachmentsAt === "after" ? <TileAttachmentStrip attachments={attachments} phone={phone} indent={phone ? 0 : INDENT} /> : null}
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <SentWithSuggestions step={step} props={props} />
@@ -1615,7 +1742,7 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
       {eyebrow ? <Quiet>{eyebrow}</Quiet> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         {/* Prompt 6 D5: a whole-pixel line (19 for 12px; the inherited 1.55 gave 18.6). */}
-        <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>
+        <InnerNumber number={number} />
         <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis }}>{stepTitle(step)}</span>
         {to ? <CardColour step={step} phone={phone} /> : null}
       </div>
@@ -1961,7 +2088,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       />
       {showText ? body(INDENT) : null}
       {after}
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot step={step} props={props} link={link ?? openLink(step, noun, props)} />
@@ -2120,7 +2247,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       ) : null}
       <LinkLines lines={[...callsOf(step.id, props.steps), ...definesOf(step.id, props.steps)]} onOpen={props.onSelect} indent={INDENT} />
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot
@@ -2632,7 +2759,7 @@ export function BuildList(raw: BuildListProps) {
       return undefined;
     },
     send: async (id, parentId) => (await base.onNest?.(id, parentId, Number.MAX_SAFE_INTEGER)) ?? false,
-    sentLine: (id, parentId) => NEST_LIST_COPY.nowSentWith(labelOf(stepsById, id), labelOf(stepsById, parentId)),
+    sentLine: (id, parentId) => NEST_LIST_COPY.nowSentWith(labelOf(stepsById, id), stepsById.get(parentId)?.number ?? labelOf(stepsById, parentId)),
     say: setSaid,
     restOf: motion.restOf,
     slidesDone: () => motion.plan().slides.finished,
@@ -2710,7 +2837,7 @@ export function BuildList(raw: BuildListProps) {
   const move = (id: string, parentId: string | null, index: number) => {
     void props.onNest?.(id, parentId, index).then((done) => {
       if (!done) return;
-      setSaid(parentId ? NEST_LIST_COPY.nowSentWith(label(id), label(parentId)) : NEST_LIST_COPY.nowOwnStep(label(id)));
+      setSaid(parentId ? NEST_LIST_COPY.nowSentWith(label(id), tiles.get(parentId)?.number || label(parentId)) : NEST_LIST_COPY.nowOwnStep(label(id)));
       if (!parentId) showOwnStep(id);
     });
   };

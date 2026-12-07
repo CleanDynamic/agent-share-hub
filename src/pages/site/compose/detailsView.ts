@@ -6,6 +6,7 @@
    and a title the maker did not type stays the default. */
 
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
+import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
   FILE_TYPE,
   groupKey,
@@ -78,7 +79,8 @@ export interface ViewContext {
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
 
 /** CA-04 P2: what a tile inside another says in its eyebrow. */
-const insideOf = (step: Step) => (step.inside ? { sentWithLine: `Attached to ${step.inside.label}` } : null);
+// SW-02: a tile inside a step is part of it: "Part of Step 2".
+const insideOf = (step: Step) => (step.inside ? { sentWithLine: parentNumberOf(step.number) ? STEP_GROUP_COPY.partOf(parentNumberOf(step.number) as string) : `Part of ${step.inside.label}` } : null);
 
 /** A node at any depth. */
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {

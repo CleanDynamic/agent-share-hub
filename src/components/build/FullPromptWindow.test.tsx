@@ -124,7 +124,7 @@ describe("the title", () => {
 describe("the window", () => {
   it("is named for its prompt, says its place in one grey line, and shows the words and the uses", () => {
     open("p3");
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 3");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 3 · Prompt");
     expect(screen.getByRole("dialog", { name: "Step 3" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
     expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
@@ -135,7 +135,7 @@ describe("the window", () => {
   it("says the session, the tool, the date and the place in the session in one grey line, with no model chip and no title hint", () => {
     const group: SessionGroup = { key: "s1", kind: "import", sessionId: "s1", number: 1, tool: "Claude", model: "Sonnet 5.5", startedAt: "2026-10-07T12:00:00Z", stepNumbers: ["1", "2", "3"] };
     open("p2", { groups: [group] });
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 2 · 2 of 3 in Session 1 · Claude · 7 Oct 2026");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 2 · Prompt · 2 of 3 in Session 1 · Claude · 7 Oct 2026");
     expect(document.body.textContent).not.toMatch(/starts as/);
   });
 
@@ -171,5 +171,20 @@ describe("the window", () => {
     cleanup();
     open("nope");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a prompt sent with tiles (SW-02 P4)", () => {
+  it("lists them after the prompt as Sent with it, each opening its window, and Back and Next move between steps", async () => {
+    const { groupedBuild } = await import("@/dev/fixtures/grouped");
+    const { steps } = groupedBuild();
+    const onGo = vi.fn();
+    open("g1", { steps, mode: "reader", onGo });
+    const rows = screen.getByTestId("sent-with-rows").querySelectorAll('[data-testid="part-row"]');
+    expect([...rows].map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
+    fireEvent.click(rows[0]);
+    expect(onGo).toHaveBeenCalledWith("node:g2");
+    // The next prompt is Step 2's, not a tile inside Step 1.
+    expect(neighbours(windowPrompts(steps), "g1").next?.id).toBe("g8");
   });
 });

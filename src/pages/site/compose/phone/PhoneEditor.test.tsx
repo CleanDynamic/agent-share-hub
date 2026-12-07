@@ -55,7 +55,7 @@ const props = (over: Partial<PhoneEditorProps> = {}): PhoneEditorProps => ({
   onTitle: vi.fn(),
   save: "saved",
   onRetrySave: vi.fn(),
-  counts: { sessions: 2, prompts: 4, files: 1 },
+  counts: { sessions: 2, steps: 4, files: 1 },
   published: false,
   publishedSlug: null,
   publishedWords: "Posted",

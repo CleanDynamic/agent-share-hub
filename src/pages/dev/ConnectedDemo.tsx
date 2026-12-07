@@ -73,12 +73,12 @@ import type { DesignPageProps } from "./KitPages";
 import { CommentsShot } from "./ConnectedComments";
 import { PiecesShot } from "./ConnectedPieces";
 import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
-import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, WindowsShot } from "./ConnectedGrouped";
+import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, LiveGroupsShot, WindowsShot } from "./ConnectedGrouped";
 import { GROUPED_NAMES, groupedBuild, groupedTree } from "@/dev/fixtures/grouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "everywhere" | "windows";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "everywhere", "windows"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -203,6 +203,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "groups") return page(<GroupsShot phone={phone} />);
+  if (shot === "groups-live") return page(<LiveGroupsShot phone={phone} />);
   if (shot === "everywhere") return page(<EverywhereShot phone={phone} />);
   if (shot === "windows") return <WindowsShot which={params.get("window")} />;
 

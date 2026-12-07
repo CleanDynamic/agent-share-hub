@@ -70,6 +70,8 @@ export const SELECTION_COPY = {
   count: (n: number) => `${n} selected`,
   moveTo: "Move to…",
   duplicate: "Duplicate",
+  /** SW-02 P3: the chosen tiles go inside the one prompt among them. */
+  sentTogether: "Sent together",
   group: "Group",
   ungroup: "Ungroup",
   remove: "Remove",

@@ -148,7 +148,7 @@ export default function MovingDemo({ fit = "board", state = "populated" }: Desig
     <SandboxView
       fit={fit}
       {...sandboxViewProps("fox", state)}
-      counts={{ sessions: 2, prompts: 3, files: 1 }}
+      counts={{ sessions: 2, steps: 3, files: 1 }}
       title={TITLE}
       lens="list"
       onLens={() => undefined}

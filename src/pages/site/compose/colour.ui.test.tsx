@@ -58,9 +58,10 @@ describe("the List", () => {
     expect(screen.getByRole("button", { name: `Session 2 colour` })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Step 1 colour" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Session 1 colour" })).toBeNull();
-    const code = screen.getByRole("button", { name: `Code order-form.tsx colour` });
+    // SW-02: a tile inside Step 2 is named by its number in it.
+    const code = screen.getByRole("button", { name: `Step 2.2 colour` });
     fireEvent.click(code);
-    expect(onColour).toHaveBeenCalledWith("node:o-c1", code, "Code order-form.tsx", LINKS_COLOURS.code);
+    expect(onColour).toHaveBeenCalledWith("node:o-c1", code, "Step 2.2", LINKS_COLOURS.code);
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Colour…" }));
@@ -84,7 +85,7 @@ describe("the List", () => {
   it("names a step by its number, or by its kind and title when it has none", () => {
     const [, two] = build.steps;
     expect(partName(two)).toBe("Step 2");
-    expect(partName(two.sentWith?.[0] as never)).toBe("Code order-form.tsx");
+    expect(partName(two.sentWith?.[0] as never)).toBe("Step 2.2");
   });
 });
 

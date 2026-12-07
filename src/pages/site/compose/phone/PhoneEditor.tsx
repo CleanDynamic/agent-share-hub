@@ -78,6 +78,8 @@ export interface PhoneEditorExtras {
   onMoveTiles: (ids: readonly string[], key: string) => void;
   /** The reference bridge is there: Group and Colour can make a group. */
   canGroup: boolean;
+  /** SW-02 P3: "Sent together" for these chosen tiles, or null when it is not offered. */
+  sentTogether?: (ids: readonly string[]) => (() => void) | null;
   onColours: () => void;
   /** Mark still open, for the chosen step; null with none chosen. */
   stillOpen: { title: string; current: string | undefined; onSubmit: (problem: string | null) => void } | null;
@@ -92,7 +94,7 @@ export interface PhoneEditorProps {
   saveDetail?: string;
   onRetrySave: () => void;
   threadNote?: string | null;
-  counts: { sessions: number; prompts: number; files: number };
+  counts: { sessions: number; steps: number; files: number };
   published: boolean;
   publishedSlug: string | null;
   publishedWords: string;
@@ -313,6 +315,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
   /** The choosing bar has room for the close icon before its count. */
   const roomy = useMinWidth(380);
   const chosenTiles = selection ? [...selection.tiles] : [];
+  const sentTogether = extras?.sentTogether?.(chosenTiles) ?? null;
 
   /* Swipe a tile to the left: Duplicate and Remove behind it. */
   const swipe = usePhoneSwipe(listRef, {
@@ -404,6 +407,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
       <ChooseButton testId="choose-move" icon="move" label={PHONE_EDITOR_COPY.move} disabled={chosenTiles.length === 0 || !extras || extras.moveTo.length === 0} onClick={() => setMoveOpen(true)} />
       <ChooseButton testId="choose-group" icon="group" label={PHONE_EDITOR_COPY.group} disabled={!extras?.canGroup || chosenTiles.length < 2} onClick={() => actions?.group(chosenTiles)} />
       <ChooseButton testId="choose-colour" icon="colour" label={PHONE_EDITOR_COPY.colour} disabled={!extras?.canGroup || chosenTiles.length < 1} onClick={() => actions?.group(chosenTiles)} />
+      {sentTogether ? <ChooseButton testId="choose-sent-together" icon="send" label={PHONE_EDITOR_COPY.sentTogether} onClick={sentTogether} /> : null}
       <ChooseButton testId="choose-duplicate" icon="copy" label={PHONE_EDITOR_COPY.duplicate} disabled={chosenTiles.length === 0} onClick={() => actions?.duplicate(chosenTiles)} />
       <ChooseButton testId="choose-remove" icon="trash" label={PHONE_EDITOR_COPY.remove} danger onClick={() => actions?.removeSelection(selection.items)} />
     </div>

@@ -39,7 +39,8 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
-import { addFile, placeStepAfter, topSteps, buildSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, isCountedPrompt, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { addFile, placeStepAfter, topSteps, buildSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -427,8 +428,8 @@ function SandboxPageBody() {
     const all = flatten(steps);
     const next: SandboxCounts = {
       sessions: shownGroups(groups).length,
-      // F57: counted by the one rule (`isCountedPrompt`): no Summary tile, no agent's instructions.
-      prompts: all.filter(isCountedPrompt).length,
+      // SW-02 (README Decision 10): the Build line counts steps, as the windows' "2 of 6" does. This supersedes F57's prompt count.
+      steps: steps.length,
       files: tree.filter((node) => node.type === FILE_TYPE && !isSetupPayload(node.payload)).length,
     };
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
@@ -654,6 +655,8 @@ function SandboxPageBody() {
     }
     return out;
   }, [madeFiles, madeNames]);
+  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
+  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
   const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null })), [mapPieces.files, madeFiles]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
@@ -2873,6 +2876,35 @@ function SandboxPageBody() {
     openFind: find.show,
   });
 
+  /* SW-02 P3: "Sent together" puts the chosen tiles inside the one prompt among them, in one move the history can undo. */
+  const sessionOfStep = (step: Step): string | null => {
+    const group = groupOfStep(groups, step);
+    return group ? groupKey(group) : null;
+  };
+  const sentTogetherFor = (ids: readonly string[]): (() => void) | null => {
+    const plan = sentTogetherOf(steps, ids, sessionOfStep, canNest);
+    if (!plan) return null;
+    const number = steps.find((step) => step.id === plan.head)?.number ?? "";
+    return () =>
+      void track(STEP_GROUP_COPY.nowSentWith(number), async () => {
+        for (const id of plan.others) if (!(await prompts.nest(id, plan.head, Number.MAX_SAFE_INTEGER))) return;
+        selection.clear();
+        select(plan.head);
+        afterWrite();
+      }, { notice: true });
+  };
+  /* SW-02 P3: "Send separately" in a step's menu: each tile sent with it becomes a step of its own again, in the same order, right after it. */
+  const sendSeparately = (id: string) => {
+    const step = steps.find((entry) => entry.id === id);
+    if (!step?.sentWith?.length) return;
+    const after = steps.indexOf(step) + 1;
+    const tiles = step.sentWith.map((tile) => tile.id);
+    void track(STEP_GROUP_COPY.nowSeparate, async () => {
+      for (const [at, tile] of tiles.entries()) if (!(await prompts.nest(tile, null, after + at))) return;
+      afterWrite();
+    }, { notice: true });
+  };
+
   /* CA-22 P6: the selection bar is held while it falls away (on Esc or Clear selection), with the words it last had. */
   const barProps: SelectionBarProps | null =
     selection.size >= 2
@@ -2884,6 +2916,7 @@ function SandboxPageBody() {
           onMoveToSession: (key) => void edits.onMoveTiles([...selection.tiles], key),
           onMoveToPart: (key) => void edits.onMoveSessionsToPart([...selection.sessions], key),
           onDuplicate: selection.tiles.size > 0 ? () => actions.duplicate([...selection.tiles]) : undefined,
+          onSentTogether: sentTogetherFor([...selection.tiles]) ?? undefined,
           onGroup: bridge.available() && selection.tiles.size >= 2 ? () => actions.group([...selection.tiles]) : undefined,
           onUngroup: bridge.available() && [...selection.tiles].some((id) => actions.grouped(id)) ? () => actions.ungroup([...selection.tiles].filter((id) => actions.grouped(id))) : undefined,
           onRemove: () => actions.removeSelection(selection.items),
@@ -2934,6 +2967,7 @@ function SandboxPageBody() {
       moveTo: addTargets.sessions,
       onMoveTiles: (ids: readonly string[], key: string) => void edits.onMoveTiles([...ids], key),
       canGroup: bridge.available(),
+      sentTogether: sentTogetherFor,
       onColours: () => referenceActions.setColoursOpen(true),
       stillOpen: chosen ? { title: stepTitle(chosen), current: chosen.stillOpen, onSubmit: (problem: string | null) => onStillOpen(chosen.id, problem) } : null,
     };
@@ -3102,6 +3136,8 @@ function SandboxPageBody() {
             onAttach={pickForStep}
             onNameMade={onNameMade}
             madeNames={madeByStep}
+            outputs={groupOutputsByStep}
+            onSendSeparately={sendSeparately}
             onDropOnStep={(id, files) => void stepOf.dropOnStep(id, files)}
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}
@@ -3326,6 +3362,7 @@ function SandboxPageBody() {
         onAttachmentExtras={prompts.setExtras}
         onEditPicture={(attachment) => setEditingPicture(attachment)}
         onNavigate={openPrompt}
+        onGo={links.goFromWindow}
         onClose={() => {
           setOpenPromptId(null);
           setPromptBox(null);

@@ -1,16 +1,21 @@
 /* SW-00 — the ticket router build (`src/dev/fixtures/grouped.ts`) on the connected dev page, for the SW series to check against.
 
    - `?shot=groups`: the grouped build's List twice, as the composer draws it and as the build page draws it (read only).
+     SW-02: `&together=before` draws it before Sent together (the dataset and the repository steps of their own), `after` (the
+     default) as Step 1's group.
    - `?shot=everywhere`: Step 1 in every place a step is drawn (inventory table 5), side by side: the composer's List, the
      build page's List, the map's tile, a comment's quote, a post's attachment, a Library item and a post's step strip.
    - `?shot=windows&window=<key>`: one window of inventory table 1, opened, every optional detail filled. `WINDOW_KEYS` lists the keys;
      the default is the reader's prompt window on Step 1.
    - `?shot=comments&build=grouped`: the comment that quotes Step 2, over the build page's List.
+   - `?shot=groups-live`: SW-02's Sent together, Undo and Send separately, working: the composer's List of the build before Sent
+     together, its selection bar, the Undo notice and the prompt window, over a tree kept in memory (`moveMemory.ts`), the dev
+     page's stand-in for the database. `e2e/sw/groups.spec.ts` drives it.
 
    Every shot works at 1440, 1180, 900 and 390 wide. Nothing is asked of a server. DEV ONLY: reached through ConnectedDemo. */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
@@ -20,9 +25,11 @@ import { Comments } from "@/components/social/Comments";
 import { WorkTile } from "@/components/social/CommentWork";
 import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tileView } from "@/dev/fixtures/detailsKinds";
-import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild } from "@/dev/fixtures/grouped";
+import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree } from "@/dev/fixtures/grouped";
+import { groupOutputs, sentTogetherOf, STEP_GROUP_COPY, stepGroupsOf } from "@/lib/build/stepGroups";
+import { applyWrite } from "@/lib/build/moveMemory";
 import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
-import { groupKey, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKey, groupOfStep, nestRefusal, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
@@ -42,6 +49,9 @@ import { SessionDialog } from "@/pages/site/compose/SessionDialog";
 import { StepTile } from "@/pages/site/compose/StepTile";
 import { TileEditDialog } from "@/pages/site/compose/TileEditDialog";
 import { ItemRow } from "@/pages/site/library/LibraryView";
+import { ReferenceNotice } from "@/pages/site/compose/referencePieces";
+import { SelectionBar } from "@/pages/site/compose/removePieces";
+import { BuildSelectionContext, useBuildSelection } from "@/pages/site/compose/useBuildSelection";
 import { savedItemRow } from "@/pages/site/library/libraryModel";
 
 import { person, row } from "./ConnectedComments";
@@ -75,7 +85,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-function ComposerList({ steps, groups, making, phone, selectedId }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null }) {
+function ComposerList({ steps, groups, making, phone, selectedId, tree }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[] }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -88,6 +98,7 @@ function ComposerList({ steps, groups, making, phone, selectedId }: { steps: rea
     intoResult: new Set<string>(),
     results: [],
     selectedId,
+    outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     onSelect: none,
     onRename: none,
@@ -108,6 +119,110 @@ function ComposerList({ steps, groups, making, phone, selectedId }: { steps: rea
   );
 }
 
+/** SW-02: the composer's List of the build before Sent together, working, over a tree kept in memory. */
+export function LiveGroupsShot({ phone }: { phone: boolean }) {
+  const [tree, setTree] = useState<NodeTree[]>(() => groupedLooseTree());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ sentence: string; n: number; undo: () => void } | null>(null);
+  const { steps, groups, making } = useMemo(() => groupedBuild(tree), [tree]);
+  const registry = useMemo<PartRegistry>(() => new Map(), []);
+  const parts = useMemo(() => listPartsOf(making, groups, "noon"), [making, groups]);
+  const drawn = useMemo(() => ({ sessions: groups.map((group) => ({ key: group.implicit ? null : groupKey(group), tiles: steps.filter((step) => group.stepNumbers.includes(step.number)).map((step) => step.id) })) }), [groups, steps]);
+  const selection = useBuildSelection({ drawn, onSelect: setSelectedId, phone });
+  /* One change, kept as the composer's history keeps it: the tree before, so Undo puts it back. */
+  const change = useCallback(
+    (sentence: string, next: (before: NodeTree[]) => NodeTree[]) => {
+      const before = tree;
+      setTree(next(before));
+      setNotice((last) => ({ sentence, n: (last?.n ?? 0) + 1, undo: () => setTree(before) }));
+    },
+    [tree],
+  );
+  const nest = (from: NodeTree[], id: string, parent: string | null, index: number) => applyWrite({ tree: from, making }, { kind: "nested", id, parent, index } as never).tree;
+  const sessionOf = (step: Step) => {
+    const group = groupOfStep(groups, step);
+    return group ? groupKey(group) : null;
+  };
+  const plan = sentTogetherOf(steps, [...selection.tiles], sessionOf, (id, parent) => nestRefusal(tree, id, parent) === null);
+  const sentTogether = plan
+    ? () => {
+        const number = steps.find((step) => step.id === plan.head)?.number ?? "";
+        change(STEP_GROUP_COPY.nowSentWith(number), (before) => plan.others.reduce((at, id) => nest(at, id, plan.head, Number.MAX_SAFE_INTEGER), before));
+        selection.clear();
+        setSelectedId(plan.head);
+      }
+    : undefined;
+  const sendSeparately = (id: string) => {
+    const step = steps.find((entry) => entry.id === id);
+    if (!step?.sentWith?.length) return;
+    const after = steps.indexOf(step) + 1;
+    const tiles = step.sentWith.map((tile) => tile.id);
+    change(STEP_GROUP_COPY.nowSeparate, (before) => tiles.reduce((at, tile, i) => nest(at, tile, null, after + i), before));
+  };
+  const props = {
+    phone,
+    steps,
+    groups,
+    dividers: dividers(steps, groups, {}, {}),
+    names: GROUPED_NAMES,
+    suggestions: [],
+    intoResult: new Set<string>(),
+    results: [],
+    selectedId,
+    outputs: groupOutputs(stepGroupsOf(steps, tree)),
+    parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
+    canNest: (id: string, parent: string) => nestRefusal(tree, id, parent) === null,
+    onSelect: selection.selectTile,
+    onOpenPrompt: setOpen,
+    onSendSeparately: sendSeparately,
+    // The session heads' menus, as the composer draws them (their own changes do nothing here).
+    sessionOps: { onTitle: none, onMove: none, onRemove: none },
+    onRename: none,
+    onMove: none,
+    onRemove: none,
+    onAccept: none,
+    onDismiss: none,
+    onAddPrompt: no,
+    onAddAgentPrompt: no,
+    onAddAgentTo: none,
+  } as unknown as BuildListProps;
+  return (
+    <div data-testid="grouped-live" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <BuildSelectionContext.Provider value={selection}>
+        <PartRegistryProvider registry={registry}>
+          <GroupLabelsProvider making={making}>
+            <BuildList {...props} />
+          </GroupLabelsProvider>
+        </PartRegistryProvider>
+      </BuildSelectionContext.Provider>
+      {selection.size >= 2 ? (
+        <SelectionBar
+          phone={phone}
+          count={selection.size}
+          holds={{ tiles: selection.tiles.size, sessions: selection.sessions.size }}
+          moveTo={{ sessions: [], parts: [] }}
+          onMoveToSession={none}
+          onMoveToPart={none}
+          onSentTogether={sentTogether}
+          onRemove={none}
+          onClear={selection.clear}
+        />
+      ) : null}
+      <ReferenceNotice
+        notice={notice}
+        onUndo={() => {
+          notice?.undo();
+          setNotice(null);
+        }}
+        onDone={(n) => setNotice((last) => (last?.n === n ? null : last))}
+        phone={phone}
+      />
+      {open ? <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId={open} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={() => setOpen(null)} onNavigate={setOpen} /> : null}
+    </div>
+  );
+}
+
 /** A dev label over each place, so a picture says what it shows. */
 function Place({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -119,12 +234,13 @@ function Place({ name, children }: { name: string; children: ReactNode }) {
 }
 
 export function GroupsShot({ phone }: { phone: boolean }) {
-  const { steps, groups, making, tree } = useMemo(() => groupedBuild(), []);
+  const before = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("together") === "before";
+  const { steps, groups, making, tree } = useMemo(() => groupedBuild(before ? groupedLooseTree() : undefined), [before]);
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
   return (
     <div data-testid="grouped-groups" style={{ display: "flex", flexDirection: "column", gap: 32 }}>
       <Place name="Composer, List">
-        <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId="g1" />
+        <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId="g1" tree={tree} />
       </Place>
       <Place name="Build page, List">
         <StepsList view={view} phone={phone} announce={none} />

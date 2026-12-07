@@ -33,7 +33,9 @@ const jobs = [
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   let failed = false;
   // Four pages at a time: a page waits on requests the dev page cannot answer, so most of its time is idle.
-  const queue = ["noon", "dusk"].flatMap((theme) => jobs.map((job) => ({ ...job, theme })));
+  // WIDTHS=390 (or 390,900) retakes only those widths.
+  const only = process.env.WIDTHS ? process.env.WIDTHS.split(",").map(Number) : null;
+  const queue = ["noon", "dusk"].flatMap((theme) => jobs.filter((job) => !only || only.includes(job.width)).map((job) => ({ ...job, theme })));
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const page = await browser.newPage({ viewport: { width: job.width, height: 900 }, deviceScaleFactor: 1 });
