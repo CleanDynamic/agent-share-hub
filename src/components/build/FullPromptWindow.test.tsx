@@ -173,3 +173,18 @@ describe("the window", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("a prompt sent with tiles (SW-02 P4)", () => {
+  it("lists them after the prompt as Sent with it, each opening its window, and Back and Next move between steps", async () => {
+    const { groupedBuild } = await import("@/dev/fixtures/grouped");
+    const { steps } = groupedBuild();
+    const onGo = vi.fn();
+    open("g1", { steps, mode: "reader", onGo });
+    const rows = screen.getByTestId("sent-with-rows").querySelectorAll('[data-testid="part-row"]');
+    expect([...rows].map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
+    fireEvent.click(rows[0]);
+    expect(onGo).toHaveBeenCalledWith("node:g2");
+    // The next prompt is Step 2's, not a tile inside Step 1.
+    expect(neighbours(windowPrompts(steps), "g1").next?.id).toBe("g8");
+  });
+});
