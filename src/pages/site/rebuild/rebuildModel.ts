@@ -343,6 +343,11 @@ export function changeGroups(source: BuildRecord, draft: BuildRecord, changes: C
       const node = removedById.get(id);
       return { group: "parts", row: { key, kind: "removed", name: node ? nodeName(node) : text, value: node ? partValue(id, source, node, false) : "" } };
     }
+    /* SW-01 P5: a session's own fact: one row for the session, not one per step. */
+    if (kind === "session") {
+      const change = (changes.sessions ?? []).find((entry) => key === `session:${entry.key}:${entry.field}`);
+      return { group: "parts", row: { key, kind: "changed", name: change ? `Session ${change.number} · ${change.field}` : text, value: change ? `${change.before ?? "—"} → ${change.after ?? "—"}` : text } };
+    }
     /* The header: the title, what it does, the cover, and the steps added to the sequence. */
     if (id === "events") {
       const n = changes.events_added;

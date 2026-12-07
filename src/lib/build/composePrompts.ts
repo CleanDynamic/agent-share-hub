@@ -193,6 +193,12 @@ export async function takeSuggestion(node: BuildNode, words: { text?: string; mo
     }
     if (words.model) payload.model = words.model;
     else if (words.model === null) delete payload.model;
+    // SW-01 P5: a suggested model is an override on this step, never a change to its session. The step's own override is read
+    // from `settings.model` first (`effectiveSettings`), so one held there takes the suggestion's model too.
+    const settings = payload.settings;
+    if (words.model !== undefined && settings && typeof settings === "object" && !Array.isArray(settings) && typeof (settings as Payload).model === "string" && (settings as Payload).model) {
+      payload.settings = { ...(settings as Payload), model: words.model ?? "" } as Json;
+    }
     if (words.tool) payload.tool = words.tool;
     else if (words.tool === null) delete payload.tool;
   }

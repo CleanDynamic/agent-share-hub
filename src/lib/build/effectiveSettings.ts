@@ -207,3 +207,13 @@ export function sessionsMetaFrom(source: unknown): Record<string, unknown> {
   const meta = isRecord(making) ? making.sessions_meta : undefined;
   return isRecord(meta) ? meta : {};
 }
+
+/**
+ * SW-01 P5: the one approval mode every session that states one agrees on, for a setup folder that serves the whole build; null
+ * when none states one or they differ (then no folder-wide setting is written).
+ */
+export function sharedApprovalOf(making: unknown): ApprovalMode | null {
+  const meta = sessionsMetaFrom({ making });
+  const modes = [...new Set(Object.values(meta).flatMap((entry) => (extrasOf(entry).approval_mode ? [extrasOf(entry).approval_mode as ApprovalMode] : [])))];
+  return modes.length === 1 ? modes[0] : null;
+}

@@ -13,7 +13,8 @@ import { getSessionOrder } from "./sessionLayout";
 import { listBuildSessionRows } from "./buildSessions";
 import { storedCountsOf, type StoredBuildCounts } from "./buildCounts";
 import { buildSteps, sessionGroups } from "./graph";
-import { sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
+import { modelsRunOn } from "./effectiveSettings";
+import { excludedModelsOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { getNodeTree } from "./nodes";
 import { orderByWorkstream } from "./workstreams";
 import { isMissingColumn } from "@/lib/classify/storage";
@@ -21,8 +22,8 @@ import type { BuildPatch } from "./types";
 
 let columnsMissing = false;
 
-/** The counts of a build, from its placed tiles, its sessions' order and its making. */
-export async function storedCountsOfBuild(buildId: string, making: unknown): Promise<StoredBuildCounts> {
+/** The steps and sessions of a build, as the composer works them out. */
+async function stepsAndGroupsOf(buildId: string, making: unknown) {
   const [tree, rows] = await Promise.all([getNodeTree(buildId), listBuildSessionRows(buildId)]);
   const steps = buildSteps(tree);
   const record = (making && typeof making === "object" && !Array.isArray(making) ? making : {}) as Making;
@@ -32,7 +33,31 @@ export async function storedCountsOfBuild(buildId: string, making: unknown): Pro
   const meta = sessionsMetaOf(record);
   // The order the composer numbers by: the table's rows (else `making.session_order`), the parts in their order.
   const order = orderByWorkstream(getSessionOrder(record, rows), meta, parts);
-  return storedCountsOf(steps, sessionGroups(steps, sessions, tools, meta, order, parts), parts);
+  const excluded = excludedModelsOf(record);
+  return { steps, groups: sessionGroups(steps, sessions, tools, meta, order, parts), parts, excluded };
+}
+
+/** The counts of a build, from its placed tiles, its sessions' order and its making. */
+export async function storedCountsOfBuild(buildId: string, making: unknown): Promise<StoredBuildCounts> {
+  const { steps, groups, parts } = await stepsAndGroupsOf(buildId, making);
+  return storedCountsOf(steps, groups, parts);
+}
+
+/**
+ * SW-01 P5: `models_used`, every model the build's steps ran on (`modelsRunOn`, through `effectiveSettings`), so a step changed
+ * to Opus is found under Opus on Builds and drawn on the cards. A model the builder left out of Made with stays out. Resolves true
+ * once written. Never a failure of the change that called it.
+ */
+export async function refreshModelsUsed(buildId: string, making: unknown): Promise<boolean> {
+  try {
+    const { steps, groups, excluded } = await stepsAndGroupsOf(buildId, making);
+    await updateBuild(buildId, { models_used: modelsRunOn({ steps, groups }, excluded) } as unknown as BuildPatch);
+    return true;
+  } catch {
+    // eslint-disable-next-line no-console -- a deliberate, structured log, as refreshStoredCounts logs
+    console.warn("[refreshModelsUsed] models not written", { buildId });
+    return false;
+  }
 }
 
 /** Write the counts of a build. Resolves true once written; false when the columns are not live yet or the write failed. */
