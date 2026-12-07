@@ -50,6 +50,7 @@ import { addRange, bracketed, changesLine, rangeAt, removeRange, type ChangeRang
 import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, isCountedPrompt, promptNumbersOf, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
+import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
@@ -198,9 +199,11 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   // CA-04 P1: a session holds every kind of step; "prompt 2 of 3" counts its prompts.
   const sessionPrompts = group ? promptNumbersOf(group, steps).filter((number) => { const found = steps.find((candidate) => candidate.number === number); return Boolean(found) && isCountedPrompt(found as Step); }) : [];
   const inSession = sessionPrompts.indexOf(step.number) + 1;
-  const tool = group?.tool ?? step.tool;
-  // CA-15 P2: the model's own row is Model settings (`payload.settings.model`, else `payload.model`, else the session's).
-  const model = step.settings?.model || step.model || group?.model || null;
+  // SW-01 P3: what the step ran with, read the one way (`effectiveSettings`): its own override, else the nearest earlier one in its
+  // session, else the session's. A step outside the window's steps (none) reads its own fields as before.
+  const settings = effectiveSettings({ steps, groups }, step.id);
+  const tool = settings?.tool ?? group?.tool ?? step.tool;
+  const model = settings ? settings.model : step.settings?.model || step.model || group?.model || null;
   const dated = group ? groupKind(group) !== "legacy" : false;
   const when = dated && group ? longDate(group.startedAt) : "";
   /** F56: the title is the step's identifier, "Step 11". CA-15 P2, F56: one grey line, "Step 11 · 8 of 20 in Session 2 · Claude · 7 Oct 2026"; the position in the session is said here and nowhere else. */
@@ -226,7 +229,7 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   });
   const goesInto = all.filter((candidate) => candidate.id !== step.id && candidate.uses.some((use) => use.kind === "output" && use.node_id === step.id));
   const before = uses.flatMap((use) => (use.paste ? [use.paste] : []));
-  return { previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
+  return { settings, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
 }
 
 /* ── the refined look (UI-P94) ── */
@@ -555,7 +558,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
   const markable = mode === "maker" && onChanges && !isInstructions(step) && picked !== null && (existing !== null || picked.end > picked.start);
   const textRef = useRef<HTMLDivElement>(null);
-  const { previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal, sessionName, placeLess } = bodyFacts(props, step, prompts);
+  const { settings, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal, sessionName, placeLess } = bodyFacts(props, step, prompts);
 
   // Opening puts focus on the text box.
   useEffect(() => {
@@ -572,7 +575,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const filesOf = (list: DataTransfer | null): File[] => Array.from(list?.files ?? []);
   const maker = mode === "maker" && Boolean(onTitle) && !instructions;
   /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
-  const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model).length > 0;
+  const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
 
   return (
@@ -673,7 +676,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
-          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);

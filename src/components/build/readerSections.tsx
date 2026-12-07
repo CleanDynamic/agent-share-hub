@@ -11,7 +11,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Glyph } from "@/components/brand/Glyph";
 import { ModelTag } from "@/components/brand/ModelTag";
 import { Notepad } from "@/components/brand/Notepad";
-import { EFFORT_LABEL, SENT_FROM_LABEL, variablesFor, type PromptContext } from "@/lib/build/tileExtras";
+import { EFFORT_LABEL, SENT_FROM_LABEL, variablesFor, type Effort, type PromptContext } from "@/lib/build/tileExtras";
 import type { Step } from "@/lib/build/graph";
 import { modelLabel } from "@/lib/models/registry";
 import { ring } from "@/lib/theme/controls";
@@ -75,12 +75,14 @@ function appliedRows(context: PromptContext): ReaderRow[] {
 }
 
 /** The sections a prompt's window reads, in order, each only when it holds something. */
-export function readerSectionsOf(step: Step, tool: string | null, model: string | null): ReaderSection[] {
+export function readerSectionsOf(step: Step, tool: string | null, model: string | null, effort?: Effort | null): ReaderSection[] {
   const sections: ReaderSection[] = [];
   const settings = step.settings;
   const settingsRows: ReaderRow[] = [];
   if (model) settingsRows.push({ key: "model", label: READER_SECTION_COPY.model, value: modelLabel(model), model: { tool, model } });
-  if (settings && settings.effort !== "default") settingsRows.push({ key: "effort", label: READER_SECTION_COPY.effort, value: EFFORT_LABEL[settings.effort] });
+  // SW-01 P3: the effort the step ran on (`effectiveSettings`), when the window passes it; else the step's own.
+  const ranOn = effort === undefined ? (settings && settings.effort !== "default" ? settings.effort : null) : effort;
+  if (ranOn) settingsRows.push({ key: "effort", label: READER_SECTION_COPY.effort, value: EFFORT_LABEL[ranOn] });
   if (settings?.instructions) {
     const field = boxTitleOf(step, READER_SECTION_COPY.instructionsField, READER_SECTION_COPY.modelSettings) ? READER_SECTION_COPY.instructionsField : "";
     settingsRows.push({ key: "instructions", label: READER_SECTION_COPY.instructions, value: settings.instructions, ...(field ? { box: { field, title: boxTitleOf(step, READER_SECTION_COPY.instructionsField, READER_SECTION_COPY.modelSettings) } } : null) });
@@ -135,8 +137,8 @@ function Row({ row, children }: { row: ReaderRow; children?: ReactNode }) {
 }
 
 /** The Model settings, What the app added and Variables sections of a reader's prompt window. */
-export function PromptReaderSections({ step, tool, model, phone, context }: { step: Step; tool: string | null; model: string | null; phone: boolean; /** The phone notepad's lead: "Prompt · Build the homepage". */ context?: string }) {
-  const sections = readerSectionsOf(step, tool, model);
+export function PromptReaderSections({ step, tool, model, effort, phone, context }: { step: Step; tool: string | null; model: string | null; /** SW-01 P3: the effort it ran on, from `effectiveSettings`. */ effort?: Effort | null; phone: boolean; /** The phone notepad's lead: "Prompt · Build the homepage". */ context?: string }) {
+  const sections = readerSectionsOf(step, tool, model, effort);
   const [open, setOpen] = useState<ReaderRow | null>(null);
   const expands = useRef<Record<string, HTMLButtonElement | null>>({});
   if (sections.length === 0) return null;
