@@ -43,8 +43,18 @@ A build has four sizes of piece, from largest to smallest. The repo already uses
 | Build | Everything someone made and shared: title, description, parts, sessions, steps, files, result | `builds`, with its node tree |
 | Part | A named group of sessions inside a build, for one stream of work ("Design", "Backend") | `part_key`, stored workstreams |
 | Session | One conversation in one harness, with its steps in order | `session_key` |
-| Step | One thing done in a session: a prompt, a tool call, an agent, a check, code, a file, an output. Numbered on the page as "Step 1, Step 2" | A node, `node_id` |
+| Step | One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a tile inside it is Step 1.2 | A group of nodes, headed by the instruction's `node_id` |
 | Piece | Any of the four, when a rule applies to all of them. A word for designers and prompts, not for the screen | |
+
+SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its instruction is Step 1.1 and heads it, shown as "Step 1"; each tile sent with it and each output is Step 1.2, 1.3 and on, and is still its own tile with its own window. A manual step and a check are steps of their own. A comment on a tile inside a step says "on Step 1.2".
+
+| Word | Means | Not |
+| --- | --- | --- |
+| Step 1.2 | A tile inside a step | a sub-step |
+| Sent with it | The tiles sent with the instruction | attachments (on screen) |
+| Output | What came back from the step | result (one per build) |
+| Setup | What was in place for a whole session | context |
+| Built in this session | Agents, teams and other pieces a session made | children |
 
 "Part" means only a group of sessions. The comments panel today labels any node "on part 7" (from `numberParts`); that is the old meaning and must go. A comment on a step says "on Step 4", on a session "on Session 2", on a part "on Part 1 · Design".
 
@@ -88,7 +98,7 @@ A build has four sizes of piece, from largest to smallest. The repo already uses
 
 ### Words that are out
 
-proof, evidence (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
+proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
 
 `t.evidence` is a colour token name in the theme. It can stay in code; it never becomes a word on screen.
 

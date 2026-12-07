@@ -1,4 +1,4 @@
-import { buildSteps } from "@/lib/build/graph";
+import { groupPlaces, shownNumberOf, stepGroups } from "@/lib/build/stepGroups";
 import { NODE_COLUMNS, nestNodes } from "@/lib/build/nodes";
 import type { BuildNode } from "@/lib/build/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,11 +22,11 @@ export function stepRefOf(row: Pick<NotificationRow, "notification_type" | "meta
   return { buildId, nodeId };
 }
 
-/** A node's step number in a build as it is now, or null when it is not a top-level step of it. Pure. */
+/** A node's step number in a build as it is now ("4", or "4.2" for a tile inside Step 4, SW-02), or null when it is in no step. Pure. */
 export function stepNumberOf(rows: readonly BuildNode[], nodeId: string): string | null {
   const placed = rows.filter((row) => row.position !== null);
-  const found = buildSteps(nestNodes(placed.map((row) => ({ ...row })))).find((step) => step.id === nodeId);
-  return found?.number ?? null;
+  const place = groupPlaces(stepGroups(nestNodes(placed.map((row) => ({ ...row }))))).get(nodeId);
+  return place ? shownNumberOf(place) : null;
 }
 
 /** Every step a page of notifications names, in one request: "<build id>:<node id>" to its number. */
