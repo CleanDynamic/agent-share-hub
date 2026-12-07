@@ -20,7 +20,7 @@ import { db, socialError } from "@/lib/social/types";
 import type { LibrarySavedItem, SavedKind } from "./savedItems";
 
 /** What the state of a source needs of a saved item. */
-export type SourceItem = Pick<LibrarySavedItem, "id" | "kind" | "ref" | "buildId" | "sourceVersion">;
+export type SourceItem = Pick<LibrarySavedItem, "id" | "kind" | "ref" | "buildId" | "sourceVersion"> & { snapshot?: unknown };
 
 type Payload = Record<string, unknown>;
 
@@ -85,7 +85,9 @@ function subtree(rows: readonly StampRow[], rootId: string): StampRow[] {
 /** The tiles that make up a saved item's source, among one build's rows. Empty when the source is not there. */
 export function sourceRows(kind: SavedKind, ref: string | null, rows: readonly StampRow[]): StampRow[] {
   if (!ref) return [];
-  if (kind === "step") return rows.filter((row) => row.id === ref);
+  // SW-03 P4: a saved step is its group: the tiles nested in it are its source too, so editing or adding one marks it. A tile
+  // inside a step has only itself (and what is nested in it) as its source.
+  if (kind === "step") return subtree(rows, ref);
   if (kind === "part") return subtree(rows, ref);
   if (kind === "session") return rows.filter((row) => row.type === "prompt" && (row.session === ref || row.import_session === ref));
   return [];
@@ -97,14 +99,24 @@ export function versionOf(kind: SavedKind, ref: string | null, rows: readonly St
 }
 
 /** Same, Edited or Removed, from what the item recorded and what the source is now. */
-export function statusOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "buildId" | "sourceVersion">, rowsOfBuild: readonly StampRow[] | null, complete: boolean): SourceStatus {
+/** SW-03 P4: the ids of the tiles a saved step's snapshot holds with it (`children` with roles, groupSnapshot.ts). */
+const groupIdsOf = (snapshot: unknown): string[] => {
+  const value = snapshot && typeof snapshot === "object" ? (snapshot as { role?: unknown; children?: unknown }) : null;
+  if (value?.role !== "instruction" || !Array.isArray(value.children)) return [];
+  return value.children.flatMap((child) => (child && typeof child === "object" && typeof (child as { id?: unknown }).id === "string" ? [(child as { id: string }).id] : []));
+};
+
+export function statusOf(item: Pick<LibrarySavedItem, "kind" | "ref" | "buildId" | "sourceVersion"> & { snapshot?: unknown }, rowsOfBuild: readonly StampRow[] | null, complete: boolean): SourceStatus {
   if (!NODE_KINDS.has(item.kind)) return { state: "same", version: null };
   if (!item.buildId || !item.ref) return { state: "removed", version: null };
   const found = sourceRows(item.kind, item.ref, rowsOfBuild ?? []);
   if (found.length === 0) return complete ? { state: "removed", version: null } : { state: "same", version: null };
   const version = newest(found.map((row) => row.updated_at));
   const edited = item.sourceVersion !== null && version !== null && ms(version) > ms(item.sourceVersion);
-  return { state: edited ? "edited" : "same", version };
+  // A tile taken out of a saved step's group leaves no newer stamp: the step reads Edited when a tile it was saved with is gone.
+  const ids = item.kind === "step" && complete ? new Set((rowsOfBuild ?? []).map((row) => row.id)) : null;
+  const takenOut = ids !== null && groupIdsOf(item.snapshot).some((id) => !ids.has(id));
+  return { state: edited || takenOut ? "edited" : "same", version };
 }
 
 /* ── reads ── */

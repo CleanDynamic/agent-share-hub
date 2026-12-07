@@ -59,20 +59,21 @@ function Cell({ cell }: { cell: LineCell | null }) {
 }
 
 export function LineUpTable({ lineUp }: { lineUp: LineUp }) {
-  const numbers = Array.from({ length: lineUp.steps }, (_, at) => at + 1);
+  // SW-03 P4: a column per step, then one per tile inside it ("Step 2", "Step 2.2").
+  const columns = lineUp.columns;
   return (
     <section aria-label={LINE_UP_TITLE} style={{ marginTop: 24, background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: r.card, padding: 16 }}>
       <h3 style={text(15, t.text, { fontWeight: 600, lineHeight: "20px" })}>{LINE_UP_TITLE}</h3>
       <p style={{ ...text(13, t.label), marginTop: 2 }}>{LINE_UP_META}</p>
       <div style={{ marginTop: 16, overflowX: "auto" }}>
-        <table style={{ borderCollapse: "collapse", tableLayout: "fixed", width: "100%", minWidth: BUILD_COLUMN + lineUp.steps * STEP_COLUMN }}>
+        <table style={{ borderCollapse: "collapse", tableLayout: "fixed", width: "100%", minWidth: BUILD_COLUMN + columns.length * STEP_COLUMN }}>
           <caption style={{ captionSide: "top", textAlign: "left" }}>
             <VisuallyHidden>{`${LINE_UP_TITLE}. ${LINE_UP_META}`}</VisuallyHidden>
           </caption>
           <colgroup>
             <col style={{ width: BUILD_COLUMN }} />
-            {numbers.map((number) => (
-              <col key={number} style={{ width: STEP_COLUMN }} />
+            {columns.map((column) => (
+              <col key={column.label} style={{ width: STEP_COLUMN }} />
             ))}
           </colgroup>
           <thead>
@@ -80,8 +81,8 @@ export function LineUpTable({ lineUp }: { lineUp: LineUp }) {
               <th scope="col" style={{ ...text(13, t.label, { fontWeight: 400 }), textAlign: "left", padding: 4 }}>
                 Build
               </th>
-              {numbers.map((number) => (
-                <th key={number} scope="col" style={{ ...text(13, t.label, { fontWeight: 400 }), textAlign: "left", padding: 4 }}>{`Step ${number}`}</th>
+              {columns.map((column) => (
+                <th key={column.label} scope="col" style={{ ...text(13, t.label, { fontWeight: 400 }), textAlign: "left", padding: 4 }}>{column.label}</th>
               ))}
             </tr>
           </thead>

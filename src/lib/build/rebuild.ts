@@ -75,6 +75,7 @@ import {
 import { canonicalJson } from "./layers";
 import { APPROVAL_LABEL } from "./agentFields";
 import { sessionOrderOf, sessionsMetaOf } from "./making";
+import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { extrasOf } from "./sessionFacts";
 import { SESSION_EFFORT_LABEL } from "./tileExtras";
 import { modelLabel } from "@/lib/models/registry";
@@ -164,6 +165,22 @@ export interface ChangeSet {
    * before SW-01; read it as empty.
    */
   sessions?: SessionChange[];
+  /**
+   * SW-03 P4: where each node stands in its step, so the lines speak in group numbers ("Step 2.3"): the draft's numbers for what
+   * is in the draft, the source's for what was taken out, and the tiles that moved from one step's group to another. Absent on a
+   * change set made before SW-03; the lines then read as before.
+   */
+  places?: GroupPlaces;
+}
+
+/** SW-03 P4: the group numbers a change set's lines name. */
+export interface GroupPlaces {
+  /** Draft node id -> the number the page shows it by ("2", "2.3"). */
+  draft: Record<string, string>;
+  /** Source node id -> its number in the source. */
+  source: Record<string, string>;
+  /** A tile in a different step's group than its source was: its number there and the step it is in now. */
+  moved: { node_id: string; from: string; to: string }[];
 }
 
 /** SW-01 P5: one of a session's own facts, before and after. */
@@ -591,7 +608,35 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
     events_added: eventsAdded(source, draft),
     header: headerChanges(source, draft, matching.draftBySource),
     sessions: sessionChanges((source.build as { making?: unknown }).making, (draft.build as { making?: unknown }).making),
+    places: groupPlacesOf(source.tree, draft.tree, matching.draftBySource),
   };
+}
+
+/**
+ * SW-03 P4: each node's number in its step on both sides, and the tiles a rebuild moved from one step's group to another: a pair
+ * whose groups' heads are not themselves a pair. A tile that stays in its step but changes place there is not a move between steps.
+ */
+export function groupPlacesOf(sourceTree: NodeTree[], draftTree: NodeTree[], draftBySource: ReadonlyMap<string, string>): GroupPlaces {
+  const numbersOf = (tree: NodeTree[]) => {
+    const places = groupPlaces(stepGroups(tree));
+    const numbers: Record<string, string> = {};
+    const heads: Record<string, string> = {};
+    for (const [id, place] of places) {
+      numbers[id] = shownNumberOf(place);
+      heads[id] = place.group.id;
+    }
+    return { numbers, heads };
+  };
+  const before = numbersOf(sourceTree);
+  const after = numbersOf(draftTree);
+  const moved: GroupPlaces["moved"] = [];
+  for (const [sourceId, draftId] of draftBySource) {
+    const was = before.heads[sourceId];
+    const now = after.heads[draftId];
+    if (!was || !now || sourceId === was || draftId === now) continue;
+    if (draftBySource.get(was) !== now) moved.push({ node_id: draftId, from: before.numbers[sourceId], to: after.numbers[now] });
+  }
+  return { draft: after.numbers, source: before.numbers, moved };
 }
 
 /**
@@ -959,12 +1004,21 @@ function headerChanges(
 export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
   const lines: ChangeLine[] = [];
 
+  const places = changes.places;
+  const inGroup = (number: string | undefined) => Boolean(number && number.includes("."));
+  const movedIds = new Set((places?.moved ?? []).map((move) => move.node_id));
   for (const change of changes.changed) {
+    // SW-03 P4: a tile moved between steps is said once, as a move.
+    if (movedIds.has(change.node_id)) continue;
     lines.push({
       kind: "changed",
       key: `changed:${change.node_id}`,
-      text: changedText(change),
+      text: changedText(change, places?.draft[change.node_id]),
     });
+  }
+
+  for (const move of places?.moved ?? []) {
+    lines.push({ kind: "changed", key: `moved:${move.node_id}`, text: `Moved Step ${move.from} to Step ${move.to}` });
   }
 
   // SW-01 P5: a change to a session's model is one line, not one per step that reads it.
@@ -973,18 +1027,20 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
   }
 
   for (const node of changes.added) {
+    const number = places?.draft[node.node_id];
     lines.push({
       kind: "added",
       key: `added:${node.node_id}`,
-      text: `Added ${article(node.type_label)} ${partName(node)}`,
+      text: inGroup(number) ? `Added a tile to Step ${parentOf(number as string)}` : `Added ${article(node.type_label)} ${partName(node)}`,
     });
   }
 
   for (const node of changes.removed) {
+    const number = places?.source[node.node_id];
     lines.push({
       kind: "removed",
       key: `removed:${node.node_id}`,
-      text: `Removed the ${partName(node)}`,
+      text: inGroup(number) ? `Took a tile out of Step ${parentOf(number as string)}` : `Removed the ${partName(node)}`,
     });
   }
 
@@ -1004,7 +1060,10 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
   return lines;
 }
 
-function changedText(change: NodeChange): string {
+/** "2" for "2.3". */
+const parentOf = (number: string): string => number.slice(0, number.lastIndexOf("."));
+
+function changedText(change: NodeChange, number?: string): string {
   const model = change.fields.find((field) => field.key === "model");
 
   // Named values only when there are two of them to name. A model set for the
@@ -1015,6 +1074,8 @@ function changedText(change: NodeChange): string {
     return `Swapped model: ${clip(model.before)} → ${clip(model.after)}${rest}`;
   }
 
+  // SW-03 P4: a tile inside a step is named by its number in the group: "Changed Step 2.3 tickets.csv".
+  if (number && number.includes(".")) return `Changed Step ${number}${change.title ? ` ${clip(change.title)}` : ""}`;
   return `Changed the ${partName(change)}`;
 }
 
