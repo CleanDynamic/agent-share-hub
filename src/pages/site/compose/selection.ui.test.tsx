@@ -125,7 +125,7 @@ describe("one identifier for a step (F56)", () => {
     fireEvent.doubleClick(card(/^Step 4:/));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("prompt-place").textContent).toBe("Step 4");
-    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 4 · 1 of 2 in Session 2/);
+    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 4 · Prompt · 2 of 3 in Session 2/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // Sources.
     const sources = await sourcesOpen();
@@ -158,7 +158,8 @@ describe("one prompt count (F57)", () => {
     // The prompt window, on Session 1's second prompt.
     fireEvent.doubleClick(card(/^Step 2:/));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 2 · 2 of 3 in Session 1/);
+    // SW-02 (README Decision 10): the window's position counts the session's steps, whatever their kind.
+    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Step 2 · Prompt · 2 of 6 in Session 1/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // Details, on the session.
     showSources();
