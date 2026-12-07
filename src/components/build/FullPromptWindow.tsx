@@ -721,8 +721,12 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
-          <SentWithSection step={step} onGo={props.onGo} />
-          <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
+          {step.sentWith?.length || (step.inside && step.number.includes(".")) ? (
+            <Block>
+              <SentWithSection step={step} onGo={props.onGo} />
+              <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
+            </Block>
+          ) : null}
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {

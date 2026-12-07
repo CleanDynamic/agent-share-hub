@@ -186,9 +186,19 @@ export const groupedPost: ThreadDoc = {
 /** A comment on the build that quotes Step 2. The dev page takes the quote's snapshot from the build's piece directory. */
 export const GROUPED_COMMENTS = [{ id: "q1", nodeId: "g8", handle: "sam", workKind: "quote", body: "Pasting the traceback is what made this work.", at: "2026-11-20T09:00:00Z" }] as const;
 
+/**
+ * SW-02: the same build before Sent together: the dataset and the repository are steps of their own right after Step 1, as a
+ * builder who added them one at a time had them. Choosing the three and Sent together gives `groupedTree` back.
+ */
+export function groupedLooseTree(): NodeTree[] {
+  const [plan, ...rest] = groupedTree;
+  const loose = (plan.children ?? []).map((child, i) => ({ ...child, parent_id: null, position: 1 + (i + 1) / 10 }));
+  return [{ ...plan, children: [] }, ...loose, ...rest];
+}
+
 /** The build as the composer reads it, with its post. */
-export function groupedBuild(): { tree: NodeTree[]; steps: Step[]; groups: SessionGroup[]; making: Making; post: ThreadDoc } {
-  const steps = buildSteps(groupedTree);
+export function groupedBuild(tree: NodeTree[] = groupedTree): { tree: NodeTree[]; steps: Step[]; groups: SessionGroup[]; making: Making; post: ThreadDoc } {
+  const steps = buildSteps(tree);
   const groups = sessionGroups(steps, groupedMaking.sessions, groupedMaking.session_tools ?? {}, sessionsMetaOf(groupedMaking), sessionOrderOf(groupedMaking), storedWorkstreamsOf(groupedMaking));
-  return { tree: groupedTree, steps, groups, making: groupedMaking, post: groupedPost };
+  return { tree, steps, groups, making: groupedMaking, post: groupedPost };
 }

@@ -1,6 +1,8 @@
 /* SW-00 — the ticket router build (`src/dev/fixtures/grouped.ts`) on the connected dev page, for the SW series to check against.
 
    - `?shot=groups`: the grouped build's List twice, as the composer draws it and as the build page draws it (read only).
+     SW-02: `&together=before` draws it before Sent together (the dataset and the repository steps of their own), `after` (the
+     default) as Step 1's group.
    - `?shot=everywhere`: Step 1 in every place a step is drawn (inventory table 5), side by side: the composer's List, the
      build page's List, the map's tile, a comment's quote, a post's attachment, a Library item and a post's step strip.
    - `?shot=windows&window=<key>`: one window of inventory table 1, opened, every optional detail filled. `WINDOW_KEYS` lists the keys;
@@ -20,7 +22,8 @@ import { Comments } from "@/components/social/Comments";
 import { WorkTile } from "@/components/social/CommentWork";
 import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tileView } from "@/dev/fixtures/detailsKinds";
-import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild } from "@/dev/fixtures/grouped";
+import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree } from "@/dev/fixtures/grouped";
+import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { groupKey, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
@@ -75,7 +78,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-function ComposerList({ steps, groups, making, phone, selectedId }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null }) {
+function ComposerList({ steps, groups, making, phone, selectedId, tree }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[] }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -88,6 +91,7 @@ function ComposerList({ steps, groups, making, phone, selectedId }: { steps: rea
     intoResult: new Set<string>(),
     results: [],
     selectedId,
+    outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     onSelect: none,
     onRename: none,
@@ -119,12 +123,13 @@ function Place({ name, children }: { name: string; children: ReactNode }) {
 }
 
 export function GroupsShot({ phone }: { phone: boolean }) {
-  const { steps, groups, making, tree } = useMemo(() => groupedBuild(), []);
+  const before = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("together") === "before";
+  const { steps, groups, making, tree } = useMemo(() => groupedBuild(before ? groupedLooseTree() : undefined), [before]);
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
   return (
     <div data-testid="grouped-groups" style={{ display: "flex", flexDirection: "column", gap: 32 }}>
       <Place name="Composer, List">
-        <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId="g1" />
+        <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId="g1" tree={tree} />
       </Place>
       <Place name="Build page, List">
         <StepsList view={view} phone={phone} announce={none} />
