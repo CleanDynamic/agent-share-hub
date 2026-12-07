@@ -550,8 +550,6 @@ export async function refreshMakingStats(buildId: string): Promise<void> {
     // SV-23 P1: the stored counts follow it the same way, counted with the composer's own functions, so a session added away from the
     // composer (an offer accepted on OpenBuilds, Drafts, the upload page) updates them too.
     void import("./buildCountsWrite").then((module) => module.refreshStoredCounts(buildId, making)).catch(() => undefined);
-    // SW-01 P5: models_used then counts every model a step ran on (its own override included), not only the imports'.
-    void import("./buildCountsWrite").then((module) => module.refreshModelsUsed(buildId, making)).catch(() => undefined);
   } catch (error) {
     // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
     console.warn("[refreshMakingStats] making stats not written", {

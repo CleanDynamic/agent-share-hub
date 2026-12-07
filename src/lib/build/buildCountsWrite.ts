@@ -43,28 +43,15 @@ export async function storedCountsOfBuild(buildId: string, making: unknown): Pro
   return storedCountsOf(steps, groups, parts);
 }
 
-/**
- * SW-01 P5: `models_used`, every model the build's steps ran on (`modelsRunOn`, through `effectiveSettings`), so a step changed
- * to Opus is found under Opus on Builds and drawn on the cards. A model the builder left out of Made with stays out. Resolves true
- * once written. Never a failure of the change that called it.
- */
-export async function refreshModelsUsed(buildId: string, making: unknown): Promise<boolean> {
-  try {
-    const { steps, groups, excluded } = await stepsAndGroupsOf(buildId, making);
-    await updateBuild(buildId, { models_used: modelsRunOn({ steps, groups }, excluded) } as unknown as BuildPatch);
-    return true;
-  } catch {
-    // eslint-disable-next-line no-console -- a deliberate, structured log, as refreshStoredCounts logs
-    console.warn("[refreshModelsUsed] models not written", { buildId });
-    return false;
-  }
-}
-
 /** Write the counts of a build. Resolves true once written; false when the columns are not live yet or the write failed. */
 export async function refreshStoredCounts(buildId: string, making: unknown): Promise<boolean> {
   if (columnsMissing) return false;
   try {
-    await updateBuild(buildId, (await storedCountsOfBuild(buildId, making)) as unknown as BuildPatch);
+    // SW-01 P5: models_used rides in the same write, every model a step ran on (overrides included), so it is never one more write
+    // racing the composer's saves, and the imports-only list refreshMakingStats wrote just before is put right.
+    const { steps, groups, parts, excluded } = await stepsAndGroupsOf(buildId, making);
+    const patch = { ...storedCountsOf(steps, groups, parts), models_used: modelsRunOn({ steps, groups }, excluded) };
+    await updateBuild(buildId, patch as unknown as BuildPatch);
     return true;
   } catch (error) {
     if (isMissingColumn(error)) columnsMissing = true;

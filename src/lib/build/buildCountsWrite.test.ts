@@ -19,7 +19,7 @@ vi.mock("./sessions", () => ({ listBuildSessions: (...a: unknown[]) => listBuild
 vi.mock("./builds", () => ({ updateBuild: (...a: unknown[]) => updateBuild(...a), updateBuildInStep: (...a: unknown[]) => updateBuild(...a) }));
 vi.mock("./patternsWrite", () => ({ refreshPatterns: () => Promise.resolve(true) }));
 
-import { refreshModelsUsed, refreshStoredCounts, resetStoredCountsColumns, storedCountsOfBuild } from "./buildCountsWrite";
+import { refreshStoredCounts, resetStoredCountsColumns, storedCountsOfBuild } from "./buildCountsWrite";
 import { refreshMakingStats } from "./making";
 
 const node = (n: number, type: string, payload: Record<string, unknown>): NodeTree =>
@@ -56,7 +56,7 @@ describe("storedCountsOfBuild", () => {
 describe("refreshStoredCounts", () => {
   it("writes the four counts", async () => {
     expect(await refreshStoredCounts("b1", {})).toBe(true);
-    expect(updateBuild).toHaveBeenCalledWith("b1", { step_count: 3, part_count: 0, agent_count: 0, session_count: 2 });
+    expect(updateBuild).toHaveBeenCalledWith("b1", { step_count: 3, part_count: 0, agent_count: 0, session_count: 2, models_used: [] });
   });
 
   it("stops trying once the columns are missing, and says false", async () => {
@@ -72,7 +72,7 @@ describe("a session added away from the composer", () => {
   it("updates the stored counts through refreshMakingStats, with no composer open", async () => {
     await refreshMakingStats("b1");
     await vi.waitFor(() => expect(wrote()).toHaveLength(1));
-    expect(wrote()[0]).toEqual({ step_count: 3, part_count: 0, agent_count: 0, session_count: 2 });
+    expect(wrote()[0]).toEqual({ step_count: 3, part_count: 0, agent_count: 0, session_count: 2, models_used: [] });
   });
 });
 
@@ -82,20 +82,22 @@ describe("SW-01 P5: models_used counts every model a step ran on", () => {
 
   it("writes the session's model and a step's override, so a Builds filter finds the step changed to Opus", async () => {
     getNodeTree.mockResolvedValue(tree);
-    expect(await refreshModelsUsed("b1", making)).toBe(true);
-    expect(updateBuild).toHaveBeenCalledWith("b1", { models_used: ["Sonnet 5.5", "Opus 5.5"] });
+    expect(await refreshStoredCounts("b1", making)).toBe(true);
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5", "Opus 5.5"]);
   });
 
   it("leaves out a model the builder left out of Made with", async () => {
     getNodeTree.mockResolvedValue(tree);
-    await refreshModelsUsed("b1", { ...making, excluded_models: ["Opus 5.5"] });
-    expect(updateBuild).toHaveBeenCalledWith("b1", { models_used: ["Sonnet 5.5"] });
+    await refreshStoredCounts("b1", { ...making, excluded_models: ["Opus 5.5"] });
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5"]);
   });
 
   it("follows refreshMakingStats", async () => {
     getNodeTree.mockResolvedValue(tree);
     maybeSingle.mockResolvedValue({ data: { made_with: [], making }, error: null });
     await refreshMakingStats("b1");
-    await vi.waitFor(() => expect(updateBuild.mock.calls.some((call) => JSON.stringify(call[1]) === JSON.stringify({ models_used: ["Sonnet 5.5", "Opus 5.5"] }))).toBe(true));
+    // In the counts' write, the one that follows the making write: never a write of its own.
+    await vi.waitFor(() => expect(wrote()).toHaveLength(1));
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5", "Opus 5.5"]);
   });
 });
