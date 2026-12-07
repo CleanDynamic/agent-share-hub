@@ -24,8 +24,11 @@ import { AttachedStep } from "@/components/post/AttachedStep";
 import { Comments } from "@/components/social/Comments";
 import { WorkTile } from "@/components/social/CommentWork";
 import { StepStripTiles } from "@/components/vision/StepStripTiles";
+import { tilesOf } from "@/components/post/postCardModel";
+import { LineUpTable } from "@/pages/site/openbuilds/LineUpSteps";
+import { lineUpOf } from "@/pages/site/openbuilds/postModel";
 import { tileView } from "@/dev/fixtures/detailsKinds";
-import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree } from "@/dev/fixtures/grouped";
+import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree, groupedTree } from "@/dev/fixtures/grouped";
 import { groupOutputs, sentTogetherOf, STEP_GROUP_COPY, stepGroupsOf } from "@/lib/build/stepGroups";
 import { applyWrite } from "@/lib/build/moveMemory";
 import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
@@ -249,40 +252,84 @@ export function GroupsShot({ phone }: { phone: boolean }) {
   );
 }
 
-/** Session 1 alone: Step 1, what was sent with it and what it made. */
-function sessionOneTree(tree: readonly NodeTree[]): NodeTree[] {
-  return tree.filter((node) => ["g1", "g4", "g5"].includes(node.id));
+/** SW-03: the top-level nodes each shown step's build page List draws: the step, what it was sent with and what it made. */
+const STEP_TREE_IDS: Readonly<Record<string, readonly string[]>> = { g1: ["g1", "g4", "g5"], g8: ["g6", "g7", "g8"] };
+
+/** Every node of a tree, flat. */
+const flatTree = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...flatTree(node.children ?? [])]);
+const payloadOf = (node: NodeTree) => (node.payload ?? {}) as Record<string, unknown>;
+
+/** SW-03: the rows a feed card and Line up steps read, from a tree (`CardNode`, `LineStepRow`). */
+function rowsOf(tree: readonly NodeTree[], buildId: string) {
+  return flatTree(tree).map((node) => {
+    const payload = payloadOf(node);
+    return { id: node.id, build_id: buildId, parent_id: node.parent_id, type: node.type, title: node.title, position: node.position, is_gap: false, tested: payload.tested ?? null, setup: payload.setup ?? null, step: payload.step ?? null, text: typeof payload.text === "string" ? payload.text : null, source: typeof payload.source === "string" ? payload.source : null, session: null, made_by: typeof payload.made_by === "string" ? payload.made_by : null };
+  });
 }
 
+/** SW-03: Line up steps over two replies: one rebuilt from the grouped build, one made before SW-02 (every step a group of one). */
+function lineUpOfFixture() {
+  const reply = (id: string, buildId: string) => ({ id, authorId: id, author: { name: id, handle: id, avatarUrl: null }, attachments: [{ kind: "build", buildId }], replies: [], pinnedBy: null, pinnedAt: null, createdAt: "2026-12-01T00:00:00Z" });
+  const thread = { ...reply("maya", "post"), replies: [reply("kit", "kit"), reply("jo", "jo")] };
+  const edited = groupedTree.map((node) => (node.id === "g8" ? { ...node, children: node.children.map((child) => ({ ...child, payload: { ...payloadOf(child), source: "KeyError: 'refunds'" } as NodeTree["payload"] })) } : node));
+  const facts = new Map(["kit", "jo"].map((id) => [id, { id, slug: id, title: id, status: "published", creatorId: id, parentBuildId: "post", sourceHandle: "maya" }]));
+  const steps = new Map([
+    ["post", rowsOf(groupedTree, "post")],
+    ["kit", rowsOf(edited, "kit")],
+    ["jo", rowsOf(groupedLooseTree(), "jo")],
+  ]);
+  return lineUpOf(thread as never, "post", { steps, facts } as never);
+}
+
+/**
+ * SW-03: a step (Step 2 by default, `&step=1` for Step 1) in every place inventory table 5 lists. The List draws the whole group;
+ * the map and the strip draw the instruction and count the rest; a quote made before a tile was edited and one taken out says so.
+ */
 export function EverywhereShot({ phone }: { phone: boolean }) {
   const { steps, groups, making, tree } = useMemo(() => groupedBuild(), []);
-  const one = steps[0];
-  const oneMaking = useMemo<Making>(() => ({ ...making, session_order: [GROUPED_S[0]], sessions_meta: { [GROUPED_S[0]]: making.sessions_meta?.[GROUPED_S[0]] } }) as Making, [making]);
-  const oneView = useMemo(() => stepsViewOf(sessionOneTree(tree), oneMaking), [tree, oneMaking]);
+  const which = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("step") : null;
+  const one = steps.find((step) => step.number === (which ?? "2")) ?? steps[1];
+  const session = GROUPED_S[Number(one.number) - 1] ?? GROUPED_S[0];
+  const oneMaking = useMemo<Making>(() => ({ ...making, session_order: [session], sessions_meta: { [session]: making.sessions_meta?.[session] } }) as Making, [making, session]);
+  const oneView = useMemo(() => stepsViewOf(tree.filter((node) => (STEP_TREE_IDS[one.id] ?? [one.id]).includes(node.id)), oneMaking), [tree, oneMaking, one.id]);
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
   const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? groups, making, build: GROUPED_BUILD, files: view.map.files }), [view, groups, making]);
+  const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const piece = directory.get({ kind: "step", id: one.id });
   const snapshot = piece?.snapshot ?? { type: "prompt", title: stepTitle(one), payload: { text: one.text } };
   const quote = row("e1", { ...person("sam", "Sam"), buildId: GROUPED_BUILD.id, nodeId: one.id, workKind: "quote", snapshot: snapshot as unknown as Record<string, unknown>, body: "" });
-  const saved: LibrarySavedItem = { id: "e2", kind: "step", buildId: GROUPED_BUILD.id, ref: one.id, snapshot: { ...snapshot, source: { buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, buildSlug: GROUPED_BUILD.slug, makerId: null, number: 1 } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 3_600_000).toISOString() };
-  const strip = steps.map((step) => ({ id: step.id, number: step.number, kind: REF_KIND[step.kind] ?? "Prompt", title: stepTitle(step), open: false }));
+  /* The same quote as it was a week before: the first tile sent with it read differently, and a screenshot went with it since taken out. */
+  const before = {
+    ...snapshot,
+    children: [
+      ...(snapshot.children ?? []).map((child, i) => (i === 0 ? { ...child, payload: { ...child.payload, text: `${child.payload.text ?? ""} (first try)` } } : child)),
+      { id: "gone-shot", type: "document", title: "screenshot.png", note: null, payload: {}, role: "sent", at: (snapshot.children?.length ?? 0) + 2, number: `${one.number}.${(snapshot.children?.length ?? 0) + 2}` },
+    ],
+  };
+  const older = row("e3", { ...person("ola", "Ola"), buildId: GROUPED_BUILD.id, nodeId: one.id, workKind: "quote", snapshot: before as unknown as Record<string, unknown>, body: "" });
+  const saved: LibrarySavedItem = { id: "e2", kind: "step", buildId: GROUPED_BUILD.id, ref: one.id, snapshot: { ...snapshot, source: { buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, buildSlug: GROUPED_BUILD.slug, makerId: null, number: Number(one.number) } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 3_600_000).toISOString() };
+  const strip = useMemo(() => tilesOf(rowsOf(tree, GROUPED_BUILD.id) as never, null).tiles, [tree]);
+  const lineUp = useMemo(lineUpOfFixture, []);
   return (
     <div data-testid="grouped-everywhere" style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "repeat(auto-fit, minmax(380px, 1fr))", gap: 32, alignItems: "start" }}>
       <Place name="Composer, List">
-        <StepTile tile={{ step: one }} steps={steps} names={GROUPED_NAMES} variant="list" />
+        <StepTile tile={{ step: one }} steps={steps} names={GROUPED_NAMES} variant="list" outputs={outputs} />
       </Place>
       <Place name="Build page, List">
         <StepsList view={oneView} phone={phone} announce={none} />
       </Place>
       <Place name="Map">
-        <StepTile tile={{ step: one }} steps={steps} names={GROUPED_NAMES} variant="map" show={["text", "files"]} badge="1" />
+        <StepTile tile={{ step: one }} steps={steps} names={GROUPED_NAMES} variant="map" badge={one.number} outputs={outputs} />
       </Place>
       <Place name="Comment, quote">
         <WorkTile comment={quote} directory={directory} slug={GROUPED_BUILD.slug} phone={phone} />
       </Place>
+      <Place name="Comment, quote changed since">
+        <WorkTile comment={older} directory={directory} slug={GROUPED_BUILD.slug} phone={phone} />
+      </Place>
       <Place name="OpenBuilds post, attachment">
         <AttachedStep
-          attachment={{ kind: "step", key: `p:${one.id}`, piece: { postId: "p", position: 0, buildId: GROUPED_BUILD.id, nodeId: one.id, slug: GROUPED_BUILD.slug, builderId: null, badge: "1", place: "Step 1", snapshot, origin: null, suggestion: false, buildTitle: GROUPED_BUILD.title } } as never}
+          attachment={{ kind: "step", key: `p:${one.id}`, piece: { postId: "p", position: 0, buildId: GROUPED_BUILD.id, nodeId: one.id, slug: GROUPED_BUILD.slug, builderId: null, badge: one.number, place: `Step ${one.number}`, snapshot, origin: null, suggestion: false, buildTitle: GROUPED_BUILD.title } } as never}
           phone={phone}
         />
       </Place>
@@ -294,6 +341,12 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
       <Place name="OpenBuilds post, step strip">
         <StepStripTiles tiles={strip} margin="0" />
       </Place>
+      {/* Line up steps is offered 760 wide and up (UX-06), so a phone has none. */}
+      {phone ? null : (
+        <Place name="Line up steps">
+          <LineUpTable lineUp={lineUp} />
+        </Place>
+      )}
     </div>
   );
 }

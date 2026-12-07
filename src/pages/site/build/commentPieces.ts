@@ -45,7 +45,7 @@ function* walk(steps: readonly ReaderStep[]): Generator<ReaderStep> {
 }
 
 /** A tile's own facts, as a snapshot keeps them. */
-const tileSnapOf = (entry: ReaderStep) => ({ id: entry.step.id, type: entry.step.kind, title: entry.title, note: null, payload: { text: entry.step.text, ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) }, number: entry.step.number });
+const tileSnapOf = (entry: ReaderStep) => ({ id: entry.step.id, type: entry.step.kind, title: entry.title, note: null, payload: { text: entry.step.text, ...(entry.step.kind === "code" ? { source: entry.step.text, ...(entry.step.language ? { language: entry.step.language } : null) } : null), ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) }, number: entry.step.number });
 
 export function buildPieceDirectory({ steps, groups, making, build, files = [] }: DirectoryInput): PieceDirectory {
   const source = { build_id: build.id, build_title: build.title ?? null, build_slug: build.slug };

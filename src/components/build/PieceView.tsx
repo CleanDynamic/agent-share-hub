@@ -25,6 +25,7 @@ import { pieceAddress } from "@/lib/build/addresses";
 import { groupKey } from "@/lib/build/graph";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { copyText } from "@/lib/connect/copyText";
+import { readGroupFields } from "@/lib/build/groupSnapshot";
 import { readSnapshot, type MarkedWord, type PieceKey, type PieceSnapshot } from "@/lib/social";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
@@ -172,7 +173,16 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     const view = readerViewOf({ making: making as never }, tree, new Map());
     const slice = view ? sliceOf(view, copy.kind === "step" ? { kind: "step", id: copy.step?.id ?? "" } : piece.kind === "session" ? { kind: "session", key: copy.sessions[0]?.key ?? piece.key } : { kind: "part", key: piece.kind === "part" ? piece.key : "" }, theme, copy.title ?? name) : null;
     /* A lone step's copy has no place in a build: it keeps the number it had, when the place says one. */
-    const numbered = slice && copy.kind === "step" && badge ? { ...slice, steps: slice.steps.map((entry) => ({ ...entry, step: { ...entry.step, number: badge } })) } : slice;
+    /* SW-03 P2: the tiles sent with it keep theirs under it ("2.2", "Part of Step 2"), never the copy's own "1.2". */
+    /* A place with no number for it (Library's "·") reads the number the copy was made with. */
+    const head = /^\d/.test(badge ?? "") ? (badge as string) : (readGroupFields(saved).number ?? null);
+    const renumber = (entry: ReaderStep, top = true): ReaderStep => {
+      const number = top ? (badge ?? entry.step.number) : head ? entry.step.number.replace(/^1(?=\.|$)/, head) : entry.step.number;
+      const inside = entry.step.inside && head ? { ...entry.step.inside, label: entry.step.inside.label.replace(/\b1\b/, head) } : entry.step.inside;
+      const sentWith = entry.sentWith.map((one) => renumber(one, false));
+      return { ...entry, sentWith, step: { ...entry.step, number, ...(inside ? { inside } : null), ...(entry.step.sentWith ? { sentWith: sentWith.map((one) => one.step) } : null) } };
+    };
+    const numbered = slice && copy.kind === "step" && badge ? { ...slice, steps: slice.steps.map((entry) => renumber(entry)) } : slice;
     return view && numbered ? { slice: numbered, view, source: "saved", copy } : null;
   }, [liveSlice, live, saved, piece, prefer, theme, name, badge]);
 
