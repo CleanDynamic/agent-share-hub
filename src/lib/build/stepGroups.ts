@@ -110,7 +110,10 @@ export function pieceLabel(tree: readonly NodeTree[], nodeId: string, groups: re
   return node ? titleOf(node) : null;
 }
 
-/** README Decision 10: "Part of Step 3", for a piece inside a group; null for the instruction or a node in no group. */
+/** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
+export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
+
+/** SW-02's words. README Decision 10: "Part of Step 3", for a piece inside a group. */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => `Part of ${stepLabel(number)}`,
   sentWith: "Sent with it",
@@ -121,3 +124,33 @@ export const STEP_GROUP_COPY = {
   nowSentWith: (number: string) => `Sent with ${stepLabel(number)}`,
   nowSeparate: "Sent separately",
 } as const;
+
+/** A file a step made, as the List draws it under the step: its number in the group and its name. */
+export interface GroupOutput {
+  id: string;
+  number: string;
+  name: string;
+}
+
+/** The files each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
+export function groupOutputs(groups: readonly StepGroup[]): Record<string, GroupOutput[]> {
+  const out: Record<string, GroupOutput[]> = {};
+  for (const group of groups) {
+    const made = group.pieces.filter((piece) => piece.kind === "made");
+    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name }));
+  }
+  return out;
+}
+
+/** The same from the steps and the build's files (the build page has its files, not its tree), in the files' order. */
+export function outputsOfFiles(steps: readonly Step[], files: readonly { id: string; name: string; madeBy?: string | null }[]): Record<string, GroupOutput[]> {
+  const out: Record<string, GroupOutput[]> = {};
+  for (const step of steps) {
+    if (NEVER_GROUPED.has(step.kind)) continue;
+    const made = files.filter((file) => file.madeBy === step.id);
+    if (made.length === 0) continue;
+    const before = 1 + (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0);
+    out[step.id] = made.map((file, i) => ({ id: file.id, number: sub(step.number, before + i + 1), name: file.name }));
+  }
+  return out;
+}

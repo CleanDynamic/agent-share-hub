@@ -126,3 +126,14 @@ describe("stepGroups (SW-02)", () => {
     expect(nestRefusal(tree, "c1", "k1")).toBe(NEST_COPY.check);
   });
 });
+
+describe("groupOutputs and outputsOfFiles (SW-02 P2)", () => {
+  it("number the files a step made the same way from the tree and from the build page's files", async () => {
+    const { groupOutputs, outputsOfFiles } = await import("./stepGroups");
+    const fromTree = groupOutputs(stepGroups(groupedTree));
+    const files = groupedTree.filter((one) => one.type === "document").map((one) => ({ id: one.id, name: String((one.payload as { title?: string }).title), madeBy: ((one.payload as { made_by?: string }).made_by ?? null) as string | null }));
+    expect(outputsOfFiles(buildSteps(groupedTree), files)).toEqual(fromTree);
+    expect(fromTree.g1).toEqual([{ id: "g5", number: "1.5", name: "routing-plan.md" }]);
+    expect(fromTree.g14.map((one) => one.number)).toEqual(["5.4", "5.5", "5.6", "5.7"]);
+  });
+});

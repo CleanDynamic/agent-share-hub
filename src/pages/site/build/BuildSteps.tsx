@@ -14,6 +14,7 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
+import { outputsOfFiles } from "@/lib/build/stepGroups";
 import { pieceHash } from "@/lib/build/addresses";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
@@ -765,6 +766,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [steps, flat, view, announce]);
   const listProps: BuildListProps = {
     reader: true,
+    // SW-02 P2: the files each step made, under it, numbered in its group.
+    outputs: view.map ? outputsOfFiles(raw, view.map.files) : undefined,
     openOnClick: !detailsShown,
     onCopyStep: copyStep,
     outside: (id) => (flat.get(id)?.outside.length ? flat.get(id)?.outside : undefined),

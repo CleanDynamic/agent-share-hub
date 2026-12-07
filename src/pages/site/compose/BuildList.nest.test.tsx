@@ -65,21 +65,21 @@ function list(steps: readonly Step[], over: Partial<BuildListProps> = {}) {
 }
 
 describe("the List (CA-04 P2)", () => {
-  it("draws a tile inside a step with its eyebrow and no number, and a tile inside that", () => {
+  it("draws a tile inside a step with its number in the step and the step it is part of, and a tile inside that (SW-02)", () => {
     list(buildSteps(tree()));
     const tiles = screen.getAllByTestId("sent-with-tile");
     expect(tiles.map((tile) => tile.getAttribute("data-kind"))).toEqual(["code", "file"]);
-    expect(within(tiles[0]).getAllByText("Attached to step 2")).toHaveLength(1);
-    expect(within(tiles[1]).getByText("Attached to order-form.tsx")).toBeTruthy();
-    // CA-11: a code tile's own line numbers are in the page now, so "no number" means no step number beside them.
-    expect(within(tiles[0]).queryAllByText("1").filter((node) => !node.closest('[data-testid="code-gutter"]'))).toHaveLength(0);
+    expect(within(tiles[0]).getAllByText("Part of Step 2")).toHaveLength(1);
+    expect(within(tiles[0]).getAllByText("2.2")).toHaveLength(1);
+    expect(within(tiles[1]).getByText("Part of Step 2.2")).toBeTruthy();
+    expect(within(tiles[1]).getByText("2.2.2")).toBeTruthy();
   });
 
   it("CA-12 P6: 'Send with the step tile above' is a button with a join glyph; on a computer it shows while its tile is hovered or focused, on a phone always", () => {
     list(buildSteps(tree()));
     const second = screen.getByRole("group", { name: /^Step 2:/ });
-    const control = within(second).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove) as HTMLElement;
-    const button = within(control).getByRole("button", { name: NEST_LIST_COPY.sendWithAbove });
+    const control = within(second).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove("1")) as HTMLElement;
+    const button = within(control).getByRole("button", { name: NEST_LIST_COPY.sendWithAbove("1") });
     expect(button.querySelector("svg")).toBeTruthy();
     expect(control.style.opacity).toBe("0");
     fireEvent.pointerEnter(second);
@@ -90,7 +90,7 @@ describe("the List (CA-04 P2)", () => {
     expect(control.style.opacity).toBe("1");
     cleanup();
     list(buildSteps(tree()), { phone: true });
-    expect((within(screen.getByRole("group", { name: /^Step 2:/ })).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove) as HTMLElement).style.opacity).toBe("1");
+    expect((within(screen.getByRole("group", { name: /^Step 2:/ })).getAllByTestId("nest-control").find((c) => c.textContent === NEST_LIST_COPY.sendWithAbove("1")) as HTMLElement).style.opacity).toBe("1");
   });
 
   it("gives each tile a grip handle at its left, the only drag start", () => {
@@ -101,17 +101,30 @@ describe("the List (CA-04 P2)", () => {
   it("moves without a pointer: Send with the step tile above, and Make it its own step, then says what happened", async () => {
     const props = list(buildSteps(tree()));
     const second = screen.getByRole("group", { name: /^Step 2:/ });
-    fireEvent.click(within(second).getAllByRole("button", { name: NEST_LIST_COPY.sendWithAbove })[0]);
+    fireEvent.click(within(second).getAllByRole("button", { name: NEST_LIST_COPY.sendWithAbove("1") })[0]);
     expect(props.onNest).toHaveBeenCalledWith("p2", "p1", Number.MAX_SAFE_INTEGER);
-    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("step 2 is now attached to step 1."));
+    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("Sent with Step 1."));
     const [code] = screen.getAllByTestId("sent-with-tile");
     fireEvent.click(within(code).getAllByRole("button", { name: NEST_LIST_COPY.ownStep }).at(-1) as HTMLElement);
     expect(props.onNest).toHaveBeenLastCalledWith("c1", null, 2);
-    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("order-form.tsx is now its own step."));
+    await waitFor(() => expect(screen.getByTestId("nest-said").textContent).toBe("Sent separately."));
     expect(screen.getByTestId("nest-said").getAttribute("aria-live")).toBeNull();
     // F2: directly below the prompt it came from (that prompt's index + 1), and it is the selection.
     expect(props.onSelect).toHaveBeenCalledWith("c1");
-    expect(within(screen.getByRole("group", { name: /^Step 1:/ })).queryByRole("button", { name: NEST_LIST_COPY.sendWithAbove })).toBeNull();
+    expect(within(screen.getByRole("group", { name: /^Step 1:/ })).queryByRole("button", { name: NEST_LIST_COPY.sendWithAbove("1") })).toBeNull();
+  });
+
+  it("SW-02 P2: draws what a step made after what was sent with it, each labelled only when the step holds both", () => {
+    list(buildSteps(tree()), { outputs: { p2: [{ id: "o1", number: "2.3", name: "form.png" }], p1: [{ id: "o2", number: "1.2", name: "plan.md" }] } });
+    const second = screen.getByRole("group", { name: /^Step 2:/ });
+    expect(within(second).getByTestId("group-label-sent").textContent).toBe("Sent with it");
+    expect(within(second).getByTestId("group-label-output").textContent).toBe("Output");
+    const output = within(second).getByTestId("output-tile");
+    expect(output.getAttribute("aria-label")).toBe("Step 2.3 · Output · Part of Step 2: form.png");
+    // Step 1 sent nothing with it: its output follows with no label.
+    const first = screen.getByRole("group", { name: /^Step 1:/ });
+    expect(within(first).queryByTestId("group-label-output")).toBeNull();
+    expect(within(first).getByTestId("output-tile").textContent).toContain("1.2");
   });
 
   it("offers nothing to move in a one-step build", () => {
@@ -164,7 +177,7 @@ describe("the build page (CA-04 P2)", () => {
     const card = screen.getAllByTestId("step-card")[1];
     const blocks = within(card).getAllByTestId("sent-with");
     expect(blocks).toHaveLength(2);
-    expect(within(blocks[0]).getAllByText("Attached to step 2")).toHaveLength(1);
+    expect(within(blocks[0]).getAllByText("Part of Step 2")).toHaveLength(1);
     // CS-02: a file sent with a step is the composer's File tile, named in its title.
     expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });
@@ -191,8 +204,8 @@ describe("Details (CA-04 P2)", () => {
     const t = tree();
     const steps = buildSteps(t);
     const ctx = { steps, groups: [], tree: t, sources: [], sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set<string>(), media: () => undefined };
-    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Attached to step 2", filename: "order-form.tsx" });
-    expect(resolveView({ ...ctx, selectedId: "f1" })).toMatchObject({ kind: "file", id: "f1", name: "menu.pdf", sentWithLine: "Attached to order-form.tsx" });
+    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Part of Step 2", filename: "order-form.tsx" });
+    expect(resolveView({ ...ctx, selectedId: "f1" })).toMatchObject({ kind: "file", id: "f1", name: "menu.pdf", sentWithLine: "Part of Step 2.2" });
   });
 });
 

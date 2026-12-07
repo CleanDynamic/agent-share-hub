@@ -39,6 +39,7 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
+import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { addFile, placeStepAfter, topSteps, buildSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, isCountedPrompt, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
@@ -654,6 +655,8 @@ function SandboxPageBody() {
     }
     return out;
   }, [madeFiles, madeNames]);
+  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
+  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
   const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null })), [mapPieces.files, madeFiles]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
@@ -3102,6 +3105,7 @@ function SandboxPageBody() {
             onAttach={pickForStep}
             onNameMade={onNameMade}
             madeNames={madeByStep}
+            outputs={groupOutputsByStep}
             onDropOnStep={(id, files) => void stepOf.dropOnStep(id, files)}
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}

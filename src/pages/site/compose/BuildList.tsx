@@ -70,6 +70,7 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND } from "@/lib/build/postRefs";
+import { parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -371,6 +372,8 @@ export interface BuildListProps {
   onNameMade?: (id: string) => void;
   /** TF-08: the names of the files each step makes, by step id. */
   madeNames?: Readonly<Record<string, readonly string[]>>;
+  /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
+  outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
   addSession?: Omit<AddSessionRowProps, "phone">;
   /** CA-14 P3: the sessions that are folded to their head, by key. Any session can be. */
@@ -693,12 +696,14 @@ function MentionedLine({ to, phone }: { to: string; phone: boolean }) {
 /* ── tiles inside tiles (CA-04 P2) ── */
 
 export const NEST_LIST_COPY = {
-  sendWithAbove: "Attach to the step above",
-  ownStep: "Make it its own step",
+  /** SW-02: "Send with Step 2", the number of the step above. */
+  sendWithAbove: (number: string) => STEP_GROUP_COPY.sentWithStep(number),
+  ownStep: STEP_GROUP_COPY.sendSeparately,
   copyTogether: "Copy together",
-  sentWith: (label: string) => `Attached to ${label}`,
-  nowSentWith: (name: string, label: string) => `${name} is now attached to ${label}.`,
-  nowOwnStep: (name: string) => `${name} is now its own step.`,
+  /** SW-02 (README Decision 10): a tile inside a step is part of it, "Part of Step 2". */
+  sentWith: (number: string) => STEP_GROUP_COPY.partOf(number),
+  nowSentWith: (_name: string, number: string) => `${STEP_GROUP_COPY.nowSentWith(number)}.`,
+  nowOwnStep: (_name: string) => `${STEP_GROUP_COPY.nowSeparate}.`,
   nowIn: (name: string, session: string) => `${name} is now in ${session}.`,
   copied: (name: string) => `Copied ${name} together.`,
 } as const;
@@ -757,7 +762,7 @@ function NestButtons({ step, phone }: { step: Step; phone: boolean }) {
         }}
       >
         <Icon size={size.icon} strokeWidth={1.6} aria-hidden="true" />
-        {own ? NEST_LIST_COPY.ownStep : NEST_LIST_COPY.sendWithAbove}
+        {own ? NEST_LIST_COPY.ownStep : NEST_LIST_COPY.sendWithAbove(above?.number ?? "")}
       </TextButton>
     </span>
   );
@@ -796,11 +801,22 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
-  if (!step.number && step.inside) return `${REF_KIND[step.kind] ?? "Prompt"} attached to ${step.inside.label}`;
+  if (step.inside) return [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
-/** A tile inside another: its eyebrow says what it is sent with; it has no number. It can hold more tiles. */
+/** SW-02: what a tile inside a step says of it: "Part of Step 2" (its number less its last part). */
+const insideWords = (step: Step): string => {
+  const parent = parentNumberOf(step.number);
+  return parent ? NEST_LIST_COPY.sentWith(parent) : `Part of ${step.inside?.label ?? "the step above"}`;
+};
+
+/** SW-02: a number inside a step ("1.2", "3.1"), in the inner tile's number style. */
+function InnerNumber({ number }: { number: string }) {
+  return <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>;
+}
+
+/** A tile inside another: its number in the step ("1.2") and the step it is part of. It can hold more tiles. */
 function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const focus = useItemRing(step.id);
   const nest = useNestTile(step.id);
@@ -815,7 +831,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${kind} attached to ${step.inside?.label ?? "a step"}: ${stepTitle(step)}`}
+      aria-label={`${[step.number ? stepLabel(step.number) : null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
       data-testid="sent-with-tile"
       data-kind={step.kind}
       data-skel-kind="nested"
@@ -853,7 +869,8 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
-        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{NEST_LIST_COPY.sentWith(step.inside?.label ?? "the step above")}</Quiet>
+        {step.number ? <InnerNumber number={step.number} /> : null}
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{insideWords(step)}</Quiet>
         <CardColour step={step} phone={props.phone} />
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
@@ -932,12 +949,58 @@ function SentWithSuggestions({ step, props }: { step: Step; props: BuildListProp
 function SentWithList({ step, props, indent: givenIndent }: { step: Step; props: BuildListProps; indent?: number }) {
   const INDENT = useTileIndent();
   const indent = givenIndent ?? INDENT;
-  if (!step.sentWith?.length) return null;
+  const sent = step.sentWith ?? [];
+  // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
+  const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
+  if (sent.length === 0 && outputs.length === 0) return null;
+  // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
+  const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
   return (
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {step.sentWith.map((tile) => (
+      {both && sent.length > 0 ? <div data-testid="group-label-sent"><Quiet>{STEP_GROUP_COPY.sentWith}</Quiet></div> : null}
+      {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
+      {both ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.output}</Quiet></div> : null}
+      {outputs.map((output) => (
+        <OutputTile key={output.id} output={output} of={step} props={props} />
+      ))}
+    </div>
+  );
+}
+
+/** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
+function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
+  const selected = props.selectedId === output.id;
+  const focus = useItemRing(output.id);
+  return (
+    <div
+      role="group"
+      aria-label={`${stepLabel(output.number)} · ${STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      data-testid="output-tile"
+      data-skel-kind="nested"
+      data-skel-id={output.id}
+      data-selected={selected ? "true" : undefined}
+      tabIndex={0}
+      {...focus.bind}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onSelect(output.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onSelect(output.id);
+        }
+      }}
+      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <InnerNumber number={output.number} />
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{STEP_GROUP_COPY.output}</Quiet>
+      </div>
+      <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
     </div>
   );
 }
@@ -1574,7 +1637,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <SentWithSuggestions step={step} props={props} />
@@ -1615,7 +1678,7 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
       {eyebrow ? <Quiet>{eyebrow}</Quiet> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         {/* Prompt 6 D5: a whole-pixel line (19 for 12px; the inherited 1.55 gave 18.6). */}
-        <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>
+        <InnerNumber number={number} />
         <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis }}>{stepTitle(step)}</span>
         {to ? <CardColour step={step} phone={phone} /> : null}
       </div>
@@ -1961,7 +2024,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       />
       {showText ? body(INDENT) : null}
       {after}
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot step={step} props={props} link={link ?? openLink(step, noun, props)} />
@@ -2120,7 +2183,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       ) : null}
       <LinkLines lines={[...callsOf(step.id, props.steps), ...definesOf(step.id, props.steps)]} onOpen={props.onSelect} indent={INDENT} />
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
-      <MadeLine names={props.madeNames?.[step.id]} />
+      <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot
@@ -2632,7 +2695,7 @@ export function BuildList(raw: BuildListProps) {
       return undefined;
     },
     send: async (id, parentId) => (await base.onNest?.(id, parentId, Number.MAX_SAFE_INTEGER)) ?? false,
-    sentLine: (id, parentId) => NEST_LIST_COPY.nowSentWith(labelOf(stepsById, id), labelOf(stepsById, parentId)),
+    sentLine: (id, parentId) => NEST_LIST_COPY.nowSentWith(labelOf(stepsById, id), stepsById.get(parentId)?.number ?? labelOf(stepsById, parentId)),
     say: setSaid,
     restOf: motion.restOf,
     slidesDone: () => motion.plan().slides.finished,
@@ -2710,7 +2773,7 @@ export function BuildList(raw: BuildListProps) {
   const move = (id: string, parentId: string | null, index: number) => {
     void props.onNest?.(id, parentId, index).then((done) => {
       if (!done) return;
-      setSaid(parentId ? NEST_LIST_COPY.nowSentWith(label(id), label(parentId)) : NEST_LIST_COPY.nowOwnStep(label(id)));
+      setSaid(parentId ? NEST_LIST_COPY.nowSentWith(label(id), tiles.get(parentId)?.number || label(parentId)) : NEST_LIST_COPY.nowOwnStep(label(id)));
       if (!parentId) showOwnStep(id);
     });
   };
