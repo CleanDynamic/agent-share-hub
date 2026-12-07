@@ -120,7 +120,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, tileStyle as tileCard } from "./tileRecipes";
+import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -149,12 +149,12 @@ export const TileVariantContext = createContext<TileVariant>({ variant: "list" }
 const ReaderContext = createContext<{ reader: boolean; copy?: (id: string) => void }>({ reader: false });
 const useReader = () => useContext(ReaderContext);
 /** A reader's menu is the piece menu (CS-05): the same items as on every piece. The List's own Copy answers for a step. */
-function ReaderMenu({ step, noun, phone }: { step: Step; noun: string; phone: boolean }) {
+function ReaderMenu({ step, noun, phone, inStep }: { step: Step; noun: string; phone: boolean; inStep?: { number: string; onOpen: () => void } }) {
   const { copy } = useReader();
   const own = useMemo(() => (copy ? { copy: (_size: WorkSize, piece: PieceRef) => (piece.id ? copy(piece.id) : undefined) } : {}), [copy]);
   return (
     <PieceActionsProvider value={own}>
-      <PieceMenu size="step" piece={{ id: step.id, name: stepLabel(step.number) }} phone={phone} />
+      <PieceMenu size="step" piece={{ id: step.id, name: stepLabel(step.number) }} phone={phone} inStep={inStep} />
     </PieceActionsProvider>
   );
 }
@@ -885,6 +885,10 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         {step.number ? <InnerNumber number={step.number} /> : null}
         <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{insideWords(step)}</Quiet>
         <CardColour step={step} phone={props.phone} />
+        {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
+        {props.reader && step.inside && parentNumberOf(step.number) ? (
+          <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
+        ) : null}
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
         {[kind === KIND_NAME.prompt ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
@@ -966,9 +970,22 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   // SW-02 (README Decision 1): a prompt's attachments are tiles of its step, numbered after the tiles nested in it. Drawing only:
   // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
   const shownAttachments = useShownAttachments(step);
+  const { variant } = useTileVariant();
   const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${2 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
+  // SW-03 P1: the map draws the instruction only (`GROUP_VARIANT_RULE`): what was sent with it and what came back are counted in
+  // its foot (`mapGroupCounts`). The attachments the builder chose to show with the Files and Picture parts stay drawn.
+  if (!drawsGroup(variant)) {
+    if (shownAttachments.length === 0) return null;
+    return (
+      <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
+        {shownAttachments.map((attachment) => (
+          <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
+        ))}
+      </div>
+    );
+  }
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
   // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
   const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
@@ -1481,7 +1498,10 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   const conversation = usePieceCountsLine("node", step.id);
   /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted. */
-  const counts = step.credit?.kind === "suggested" ? (conversation ? `${conversation} · ${STEP_USED}` : usedFooter(1)) : conversation;
+  const talk = step.credit?.kind === "suggested" ? (conversation ? `${conversation} · ${STEP_USED}` : usedFooter(1)) : conversation;
+  /* SW-03 P1: on the map a group's tiles are counted, not drawn. */
+  const group = useMapGroupCounts(step, props);
+  const counts = [group, talk].filter(Boolean).join(" · ") || null;
   return (
     <>
       <MapSettingsRows step={step} />
@@ -1490,6 +1510,19 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
       <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
     </>
   );
+}
+
+/**
+ * SW-03 P1: what the map's tile counts of its group: the tiles sent with it it does not draw (an attachment shown with the Files or
+ * Picture part is drawn, so not counted) and its outputs. A check's files are its test cases, counted by its own facts. Null on the
+ * List, where the whole group is drawn.
+ */
+function useMapGroupCounts(step: Step, props: BuildListProps): string | null {
+  const { variant } = useTileVariant();
+  const shown = useShownAttachments(step);
+  if (drawsGroup(variant) || step.inside || step.kind === "check") return null;
+  const sent = (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0) - shown.length;
+  return groupCounts({ sent, outputs: props.outputs?.[step.id]?.length ?? 0 });
 }
 
 /* ── a prompt's card ── */

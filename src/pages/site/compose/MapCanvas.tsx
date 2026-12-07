@@ -20,9 +20,10 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
-import { Fragment, forwardRef, memo, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createContext, Fragment, forwardRef, memo, useContext, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
+import { outputsOfFiles } from "@/lib/build/stepGroups";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure, type Rect } from "@/lib/build/mapGeometry";
 import { boxes, drawnFrames, MAP_LIMITS, nodeById, setCollapsed, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, MAP_LINES_COPY, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
@@ -201,6 +202,9 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 
 const NONE: readonly string[] = [];
+
+/** SW-03 P1: the files each step made, by step id, for the map's tiles to count in their feet ("2 outputs"). */
+const MapOutputsContext = createContext<ReturnType<typeof outputsOfFiles>>({});
 
 export function MapCanvas({
   layout: stored,
@@ -606,9 +610,11 @@ export function MapCanvas({
     canvasRef.current?.querySelectorAll<HTMLElement>('[data-testid="map-tile"] [tabindex="0"]').forEach((el) => el.setAttribute("tabindex", "-1"));
   });
   const hidden = hiddenCount(lines);
+  const outputs = useMemo(() => outputsOfFiles(steps, files), [steps, files]);
 
   return (
-    // The top padding leaves room for a frame's name tab, which sits across the canvas's top edge when a frame starts there.
+    <MapOutputsContext.Provider value={outputs}>
+    {/* The top padding leaves room for a frame's name tab, which sits across the canvas's top edge when a frame starts there. */}
     <div ref={wrap} data-testid="map-canvas-wrap" style={{ position: "relative", minWidth: 0, paddingTop: FRAME_TAB_ROOM }}>
       <div
         ref={canvasRef}
@@ -692,6 +698,7 @@ export function MapCanvas({
       ) : null}
       <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} words={words} pieces={pieces} />
     </div>
+    </MapOutputsContext.Provider>
   );
 }
 
@@ -736,6 +743,7 @@ function MeasuringLayer({
   scope: CSSProperties;
   words: ReadonlyMap<string, string[]> | null;
 }) {
+  const outputs = useContext(MapOutputsContext);
   return (
     <div ref={layerRef} aria-hidden="true" data-canvas-paint="" data-testid="map-measure" style={{ ...scope, position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden", pointerEvents: "none" }}>
       {tiles.map((request) => {
@@ -745,7 +753,7 @@ function MeasuringLayer({
           <div key={request.key} data-measure={request.key} data-measure-tile="" style={{ width: request.width, position: "absolute" }}>
             {step ? (
               <>
-                <StepTile tile={{ step }} steps={steps} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} />
+                <StepTile tile={{ step }} steps={steps} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} />
                 <TileWords words={words?.get(step.id)} />
               </>
             ) : result ? (
@@ -938,6 +946,7 @@ function BoxItemView({
   /** MS-13: a phone's stack: what each tile says in place of its lines. */
   words: ReadonlyMap<string, string[]> | null;
 }) {
+  const outputs = useContext(MapOutputsContext);
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
   const standsFor = region !== undefined && selected.includes(region);
@@ -1102,7 +1111,7 @@ function BoxItemView({
                 >
                   {step ? (
                     <>
-                      <StepTile tile={{ step }} steps={steps} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} />
+                      <StepTile tile={{ step }} steps={steps} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} />
                       <TileWords words={tileWords?.get(id)} />
                     </>
                   ) : result ? (
