@@ -8,6 +8,8 @@
 // source), cut down to what the comment box shows: the key text, the model and the tool. A suggestion's snapshot is the piece as the
 // commenter edited it; the piece it was made from is the quote beside it (`was`).
 
+import { groupChanges, readGroupFields, type GroupFields } from "@/lib/build/groupSnapshot";
+
 import type { BuildComment } from "./types";
 
 export type WorkKind = "quote" | "suggestion" | "output" | "rebuild";
@@ -16,7 +18,8 @@ export type MediaKind = "image" | "video" | "file";
 /** The piece a comment is about: a step by its node, a session or a part by its key. */
 export type PieceKey = { kind: "step"; id: string } | { kind: "session"; key: string } | { kind: "part"; key: string };
 
-export interface PieceSnapshot {
+/** SW-03 P2: a step's snapshot also carries its group (`GroupFields`): the tiles sent with it, with their roles, and its outputs named. */
+export interface PieceSnapshot extends GroupFields {
   /** A step's kind ("prompt", "agent", "manual", "code" …), or "session" or "part". */
   type: string;
   title: string | null;
@@ -168,6 +171,8 @@ function facts(snapshot: Pick<PieceSnapshot, "title" | "payload" | "steps">): st
 export function changedSince(snapshot: PieceSnapshot | null, live: PieceSnapshot | null): "same" | "changed" | "gone" {
   if (!live) return "gone";
   if (!snapshot) return "same";
+  // SW-03 P2: a step is a group, compared tile by tile; an old one-tile snapshot with the instruction only.
+  if (snapshot.type !== "session" && snapshot.type !== "part") return groupChanges(snapshot, live).length > 0 ? "changed" : "same";
   // A suggestion's snapshot is the edit, so it is compared against the piece it was made from.
   const was = snapshot.was ? { title: snapshot.was.title, payload: snapshot.was.payload, steps: snapshot.steps } : snapshot;
   return facts(was) === facts(live) ? "same" : "changed";
@@ -193,6 +198,7 @@ export function readSnapshot(raw: unknown): PieceSnapshot | null {
     note: typeof value.note === "string" ? value.note : null,
     payload: shape(payload),
     ...(steps ? { steps } : null),
+    ...readGroupFields(raw),
     ...(wasRaw ? { was: { title: typeof wasRaw.title === "string" ? wasRaw.title : null, payload: shape(typeof wasRaw.payload === "object" && wasRaw.payload !== null ? (wasRaw.payload as Record<string, unknown>) : {}) } } : null),
   };
 }

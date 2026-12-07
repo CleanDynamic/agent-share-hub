@@ -4,6 +4,8 @@
 
 import type { PieceDirectory, PieceView } from "@/components/social/pieces";
 import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
+import { groupSnapshotOf, type GroupOutputRef } from "@/lib/build/groupSnapshot";
+import { outputsOfFiles, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { NODES_MAX_BYTES, snapshotBytes } from "@/lib/library/savedItems";
 import type { PieceKey } from "@/lib/social";
@@ -15,6 +17,8 @@ interface DirectoryInput {
   groups: readonly SessionGroup[];
   making: unknown;
   build: { id: string; title?: string | null; slug: string | null };
+  /** SW-03 P2: the build's files, so a step's outputs are named in its snapshot and can be picked as where an output came from. */
+  files?: readonly { id: string; name: string; madeBy?: string | null }[];
 }
 
 /** CS-13b: a step as a copy keeps it (the kind, the title, the key text, the model and the tool, and what is inside it), so a quote or a suggestion of a session or a part can be drawn in full from the comment alone. */
@@ -40,27 +44,50 @@ function* walk(steps: readonly ReaderStep[]): Generator<ReaderStep> {
   }
 }
 
-export function buildPieceDirectory({ steps, groups, making, build }: DirectoryInput): PieceDirectory {
+/** A tile's own facts, as a snapshot keeps them. */
+const tileSnapOf = (entry: ReaderStep) => ({ id: entry.step.id, type: entry.step.kind, title: entry.title, note: null, payload: { text: entry.step.text, ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) }, number: entry.step.number });
+
+export function buildPieceDirectory({ steps, groups, making, build, files = [] }: DirectoryInput): PieceDirectory {
   const source = { build_id: build.id, build_title: build.title ?? null, build_slug: build.slug };
   const views = new Map<string, PieceView>();
   const stepViews: PieceView[] = [];
   const titles = new Map<string, string>();
 
+  const outputs = outputsOfFiles(steps.map((entry) => entry.step), files);
+  const top = new Set(steps.map((entry) => entry.step.id));
+  const add = (view: PieceView) => {
+    if (views.has(keyOf(view.key))) return;
+    views.set(keyOf(view.key), view);
+    stepViews.push(view);
+  };
   for (const entry of walk(steps)) {
     const { step } = entry;
-    const view: PieceView = {
-      key: { kind: "step", id: step.id },
-      size: "step",
-      name: `Step ${step.number}`,
-      badge: step.number,
-      title: entry.title,
-      snapshot: { type: step.kind, title: entry.title, note: null, payload: { text: step.text, model: step.model, tool: step.tool }, source },
-      ref: { id: step.id, name: `Step ${step.number}` },
-    };
+    const head = { type: step.kind, title: entry.title, note: null, payload: { text: step.text, model: step.model, tool: step.tool }, source };
+    /* SW-03 P2: a top-level step's snapshot is its group: the tiles sent with it, its attachments, and its outputs named. */
+    const attachments = step.attachments ?? [];
+    const made: GroupOutputRef[] = outputs[step.id] ?? [];
+    /* Every top-level step heads a group, even a group of one, so a tile added to it later reads as added. */
+    const grouped = top.has(step.id);
+    const at = (i: number) => `${step.number}.${i}`;
+    const snapshot = grouped
+      ? groupSnapshotOf(
+          head,
+          step.number,
+          [
+            ...entry.sentWith.map(tileSnapOf),
+            ...attachments.map((attachment, i) => ({ id: attachment.id, type: "document", title: attachment.name, note: attachment.note ?? null, payload: {}, number: at(2 + entry.sentWith.length + i) })),
+          ],
+          made,
+        )
+      : head;
+    add({ key: { kind: "step", id: step.id }, size: "step", name: `Step ${step.number}`, badge: step.number, title: entry.title, snapshot, ref: { id: step.id, name: `Step ${step.number}` } });
     titles.set(step.number, entry.title);
-    if (!views.has(keyOf(view.key))) {
-      views.set(keyOf(view.key), view);
-      stepViews.push(view);
+    /* An attachment and an output are tiles of the group too: named "Step 1.4", so an output in a comment can come from one. */
+    if (!top.has(step.id)) continue;
+    const tiles = [...attachments.map((attachment, i) => ({ id: attachment.id, number: at(2 + entry.sentWith.length + i), name: attachment.name })), ...made];
+    for (const tile of tiles) {
+      const name = `Step ${tile.number}`;
+      add({ key: { kind: "step", id: tile.id }, size: "step", name, badge: tile.number, title: tile.name, snapshot: { type: "document", title: tile.name, note: STEP_GROUP_COPY.partOf(step.number), payload: {}, source }, ref: { id: tile.id, name } });
     }
   }
 

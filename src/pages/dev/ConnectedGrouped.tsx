@@ -260,7 +260,7 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
   const oneMaking = useMemo<Making>(() => ({ ...making, session_order: [GROUPED_S[0]], sessions_meta: { [GROUPED_S[0]]: making.sessions_meta?.[GROUPED_S[0]] } }) as Making, [making]);
   const oneView = useMemo(() => stepsViewOf(sessionOneTree(tree), oneMaking), [tree, oneMaking]);
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
-  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? groups, making, build: GROUPED_BUILD }), [view, groups, making]);
+  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? groups, making, build: GROUPED_BUILD, files: view.map.files }), [view, groups, making]);
   const piece = directory.get({ kind: "step", id: one.id });
   const snapshot = piece?.snapshot ?? { type: "prompt", title: stepTitle(one), payload: { text: one.text } };
   const quote = row("e1", { ...person("sam", "Sam"), buildId: GROUPED_BUILD.id, nodeId: one.id, workKind: "quote", snapshot: snapshot as unknown as Record<string, unknown>, body: "" });
@@ -355,7 +355,7 @@ export function WindowsShot({ which }: { which: string | null }) {
 
 /** The comment that quotes Step 2, over the build page's List with each piece's count. */
 export function GroupedCommentsShot({ view, phone }: { view: BuildStepsView; phone: boolean }) {
-  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? view.map.groups ?? [], making: view.making, build: GROUPED_BUILD }), [view]);
+  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? view.map.groups ?? [], making: view.making, build: GROUPED_BUILD, files: view.map.files }), [view]);
   const rows = useMemo<BuildComment[]>(
     () =>
       GROUPED_COMMENTS.map((entry) =>

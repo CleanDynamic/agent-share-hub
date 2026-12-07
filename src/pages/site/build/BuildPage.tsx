@@ -681,8 +681,9 @@ function BuildPageBody() {
       }
       const id = address.id;
       if (reader) {
-        const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[] }[]): boolean =>
-          list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list));
+        // SW-03 P3: a tile inside a step (Step 2.3) is found in its group, which `StepsList` scrolls to.
+        const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[]; sentWith?: readonly unknown[] }[]): boolean =>
+          list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list) || inSteps((entry.sentWith ?? []) as typeof list));
         const inNeed = reader.need.some((group) => group.rows.some((row) => row.id === id));
         if (inSteps(reader.steps) || inNeed) {
           setTab("anatomy");
