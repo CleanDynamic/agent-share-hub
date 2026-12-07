@@ -28,11 +28,11 @@ const tree = (): NodeTree[] => [
   node("c1", "code", { source: "run()" }, 1, null, [node("d1", "dataset", { step: true, description: "Tickets" }, 1, "c1", [], "tickets.csv"), node("r1", "repo", { step: true, url: "https://github.com/a/b" }, 2, "c1", [], "a/b")], "Router"),
 ];
 
-function open(id: string) {
+function open(id: string, nodes: NodeTree[] = tree()) {
   const onGo = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PartWindow steps={buildSteps(tree())} groups={[]} open={refTo({ kind: "node", id })} onClose={vi.fn()} onGo={onGo} audience="maker" />
+      <PartWindow steps={buildSteps(nodes)} groups={[]} open={refTo({ kind: "node", id })} onClose={vi.fn()} onGo={onGo} audience="maker" />
     </QueryClientProvider>,
   );
   return onGo;
@@ -53,5 +53,12 @@ describe("the windows of a group (SW-02 P4)", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Step 1.2 · Dataset · Part of Step 1");
     fireEvent.click(within(screen.getByTestId("part-of-row")).getByTestId("part-row"));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "c1" }));
+  });
+
+  it("calls a check's files its test cases, numbered inside it", () => {
+    open("k1", [node("k1", "eval_run", { tested: "Routes right", passing: "38 of 40" }, 1, null, [node("f1", "document", { step: true, title: "cases.csv" }, 1, "k1")], "Accuracy")]);
+    expect(screen.getByText("Test cases")).toBeTruthy();
+    expect(screen.queryByText("Sent with it")).toBeNull();
+    expect(within(screen.getByTestId("sent-with-rows")).getByTestId("part-row").textContent).toContain("1.2");
   });
 });

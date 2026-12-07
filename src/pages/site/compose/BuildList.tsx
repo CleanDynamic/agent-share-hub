@@ -70,7 +70,7 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -967,9 +967,11 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   if (sent.length === 0 && outputs.length === 0) return null;
   // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
   const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
+  // A check's files are its test cases: always named so, as they are not tiles sent with an instruction.
+  const check = step.kind === "check" && sent.length > 0;
   return (
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {both && sent.length > 0 ? <div data-testid="group-label-sent"><Quiet>{STEP_GROUP_COPY.sentWith}</Quiet></div> : null}
+      {(both || check) && sent.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}

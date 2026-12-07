@@ -38,7 +38,7 @@ import { TileCostLines } from "@/components/build/CostLines";
 import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, questionTypeLabel, sourceNote, sureOf } from "@/lib/build/decision";
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { insideLabelOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { modelLabel } from "@/lib/models/registry";
 import { APPROVALS_COPY } from "@/lib/build/agentFields";
@@ -578,7 +578,7 @@ export function SentWithSection({ step, onGo }: { step: Step; onGo?: (to: string
   const tiles = step.sentWith ?? [];
   if (tiles.length === 0) return null;
   return (
-    <Section label={STEP_GROUP_COPY.sentWith}>
+    <Section label={insideLabelOf(step)}>
       <div data-testid="sent-with-rows" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
         {tiles.map((tile) => (
           <GoRow key={tile.id} number={tile.number} title={stepTitle(tile)} kind={REF_KIND[tile.kind] ?? "Prompt"} onGo={() => onGo?.(refTo({ kind: "node", id: tile.id }))} />

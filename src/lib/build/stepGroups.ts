@@ -117,6 +117,8 @@ export const parentNumberOf = (number: string): string | null => (number.include
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => `Part of ${stepLabel(number)}`,
   sentWith: "Sent with it",
+  /** A check's files are the cases it was run on, not tiles sent with an instruction: they keep their numbers (Decision 15). */
+  testCases: "Test cases",
   output: "Output",
   sentWithStep: (number: string) => `Send with ${stepLabel(number)}`,
   sendSeparately: "Send separately",
@@ -124,6 +126,9 @@ export const STEP_GROUP_COPY = {
   nowSentWith: (number: string) => `Sent with ${stepLabel(number)}`,
   nowSeparate: "Sent separately",
 } as const;
+
+/** What the tiles inside a step are called: a check's are its test cases; anything else's were sent with it. */
+export const insideLabelOf = (step: Pick<Step, "kind">): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.sentWith);
 
 /** A file a step made, as the List draws it under the step: its number in the group and its name. */
 export interface GroupOutput {

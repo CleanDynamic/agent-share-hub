@@ -147,6 +147,13 @@ describe("the List (CA-04 P2)", () => {
     expect(screen.queryByRole("menuitem", { name: NEST_LIST_COPY.ownStep })).toBeNull();
   });
 
+  it("SW-02: labels a check's files Test cases, numbered inside it", () => {
+    list(buildSteps([node("p1", "prompt", { text: "go" }, 1), node("k1", "eval_run", { tested: "Routes right", passing: "38 of 40" }, 2, null, [node("f1", "document", { step: true, title: "cases.csv" }, 1, "k1")])]));
+    const check = screen.getByRole("group", { name: /^Step 2:/ });
+    expect(within(check).getByTestId("group-label-sent").textContent).toBe("Test cases");
+    expect(within(check).getByTestId("sent-with-tile").textContent).toContain("2.2");
+  });
+
   it("offers nothing to move in a one-step build", () => {
     list(buildSteps([node("p1", "prompt", { text: "Only one." }, 1)]));
     expect(screen.queryByTestId("drag-handle")).toBeNull();
