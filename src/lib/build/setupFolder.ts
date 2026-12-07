@@ -8,7 +8,8 @@
 import { HOOK_EVENTS, pluginInstallLine, type SetupRule, type SetupServer } from "./setup";
 import type { ReaderSetupItem } from "./readerSteps";
 import type { ZipEntry } from "./zip";
-import { REBUILD_COPY, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
+import { HARNESS_MAP, REBUILD_COPY, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
+import type { ApprovalMode } from "./agentFields";
 
 const EVENT_OF: Record<string, string> = Object.fromEntries(Object.entries(HOOK_EVENTS).map(([event, words]) => [words, event]));
 
@@ -38,15 +39,33 @@ export function mcpJson(servers: readonly SetupServer[]): string {
   return `${JSON.stringify({ mcpServers }, null, 2)}\n`;
 }
 
-/** The .claude/settings.json the rules make: each as a command hook on its event, its filter as the matcher. */
-export function settingsJson(rules: readonly SetupRule[]): string {
+/**
+ * The .claude/settings.json the rules make: each as a command hook on its event, its filter as the matcher. SW-01 P5: with a
+ * permission mode, `permissions.defaultMode` too (Claude Code's settings reference); no rules, no `hooks` key.
+ */
+export function settingsJson(rules: readonly SetupRule[], defaultMode?: string | null): string {
   const hooks: Record<string, { matcher?: string; hooks: { type: "command"; command: string }[] }[]> = {};
   for (const rule of rules) {
     const event = EVENT_OF[rule.when] ?? rule.when;
     (hooks[event] ??= []).push({ ...(rule.filter ? { matcher: rule.filter } : null), hooks: [{ type: "command", command: rule.command }] });
   }
-  return `${JSON.stringify({ hooks }, null, 2)}\n`;
+  return `${JSON.stringify({ ...(defaultMode ? { permissions: { defaultMode } } : null), ...(rules.length > 0 || !defaultMode ? { hooks } : null) }, null, 2)}\n`;
 }
+
+/**
+ * SW-01 P5: the sessions' approvals in a harness's own setting, where its documentation names the file and key
+ * (`approvalSetting`): the harness's name for the mode, or the line that says why it is not carried. A harness that documents no
+ * setting names it as not carried, as any other fact that cannot be.
+ */
+export function approvalSettingFor(mode: ApprovalMode | null | undefined, entry: HarnessEntry): { value?: string; notCarried?: string } {
+  if (!mode) return {};
+  const own = entry.approvalModes?.[mode];
+  if (!own || !entry.approvalSetting) return { notCarried: notCarriedLine("approvalModes", entry) };
+  if (!entry.approvalSetting.modes.includes(mode)) return { notCarried: `${notCarriedLine("approvalModes", entry).split(":")[0]} (${own}): ${entry.approvalSetting.otherwise}` };
+  return { value: own };
+}
+
+const CLAUDE_CODE = HARNESS_MAP.find((entry) => entry.harness === "claude-code") as HarnessEntry;
 
 /** SV-27 P6: "Install the email-triage skill from ClawHub." */
 export const installLine = (item: Pick<ReaderSetupItem, "name" | "registry" | "skillName">): string => `Install the ${item.skillName ?? item.name} skill from ${item.registry ?? "its registry"}.`;
@@ -62,8 +81,11 @@ export const pluginsToInstall = (items: readonly ReaderSetupItem[]): string | nu
  * folder, and the MCP servers and hooks only where its file takes the same shape as Claude Code's. Whatever has no documented
  * equivalent is left out and listed in NOT-CARRIED.md at the root. Claude Code (or no entry) is the folder as it always was.
  */
-export async function setupFolderFor(items: readonly ReaderSetupItem[], load: (url: string) => Promise<Uint8Array | null>, entry?: HarnessEntry | null): Promise<{ entries: ZipEntry[]; missing: string[]; notCarried: string[] }> {
-  if (!entry || entry.harness === "claude-code") return { ...(await setupFolder(items, load)), notCarried: [] };
+export async function setupFolderFor(items: readonly ReaderSetupItem[], load: (url: string) => Promise<Uint8Array | null>, entry?: HarnessEntry | null, approvals?: ApprovalMode | null): Promise<{ entries: ZipEntry[]; missing: string[]; notCarried: string[] }> {
+  if (!entry || entry.harness === "claude-code") {
+    const folder = await setupFolder(items, load, approvals);
+    return { ...folder, notCarried: folder.entries.some((file) => file.path === REBUILD_COPY.file) ? [approvalSettingFor(approvals, CLAUDE_CODE).notCarried as string] : [] };
+  }
   const encoder = new TextEncoder();
   const entries: ZipEntry[] = [];
   const missing: string[] = [];
@@ -115,6 +137,8 @@ export async function setupFolderFor(items: readonly ReaderSetupItem[], load: (u
     else note(notCarriedLine("mcpConfig", entry));
   }
   const rules = shared.flatMap((item) => (item.kind === "rule" && item.rule ? [item.rule] : []));
+  const approval = approvalSettingFor(approvals, entry);
+  if (approval.notCarried) note(approval.notCarried);
   if (rules.length > 0) {
     if (entry.hooks && entry.hooksJson) entries.push({ path: entry.hooks, data: encoder.encode(settingsJson(rules)) });
     else if (entry.hooks) note(`Hooks (${rules.length}): declare them in ${entry.hooks}; its format is not Claude Code's, so they are not written here`);
@@ -124,8 +148,8 @@ export async function setupFolderFor(items: readonly ReaderSetupItem[], load: (u
   return { entries, missing, notCarried };
 }
 
-/** The folder's entries, in order: instructions, skills, .mcp.json, .claude/settings.json. */
-export async function setupFolder(items: readonly ReaderSetupItem[], load: (url: string) => Promise<Uint8Array | null>): Promise<{ entries: ZipEntry[]; missing: string[] }> {
+/** The folder's entries, in order: instructions, skills, .mcp.json, .claude/settings.json (SW-01: with the sessions' permission mode). */
+export async function setupFolder(items: readonly ReaderSetupItem[], load: (url: string) => Promise<Uint8Array | null>, approvals?: ApprovalMode | null): Promise<{ entries: ZipEntry[]; missing: string[] }> {
   const encoder = new TextEncoder();
   const entries: ZipEntry[] = [];
   const missing: string[] = [];
@@ -158,6 +182,8 @@ export async function setupFolder(items: readonly ReaderSetupItem[], load: (url:
   const servers = shared.flatMap((item) => (item.kind === "server" && item.server ? [item.server] : []));
   if (servers.length > 0) entries.push({ path: ".mcp.json", data: encoder.encode(mcpJson(servers)) });
   const rules = shared.flatMap((item) => (item.kind === "rule" && item.rule ? [item.rule] : []));
-  if (rules.length > 0) entries.push({ path: ".claude/settings.json", data: encoder.encode(settingsJson(rules)) });
+  const approval = approvalSettingFor(approvals, CLAUDE_CODE);
+  if (rules.length > 0 || approval.value) entries.push({ path: ".claude/settings.json", data: encoder.encode(settingsJson(rules, approval.value)) });
+  if (approval.notCarried) entries.push({ path: REBUILD_COPY.file, data: encoder.encode(`# ${REBUILD_COPY.notCarried}\n\n- ${approval.notCarried}\n`) });
   return { entries, missing };
 }

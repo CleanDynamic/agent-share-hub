@@ -440,7 +440,7 @@ export interface PromptSession {
  * session reads the session's until it names one, F37), How it was run (a model on the maker's own computer, or with open
  * weights), Uses, Makes and Goes into. The window saves as it goes, so these call their handlers as they are used, as Details did.
  */
-export function PromptEdits({ view, handlers, phone, session }: { view: Extract<DetailsView, { kind: "prompt" }>; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null }) {
+export function PromptEdits({ view, handlers, phone, session, hideModel = false }: { view: Extract<DetailsView, { kind: "prompt" }>; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null; /** SW-01 P2: the window draws the session's line (`SessionSettingsLine`) in place of Model. */ hideModel?: boolean }) {
   const [openModel, setOpenModel] = useState(0);
   const tool = view.tool ?? session?.tool ?? null;
   const fromSession = !view.model && session?.model ? session.model : null;
@@ -448,6 +448,7 @@ export function PromptEdits({ view, handlers, phone, session }: { view: Extract<
   return (
     <>
       {/* F33: the label above the control, as every field in the window; F36: the one Model section. */}
+      {hideModel ? null : (
       <Block label={PROMPT_EDIT_COPY.model}>
         <BlockHead label={PROMPT_EDIT_COPY.model} />
         <ModelPicker tool={tool} value={view.model} onChange={(model) => handlers.onModel(view.id, model)} phone={phone} name="Model" openSignal={openModel} anyWithoutTool field />
@@ -458,6 +459,7 @@ export function PromptEdits({ view, handlers, phone, session }: { view: Extract<
         ) : null}
         <PairNote tool={tool} model={view.model} phone={phone} onChange={() => setOpenModel((n) => n + 1)} onRemove={() => handlers.onModel(view.id, null)} />
       </Block>
+      )}
       {view.modelRun && handlers.onModelRun ? (
         <Block label="How it was run" testId="edit-model-run">
           <ModelRunFields id={view.id} run={view.modelRun.run} hosts={view.modelRun.hosts} phone={phone} onChange={(run) => handlers.onModelRun?.(view.id, run)} />

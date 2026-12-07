@@ -457,7 +457,8 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 }
 
-function excludedModels(making: unknown): string[] {
+/** The models the builder left out of Made with (`making.excluded_models`). */
+export function excludedModelsOf(making: unknown): string[] {
   if (!making || typeof making !== "object" || Array.isArray(making)) return [];
   return asStrings((making as { excluded_models?: unknown }).excluded_models);
 }
@@ -503,7 +504,7 @@ export async function refreshMakingStats(buildId: string): Promise<void> {
       if (error) throw error;
       if (!data) throw new Error("build not readable");
 
-      const excluded = excludedModels(data.making);
+      const excluded = excludedModelsOf(data.making);
       const isExcluded = (name: string) => has(excluded, name);
 
       const modelsUsed: string[] = [];
@@ -575,7 +576,7 @@ async function readMadeWith(operation: string, buildId: string): Promise<{ state
   const { data, error } = await buildsMaking().select("made_with, making").eq("id", buildId).maybeSingle();
   if (error) throw buildLayerError(operation, error);
   if (!data) throw buildLayerError(operation, new Error("That build is no longer available."));
-  return { state: { madeWith: asStrings(data.made_with), excluded: excludedModels(data.making) }, making: data.making };
+  return { state: { madeWith: asStrings(data.made_with), excluded: excludedModelsOf(data.making) }, making: data.making };
 }
 
 /** What a step of `makingStep` writes (null: nothing) and what it resolves with. */

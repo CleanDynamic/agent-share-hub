@@ -45,6 +45,9 @@ export const groupedMaking: Making = {
       title: "Build the router",
       workstream: GROUPED_PART,
       ownCopy: "owner/support-bot",
+      // SW-01: what the session holds for every step: its effort and its approvals.
+      effort: "high",
+      approval_mode: "risky",
       outputs: [GROUPED_COMMIT],
       showOutputs: true,
     },

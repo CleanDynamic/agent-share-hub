@@ -40,6 +40,9 @@ import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib
 import { REF_KIND } from "@/lib/build/postRefs";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { modelLabel } from "@/lib/models/registry";
+import { APPROVALS_COPY } from "@/lib/build/agentFields";
+import { approvalWithHarness } from "@/lib/build/harnessMap";
+import { FACTS_COPY } from "@/lib/build/sessionFacts";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -544,6 +547,13 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
     <>
       <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
       {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
+      {/* SW-01 P1: what the session holds for every step: its effort and its approvals, each a section of label and value. */}
+      {group.extras?.effort && group.extras.effort !== "default" ? <p data-testid="session-effort" style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{FACTS_COPY.effort(group.extras.effort)}</p> : null}
+      {group.extras?.approval_mode ? (
+        <Section label={APPROVALS_COPY.label}>
+          <p data-testid="session-approvals" style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>{approvalWithHarness(group.extras.approval_mode, group.tool)}</p>
+        </Section>
+      ) : null}
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
       <Section label={PART_WINDOW_COPY.tiles}>
         <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>

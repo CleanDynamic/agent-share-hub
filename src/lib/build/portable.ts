@@ -28,6 +28,11 @@
 // choices before the first fork has ever been exported.
 
 import { SITE_URL } from "@/lib/site";
+import { approvalWithHarness } from "./harnessMap";
+import { effectiveSettings } from "./effectiveSettings";
+import { buildSteps, groupKind, sessionGroups, shownGroups } from "./graph";
+import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
+import { EFFORT_LABEL } from "./tileExtras";
 import type {
   Build,
   BuildEvent,
@@ -67,7 +72,18 @@ export interface PortableNode {
   title: string;
   note: string | null;
   payload: Record<string, unknown>;
+  /** SW-01 P5: a prompt in a session, the model and effort it ran on (`effectiveSettings`). Absent outside a session. */
+  ran_with?: { model: string | null; effort: string | null };
   children: PortableNode[];
+}
+
+/** SW-01 P5: a session's own facts, written once: what every step in it shares. */
+export interface PortableSession {
+  number: number;
+  harness: string | null;
+  model: string | null;
+  effort: string | null;
+  approvals: string | null;
 }
 
 export interface PortableEvent {
@@ -84,6 +100,8 @@ export interface PortableBuild {
   source_url: string;
   build: PortableBuildHeader;
   nodes: PortableNode[];
+  /** SW-01 P5: the build's sessions, each once. Absent when it has none. */
+  sessions?: PortableSession[];
   events: PortableEvent[];
 }
 
@@ -138,6 +156,8 @@ interface Context {
   origin: string;
   pathById: Map<string, string>;
   typesByKey: Map<string, NodeType>;
+  /** SW-01 P5: what each prompt in a session ran on, by node id. */
+  ranWith?: Map<string, { model: string | null; effort: string | null }>;
 }
 
 // --- payload rewriting -------------------------------------------------------
@@ -254,12 +274,14 @@ function indexPaths(nodes: NodeTree[], prefix: string, into: Map<string, string>
 
 function portableNode(node: NodeTree, path: string, context: Context): PortableNode {
   const nodeType = context.typesByKey.get(node.type);
+  const ranWith = context.ranWith?.get(node.id);
   return {
     path,
     type: node.type,
     title: node.title,
     note: node.note ?? null,
     payload: rewritePayload(node.payload, fieldsOf(nodeType), context),
+    ...(ranWith ? { ran_with: ranWith } : null),
     children: ordered(node.children).map((child, index) =>
       portableNode(child, `${path}.${index + 1}`, context)
     ),
@@ -301,6 +323,38 @@ function portableEvents(events: BuildEvent[], context: Context): PortableEvent[]
 }
 
 /**
+ * SW-01 P5: the sessions' own facts, once each, and the model and effort each prompt in a session ran on, read through
+ * `effectiveSettings`. A record with no making (or no session) has neither, and exports exactly as before.
+ */
+function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; ranWith: Map<string, { model: string | null; effort: string | null }> } {
+  const making = (record.build as { making?: unknown }).making as Making | undefined;
+  const ranWith = new Map<string, { model: string | null; effort: string | null }>();
+  if (!making || typeof making !== "object") return { sessions: [], ranWith };
+  const steps = buildSteps(record.tree);
+  const groups = sessionGroups(steps, Array.isArray(making.sessions) ? making.sessions : [], making.session_tools ?? {}, sessionsMetaOf(making), sessionOrderOf(making), storedWorkstreamsOf(making));
+  const sessions = shownGroups(groups)
+    .filter((group) => groupKind(group) !== "legacy")
+    .map((group) => ({
+      number: group.number,
+      harness: group.tool,
+      model: group.model,
+      effort: group.extras?.effort && group.extras.effort !== "default" ? EFFORT_LABEL[group.extras.effort] : null,
+      approvals: group.extras?.approval_mode ? approvalWithHarness(group.extras.approval_mode, group.tool) : null,
+    }));
+  const walk = (list: typeof steps) => {
+    for (const step of list) {
+      if (step.kind === "prompt") {
+        const read = effectiveSettings({ steps, groups }, step.id);
+        if (read?.session) ranWith.set(step.id, { model: read.model, effort: read.effort ? EFFORT_LABEL[read.effort] : null });
+      }
+      walk([...step.children, ...(step.sentWith ?? [])]);
+    }
+  };
+  walk(steps);
+  return { sessions, ranWith };
+}
+
+/**
  * A loaded build record as the portable envelope.
  *
  * Takes the record whole rather than fetching anything: the page has already
@@ -312,10 +366,12 @@ export function toPortable(record: BuildRecord, options: PortableOptions = {}): 
   const pathById = new Map<string, string>();
   indexPaths(record.tree, "", pathById);
 
+  const settings = sessionSettingsOf(record);
   const context: Context = {
     origin,
     pathById,
     typesByKey: new Map(record.nodeTypes.map((type) => [type.key, type])),
+    ranWith: settings.ranWith,
   };
 
   return {
@@ -326,6 +382,7 @@ export function toPortable(record: BuildRecord, options: PortableOptions = {}): 
     nodes: ordered(record.tree).map((node, index) =>
       portableNode(node, String(index + 1), context)
     ),
+    ...(settings.sessions.length > 0 ? { sessions: settings.sessions } : null),
     events: portableEvents(record.events, context),
   };
 }
@@ -530,6 +587,16 @@ export function toMarkdown(portable: PortableBuild): string {
     lines.push("");
   }
 
+  // SW-01 P5: each session's own facts once; each prompt below says the model and effort it ran on.
+  if (portable.sessions?.length) {
+    lines.push("## Sessions", "");
+    for (const session of portable.sessions) {
+      const facts = [session.harness, session.model, session.effort ? `${session.effort} effort` : null, session.approvals ? `Approvals: ${session.approvals}` : null].filter(Boolean);
+      lines.push(`- Session ${session.number}${facts.length > 0 ? `: ${facts.join(" · ")}` : ""}`);
+    }
+    lines.push("");
+  }
+
   lines.push("## Steps", "");
   if (steps.length === 0) {
     lines.push("This build has no nodes yet.", "");
@@ -540,6 +607,9 @@ export function toMarkdown(portable: PortableBuild): string {
       lines.push(`${hashes} ${node.path}. ${node.title}`, "");
       lines.push(`*${node.type}*`, "");
       if (node.note) lines.push(node.note, "");
+      if (node.ran_with && (node.ran_with.model || node.ran_with.effort)) {
+        lines.push(`- Ran with: ${[node.ran_with.model, node.ran_with.effort ? `${node.ran_with.effort} effort` : null].filter(Boolean).join(" · ")}`, "");
+      }
       const payload = payloadLines(node, titleByPath);
       if (payload.length > 0) lines.push(...payload, "");
     }

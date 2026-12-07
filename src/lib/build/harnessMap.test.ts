@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { assistantTree } from "@/dev/fixtures/deployment/assistant";
 import { TOOLS } from "@/lib/tools/registry";
 
-import { HARNESS_MAP, harnessEntry, mappedHarnesses, notCarriedLine } from "./harnessMap";
+import { HARNESS_MAP, approvalWithHarness, harnessEntry, mappedHarnesses, notCarriedLine } from "./harnessMap";
 import type { ReaderSetupItem } from "./readerSteps";
 import { setupFolder, setupFolderFor } from "./setupFolder";
 import { setupPromptOf } from "./setupPrompt";
@@ -94,5 +94,14 @@ describe("harnessMap", () => {
     expect(prompt.text).toContain("Create CLAUDE.md with this content:");
     expect(prompt.text).toContain("Let it act without asking (in Claude Code: bypassPermissions).");
     expect(prompt.text).toContain("Add the skill inbox-zero in .claude/skills/inbox-zero/: sorts the inbox.");
+  });
+});
+
+describe("SW-01 P1: approvalWithHarness", () => {
+  it("says the harness's own name beside the plain label, and the label alone where it documents none", () => {
+    expect(approvalWithHarness("risky", "claude-code")).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(approvalWithHarness("risky", "Claude Code")).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(approvalWithHarness("every", "devin-desktop")).toBe("Asks before every action");
+    expect(approvalWithHarness("full", null)).toBe("Full access, never asks");
   });
 });

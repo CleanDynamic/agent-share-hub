@@ -23,6 +23,7 @@ import {
   savePromptText,
   setPromptModel,
   swapMoves,
+  takeSuggestion,
 } from "./composePrompts";
 import type { SessionPrompt } from "./sessions";
 import type { BuildNode, NodeTree } from "./types";
@@ -193,5 +194,18 @@ describe("moving", () => {
       { id: "b", parent_id: null, position: 6 },
       { id: "c", parent_id: null, position: 5 },
     ]);
+  });
+});
+
+describe("SW-01 P5: a suggested model is an override on that step", () => {
+  it("writes the step's own model, and a model held in settings takes it too; the session is never touched", async () => {
+    upsertNode.mockImplementation(async (row: unknown) => row);
+    const plain = node({ id: "p1", payload: { text: "x", session: "typed-a" } });
+    const wrote = (await takeSuggestion(plain, { text: "x", model: "Opus 5.5" }, { by: "sam" })) as unknown as { payload: Record<string, unknown> };
+    expect(wrote.payload).toMatchObject({ model: "Opus 5.5", session: "typed-a" });
+    const held = node({ id: "p2", payload: { text: "x", session: "typed-a", settings: { model: "Haiku 5.5", effort: "low", instructions: "" } } });
+    const again = (await takeSuggestion(held, { text: "x", model: "Opus 5.5" }, { by: "sam" })) as unknown as { payload: Record<string, unknown> };
+    expect(again.payload.settings).toEqual({ model: "Opus 5.5", effort: "low", instructions: "" });
+    expect(again.payload.model).toBe("Opus 5.5");
   });
 });

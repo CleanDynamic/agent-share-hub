@@ -186,6 +186,8 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
 export const WINDOW_KEYS = [
   "prompt-reader",
   "prompt-maker",
+  /** SW-01: Step 2, in Session 2 (Claude Code, Sonnet 5.5, high effort): "From Session 2" in the maker's window. */
+  "prompt-maker-s2",
   "session",
   "edit-tool",
   "edit-agent",
@@ -217,7 +219,12 @@ export function WindowsShot({ which }: { which: string | null }) {
   let body: ReactNode;
   if (key === "prompt-reader") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="reader" onClose={none} onNavigate={none} />;
   else if (key === "prompt-maker") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
-  else if (key === "session") body = <SessionDialog view={tileView("session", "full") as SessionView} handlers={handlers} inBuild={[]} onClose={none} />;
+  else if (key === "prompt-maker-s2") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g8" mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+  else if (key === "session") {
+    // SW-01: the session's approvals, with Claude Code's own name for the mode.
+    const view = tileView("session", "full") as SessionView;
+    body = <SessionDialog view={{ ...view, tool: "Claude Code", extras: { ...view.extras, approval_mode: "risky" } }} handlers={handlers} inBuild={[]} onClose={none} />;
+  }
   else if (key.startsWith("edit-")) body = <TileEditDialog view={tileView(key.slice(5) as Parameters<typeof tileView>[0], "full")} handlers={handlers} inBuild={[]} onClose={none} />;
   else {
     const open = key === "part-session" ? `session:${groupKey(groups[1])}` : PART_OPEN[key];

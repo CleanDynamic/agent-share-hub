@@ -62,3 +62,38 @@ export function useStoredBuildCounts({ buildId, build, owner, counts }: UseStore
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildId, owner, build, countsJson]);
 }
+
+/** SW-01 P5: the models last written for each build this session, so one list is written once. */
+const modelsSent = new Map<string, string>();
+
+/** For tests: forget what was written. */
+export const resetStoredModels = (): void => modelsSent.clear();
+
+/**
+ * SW-01 P5: `models_used` follows the steps as the counts do: every model a step ran on (`modelsRunOn`, through `effectiveSettings`),
+ * so a prompt changed to Opus is found under Opus on Builds. Written the counts' way: after the tiles stop changing and the maker's
+ * own saves have landed. Absent `models`: nothing is written (the tiles have not loaded).
+ */
+export function useStoredModelsUsed({ buildId, owner, models }: { buildId: string | undefined; owner: boolean; models: readonly string[] | null }): void {
+  const modelsJson = models ? JSON.stringify(models) : "";
+  useEffect(() => {
+    if (!buildId || !owner || !models || modelsSent.get(buildId) === modelsJson) return;
+    let timer = 0;
+    const write = () => {
+      if (pendingWrites.total() > 0) {
+        timer = window.setTimeout(write, DERIVED_WRITE_MS);
+        return;
+      }
+      modelsSent.set(buildId, modelsJson);
+      updateBuild(buildId, { models_used: models } as unknown as BuildPatch).catch(() => {
+        modelsSent.delete(buildId);
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the counts log
+        console.warn("[counts] models not written", { buildId });
+      });
+    };
+    timer = window.setTimeout(write, DERIVED_WRITE_MS);
+    return () => window.clearTimeout(timer);
+    // `models` is read through its JSON: a new list with the same names is no change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buildId, owner, modelsJson]);
+}

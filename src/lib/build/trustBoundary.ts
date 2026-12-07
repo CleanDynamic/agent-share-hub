@@ -11,12 +11,14 @@
 //                          makes the agent forward the inbox; a Slack message that makes it post private content elsewhere).
 //   Not a crossing         when an approval sits between: the handoff rule has `needs_approval`; every job of the receiving agent
 //                          has `needs_approval`; an Approval step blocks the receiving agent (or the team it is in); or the
-//                          receiving agent's `approval_mode` is `every` or `reviewer`.
+//                          receiving agent's approvals (its session's, SW-01, else its own `approval_mode`) are `every` or
+//                          `reviewer`.
 //
 // It describes the build; it blocks nothing. PURE.
 
 import { toolName } from "@/lib/tools/registry";
 
+import { sessionApprovals, sessionsMetaFrom } from "./effectiveSettings";
 import { readsOutsideContent } from "./outsideContent";
 import { agentLabel, gateOf, handoffsOf, jobOf, type TeamNode } from "./teamFields";
 import type { BuildRecord } from "./types";
@@ -57,8 +59,12 @@ export function readsOf(agent: TeamNode, all: readonly TeamNode[]): string[] {
   return readsOutsideContent({ kind: "agent", harness: typeof payload.harness === "string" ? payload.harness : null, toolRefs: nodes.map((node) => node.id) }, nodes);
 }
 
+/** SW-01 P5: the approvals an agent ran with: its session's (`sessionApprovals`), else its own. */
+type Meta = Readonly<Record<string, unknown>>;
+const approvalOf = (agent: TeamNode, all: readonly TeamNode[], meta: Meta): string | undefined => (sessionApprovals(all, meta, agent.id) ?? undefined)?.mode;
+
 /** What an agent may do that sends or spends: its tools with Read and write or Acts as the maker, and full access. */
-export function actsOf(agent: TeamNode): string[] {
+export function actsOf(agent: TeamNode, all: readonly TeamNode[] = [agent], meta: Meta = {}): string[] {
   const payload = payloadOf(agent);
   const permissions = isRecord(payload.tool_permissions) ? payload.tool_permissions : {};
   const tools: string[] = [];
@@ -70,13 +76,13 @@ export function actsOf(agent: TeamNode): string[] {
     const word = permission === "write" ? "write" : "acts as the builder";
     if (!kinds.includes(word)) kinds.push(word);
   }
-  return [...tools, ...kinds, ...(payload.approval_mode === "full" ? ["full access"] : [])];
+  return [...tools, ...kinds, ...(approvalOf(agent, all, meta) === "full" ? ["full access"] : [])];
 }
 
 /** Whether a person approves before this agent acts on work it is given. */
-function approvedBefore(agent: TeamNode, all: readonly TeamNode[]): boolean {
-  const payload = payloadOf(agent);
-  if (payload.approval_mode === "every" || payload.approval_mode === "reviewer") return true;
+function approvedBefore(agent: TeamNode, all: readonly TeamNode[], meta: Meta): boolean {
+  const mode = approvalOf(agent, all, meta);
+  if (mode === "every" || mode === "reviewer") return true;
   const jobs = all.filter((node) => node.parent_id === agent.id && node.type === "prompt").map((node) => jobOf(node.payload));
   if (jobs.length > 0 && jobs.every((job) => job.needsApproval)) return true;
   const holders = [agent.id, ...(agent.parent_id ? [agent.parent_id] : [])];
@@ -84,8 +90,10 @@ function approvedBefore(agent: TeamNode, all: readonly TeamNode[]): boolean {
 }
 
 /** The build's trust boundary crossings, in the order of its agents, each once. */
-export function trustBoundaryOf(build: Pick<BuildRecord, "tree"> | { tree: readonly TeamNode[] }): Crossing[] {
+export function trustBoundaryOf(build: Pick<BuildRecord, "tree"> | { tree: readonly TeamNode[]; /** SW-01 P5: `making.sessions_meta`, for the sessions' approvals. */ sessions?: Readonly<Record<string, unknown>> }): Crossing[] {
   const all = flat(build.tree as readonly TeamNode[]);
+  // SW-01 P5: the sessions' approvals, from the build's making (a whole record) or as given.
+  const meta: Meta = ("sessions" in build && build.sessions) || sessionsMetaFrom(build);
   const agents = all.filter((node) => node.type === AGENT);
   const out: Crossing[] = [];
   const add = (crossing: Crossing) => {
@@ -94,15 +102,15 @@ export function trustBoundaryOf(build: Pick<BuildRecord, "tree"> | { tree: reado
   for (const agent of agents) {
     const reads = readsOf(agent, all);
     if (reads.length === 0) continue;
-    const acts = actsOf(agent);
+    const acts = actsOf(agent, all, meta);
     // One agent that does both, including through the same tool.
-    if (acts.length > 0 && !approvedBefore(agent, all)) add({ from: agent.id, to: agent.id, reads, acts });
+    if (acts.length > 0 && !approvedBefore(agent, all, meta)) add({ from: agent.id, to: agent.id, reads, acts });
     for (const rule of handoffsOf(agent.payload)) {
       if (rule.needs_approval) continue;
       const to = agents.find((node) => node.id === rule.to);
       if (!to || to.parent_id !== agent.parent_id) continue;
-      const theirs = actsOf(to);
-      if (theirs.length > 0 && !approvedBefore(to, all)) add({ from: agent.id, to: to.id, reads, acts: theirs });
+      const theirs = actsOf(to, all, meta);
+      if (theirs.length > 0 && !approvedBefore(to, all, meta)) add({ from: agent.id, to: to.id, reads, acts: theirs });
     }
   }
   return out;

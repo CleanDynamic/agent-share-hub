@@ -40,7 +40,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
-export function PromptContextFields({ id, context, phone, onSave }: { id: string; context: PromptContext | undefined; phone: boolean; onSave: (next: Record<string, unknown> | null) => void }) {
+export function PromptContextFields({ id, context, phone, onSave, retired = false }: { id: string; context: PromptContext | undefined; phone: boolean; onSave: (next: Record<string, unknown> | null) => void; /** SW-01 P2, P4: Sent from and Earlier messages are not asked; a stored value of either is kept in every save. */ retired?: boolean }) {
   const now: PromptContext = context ?? {};
   const [name, setName] = useState(now.fromName ?? "");
   const [earlier, setEarlier] = useState(now.earlier ? String(now.earlier) : "");
@@ -50,6 +50,8 @@ export function PromptContextFields({ id, context, phone, onSave }: { id: string
   const from: Choice = now.from ?? "none";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: space[3], minWidth: 0 }}>
+      {retired ? null : (
+      <>
       <SegmentedField<Choice>
         label={ATTACHMENT_COPY.sentFrom}
         phone={phone}
@@ -82,11 +84,15 @@ export function PromptContextFields({ id, context, phone, onSave }: { id: string
       {from === "other" ? (
         <FieldInput phone={phone} aria-label={ATTACHMENT_COPY.fromName} maxLength={SENT_FROM_NAME_MAX} value={name} onChange={(event) => setName(event.target.value)} onBlur={() => save({ fromName: name.trim() || undefined })} />
       ) : null}
+      </>
+      )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: space[4] }}>
         <Check label={ATTACHMENT_COPY.webSearch} checked={Boolean(now.webSearch)} onChange={(on) => save({ webSearch: on || undefined })} />
         <Check label={ATTACHMENT_COPY.memory} checked={Boolean(now.memory)} onChange={(on) => save({ memory: on || undefined })} />
         <Check label={ATTACHMENT_COPY.projectFiles} checked={Boolean(now.projectFiles)} onChange={(on) => save({ projectFiles: on || undefined })} />
       </div>
+      {retired ? null : (
+      <>
       <BlockHead label={ATTACHMENT_COPY.earlier} htmlFor={`earlier-${id}`} />
       <FieldInput
         phone={phone}
@@ -102,6 +108,8 @@ export function PromptContextFields({ id, context, phone, onSave }: { id: string
           save({ earlier: Number.isInteger(n) && n > 0 && n <= EARLIER_MAX ? n : undefined });
         }}
       />
+      </>
+      )}
       <BlockHead label={ATTACHMENT_COPY.connectors} htmlFor={`connectors-${id}`} count={ATTACHMENT_COPY.connectorsHint} />
       <FieldArea
         phone={phone}

@@ -73,6 +73,11 @@ import {
   type GalleryRow,
 } from "./gallery";
 import { canonicalJson } from "./layers";
+import { APPROVAL_LABEL } from "./agentFields";
+import { sessionOrderOf, sessionsMetaOf } from "./making";
+import { extrasOf } from "./sessionFacts";
+import { SESSION_EFFORT_LABEL } from "./tileExtras";
+import { modelLabel } from "@/lib/models/registry";
 import {
   publishBuild,
   publishReadiness,
@@ -152,6 +157,23 @@ export interface ChangeSet {
    * to name them. Same order as the booleans: title, outcome, cover.
    */
   header: FieldChange[];
+  /**
+   * SW-01 P5: a session's own facts that moved (its model, effort or approvals),
+   * one entry per fact, in the draft's session order. A change to the session is
+   * one change, however many of its steps read it. Absent on a change set made
+   * before SW-01; read it as empty.
+   */
+  sessions?: SessionChange[];
+}
+
+/** SW-01 P5: one of a session's own facts, before and after. */
+export interface SessionChange {
+  key: string;
+  /** The session's number in the draft. */
+  number: number;
+  field: "model" | "effort" | "approvals";
+  before: string | null;
+  after: string | null;
 }
 
 /** One rendered line. Stable text, stable order, stable key. */
@@ -568,7 +590,44 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
     cover_changed: coverChanged(source, draft, matching.draftBySource),
     events_added: eventsAdded(source, draft),
     header: headerChanges(source, draft, matching.draftBySource),
+    sessions: sessionChanges((source.build as { making?: unknown }).making, (draft.build as { making?: unknown }).making),
   };
+}
+
+/**
+ * SW-01 P5: the session facts that moved between the source and the draft, by
+ * session key: a rebuild keeps its sessions' keys. The model is the session's
+ * own (`sessions_meta[key].model`, else the import's); a session only one side
+ * has is not compared.
+ */
+export function sessionChanges(sourceMaking: unknown, draftMaking: unknown): SessionChange[] {
+  const before = sessionsMetaOf(sourceMaking);
+  const after = sessionsMetaOf(draftMaking);
+  const importModel = (making: unknown, key: string): string | null => {
+    const sessions = making && typeof making === "object" ? (making as { sessions?: unknown }).sessions : null;
+    const found = Array.isArray(sessions) ? sessions.find((session) => session && typeof session === "object" && (session as { id?: unknown }).id === key) : null;
+    const model = found ? (found as { model?: unknown }).model : null;
+    return typeof model === "string" && model ? model : null;
+  };
+  const order = sessionOrderOf(draftMaking);
+  const keys = [...order.filter((key) => key in after), ...Object.keys(after).filter((key) => !order.includes(key))];
+  const out: SessionChange[] = [];
+  keys.forEach((key, at) => {
+    if (!(key in before)) return;
+    const was = extrasOf(before[key]);
+    const now = extrasOf(after[key]);
+    const modelOf = (meta: Record<string, unknown>, making: unknown) => {
+      const raw = typeof meta.model === "string" && meta.model ? meta.model : importModel(making, key);
+      return raw ? modelLabel(raw) : null;
+    };
+    const facts: [SessionChange["field"], string | null, string | null][] = [
+      ["model", modelOf(before[key] as unknown as Record<string, unknown>, sourceMaking), modelOf(after[key] as unknown as Record<string, unknown>, draftMaking)],
+      ["effort", was.effort && was.effort !== "default" ? SESSION_EFFORT_LABEL[was.effort] : null, now.effort && now.effort !== "default" ? SESSION_EFFORT_LABEL[now.effort] : null],
+      ["approvals", was.approval_mode ? APPROVAL_LABEL[was.approval_mode] : null, now.approval_mode ? APPROVAL_LABEL[now.approval_mode] : null],
+    ];
+    for (const [field, from, to] of facts) if ((from ?? "") !== (to ?? "")) out.push({ key, number: at + 1, field, before: from, after: to });
+  });
+  return out;
 }
 
 // =============================================================================
@@ -659,7 +718,7 @@ function longestRun(values: number[]): number[] {
 
 /** added + removed + changed. The count the gate and the card both want. */
 export function changeCount(changes: ChangeSet): number {
-  return changes.added.length + changes.removed.length + changes.changed.length;
+  return changes.added.length + changes.removed.length + changes.changed.length + (changes.sessions?.length ?? 0);
 }
 
 /**
@@ -908,6 +967,11 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
     });
   }
 
+  // SW-01 P5: a change to a session's model is one line, not one per step that reads it.
+  for (const change of changes.sessions ?? []) {
+    lines.push({ kind: "changed", key: `session:${change.key}:${change.field}`, text: sessionChangeText(change) });
+  }
+
   for (const node of changes.added) {
     lines.push({
       kind: "added",
@@ -952,6 +1016,12 @@ function changedText(change: NodeChange): string {
   }
 
   return `Changed the ${partName(change)}`;
+}
+
+/** SW-01 P5: "Changed Session 2's model to Opus 5.5"; "Took off Session 2's effort" when it was cleared. */
+export function sessionChangeText(change: Pick<SessionChange, "number" | "field" | "after">): string {
+  const whose = `Session ${change.number}'s ${change.field}`;
+  return change.after ? `Changed ${whose} to ${clip(change.after)}` : `Took off ${whose}`;
 }
 
 /** "prompt 'Draft the reply'", or just "prompt" for an untitled node. */

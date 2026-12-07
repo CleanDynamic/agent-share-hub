@@ -56,7 +56,7 @@ describe("storedCountsOfBuild", () => {
 describe("refreshStoredCounts", () => {
   it("writes the four counts", async () => {
     expect(await refreshStoredCounts("b1", {})).toBe(true);
-    expect(updateBuild).toHaveBeenCalledWith("b1", { step_count: 3, part_count: 0, agent_count: 0, session_count: 2 });
+    expect(updateBuild).toHaveBeenCalledWith("b1", { step_count: 3, part_count: 0, agent_count: 0, session_count: 2, models_used: [] });
   });
 
   it("stops trying once the columns are missing, and says false", async () => {
@@ -72,6 +72,32 @@ describe("a session added away from the composer", () => {
   it("updates the stored counts through refreshMakingStats, with no composer open", async () => {
     await refreshMakingStats("b1");
     await vi.waitFor(() => expect(wrote()).toHaveLength(1));
-    expect(wrote()[0]).toEqual({ step_count: 3, part_count: 0, agent_count: 0, session_count: 2 });
+    expect(wrote()[0]).toEqual({ step_count: 3, part_count: 0, agent_count: 0, session_count: 2, models_used: [] });
+  });
+});
+
+describe("SW-01 P5: models_used counts every model a step ran on", () => {
+  const making = { session_order: ["typed-a"], sessions_meta: { "typed-a": { tool: "claude-code", model: "Sonnet 5.5", date: "2026-11-02" } } };
+  const tree = [node(1, "prompt", { text: "First", session: "typed-a" }), node(2, "prompt", { text: "Second", session: "typed-a", settings: { model: "Opus 5.5", effort: "default", instructions: "" } })];
+
+  it("writes the session's model and a step's override, so a Builds filter finds the step changed to Opus", async () => {
+    getNodeTree.mockResolvedValue(tree);
+    expect(await refreshStoredCounts("b1", making)).toBe(true);
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5", "Opus 5.5"]);
+  });
+
+  it("leaves out a model the builder left out of Made with", async () => {
+    getNodeTree.mockResolvedValue(tree);
+    await refreshStoredCounts("b1", { ...making, excluded_models: ["Opus 5.5"] });
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5"]);
+  });
+
+  it("follows refreshMakingStats", async () => {
+    getNodeTree.mockResolvedValue(tree);
+    maybeSingle.mockResolvedValue({ data: { made_with: [], making }, error: null });
+    await refreshMakingStats("b1");
+    // In the counts' write, the one that follows the making write: never a write of its own.
+    await vi.waitFor(() => expect(wrote()).toHaveLength(1));
+    expect(wrote()[0].models_used).toEqual(["Sonnet 5.5", "Opus 5.5"]);
   });
 });

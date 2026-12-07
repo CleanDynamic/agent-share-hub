@@ -172,3 +172,14 @@ describe("SV-30 P6: how the session was driven", () => {
     expect(extrasRefusal({ compactions: -1 })).toBe("Compactions is a whole number.");
   });
 });
+
+describe("SW-01 P1: a session's approvals", () => {
+  it("reads a mode the agent offers, and drops anything else", () => {
+    expect(extrasOf({ approval_mode: "risky" }).approval_mode).toBe("risky");
+    expect(extrasOf({ approval_mode: "sometimes" }).approval_mode).toBeUndefined();
+    expect(extrasRefusal({ approval_mode: "sometimes" as never })).toBe("Approvals is one of the modes listed.");
+    // Taken off with the other extras, and kept by a copy: it is how the session was run.
+    expect(withExtras({ tool: "claude-code", approval_mode: "every" }, {})).toEqual({ tool: "claude-code" });
+    expect(copiedFacts({ approval_mode: "every", cost: 2 })).toEqual({ approval_mode: "every" });
+  });
+});

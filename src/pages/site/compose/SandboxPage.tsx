@@ -52,7 +52,7 @@ import { goalRefusal, patchMaking, type SessionGoal } from "@/lib/build/making";
 import { countCases, isTestFileName, TEST_FILE_MAX_BYTES } from "@/lib/build/testCases";
 import { extrasOf, extrasRefusal, readResultFile, togetherChanges, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
 import { claudePromptOf, runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
-import { isLegacySession, isTypedSession, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
+import { excludedModelsOf, isLegacySession, isTypedSession, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
 import { defaultWorkstream, labelsOf, orderByWorkstream, orderWithNewSession, workstreamKeyOf, workstreamLabel, workstreamMark, workstreamsOf } from "@/lib/build/workstreams";
 import { deleteMedia, fileKindFor, getMediaById, MEDIA_MAX_BYTES, mediaKindFor, signedMediaUrl, uploadMedia } from "@/lib/build/media";
 import { addSessionCopy, addSessionToBuild, fillMissingTiles, hasSession, type SessionCopy } from "@/lib/build/addSession";
@@ -81,7 +81,8 @@ import type { PreviewMaker } from "@/components/post/PostPreview";
 import type { PostTab as PostTabImpl } from "./PostTab";
 import { useComposeThread } from "./useComposeThread";
 import { useClassificationCard } from "./useClassificationCard";
-import { useStoredBuildCounts } from "./useStoredBuildCounts";
+import { useStoredBuildCounts, useStoredModelsUsed } from "./useStoredBuildCounts";
+import { modelsRunOn } from "@/lib/build/effectiveSettings";
 import { storedCountsOf } from "@/lib/build/buildCounts";
 import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
 import { AddMenu, SandboxView, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
@@ -1825,6 +1826,9 @@ function SandboxPageBody() {
      worked from has loaded. */
   const storedCounts = useMemo(() => (build && sessions.buildLoaded ? storedCountsOf(savedSteps, savedGroups, storedWorkstreamsOf(made)) : null), [build, sessions.buildLoaded, savedSteps, savedGroups, made]);
   useStoredBuildCounts({ buildId, build, owner: compose.isOwner, counts: storedCounts });
+  /* SW-01 P5: models_used is every model the steps ran on, overrides included, so Builds and the cards find them. */
+  const modelsUsed = useMemo(() => (build && sessions.buildLoaded ? modelsRunOn({ steps: savedSteps, groups: savedGroups }, excludedModelsOf(made)) : null), [build, sessions.buildLoaded, savedSteps, savedGroups, made]);
+  useStoredModelsUsed({ buildId, owner: compose.isOwner, models: modelsUsed });
   /* CA-20 P5: Save in the Classification Card is a step: the card as it was is written back by Undo. */
   const saveCard = useCallback(
     async (draft: Parameters<typeof classificationCard.onSave>[0]) => {

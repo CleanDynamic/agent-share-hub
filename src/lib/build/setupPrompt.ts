@@ -39,6 +39,7 @@ import {
 } from "./teamFields";
 import { variableNamesIn, variablesOf, type PromptVariable } from "./tileExtras";
 import { crossingNames, sendsIn, trustBoundaryOf } from "./trustBoundary";
+import { sessionApprovals, sessionsMetaFrom } from "./effectiveSettings";
 import type { BuildRecord, NodeTree } from "./types";
 
 export type AgentOrTeam = string | { id: string };
@@ -356,8 +357,10 @@ function runsLine(payload: Raw, tiles: readonly DeploymentTile[]): string | null
 }
 
 /** Approvals and sandbox, in the target harness's words where its documentation gives them. */
-function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect): string[] {
-  const fields = agentFieldsOf(payload);
+function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, approvals?: ApprovalMode): string[] {
+  // SW-01 P5: the session's approvals when it holds them (`sessionApprovals`), else the agent's own.
+  const own = agentFieldsOf(payload);
+  const fields = approvals && approvals !== own.approvalMode ? { ...own, approvalMode: approvals, reviewerModel: approvals === "reviewer" ? own.reviewerModel : undefined } : own;
   const out: string[] = [];
   if (fields.approvalMode) {
     const own = entry?.approvalModes?.[fields.approvalMode];
@@ -396,6 +399,8 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const all = flat(tree);
   const node = all.find((entry) => entry.id === id);
   const into: Collect = { variables: new Map(), secrets: [], notCarried: [] };
+  const sessions = sessionsMetaFrom(build);
+  const approvals = sessionApprovals(tree as NodeTree[], sessions, id)?.mode;
   // SV-29 P8: a Retrieval, Decision or Check tile (or "pipeline") asks for the pipeline's own setup prompt: no agent is needed.
   if (id === "pipeline" || (node && PIPELINE_TYPES.has(node.type))) {
     const steps = buildSteps(tree as NodeTree[]);
@@ -425,7 +430,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
     const runs = isRecord(p.runs) ? p.runs : {};
     add(`In ${product}, set this goal: ${sentence(str(runs.detail) || str(p.system_prompt).split("\n")[0] || "the goal the maker set")}`);
     add(toolsLine(payloadOf(lead), all));
-    add(...approvalLines(p, null, into));
+    add(...approvalLines(p, null, into, approvals));
     const items = setupItemsOf(tree as NodeTree[]).filter((item) => item.agent && ids.includes(item.agent));
     for (const kind of ["instructions", "skill", "server"] as const) if (items.some((item) => item.kind === kind)) into.notCarried.push(`${kind === "instructions" ? FIELD_WORDS.contextFile : kind === "skill" ? FIELD_WORDS.skillsDir : FIELD_WORDS.mcpConfig}: ${product} is hosted by its vendor, so files are not set up by hand`);
     return finish(sections, into);
@@ -448,7 +453,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const memberName = (agentId: string) => (team && members.some((member) => member.id === agentId) ? agentLabel(members.find((member) => member.id === agentId)) : null);
   add(...deploymentLines(tiles.filter((tile) => tile.kind !== "knowledge_base" && tile.kind !== "host" && tile.kind !== "inference_server"), into, memberName));
   add(runsLine(p, tiles));
-  add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into));
+  add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into, approvals));
   const limits = Array.isArray(payloadOf(lead).limits) ? (payloadOf(lead).limits as unknown[]).map(str).filter(Boolean) : [];
   add(...limits.map(sentence));
 
@@ -492,7 +497,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   if (run.length > 0) add("For example:", ...run.map((step) => `${agentLabel(members.find((member) => member.id === step.agent))} ${lowerFirst(step.did.replace(/[.]$/, ""))}${step.passed_on ? ` and passed on ${lowerFirst(step.passed_on.replace(/[.]$/, ""))}` : ""}.`));
 
   /* Before you run: each crossing among these agents, once. */
-  const crossings = trustBoundaryOf({ tree: tree as readonly TeamNode[] }).filter((crossing) => ids.includes(crossing.from) || ids.includes(crossing.to));
+  const crossings = trustBoundaryOf({ tree: tree as readonly TeamNode[], sessions }).filter((crossing) => ids.includes(crossing.from) || ids.includes(crossing.to));
   add(
     ...crossings.map((crossing) => {
       const names = crossingNames(crossing, tree as readonly TeamNode[]);

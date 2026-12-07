@@ -50,7 +50,10 @@ import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItem
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
-import { sessionDetailLines, sessionFactsLine, togetherLine } from "./sessionFacts";
+import { FACTS_COPY, sessionDetailLines, sessionFactsLine, togetherLine } from "./sessionFacts";
+import { effectiveSettings } from "./effectiveSettings";
+import { approvalWithHarness } from "./harnessMap";
+import { EFFORT_LABEL } from "./tileExtras";
 import { outputRow } from "./sessionOutputs";
 import { settingLines } from "./startedWith";
 import { mediaUrl, type MediaRef } from "./media";
@@ -93,6 +96,8 @@ export type ReaderChat =
       lines?: string[];
       /** SV-30 P7: what it produced, as links, only when the maker ticked Show readers. */
       outputs?: { label: string; href: string | null }[];
+      /** SW-01 P5: the session's own facts every step shares, said once: its reasoning effort and its approvals. */
+      shared?: string[];
       /** CA-05 P3: the command that opened the session, as pasted, and the settings it names in plain words. */
       startedWith?: { command: string; settings: string[] };
       /** CA-05 P5: "At the same time as Session 3 · own copy: fix-totals". */
@@ -180,6 +185,8 @@ export interface ReaderTool {
 
 export interface ReaderStep {
   step: Step;
+  /** SW-01 P5: a prompt that ran on a model or effort other than its session's: "Model: Opus 5.5 · reasoning effort low". */
+  ranWith?: string;
   /** The maker's title, or the default, as stepTitle reads it. */
   title: string;
   isDefaultTitle: boolean;
@@ -564,7 +571,31 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
     ...(group.extras?.showOutputs && group.extras.outputs?.length ? { outputs: group.extras.outputs.map(outputRow) } : null),
     ...togetherOfGroup(group, context.groups),
     ...(group.extras?.startedWith ? { startedWith: { command: group.extras.startedWith, settings: settingLines(group.extras.startedWith) } } : null),
+    ...sharedOfGroup(group),
   };
+}
+
+/** SW-01 P5: what the session holds for every step, said once under it: its reasoning effort and its approvals. */
+function sharedOfGroup(group: SessionGroup): { shared?: string[] } {
+  const shared = [
+    group.extras?.effort && group.extras.effort !== "default" ? FACTS_COPY.effort(group.extras.effort) : null,
+    group.extras?.approval_mode ? `Approvals: ${approvalWithHarness(group.extras.approval_mode, group.tool)}` : null,
+  ].filter((line): line is string => Boolean(line));
+  return shared.length > 0 ? { shared } : {};
+}
+
+/** SW-01 P5: a prompt that ran on a model or effort other than its session's, through `effectiveSettings`; null when it ran on the session's. */
+function ranWithOf(step: Step, context: Context): string | null {
+  if (step.kind !== "prompt") return null;
+  const read = effectiveSettings({ steps: context.topSteps, groups: context.groups }, step.id);
+  if (!read?.session) return null;
+  const parts = [
+    read.model && read.modelFrom !== "session" ? `Model: ${read.model}` : null,
+    read.effort && read.effortFrom !== "session" ? `reasoning effort ${EFFORT_LABEL[read.effort].toLowerCase()}` : null,
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length === 0) return null;
+  const said = parts.join(" · ");
+  return said.charAt(0).toUpperCase() + said.slice(1);
 }
 
 /** CA-05 P2: the line under a session's head, as a reader gets it. */
@@ -683,6 +714,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     title: stepTitle(step),
     isDefaultTitle: step.title === null,
     chat: chatFor(step, context),
+    ...(ranWithOf(step, context) ? { ranWith: ranWithOf(step, context) as string } : null),
     pasteIns,
     attach: attached,
     makes: [...context.files.values()].filter((file) => file.madeIn?.stepId === step.id),
@@ -1114,6 +1146,7 @@ export function stepsMarkdown(
     // CA-04 P4: a session that starts with an agent, a team or a manual step still starts with its setup.
     if (entry.chat?.kind === "new" && step.kind !== "prompt") {
       lines.push(chatSentence(entry.chat), "");
+      if (entry.chat.shared?.length) lines.push(...entry.chat.shared.map((line) => `${line}.`), "");
       if (entry.chat.setup.length > 0) lines.push(...setupSentences(entry.chat.setup), "");
       if (entry.chat.startedWith) lines.push(...startedSentences(entry.chat.startedWith), "");
     }
@@ -1147,6 +1180,9 @@ export function stepsMarkdown(
       continue;
     }
     if (entry.chat && step.kind === "prompt") lines.push(chatSentence(entry.chat), "");
+    // SW-01 P5: the session's own facts once, under its first prompt; a prompt that ran on another model says so.
+    if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.shared?.length) lines.push(...entry.chat.shared.map((line) => `${line}.`), "");
+    if (entry.ranWith) lines.push(`${entry.ranWith}.`, "");
     if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.setup.length > 0) lines.push(...setupSentences(entry.chat.setup), "");
     if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.startedWith) lines.push(...startedSentences(entry.chat.startedWith), "");
     const inputs = inputSentences(entry);
