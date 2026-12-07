@@ -55,6 +55,8 @@ import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
 import { PromptContextFields } from "./PromptContextFields";
+import { SessionSettingsLine } from "./SessionSettingsLine";
+import { toolFor } from "@/lib/tools/registry";
 import { ExpandButton, PromptReaderSections, boxTitleOf, readerSectionsOf, READER_SECTION_COPY } from "./readerSections";
 import { Notepad } from "@/components/brand/Notepad";
 import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
@@ -229,7 +231,11 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   });
   const goesInto = all.filter((candidate) => candidate.id !== step.id && candidate.uses.some((use) => use.kind === "output" && use.node_id === step.id));
   const before = uses.flatMap((use) => (use.paste ? [use.paste] : []));
-  return { settings, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
+  // SW-01 P4: in a chat harness's session, a prompt continues the chat after the prompt before it.
+  const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
+  const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
+  const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
 }
 
 /* ── the refined look (UI-P94) ── */
@@ -414,7 +420,7 @@ function ReplyField({ step, onReply, phone }: { step: Step; onReply?: (id: strin
 
 
 /** CA-15 P2: the Optional section of a prompt: Model settings and Variables. A reader sees only the rows that hold something. */
-function PromptOptional({ props, step, tool, model, phone, picked, onMarked, modelElsewhere = false }: { props: FullPromptWindowProps; step: Step; tool: string | null; model: string | null; phone: boolean; picked: ChangeRange | null; onMarked: () => void; /** F36: the window draws its Model section above (`PromptEdits`), so Model settings does not draw the model again. */ modelElsewhere?: boolean }) {
+function PromptOptional({ props, step, tool, model, phone, picked, onMarked, modelElsewhere = false, inSession = false }: { props: FullPromptWindowProps; step: Step; tool: string | null; model: string | null; phone: boolean; picked: ChangeRange | null; onMarked: () => void; /** F36: the window draws its Model section above (`PromptEdits`), so Model settings does not draw the model again. */ modelElsewhere?: boolean; /** SW-01 P2: the prompt reads its model and effort from its session (`SessionSettingsLine`): only its custom instructions stay here. */ inSession?: boolean }) {
   const { mode, onExtras, onText } = props;
   const maker = mode === "maker" && Boolean(onExtras);
   const settings: PromptSettings = step.settings ?? { model: "", effort: "default", instructions: "" };
@@ -440,6 +446,22 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   return (
     <OptionalSection>
       {agent && onExtras ? <JobFields step={step} agent={agent} names={props.names ?? {}} phone={phone} onExtras={onExtras} /> : null}
+      {inSession ? (
+        <OptionalField name={FULL_PROMPT_COPY.instructions} summary={summaryOf(settings.instructions)} phone={phone}>
+          <FieldArea
+            phone={phone}
+            rows={2}
+            aria-label={FULL_PROMPT_COPY.instructions}
+            placeholder={FULL_PROMPT_COPY.instructions}
+            maxLength={SETTINGS_INSTRUCTIONS_MAX}
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
+            onBlur={() => {
+              if (instructions.trim() !== settings.instructions) saveSettings({ instructions: instructions.trim() });
+            }}
+          />
+        </OptionalField>
+      ) : (
       <OptionalField name={FULL_PROMPT_COPY.modelSettings} summary={settingsLine} phone={phone}>
         {modelElsewhere ? null : <ModelPicker tool={tool} value={model} onChange={(next) => saveSettings({ model: next ?? "" })} phone={phone} field />}
         <SegmentedField<Effort> label={FULL_PROMPT_COPY.effort} phone={phone} scroll items={EFFORTS.map((effort) => ({ value: effort, label: EFFORT_LABEL[effort] }))} value={settings.effort} onChange={(effort) => saveSettings({ effort })} />
@@ -456,8 +478,10 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
           }}
         />
       </OptionalField>
+      )}
       <OptionalField name={FULL_PROMPT_COPY.context} summary={metaLine(null, null, step.context)} phone={phone}>
-        <PromptContextFields id={step.id} context={step.context} phone={phone} onSave={(next) => onExtras?.(step.id, { context: next })} />
+        {/* SW-01 P2, P4: Sent from and Earlier messages leave the window; a stored value of either is kept and readers still see it. */}
+        <PromptContextFields id={step.id} context={step.context} phone={phone} retired onSave={(next) => onExtras?.(step.id, { context: next })} />
       </OptionalField>
       <OptionalField name={FULL_PROMPT_COPY.variables} description={FULL_PROMPT_COPY.variablesLine} summary={variablesLine} phone={phone}>
         {variables.length === 0 ? <Count>{FULL_PROMPT_COPY.noVariablesCount}</Count> : null}
@@ -558,7 +582,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
   const markable = mode === "maker" && onChanges && !isInstructions(step) && picked !== null && (existing !== null || picked.end > picked.start);
   const textRef = useRef<HTMLDivElement>(null);
-  const { settings, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal, sessionName, placeLess } = bodyFacts(props, step, prompts);
+  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal, sessionName, placeLess } = bodyFacts(props, step, prompts);
 
   // Opening puts focus on the text box.
   useEffect(() => {
@@ -574,6 +598,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const attachable = mode === "maker" && step.kind === "prompt" && !isInstructions(step) && Boolean(props.onAttach);
   const filesOf = (list: DataTransfer | null): File[] => Array.from(list?.files ?? []);
   const maker = mode === "maker" && Boolean(onTitle) && !instructions;
+  /** SW-01 P2: a prompt in a session reads its model and effort from it: one line, with Change, in place of Model settings. */
+  const sessionLine = maker && step.kind === "prompt" && Boolean(settings?.session) && Boolean(props.onExtras);
   /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
   const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
@@ -675,6 +701,18 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
+          {sessionLine && settings ? (
+            <SessionSettingsLine
+              key={`session-line-${step.id}`}
+              settings={settings}
+              stored={step.settings ?? null}
+              storedModel={step.model}
+              continuesAfter={continuesAfter}
+              phone={phone}
+              onSettings={(next) => props.onExtras?.(step.id, { settings: next })}
+              onModel={props.handlers ? (next) => props.handlers?.onModel(step.id, next) : undefined}
+            />
+          ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
@@ -682,7 +720,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               const view = props.details?.(step.id);
               // F37: the session the prompt sits in, so Model can read the session's model; a legacy group of typed prompts is no session.
               const session = group && groupKind(group) !== "legacy" ? { tool: group.tool ?? null, model: group.model ?? null } : null;
-              return view ? <PromptEdits key={`edits-${step.id}`} view={view} handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} /> : null;
+              return view ? <PromptEdits key={`edits-${step.id}`} view={view} handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
             })()
           ) : null}
           {extras ? (
@@ -725,7 +763,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           {readerKit && !isInstructions(step) && step.kind === "prompt" ? (
             <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
           ) : null}
-          {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} /> : null}
+          {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} inSession={sessionLine} /> : null}
         </div>
       </ModalInset.Provider>
       <div data-testid="modal-footer" style={{ ...footerStyle(phone), ...(phone ? { paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null) }}>

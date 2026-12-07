@@ -87,10 +87,12 @@ describe("F30, F36 and F37 · one Model, one way of saving, the same sections", 
     expect(within(dialog).getAllByRole("button", { name: /^Model( |$)/ })).toHaveLength(1);
   });
 
-  it("F37: a prompt in a session with no model of its own reads the session's, as From session; no session at all says so", () => {
-    // p3 sits in Session 2 (Claude Code · Sonnet 5.5) in the bakery fixture.
+  it("F37, SW-01 P2: a prompt in a session reads the session's on one line, From Session 2; no session at all says so", () => {
+    // p3 sits in Session 2 (Claude Code · Sonnet 5.5) in the bakery fixture: the window's line replaces Model.
     open("maker", { typed: false, model: null, tool: null }, { groups: true });
-    expect(screen.getByTestId("model-from-session").textContent).toBe("From session: Sonnet 5.5");
+    expect(screen.getByTestId("session-settings-label").textContent).toBe("From Session 2");
+    expect(screen.getByTestId("session-settings-value").textContent).toContain("Sonnet 5.5");
+    expect(screen.queryByTestId("model-from-session")).toBeNull();
     expect(screen.queryByText("No session to read the model from")).toBeNull();
     cleanup();
     // p4 was typed here, into no session: the line says so.
