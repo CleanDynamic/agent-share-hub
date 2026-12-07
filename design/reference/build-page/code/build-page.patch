@@ -1,0 +1,1489 @@
+diff --git a/src/components/social/EngagementRow.tsx b/src/components/social/EngagementRow.tsx
+index 147fb14c5..c73e46ce4 100644
+--- a/src/components/social/EngagementRow.tsx
++++ b/src/components/social/EngagementRow.tsx
+@@ -149,6 +149,56 @@ export type RowEngagement = Pick<EngagementRowProps, "counts" | "liked" | "saved
+ 
+ type Pending = { liked?: boolean; saved?: boolean; likes?: number };
+ 
++
++/**
++ * SCRATCH: Save and Share for the build page's action pills, the same writes as the row's Save and Share. Like and Comment
++ * are not on the build page: comments sit at the foot of the page, and likes wait for a site-wide interactions system.
++ */
++export function useSaveAndShare(build: { id: string; slug: string; title: string }, saved: boolean) {
++  const { isLoggedIn } = useAuth();
++  const navigate = useNavigate();
++  const location = useLocation();
++  const queryClient = useQueryClient();
++  const [optimistic, setOptimistic] = useState<boolean | null>(null);
++  const [busy, setBusy] = useState(false);
++  useEffect(() => setOptimistic(null), [saved]);
++  const shown = optimistic ?? saved;
++  const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}${location.hash}`)}`);
++  const toggleSave = async () => {
++    if (!isLoggedIn) return signIn();
++    if (busy) return;
++    const next = !shown;
++    setBusy(true);
++    setOptimistic(next);
++    try {
++      await (next ? saveBuild(build.id) : unsaveBuild(build.id));
++      updateEngagement(queryClient, build.id, { saved: next });
++      void queryClient.invalidateQueries({ queryKey: [LIBRARY_SAVED_KEY] });
++      if (next) toast("Saved.", { action: { label: "Add to a collection", onClick: () => requestAddToCollection(build.id) } });
++    } catch (error) {
++      setOptimistic(null);
++      if (error instanceof SocialError && error.status === 401) signIn();
++      else toast(isPermissionError(error) ? "You don't have access to this." : "Something went wrong.");
++    } finally {
++      setBusy(false);
++    }
++  };
++  const share = async () => {
++    const url = siteUrl(`/b2/${build.slug}`);
++    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
++      try {
++        await navigator.share({ title: build.title, url });
++        return;
++      } catch (error) {
++        if (error instanceof DOMException && error.name === "AbortError") return;
++      }
++    }
++    const copied = await copyToClipboard(url);
++    toast(copied ? "Link copied" : "The link could not be copied.");
++  };
++  return { saved: shown, busy, toggleSave, share };
++}
++
+ export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, compact = false, style, phoneFeed = false, x }: EngagementRowProps) {
+   const { isLoggedIn } = useAuth();
+   const phone = useIsPhone();
+diff --git a/src/lib/build/buildWords.ts b/src/lib/build/buildWords.ts
+new file mode 100644
+index 000000000..204a94834
+--- /dev/null
++++ b/src/lib/build/buildWords.ts
+@@ -0,0 +1,71 @@
++/* SCRATCH: what Copy and Download give.
++
++   Copy is the build's own words and nothing else: the title, the outcome, the post, and every step's title, note and
++   prose, in order. No field names, no code, no ids.
++
++   Download is a Markdown file written for an AI to read: first what OpenBuilds is and how a build is laid out, so the
++   model knows what it has been handed; then the post; then the full build as `toMarkdown` writes it. The explanation is
++   only in the file, never in Copy. */
++
++import { toMarkdown, type PortableBuild, type PortableNode } from "./portable";
++
++/** Payload keys that hold code or machine values, never prose. */
++const NOT_WORDS = new Set(["source", "code", "language", "id", "url", "path", "repo_url", "live_url", "download", "storage_path", "mime", "hash"]);
++
++/** A value is prose when it is a string with at least three words in it. */
++const isProse = (value: unknown): value is string => typeof value === "string" && value.trim().split(/\s+/).length >= 3;
++
++function nodeWords(node: PortableNode): string[] {
++  const out: string[] = [];
++  if (node.note && node.note.trim()) out.push(node.note.trim());
++  for (const [key, value] of Object.entries(node.payload)) {
++    if (NOT_WORDS.has(key)) continue;
++    if (isProse(value)) out.push(value.trim());
++    else if (Array.isArray(value)) for (const item of value) if (isProse(item)) out.push(item.trim());
++  }
++  return out;
++}
++
++function flat(nodes: readonly PortableNode[]): PortableNode[] {
++  return nodes.flatMap((node) => [node, ...flat(node.children)]);
++}
++
++/** Copy: every word a person wrote in the build, in reading order. */
++export function buildWords(portable: PortableBuild, posts: readonly string[]): string {
++  const lines: string[] = [portable.build.title];
++  if (portable.build.outcome) lines.push("", portable.build.outcome);
++  const said = posts.map((post) => post.trim()).filter(Boolean);
++  if (said.length > 0) lines.push("", ...said.flatMap((post, index) => (index === 0 ? [post] : ["", post])));
++  for (const node of flat(portable.nodes).filter((entry) => entry.type !== "prerequisite")) {
++    lines.push("", `Step ${node.path}. ${node.title}`);
++    const words = nodeWords(node);
++    if (words.length > 0) lines.push(...words);
++  }
++  return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()}\n`;
++}
++
++/** What OpenBuilds is, for a model that has been handed one of its files. */
++export const ABOUT_OPENBUILDS = [
++  "## What this file is",
++  "",
++  "This file was downloaded from OpenBuilds (openbuilds.ai), a site where people share how they built something with AI, so others can reuse it, rebuild it and help improve it.",
++  "",
++  "A build is laid out like this:",
++  "",
++  "- **Build**: everything the person made and shared: a title, what it achieves, the post, and the steps.",
++  "- **Part**: a named group of sessions inside a build, for one stream of work.",
++  "- **Session**: one conversation in one harness (Claude Code, Cursor, ChatGPT and others), with its steps in order.",
++  "- **Step**: one thing done in a session: a prompt, a tool call, an agent, a check, code, a file or an output. Steps are numbered; 3.1 is the first step inside step 3.",
++  "- **Harness**: the app a session ran in. **Model**: the model it used. **Tool**: something a model called, such as an MCP server.",
++  "",
++  "The post is the builder's own account of what they made and why. The steps are the prompts, files and settings they used, in the order they used them. Read the post for intent and the steps for method. Nothing here has been run for you: to use the build, follow the steps in your own harness.",
++].join("\n");
++
++/** Download: the explanation, the post, then the whole build. */
++export function buildFile(portable: PortableBuild, posts: readonly string[]): string {
++  const said = posts.map((post) => post.trim()).filter(Boolean);
++  const parts = [ABOUT_OPENBUILDS];
++  if (said.length > 0) parts.push(["## The post", "", said.join("\n\n")].join("\n"));
++  parts.push(toMarkdown(portable).replace(/^# /, "## Build: "));
++  return `${parts.join("\n\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
++}
+diff --git a/src/lib/build/readerSteps.ts b/src/lib/build/readerSteps.ts
+index 87dfdbfd6..b78feac70 100644
+--- a/src/lib/build/readerSteps.ts
++++ b/src/lib/build/readerSteps.ts
+@@ -238,6 +238,10 @@ export interface NeedRow {
+   where?: string;
+   /** UX-03 P3: a file's steps, each a link to it on the page ("step 3", "agent 3.3"): the File step tile it sits in, else the steps that use it. */
+   steps?: readonly { id: string; number: string; label: string }[];
++  /** SCRATCH: every step that uses this row's harness, model, tool or file, for lighting them together. */
++  ids?: readonly string[];
++  /** SCRATCH: for a harness, the keys of the sessions that ran in it. */
++  sessions?: readonly string[];
+ }
+ 
+ const capital = (words: string): string => (words ? words.charAt(0).toUpperCase() + words.slice(1) : words);
+@@ -852,10 +856,12 @@ export function whatYouNeed(
+   const context = contextFor(tree, making, media);
+   const used = usedBy(context.all);
+   const groups: NeedGroup[] = [];
++  const idByNumber = new Map(context.all.filter((step) => step.number).map((step) => [step.number, step.id]));
++  const idsOf = (numbers: readonly string[]) => [...new Set(numbers.map((number) => idByNumber.get(number)).filter((id): id is string => Boolean(id)))];
+ 
+   /* Tools and models */
+   const tools: NeedRow[] = [];
+-  const byTool = new Map<string, { models: string[]; steps: string[]; named: boolean }>();
++  const byTool = new Map<string, { models: string[]; steps: string[]; named: boolean; all: string[]; keys: string[] }>();
+   for (const group of shownGroups(context.groups)) {
+     const key = group.tool ?? group.model ?? "";
+     if (!key) continue;
+@@ -863,7 +869,9 @@ export function whatYouNeed(
+     const prompts = promptNumbersOf(group, context.topSteps);
+     const numbers = prompts.length > 0 || groupKind(group) !== "typed" ? prompts : group.stepNumbers;
+     if (numbers.length === 0) continue;
+-    const entry = byTool.get(key) ?? { models: [], steps: [], named: Boolean(group.tool) };
++    const entry = byTool.get(key) ?? { models: [], steps: [], named: Boolean(group.tool), all: [], keys: [] };
++    entry.all.push(...group.stepNumbers);
++    entry.keys.push(groupKey(group));
+     const model = group.tool ? group.model : null;
+     if (model && !entry.models.includes(model)) entry.models.push(model);
+     entry.steps.push(...numbers);
+@@ -878,6 +886,8 @@ export function whatYouNeed(
+       kind: entry.named ? "harness" : "model",
+       model: entry.named && entry.models.length > 0 ? join(entry.models) : null,
+       where: capital(stepList(entry.steps)),
++      ids: idsOf(entry.all),
++      sessions: entry.keys,
+     });
+   }
+ 
+@@ -888,11 +898,11 @@ export function whatYouNeed(
+     const label = modelRunLine(modelName(step.model), step.modelRun);
+     byModel.set(label, [...(byModel.get(label) ?? []), step.number]);
+   }
+-  for (const [model, numbers] of byModel) tools.push({ title: model, detail: stepList(numbers), kind: "model", where: capital(stepList(numbers)) });
++  for (const [model, numbers] of byModel) tools.push({ title: model, detail: stepList(numbers), kind: "model", where: capital(stepList(numbers)), ids: idsOf(numbers) });
+ 
+   for (const tool of context.tools.values()) {
+     const numbers = used.get(tool.id) ?? [];
+-    const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)) };
++    const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)), ids: idsOf(numbers) };
+     if (tool.mcp) {
+       const where = tool.mcp.runsAt === "web" ? "at a web address" : tool.mcp.runsAt === "local" ? "on your computer" : null;
+       row.extra = ["MCP server", where, tool.mcp.signIn ? `sign in with your ${tool.name} account` : null].filter(Boolean).join(" · ");
+@@ -932,14 +942,14 @@ export function whatYouNeed(
+     // A file a step makes is made by running that step: it says where, and has no size and no download.
+     if (file.madeIn) {
+       const detail = [`Made in ${stepList([file.madeIn.number], false)}`, numbers.length > 0 ? `used in ${stepList(numbers)}` : null];
+-      return { title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const };
++      return { title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf([file.madeIn.number, ...numbers]) };
+     }
+     // UX-03 P3: the list is a summary; each file links to its step. A File step tile is its own step; any other file, the steps that use it.
+     const tile = context.byId.get(file.id);
+     const own = tile?.number ? tile : context.all.find((step) => step.number && carries(step, file.id));
+     const links = (own ? [{ id: own.id, number: own.number }] : (users.get(file.id) ?? [])).map((step) => ({ ...step, label: stepList([step.number], false) }));
+-    if (links.length === 0) return { title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const };
+-    return { title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const };
++    if (links.length === 0) return { title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf(numbers) };
++    return { title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const, ids: [...new Set([...links.map((link) => link.id), ...idsOf(numbers)])] };
+   });
+   if (files.length > 0) groups.push({ key: "files", label: "Files", rows: files });
+ 
+diff --git a/src/pages/site/build/BuildPage.tsx b/src/pages/site/build/BuildPage.tsx
+index 17af70d4a..aac04f497 100644
+--- a/src/pages/site/build/BuildPage.tsx
++++ b/src/pages/site/build/BuildPage.tsx
+@@ -161,6 +161,8 @@ import { ReplayBody } from "./ReplayBody";
+ import { ResultFrame } from "./ResultFrame";
+ import { LayerSteps, RunBody } from "./RunBody";
+ import { PageBreadcrumb } from "@/components/shell/Breadcrumb";
++import { buildFile, buildWords } from "@/lib/build/buildWords";
++import { postPlainText } from "@/lib/build/thread";
+ import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
+ 
+ /** CS-09: how many of the newest rebuilds read their record for a first Δ line. */
+@@ -187,6 +189,21 @@ function coverAlt(build: Build, media: BuildMedia | null, nodes: Map<string, Bui
+ }
+ 
+ /** The portable file, written the way PortableExport writes it. */
++/** SCRATCH: Download writes `<slug>.md`: what OpenBuilds is, the post, then the build. */
++function downloadBuildFile(record: BuildRecord, posts: readonly string[]) {
++  const text = buildFile(toPortable(record), posts);
++  const blob = new Blob([text], { type: "text/markdown" });
++  const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
++  const anchor = document.createElement("a");
++  anchor.href = objectUrl ?? `data:text/markdown;charset=utf-8,${encodeURIComponent(text)}`;
++  anchor.download = `${record.build.slug}.md`;
++  anchor.rel = "noopener";
++  document.body.appendChild(anchor);
++  anchor.click();
++  anchor.remove();
++  if (objectUrl) URL.revokeObjectURL(objectUrl);
++}
++
+ function downloadPortable(record: BuildRecord) {
+   const json = `${JSON.stringify(toPortable(record), null, 2)}\n`;
+   const blob = new Blob([json], { type: "application/json" });
+@@ -1231,16 +1248,14 @@ function BuildPageBody() {
+           modelsUsed: build.models_used ?? [],
+         }}
+         actions={{
+-          onCopyForAI: () =>
+-            copyText(
+-              reader
+-                ? stepsMarkdown({ title: build.title, outcome: build.outcome, live_url: build.live_url }, reader.steps, reader.results)
+-                : toMarkdown(toPortable(record)),
+-            ),
+-          onDownload: () => downloadPortable(record),
++          /* SCRATCH: Copy is the build's words alone; Download is the Markdown file for an AI, with what the site is. */
++          onCopyForAI: () => copyText(buildWords(toPortable(record), threadPosts.map(postPlainText))),
++          onDownload: () => downloadBuildFile(record, threadPosts.map(postPlainText)),
+           ...(setupItems.length > 0 || hasRuntime ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making) } : null),
+           onRebuild: () => navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)),
+-          lineageTo: `/b2/${build.slug}/lineage`,
++          ...(build.status !== "draft" ? { saveShare: { build: { id: build.id, slug: build.slug, title: build.title }, saved: engagementFor(engagement, build.id).saved } } : null),
++          /* Lineage only when there is a family: the build is a rebuild, or has rebuilds. */
++          ...(build.parent_build_id || (rebuilds.data?.length ?? 0) > 0 ? { lineageTo: `/b2/${build.slug}/lineage` } : null),
+           // CA-13 P9: a rebuild whose source is still here can be set beside it.
+           ...(source.data?.build.slug ? { compareTo: `/b2/${build.slug}/compare/${source.data.build.slug}` } : null),
+         }}
+diff --git a/src/pages/site/build/BuildSteps.tsx b/src/pages/site/build/BuildSteps.tsx
+index 51467cc6e..3bee74ee3 100644
+--- a/src/pages/site/build/BuildSteps.tsx
++++ b/src/pages/site/build/BuildSteps.tsx
+@@ -21,6 +21,7 @@ import type { WorkSize } from "@/lib/openbuilds/types";
+ import { Suspense, lazy, useState, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
+ import { PhonePills } from "@/components/phone/PhonePills";
+ import { Button } from "@/components/brand/Button";
++import { Glyph } from "@/components/brand/Glyph";
+ import { Notepad, countLine } from "@/components/brand/Notepad";
+ import { CodeLines } from "@/components/code/CodeLines";
+ import { CodePartLine } from "../compose/CodePartLine";
+@@ -36,7 +37,6 @@ import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWi
+ import { PartWindow } from "@/components/build/PartWindow";
+ import { CostStrip } from "@/components/build/CostLines";
+ import { typeLineOf } from "@/lib/build/tileLines";
+-import { SectionHead } from "@/components/vision/SectionHead";
+ import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+ import { flashOutline } from "@/components/post/RefLinks";
+ import { borderFor } from "@/lib/theme/partColour";
+@@ -54,6 +54,8 @@ import { t } from "@/lib/theme/tokens";
+ import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+ import { listPartsOf } from "../compose/partsModel";
+ import { BuildList, type BuildListProps } from "../compose/BuildList";
++import { STEPS_EXPAND_CSS, StepsExpandContext } from "./stepsExpand";
++import { NeedIcon, needKey, needKinds, needLine } from "./needIcon";
+ import { dividers, type ListResult } from "../compose/buildListModel";
+ import { GroupLabelsProvider } from "../compose/groupLabels";
+ import { sourceSessions } from "../compose/sourcesModel";
+@@ -565,7 +567,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
+   const { steps } = view;
+   const local = useStepsList(view, phone);
+   const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;
+-  const hint = map ? (phone ? "Tap a tile to read it" : "Click a tile to read it") : headNote(steps).replace(/^./, (c) => c.toUpperCase());
++  const hint = map ? (phone ? "Tap a tile to read it" : "Click a tile for its details, double-click to read it") : headNote(steps).replace(/^./, (c) => c.toUpperCase());
+ 
+   /* CS-02 (README Decision 7): 1024 and up, Details stands beside the List and a click selects; below that, and on a phone,
+      a click or tap opens the step's window at once. */
+@@ -575,10 +577,32 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
+   const [ownSelected, setOwnSelected] = useState<string | null>(null);
+   const selectedId = shared ? shared.selectedId : ownSelected;
+   const select = (id: string | null) => (shared ? shared.select(id) : setOwnSelected(id));
++  /* SCRATCH: the side column turns to Details while the Map shows. */
++  const setMapOpen = shared?.setMapOpen;
++  useEffect(() => { setMapOpen?.(map); return () => setMapOpen?.(false); }, [map, setMapOpen]);
++  /* SCRATCH: a What you need row picked lights every tile that uses it, and the head of every session holding one. */
++  const pick = shared?.pick ?? null;
++  const litRow = useMemo(() => (pick ? view.need.flatMap((group) => group.rows).find((row) => needKey(row) === pick) ?? null : null), [pick, view.need]);
++  const litIds = litRow?.ids ?? [];
++  const litSessions = litRow?.sessions ?? sessionsOf(steps, view.groups).filter((session) => session.stepIds.some((id) => litIds.includes(id))).map((session) => session.key);
++  const LIT = t.brandAccent;
++  const litCss = litIds.length === 0 ? "" : [
++    `${litIds.map((id) => `#${CSS.escape(stepDomId(id))}, [data-tile-id="${id}"]`).join(", ")} { box-shadow: 0 0 0 2px ${LIT}; border-radius: 12px; }`,
++    ...litSessions.map((key) => `[data-session-key="${CSS.escape(key)}"] [data-testid="session-head"] { box-shadow: inset 0 0 0 2px ${LIT}; }`),
++  ].join("\n");
+ 
+   /* CA-14 P3: the sessions the maker left folded start folded; a reader can fold or open any of them, for this visit only. */
+   const sessions = sessionsOf(steps, view.groups);
+-  const [foldedKeys, setFolded] = useState<ReadonlySet<string>>(() => new Set(sessions.filter((session) => session.collapsed).map((session) => session.key)));
++  /* SCRATCH: every session starts folded to one row; Expand all opens every session and every step. */
++  const [foldedKeys, setFolded] = useState<ReadonlySet<string>>(() => new Set(sessions.map((session) => session.key)));
++  const [openSteps, setOpenSteps] = useState<ReadonlySet<string>>(() => new Set());
++  const everyStepId = steps.map((entry) => entry.step.id);
++  const allOpen = foldedKeys.size === 0 && everyStepId.every((id) => openSteps.has(id));
++  const expand = useMemo(() => ({ isOpen: (id: string) => openSteps.has(id), toggle: (id: string) => setOpenSteps((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; }) }), [openSteps]);
++  const toggleAll = () => {
++    if (allOpen) { setFolded(new Set(sessions.map((session) => session.key))); setOpenSteps(new Set()); }
++    else { setFolded(new Set()); setOpenSteps(new Set(everyStepId)); }
++  };
+   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
+   const theme = useResolvedTheme();
+   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
+@@ -814,7 +838,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
+           {view.counts || "The build"}
+         </h2>
+         {view.mapAvailable && phone ? (
+-          <div style={{ flexBasis: "100%", margin: "-8px -16px -4px" }}>
++          <div style={{ flexBasis: "calc(100% + 32px)", margin: "-8px -16px -4px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+             <PhonePills<"list" | "map">
+               label="How to look at the build"
+               pills={[
+@@ -824,9 +848,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
+               value={lens}
+               onChange={setLens}
+             />
++            {map ? null : <button type="button" data-testid="expand-all" aria-pressed={allOpen} onClick={toggleAll} style={{ flexShrink: 0, height: 36, marginRight: 16, padding: "0 14px", borderRadius: 999, border: 0, background: t.control, color: t.text, font: "inherit", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>{allOpen ? "Collapse all" : "Expand all"}</button>}
+           </div>
+         ) : null}
+         {view.mapAvailable && !phone ? (
++          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
++          {map ? null : <button type="button" data-testid="expand-all" aria-pressed={allOpen} onClick={toggleAll} style={{ height: 28, padding: "0 12px", borderRadius: 999, border: 0, background: t.control, color: t.text, font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>{allOpen ? "Collapse all" : "Expand all"}</button>}
+           <Segmented<"list" | "map">
+             label="How to look at the build"
+             items={[
+@@ -838,19 +865,24 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
+             size={28}
+             fontSize={13}
+           />
++          </div>
+         ) : null}
+       </div>
++      {litCss ? <style>{litCss}</style> : null}
+       {map ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
+       <CostStrip steps={steps.map((entry) => entry.step)} groups={view.groups ?? []} audience="reader" />
+       {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => jumpTo(headOf(key))} /> : null}
+       {map ? (
+         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
+-          <ReaderMap view={view} announce={announce} onRead={openStep} phone={phone} selected={selectedOnMap(view.focus)} />
++          <ReaderMap view={view} announce={announce} onRead={openStep} onPick={shared && detailsShown ? (id) => select(id) : undefined} phone={phone} selected={[...selectedOnMap(view.focus), ...(selectedId ? [selectedId] : [])]} />
+         </Suspense>
+       ) : (
+         <PartRegistryProvider registry={registry}>
+           <GroupLabelsProvider making={view.making}>
+-            <BuildList {...listProps} />
++            <style>{STEPS_EXPAND_CSS}</style>
++            <StepsExpandContext.Provider value={expand}>
++              <BuildList {...listProps} />
++            </StepsExpandContext.Provider>
+           </GroupLabelsProvider>
+         </PartRegistryProvider>
+       )}
+@@ -910,28 +942,37 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
+   const shown = all ? group.rows : group.rows.slice(0, NEED_ROWS);
+   const more = group.rows.length - shown.length;
+   return (
+-    <section aria-label={group.label} style={{ display: "flex", flexDirection: "column" }}>
+-      <p style={{ ...text(12, 400, t.label), margin: 0, paddingBottom: 4 }}>{group.label}</p>
+-      {shown.map((row, index) => (
+-        <div key={`${row.title}:${index}`} id={row.id ? needDomId(row.id) : undefined} data-testid="need-row">
+-          <Row
+-            label={
+-              row.id ? (
+-                <button type="button" onClick={() => onOpen(row)} style={{ ...bareButton, ...text(12, 400, t.text2) }}>
+-                  {row.title}
++    <section aria-label={group.label} style={needGroupFrame(false)}>
++      <p style={needGroupHead}>{group.label}</p>
++      <div style={column(4)}>
++        {shown.map((row, index) => {
++          const line = needLine(row);
++          const words = (
++            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
++              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
++              {line ? <span style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
++              {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "18px" }}>{row.extra}</span> : null}
++            </span>
++          );
++          const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, minHeight: 44, padding: "6px 0", boxSizing: "border-box" };
++          return (
++            <div key={`${row.title}:${index}`} id={row.id ? needDomId(row.id) : undefined} data-testid="need-row">
++              {row.id ? (
++                <button type="button" onClick={() => onOpen(row)} style={{ ...bareButton, ...frame, cursor: "pointer" }}>
++                  {words}
++                  <span aria-hidden="true" style={{ color: t.label, display: "inline-flex", flexShrink: 0 }}>
++                    <Glyph name="chev" size={16} />
++                  </span>
+                 </button>
+               ) : (
+-                <span style={{ overflowWrap: "anywhere" }}>{row.title}</span>
+-              )
+-            }
+-            value={row.detail || undefined}
+-            style={index === shown.length - 1 && more === 0 ? { borderBottom: 0 } : undefined}
+-          />
+-          {row.extra ? <span data-testid="need-extra" style={{ ...text(12, 400, t.label), display: "block", paddingBottom: 8 }}>{row.extra}</span> : null}
+-        </div>
+-      ))}
++                <div style={frame}>{words}</div>
++              )}
++            </div>
++          );
++        })}
++      </div>
+       {more > 0 ? (
+-        <button type="button" onClick={() => setAll(true)} style={{ ...bareButton, ...text(12, 500, t.text), padding: "8px 0 0", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
++        <button type="button" onClick={() => setAll(true)} style={{ ...bareButton, ...text(13, 500, t.text), alignSelf: "flex-start", padding: "8px 0 0", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
+           Show {more} more
+         </button>
+       ) : null}
+@@ -939,16 +980,14 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
+   );
+ }
+ 
+-/** A quiet 12 `--label` line that names a group. */
+-const groupName: CSSProperties = { ...text(12, 400, t.label), margin: 0 };
+ 
+ /** Details: the build's stated facts as rows, under the other groups. Nothing when none is stated. Also drawn where the page has no steps. */
+-export function DetailsGroup({ details }: { details: readonly { label: string; value: string }[] }) {
++export function DetailsGroup({ details, ruled = false }: { details: readonly { label: string; value: string }[]; ruled?: boolean }) {
+   const stated = details.filter((row) => row.value !== MISSING);
+   if (stated.length === 0) return null;
+   return (
+-    <section aria-label="Details" style={column(0)}>
+-      <p style={{ ...groupName, paddingBottom: 4 }}>Details</p>
++    <section aria-label="Details" style={ruled ? needGroupFrame(false) : column(0)}>
++      <p style={{ ...needGroupHead, paddingBottom: 4 }}>Details</p>
+       {stated.map((row, index) => (
+         <Row key={row.label} label={row.label} value={row.value} height={40} style={index === stated.length - 1 ? { borderBottom: 0 } : undefined} />
+       ))}
+@@ -956,31 +995,42 @@ export function DetailsGroup({ details }: { details: readonly { label: string; v
+   );
+ }
+ 
+-/** One row of the list of tools and files (Synth 08): the name 15/600 over its kind 13 Text 3 ("Model", "File · 120 KB"), and a
+-    small secondary Download for a file that has one. */
++/** The name of a group in What you need: a count and a noun, 13/500 `--text2`, with 12 under it. */
++const needGroupHead: CSSProperties = { ...text(13, 500, t.text2), lineHeight: "16px", margin: 0, paddingBottom: 12 };
++/** Groups after the first sit under a hairline, 20 above and below it. */
++const needGroupFrame = (first: boolean): CSSProperties => ({ ...column(0), ...(first ? {} : { borderTop: `1px solid ${t.control}`, paddingTop: 16 }) });
++
++/** One row: the tile, the name 14/600 `--text` over one quiet 13 `--label` line, and Download for a file that has one. */
+ function ListRow({ row }: { row: NeedRow }) {
+   const file = row.kind === "file";
+-  /* A file's steps are links (UX-03 P3): its row goes to the first, and says them all. */
+-  const stepsOfFile = row.steps ?? [];
+-  const kind = row.kind === "harness" ? "Harness" : row.kind === "model" ? "Model" : row.kind === "tool" ? "Tool" : file ? "File" : "";
+-  const kindLine = [kind, file ? row.detail : row.model ? row.model : ""].filter(Boolean).join(" · ");
++  const shared = useSharedSelection();
++  const key = needKey(row);
++  const lit = Boolean(shared && (shared.pick === key || (shared.selectedId && row.ids?.includes(shared.selectedId))));
++  const line = needLine(row);
+   const body = (
+-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1 }}>
+-      <span style={{ ...text(15, 600, t.text), lineHeight: "20px", overflowWrap: "anywhere" }}>{row.title}</span>
+-      {kindLine ? <span style={{ ...text(13, 400, t.label), lineHeight: "20px", overflowWrap: "anywhere" }}>{kindLine}</span> : null}
+-      {/* CA-04 P5, kept by Synth 16: a tool connected by MCP says how ("MCP server · at a web address · sign in with ..."). */}
+-      {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "20px", overflowWrap: "anywhere" }}>{row.extra}</span> : null}
++    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
++      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
++      {line ? <span data-testid={row.extra && line === row.extra ? "need-extra" : undefined} style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
+     </span>
+   );
+-  const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, minWidth: 0, color: "inherit", textDecoration: "none" };
++  const pickable = Boolean(shared && row.ids && row.ids.length > 0);
++  const frame: CSSProperties = {
++    display: "flex", alignItems: "center", gap: 12, minWidth: 0, minHeight: 48, padding: 6, margin: -6, borderRadius: 12, color: "inherit", textDecoration: "none",
++    background: lit ? `color-mix(in srgb, ${t.brandAccent} 14%, transparent)` : "transparent",
++    boxShadow: lit ? `inset 0 0 0 1px color-mix(in srgb, ${t.brandAccent} 60%, transparent)` : "none",
++  };
+   return (
+-    <div data-testid="need-row" style={frame}>
+-      {file && stepsOfFile.length > 0 ? (
+-        <Link to={{ hash: pieceHash({ kind: "node", id: stepsOfFile[0].id }) }} style={{ ...frame, flexGrow: 1 }}>
++    <div data-testid="need-row" data-lit={lit || undefined} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
++      {pickable ? (
++        <button type="button" aria-pressed={lit} onClick={() => shared?.setPick(shared.pick === key ? null : key)} style={{ ...bareButton, ...frame, flexGrow: 1, cursor: "pointer" }}>
++          <NeedIcon row={row} />
+           {body}
+-        </Link>
++        </button>
+       ) : (
+-        body
++        <div style={{ ...frame, flexGrow: 1 }}>
++          <NeedIcon row={row} />
++          {body}
++        </div>
+       )}
+       {file && row.download ? (
+         <Button variant="secondary" size={28} href={row.download} aria-label={`Download ${row.title}`} {...{ download: row.title }}>
+@@ -991,42 +1041,49 @@ function ListRow({ row }: { row: NeedRow }) {
+   );
+ }
+ 
++
+ /**
+- * UX-03 follow-up P16: what you need. The head (`What you need`, counts), then Tools and models and Files as one list, then
+- * the other groups and a Details group, each named by a 12 `--label` line over its rows.
++ * UX-03 follow-up P16, regrouped: What you need. The heading flush with the column, then one group per kind (harnesses,
++ * models, tools, files), each headed by its count, then the other groups and Details, each under a hairline.
+  */
+ export function NeedPanel({ view, onOpenOther, details = [] }: NeedPanelProps) {
+   const listed = view.need.filter((group) => group.key === "tools" || group.key === "files");
+   const rest = view.need.filter((group) => group.key !== "tools" && group.key !== "files");
+   const list = listed.flatMap((group) => group.rows);
+-  const harnesses = list.filter((row) => row.kind === "harness").length;
+-  const models = list.filter((row) => row.kind === "model").length;
+-  const files = list.filter((row) => row.kind === "file").length;
+-  const count = (n: number, one: string, many = `${one}s`) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
+-  const meta = [count(harnesses, "harness", "harnesses"), count(models, "model"), count(files, "file"), count(list.length - harnesses - models - files, "other tool")].filter(Boolean).join(" · ");
++  const groups = needKinds(list);
++  /* "Before you connect" is about a tool, so it sits under the last group that is not files. */
++  const lastTools = [...groups].reverse().find((group) => group.key !== "file")?.key ?? groups[groups.length - 1]?.key;
+   const hasTime = view.need.some((group) => group.key === "time");
+   const stated = details.filter((row) => row.value !== MISSING && row.label !== "Made with" && !(hasTime && row.label === "First result"));
+   const notes = listed.flatMap((group) => (group.note ? [group.note] : []));
+   return (
+     <div data-testid="build-need" style={column(16)}>
+-      <SectionHead headingLevel={2} title="What you need" meta={meta || undefined} />
+-      {list.length > 0 ? (
++      <h2 style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text }}>What you need</h2>
++      {groups.length > 0 ? (
+         <div data-testid="need-list" style={column(16)}>
+-          {list.map((row, index) => (
+-            <ListRow key={`${row.kind}:${row.title}:${index}`} row={row} />
++          {groups.map((group, index) => (
++            <section key={group.key} aria-label={group.name} style={needGroupFrame(index === 0)}>
++              <p style={needGroupHead}>{group.name}</p>
++              <div style={column(12)}>
++                {group.rows.map((row, i) => (
++                  <ListRow key={`${row.kind}:${row.title}:${i}`} row={row} />
++                ))}
++              </div>
++              {group.key === lastTools
++                ? notes.map((note) => (
++                    <p key={note.title} data-testid="need-note" style={{ ...text(13, 400, t.text2), lineHeight: "20px", margin: 0, paddingTop: 12 }}>
++                      <span style={{ fontWeight: 500, color: t.text }}>{note.title}</span> {note.line}
++                    </p>
++                  ))
++                : null}
++            </section>
+           ))}
+         </div>
+       ) : null}
+-      {notes.map((note) => (
+-        <div key={note.title} data-testid="need-note" style={column(4)}>
+-          <span style={text(12, 500, t.text)}>{note.title}</span>
+-          <span style={{ ...text(12, 400, t.text), lineHeight: "18px" }}>{note.line}</span>
+-        </div>
+-      ))}
+       {rest.map((group) => (
+         <NeedGroupBlock key={group.key} group={group} onOpen={(row) => row.id && onOpenOther(row.id)} />
+       ))}
+-      <DetailsGroup details={stated} />
++      <DetailsGroup details={stated} ruled />
+     </div>
+   );
+ }
+diff --git a/src/pages/site/build/BuildView.tsx b/src/pages/site/build/BuildView.tsx
+index ccca5eb1d..bbd965cfb 100644
+--- a/src/pages/site/build/BuildView.tsx
++++ b/src/pages/site/build/BuildView.tsx
+@@ -18,6 +18,8 @@
+    PHONE (prompt 22) is its own view, `PhoneBuild.tsx`: the head, the actions, the post, the sections as pills, the chosen
+    section, then What you need and the lower sections, on the Page shade. */
+ 
++import { CRUMB_BAND, PANEL_PAD } from "@/components/shell/chromeSize";
++import { useSharedSelection } from "./readerSelection";
+ import { RebuildNote } from "@/components/build/RebuildNote";
+ import { mappedHarnesses } from "@/lib/build/harnessMap";
+ import { useRef, useState, type CSSProperties, type ReactNode, useCallback, useEffect } from "react";
+@@ -36,7 +38,8 @@ import {
+   useMinWidth,
+   useWidthTier,
+ } from "@/components/shell/useMinWidth";
+-import { EngagementRow } from "@/components/social/EngagementRow";
++import { useSaveAndShare } from "@/components/social/EngagementRow";
++import { TitleFoldButton } from "./TitleFold";
+ import { ring, touchArea } from "@/lib/theme/controls";
+ import { useInteractive } from "@/lib/theme/interactive";
+ import { scrollBehavior } from "@/lib/theme/motion";
+@@ -562,6 +565,17 @@ function DownloadMenu({ phone, height, onBuild, onSetup }: { phone: boolean; hei
+ }
+ 
+ /** Copy for AI, Download, Rebuild, Lineage: one control-recipe group on the hero, or the row under it on a phone. */
++/** SCRATCH: Save and Share as two pills of the action group. */
++function SaveShareItems({ saveShare, phone, height }: { saveShare: NonNullable<BuildActionsView["saveShare"]>; phone: boolean; height: number }) {
++  const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
++  return (
++    <>
++      <DockItem label={saved ? "Saved" : "Save"} first={false} phone={phone} height={height} onClick={() => void (busy ? undefined : toggleSave())} testId="build-save" />
++      <DockItem label="Share" first={false} phone={phone} height={height} onClick={() => void share()} testId="build-share" />
++    </>
++  );
++}
++
+ function ActionDock({
+   actions,
+   phone,
+@@ -591,13 +605,14 @@ function ActionDock({
+       style={{ ...frame, boxSizing: "border-box" }}
+     >
+       <DockItem label="Rebuild" first phone={phone} height={height} onClick={actions.onRebuild} testId="build-rebuild" primary />
+-      <DockItem label="Copy for AI" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
++      <DockItem label="Copy" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
+       {actions.onDownloadSetup ? (
+         <DownloadMenu phone={phone} height={height} onBuild={actions.onDownload} onSetup={actions.onDownloadSetup} />
+       ) : (
+         <DockItem label="Download" first={false} phone={phone} height={height} onClick={actions.onDownload} testId="build-download" />
+       )}
+-      <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" />
++      {actions.saveShare ? <SaveShareItems saveShare={actions.saveShare} phone={phone} height={height} /> : null}
++      {actions.lineageTo ? <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" /> : null}
+       {actions.compareTo ? <DockItem label="Compare with the original" first={false} phone={phone} height={height} to={actions.compareTo} testId="build-compare" /> : null}
+     </div>
+   );
+@@ -676,6 +691,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
+   /* SV-16: "with @kit and @dax", the part of the credit line after the maker. */
+   const withLine = (maker?.contributors?.length ?? 0) > 0 ? creditLine("", maker?.contributors ?? []).trim() : "";
+   const published = thread?.published;
++  const [folded, setFolded] = useState(false);
+   const nameNode = profileHref ? (
+     <Link to={profileHref} data-testid="build-author-name" style={{ color: t.text, textDecoration: "none", ...(phone ? { display: "inline-flex", alignItems: "center", minHeight: 44 } : null) }}>
+       {name}
+@@ -687,7 +703,11 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
+     <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+       <div style={{ display: "flex", flexDirection: phone ? "column" : "row", flexWrap: phone ? "nowrap" : "wrap", alignItems: phone ? "stretch" : "flex-start", justifyContent: "space-between", gap: 16 }}>
+         <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px", minWidth: 0 }}>
+-          <h1 style={{ ...WORK_TITLE, overflowWrap: "anywhere" }}>{hero.title}</h1>
++          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
++            <h1 style={{ ...WORK_TITLE, minWidth: 0, ...(folded ? ellipsis : { overflowWrap: "anywhere" }) }}>{hero.title}</h1>
++            <TitleFoldButton folded={folded} onToggle={() => setFolded((was) => !was)} controls="build-title-body" phone={phone} />
++          </div>
++          <div id="build-title-body" hidden={folded} style={{ display: folded ? "none" : "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+           <SummaryLine summary={hero.summary} />
+           {hero.outcome ? <p style={{ ...text(15, 400, t.text2), margin: 0, maxWidth: 680, lineHeight: "20px" }}>{hero.outcome}</p> : null}
+           {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
+@@ -709,6 +729,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
+               ) : null}
+             </div>
+           ) : null}
++          </div>
+         </div>
+         <ActionDock actions={actions} phone={phone} announce={announce} inline />
+       </div>
+@@ -737,23 +758,10 @@ function ThreadHero({
+   phone: boolean;
+   announce: (text: string) => void;
+ }) {
+-  const engagement = (
+-    <EngagementRow
+-      build={thread.build}
+-      counts={thread.engagement.counts}
+-      liked={thread.engagement.liked}
+-      saved={thread.engagement.saved}
+-      variant="page"
+-      compact
+-    />
+-  );
+-
+   return (
+     <section data-testid="build-hero" data-hero="thread" aria-label="The build" style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
+       <TitleBlock hero={hero} thread={thread} actions={actions} phone={phone} announce={announce} />
+ 
+-      {/* CS-03: the engagement row stays with the title block; the post itself is the group below it (`PostGroup`). */}
+-      <div data-testid="build-engagement" style={{ minWidth: 0 }}>{engagement}</div>
+     </section>
+   );
+ }
+@@ -822,10 +830,29 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
+ /* ── desktop ── */
+ 
+ /** Synth 08: a panel on the page shade: 12 radius, 20 of padding. */
++/** The frame draws the breadcrumb over the top of both columns (16 down, 24 tall), so each column starts 12 under it. */
++const UNDER_CRUMB: CSSProperties = { paddingTop: PANEL_PAD + CRUMB_BAND + 12 };
+ const PANEL: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS, minWidth: 0, boxSizing: "border-box", padding: 20 };
+ 
+ /** The side panel's parts, in order: What you need and Before you send it (or the details),. */
++/** The side column. SCRATCH: while the Map shows it holds Details alone and stays in view beside the map as the page scrolls. */
++function SideColumn({ children }: { children: ReactNode }) {
++  const mapOpen = Boolean(useSharedSelection()?.mapOpen);
++  return (
++    <aside
++      data-testid="build-side-column"
++      aria-label={mapOpen ? "Details" : "What you need"}
++      style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32, ...(mapOpen ? { position: "sticky", top: 84, alignSelf: "start", paddingTop: 20 } : null) }}
++    >
++      {children}
++    </aside>
++  );
++}
++
+ function SideParts({ proof, steps, details = false }: { proof: BuildProofView; steps?: BuildStepsView; /** CS-02: 1024 and up, Details leads the side column. */ details?: boolean }) {
++  /* SCRATCH: while the Map shows, the side column is Details alone: a click on a tile fills it, a double click opens the tile. */
++  const shared = useSharedSelection();
++  if (steps && shared?.mapOpen) return <ReaderDetails steps={steps} />;
+   return (
+     <>
+       {steps && details ? <ReaderDetails steps={steps} /> : null}
+@@ -851,7 +878,7 @@ function DesktopBuild(props: BuildViewProps) {
+     <div data-testid="build-view" data-viewport="desktop" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, lineHeight: "normal" }}>
+       <ReaderSelectionProvider>
+       <div data-testid="build-main-row" style={panelColumns("two", { between: !wideSide })}>
+-        <div data-testid="build-wide-column" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 40 }}>
++        <div data-testid="build-wide-column" style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 40 }}>
+           {/* CS-03: with a post, the title block, the post group and The build are 24 apart, as two part groups are. */}
+           {post && steps ? (
+             <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
+@@ -869,9 +896,9 @@ function DesktopBuild(props: BuildViewProps) {
+           {props.classification}
+           {props.discussed}
+         </div>
+-        <aside data-testid="build-side-column" aria-label="What you need" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 32 }}>
++        <SideColumn>
+           <SideParts proof={proof} steps={steps} details={tier !== "stacked"} />
+-        </aside>
++        </SideColumn>
+       </div>
+       </ReaderSelectionProvider>
+       {steps ? null : (
+diff --git a/src/pages/site/build/PhoneBuild.tsx b/src/pages/site/build/PhoneBuild.tsx
+index dc88a88ee..eb864026b 100644
+--- a/src/pages/site/build/PhoneBuild.tsx
++++ b/src/pages/site/build/PhoneBuild.tsx
+@@ -28,7 +28,8 @@ import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/
+ import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
+ import { useColumnPanels } from "@/components/shell/frameChrome";
+ import { PostGroup } from "./PostGroup";
+-import { EngagementRow } from "@/components/social/EngagementRow";
++import { useSaveAndShare } from "@/components/social/EngagementRow";
++import { TitleFoldButton } from "./TitleFold";
+ import { creditLine } from "@/lib/build/contributors";
+ import { mappedHarnesses } from "@/lib/build/harnessMap";
+ import type { NeedGroup, NeedRow, ReaderStep } from "@/lib/build/readerSteps";
+@@ -44,6 +45,8 @@ import { FIGTREE, SENTIENT } from "@/lib/theme/type";
+ import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
+ import { MISSING } from "./buildModel";
+ import { BeforeYouSendPanel } from "./BeforeYouSend";
++import { NeedIcon, needKey, needKinds, needLine } from "./needIcon";
++import { ReaderSelectionProvider, useSharedSelection } from "./readerSelection";
+ import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
+ import { AnatomyPanel, DOWNLOAD_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
+ 
+@@ -90,9 +93,14 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
+   const rebuilt = hero.credit.rebuiltFrom;
+   const profileHref = handle ? `/profile/${encodeURIComponent(handle)}` : null;
+   const meta = [handle ? `@${handle}` : null, published ? `posted ${published}` : null, withLine || null].filter(Boolean).join(" · ");
++  const [folded, setFolded] = useState(false);
+   return (
+     <div data-testid="build-phone-head" style={{ display: "flex", flexDirection: "column", gap: 4, padding: `4px ${PHONE_MARGIN}px 0`, minWidth: 0 }}>
+-      <h1 style={{ margin: 0, fontFamily: SENTIENT, fontSize: 26, fontWeight: 400, lineHeight: "30px", letterSpacing: "-0.02em", color: t.text, overflowWrap: "anywhere" }}>{hero.title}</h1>
++      <div style={{ display: "flex", alignItems: "flex-start", gap: 4, minWidth: 0 }}>
++        <h1 style={{ flex: "1 1 auto", minWidth: 0, margin: 0, fontFamily: SENTIENT, fontSize: 26, fontWeight: 400, lineHeight: "30px", letterSpacing: "-0.02em", color: t.text, ...(folded ? ellipsis : { overflowWrap: "anywhere" }) }}>{hero.title}</h1>
++        <span style={{ marginTop: -7, marginRight: -12 }}><TitleFoldButton folded={folded} onToggle={() => setFolded((was) => !was)} controls="build-phone-title-body" phone /></span>
++      </div>
++      <div id="build-phone-title-body" hidden={folded} style={{ display: folded ? "none" : "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+       {name || meta ? (
+         <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, minWidth: 0, whiteSpace: "nowrap" }}>
+           {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
+@@ -129,6 +137,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
+         </p>
+       ) : null}
+       <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
++      </div>
+     </div>
+   );
+ }
+@@ -190,6 +199,16 @@ function DownloadSheet({ open, onOpenChange, onBuild, onSetup }: { open: boolean
+   );
+ }
+ 
++function PhoneSaveShare({ saveShare }: { saveShare: NonNullable<BuildActionsView["saveShare"]> }) {
++  const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
++  return (
++    <>
++      <RowCell label={saved ? "Saved" : "Save"} testId="build-save" onClick={() => void (busy ? undefined : toggleSave())} />
++      <RowCell label="Share" testId="build-share" onClick={() => void share()} />
++    </>
++  );
++}
++
+ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announce: (text: string) => void }) {
+   const [, confirmCopied] = useConfirmed();
+   const [downloading, setDownloading] = useState(false);
+@@ -206,14 +225,15 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
+         Rebuild
+       </BigButton>
+       {/* One row on Card, the Panel shade showing between its three parts: a shade, never a line. */}
+-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
+-        <RowCell label="Copy for AI" testId="build-copy-for-ai" onClick={() => void copy()} />
++      <div style={{ display: "grid", gridTemplateColumns: `repeat(${2 + (actions.saveShare ? 2 : 0) + (actions.lineageTo ? 1 : 0)}, minmax(0, 1fr))`, gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
++        <RowCell label="Copy" testId="build-copy-for-ai" onClick={() => void copy()} />
+         {setup ? (
+           <RowCell label="Download" testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
+         ) : (
+           <RowCell label="Download" testId="build-download" onClick={actions.onDownload} />
+         )}
+-        <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} />
++        {actions.saveShare ? <PhoneSaveShare saveShare={actions.saveShare} /> : null}
++        {actions.lineageTo ? <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} /> : null}
+       </div>
+       {actions.compareTo ? (
+         <Link
+@@ -232,18 +252,12 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
+ /* ── the post ── */
+ 
+ function PhonePost({ thread }: { thread: BuildThreadView }) {
+-  const engagement = <EngagementRow build={thread.build} counts={thread.engagement.counts} liked={thread.engagement.liked} saved={thread.engagement.saved} variant="page" compact />;
+-  return (
+-    <>
+-      {/* CS-03: the engagement row stays with the title block; the post is a full-width group, folded by default. */}
+-      <div data-testid="build-engagement" style={{ ...side, paddingTop: 8, minWidth: 0 }}>{engagement}</div>
+-      {thread.posts.length > 0 ? (
+-        <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
+-          <PostGroup thread={thread} phone />
+-        </div>
+-      ) : null}
+-    </>
+-  );
++  /* SCRATCH: no icon row: Save and Share are in the action row, comments are at the foot of the page. */
++  return thread.posts.length > 0 ? (
++    <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
++      <PostGroup thread={thread} phone />
++    </div>
++  ) : null;
+ }
+ 
+ /* ── What you need ── */
+@@ -276,6 +290,7 @@ function findStep(steps: readonly ReaderStep[], id: string): ReaderStep | undefi
+ 
+ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; details: readonly ProofDetailView[]; announce: (text: string) => void }) {
+   const [open, setOpen] = useState<string | null>(null);
++  const shared = useSharedSelection();
+   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
+   const entry = open ? findStep(steps.steps, open) : undefined;
+   const container = entry && (entry.step.kind === "agent" || entry.step.kind === "team") ? entry : undefined;
+@@ -283,29 +298,31 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
+   const firstResult = details.find((detail) => detail.label === "First result" && detail.value !== MISSING);
+   const rest = details.filter((detail) => detail.value !== MISSING && detail.label !== "Made with" && detail.label !== "First result");
+   const groups = steps.need.filter((group) => group.rows.length > 0);
++  const listed = groups.filter((group) => group.key === "tools" || group.key === "files").flatMap((group) => group.rows);
++  const notes = groups.flatMap((group) => (group.note ? [group.note] : []));
++  const kinds = needKinds(listed);
++  const lastTools = [...kinds].reverse().find((group) => group.key !== "file")?.key ?? kinds[kinds.length - 1]?.key;
++  const others = groups.filter((group) => group.key !== "tools" && group.key !== "files").map((group) => ({ key: group.key, name: group.label, rows: group.rows }));
+   if (!madeWith && !firstResult && groups.length === 0 && rest.length === 0) return null;
+   return (
+     <section data-testid="build-need" aria-labelledby="build-need-heading" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+       <PhoneFact id="build-need-heading">What you need</PhoneFact>
+-      <div style={{ ...panelModule, padding: "8px 0" }}>
+-        {madeWith || firstResult ? (
+-          <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "8px 16px" }}>
+-            {[madeWith, firstResult].filter((line): line is ProofDetailView => Boolean(line)).map((line) => (
+-              <div key={line.label} style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
+-                <span style={{ ...type(13, 400, t.label, "16px"), flexShrink: 0 }}>{line.label}</span>
+-                <span style={{ ...type(13, 400, t.text, "16px"), minWidth: 0, overflowWrap: "anywhere" }}>{line.value}</span>
+-              </div>
+-            ))}
++      <div style={{ ...panelModule, padding: "4px 0 8px" }}>
++        {firstResult ? (
++          <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0, padding: "12px 16px 4px" }}>
++            <span style={{ ...type(13, 400, t.label, "16px"), flexShrink: 0 }}>{firstResult.label}</span>
++            <span style={{ ...type(13, 400, t.text, "16px"), minWidth: 0, overflowWrap: "anywhere" }}>{firstResult.value}</span>
+           </div>
+         ) : null}
+-        {groups.map((group: NeedGroup) => (
+-          <section key={group.key} aria-label={group.label} style={{ display: "flex", flexDirection: "column" }}>
+-            <p style={{ ...type(13, 400, t.label, "16px"), margin: 0, padding: "12px 16px 0" }}>{group.label}</p>
+-            {group.rows.map((needRow, index) => {
++        {[...kinds, ...others].map((group, index) => (
++          <section key={group.key} aria-label={group.name} style={{ display: "flex", flexDirection: "column", ...(index > 0 || firstResult ? { borderTop: `1px solid ${t.control}`, marginTop: 8 } : {}) }}>
++            <p style={{ ...type(13, 500, t.text2, "16px"), margin: 0, padding: "16px 24px 4px" }}>{group.name}</p>
++            {group.rows.map((needRow, rowIndex) => {
+               const file = needRow.kind === "file";
+-              const line = kindLine(needRow);
+-              const key = `${needRow.kind ?? group.key}:${needRow.title}:${index}`;
+-              if (group.key === "other" && needRow.id) {
++              const line = needLine(needRow);
++              const key = `${needRow.kind ?? group.key}:${needRow.title}:${rowIndex}`;
++              const lead = needRow.kind ? { kind: "avatar" as const, node: <NeedIcon row={needRow} size={40} /> } : undefined;
++              if (needRow.id && !needRow.kind) {
+                 const id = needRow.id;
+                 return (
+                   <div key={key} id={needDomId(id)} data-testid="need-row">
+@@ -313,26 +330,33 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
+                   </div>
+                 );
+               }
++              const rowKey = needKey(needRow);
++              const lit = Boolean(shared && (shared.pick === rowKey || (shared.selectedId && needRow.ids?.includes(shared.selectedId))));
++              const pickable = Boolean(shared && needRow.ids && needRow.ids.length > 0);
+               return (
+-                <div key={key} data-testid="need-row">
++                <div key={key} data-testid="need-row" data-lit={lit || undefined} style={{ margin: "0 8px", borderRadius: 12, background: lit ? `color-mix(in srgb, ${t.brandAccent} 14%, transparent)` : "transparent", boxShadow: lit ? `inset 0 0 0 1px color-mix(in srgb, ${t.brandAccent} 60%, transparent)` : "none" }}>
+                   <PhoneRow
+                     title={needRow.title}
+-                    line={[line, needRow.extra].filter(Boolean).join(" · ") || undefined}
++                    line={[line, !needRow.kind || needRow.kind === "file" ? needRow.extra : undefined].filter(Boolean).join(" · ") || undefined}
++                    lead={lead}
+                     trail={file && needRow.download ? { kind: "node", node: <SmallDownload href={needRow.download} name={needRow.title} /> } : undefined}
+-                    to={file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
++                    onSelect={pickable ? () => shared?.setPick(shared.pick === rowKey ? null : rowKey) : undefined}
++                    aria-pressed={pickable ? lit : undefined}
+                   />
+                 </div>
+               );
+             })}
+-            {group.note ? (
+-              <p data-testid="need-note" style={{ ...type(13, 400, t.text2, "18px"), margin: 0, padding: "0 16px 8px" }}>
+-                <span style={{ fontWeight: 500, color: t.text }}>{group.note.title}</span> {group.note.line}
+-              </p>
+-            ) : null}
++            {group.key === lastTools
++              ? notes.map((note) => (
++                  <p key={note.title} data-testid="need-note" style={{ ...type(13, 400, t.text2, "18px"), margin: 0, padding: "4px 16px 8px" }}>
++                    <span style={{ fontWeight: 500, color: t.text }}>{note.title}</span> {note.line}
++                  </p>
++                ))
++              : null}
+           </section>
+         ))}
+         {rest.length > 0 ? (
+-          <div style={{ padding: "8px 16px 0" }}>
++          <div style={{ padding: "16px 16px 0", borderTop: `1px solid ${t.control}`, marginTop: 8 }}>
+             <DetailsGroup details={rest} />
+           </div>
+         ) : null}
+@@ -380,6 +404,7 @@ export function PhoneBuild(props: BuildViewProps) {
+   );
+ 
+   return (
++    <ReaderSelectionProvider>
+     <div data-testid="build-view" data-viewport="mobile" style={{ display: "flex", flexDirection: "column", lineHeight: "normal", minWidth: 0, paddingBottom: 24 }}>
+       <section data-testid="build-hero" data-hero={hero.thread ? "thread" : undefined} aria-label="The build" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+         <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+@@ -418,6 +443,7 @@ export function PhoneBuild(props: BuildViewProps) {
+       {props.discussed}
+       {region}
+     </div>
++    </ReaderSelectionProvider>
+   );
+ }
+ 
+diff --git a/src/pages/site/build/PostGroup.tsx b/src/pages/site/build/PostGroup.tsx
+index 57dfcdcc2..435c3d736 100644
+--- a/src/pages/site/build/PostGroup.tsx
++++ b/src/pages/site/build/PostGroup.tsx
+@@ -94,14 +94,12 @@ export interface PostGroupProps {
+ 
+ export function PostGroup({ thread, phone }: PostGroupProps) {
+   const buildId = thread.build.id;
+-  const [folded, setFolded] = useState(() => (readPostFold(buildId) ?? (phone ? "folded" : "open")) === "folded");
++  /* SCRATCH: the post opens with the page, on every width; a fold lasts for this visit. */
++  const [folded, setFolded] = useState(false);
+   const { state, handlers } = useInteractive<HTMLButtonElement>();
+   const toggle = useCallback(() => {
+-    setFolded((was) => {
+-      writePostFold(buildId, was ? "open" : "folded");
+-      return !was;
+-    });
+-  }, [buildId]);
++    setFolded((was) => !was);
++  }, []);
+ 
+   if (thread.posts.length === 0) return null;
+   const bodyId = `post-group-body-${buildId}`;
+diff --git a/src/pages/site/build/ReaderMap.tsx b/src/pages/site/build/ReaderMap.tsx
+index 30c3a5268..5f962defb 100644
+--- a/src/pages/site/build/ReaderMap.tsx
++++ b/src/pages/site/build/ReaderMap.tsx
+@@ -31,6 +31,8 @@ export interface ReaderMapProps {
+   announce: (text: string) => void;
+   /** Open the full prompt window on a step. */
+   onRead: (id: string) => void;
++  /** SCRATCH: a click picks the tile for Details; a double click reads it. */
++  onPick?: (id: string) => void;
+   /** Where the map starts: a session selected (a link to it, or `#session-` in the address). */
+   start?: { selected: string | null } | null;
+   /** Below 768 wide: the map is the stack. */
+@@ -39,7 +41,7 @@ export interface ReaderMapProps {
+   selected?: readonly string[];
+ }
+ 
+-export default function ReaderMap({ view, start, onRead, phone = false, selected }: ReaderMapProps) {
++export default function ReaderMap({ view, start, onRead, onPick, phone = false, selected }: ReaderMapProps) {
+   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
+   const model = useMemo(() => sessionMapFor({ groups: view.map.groups, steps, files: view.map.files, making: view.making ?? {} }), [view.map, steps, view.making]);
+   const stacked = !useMinWidth(BETWEEN.stack);
+@@ -70,7 +72,7 @@ export default function ReaderMap({ view, start, onRead, phone = false, selected
+           model={model}
+           canvas={{
+             width: layout.width,
+-            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} selected={selected} />,
++            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} onPickTile={onPick} selected={selected} />,
+           }}
+         />
+       </div>
+diff --git a/src/pages/site/build/TitleFold.tsx b/src/pages/site/build/TitleFold.tsx
+new file mode 100644
+index 000000000..6560c79f0
+--- /dev/null
++++ b/src/pages/site/build/TitleFold.tsx
+@@ -0,0 +1,41 @@
++/* SCRATCH: the title block folds, as the post does. It opens with the page; folded, the title stays on one line with its
++   chevron, and the summary, the outcome, the credit and the byline wait behind it. The action pills stay in view. */
++
++import { Glyph } from "@/components/brand/Glyph";
++import { ring } from "@/lib/theme/controls";
++import { useInteractive } from "@/lib/theme/interactive";
++import { t } from "@/lib/theme/tokens";
++
++export const TITLE_FOLD_COPY = { fold: "Fold the title", open: "Open the title" } as const;
++
++export function TitleFoldButton({ folded, onToggle, controls, phone }: { folded: boolean; onToggle: () => void; controls: string; phone: boolean }) {
++  const { state, handlers } = useInteractive<HTMLButtonElement>();
++  const box = phone ? 44 : 32;
++  return (
++    <button
++      type="button"
++      data-testid="title-fold"
++      aria-expanded={!folded}
++      aria-controls={controls}
++      aria-label={folded ? TITLE_FOLD_COPY.open : TITLE_FOLD_COPY.fold}
++      onClick={onToggle}
++      {...handlers}
++      style={{
++        flexShrink: 0,
++        width: box,
++        height: box,
++        display: "inline-flex",
++        alignItems: "center",
++        justifyContent: "center",
++        border: 0,
++        borderRadius: 999,
++        background: state.hovered ? t.module : "transparent",
++        color: t.text2,
++        cursor: "pointer",
++        ...ring(state.focusVisible),
++      }}
++    >
++      <Glyph name={folded ? "chev" : "chevd"} size={16} />
++    </button>
++  );
++}
+diff --git a/src/pages/site/build/buildModel.ts b/src/pages/site/build/buildModel.ts
+index eebd37430..259fd4f01 100644
+--- a/src/pages/site/build/buildModel.ts
++++ b/src/pages/site/build/buildModel.ts
+@@ -169,7 +169,10 @@ export interface BuildActionsView {
+   /** SV-28 P8: with a harness, the setup in that harness's layout ("Rebuild in"). */
+   onDownloadSetup?: (harness?: string) => void;
+   onRebuild: () => void;
+-  lineageTo: string;
++  /** SCRATCH: Save and Share sit in the action pills. Absent where the page has no saved build to act on. */
++  saveShare?: { build: { id: string; slug: string; title: string }; saved: boolean };
++  /** The family page. Absent when the build is not a rebuild and has none: there is no family to show, so there is no Lineage. */
++  lineageTo?: string;
+   /** CA-13 P9: "Compare with the original", for a rebuild whose source is still here. Absent: no such link. */
+   compareTo?: string;
+ }
+diff --git a/src/pages/site/build/needIcon.tsx b/src/pages/site/build/needIcon.tsx
+new file mode 100644
+index 000000000..41e09a1d0
+--- /dev/null
++++ b/src/pages/site/build/needIcon.tsx
+@@ -0,0 +1,111 @@
++/* What you need: the 36px tile in front of each row. A harness, model or tool shows its real logo; an app the shared
++   marks do not cover is matched here by name; a file shows a file or picture glyph; anything else shows its first letter. */
++
++import githubMono from "@lobehub/icons-static-svg/icons/github.svg?no-inline";
++import cloudflareColor from "@lobehub/icons-static-svg/icons/cloudflare-color.svg?no-inline";
++import microsoftColor from "@lobehub/icons-static-svg/icons/microsoft-color.svg?no-inline";
++import mcpMono from "@lobehub/icons-static-svg/icons/mcp.svg?no-inline";
++
++import type { ReactElement } from "react";
++import { Glyph } from "@/components/brand/Glyph";
++import { ModelMark } from "@/components/brand/ModelMark";
++import type { NeedRow } from "@/lib/build/readerSteps";
++import { markFor } from "@/lib/models/marks";
++import { t } from "@/lib/theme/tokens";
++import { FIGTREE } from "@/lib/theme/type";
++
++const LOGO = 20;
++export const NEED_TILE = 36;
++
++/** Apps outside the shared marks, matched on the row's name. `mono` logos take the tile's ink. */
++const APPS: readonly { test: RegExp; src: string; mono: boolean }[] = [
++  { test: /\bgithub\b/i, src: githubMono, mono: true },
++  { test: /\bcloudflare\b/i, src: cloudflareColor, mono: false },
++  { test: /\b(microsoft|m365|office 365|outlook|excel|word|teams|sharepoint|onedrive)\b/i, src: microsoftColor, mono: false },
++];
++
++const PICTURE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
++
++function Logo({ src, mono }: { src: string; mono: boolean }) {
++  if (!mono) return <img src={src} alt="" aria-hidden="true" width={LOGO} height={LOGO} style={{ display: "block" }} />;
++  return (
++    <span
++      aria-hidden="true"
++      style={{
++        display: "block",
++        width: LOGO,
++        height: LOGO,
++        background: "currentColor",
++        WebkitMask: `url(${src}) center / contain no-repeat`,
++        mask: `url(${src}) center / contain no-repeat`,
++      }}
++    />
++  );
++}
++
++export function NeedIcon({ row, size = NEED_TILE }: { row: NeedRow; size?: number }) {
++  let inner: ReactElement;
++  if (row.kind === "file") {
++    inner = <Glyph name={PICTURE.test(row.title) ? "image" : "file"} size={18} />;
++  } else {
++    const query = row.kind === "model" ? { model: row.title } : { tool: row.title, model: row.model ?? null };
++    const app = APPS.find((entry) => entry.test.test(row.title));
++    if (markFor(query) !== null) inner = <ModelMark {...query} size={LOGO} />;
++    else if (app) inner = <Logo src={app.src} mono={app.mono} />;
++    else if (row.extra && /\bMCP\b/.test(row.extra)) inner = <Logo src={mcpMono} mono />;
++    else inner = <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
++  }
++  return (
++    <span
++      aria-hidden="true"
++      style={{
++        flexShrink: 0,
++        width: size,
++        height: size,
++        borderRadius: 10,
++        background: t.control,
++        color: row.kind === "file" ? t.text2 : t.text,
++        display: "inline-flex",
++        alignItems: "center",
++        justifyContent: "center",
++      }}
++    >
++      {inner}
++    </span>
++  );
++}
++
++/** A stored type word read as words: "system_prompt" is "System prompt". Anything else is left as it is. */
++export function plainType(words: string): string {
++  if (!/^[a-z]+(_[a-z]+)*$/.test(words)) return words;
++  const spaced = words.replace(/_/g, " ");
++  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
++}
++
++/** The one quiet line under a row's name. The group already says what the row is, so it says only what is particular to it. */
++export function needLine(row: NeedRow): string {
++  if (row.kind === "file") return row.detail;
++  if (row.kind === "harness") return row.model ?? "";
++  if (row.kind === "tool") return row.extra ?? row.model ?? "";
++  if (row.kind === "model") return "";
++  const line = plainType(row.detail);
++  return line.toLowerCase() === row.title.toLowerCase() ? "" : line;
++}
++
++export const NEED_KINDS = [
++  { kind: "harness", one: "harness", many: "harnesses" },
++  { kind: "model", one: "model", many: "models" },
++  { kind: "tool", one: "tool", many: "tools" },
++  { kind: "file", one: "file", many: "files" },
++] as const;
++
++/** Tools and models and Files, regrouped by kind, each with its count as its name ("6 harnesses"). */
++export function needKinds(rows: readonly NeedRow[]) {
++  return NEED_KINDS.map((entry) => {
++    const of = rows.filter((row) => (row.kind ?? "tool") === entry.kind);
++    return { key: entry.kind, name: `${of.length} ${of.length === 1 ? entry.one : entry.many}`, rows: of };
++  }).filter((group) => group.rows.length > 0);
++}
++
++/** A row's key for picking it: "harness:Claude". */
++export const needKey = (row: NeedRow): string => `${row.kind ?? "other"}:${row.title}`;
+diff --git a/src/pages/site/build/readerSelection.tsx b/src/pages/site/build/readerSelection.tsx
+index a4bef8142..b8ce198d4 100644
+--- a/src/pages/site/build/readerSelection.tsx
++++ b/src/pages/site/build/readerSelection.tsx
+@@ -12,6 +12,12 @@ export interface ReaderSelection {
+   /** Details asked for the step's window; `n` changes on every ask. */
+   request: { id: string; n: number } | null;
+   requestOpen: (id: string) => void;
++  /** SCRATCH: the Map is showing, so the side column is Details only. */
++  mapOpen: boolean;
++  setMapOpen: (open: boolean) => void;
++  /** SCRATCH: a What you need row picked ("harness:Claude"), lighting the tiles that use it. */
++  pick: string | null;
++  setPick: (key: string | null) => void;
+ }
+ 
+ const Context = createContext<ReaderSelection | null>(null);
+@@ -20,7 +26,12 @@ export function ReaderSelectionProvider({ children }: { children: ReactNode }) {
+   const [selectedId, select] = useState<string | null>(null);
+   const [request, setRequest] = useState<{ id: string; n: number } | null>(null);
+   const requestOpen = useCallback((id: string) => setRequest((before) => ({ id, n: (before?.n ?? 0) + 1 })), []);
+-  const value = useMemo(() => ({ selectedId, select, request, requestOpen }), [selectedId, request, requestOpen]);
++  const [mapOpen, setMapOpen] = useState(false);
++  const [pick, setPick] = useState<string | null>(null);
++  /* A step and a row never both lead: picking one lets go of the other. */
++  const selectStep = useCallback((id: string | null) => { select(id); if (id) setPick(null); }, []);
++  const pickRow = useCallback((key: string | null) => { setPick(key); if (key) select(null); }, []);
++  const value = useMemo(() => ({ selectedId, select: selectStep, request, requestOpen, mapOpen, setMapOpen, pick, setPick: pickRow }), [selectedId, selectStep, request, requestOpen, mapOpen, pick, pickRow]);
+   return <Context.Provider value={value}>{children}</Context.Provider>;
+ }
+ 
+diff --git a/src/pages/site/build/stepsExpand.tsx b/src/pages/site/build/stepsExpand.tsx
+new file mode 100644
+index 000000000..ed343ebc0
+--- /dev/null
++++ b/src/pages/site/build/stepsExpand.tsx
+@@ -0,0 +1,41 @@
++// SCRATCH (mockup only, never committed): steps opened in place on the build page.
++import { createContext, useContext, type ReactNode } from "react";
++import { t } from "@/lib/theme/tokens";
++
++export interface StepsExpand {
++  isOpen: (id: string) => boolean;
++  toggle: (id: string) => void;
++}
++export const StepsExpandContext = createContext<StepsExpand | null>(null);
++export const useStepsExpand = () => useContext(StepsExpandContext);
++
++export const STEPS_EXPAND_CSS = `
++[data-stepfull] > [data-node-id] { padding-bottom: 56px !important; }
++[data-testid="same-stage-line"], [data-testid="goal-line"], [data-testid="runs-when-line"], [data-testid="facts-line"], [data-testid="session-detail-line"] { padding-left: 14px; }
++@media (min-width: 768px) { [data-stepfull] > button { left: 27px !important; } }
++@media (max-width: 767px) { [data-testid="workstream-body"] { padding: 0 8px 8px; } [data-stepfull] [data-testid="key-text"] { margin-left: 0 !important; } [data-stepfull] > [data-node-id] { padding-bottom: 60px !important; } [data-stepfull] > button { left: 12px !important; right: 12px !important; bottom: 12px !important; height: 36px !important; } }
++[data-session-key]:has(> [data-testid="session-head"][data-collapsed="true"]) + [data-session-key]:has(> [data-testid="session-head"][data-collapsed="true"]) { margin-top: -20px; }
++[data-stepfull="open"] [data-node-id] * { white-space: pre-wrap !important; text-overflow: clip !important; -webkit-line-clamp: unset !important; line-clamp: unset !important; max-height: none !important; overflow: visible !important; }
++`;
++
++export function StepFull({ id, children }: { id: string; children: ReactNode }) {
++  const ctx = useStepsExpand();
++  if (!ctx) return <>{children}</>;
++  const open = ctx.isOpen(id);
++  return (
++    <div data-stepfull={open ? "open" : "short"} style={{ position: "relative", display: "flex", flexDirection: "column", minWidth: 0 }}>
++      {children}
++      <button
++        type="button"
++        aria-expanded={open}
++        onClick={(event) => {
++          event.stopPropagation();
++          ctx.toggle(id);
++        }}
++        style={{ position: "absolute", left: 16, bottom: 12, height: 32, padding: "0 12px", borderRadius: 8, border: 0, background: t.control, color: t.text, font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
++      >
++        {open ? "Show less" : "Show all"}
++      </button>
++    </div>
++  );
++}
+diff --git a/src/pages/site/compose/BuildList.tsx b/src/pages/site/compose/BuildList.tsx
+index f53230e24..3290b78f6 100644
+--- a/src/pages/site/compose/BuildList.tsx
++++ b/src/pages/site/compose/BuildList.tsx
+@@ -47,6 +47,7 @@ import {
+ 
+ import { Button } from "@/components/brand/Button";
+ import { drawBranches } from "@/components/build/BranchRows";
++import { StepFull } from "../build/stepsExpand";
+ import { LinkLines } from "@/components/build/LinkLines";
+ import { ShapeChip } from "@/components/build/RuntimeChips";
+ import { CostStrip, TileCostLines } from "@/components/build/CostLines";
+@@ -2754,6 +2755,7 @@ export function BuildList(raw: BuildListProps) {
+   /* Each top-level tile stands in a wrapper the page can find (to measure, to slide and to hide while it is held). */
+   const placed = (step: Step) => {
+     if (incomingStep && step.id === incomingStep.id) return <IncomingSlot key={step.id} kind="tile" id={step.id} container={containerOfTile.get(step.id) ?? ""} height={fromSources?.size.h ?? 0} />;
++    if (props.reader) return <StepFull key={step.id} id={step.id}>{card(step)}</StepFull>;
+     if (!nestOn) return card(step);
+     const box = {
+       "data-skel-kind": "tile",
+diff --git a/src/pages/site/compose/MapCanvas.tsx b/src/pages/site/compose/MapCanvas.tsx
+index 084bf63a0..812bd0100 100644
+--- a/src/pages/site/compose/MapCanvas.tsx
++++ b/src/pages/site/compose/MapCanvas.tsx
+@@ -113,6 +113,8 @@ export interface MapCanvasProps {
+   onGeometry?: (layout: MapLayout, geometry: MapGeometry, measure: Measure) => void;
+   /** A tile clicked in reader mode: the build page opens its Full prompt window. */
+   onOpenTile?: (id: string) => void;
++  /** SCRATCH: in reader mode, a click picks the tile (Details beside the map) and a double click opens it. */
++  onPickTile?: (id: string) => void;
+   /** MS-07: a line in an empty box, by box id ("Drop tiles from Session 2 here"). Maker only, never saved. */
+   emptyHints?: Readonly<Record<string, string>>;
+   /** MS-07: said once in every box's description while editing ("Ctrl and arrows resize."). */
+@@ -213,6 +215,7 @@ export function MapCanvas({
+   selected = NONE,
+   onSelect,
+   onOpenTile,
++  onPickTile,
+   onGeometry,
+   emptyHints,
+   boxDescription,
+@@ -599,7 +602,8 @@ export function MapCanvas({
+ 
+   const ink = inkFor(layout.background);
+   const scope = useMemo(() => canvasScope(layout.background), [layout.background]);
+-  const click = useCallback((id: string) => (reader ? onOpenTile?.(id) : onSelect?.(id)), [reader, onOpenTile, onSelect]);
++  const click = useCallback((id: string) => (reader ? (onPickTile ?? onOpenTile)?.(id) : onSelect?.(id)), [reader, onOpenTile, onPickTile, onSelect]);
++  const openTile = reader && onPickTile ? onOpenTile : undefined;
+   // MS-06: the tiles are the List's cards, each in the tab order; on the editing canvas the boxes are, and the arrow keys reach the tiles.
+   useLayoutEffect(() => {
+     if (!editing) return;
+@@ -665,6 +669,7 @@ export function MapCanvas({
+               badgeOf={badgeOf}
+               selected={selected}
+               onClick={click}
++              onOpen={openTile}
+               onSelectBox={editing ? onSelect : undefined}
+               description={editing ? boxDescription : undefined}
+               onPress={editing ? onPress : undefined}
+@@ -883,6 +888,7 @@ function BoxItemView({
+   badgeOf,
+   selected,
+   onClick,
++  onOpen,
+   onSelectBox,
+   description,
+   onPress,
+@@ -913,6 +919,7 @@ function BoxItemView({
+   badgeOf: (id: string) => string | undefined;
+   selected: readonly string[];
+   onClick: (id: string) => void;
++  onOpen?: (id: string) => void;
+   /** Editing: the box can be selected and focused. */
+   onSelectBox?: (id: string, add?: boolean) => void;
+   /** MS-07: the line an empty box shows the maker. */
+@@ -1089,6 +1096,7 @@ function BoxItemView({
+                   tabIndex={onSelectBox ? -1 : undefined}
+                   onPointerDown={onPress && exists(id) ? (event) => onPress({ tile: id }, event) : undefined}
+                   onClick={onSelectBox && !step && !result ? () => onClick(id) : undefined}
++                  onDoubleClick={onOpen && (step || result) ? () => onOpen(id) : undefined}
+                   onKeyDown={
+                     onSelectBox && !step && !result
+                       ? (event) => {
+diff --git a/src/pages/site/compose/SessionHead.tsx b/src/pages/site/compose/SessionHead.tsx
+index bed4afca7..a2009a83c 100644
+--- a/src/pages/site/compose/SessionHead.tsx
++++ b/src/pages/site/compose/SessionHead.tsx
+@@ -33,6 +33,7 @@ import { TextButton } from "./composeControls";
+ import { DragHandle, useNestSession, useNestSessionDrag } from "./listNest";
+ import { ImportingTag } from "./ImportingPieces";
+ import { ToolMark } from "./refinedPieces";
++import { ModelMark } from "@/components/brand/ModelMark";
+ import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
+ import { SESSION_META, SESSION_NAME, textLinkBox } from "./tileRecipes";
+ import { NO_APP, type SourceSession } from "./sourcesModel";
+@@ -366,6 +367,46 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
+     </>
+   );
+ 
++  /* SCRATCH: on the build page a folded session is one row, a step tall, with the harness's mark large. Everything the
++     head carries stays on it: the name opens the session's window, the title, model and date, the count, the session's
++     conversation, Setup, its group, and the piece menu. A tap on the rest of the row opens the session. */
++  if (onOpenWindow) {
++    const open = !collapsed;
++    const extras = [conversation, keysRemoved].filter(Boolean).join(" · ");
++    return (
++      <div
++        ref={setRefs}
++        data-testid="session-head"
++        data-collapsed={collapsed ? "true" : undefined}
++        data-reader-row=""
++        role="group"
++        aria-label={headName(session)}
++        onClick={(event) => {
++          if ((event.target as HTMLElement).closest("button, a, [role=menuitem]")) return;
++          onToggle();
++        }}
++        style={{ display: "flex", alignItems: "center", gap: phone ? 12 : 16, minWidth: 0, background: t.module, borderRadius: 12, padding: phone ? "12px 6px 12px 14px" : "12px 8px 12px 16px", minHeight: phone ? 76 : 80, cursor: "pointer" }}
++      >
++        <span aria-hidden="true" style={{ width: phone ? 40 : 44, height: phone ? 40 : 44, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
++          <span style={{ display: "inline-flex", transform: phone ? "scale(1.43)" : "scale(1.57)" }}><ModelMark tool={session.tool} size={28} /></span>
++        </span>
++        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: "1 1 auto" }}>
++          <span style={{ ...text(phone ? 15 : 16, 500, t.text), display: "flex", minWidth: 0 }}>{named}</span>
++          {session.title ? <span data-testid="session-title-text" style={{ ...text(14, 400, phone ? t.text : t.text), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{session.title}</span> : null}
++          <span style={{ ...text(13, 400, t.text2), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[session.detail, SESSION_HEAD_COPY.count(tiles), extras].filter(Boolean).join(" · ")}</span>
++        </span>
++        {session.setupCount && onOpenSetup ? (
++          <TextButton target={phone} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2), flexShrink: 0 }} aria-label={`Setup of session ${session.number}: ${session.setupCount}`} onClick={() => onOpenSetup(session.key)}>
++            {`Setup ${session.setupCount}`}
++          </TextButton>
++        ) : null}
++        <MemberLabel to={refTo({ kind: "session", id: session.key })} />
++        {phone && !open ? null : readerMenu}
++        <IconButton style={{ ...iconButtonSide(phone), transform: open ? "rotate(180deg)" : "none", transition: prefersReducedMotion() ? "none" : `transform ${FAST}ms ${STANDARD}` }} icon={ChevronRight} glyph="chevd" boxed={false} size={30} data-hit="" label={`${open ? "Collapse" : "Expand"} Session ${session.number}`} aria-expanded={open} aria-controls={controls} onClick={onToggle} />
++      </div>
++    );
++  }
++
+   return (
+     <>
+       <div
+@@ -430,7 +471,11 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
+           onClick={onToggle}
+         />
+         {/* Prompt 23: no tool or harness mark beside a session on a phone; its harness stays as plain text. */}
+-        {phone ? null : session.tool === NO_APP ? (
++        {onOpenWindow && session.tool !== NO_APP ? (
++          <span aria-hidden="true" style={{ display: "inline-flex", width: 28, height: 28, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
++            <ModelMark tool={session.tool} size={28} />
++          </span>
++        ) : phone ? null : session.tool === NO_APP ? (
+           <span aria-hidden="true" style={{ display: "inline-flex", width: 20, height: 20, alignItems: "center", justifyContent: "center", color: t.label, flexShrink: 0 }}>
+             <Glyph name="layers" size={size.icon} />
+           </span>
+diff --git a/src/pages/site/compose/WorkstreamHead.tsx b/src/pages/site/compose/WorkstreamHead.tsx
+index c58e94dfe..74614db04 100644
+--- a/src/pages/site/compose/WorkstreamHead.tsx
++++ b/src/pages/site/compose/WorkstreamHead.tsx
+@@ -297,7 +297,7 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
+           display: "flex",
+           flexWrap: phone ? "nowrap" : "nowrap",
+           /* Prompt 23: a full-width row on Panel, radius 12, 8 under it. */
+-          ...(phone ? { background: t.surface, borderRadius: 12, padding: "0 0 0 8px", marginBottom: 8, cursor: "pointer" } : null),
++          ...(phone ? (maker ? { background: t.surface, borderRadius: 12, padding: "0 0 0 8px", marginBottom: 8, cursor: "pointer" } : { background: "transparent", padding: "0 0 0 4px", marginBottom: 0, cursor: "pointer" }) : null),
+           alignItems: "center",
+           columnGap: phone ? 4 : 8,
+           rowGap: 4,
+@@ -313,9 +313,9 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
+             <DragHandle label={`Move ${part.label}`} nest={drag} testId="workstream-drag-handle" />
+           </span>
+         ) : null}
+-        <span data-testid="workstream-label" style={{ ...text(textStep.body, 500, part.nameColour), whiteSpace: "nowrap", ...NO_SHRINK, ...(phone ? { fontFamily: DM_MONO, fontSize: 13, fontWeight: 400, color: t.label } : null) }}>
++        <span data-testid="workstream-label" style={{ ...text(textStep.body, 500, part.nameColour), whiteSpace: "nowrap", ...NO_SHRINK, ...(phone && maker ? { fontFamily: DM_MONO, fontSize: 13, fontWeight: 400, color: t.label } : phone ? { fontSize: 13, fontWeight: 500, color: t.label } : null) }}>
+           {part.label}
+-          {(part.name || maker) && !phone ? " ·" : ""}
++          {(part.name || maker) && (!phone || !maker) ? " ·" : ""}
+         </span>
+         {maker ? (
+           <NameField part={part} phone={phone} onSave={(name) => ops?.onName(part.key, name)} />
+@@ -332,7 +332,7 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
+             {conversation}
+           </span>
+         ) : null}
+-        <span ref={countRef} data-testid="workstream-count" style={{ ...quiet, userSelect: "none", ...(phone ? { fontFamily: DM_MONO, fontSize: 13, color: t.label } : null) }}>
++        <span ref={countRef} data-testid="workstream-count" style={{ ...quiet, userSelect: "none", ...(phone && maker ? { fontFamily: DM_MONO, fontSize: 13, color: t.label } : phone ? { fontSize: 13, color: t.label } : null) }}>
+           {WORKSTREAM_HEAD_COPY.count(part.sessions)}
+         </span>
+         {/* CA-19 P5: a part in a named group says so, just before its menu. */}
