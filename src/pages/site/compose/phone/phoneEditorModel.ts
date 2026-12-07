@@ -17,6 +17,8 @@ export const PHONE_EDITOR_COPY = {
   group: "Group",
   colour: "Colour",
   duplicate: "Duplicate",
+  /** SW-02 P3: the chosen tiles go inside the one prompt among them. */
+  sentTogether: "Sent together",
   remove: "Remove",
   /** The Move sheet's title. */
   moveTo: "Move to",

@@ -154,3 +154,27 @@ export function outputsOfFiles(steps: readonly Step[], files: readonly { id: str
   }
   return out;
 }
+
+/**
+ * SW-02 P3: "Sent together" on two or more chosen tiles of one session, offered when exactly one of them is a prompt: the others
+ * go inside it, in the order given. Null when it is not offered: fewer than two, a tile that is not a top-level step, more than one
+ * session, not exactly one prompt, or a tile the prompt cannot hold (`canNest`, `nestRefusal`'s answer).
+ */
+export function sentTogetherOf(
+  steps: readonly Step[],
+  ids: readonly string[],
+  sessionOf: (step: Step) => string | null,
+  canNest: (id: string, parentId: string) => boolean,
+): { head: string; others: string[] } | null {
+  if (ids.length < 2) return null;
+  const chosen = ids.map((id) => steps.find((step) => step.id === id));
+  if (chosen.some((step) => !step)) return null;
+  const tiles = chosen as Step[];
+  const sessions = new Set(tiles.map(sessionOf));
+  if (sessions.size !== 1) return null;
+  const prompts = tiles.filter((step) => step.kind === "prompt");
+  if (prompts.length !== 1) return null;
+  const head = prompts[0].id;
+  const others = tiles.filter((step) => step.id !== head).map((step) => step.id);
+  return others.every((id) => canNest(id, head)) ? { head, others } : null;
+}

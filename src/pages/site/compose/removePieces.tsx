@@ -237,6 +237,8 @@ export interface SelectionBarProps {
   onMoveToSession: (key: string) => void;
   onMoveToPart: (key: string) => void;
   onDuplicate?: () => void;
+  /** SW-02 P3: offered when exactly one chosen tile is a prompt and the rest can go inside it. */
+  onSentTogether?: () => void;
   /** Group and Ungroup show only once the reference bridge is available; Ungroup only when something chosen is in a group. */
   onGroup?: () => void;
   onUngroup?: () => void;
@@ -244,7 +246,7 @@ export interface SelectionBarProps {
   onClear: () => void;
 }
 
-export function SelectionBar({ leaving = false, phone, count, moveTo, holds, onMoveToSession, onMoveToPart, onDuplicate, onGroup, onUngroup, onRemove, onClear }: SelectionBarProps) {
+export function SelectionBar({ leaving = false, phone, count, moveTo, holds, onMoveToSession, onMoveToPart, onDuplicate, onSentTogether, onGroup, onUngroup, onRemove, onClear }: SelectionBarProps) {
   const sessions = holds.tiles > 0 ? moveTo.sessions : [];
   const parts = holds.sessions > 0 ? moveTo.parts : [];
   const none = sessions.length + parts.length === 0;
@@ -313,6 +315,11 @@ export function SelectionBar({ leaving = false, phone, count, moveTo, holds, onM
           </MenuContent>
         </Menu.Portal>
       </Menu.Root>
+      {onSentTogether ? (
+        <BarButton testId="selection-sent-together" onClick={onSentTogether}>
+          {SELECTION_COPY.sentTogether}
+        </BarButton>
+      ) : null}
       {onDuplicate ? (
         <BarButton testId="selection-duplicate" onClick={onDuplicate}>
           {SELECTION_COPY.duplicate}

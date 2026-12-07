@@ -372,6 +372,8 @@ export interface BuildListProps {
   onNameMade?: (id: string) => void;
   /** TF-08: the names of the files each step makes, by step id. */
   madeNames?: Readonly<Record<string, readonly string[]>>;
+  /** SW-02 P3: "Send separately" in a step's menu: every tile sent with it becomes a step of its own again. Absent: no row. */
+  onSendSeparately?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
@@ -775,6 +777,16 @@ function CopyTogetherRow({ step, phone }: { step: Step; phone: boolean }) {
   return (
     <MenuRow phone={phone} onSelect={() => nest.copy(step)}>
       {NEST_LIST_COPY.copyTogether}
+    </MenuRow>
+  );
+}
+
+/** SW-02 P3: "Send separately" in a step's menu, when tiles were sent with it: each becomes a step of its own again, in order. */
+function SendSeparatelyRow({ step, props }: { step: Step; props: BuildListProps }) {
+  if (!props.onSendSeparately || step.inside || !step.sentWith?.length) return null;
+  return (
+    <MenuRow phone={props.phone} onSelect={() => props.onSendSeparately?.(step.id)}>
+      {NEST_LIST_COPY.ownStep}
     </MenuRow>
   );
 }
@@ -1244,6 +1256,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <MenuRow phone={phone} onSelect={rename.ask}>Rename</MenuRow>
           <ConvertRows step={step} phone={phone} />
           <CopyTogetherRow step={step} phone={phone} />
+          <SendSeparatelyRow step={step} props={props} />
           {props.onSetupPrompt && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
           <MenuRow phone={phone} disabled={!can(-1)} shortcut="moveUp" reason={moveReason("tile", -1, !can(-1))} onSelect={() => props.onMove(step.id, -1)}>Move up</MenuRow>
           <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
@@ -1576,6 +1589,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <ConvertRows step={step} phone={phone} />
                 <MenuRow phone={phone} disabled={!open} reason={REASONS.readAll} onSelect={open}>Read all</MenuRow>
                 <CopyTogetherRow step={step} phone={phone} />
+                <SendSeparatelyRow step={step} props={props} />
                 {step.attachments?.length ? (
                   <MenuRow
                     phone={phone}

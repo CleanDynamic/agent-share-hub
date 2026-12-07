@@ -137,3 +137,28 @@ describe("groupOutputs and outputsOfFiles (SW-02 P2)", () => {
     expect(fromTree.g14.map((one) => one.number)).toEqual(["5.4", "5.5", "5.6", "5.7"]);
   });
 });
+
+describe("sentTogetherOf (SW-02 P3)", () => {
+  const tree = [
+    node("p1", "prompt", { text: "go", session: "typed-a" }, 1),
+    node("d1", "dataset", { step: true, session: "typed-a" }, 2),
+    node("c1", "code", { source: "x", session: "typed-a" }, 3),
+    node("p2", "prompt", { text: "next", session: "typed-a" }, 4),
+    node("c2", "code", { source: "y", session: "typed-b" }, 5),
+  ];
+  const sessionOf = (step: { id: string }) => ((tree.find((one) => one.id === step.id)?.payload as { session?: string }).session ?? null);
+  const canNest = (id: string, parentId: string) => nestRefusal(tree, id, parentId) === null;
+  it("puts the others inside the one prompt, in the order chosen", async () => {
+    const { sentTogetherOf } = await import("./stepGroups");
+    const steps = buildSteps(tree);
+    expect(sentTogetherOf(steps, ["c1", "p1", "d1"], sessionOf, canNest)).toEqual({ head: "p1", others: ["c1", "d1"] });
+  });
+  it("is not offered with two prompts, across sessions, or for one tile", async () => {
+    const { sentTogetherOf } = await import("./stepGroups");
+    const steps = buildSteps(tree);
+    expect(sentTogetherOf(steps, ["p1", "p2", "d1"], sessionOf, canNest)).toBeNull();
+    expect(sentTogetherOf(steps, ["p1", "c2"], sessionOf, canNest)).toBeNull();
+    expect(sentTogetherOf(steps, ["p1"], sessionOf, canNest)).toBeNull();
+    expect(sentTogetherOf(steps, ["d1", "c1"], sessionOf, canNest)).toBeNull();
+  });
+});

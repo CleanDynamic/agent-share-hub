@@ -127,6 +127,26 @@ describe("the List (CA-04 P2)", () => {
     expect(within(first).getByTestId("output-tile").textContent).toContain("1.2");
   });
 
+  it("SW-02 P3: a step with tiles sent with it offers Send separately in its menu", async () => {
+    const onSendSeparately = vi.fn();
+    list(buildSteps(tree()), { onSendSeparately });
+    const second = screen.getByRole("group", { name: /^Step 2:/ });
+    const trigger = within(second).getAllByRole("button", { name: "Step 2 options" })[0];
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const row = await screen.findByRole("menuitem", { name: NEST_LIST_COPY.ownStep });
+    fireEvent.click(row);
+    expect(onSendSeparately).toHaveBeenCalledWith("p2");
+    cleanup();
+    list(buildSteps(tree()), { onSendSeparately });
+    const first = screen.getByRole("group", { name: /^Step 1:/ });
+    const firstTrigger = within(first).getAllByRole("button", { name: "Step 1 options" })[0];
+    fireEvent.pointerDown(firstTrigger, { button: 0, ctrlKey: false });
+    fireEvent.keyDown(firstTrigger, { key: "Enter" });
+    await screen.findAllByRole("menuitem");
+    expect(screen.queryByRole("menuitem", { name: NEST_LIST_COPY.ownStep })).toBeNull();
+  });
+
   it("offers nothing to move in a one-step build", () => {
     list(buildSteps([node("p1", "prompt", { text: "Only one." }, 1)]));
     expect(screen.queryByTestId("drag-handle")).toBeNull();
