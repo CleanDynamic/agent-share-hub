@@ -127,6 +127,8 @@ const CHROME: Record<string, Partial<DevChromeOptions>> = {
 };
 
 const WIDTH: Record<DesignViewport, number> = { desktop: 1440, mobile: 390 };
+/** Pages drawn at the window's own width, whatever `viewport` says. */
+const FLUID_PAGES = new Set(["connected"]);
 
 export default function KitPages() {
   const { page = "" } = useParams();
@@ -152,8 +154,9 @@ export default function KitPages() {
       data-design-theme={theme}
       data-design-viewport={viewport}
       data-design-state={state}
-      /* `?fluid=1` (dev only): the page at the window's own width, for checking a layout's breakpoints. */
-      style={{ width: (page === "sandbox" && new URLSearchParams(window.location.search).has("window")) || new URLSearchParams(window.location.search).has("fluid") ? "100%" : WIDTH[viewport] }}
+      /* `?fluid=1` (dev only): the page at the window's own width, for checking a layout's breakpoints. The connected page always is:
+         it picks its tier from the window's width (1440, 1180, 900, 390), so a fixed 1440 frame made it overflow below 1440 (SW-02). */
+      style={{ width: FLUID_PAGES.has(page) || (page === "sandbox" && new URLSearchParams(window.location.search).has("window")) || new URLSearchParams(window.location.search).has("fluid") ? "100%" : WIDTH[viewport] }}
     >
       <Suspense fallback={null}>
         {UNFRAMED.has(page) || isBare(page, window.location.search) ? (
