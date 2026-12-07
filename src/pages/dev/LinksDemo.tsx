@@ -131,7 +131,7 @@ export default function LinksDemo({ fit = "board", state = "populated" }: Design
       <SandboxView
         fit={fit}
         {...sandboxViewProps("fox", state)}
-        {...(twoParts ? { counts: { sessions: 5, prompts: 7, files: 1 } } : null)}
+        {...(twoParts ? { counts: { sessions: 5, steps: 7, files: 1 } } : null)}
         title={twoParts ? "A tenant portal and its support agent" : "A bakery order page, one sitting then agents"}
         lens={lens}
         onLens={setLens}

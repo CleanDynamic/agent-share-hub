@@ -111,7 +111,8 @@ export interface SandboxMissingItem {
 
 export interface SandboxCounts {
   sessions: number;
-  prompts: number;
+  /** SW-02 (README Decision 10, superseding F57's prompt count): the build's steps, as the windows' "2 of 6" counts them. */
+  steps: number;
   files: number;
 }
 
@@ -317,11 +318,11 @@ export const DETAILS_TOGGLE_COPY = { hide: "Hide details", show: "Show details" 
 /** F67: Details sticks this far under the title row's foot, as the columns start under it. */
 const DETAILS_BELOW_ROW = COLUMNS_TOP;
 
-/** "3 sessions · 12 prompts · 2 files", leaving out any zero. */
+/** "3 sessions · 12 steps · 2 files", leaving out any zero. */
 export function countsLine(counts: SandboxCounts): string {
   const parts: string[] = [];
   if (counts.sessions > 0) parts.push(`${counts.sessions} ${counts.sessions === 1 ? "session" : "sessions"}`);
-  if (counts.prompts > 0) parts.push(`${counts.prompts} ${counts.prompts === 1 ? "prompt" : "prompts"}`);
+  if (counts.steps > 0) parts.push(`${counts.steps} ${counts.steps === 1 ? "step" : "steps"}`);
   if (counts.files > 0) parts.push(`${counts.files} ${counts.files === 1 ? "file" : "files"}`);
   return parts.join(" · ");
 }

@@ -22,7 +22,7 @@ describe("SV-05 P2 · counts include every session", () => {
   const groups = sessionGroups(steps, [], {}, meta, making.session_order, workstreams);
 
   it("a session with no tiles counts in the build line, Sources and its part", () => {
-    expect(countsLine({ sessions: shownGroups(groups).length, prompts: 2, files: 0 })).toBe("3 sessions · 2 prompts");
+    expect(countsLine({ sessions: shownGroups(groups).length, steps: steps.length, files: 0 })).toBe("3 sessions · 2 steps");
     const rows = sourceSessions(groups, steps);
     expect(rows.map((row) => [row.key, row.number])).toEqual([["typed-a", 1], ["typed-b", 2], ["imp-1", 3]]);
     const parts = listPartsOf(making, groups, "dusk");

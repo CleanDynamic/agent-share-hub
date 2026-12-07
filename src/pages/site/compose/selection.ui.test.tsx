@@ -150,11 +150,11 @@ function seedCount(rows: Record<string, Record<string, unknown>[]>) {
   );
 }
 
-describe("one prompt count (F57)", () => {
-  it("the Build line, Details and the prompt window's \"of N\" give the same number", async () => {
+describe("one step count (SW-02, superseding F57's prompt count)", () => {
+  it("the Build line and the prompt window's \"of N\" give the same number; Details still checks off the session's prompts", async () => {
     await mountCa20(seedCount);
-    // The Build line.
-    await waitFor(() => expect(screen.getByTestId("sandbox-counts").textContent).toMatch(/ 3 prompts/));
+    // The Build line counts steps, as the window's position does (README Decision 10).
+    await waitFor(() => expect(screen.getByTestId("sandbox-counts").textContent).toMatch(/ 6 steps/));
     // The prompt window, on Session 1's second prompt.
     fireEvent.doubleClick(card(/^Step 2:/));
     const dialog = await screen.findByRole("dialog");

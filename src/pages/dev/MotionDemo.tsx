@@ -324,7 +324,7 @@ function MotionDemoPage({ fit = "board", state = "populated" }: DesignPageProps)
       <SandboxView
         fit={fit}
         {...sandboxViewProps("fox", state)}
-        counts={{ sessions: 3, prompts: 5, files: 0 }}
+        counts={{ sessions: 3, steps: 5, files: 0 }}
         title={params.get("build") === "ca27" ? LONG_TITLE : TITLE}
         lens={lens}
         onLens={setLens}

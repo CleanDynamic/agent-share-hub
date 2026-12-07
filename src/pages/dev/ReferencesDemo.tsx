@@ -200,7 +200,7 @@ export default function ReferencesDemo({ fit = "board", state = "populated" }: D
       <SandboxView
         fit={fit}
         {...sandboxViewProps("fox", state)}
-        counts={{ sessions: 5, prompts: 4, files: 0 }}
+        counts={{ sessions: 5, steps: 4, files: 0 }}
         title={TITLE}
         lens={lens}
         onLens={setLens}

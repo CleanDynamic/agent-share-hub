@@ -45,10 +45,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("countsLine", () => {
-  it("leaves out any zero", () => {
-    expect(countsLine({ sessions: 3, prompts: 12, files: 2 })).toBe("3 sessions · 12 prompts · 2 files");
-    expect(countsLine({ sessions: 1, prompts: 1, files: 0 })).toBe("1 session · 1 prompt");
-    expect(countsLine({ sessions: 0, prompts: 0, files: 0 })).toBe("");
+  it("leaves out any zero, and counts steps (SW-02, superseding F57)", () => {
+    expect(countsLine({ sessions: 3, steps: 12, files: 2 })).toBe("3 sessions · 12 steps · 2 files");
+    expect(countsLine({ sessions: 1, steps: 1, files: 0 })).toBe("1 session · 1 step");
+    expect(countsLine({ sessions: 0, steps: 0, files: 0 })).toBe("");
   });
 });
 
@@ -86,7 +86,7 @@ describe("SandboxView frame", () => {
     for (const name of ["Sources", "Build", "Details"]) expect(screen.getByRole("region", { name })).toBeTruthy();
     expect(screen.getByText("Select a step to see its details")).toBeTruthy();
     expect(document.querySelectorAll('[data-variant="primary"]').length).toBe(1);
-    expect(screen.getByTestId("sandbox-counts").textContent).toBe("3 sessions · 12 prompts · 2 files");
+    expect(screen.getByTestId("sandbox-counts").textContent).toBe("3 sessions · 12 steps · 2 files");
   });
 
 

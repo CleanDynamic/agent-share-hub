@@ -94,7 +94,7 @@ export interface PhoneEditorProps {
   saveDetail?: string;
   onRetrySave: () => void;
   threadNote?: string | null;
-  counts: { sessions: number; prompts: number; files: number };
+  counts: { sessions: number; steps: number; files: number };
   published: boolean;
   publishedSlug: string | null;
   publishedWords: string;

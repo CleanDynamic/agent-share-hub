@@ -1582,8 +1582,8 @@ export const promptNumbersOf = (group: Pick<SessionGroup, "stepNumbers">, steps:
 
 /**
  * F57: the one rule for counting a prompt: a step shown as a prompt step. An agent's `:instructions` prompt and a Summary tile are
- * not counted; a system prompt is a step of its own kind, so it is not a prompt either. The Build line, Details and the prompt
- * window's "of N" all count through this.
+ * not counted; a system prompt is a step of its own kind, so it is not a prompt either. Details' prompt checklist counts through
+ * this. SW-02 supersedes F57 for the Build line and the prompt window's "of N": both count steps (README Decision 10).
  */
 export const isCountedPrompt = (step: Pick<Step, "kind" | "id" | "summary">): boolean => step.kind === "prompt" && !step.summary && !step.id.endsWith(":instructions");
 
