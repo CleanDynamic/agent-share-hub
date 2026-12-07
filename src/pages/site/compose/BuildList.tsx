@@ -887,7 +887,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         <CardColour step={step} phone={props.phone} />
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
-        {[kind === "Prompt" ? null : kind, step.title ?? (kind === "Prompt" ? stepTitle(step) : named ?? (step.kind === "file" ? step.filename : null))].filter(Boolean).join(" · ")}
+        {[kind === KIND_NAME.prompt ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
       </span>
       {step.kind === "code" ? (
         <>
