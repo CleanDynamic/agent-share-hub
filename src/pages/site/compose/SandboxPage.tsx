@@ -3326,6 +3326,7 @@ function SandboxPageBody() {
         onAttachmentExtras={prompts.setExtras}
         onEditPicture={(attachment) => setEditingPicture(attachment)}
         onNavigate={openPrompt}
+        onGo={links.goFromWindow}
         onClose={() => {
           setOpenPromptId(null);
           setPromptBox(null);

@@ -1,0 +1,128 @@
+// SW-02 Part 1: a step is a group. Its instruction, the tiles sent with it and its outputs, each with one number.
+
+import { describe, expect, it } from "vitest";
+
+import { groupedTree } from "@/dev/fixtures/grouped";
+
+import { buildSteps, nestMoves, nestRefusal, NEST_COPY } from "./graph";
+import { groupPlaces, pieceLabel, shownNumberOf, stepGroups } from "./stepGroups";
+import type { NodeTree } from "./types";
+
+const node = (id: string, type: string, payload: Record<string, unknown>, position: number, parent: string | null = null, children: NodeTree[] = [], title: string | null = null): NodeTree =>
+  ({ id, build_id: "b", parent_id: parent, position, type, title, note: null, payload, source_ref: null, event_id: null, is_gap: false, created_at: "", children }) as NodeTree;
+
+const numbers = (tree: NodeTree[]) => stepGroups(tree).map((group) => [group.number, group.pieces.map((piece) => [piece.id, piece.number, piece.role])]);
+
+/** Apply moves to a flat copy and nest it again, as the List reads the build after a write. */
+function moved(tree: NodeTree[], moves: { id: string; parent_id: string | null; position: number }[]): NodeTree[] {
+  const flat = (list: NodeTree[]): NodeTree[] => list.flatMap((one) => [{ ...one, children: [] }, ...flat(one.children ?? [])]);
+  const rows = flat(tree).map((one) => {
+    const move = moves.find((m) => m.id === one.id);
+    return move ? { ...one, parent_id: move.parent_id, position: move.position } : one;
+  });
+  const childrenOf = (id: string | null): NodeTree[] => rows.filter((one) => one.parent_id === id).map((one) => ({ ...one, children: childrenOf(one.id) }));
+  return childrenOf(null);
+}
+
+describe("stepGroups (SW-02)", () => {
+  it("makes one step of a prompt sent with a dataset, a repository and a screenshot", () => {
+    const [plan] = stepGroups(groupedTree);
+    expect(plan.number).toBe("1");
+    expect(plan.pieces.map((piece) => [piece.id, piece.number, piece.role, piece.kind])).toEqual([
+      ["g1", "1.1", "instruction", "prompt"],
+      ["g2", "1.2", "sent", "dataset"],
+      ["g3", "1.3", "sent", "repo"],
+      ["g4", "1.4", "sent", "attachment"],
+      ["g5", "1.5", "output", "made"],
+    ]);
+  });
+
+  it("gives each nested tile the number buildSteps gives it, and never two", () => {
+    const steps = buildSteps(groupedTree);
+    const places = groupPlaces(stepGroups(groupedTree));
+    for (const tile of steps.flatMap((step) => step.sentWith ?? [])) expect(places.get(tile.id)?.piece.number).toBe(tile.number);
+  });
+
+  it("puts the files a step made and the Result that names it after what was sent", () => {
+    const hero = stepGroups(groupedTree)[4];
+    expect(hero.pieces.map((piece) => [piece.number, piece.role, piece.kind])).toEqual([
+      ["5.1", "instruction", "prompt"],
+      ["5.2", "sent", "attachment"],
+      ["5.3", "sent", "attachment"],
+      ["5.4", "output", "made"],
+      ["5.5", "output", "made"],
+      ["5.6", "output", "made"],
+      ["5.7", "output", "made"],
+      ["5.8", "output", "result"],
+    ]);
+  });
+
+  it("keeps a lone prompt a group of one with its single number", () => {
+    expect(numbers([node("p1", "prompt", { text: "go" }, 1)])).toEqual([["1", [["p1", "1", "instruction"]]]]);
+  });
+
+  it("keeps a manual step after a group a step of its own", () => {
+    const tree = [node("p1", "prompt", { text: "go" }, 1, null, [node("d1", "dataset", { step: true }, 1, "p1", [], "tickets.csv")]), node("m1", "manual_step", { where: "app" }, 2)];
+    expect(numbers(tree)).toEqual([
+      ["1", [["p1", "1.1", "instruction"], ["d1", "1.2", "sent"]]],
+      ["2", [["m1", "2", "instruction"]]],
+    ]);
+    expect(nestRefusal(tree, "p1", "m1")).toBe(NEST_COPY.manual);
+  });
+
+  it("renumbers the steps after four tiles become one step", () => {
+    const tree = [
+      node("p1", "prompt", { text: "go" }, 1),
+      node("d1", "dataset", { step: true }, 2),
+      node("r1", "repo", { step: true, url: "https://github.com/a/b" }, 3),
+      node("c1", "code", { source: "x" }, 4),
+      node("p2", "prompt", { text: "next" }, 5),
+    ];
+    expect(stepGroups(tree).map((group) => [group.id, group.number])).toEqual([
+      ["p1", "1"],
+      ["d1", "2"],
+      ["r1", "3"],
+      ["c1", "4"],
+      ["p2", "5"],
+    ]);
+    let after = tree;
+    for (const id of ["d1", "r1", "c1"]) after = moved(after, nestMoves(after, id, "p1", Number.MAX_SAFE_INTEGER));
+    const groups = stepGroups(after);
+    expect(groups.map((group) => [group.id, group.number])).toEqual([
+      ["p1", "1"],
+      ["p2", "2"],
+    ]);
+    expect(groups[0].pieces.map((piece) => piece.number)).toEqual(["1.1", "1.2", "1.3", "1.4"]);
+  });
+
+  it("reads an old build with no nesting as today", () => {
+    const tree = [node("p1", "prompt", { text: "a" }, 1), node("p2", "prompt", { text: "b" }, 2)];
+    expect(stepGroups(tree).map((group) => [group.number, group.pieces.length])).toEqual([
+      ["1", 1],
+      ["2", 1],
+    ]);
+    expect(buildSteps(tree).map((step) => step.number)).toEqual(["1", "2"]);
+  });
+
+  it("numbers a prompt's tiles one level further inside an agent, and keeps the agent's numbers", () => {
+    const tree = [node("a1", "agent_config", { system_prompt: "x", model: "m" }, 1, null, [node("ap", "prompt", { text: "go" }, 1, "a1", [node("d1", "dataset", { step: true }, 1, "ap")])])];
+    const [agent] = buildSteps(tree);
+    expect(agent.children.map((child) => child.number)).toEqual(["1.1", "1.2"]);
+    expect(agent.children[1].sentWith?.map((tile) => tile.number)).toEqual(["1.2.2"]);
+  });
+
+  it("names a piece to point at: Step 1, Step 1.2, else its title", () => {
+    expect(pieceLabel(groupedTree, "g1")).toBe("Step 1");
+    expect(pieceLabel(groupedTree, "g3")).toBe("Step 1.3");
+    expect(pieceLabel(groupedTree, "g10")).toBe("Step 3");
+    expect(pieceLabel(groupedTree, "g7")).toBe("CLAUDE.md");
+    const place = groupPlaces(stepGroups(groupedTree)).get("g1");
+    expect(place && shownNumberOf(place)).toBe("1");
+  });
+
+  it("lets a check keep its test files and refuses it anything else", () => {
+    const tree = [node("k1", "eval_run", { tested: "it works" }, 1), node("f1", "document", { step: true, title: "cases.csv" }, 2), node("c1", "code", { source: "x" }, 3)];
+    expect(nestRefusal(tree, "f1", "k1")).toBeNull();
+    expect(nestRefusal(tree, "c1", "k1")).toBe(NEST_COPY.check);
+  });
+});

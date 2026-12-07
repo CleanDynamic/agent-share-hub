@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("buildSteps reads tiles inside tiles", () => {
-  it("returns three levels under their parent, and only top-level steps take numbers", () => {
+  it("returns three levels under their parent, each numbered inside its step (SW-02)", () => {
     const steps = buildSteps(tree());
     expect(steps.map((step) => [step.id, step.number])).toEqual([
       ["p1", "1"],
@@ -48,9 +48,9 @@ describe("buildSteps reads tiles inside tiles", () => {
       ["p3", "3"],
     ]);
     const [code] = steps[1].sentWith ?? [];
-    expect([code.id, code.kind, code.number, code.defaultTitle, code.inside]).toEqual(["c1", "code", "", "order-form.tsx", { id: "p2", label: "step 2" }]);
+    expect([code.id, code.kind, code.number, code.defaultTitle, code.inside]).toEqual(["c1", "code", "2.2", "order-form.tsx", { id: "p2", label: "step 2" }]);
     const [file] = code.sentWith ?? [];
-    expect([file.id, file.kind, file.number, file.filename, file.inside]).toEqual(["f1", "file", "", "menu.pdf", { id: "c1", label: "order-form.tsx" }]);
+    expect([file.id, file.kind, file.number, file.filename, file.inside]).toEqual(["f1", "file", "2.2.2", "menu.pdf", { id: "c1", label: "order-form.tsx" }]);
     expect(withSentWith(steps[1]).map((step) => step.id)).toEqual(["p2", "c1", "f1"]);
     expect(steps[0].sentWith).toBeUndefined();
   });

@@ -877,6 +877,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           setFromPost(false);
         }}
         onNavigate={setOpen}
+        onGo={goPart}
         fromPost={fromPost}
         onBackToPost={back}
         onCloseAutoFocus={onCloseAutoFocus}

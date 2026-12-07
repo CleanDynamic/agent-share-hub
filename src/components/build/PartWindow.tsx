@@ -38,6 +38,7 @@ import { TileCostLines } from "@/components/build/CostLines";
 import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, questionTypeLabel, sourceNote, sureOf } from "@/lib/build/decision";
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { REF_KIND } from "@/lib/build/postRefs";
+import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { modelLabel } from "@/lib/models/registry";
 import { APPROVALS_COPY } from "@/lib/build/agentFields";
@@ -566,6 +567,41 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
   );
 }
 
+/** The number of the step a tile inside it is part of: "2" for "2.3". */
+const parentNumber = (number: string): string => number.slice(0, number.lastIndexOf("."));
+
+/**
+ * SW-02 P4: in the instruction's window, "Sent with it": one row per tile sent with it (kind, name, its one-line fact), each
+ * opening that tile's window. Its attachments are named in the window already, so only the nested tiles are rows here.
+ */
+export function SentWithSection({ step, onGo }: { step: Step; onGo?: (to: string) => void }) {
+  const tiles = step.sentWith ?? [];
+  if (tiles.length === 0) return null;
+  return (
+    <Section label={STEP_GROUP_COPY.sentWith}>
+      <div data-testid="sent-with-rows" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
+        {tiles.map((tile) => (
+          <GoRow key={tile.id} number={tile.number} title={stepTitle(tile)} kind={REF_KIND[tile.kind] ?? "Prompt"} onGo={() => onGo?.(refTo({ kind: "node", id: tile.id }))} />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** SW-02 P4: in a tile's window, the row "Part of Step 2", which opens the instruction's window. */
+export function PartOfSection({ step, steps, onGo }: { step: Step; steps: readonly Step[]; onGo?: (to: string) => void }) {
+  if (!step.inside || !step.number.includes(".")) return null;
+  const parent = allParts(steps).find((candidate) => candidate.id === step.inside?.id);
+  if (!parent) return null;
+  return (
+    <Section label={STEP_GROUP_COPY.partOf(parentNumber(step.number))}>
+      <div data-testid="part-of-row" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
+        <GoRow number={parent.number} title={stepTitle(parent)} kind={REF_KIND[parent.kind] ?? "Prompt"} onGo={() => onGo?.(refTo({ kind: "node", id: parent.id }))} />
+      </div>
+    </Section>
+  );
+}
+
 /** "Opened from the post · Back to the post", at the left of a window's footer. */
 export function FromPostNote({ onBack, phone }: { onBack: () => void; phone: boolean }) {
   return (
@@ -602,7 +638,8 @@ export function PartWindow(props: PartWindowProps) {
   }, [shown, props.open]);
 
   const eyebrow = step
-    ? [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside ? `attached to ${step.inside.label}` : null].filter(Boolean).join(" · ")
+    ? // SW-02 (README Decision 10): "Step 3.2 · Dataset · Part of Step 3".
+      [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null].filter(Boolean).join(" · ")
     : group
       ? `Session ${group.number}`
       : "";
@@ -669,6 +706,8 @@ export function PartWindow(props: PartWindowProps) {
           {step ? <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> : null}
           {step ? <TileBody step={step} props={props} say={say} /> : null}
           {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
+          {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
+          {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
           {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
           <div
             style={{

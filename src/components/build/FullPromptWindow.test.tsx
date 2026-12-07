@@ -124,7 +124,7 @@ describe("the title", () => {
 describe("the window", () => {
   it("is named for its prompt, says its place in one grey line, and shows the words and the uses", () => {
     open("p3");
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 3");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 3 · Prompt");
     expect(screen.getByRole("dialog", { name: "Step 3" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
     expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
@@ -135,7 +135,7 @@ describe("the window", () => {
   it("says the session, the tool, the date and the place in the session in one grey line, with no model chip and no title hint", () => {
     const group: SessionGroup = { key: "s1", kind: "import", sessionId: "s1", number: 1, tool: "Claude", model: "Sonnet 5.5", startedAt: "2026-10-07T12:00:00Z", stepNumbers: ["1", "2", "3"] };
     open("p2", { groups: [group] });
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 2 · 2 of 3 in Session 1 · Claude · 7 Oct 2026");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 2 · Prompt · 2 of 3 in Session 1 · Claude · 7 Oct 2026");
     expect(document.body.textContent).not.toMatch(/starts as/);
   });
 

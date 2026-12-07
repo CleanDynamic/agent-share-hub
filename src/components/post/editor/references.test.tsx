@@ -55,7 +55,7 @@ describe("the picker's list", () => {
       ["S1", "The whole session", "Session", 0],
       ["1", "Brand brief", "Prompt", 0],
       ["2", "Launch email", "Prompt", 0],
-      ["2", "hero.tsx", "Code", 1],
+      ["2.2", "hero.tsx", "Code", 1],
     ]);
     expect(refs[1].entries.map((entry) => [entry.to, entry.kind])).toEqual([
       ["session:typed-b", "Session"],
@@ -98,7 +98,7 @@ describe("the picker's list", () => {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`(^|, )${REFERENCE_COPY.button}$`, "i") }));
     const field = screen.getByRole("combobox", { name: REFERENCE_COPY.search });
     expect(document.activeElement).toBe(field);
-    expect(options()).toEqual(["S1The whole sessionSession", "1Brand briefPrompt", "2Launch emailPrompt", "2hero.tsxCode", "S2The whole sessionSession", "3Speed checkCheck"]);
+    expect(options()).toEqual(["S1The whole sessionSession", "1Brand briefPrompt", "2Launch emailPrompt", "2.2hero.tsxCode", "S2The whole sessionSession", "3Speed checkCheck"]);
     expect(field.getAttribute("aria-activedescendant")).toMatch(/-0$/);
     fireEvent.keyDown(field, { key: "ArrowDown" });
     fireEvent.keyDown(field, { key: "ArrowDown" });

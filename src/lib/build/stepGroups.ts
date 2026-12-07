@@ -1,0 +1,123 @@
+/**
+ * SW-02: a step is a group (README Decisions 1 to 3, 15). One instruction sent to the session's harness, with the tiles sent
+ * with it and the tiles that came back from it. Every tile stays its own tile; this only says which group each belongs to and
+ * its number in it. Pure, worked out from the stored nodes when it is read (Decision 13): nothing here is stored.
+ *
+ * Order inside a group (Decision 2): the instruction (n.1), then the tiles sent with it (its nested tiles in their stored order,
+ * then, for a prompt, its attachments in the order of its inputs), then its outputs (the files it made, then the Results that
+ * name it). `buildSteps` numbers the nested tiles the same way (`readStep`), so each piece has one number and never two.
+ * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
+ */
+
+import { buildSteps, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import type { NodeTree } from "./types";
+
+/** What a piece is to its group. */
+export type GroupRole = "instruction" | "sent" | "output";
+
+/** What a piece is: a step's own kind, an attachment of a prompt, a file a step made, or a Result. */
+export type GroupPieceKind = StepKind | "attachment" | "made" | "result";
+
+export interface GroupPiece {
+  id: string;
+  /** "3" for a group of one, else "3.1" for the instruction, "3.2" and on for the rest. */
+  number: string;
+  role: GroupRole;
+  kind: GroupPieceKind;
+  name: string;
+}
+
+export interface StepGroup {
+  /** The instruction's node id: the group is named by it. */
+  id: string;
+  /** "3": what the group's head shows. */
+  number: string;
+  kind: StepKind;
+  sessionId: string | null;
+  /** The instruction first, then what was sent with it, then its outputs. */
+  pieces: GroupPiece[];
+}
+
+/** README Decision 3: a manual step and a check stay steps of their own. A check keeps the test files it was run on (CA-05 P7). */
+export const NEVER_GROUPED: ReadonlySet<StepKind> = new Set<StepKind>(["manual"]);
+
+const sub = (number: string, at: number): string => `${number}.${at}`;
+
+const flatNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...flatNodes(node.children ?? [])]);
+
+const titleOf = (node: NodeTree): string => {
+  const payload = node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>) : {};
+  const named = [node.title, payload.title, payload.summary, payload.url].find((value) => typeof value === "string" && value.trim());
+  return (named as string | undefined)?.trim() ?? "Untitled";
+};
+
+/** The groups of steps already read by `buildSteps`, with the outputs read from `tree`. */
+export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]): StepGroup[] {
+  const nodes = flatNodes(tree);
+  const madeBy = new Map<string, NodeTree[]>();
+  const results = new Map<string, NodeTree[]>();
+  for (const node of nodes) {
+    const maker = node.parent_id === null && node.type !== RESULT_TYPE ? madeByOf(node) : null;
+    if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
+    if (node.type !== RESULT_TYPE) continue;
+    const from = usesOf(node).find((use) => use.kind === "output")?.node_id;
+    if (from) results.set(from, [...(results.get(from) ?? []), node]);
+  }
+  const byPosition = (list: NodeTree[]) => [...list].sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
+  return steps.map((step) => {
+    const rest: Omit<GroupPiece, "number">[] = [];
+    if (!NEVER_GROUPED.has(step.kind)) {
+      for (const tile of step.sentWith ?? []) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
+      for (const attachment of step.attachments ?? []) rest.push({ id: attachment.id, role: "sent", kind: "attachment", name: attachment.name });
+      for (const file of byPosition(madeBy.get(step.id) ?? [])) rest.push({ id: file.id, role: "output", kind: "made", name: titleOf(file) });
+      for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
+    }
+    const alone = rest.length === 0;
+    const head: GroupPiece = { id: step.id, number: alone ? step.number : sub(step.number, 1), role: "instruction", kind: step.kind, name: stepTitle(step) };
+    return {
+      id: step.id,
+      number: step.number,
+      kind: step.kind,
+      sessionId: step.sessionId,
+      pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, i + 2) }))],
+    };
+  });
+}
+
+/** Every top-level step of the build as a group. */
+export function stepGroups(tree: readonly NodeTree[]): StepGroup[] {
+  return stepGroupsOf(buildSteps(tree), tree);
+}
+
+/** Each piece's place: its group and its own number. The instruction of a group of one is the group's number. */
+export function groupPlaces(groups: readonly StepGroup[]): Map<string, { group: StepGroup; piece: GroupPiece }> {
+  const out = new Map<string, { group: StepGroup; piece: GroupPiece }>();
+  for (const group of groups) for (const piece of group.pieces) out.set(piece.id, { group, piece });
+  return out;
+}
+
+/** The number a piece is called by: the group's own for its instruction, "3.2" for a piece inside. */
+export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): string => (place.piece.role === "instruction" ? place.group.number : place.piece.number);
+
+/**
+ * README Decision 17: the one name to point at a piece. A numbered piece is "Step 4" or "Step 4.2"; any other node is named by its
+ * own title. SW-05 adds where an unnumbered piece sits.
+ */
+export function pieceLabel(tree: readonly NodeTree[], nodeId: string, groups: readonly StepGroup[] = stepGroups(tree)): string | null {
+  const place = groupPlaces(groups).get(nodeId);
+  if (place) return stepLabel(shownNumberOf(place));
+  const node = flatNodes(tree).find((one) => one.id === nodeId);
+  return node ? titleOf(node) : null;
+}
+
+/** README Decision 10: "Part of Step 3", for a piece inside a group; null for the instruction or a node in no group. */
+export const STEP_GROUP_COPY = {
+  partOf: (number: string) => `Part of ${stepLabel(number)}`,
+  sentWith: "Sent with it",
+  output: "Output",
+  sentWithStep: (number: string) => `Send with ${stepLabel(number)}`,
+  sendSeparately: "Send separately",
+  sentTogether: "Sent together",
+  nowSentWith: (number: string) => `Sent with ${stepLabel(number)}`,
+  nowSeparate: "Sent separately",
+} as const;

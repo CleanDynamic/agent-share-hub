@@ -48,9 +48,10 @@ import { CodeLines } from "@/components/code/CodeLines";
 import { SHAPE_HOW_LABEL, shapeFragment, type OutputShape } from "@/lib/build/answerShape";
 import { addRange, bracketed, changesLine, rangeAt, removeRange, type ChangeRange } from "@/lib/build/changes";
 import { REPLY_MAX } from "@/lib/build/composePrompts";
-import { groupKind, groupOfStep, isCountedPrompt, promptNumbersOf, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
+import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
@@ -72,7 +73,7 @@ import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editKit";
 
 import { JobFields, agentOfPrompt } from "./JobFields";
-import { FromPostNote } from "./PartWindow";
+import { FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
 import { PromptName } from "./tileBodies";
 import { space, size } from "@/lib/theme/space";
@@ -91,6 +92,8 @@ export interface FullPromptWindowProps {
   onClose: () => void;
   /** Move to another prompt (← →). Absent, the arrows and the two buttons are left out. */
   onNavigate?: (id: string) => void;
+  /** SW-02 P4: a row of "Sent with it" or "Part of Step 2": open that piece's window, as a link's `to`. Absent: the rows do nothing. */
+  onGo?: (to: string) => void;
   /** The build's sessions, for the "Session {n} · {tool}" chips. */
   groups?: readonly SessionGroup[];
   /** File and tool names, by node id, for the Uses chips. */
@@ -198,8 +201,8 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const instructions = isInstructions(step);
 
   const group = groupOfStep(groups, step);
-  // CA-04 P1: a session holds every kind of step; "prompt 2 of 3" counts its prompts.
-  const sessionPrompts = group ? promptNumbersOf(group, steps).filter((number) => { const found = steps.find((candidate) => candidate.number === number); return Boolean(found) && isCountedPrompt(found as Step); }) : [];
+  // SW-02 (README Decision 10): positions count groups: "2 of 4 in Session 2" counts the session's steps, whatever their kind.
+  const sessionPrompts = group ? group.stepNumbers : [];
   const inSession = sessionPrompts.indexOf(step.number) + 1;
   // SW-01 P3: what the step ran with, read the one way (`effectiveSettings`): its own override, else the nearest earlier one in its
   // session, else the session's. A step outside the window's steps (none) reads its own fields as before.
@@ -210,8 +213,12 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const when = dated && group ? longDate(group.startedAt) : "";
   /** F56: the title is the step's identifier, "Step 11". CA-15 P2, F56: one grey line, "Step 11 · 8 of 20 in Session 2 · Claude · 7 Oct 2026"; the position in the session is said here and nowhere else. */
   const name = stepLabel(step.number);
+  // SW-02: the kind follows the number; a tile inside a step says which step it is part of instead of a position.
+  const kindWord = isInstructions(step) ? null : KIND_NAME.prompt;
   const line = [
-    group && inSession > 0 ? `${name} · ${inSession} of ${sessionPrompts.length} in ${dated ? `Session ${group.number}` : "session"}` : name,
+    name,
+    kindWord,
+    step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(step.number.slice(0, step.number.lastIndexOf("."))) : group && inSession > 0 ? `${inSession} of ${sessionPrompts.length} in ${dated ? `Session ${group.number}` : "session"}` : null,
     tool,
     when || null,
   ]
@@ -714,6 +721,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
+          <SentWithSection step={step} onGo={props.onGo} />
+          <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
