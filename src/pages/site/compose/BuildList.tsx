@@ -95,6 +95,8 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { CONTROL, hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
+import { MarkPill, treatmentWords } from "@/components/compose/rebuildMark";
+import type { NodeTreatment } from "@/hooks/useRebuildDiff";
 import { DM_MONO, textStep } from "@/lib/theme/type";
 
 import {
@@ -464,6 +466,11 @@ export interface BuildListProps {
    * `to` is the part, `what` names it for the picker ("Prompt 3 · Launch email"), `anchor` is the button. Absent: no button.
    */
   onColour?: (to: string, anchor: HTMLElement, what: string, colour: string | null) => void;
+  /**
+   * SW-03b P2: a rebuild draft's marks, by node id (`useRebuildDiff`'s `nodes`): Changed, Added, Moved ("From Step 2.2") or not
+   * sure, drawn on the step's tile and on each tile sent with it, as the rebuild tree draws them (CS-09). Absent: no marks.
+   */
+  rebuildMarks?: ReadonlyMap<string, NodeTreatment>;
 }
 
 /** CA-17 P2: one part of the build, as the List draws it. */
@@ -575,6 +582,7 @@ interface ListRefs {
   /** CA-21 P3: the tile (or session or part) held right now: its own element stays in the layout, hidden, as its place. */
   hidden?: string | null;
   onOpenBox?: BuildListProps["onOpenBox"];
+  rebuildMarks?: BuildListProps["rebuildMarks"];
 }
 
 /** CA-21 P1: a tile's Move up and Move down are greyed by its place in the build, not by its number among prompts. */
@@ -584,6 +592,28 @@ function useCanMove(id: string, index: number, last: boolean): (by: -1 | 1) => b
 }
 
 const ListRefsContext = createContext<ListRefs>({ mentioned: new Set(), reveal: null });
+
+/** SW-03b P2: the mark on its own line under a tile's title, in the header's text column. */
+function RebuildMarkLine({ id }: { id: string }) {
+  const mark = useContext(ListRefsContext).rebuildMarks?.get(id);
+  if (!mark) return null;
+  return (
+    <span style={{ display: "flex", marginTop: 4, minWidth: 0 }}>
+      <RebuildMark id={id} />
+    </span>
+  );
+}
+
+/** SW-03b P2: a tile's rebuild mark, if the draft has one for it: the rebuild tree's own pill and words. */
+function RebuildMark({ id }: { id: string }) {
+  const mark = useContext(ListRefsContext).rebuildMarks?.get(id);
+  if (!mark) return null;
+  return (
+    <span data-testid="rebuild-mark" data-mark={mark.kind} style={{ display: "inline-flex", flexShrink: 0, minWidth: 0 }}>
+      <MarkPill kind={mark.kind} words={treatmentWords(mark)} />
+    </span>
+  );
+}
 
 /** A tile's element, registered for the post's links as well as for moving tiles. */
 function useCardRef(id: string, nestRef: (el: HTMLDivElement | null) => void) {
@@ -909,6 +939,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
         {step.number ? <InnerNumber number={step.number} /> : null}
         <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{insideWords(step)}</Quiet>
+        <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
         {props.reader && step.inside && parentNumberOf(step.number) ? (
@@ -1065,6 +1096,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         {number ? <InnerNumber number={number} /> : null}
         <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+        <RebuildMark id={attachment.id} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         <AttachmentItem attachment={attachment} side={side} />
@@ -1107,6 +1139,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <InnerNumber number={output.number} />
         <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{STEP_GROUP_COPY.output}</Quiet>
+        <RebuildMark id={output.id} />
       </div>
       <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
     </div>
@@ -1428,6 +1461,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           {menu}
         </div>
         {title}
+        <RebuildMark id={step.id} />
         <StillOpenLine step={step} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
@@ -1443,6 +1477,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           {typeLine}
         </span>
         {title}
+        <RebuildMarkLine id={step.id} />
         <BoxRows step={step} phone={phone} />
         <StillOpenLine step={step} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
@@ -3315,6 +3350,7 @@ export function BuildList(raw: BuildListProps) {
   }
   const refs: ListRefs = {
     onOpenBox: props.onOpenBox,
+    rebuildMarks: props.rebuildMarks,
     mentioned: props.mentioned ?? NO_MENTIONS,
     onBack: props.onBackToPost,
     reveal: props.reveal ?? null,

@@ -11,7 +11,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { MarkPill } from "@/components/compose/TreeNode";
+import { MarkPill } from "@/components/compose/rebuildMark";
 import { isGroupSnapshot, suggestionChanges, type GroupChange, type GroupSnapshot, type SuggestedTile } from "@/lib/build/groupSnapshot";
 import { WORK_COPY, type PieceSnapshot } from "@/lib/social";
 import { fieldStyle } from "@/lib/theme/controls";
