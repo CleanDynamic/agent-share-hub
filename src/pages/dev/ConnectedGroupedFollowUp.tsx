@@ -10,12 +10,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { MarkPill, treatmentWords } from "@/components/compose/TreeNode";
 import { suggestionSnapshot, WorkTile } from "@/components/social/CommentWork";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
-import { groupedTree } from "@/dev/fixtures/grouped";
+import { groupedBuild, groupedTree } from "@/dev/fixtures/grouped";
+import type { NodeTreatment } from "@/hooks/useRebuildDiff";
 import { rebuildMarks } from "@/lib/build/rebuild";
-import { groupPlaces, shownNumberOf, stepGroups } from "@/lib/build/stepGroups";
 import type { Build, BuildRecord, NodeTree } from "@/lib/build/types";
 import { liveGroupOf, tileVersionsOf, versionsOf } from "@/lib/build/useThis";
 import type { LabelledWork } from "@/lib/openbuilds";
@@ -28,7 +27,7 @@ import { UseThisPanel } from "@/pages/site/compose/UseThisPanel";
 import { AttachPicker, attachableKey } from "@/pages/site/openbuilds/AttachPicker";
 
 import { person, row } from "./ConnectedComments";
-import { GROUPED_BUILD, Place, stepsViewOf } from "./ConnectedGrouped";
+import { ComposerList, GROUPED_BUILD, Place, stepsViewOf } from "./ConnectedGrouped";
 
 const none = () => undefined;
 const attachOpen = (): boolean => typeof window === "undefined" || new URLSearchParams(window.location.search).get("attach") !== "closed";
@@ -46,29 +45,32 @@ function useSuggestion(tree: NodeTree[], making: Making) {
   return { directory, comment };
 }
 
-/** The rebuild: every node carries its source's identity; the traceback (Step 2.2) moved into Step 1. */
-function movedDraft(): { rows: { id: string; number: string; title: string; words: string | null; kind: string | null }[] } {
-  const carried = (tree: NodeTree[]): NodeTree[] => tree.map((node) => ({ ...node, source_ref: { turn: node.id }, children: carried(node.children ?? []) }));
+/**
+ * SW-03b P2: the grouped build's rebuild draft, as a rebuild's copy holds it (every node carries its source's identity), with four
+ * changes: Step 2 renamed, the traceback (Step 2.2) moved into Step 1, the dataset (Step 1.2) edited where it stands, and the repository (Step 1.3)
+ * replaced so that it pairs by place alone. The marks are `rebuildMarks`, less the unchanged, as `useRebuildDiff` gives the composer.
+ */
+export function rebuildDraft(): { tree: NodeTree[]; marks: Map<string, NodeTreatment> } {
+  const carried = (tree: NodeTree[]): NodeTree[] => tree.map((node) => ({ ...node, source_ref: node.id === "g3" ? null : { turn: node.id }, children: carried(node.children ?? []) }));
   const record = (id: string, tree: NodeTree[]): BuildRecord => ({ build: { id, title: GROUPED_BUILD.title, outcome: null, making: {} } as unknown as Build, tree, tray: [], events: [], nodeTypes: [] }) as BuildRecord;
   const source = carried(JSON.parse(JSON.stringify(groupedTree)));
-  const copy = (node: NodeTree, parent: string | null): NodeTree => ({ ...node, id: `d:${node.id}`, build_id: "draft", parent_id: parent, children: (node.children ?? []).map((child) => copy(child, `d:${node.id}`)) });
+  /* The draft keeps the source's ids (the marks pair by `source_ref`), so the files a step uses and the outputs it made still point home. */
+  const copy = (node: NodeTree, parent: string | null): NodeTree => ({ ...node, build_id: "draft", parent_id: parent, children: (node.children ?? []).map((child) => copy(child, node.id)) });
   const draft = source.map((node) => copy(node, null));
-  const step2 = flat(draft).find((node) => node.id === "d:g8") as NodeTree;
-  const trace = step2.children.pop() as NodeTree;
-  const step1 = flat(draft).find((node) => node.id === "d:g1") as NodeTree;
-  step1.children.push({ ...trace, parent_id: "d:g1", position: step1.children.length });
-  const marks = rebuildMarks(record("source", source), record("draft", draft)).marks;
-  const places = groupPlaces(stepGroups(draft));
-  const ids = ["d:g1", ...step1.children.map((child) => child.id)];
-  return {
-    rows: ids.map((id) => {
-      const node = flat(draft).find((one) => one.id === id) as NodeTree;
-      const place = places.get(id);
-      const mark = marks.get(id);
-      const shown = mark && mark.kind !== "unchanged" ? mark : null;
-      return { id, number: place ? shownNumberOf(place) : "", title: node.title ?? "", words: shown ? treatmentWords(shown) : null, kind: shown ? shown.kind : null };
-    }),
-  };
+  const find = (id: string) => flat(draft).find((node) => node.id === id) as NodeTree;
+  const trace = find("g8").children.pop() as NodeTree;
+  const step1 = find("g1");
+  step1.children.push({ ...trace, parent_id: "g1", position: step1.children.length });
+  find("g8").title = "Fix the router, then test it";
+  const data = find("g2");
+  data.title = "tickets-2026.csv";
+  data.payload = { ...(data.payload as Record<string, unknown>), description: "Every ticket since March" };
+  const repo = find("g3");
+  repo.title = "owner/router-bot";
+  repo.payload = { ...(repo.payload as Record<string, unknown>), url: "https://github.com/owner/router-bot", description: "The new router" };
+  const marks = new Map<string, NodeTreatment>();
+  for (const [id, mark] of rebuildMarks(record("source", source), record("draft", draft)).marks) if (mark.kind !== "unchanged") marks.set(id, mark);
+  return { tree: draft, marks };
 }
 
 /** The picker's rows for the grouped draft, as `labelAttachable` names them. */
@@ -85,7 +87,8 @@ export function FollowUpPlaces({ phone, tree, making }: { phone: boolean; tree: 
   const g1 = flat(tree).find((node) => node.id === "g1") as NodeTree;
   const tiles = useMemo(() => tileVersionsOf(comment, liveGroupOf(g1, tree, "1")), [comment, g1, tree]);
   const versions = useMemo(() => versionsOf(comment, g1), [comment, g1]);
-  const moved = useMemo(movedDraft, []);
+  const draft = useMemo(rebuildDraft, []);
+  const drafted = useMemo(() => groupedBuild(draft.tree), [draft]);
   const stepOne = useMemo(() => stepsViewOf(tree.filter((node) => ["g1", "g4", "g5"].includes(node.id)), { ...making, session_order: [making.session_order?.[0] ?? ""] } as Making), [tree, making]);
   const counts = useMemo(() => ({ ...emptyCounts(), node: { g1: { comments: 1, suggestions: 0 }, g3: { comments: 1, suggestions: 0 } } }), []);
   const client = useMemo(() => {
@@ -101,15 +104,8 @@ export function FollowUpPlaces({ phone, tree, making }: { phone: boolean; tree: 
       <Place name="Use this, one change left" wide>
         <UseThisPanel versions={versions} tiles={tiles} takes={{ g4: "leave" }} onTake={none} onUseTaken={none} place="Step 1" badge="1" who="kofi" phone={phone} onChoose={none} onClose={none} />
       </Place>
-      <Place name="Rebuild draft, a tile moved between steps">
-        <ul data-testid="moved-draft" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6, color: t.text }}>
-          {moved.rows.map((entry) => (
-            <li key={entry.id} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, paddingLeft: entry.number.includes(".") ? 16 : 0, fontSize: 13 }}>
-              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{`Step ${entry.number} · ${entry.title}`}</span>
-              {entry.words && entry.kind ? <MarkPill kind={entry.kind as never} words={entry.words} /> : null}
-            </li>
-          ))}
-        </ul>
+      <Place name="Rebuild draft, the composer's tiles with their marks" wide>
+        <ComposerList steps={drafted.steps} groups={drafted.groups} making={drafted.making} phone={phone} selectedId={null} tree={draft.tree} rebuildMarks={draft.marks} />
       </Place>
       <Place name="Build page, a group's counts">
         <PieceCountsProvider counts={counts}>

@@ -89,7 +89,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-function ComposerList({ steps, groups, making, phone, selectedId, tree }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[] }) {
+export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"] }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -104,6 +104,7 @@ function ComposerList({ steps, groups, making, phone, selectedId, tree }: { step
     selectedId,
     outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
+    rebuildMarks,
     onSelect: none,
     onRename: none,
     onMove: none,
