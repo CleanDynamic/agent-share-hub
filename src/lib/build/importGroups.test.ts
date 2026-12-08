@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { attachmentOwners, buildSteps, madeFilesOf } from "./graph";
-import { groupBatches, groupRows, itemCounts, itemsOfPrompt, rowsOfGroups, type ImportItem, type PromptGroup } from "./importGroups";
+import { groupBatches, groupRows, itemCounts, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type ImportItem, type PromptGroup } from "./importGroups";
 import type { NodeTree } from "./types";
 
 const ref = (index: number) => ({ source: "claude", session_id: "s", index });
@@ -26,6 +26,13 @@ describe("SW-04: the items of an imported prompt", () => {
 
   it("reads an old proposal's files marker as sent with the prompt", () => {
     expect(itemsOfPrompt({ text: "Look\n\n[files on this turn: a.png, b.md]" }).map((found) => [found.role, found.name])).toEqual([["sent", "a.png"], ["sent", "b.md"]]);
+  });
+
+  it("reads no files on a turn without items when the proposal places files elsewhere", () => {
+    const events = [{ payload: { text: "Draw", items: [item("made", "out.png")] } }, { payload: { text: "Here\n\n[files on this turn: out.png]" } }];
+    expect(proposalPlacesFiles(events)).toBe(true);
+    expect(itemsOfPrompt(events[1].payload, true)).toEqual([]);
+    expect(proposalPlacesFiles([{ payload: { text: "x" } }])).toBe(false);
   });
 
   it("takes an empty items list at its word, even with a marker in the text", () => {

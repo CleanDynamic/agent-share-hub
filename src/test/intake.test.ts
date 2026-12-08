@@ -552,3 +552,52 @@ describe("the idempotency reads", () => {
     expect(state.readLimits).toEqual([2000, 2000]);
   });
 });
+
+describe("SW-04: a grouped export", () => {
+  // A Claude.ai export where one message sent two files and the reply returned one, read by the shared reader and landed by the
+  // session writer's rows: the files are items of their message and land as one group with its prompt.
+  const CLAUDE_EXPORT = JSON.stringify([{
+    name: "Recipe card",
+    updated_at: "2026-05-04T10:00:00Z",
+    chat_messages: [
+      {
+        sender: "human",
+        created_at: "2026-05-04T09:00:00Z",
+        content: [{ type: "text", text: "Make a card from these." }],
+        attachments: [{ file_name: "recipe.md", file_type: "text/markdown", file_size: 14, extracted_content: "Two eggs\nFlour" }],
+        files: [{ file_name: "photo.jpg", file_uuid: "f-1" }],
+      },
+      { sender: "assistant", created_at: "2026-05-04T09:01:00Z", content: [{ type: "text", text: "Here it is." }], files: [{ file_name: "card.png", file_uuid: "f-2" }] },
+    ],
+  }]);
+
+  it("lands a message and its files as one group, the returned file made by its prompt", async () => {
+    const { parseClaudeExport } = await import("../../supabase/functions/_shared/intake/readers/claude.ts");
+    const { promptsOfProposal, promptGroups } = await import("@/lib/build/addSession");
+    const proposal = parseClaudeExport(CLAUDE_EXPORT, { session_id: SESSION }) as unknown as TranscriptProposal;
+    const prompts = promptsOfProposal(proposal);
+    expect(prompts[0].items?.map((item) => [item.role, item.name])).toEqual([["sent", "recipe.md"], ["sent", "photo.jpg"], ["made", "card.png"]]);
+
+    const [first, second] = promptGroups(BUILD_ID, "imp", null, prompts, 1);
+    const titles = first.files.map((row) => (row.payload as { title: string }).title);
+    expect(titles).toEqual(["recipe.md", "photo.jpg", "card.png"]);
+    expect((first.prompt.payload as { uses: { node_id: string }[] }).uses.map((use) => use.node_id)).toEqual([first.files[0].id, first.files[1].id]);
+    expect((first.files[2].payload as { made_by: string }).made_by).toBe(first.prompt.id);
+    // The prompt's text loses the files marker and keeps the attachment's text under its own.
+    expect((first.prompt.payload as { text: string }).text).toBe("Make a card from these.\n\n[attachment: recipe.md]\nTwo eggs\nFlour");
+    // The reply's turn names its file no more: the file is with the prompt it answered.
+    expect((second.prompt.payload as { text: string }).text).toBe("Here it is.");
+    expect(second.files).toEqual([]);
+  });
+
+  it("adds a Lovable patch path as made by the prompt it answered", async () => {
+    const { parseLovable } = await import("../../supabase/functions/_shared/intake/parsers/lovable.ts");
+    const trajectory = JSON.stringify([
+      { id: "umsg_1", role: "user", content: "Add a list page.", createdAt: "2026-08-18T09:12:00.000Z", patch: [] },
+      { id: "amsg_1", role: "assistant", content: "Added the list.", createdAt: "2026-08-18T09:13:00.000Z", patch: [{ path: "src/pages/Recipes.tsx", action: "create" }] },
+    ]);
+    const proposal = parseLovable(trajectory, { session_id: SESSION });
+    const prompt = proposal.events.find((event) => event.kind === "prompt");
+    expect(prompt?.payload.items).toEqual([{ role: "made", name: "src/pages/Recipes.tsx", text: null, mime: null, size: null }]);
+  });
+});

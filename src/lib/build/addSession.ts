@@ -35,7 +35,7 @@ import { defaultWorkstream, orderWithNewSession, workstreamKeyOf } from "./works
 import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
 import { getNodeTree } from "./nodes";
-import { groupBatches, groupRows, itemsOfPrompt, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
+import { groupBatches, groupRows, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError, type BuildNodeInsert, type NodeTree } from "./types";
 
@@ -70,10 +70,11 @@ export interface PromptTile {
 
 /** The prompts of a proposal, in order: one per user turn, each with its items. */
 export function promptsOfProposal(proposal: TranscriptProposal): PromptTile[] {
+  const placed = proposalPlacesFiles(proposal.events);
   return proposal.events
     .filter((event) => event.kind === "prompt")
     .sort((a, b) => a.ordinal - b.ordinal)
-    .map((event) => ({ text: event.payload.text, reply: event.payload.response_summary?.trim() || null, sourceRef: event.source_ref, items: itemsOfPrompt(event.payload) }));
+    .map((event) => ({ text: event.payload.text, reply: event.payload.response_summary?.trim() || null, sourceRef: event.source_ref, items: itemsOfPrompt(event.payload, placed) }));
 }
 
 /**

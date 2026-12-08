@@ -16,7 +16,7 @@
 // the calls go through the one cast declared here, as imports.ts does.
 
 import { supabase } from "@/integrations/supabase/client";
-import { itemsOfPrompt, type ImportItem } from "./importGroups";
+import { itemsOfPrompt, proposalPlacesFiles, type ImportItem } from "./importGroups";
 import { modelLabel } from "@/lib/models/registry";
 import { addSessionToBuild } from "./addSession";
 import { draftsOfImports, listBuildSessionRows } from "./buildSessions";
@@ -315,9 +315,10 @@ export async function listBuildSessions(buildId: string): Promise<SessionSummary
  */
 export async function getSessionPrompts(importId: string): Promise<SessionPrompt[]> {
   const proposal = await loadImportProposal(importId);
+  const placed = proposalPlacesFiles(proposal.events);
   return proposal.events
     .filter((event) => event.kind === "prompt")
-    .map((event) => ({ ordinal: event.ordinal, text: event.payload.text, sourceRef: event.source_ref, items: itemsOfPrompt(event.payload) }))
+    .map((event) => ({ ordinal: event.ordinal, text: event.payload.text, sourceRef: event.source_ref, items: itemsOfPrompt(event.payload, placed) }))
     .sort((a, b) => a.ordinal - b.ordinal);
 }
 

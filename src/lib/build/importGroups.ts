@@ -58,11 +58,18 @@ function itemOf(value: unknown): ImportItem | null {
 export const carriesItems = (payload: unknown): boolean => isRecord(payload) && Array.isArray(payload.items);
 
 /**
- * The items of one prompt, in the export's order. A payload with `items` is read as it is; one without (a proposal stored
- * before SW-04) reads the names the files marker left on its text as sent with it.
+ * True when the proposal comes from a reader that places files: any of its events carries `items`. Then an event without them
+ * has none, even when its text still names a file (a reply whose file went to the prompt it answered).
  */
-export function itemsOfPrompt(payload: { text: string; items?: unknown }): ImportItem[] {
+export const proposalPlacesFiles = (events: readonly { payload?: unknown }[]): boolean => events.some((event) => carriesItems(event.payload));
+
+/**
+ * The items of one prompt, in the export's order. A payload with `items` is read as it is. Without them, a proposal that places
+ * files (`placed`) has none here; one stored before SW-04 reads the names the files marker left on its text as sent with it.
+ */
+export function itemsOfPrompt(payload: { text: string; items?: unknown }, placed = false): ImportItem[] {
   if (carriesItems(payload)) return (payload.items as unknown[]).map(itemOf).filter((item): item is ImportItem => item !== null);
+  if (placed) return [];
   return namedFilesOf(payload.text).names.map((name) => ({ role: "sent", name, text: null, mime: null, size: null }));
 }
 
