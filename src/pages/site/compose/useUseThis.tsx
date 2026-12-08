@@ -6,7 +6,7 @@
    until the migration is applied; the credit on the step stands either way). Keep mine writes nothing and leaves the suggestion open. */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { COMMENTS_KEY } from "@/hooks/useBuildComments";
@@ -59,7 +59,7 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
   const who = row?.author?.username || row?.author?.displayName || "someone";
   const inTree = node ? tree.flatMap(function walk(n): NodeTree[] { return [n, ...n.children.flatMap(walk)]; }).find((n) => n.id === node.id) : undefined;
   const live = inTree && step ? liveGroupOf(inTree, tree, String(step.number)) : null;
-  const tiles = row && live ? tileVersionsOf(row, live) : [];
+  const tiles = useMemo(() => (row && live ? tileVersionsOf(row, live) : []), [row, live]);
 
   /* SW-03a P2: only what was taken, as one history step; the suggestion reads Used once anything was taken. */
   const takeChosen = useCallback(async () => {
