@@ -92,6 +92,8 @@ export interface PartWindowProps {
   /** Opened from a link in the post: the footer offers Back to the post. */
   fromPost?: boolean;
   onBackToPost?: () => void;
+  /** SW-03a P6: a tile's window opened from its address: the footer offers "Back to Step 2", which opens the step's window. */
+  backTo?: { label: string; onBack: () => void } | null;
   onClose: () => void;
   /** A row in a team's or a session's window: go to that part. */
   onGo: (to: string) => void;
@@ -660,6 +662,17 @@ function SetupItemBody({ item }: { item: SetupItemView }) {
   );
 }
 
+/** SW-03a P6: "Back to Step 2", at the left of a tile's window's footer, where Back to the post would be. */
+export function BackToNote({ label, onBack, phone }: { label: string; onBack: () => void; phone: boolean }) {
+  return (
+    <span data-testid="back-to-step" style={{ ...text(textStep.meta, 400, t.label), display: "inline-flex", alignItems: "center" }}>
+      <TextButton target={phone} underline style={text(textStep.meta, 500, t.text2)} onClick={onBack}>
+        {label}
+      </TextButton>
+    </span>
+  );
+}
+
 export function PartWindow(props: PartWindowProps) {
   const phone = useIsPhone();
   const [said, say] = useAnnouncer();
@@ -767,7 +780,7 @@ export function PartWindow(props: PartWindowProps) {
               ...(phone ? { position: "sticky", bottom: 0, background: t.window, paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null),
             }}
           >
-            {props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+            {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
             {setupItem && setupItem.sessionNumber ? (
               <RecipeButton variant="ghost" phone={phone} data-testid="setup-window-back" onClick={() => props.onGo(`session:${setupItem.session}`)}>
                 {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}

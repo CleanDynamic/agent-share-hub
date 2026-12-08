@@ -101,7 +101,7 @@ export function stepsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "pos
  * reads "On Step 2.4" and the Thread narrowed to it "Replies on Step 2.4".
  */
 export function tileLabelsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">[]): Map<string, string> {
-  const tops = topSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
   const out = new Map<string, string>();
   for (const node of nodes) {
     const inner = node.parent_id ? nestedNumberOf(nodes, tops, node.id) : null;

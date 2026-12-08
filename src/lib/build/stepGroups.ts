@@ -106,6 +106,8 @@ export const parentNumberOf = (number: string): string | null => (number.include
 /** SW-02's words. README Decision 10: "Part of Step 3", for a piece inside a group. */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => `Part of ${stepLabel(number)}`,
+  /** SW-03a P6: a tile's window opened from its address goes back to its step's window. */
+  backTo: (number: string) => `Back to ${stepLabel(number)}`,
   sentWith: "Sent with it",
   /** A check's files are the cases it was run on, not tiles sent with an instruction: they keep their numbers (Decision 15). */
   testCases: "Test cases",
