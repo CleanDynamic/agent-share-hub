@@ -10,7 +10,7 @@
    the directory of pieces and the comment gives its snapshot. */
 
 import { groupChanges, groupChangesLine, NO_GROUP_EDIT, suggestedGroupOf, suggestionChanges, type SuggestedTile } from "@/lib/build/groupSnapshot";
-import { parentNumberOf } from "@/lib/build/stepGroups";
+import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { type CSSProperties } from "react";
@@ -311,11 +311,8 @@ function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkD
   );
 }
 
-/** SW-03 P2: a step, then its tiles indented under it ("Step 2", "  Step 2.4 · routing-plan.md"): an output can come from either. */
-export const outputChoiceLabel = (view: Pick<PieceView, "name" | "badge" | "title">): string => {
-  const words = view.title ? `${view.name} · ${view.title}` : view.name;
-  return parentNumberOf(view.badge) ? `\u00a0\u00a0\u00a0\u00a0${words}` : words;
-};
+/** SW-03 P2: the output picker's row; SW-03a P4 shares it with the attach picker (`stepGroups.ts`). */
+export { outputChoiceLabel } from "@/lib/build/stepGroups";
 
 /** The three ways to attach an output, as text actions beside Post: an image, a file, or pasted text. */
 export function OutputActions({ onPick, phone }: { onPick: (how: "image" | "file" | "text") => void; phone: boolean }) {
