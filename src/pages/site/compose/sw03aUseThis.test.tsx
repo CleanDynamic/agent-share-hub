@@ -138,7 +138,9 @@ describe("SW-03a P2: one history step", () => {
     social.markSuggestionUsed.mockClear();
   });
 
-  const show = (track: ReturnType<typeof vi.fn>, takeGroup: ReturnType<typeof vi.fn>) =>
+  type Track = (sentence: string, task: () => Promise<unknown>) => Promise<unknown>;
+  type TakeGroup = (id: string, plan: GroupPlan, credit: Record<string, unknown>) => Promise<void>;
+  const show = (track: Track, takeGroup: TakeGroup) =>
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={["/compose/b1?use=c1"]}>
@@ -149,7 +151,7 @@ describe("SW-03a P2: one history step", () => {
 
   it("what was taken is written inside one track, so one Undo restores the group, and the suggestion reads Used", async () => {
     const track = vi.fn(async (_sentence: string, task: () => Promise<unknown>) => task());
-    const takeGroup = vi.fn(async () => undefined);
+    const takeGroup = vi.fn<TakeGroup>(async () => undefined);
     show(track, takeGroup);
     const rows = await screen.findAllByTestId("use-this-tile");
     fireEvent.click(within(rows[1]).getByRole("button", { name: "Leave" }));
@@ -163,7 +165,7 @@ describe("SW-03a P2: one history step", () => {
 
   it("leave all writes nothing and says so", async () => {
     const track = vi.fn(async (_sentence: string, task: () => Promise<unknown>) => task());
-    const takeGroup = vi.fn(async () => undefined);
+    const takeGroup = vi.fn<TakeGroup>(async () => undefined);
     show(track, takeGroup);
     for (const row of await screen.findAllByTestId("use-this-tile")) fireEvent.click(within(row).getByRole("button", { name: "Leave" }));
     fireEvent.click(screen.getByRole("button", { name: "Use what you took" }));
