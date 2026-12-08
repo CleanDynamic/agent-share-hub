@@ -1,0 +1,196 @@
+import { test, type Locator, type Page } from "@playwright/test";
+import { installFakeDb } from "../a11y/fakeDb";
+import { signIn } from "../pagestate/network";
+import { servePictures } from "./storage";
+import { BUILD, ME, N, S, build, buildSessions, media, nodeTypes, nodes } from "./build";
+const OUT = "/home/claude/bpshots/fmt";
+let shot = 0;
+async function caption(page: Page, words: string) {
+  await page.evaluate((w) => {
+    let el = document.getElementById("tour-caption");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "tour-caption";
+      el.setAttribute("style", "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99999;background:#0B0D0C;color:#EDEFEC;font:500 16px Geist,system-ui,sans-serif;padding:10px 18px;border-radius:999px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap");
+      document.body.appendChild(el);
+    }
+    el.textContent = w;
+  }, words);
+}
+async function cursor(page: Page) {
+  await page.evaluate(() => {
+    const dot = document.createElement("div");
+    dot.id = "tour-cursor";
+    dot.setAttribute("style", "position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.6);z-index:100000;pointer-events:none;transition:transform 120ms");
+    document.body.appendChild(dot);
+    window.addEventListener("mousemove", (e) => { dot.style.left = `${e.clientX}px`; dot.style.top = `${e.clientY}px`; }, true);
+    window.addEventListener("mousedown", () => { dot.style.transform = "scale(.7)"; }, true);
+    window.addEventListener("mouseup", () => { dot.style.transform = "scale(1)"; }, true);
+  });
+}
+async function press(page: Page, el: Locator, at?: { x: number; y: number }) {
+  const b = await el.boundingBox();
+  if (!b) throw new Error("no box");
+  const x = b.x + (at ? at.x : b.width / 2);
+  const y = b.y + (at ? at.y : b.height / 2);
+  await page.mouse.move(x, y, { steps: 22 });
+  await page.waitForTimeout(250);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+}
+async function still(page: Page, name: string) {
+  shot += 1;
+  await page.screenshot({ path: `${OUT}/${String(shot).padStart(2, "0")}-${name}.jpg`, type: "jpeg", quality: 90 });
+  // A clean copy for the final board: no caption, no cursor.
+  await page.evaluate(() => { for (const id of ["tour-caption", "tour-cursor"]) { const el = document.getElementById(id); if (el) el.style.visibility = "hidden"; } });
+  await page.screenshot({ path: `${OUT}/clean-${String(shot).padStart(2, "0")}-${name}.jpg`, type: "jpeg", quality: 90 });
+  await page.evaluate(() => { for (const id of ["tour-caption", "tour-cursor"]) { const el = document.getElementById(id); if (el) el.style.visibility = ""; } });
+}
+async function centre(page: Page, el: Locator, gap = 24) {
+  await el.evaluate((node, g) => {
+    const s = node.closest("[data-map-scroll]") as HTMLElement;
+    const r = node.getBoundingClientRect();
+    const sr = s.getBoundingClientRect();
+    s.scrollTo({ top: s.scrollTop + r.top - sr.top - g, behavior: "smooth" });
+  }, gap);
+  await page.waitForTimeout(900);
+}
+async function settle(page: Page) {
+  /* The canvas row just under the composer's bar, so the map's own frame does the scrolling. */
+  await page.locator("[data-moment-map]").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 200, behavior: "smooth" }));
+  await page.waitForTimeout(700);
+}
+test("formatting tour", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", recordVideo: { dir: `${OUT}/video`, size: { width: 1440, height: 900 } } });
+  const page = await ctx.newPage();
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [{ id: ME, username: "amara", display_name: "Amara Bennett", avatar_url: null }], builds: [build], build_nodes: nodes, build_sessions: buildSessions, build_media: media });
+  await servePictures(page);
+  await signIn(page);
+  await page.goto(`/compose/${BUILD}`, { waitUntil: "load" });
+  await page.getByRole("radio", { name: "Map" }).or(page.getByRole("button", { name: "Map", exact: true })).first().waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  await cursor(page);
+  await page.mouse.move(700, 400);
+  await caption(page, "The build editor: Inheritance tax desk calculator");
+  await page.waitForTimeout(1000);
+  await press(page, page.getByRole("radio", { name: "Map" }).or(page.getByRole("button", { name: "Map", exact: true })).first());
+  await page.waitForSelector("[data-moment-map]");
+  await settle(page);
+  await caption(page, "Map tab: the toolbar holds what applies to the whole map");
+  await page.waitForTimeout(1600);
+  await still(page, "map-tab");
+
+  /* A box. */
+  const engine = page.locator(`[data-map-box="${S.engine}"]`);
+  await centre(page, engine, 70);
+  await caption(page, "Select a box: its tools float above it");
+  await press(page, engine, { x: 300, y: 30 });
+  await page.waitForTimeout(500);
+  await still(page, "box-selected");
+  for (const [a, words] of [["left", "Steps on the left"], ["centre", "Steps in the centre"], ["right", "Steps on the right"], ["full", "Steps full width"]] as const) {
+    await caption(page, `${words}. Their order stays top to bottom`);
+    await press(page, page.locator(`[data-align="${a}"]`));
+    if (a !== "full") await still(page, `steps-${a}`);
+  }
+  const pic = page.locator('[aria-label="Picture"]');
+  const size = page.locator('[aria-label="Picture size"]');
+  await caption(page, "Picture: Off");
+  await press(page, pic.getByText("Off", { exact: true }));
+  await still(page, "picture-off");
+  await caption(page, "Picture: On, beside the steps");
+  await press(page, pic.getByText("On", { exact: true }));
+  for (const z of ["S", "L", "M"]) {
+    await caption(page, `Picture size ${z}, at the picture's own ratio`);
+    await press(page, size.getByText(z, { exact: true }));
+    if (z !== "M") await still(page, `picture-${z.toLowerCase()}`);
+  }
+  await caption(page, "More: words and fill, changed less often");
+  await press(page, page.getByTestId("moment-more"));
+  await still(page, "more-menu");
+  await press(page, page.locator('[data-fill="amber"]'));
+  await still(page, "fill-amber");
+  await press(page, page.locator('[data-fill="green"]'));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+
+  /* Words, edited where they sit. */
+  await caption(page, "Click the title of a selected box to edit it");
+  await press(page, page.locator(`[data-box-session="${S.engine}"] [data-editable]`).first());
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("The tax engine", { delay: 70 });
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  await caption(page, "The description too");
+  await press(page, page.locator(`[data-box-session="${S.engine}"] [data-editable]`).nth(1));
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Pure functions, every figure a named constant, checked against 40 estates.", { delay: 30 });
+  await still(page, "description");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+
+  /* A new picture. */
+  await settle(page);
+  const rollout = page.locator(`[data-map-box="${S.rollout}"]`);
+  await centre(page, rollout, 70);
+  await caption(page, "Session 8 has no picture yet");
+  await press(page, rollout, { x: 300, y: 30 });
+  await caption(page, "Add picture: a tall page, never cropped");
+  const pb = await page.getByTestId("moment-picture").boundingBox();
+  if (pb) await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2, { steps: 22 });
+  await page.waitForTimeout(500);
+  await page.locator("[data-picture-input]").setInputFiles("/home/claude/ihtvideo/artifact/print.jpg");
+  await page.waitForTimeout(1500);
+  await caption(page, "The map keeps a 640px copy at the picture's own ratio");
+  await page.waitForTimeout(800);
+  await still(page, "picture-added");
+
+  /* A step. */
+  await settle(page);
+  const chart = page.locator(`[data-tile-id="${N[20]}"]`).first();
+  await centre(page, chart, 160);
+  await caption(page, "Select a step: Earlier and Later move it a row");
+  await press(page, chart, { x: 80, y: 20 });
+  await still(page, "step-selected");
+  await caption(page, "Later: onto a row of its own");
+  await press(page, page.getByTestId("moment-later"));
+  await still(page, "step-later");
+  await caption(page, "Later again: at the same time as Session 6");
+  await press(page, page.getByTestId("moment-later"));
+  await still(page, "step-later-2");
+  await caption(page, "Earlier, twice: back where it was");
+  await press(page, page.getByTestId("moment-earlier"));
+  await press(page, page.getByTestId("moment-earlier"));
+  await settle(page);
+  const mcp = page.locator(`[data-tile-id="${N[19]}"]`).first();
+  await centre(page, mcp, 160);
+  await caption(page, "A move that would break the order is refused, with the reason");
+  await press(page, mcp, { x: 80, y: 20 });
+  await still(page, "step-refused");
+
+  /* The whole map. */
+  await page.locator("[data-map-scroll]").evaluate((el) => el.scrollTo({ top: 0, behavior: "smooth" }));
+  await settle(page);
+  await page.keyboard.press("Escape");
+  await caption(page, "Background: presets or your own colour");
+  await press(page, page.getByTestId("moment-background"));
+  await still(page, "background-menu");
+  await press(page, page.locator('[data-canvas="paper"]'));
+  await still(page, "background-paper");
+  await press(page, page.locator('[data-canvas="slate"]'));
+  await press(page, page.getByTestId("moment-background-hex"));
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("#151A17", { delay: 60 });
+  await press(page, page.getByTestId("moment-background-use"));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await caption(page, "Zoom out to see more of the map");
+  await press(page, page.getByTestId("moment-zoom-out"));
+  await press(page, page.getByTestId("moment-zoom-out"));
+  await still(page, "zoom-70");
+  await press(page, page.getByTestId("moment-zoom-in"));
+  await press(page, page.getByTestId("moment-zoom-in"));
+  await page.waitForTimeout(1200);
+  await ctx.close();
+});

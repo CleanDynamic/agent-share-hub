@@ -1,0 +1,31 @@
+diff --git a/src/pages/site/build/readerSelection.tsx b/src/pages/site/build/readerSelection.tsx
+index a4bef8142..b8ce198d4 100644
+--- a/src/pages/site/build/readerSelection.tsx
++++ b/src/pages/site/build/readerSelection.tsx
+@@ -12,6 +12,12 @@ export interface ReaderSelection {
+   /** Details asked for the step's window; `n` changes on every ask. */
+   request: { id: string; n: number } | null;
+   requestOpen: (id: string) => void;
++  /** SCRATCH: the Map is showing, so the side column is Details only. */
++  mapOpen: boolean;
++  setMapOpen: (open: boolean) => void;
++  /** SCRATCH: a What you need row picked ("harness:Claude"), lighting the tiles that use it. */
++  pick: string | null;
++  setPick: (key: string | null) => void;
+ }
+ 
+ const Context = createContext<ReaderSelection | null>(null);
+@@ -20,7 +26,12 @@ export function ReaderSelectionProvider({ children }: { children: ReactNode }) {
+   const [selectedId, select] = useState<string | null>(null);
+   const [request, setRequest] = useState<{ id: string; n: number } | null>(null);
+   const requestOpen = useCallback((id: string) => setRequest((before) => ({ id, n: (before?.n ?? 0) + 1 })), []);
+-  const value = useMemo(() => ({ selectedId, select, request, requestOpen }), [selectedId, request, requestOpen]);
++  const [mapOpen, setMapOpen] = useState(false);
++  const [pick, setPick] = useState<string | null>(null);
++  /* A step and a row never both lead: picking one lets go of the other. */
++  const selectStep = useCallback((id: string | null) => { select(id); if (id) setPick(null); }, []);
++  const pickRow = useCallback((key: string | null) => { setPick(key); if (key) select(null); }, []);
++  const value = useMemo(() => ({ selectedId, select: selectStep, request, requestOpen, mapOpen, setMapOpen, pick, setPick: pickRow }), [selectedId, selectStep, request, requestOpen, mapOpen, pick, pickRow]);
+   return <Context.Provider value={value}>{children}</Context.Provider>;
+ }
+ 

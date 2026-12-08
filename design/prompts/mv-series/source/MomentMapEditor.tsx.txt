@@ -1,0 +1,232 @@
+/* The build editor's tools for the Map by moments, made from the parts the build editor's Map already uses, so the two read as
+   one editor: the toolbar above the canvas (`TOOLBAR`, 28px ghost buttons, a Segmented at 28), the Background popover, and the
+   floating bar over a selection (36 tall, its name at the left, a rule between groups, the rest under More). A refusal is one
+   line in `t.lit` under the bar.
+
+   What it lays out, and why:
+   - One place per level. The toolbar holds what applies to the whole map; the floating bar holds what applies to the box or
+     step that is selected, beside it. Nothing is shown for a thing that isn't selected (fewer choices on screen at once).
+   - Groups of at most three, ruled apart; the group a control is in says what it changes (things that sit together are read as
+     belonging together).
+   - Choices that are rarely changed (fill, editing words) sit under More, as the build editor's own boxes do.
+   - The order of steps can't be broken from here: Earlier is refused, with the reason, where it would be. */
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import * as Popover from "@radix-ui/react-popover";
+import { MoreHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { Button } from "@/components/brand/Button";
+import { IconButton } from "@/components/brand/IconButton";
+import { Segmented } from "@/components/brand/Segmented";
+import { MAP_BACKGROUNDS, MAP_FILLS, type MapFill } from "@/lib/build/mapLayout";
+import { normaliseHex } from "@/lib/theme/partColour";
+import { t } from "@/lib/theme/tokens";
+import { DM_MONO, textStep } from "@/lib/theme/type";
+import { BACKGROUND_MENU, backgroundOf, CANVAS_BACKGROUNDS, canvasReadable, fillFor, FLOATING_BAR_STYLE, FLOATING_NAME, FLOATING_RULE, REFUSAL, swatchStyle, TOOLBAR, TOOLBAR_GROUP, ZOOM, type CanvasBackground } from "@/pages/site/compose/canvasRecipes";
+import { MenuContent } from "@/pages/site/compose/ComposeMenu";
+import { iconButtonSide, RecipeButton } from "@/pages/site/compose/modalRecipes";
+import { menuItem, menuSurface, text, tnum } from "@/pages/site/compose/refinedStyles";
+
+export type Align = "left" | "centre" | "right" | "full";
+export type PicSide = "left" | "right" | "none";
+export type PicSize = "s" | "m" | "l";
+
+const FILL_NAMES: Record<MapFill, string> = { none: "No", grey: "Grey", green: "Green", amber: "Amber", blue: "Blue", violet: "Violet" };
+const BACKGROUND_NAMES: Record<CanvasBackground, string> = { grey: "Grey", dusk: "Dusk", slate: "Slate", paper: "Paper" };
+
+export const MOMENT_EDITOR_COPY = {
+  toolbar: "Map tools",
+  background: "Background",
+  hex: "Hex colour",
+  hexPlaceholder: "#RRGGBB",
+  useHex: "Use",
+  badHex: "Enter a colour as #RRGGBB.",
+  unreadable: "Text wouldn't be readable on that colour.",
+  lines: "Lines",
+  thin: "Thin",
+  thick: "Thick",
+  openAll: "Open all",
+  collapseAll: "Collapse all",
+  zoomOut: "Zoom out",
+  zoomIn: "Zoom in",
+  hint: "Select a box to lay it out, or a step to move it.",
+  steps: "Steps",
+  aligns: { left: "Steps on the left", centre: "Steps in the centre", right: "Steps on the right", full: "Steps full width" },
+  addPicture: "Add picture",
+  replacePicture: "Replace picture",
+  picture: "Picture",
+  sides: { left: "On", right: "On", none: "Off" },
+  size: "Picture size",
+  sizes: { s: "S", m: "M", l: "L" },
+  more: (name: string) => `More for ${name}`,
+  editTitle: "Edit title",
+  editDescription: "Edit description",
+  fill: "Fill",
+  fillName: (fill: MapFill) => (fill === "none" ? "No fill" : `${FILL_NAMES[fill]} fill`),
+  bar: (name: string) => `Tools for ${name}`,
+  earlier: "Earlier",
+  later: "Later",
+} as const;
+
+/** A toolbar button, as the build editor's own: ghost, 28 tall, its words at the meta size. */
+function ToolButton({ children, pressed, testId, ...rest }: { children: ReactNode; pressed?: boolean; testId?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & Record<`data-${string}`, string>) {
+  return (
+    <Button variant={pressed ? "secondary" : "ghost"} size={28} fontSize={textStep.meta as 12 | 13} aria-pressed={pressed} data-testid={testId} {...rest} style={{ padding: "0 10px" }}>
+      {children}
+    </Button>
+  );
+}
+
+const label: CSSProperties = { ...text(textStep.meta, 400, t.text2), marginRight: 4, whiteSpace: "nowrap" };
+
+/* ── the toolbar above the canvas ── */
+
+export function MomentToolbar({ canvas, onCanvas, thick, onThick, expandAll, onExpand, zoom, onZoom, hint }: { canvas: string; onCanvas: (c: string) => void; thick: boolean; onThick: (v: boolean) => void; expandAll: boolean; onExpand: () => void; zoom: number; onZoom: (z: number) => void; hint: boolean }) {
+  const clamp = (z: number) => Math.round(Math.min(ZOOM.max, Math.max(ZOOM.min, z)) * 10) / 10;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <div role="toolbar" aria-label={MOMENT_EDITOR_COPY.toolbar} data-testid="moment-toolbar" style={{ ...TOOLBAR, justifyContent: "space-between" }}>
+        <div style={TOOLBAR_GROUP}>
+          <BackgroundMenu canvas={canvas} onCanvas={onCanvas} />
+          <ToolButton testId="moment-expand" pressed={expandAll} onClick={onExpand}>{expandAll ? MOMENT_EDITOR_COPY.collapseAll : MOMENT_EDITOR_COPY.openAll}</ToolButton>
+        </div>
+        <div style={TOOLBAR_GROUP}>
+          <ToolButton testId="moment-zoom-out" aria-label={MOMENT_EDITOR_COPY.zoomOut} disabled={zoom <= ZOOM.min + 0.001} onClick={() => onZoom(clamp(zoom - ZOOM.step))}>−</ToolButton>
+          <span data-testid="moment-zoom" style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, ...tnum, minWidth: 40, textAlign: "center" }}>{Math.round(zoom * 100)}%</span>
+          <ToolButton testId="moment-zoom-in" aria-label={MOMENT_EDITOR_COPY.zoomIn} disabled={zoom >= ZOOM.max - 0.001} onClick={() => onZoom(clamp(zoom + ZOOM.step))}>+</ToolButton>
+        </div>
+      </div>
+      {hint ? <p data-testid="moment-hint" style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{MOMENT_EDITOR_COPY.hint}</p> : null}
+    </div>
+  );
+}
+
+function BackgroundMenu({ canvas, onCanvas }: { canvas: string; onCanvas: (c: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const custom = canvas.startsWith("#") ? canvas.toUpperCase() : "";
+  const [hex, setHex] = useState(custom);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setHex(custom);
+      setRefusal(null);
+    }
+  }, [open, custom]);
+  const takeHex = () => {
+    const colour = normaliseHex(hex);
+    const why = !colour ? MOMENT_EDITOR_COPY.badHex : canvasReadable(colour) ? null : MOMENT_EDITOR_COPY.unreadable;
+    setRefusal(why);
+    if (!why && colour) onCanvas(colour);
+  };
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <ToolButton testId="moment-background">{MOMENT_EDITOR_COPY.background}</ToolButton>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={4} data-testid="moment-background-menu" aria-label={MOMENT_EDITOR_COPY.background} onKeyDown={(e) => e.stopPropagation()} style={{ ...menuSurface(BACKGROUND_MENU.width), padding: BACKGROUND_MENU.padding, display: "flex", flexDirection: "column", gap: 12, background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: 8 }}>
+          <div role="radiogroup" aria-label={MOMENT_EDITOR_COPY.background} style={{ display: "flex", gap: BACKGROUND_MENU.gap }}>
+            {MAP_BACKGROUNDS.map((key) => (
+              <button key={key} type="button" role="radio" aria-checked={canvas === key} data-canvas={key} onClick={() => onCanvas(key)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "transparent", cursor: "pointer", ...text(textStep.meta, 400, t.text) }}>
+                <span aria-hidden="true" style={{ ...swatchStyle(CANVAS_BACKGROUNDS[key], canvas === key), width: BACKGROUND_MENU.swatch, height: BACKGROUND_MENU.swatch / 1.4 }} />
+                {BACKGROUND_NAMES[key]}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); takeHex(); }} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <label htmlFor="moment-background-hex" style={text(textStep.meta, 400, t.text2)}>{MOMENT_EDITOR_COPY.hex}</label>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span aria-hidden="true" style={swatchStyle(backgroundOf(custom || canvas), Boolean(custom))} />
+              <input id="moment-background-hex" data-testid="moment-background-hex" value={hex} placeholder={MOMENT_EDITOR_COPY.hexPlaceholder} maxLength={7} spellCheck={false} autoComplete="off" onChange={(e) => { setHex(e.target.value); setRefusal(null); }} style={{ flex: "1 1 0", minWidth: 0, boxSizing: "border-box", height: 28, padding: "0 8px", fontFamily: DM_MONO, fontSize: textStep.meta, color: t.text, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: 6 }} />
+              <RecipeButton small type="submit" data-testid="moment-background-use">{MOMENT_EDITOR_COPY.useHex}</RecipeButton>
+            </span>
+            {refusal ? <p style={{ ...REFUSAL, whiteSpace: "normal" }}>{refusal}</p> : null}
+          </form>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/* ── the floating bar over a selection ── */
+
+export function FloatingBar({ name, top, right, children, below }: { name: string; top: number; right: number; children: ReactNode; below?: ReactNode }) {
+  return (
+    <div style={{ position: "absolute", zIndex: 8, top, right, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, pointerEvents: "none" }}>
+      <div role="toolbar" aria-label={MOMENT_EDITOR_COPY.bar(name)} data-testid="moment-floating-bar" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ ...FLOATING_BAR_STYLE, position: "relative", pointerEvents: "auto" }}>
+        <span data-testid="moment-floating-name" style={FLOATING_NAME}>{name}</span>
+        {children}
+      </div>
+      {below}
+    </div>
+  );
+}
+
+const Rule = () => <span aria-hidden="true" style={FLOATING_RULE} />;
+
+function AlignIcon({ a }: { a: Align }) {
+  const rows = a === "full" ? [[1, 15], [1, 15], [1, 15]] : a === "left" ? [[1, 10], [1, 13], [1, 8]] : a === "right" ? [[6, 15], [3, 15], [8, 15]] : [[3, 13], [1, 15], [4, 12]];
+  return (
+    <svg width="16" height="12" aria-hidden="true" style={{ display: "block" }}>
+      {rows.map(([x1, x2], i) => <line key={i} x1={x1} x2={x2} y1={2 + i * 4} y2={2 + i * 4} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />)}
+    </svg>
+  );
+}
+
+/** A box selected: how its steps sit, its picture, and under More its words and its fill. */
+export function BoxBar({ name, top, right, align, onAlign, picture, side, onSide, size, onSize, onPicture, fill, ground, onFill, onEdit }: { name: string; top: number; right: number; align: Align; onAlign: (a: Align) => void; picture: boolean; side: PicSide; onSide: (s: PicSide) => void; size: PicSize; onSize: (z: PicSize) => void; onPicture: (file: File) => void; fill: MapFill; ground: string; onFill: (f: MapFill) => void; onEdit: (f: "title" | "description") => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  const seg = { size: 28 as const, fontSize: textStep.meta as 12 | 13, compact: true };
+  return (
+    <FloatingBar name={name} top={top} right={right}>
+      <Segmented label={MOMENT_EDITOR_COPY.steps} {...seg} value={align} onChange={onAlign} items={(Object.keys(MOMENT_EDITOR_COPY.aligns) as Align[]).map((a) => ({ value: a, label: <span data-align={a}><AlignIcon a={a} /></span>, ariaLabel: MOMENT_EDITOR_COPY.aligns[a] }))} />
+      <Rule />
+      <ToolButton testId="moment-picture" onClick={() => file.current?.click()}>{picture ? MOMENT_EDITOR_COPY.replacePicture : MOMENT_EDITOR_COPY.addPicture}</ToolButton>
+      <input ref={file} type="file" accept="image/*" data-picture-input="" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) onPicture(f); e.target.value = ""; }} />
+      {picture ? <Segmented label={MOMENT_EDITOR_COPY.picture} {...seg} value={side === "none" ? "none" : "right"} onChange={onSide} items={(["right", "none"] as PicSide[]).map((s) => ({ value: s, label: MOMENT_EDITOR_COPY.sides[s] }))} /> : null}
+      {picture && side !== "none" ? <Segmented label={MOMENT_EDITOR_COPY.size} {...seg} value={size} onChange={onSize} items={(["s", "m", "l"] as PicSize[]).map((z) => ({ value: z, label: MOMENT_EDITOR_COPY.sizes[z] }))} /> : null}
+      <Rule />
+      <More name={name} fill={fill} ground={ground} onFill={onFill} onEdit={onEdit} />
+    </FloatingBar>
+  );
+}
+
+function More({ name, fill, ground, onFill, onEdit }: { name: string; fill: MapFill; ground: string; onFill: (f: MapFill) => void; onEdit: (f: "title" | "description") => void }) {
+  const row = (checked = false): CSSProperties => ({ ...menuItem(true, false), ...(checked ? { background: t.control } : null), gap: 8, outline: "none" });
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild>
+        <IconButton style={iconButtonSide()} icon={MoreHorizontal} glyph="more" label={MOMENT_EDITOR_COPY.more(name)} size={28} data-testid="moment-more" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} data-testid="moment-more-menu" onKeyDown={(e) => e.stopPropagation()} style={{ ...menuSurface(220), background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: 8, padding: 4 }}>
+          <Menu.Item data-testid="moment-edit-title" onSelect={() => onEdit("title")} style={row()}>{MOMENT_EDITOR_COPY.editTitle}</Menu.Item>
+          <Menu.Item data-testid="moment-edit-description" onSelect={() => onEdit("description")} style={row()}>{MOMENT_EDITOR_COPY.editDescription}</Menu.Item>
+          <Menu.Group aria-labelledby="moment-more-fill">
+            <Menu.Label id="moment-more-fill" style={{ ...text(textStep.meta, 500, t.text2), padding: "8px 12px 2px" }}>{MOMENT_EDITOR_COPY.fill}</Menu.Label>
+            {MAP_FILLS.map((f) => (
+              <Menu.Item key={f} data-fill={f} role="menuitemradio" aria-checked={f === fill} onSelect={(e) => { e.preventDefault(); onFill(f); }} style={row(f === fill)}>
+                <span aria-hidden="true" style={swatchStyle(fillFor(f, ground), f === fill)} />
+                {MOMENT_EDITOR_COPY.fillName(f)}
+              </Menu.Item>
+            ))}
+          </Menu.Group>
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** A step selected: a row earlier or later. Where Earlier would break the order it is refused, with the reason under the bar. */
+export function StepBar({ name, top, right, canEarlier, note, refused, onMove }: { name: string; top: number; right: number; canEarlier: boolean; note: string; refused: boolean; onMove: (dir: -1 | 1) => void }) {
+  return (
+    <FloatingBar
+      name={name}
+      top={top}
+      right={right}
+      below={<p data-move-note="" style={{ ...(refused ? REFUSAL : { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, whiteSpace: "nowrap" }), background: t.window, padding: "2px 6px", borderRadius: 6, pointerEvents: "auto" }}>{note}</p>}
+    >
+      <ToolButton testId="moment-earlier" data-move="earlier" disabled={!canEarlier} onClick={() => onMove(-1)}>{MOMENT_EDITOR_COPY.earlier}</ToolButton>
+      <ToolButton testId="moment-later" data-move="later" onClick={() => onMove(1)}>{MOMENT_EDITOR_COPY.later}</ToolButton>
+    </FloatingBar>
+  );
+}

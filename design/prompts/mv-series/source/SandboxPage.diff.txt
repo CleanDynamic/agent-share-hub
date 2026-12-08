@@ -1,0 +1,36 @@
+diff --git a/src/pages/site/compose/SandboxPage.tsx b/src/pages/site/compose/SandboxPage.tsx
+index ac2e2fa24..b2b02aa4b 100644
+--- a/src/pages/site/compose/SandboxPage.tsx
++++ b/src/pages/site/compose/SandboxPage.tsx
+@@ -120,6 +120,9 @@ import { centre, partElement } from "@/components/build/partNav";
+ import { flashOutline } from "@/components/post/RefLinks";
+ import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
+ import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
++import { MomentMap } from "@/pages/site/build/MomentMap";
++import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
++import type { Making } from "@/lib/build/making";
+ import { makerMapOf, mapViewOf, setMapLayout, type MapSettings } from "@/lib/build/making";
+ import { suggestUses } from "@/lib/build/suggest";
+ import type { SourcesPanel as SourcesPanelImpl } from "./SourcesPanel";
+@@ -2612,7 +2615,11 @@ function SandboxPageBody() {
+   /* MS-14: what a map file names: the build's slug (or id), its title and the maker's handle. */
+   const buildSlug = (build as { slug?: string | null } | null)?.slug ?? null;
+   const mapIdentity = useMemo(() => ({ title: viewProps.title, slug: buildSlug, id: buildId ?? null, maker: maker.handle }), [viewProps.title, buildSlug, buildId, maker.handle]);
+-  const mapColumn =
++  /* The Map by moments: when the draft places its steps by moment, the Map tab is that map with the editor's tools on it. */
++  const momentView = useMemo(() => ((made as { map_moments?: unknown } | null)?.map_moments ? stepsViewOf(tree, made as Making) : null), [made, tree]);
++  const mapColumn = momentView ? (
++    <MomentMap view={momentView} phone={phone} onRead={select} editing />
++  ) :
+     mapSettings && mapActive ? (
+       <SessionMapColumn
+         model={mapModel}
+@@ -3063,7 +3070,7 @@ function SandboxPageBody() {
+         selectionBar={heldBar.value && !phone ? <SelectionBar {...heldBar.value} leaving={heldBar.leaving} /> : null}
+         phoneExtras={phoneExtras}
+         summary={steps.length > 1 ? buildSummary(steps) || undefined : undefined}
+-        map={architectureColumn ?? mapColumn}
++        map={momentView ? mapColumn : architectureColumn ?? mapColumn}
+         mapPanel={mapPanel}
+         selectedKey={selectedId}
+         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
