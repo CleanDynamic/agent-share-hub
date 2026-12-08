@@ -1,0 +1,734 @@
+/* SCRATCH: the Map, laid out by moments.
+
+   ORDER IS POSITION. Time runs down the Map: a tile lower in a box came later, and a box lower on the Map started later. A
+   moment is one row, so steps that happened at the same time sit in line and share a number. No arrows are drawn for order.
+
+   AT THE SAME TIME. Steps on one row in neighbouring boxes are joined across the gap by a line with a dot on each end and a
+   play sign in the middle.
+
+   FILES ARE TABS. A file a later step takes in keeps one colour. The step that makes it carries a tab on its bottom edge
+   ("brief.md", opening to "Used in Step 3"); each step that takes it in carries the same tab on its top edge ("brief.md",
+   opening to "Step 1"). Tabs are small and sit on the border, up to three side by side, then further rows stacked (EdgeTabs).
+
+   A step is never placed before the step before it in its session, nor before a step whose output it uses, so the Map can
+   never show the build out of order.
+
+   Each box is a session: harness, title, description, then its steps as compact tiles, and a picture. Alignment (left, centre,
+   right, full) moves where the tiles sit across the box, never their order. Colours are the map's canvas paint and each box's
+   fill, laid in tones: canvas, box, tile.
+
+   A PHONE shows this same desktop Map, laid out at DESK_WIDTH and shrunk to the screen's width, as a PDF page would be.
+
+   Stored (proposed), all in builds.making: map_moments {nodeId: n}, map_with {nodeId: hostId}, map_canvas (a preset or
+   #RRGGBB), map_boxes {sessionKey: {description, picture, layout, align, fill}}. */
+
+import { stepsNote } from "@/lib/build/stepsNote";
+import { tabsReach } from "@/lib/build/edgeStack";
+import { EdgeTabs } from "./EdgeTabs";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+
+import { Glyph } from "@/components/brand/Glyph";
+import { ModelMark } from "@/components/brand/ModelMark";
+import { groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
+import { MAP_FILLS, type MapFill } from "@/lib/build/mapLayout";
+import { CANVAS_BACKGROUNDS, DEFAULT_FILL, canvasScope, fillFor, inkFor } from "../compose/canvasRecipes";
+import { t } from "@/lib/theme/tokens";
+import { prefersReducedMotion } from "@/lib/theme/motion";
+import { StepTile } from "../compose/StepTile";
+import type { BuildStepsView } from "./buildModel";
+import { BoxBar, MomentToolbar, StepBar, type Align, type PicSide, type PicSize } from "./MomentMapEditor";
+import { EDITOR_SCROLL_HEIGHT, FLOATING_BAR, SELECTION_RING } from "@/pages/site/compose/canvasRecipes";
+import { useSharedSelection } from "./readerSelection";
+
+export const MOMENT_MAP_COPY = {
+  start: "Start",
+  next: "Next",
+  back: "Back",
+  showAll: "Show all",
+  expandAll: "Expand all",
+  collapseAll: "Collapse all",
+  moment: (n: number, of: number) => `Moment ${n} of ${of}`,
+  thick: "Thicker lines",
+  together: (names: string) => `At the same time: ${names}`,
+  hint: "Click a tile for its details, double-click to read it",
+  made: "Made",
+  with: "Sent with",
+  uses: "Uses",
+  lines: "Lines",
+  linesAll: "All",
+  linesPicked: "Picked step",
+  size: "Size",
+  sizes: { s: "S", m: "M", l: "L" },
+  tileMore: "Show all",
+  tileLess: "Show less",
+  legendIn: "Same colour: made here, used there",
+  legendSame: "At the same time",
+  canvas: "Canvas",
+  fill: "Fill",
+  tiles: "Tiles",
+  picture: "Picture",
+  aligns: { left: "Left", centre: "Centre", right: "Right", full: "Full" },
+  pictures: { left: "Left", right: "Right", none: "None" },
+  edit: { title: "Title", description: "Description", addPicture: "Add picture", changePicture: "Change picture" },
+  earlier: "Earlier",
+  later: "Later",
+  ownRow: "On its own row",
+  sameRow: (names: string) => `At the same time as ${names}`,
+  notEarlier: {
+    session: (n: number) => `Can't be earlier: it comes after Step ${n} in its session.`,
+    input: (name: string, n: number) => `Can't be earlier: it takes in ${name} from Step ${n}.`,
+    box: (n: number) => `Can't be earlier: its box sits below Step ${n}.`,
+  },
+  addDescription: "Add a description",
+  smallCopy: (w: number, h: number, kb: number) => `Map copy ${w} × ${h}, ${kb} KB`,
+} as const;
+
+interface BoxDress { title?: string; description?: string; smallCopy?: string; picture?: string; layout?: "stack" | "centre" | "picture" | "picture-left"; align?: Align; fill?: MapFill; picSize?: PicSize }
+/* Proportions, not pixels: a picture beside the steps takes a share of its box (S, M, L), a narrow step a share of the room. */
+interface Meta { title?: string; workstream?: string; withAbove?: boolean; date?: string; tool?: string; model?: string }
+
+/* Each output that has an arrow gets a colour: its Made chip, its arrow and the tag where the arrow lands all share it. */
+const OUT_ON_DARK = ["#5DCAA5", "#F0997B", "#AFA9EC", "#EF9F27", "#85B7EB", "#ED93B1"];
+const OUT_ON_LIGHT = ["#0F6E56", "#993C1D", "#534AB7", "#854F0B", "#185FA5", "#993556"];
+const PAD = 20;
+const GUTTER = 24;
+const TILE_GAP = 10;
+const NARROW = "min(100%, max(340px, 66%))";
+const MONO = "Geist Mono, ui-monospace, monospace";
+
+const picUrl = (name: string) => /^(blob:|data:|https?:)/.test(name) ? name : `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ""}/storage/v1/object/public/build-media/${name}`;
+const dateWords = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+};
+const sideOf = (d: BoxDress): PicSide => (!d.picture ? "none" : d.layout === "picture-left" ? "left" : d.layout === "picture" ? "right" : "none");
+const alignOf = (d: BoxDress): Align => d.align ?? (d.layout === "centre" ? "centre" : "full");
+
+interface Placed { step: Step; moment: number; session: string; outputs: { id: string; name: string }[]; sentWith: string[]; inputs: string[] }
+
+/** The width the Map is laid out at on a phone before it is shrunk to fit: the desktop layout, as a page of a PDF would show it. */
+const DESK_WIDTH = 1120;
+
+export function MomentMap({ view, phone: small, onRead, editing = false }: { view: BuildStepsView; phone: boolean; onRead: (id: string) => void; editing?: boolean }) {
+  /* A phone shows the desktop Map, shrunk to the screen's width; pinch to zoom in. Only the bar above it changes. */
+  const phone = false as boolean;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!small || !el) return;
+    const measure = () => setFit(Math.min(1, (el.clientWidth - 24) / DESK_WIDTH));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [small]);
+  const shared = useSharedSelection();
+  const making = (view.making ?? {}) as Record<string, unknown>;
+  const meta = useMemo(() => (making.sessions_meta ?? {}) as Record<string, Meta>, [making.sessions_meta]);
+  const order = useMemo(() => (making.session_order as string[] | undefined) ?? (view.map.groups ?? []).map((g) => groupKey(g)), [making.session_order, view.map.groups]);
+  const parts = (making.workstreams as { key: string; name: string }[] | undefined) ?? [];
+  /* The editor's moves on tiles replace the stored moments while editing. */
+  const [momentOver, setMomentOver] = useState<Record<string, number> | null>(null);
+  const moments = useMemo(() => momentOver ?? ((making.map_moments ?? {}) as Record<string, number>), [making.map_moments, momentOver]);
+  const withMap = useMemo(() => (making.map_with ?? {}) as Record<string, string>, [making.map_with]);
+  const storedBoxes = useMemo(() => (making.map_boxes ?? {}) as Record<string, BoxDress>, [making.map_boxes]);
+  const groups = useMemo(() => new Map<string, SessionGroup>((view.map.groups ?? []).map((g) => [groupKey(g), g])), [view.map.groups]);
+
+  /* The editor's changes, held here in this sketch. */
+  const [canvas, setCanvas] = useState<string>((making.map_canvas as string | undefined) ?? "dusk");
+  const [thick, setThick] = useState(making.map_lines === "thick");
+  const [dressOver, setDressOver] = useState<Record<string, BoxDress>>({});
+  const boxes = useMemo(() => Object.fromEntries(order.map((k) => [k, { ...(storedBoxes[k] ?? {}), ...(dressOver[k] ?? {}) }])) as Record<string, BoxDress>, [order, storedBoxes, dressOver]);
+  const [editField, setEditField] = useState<"title" | "description" | null>(null);
+  const [editTile, setEditTile] = useState<string | null>(null);
+  /* The editor draws the map a little smaller, as the build editor's own Map does; − and + change it. */
+  const [zoom, setZoom] = useState(editing ? 0.9 : 1);
+  const zoomOf = small ? fit : editing ? zoom : 1;
+  /* Done with a word field: focus goes back to its button, so it is never dropped onto the page. */
+  const doneEditing = (field: "title" | "description") => {
+    void field;
+    inner.current?.querySelector<HTMLElement>(`[data-map-box="${editBox}"]`)?.focus({ preventScroll: true });
+    setEditField(null);
+  };
+  const [editBox, setEditBox] = useState<string | null>(editing ? ((making.map_edit_box as string | undefined) ?? null) : null);
+  const dress = (key: string, patch: BoxDress) => setDressOver((before) => ({ ...before, [key]: { ...(before[key] ?? {}), ...patch } }));
+
+  /* Expanding: every tile, or one. */
+  const [expandAll, setExpandAll] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const isOpen = (id: string) => expandAll || expanded.has(id);
+  const toggleTile = (id: string) => setExpanded((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+
+  /* What sits on the map. */
+  const placed = useMemo(() => {
+    const steps = view.steps.map((entry) => entry.step);
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    const madeBy = new Map(view.map.files.filter((f) => f.madeBy && byId.has(f.madeBy)).map((f) => [f.id, f.madeBy as string]));
+    if (Object.keys(moments).length > 0) {
+      let last: Step | null = null;
+      for (const s of steps) {
+        if (moments[s.id] !== undefined) last = s;
+        else if (!madeBy.has(s.id) && !withMap[s.id] && s.kind !== "repo" && last && last.session === s.session) madeBy.set(s.id, last.id);
+      }
+    }
+    const out: Placed[] = [];
+    let fallback = 0;
+    for (const s of steps) {
+      if (madeBy.has(s.id) || withMap[s.id] || s.kind === "repo") continue;
+      fallback += 1;
+      out.push({
+        step: s,
+        moment: moments[s.id] ?? fallback,
+        session: s.session ?? "",
+        outputs: steps.filter((o) => madeBy.get(o.id) === s.id).map((o) => ({ id: o.id, name: o.title ?? o.defaultTitle })),
+        sentWith: steps.filter((o) => withMap[o.id] === s.id).map((o) => o.title ?? o.defaultTitle),
+        inputs: [...new Set(s.uses.filter((u) => madeBy.has(u.node_id)).map((u) => u.node_id))],
+      });
+    }
+    /* Never out of order: a step sits after the step before it in its session, after every step whose output it takes in,
+       and below every box above its own. */
+    const stageOf = new Map<string, number>();
+    let stageAt = -1;
+    for (const key of order) {
+      if (!out.some((p) => p.session === key)) continue;
+      if (!(meta[key]?.withAbove && stageAt >= 0 && !phone)) stageAt += 1;
+      stageOf.set(key, stageAt);
+    }
+    const byIdPlaced = new Map(out.map((p) => [p.step.id, p]));
+    const floors = new Map<string, { at: number; why: "session" | "input" | "box" | null; step?: string; name?: string }>();
+    for (let pass = 0; pass < 8; pass++) {
+      const stageMax = new Map<number, number>();
+      for (const p of out) { const st = stageOf.get(p.session) ?? 0; stageMax.set(st, Math.max(stageMax.get(st) ?? 0, p.moment)); }
+      const lastIn = new Map<string, Placed>();
+      for (const p of [...out].sort((a, b) => a.moment - b.moment || steps.indexOf(a.step) - steps.indexOf(b.step))) {
+        let floor: { at: number; why: "session" | "input" | "box" | null; step?: string; name?: string } = { at: 1, why: null };
+        const prev = lastIn.get(p.session);
+        if (prev) floor = { at: prev.moment + 1, why: "session", step: prev.step.id };
+        for (const u of p.step.uses) {
+          const maker = madeBy.get(u.node_id);
+          const m = maker ? byIdPlaced.get(maker)?.moment : undefined;
+          if (m !== undefined && maker !== p.step.id && m + 1 > floor.at) floor = { at: m + 1, why: "input", step: maker, name: byId.get(u.node_id)?.title ?? byId.get(u.node_id)?.defaultTitle };
+        }
+        const st = stageOf.get(p.session) ?? 0;
+        let above = 0;
+        let aboveStep: string | undefined;
+        for (const q of out) if ((stageOf.get(q.session) ?? 0) < st && q.moment > above) { above = q.moment; aboveStep = q.step.id; }
+        if (above + 1 > floor.at) floor = { at: above + 1, why: "box", step: aboveStep };
+        floors.set(p.step.id, floor);
+        if (p.moment < floor.at) p.moment = floor.at;
+        lastIn.set(p.session, p);
+      }
+    }
+    /* Numbered 1, 2, 3 with no gaps: steps on one row share a number. */
+    const rank = new Map([...new Set(out.map((p) => p.moment))].sort((a, b) => a - b).map((m, i) => [m, i + 1]));
+    const raw = new Map(out.map((p) => [p.step.id, p.moment]));
+    for (const p of out) p.moment = rank.get(p.moment) ?? p.moment;
+    const floorOf = new Map([...floors].map(([id, f]) => {
+      const fr = f.step ? (rank.get(raw.get(f.step) ?? 0) ?? 0) : 0;
+      return [id, { ...f, at: f.why ? fr + 1 : 1, stepNumber: fr }];
+    }));
+    return { list: out, madeBy, byId, floorOf };
+  }, [view.steps, view.map.files, moments, withMap, order, meta, phone]);
+
+  /* Earlier and Later: a row at a time. A step that shares a row first moves onto a row of its own; a step on its own row
+     joins the next row. Nothing can go above the step it must follow. */
+  const moveTile = (id: string, dir: -1 | 1) => {
+    const me = placed.list.find((p) => p.step.id === id);
+    if (!me) return;
+    const shares = placed.list.some((p) => p.moment === me.moment && p.step.id !== id);
+    const target = shares ? me.moment + dir * 0.5 : me.moment + dir;
+    setMomentOver(Object.fromEntries(placed.list.map((p) => [p.step.id, p.step.id === id ? target : p.moment])));
+  };
+  const allMoments = useMemo(() => [...new Set(placed.list.map((p) => p.moment))].sort((a, b) => a - b), [placed.list]);
+  /* No arrows for files: every step lists what it takes in as Uses chips, coloured like the Made chip of the file they name. */
+  const handoff = useMemo(() => {
+    const momentOfId = new Map(placed.list.map((p) => [p.step.id, p.moment]));
+    const reuse = new Map<string, { id: string; name: string; step: number }[]>();
+    const usedIn = new Map<string, number[]>();
+    for (const p of placed.list)
+      for (const id of p.inputs) {
+        const producer = placed.madeBy.get(id);
+        if (!producer || producer === p.step.id) continue;
+        const o = placed.byId.get(id);
+        reuse.set(p.step.id, [...(reuse.get(p.step.id) ?? []), { id, name: o?.title ?? o?.defaultTitle ?? "", step: momentOfId.get(producer) ?? 0 }]);
+        const at = usedIn.get(id) ?? [];
+        if (!at.includes(p.moment)) usedIn.set(id, [...at, p.moment].sort((x, y) => x - y));
+      }
+    return { reuse, usedIn };
+  }, [placed]);
+
+  const outColour = useMemo(() => {
+    const carried = new Set([...handoff.reuse.values()].flat().map((r) => r.id));
+    const ids: string[] = [];
+    for (const p of [...placed.list].sort((a, b) => a.moment - b.moment)) for (const o of p.outputs) if (carried.has(o.id)) ids.push(o.id);
+    return new Map(ids.map((id, i) => [id, i % OUT_ON_DARK.length]));
+  }, [placed, handoff]);
+
+  const stages = useMemo(() => {
+    const out: { sessions: string[] }[] = [];
+    for (const key of order) {
+      if (!placed.list.some((p) => p.session === key)) continue;
+      if (meta[key]?.withAbove && out.length > 0 && !phone) out[out.length - 1].sessions.push(key);
+      else out.push({ sessions: [key] });
+    }
+    return out;
+  }, [order, meta, placed.list, phone]);
+  const lanes = Math.max(1, ...stages.map((s) => s.sessions.length));
+
+  /* Which lanes need a picture track on each side. */
+  /* Columns: one per lane; a map whose boxes all stand alone still has two, so words and pictures sit beside the steps. */
+  const cols = lanes === 1 && !phone ? 2 : lanes;
+  const colTemplate = lanes === 1 && !phone ? "minmax(0, 1.7fr) minmax(0, 1fr)" : `repeat(${lanes}, minmax(0, 1fr))`;
+
+  /* Playing in order. */
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const shownUpTo = playing ? allMoments[at] : Infinity;
+  const momentOf = useMemo(() => new Map(placed.list.map((p) => [p.step.id, p.moment])), [placed.list]);
+  const visible = useCallback((id: string) => (momentOf.get(id) ?? 0) <= shownUpTo, [momentOf, shownUpTo]);
+
+  const ground = canvas;
+  const ink = inkFor(ground);
+  const grid = useMemo(() => {
+    const rows: string[] = [];
+    const items: ReactNode[] = [];
+    let row = 1;
+    let lastPart: string | undefined;
+    stages.forEach((stage, si) => {
+      const first = stage.sessions[0];
+      const part = meta[first]?.workstream;
+      const partIndex = parts.findIndex((p) => p.key === part);
+      if (part && part !== lastPart && partIndex >= 0) {
+        rows.push("auto");
+        items.push(
+          <div key={`part-${part}`} data-part-head-for={stage.sessions.join(" ")} style={{ gridRow: row, gridColumn: "1 / -1", display: "flex", alignItems: "baseline", gap: 8, padding: si === 0 ? "0 4px 12px 36px" : `${GUTTER + 8}px 4px 12px 36px` }}>
+            <span style={{ fontSize: 13, color: t.label }}>Part {partIndex + 1} ·</span>
+            <span style={{ fontSize: 16, fontWeight: 600, color: ink.text }}>{parts[partIndex].name}</span>
+          </div>,
+        );
+        row += 1;
+        lastPart = part;
+      }
+      const stageMoments = [...new Set(placed.list.filter((p) => stage.sessions.includes(p.session)).map((p) => p.moment))].sort((a, b) => a - b);
+      /* The selected box's tools sit in a row of their own above it, so they never cover the box. */
+      const headRow = row;
+      rows.push("auto");
+      row += 1;
+      const momentRow = new Map<number, number>();
+      /* A box on its own row needs no shared rows: its steps run in one column beside its words. */
+      const alone = stage.sessions.length === 1 && !phone;
+      if (alone) {
+        for (const m of stageMoments) momentRow.set(m, row);
+        rows.push("auto");
+        row += 1;
+      } else
+        for (const m of stageMoments) {
+          momentRow.set(m, row);
+          rows.push("auto");
+          row += 1;
+        }
+      const footRow = row;
+      rows.push(`${PAD}px`);
+      row += 1;
+      rows.push(`${GUTTER}px`);
+      row += 1;
+
+      const span = stage.sessions.length;
+      stage.sessions.forEach((key, li) => {
+        const g = groups.get(key);
+        const m = meta[key] ?? {};
+        const d = boxes[key] ?? {};
+        const align = alignOf(d);
+        const colStart = span === 1 ? 1 : li + 1;
+        const colEnd = span === 1 ? cols + 1 : li + 2;
+        const marginX = span === 1 ? 0 : li === 0 ? `0 ${GUTTER / 2}px 0 0` : li === span - 1 ? `0 0 0 ${GUTTER / 2}px` : `0 ${GUTTER / 2}px`;
+        const insetL = span === 1 || li === 0 ? 0 : GUTTER / 2;
+        const insetR = span === 1 || li === span - 1 ? 0 : GUTTER / 2;
+        const mine = placed.list.filter((p) => p.session === key);
+        const meta1 = [`Session ${order.indexOf(key) + 1}`, harnessName(m.tool ?? g?.tool), m.model ?? g?.model ?? "", dateWords(m.date)].filter(Boolean).join(" · ");
+        const fill = fillFor(d.fill ?? DEFAULT_FILL, ground);
+        const selected = editing && key === editBox;
+        const shown = mine.some((p) => visible(p.step.id));
+        const fade: CSSProperties = { opacity: playing && !shown ? 0.2 : 1, transition: "opacity 280ms" };
+        const picOn = Boolean(d.picture) && sideOf(d) !== "none";
+        /* A box on its own row puts its words and picture in a column beside its steps, so the steps keep the left of the map
+           and nothing is pushed down; beside a neighbour, the box stacks and its picture is a small copy under the title. */
+        const beside = span === 1 && !phone;
+        const description = d.description || selected ? (
+          selected && editField === "description" ? (
+            <textarea data-edit-field="description" autoFocus rows={3} value={d.description ?? ""} onChange={(e) => dress(key, { description: e.target.value })} onBlur={() => setEditField(null)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); doneEditing("description"); } }} style={{ ...fieldStyle(ink.text), fontSize: 13.5, lineHeight: "20px", resize: "vertical" }} />
+          ) : (
+            <span data-editable={selected ? "" : undefined} onClick={selected ? () => setEditField("description") : undefined} style={{ fontSize: 13.5, color: ink.text, opacity: d.description ? 0.78 : 0.5, lineHeight: "20px", maxWidth: 560, pointerEvents: selected ? "auto" : undefined, cursor: selected ? "text" : undefined }}>{d.description || MOMENT_MAP_COPY.addDescription}</span>
+          )
+        ) : null;
+        const hasAside = beside && (Boolean(description) || picOn);
+        items.push(
+          <div
+            key={`box-${key}`}
+            data-map-box={key}
+            data-box-session={key}
+            tabIndex={editing ? -1 : undefined}
+            onClick={editing ? () => { setEditBox(key); setEditTile(null); setEditField(null); } : undefined}
+            style={{ gridRow: `${headRow} / ${footRow + 1}`, gridColumn: `${colStart} / ${colEnd}`, margin: marginX, background: fill, borderRadius: 16, boxShadow: selected ? `inset ${SELECTION_RING}` : `inset 0 0 0 1px ${ink.theme === "dusk" ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)"}`, position: "relative", zIndex: 0, outline: "none", ...fade }}
+          >
+            <Hatch ink={t.label} />
+          </div>,
+        );
+        /* The picture as the builder cropped it, at its own ratio: never boxed, never cropped again. The map loads a small copy. */
+        const pic = picOn ? <img src={picUrl(d.picture as string)} alt="" loading="lazy" style={beside ? { width: `${{ s: 60, m: 80, l: 100 }[d.picSize ?? "m"]}%`, height: "auto", display: "block", borderRadius: 6 } : { maxWidth: "100%", maxHeight: { s: 64, m: 88, l: 120 }[d.picSize ?? "m"], width: "auto", height: "auto", display: "block", borderRadius: 6 }} /> : null;
+        items.push(
+          <div key={`head-${key}`} data-box-session={key} style={{ gridRow: headRow, gridColumn: `${colStart} / ${colEnd}`, margin: marginX, padding: phone ? "14px 14px 10px" : `${PAD - 2}px ${PAD}px 12px`, position: "relative", zIndex: 2, display: "flex", gap: 12, alignItems: "flex-start", minWidth: 0, pointerEvents: editing && !(selected && editField) ? "none" : undefined, ...fade }}>
+            <span style={{ width: 32, height: 32, borderRadius: 8, background: t.module, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <ModelMark tool={m.tool ?? g?.tool ?? null} model={m.model ?? g?.model ?? null} size={20} />
+            </span>
+            <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
+              <span style={{ fontSize: 12.5, color: t.label, lineHeight: "16px" }}>{meta1}</span>
+              {selected && editField === "title" ? (
+                <input data-edit-field="title" autoFocus value={d.title ?? m.title ?? ""} onChange={(e) => dress(key, { title: e.target.value })} onBlur={() => setEditField(null)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); doneEditing("title"); } }} style={{ ...fieldStyle(ink.text), fontSize: 16, fontWeight: 600, lineHeight: "21px" }} />
+              ) : (
+                <span data-editable={selected ? "" : undefined} onClick={selected ? () => setEditField("title") : undefined} style={{ fontSize: 16, fontWeight: 600, color: ink.text, lineHeight: "21px", pointerEvents: selected ? "auto" : undefined, cursor: selected ? "text" : undefined }}>{d.title ?? m.title ?? ""}</span>
+              )}
+              {!beside ? description : null}
+              {selected && d.smallCopy ? <span data-small-copy="" style={{ fontFamily: MONO, fontSize: 11.5, color: t.label }}>{d.smallCopy}</span> : null}
+            </span>
+            {!beside && pic ? <span style={{ flexShrink: 0, maxWidth: "34%" }}>{pic}</span> : null}
+          </div>,
+        );
+        const tileOf = (p: Placed) => (
+          <MapTile
+            key={`tile-${p.step.id}`}
+            placed={p}
+            reuse={handoff.reuse.get(p.step.id) ?? []}
+            usedIn={handoff.usedIn}
+            steps={view.steps.map((e) => e.step)}
+            row={momentRow.get(p.moment) ?? headRow}
+            cols={`${colStart} / ${colEnd}`}
+            inset={{ left: PAD + insetL, right: hasAside ? GUTTER / 2 : PAD + insetR }}
+            align={align}
+            open={isOpen(p.step.id)}
+            onToggle={() => toggleTile(p.step.id)}
+            onPick={(id) => { shared?.select(id); if (editing) { setEditTile(id); setEditBox(key); } }}
+            onOpen={onRead}
+            tools={null}
+            colourOf={(oid) => { const c = outColour.get(oid); return c === undefined ? undefined : (ink.theme === "dusk" ? OUT_ON_DARK : OUT_ON_LIGHT)[c]; }}
+          />
+        );
+        if (beside) {
+          items.push(
+            <div key={`body-${key}`} data-box-session={key} style={{ gridRow: momentRow.get(stageMoments[0]) ?? headRow + 1, gridColumn: `${colStart} / ${colEnd}`, display: "grid", gridTemplateColumns: hasAside ? (lanes === 1 ? "minmax(0, 1.7fr) minmax(0, 1fr)" : `minmax(0, ${cols - 1}fr) minmax(0, 1fr)`) : "minmax(0, 1fr)", alignItems: "start", position: "relative", zIndex: 2, minWidth: 0 }}>
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>{mine.map(tileOf)}</div>
+              {hasAside ? (
+                <div data-box-aside={key} style={{ padding: `${TILE_GAP / 2}px ${PAD}px 0 ${GUTTER / 2}px`, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, pointerEvents: editing && !(selected && editField) ? "none" : undefined, ...fade }}>
+                  {description}
+                  {pic}
+                </div>
+              ) : null}
+            </div>,
+          );
+        } else for (const p of mine) items.push(tileOf(p));
+      });
+    });
+    return { rows, items };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stages, placed, outColour, meta, parts, groups, boxes, order, lanes, cols, view.steps, editing, editBox, editField, editTile, ground, expandAll, expanded, playing, shownUpTo, phone]);
+
+  /* Lines. */
+  const inner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!playing) return;
+    const first = placed.list.find((p) => p.moment === allMoments[at]);
+    if (!first) return;
+    shared?.select(first.step.id);
+    inner.current?.querySelector<HTMLElement>(`[data-tile-wrap="${first.step.id}"]`)?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, at]);
+  type Line = { x1: number; x2: number; y: number; kind: "same"; from: string; to: string };
+  const wrap = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const measure = useCallback(() => {
+    const root = inner.current;
+    if (!root) return;
+    const box = root.getBoundingClientRect();
+    const q = (sel: string) => root.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+    const X = (v: number) => Math.round((v - box.left) / zoomOf);
+    const Y = (v: number) => Math.round((v - box.top) / zoomOf);
+    const out: Line[] = [];
+    /* Across: steps on the same row in neighbouring boxes, drawn in the gap between the boxes, never over a tile. */
+    const byMoment = new Map<number, Placed[]>();
+    for (const p of placed.list) byMoment.set(p.moment, [...(byMoment.get(p.moment) ?? []), p]);
+    for (const list of byMoment.values()) {
+      const rects = list.map((p) => ({ p, r: q(`[data-tile-id="${p.step.id}"]`), b: q(`[data-map-box="${p.session}"]`) })).filter((e): e is { p: Placed; r: DOMRect; b: DOMRect } => Boolean(e.r && e.b)).sort((m, n) => m.b.left - n.b.left);
+      for (let i = 1; i < rects.length; i++) {
+        const a = rects[i - 1];
+        const b = rects[i];
+        if (Math.abs(a.r.top - b.r.top) > 4 || b.b.left - a.b.right < 8) continue;
+        const y = Y(Math.min(a.r.top, b.r.top)) + 22;
+        out.push({ x1: X(a.b.right) - 12, x2: X(b.b.left) + 12, y, kind: "same", from: a.p.step.id, to: b.p.step.id });
+      }
+    }
+    setLines((before) => (JSON.stringify(before) === JSON.stringify(out) ? before : out));
+    /* The floating bar: 8 clear above the selection's top-right corner, inside it when there's no room above. */
+    const wrapEl = wrap.current;
+    const target = editTile ? root.querySelector<HTMLElement>(`[data-tile-id="${editTile}"]`) : editBox ? root.querySelector<HTMLElement>(`[data-map-box="${editBox}"]`) : null;
+    if (wrapEl && target) {
+      const w = wrapEl.getBoundingClientRect();
+      const r = target.getBoundingClientRect();
+      const above = Math.round(r.top - w.top - FLOATING_BAR.height - FLOATING_BAR.clear);
+      const next = { top: above >= 0 ? above : Math.round(r.top - w.top + FLOATING_BAR.clear), right: Math.max(0, Math.round(w.right - r.right)) };
+      setBar((before) => (before && before.top === next.top && before.right === next.right ? before : next));
+    } else setBar((before) => (before ? null : before));
+  }, [placed, zoomOf, editBox, editTile]);
+  useLayoutEffect(() => {
+    measure();
+    const root = inner.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [measure, grid]);
+
+  const picked = shared?.selectedId ?? null;
+  const together = playing ? placed.list.filter((p) => p.moment === allMoments[at]) : [];
+  const css = `
+    [data-moment-map] [data-tile-wrap] { transition: ${prefersReducedMotion() ? "none" : "opacity 280ms cubic-bezier(.2,.7,.2,1), transform 280ms cubic-bezier(.2,.7,.2,1)"}; }
+    ${placed.list.filter((p) => !visible(p.step.id)).map((p) => `[data-moment-map] [data-tile-wrap="${p.step.id}"] { opacity: 0; transform: translateY(10px); pointer-events: none; }`).join("\n")}
+    [data-moment-map] [data-tile-id][data-compact="true"][data-kind="agent"], [data-moment-map] [data-tile-id][data-compact="true"][data-kind="team"] { max-height: 92px; overflow: hidden; border-radius: 12px; }
+    ${together.map((p) => `[data-moment-map] [data-tile-wrap="${p.step.id}"] [data-tile-id] { box-shadow: 0 0 0 2px ${t.brandAccent}; border-radius: 12px; }`).join("\n")}
+  `;
+  /* The floating bar for what is selected: a step's moves, or a box's layout. */
+  let floating: ReactNode = null;
+  if (editing && bar) {
+    const tileP = editTile ? placed.list.find((p) => p.step.id === editTile) : undefined;
+    if (tileP) {
+      const shares = placed.list.filter((p) => p.moment === tileP.moment && p.step.id !== tileP.step.id);
+      const target = shares.length > 0 ? tileP.moment - 0.5 : tileP.moment - 1;
+      const floor = placed.floorOf.get(tileP.step.id);
+      const blocked = target < (floor?.at ?? 1) || target < 1;
+      const reason = !blocked || !floor?.why ? null : floor.why === "session" ? MOMENT_MAP_COPY.notEarlier.session(floor.stepNumber) : floor.why === "input" ? MOMENT_MAP_COPY.notEarlier.input(floor.name ?? "", floor.stepNumber) : MOMENT_MAP_COPY.notEarlier.box(floor.stepNumber);
+      const row = shares.length > 0 ? MOMENT_MAP_COPY.sameRow([...new Set(shares.map((p) => `Session ${order.indexOf(p.session) + 1}`))].join(" and ")) : MOMENT_MAP_COPY.ownRow;
+      floating = <StepBar name={`Step ${tileP.moment}`} top={bar.top} right={bar.right} canEarlier={!blocked} note={reason ?? row} refused={Boolean(reason)} onMove={(dir) => moveTile(tileP.step.id, dir)} />;
+    } else if (editBox) {
+      const d = boxes[editBox] ?? {};
+      const key = editBox;
+      floating = (
+        <BoxBar
+          name={`Session ${order.indexOf(key) + 1}`}
+          top={bar.top}
+          right={bar.right}
+          align={alignOf(d)}
+          onAlign={(a) => dress(key, { align: a })}
+          picture={Boolean(d.picture)}
+          side={sideOf(d)}
+          onSide={(sd) => dress(key, { layout: sd === "left" ? "picture-left" : sd === "right" ? "picture" : "stack" })}
+          size={d.picSize ?? "m"}
+          onSize={(z) => dress(key, { picSize: z })}
+          onPicture={(file) => void smallCopyOf(file).then(({ url, words }) => dress(key, { picture: url, smallCopy: words, layout: sideOf(d) === "none" ? "picture" : d.layout }))}
+          fill={d.fill ?? DEFAULT_FILL}
+          ground={ground}
+          onFill={(f) => dress(key, { fill: f })}
+          onEdit={(f) => setEditField(f)}
+        />
+      );
+    }
+  }
+  const lineInk = ink.theme === "dusk" ? "rgba(237,239,236,0.9)" : "rgba(20,24,22,0.82)";
+
+  return (
+    <div data-moment-map="" style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+      <style>{css}</style>
+      {editing ? (
+        <MomentToolbar canvas={canvas} onCanvas={setCanvas} thick={thick} onThick={setThick} expandAll={expandAll} onExpand={() => { setExpandAll((v) => !v); setExpanded(new Set()); }} zoom={zoom} onZoom={setZoom} hint={!editBox && !editTile} />
+      ) : (
+        <MapBar
+        playing={playing}
+        label={playing ? MOMENT_MAP_COPY.moment(at + 1, allMoments.length) : MOMENT_MAP_COPY.hint}
+        together={together.length > 1 ? MOMENT_MAP_COPY.together(together.map((p) => `Session ${order.indexOf(p.session) + 1}`).join(" and ")) : null}
+        thick={thick}
+        expandAll={expandAll}
+        onExpand={() => { setExpandAll((v) => !v); setExpanded(new Set()); }}
+        onThick={() => setThick((v) => !v)}
+        onStart={() => { setPlaying(true); setAt(0); }}
+        onNext={() => setAt((v) => Math.min(allMoments.length - 1, v + 1))}
+        onBack={() => setAt((v) => Math.max(0, v - 1))}
+        onStop={() => setPlaying(false)}
+        atEnd={at >= allMoments.length - 1}
+        atStart={at === 0}
+        phone={small}
+      />
+      )}
+      <div ref={scroller} data-map-scroll="" data-fit={small ? "page" : undefined} onClick={editing ? (e) => { if (!(e.target as HTMLElement).closest("[data-map-box], [data-box-session], [data-tile-wrap], [data-testid=moment-floating-bar]")) { setEditBox(null); setEditTile(null); setEditField(null); } } : undefined} onKeyDown={editing ? (e) => { if (e.key === "Escape" && !editField) { setEditTile(null); if (!editTile) setEditBox(null); } } : undefined} style={{ ...canvasScope(ground), borderRadius: 18, padding: small ? 12 : 24, overflowY: small ? "visible" : "auto", overflowX: "hidden", maxHeight: small ? undefined : editing ? EDITOR_SCROLL_HEIGHT : "min(76vh, 1000px)", overscrollBehavior: "contain" }}>
+        <div ref={wrap} style={{ position: "relative", minWidth: 0 }}>
+        <div ref={inner} style={{ position: "relative", minWidth: 0, width: small ? DESK_WIDTH : undefined, zoom: zoomOf === 1 ? undefined : zoomOf }}>
+          <div style={{ display: "grid", gridTemplateColumns: colTemplate, gridTemplateRows: grid.rows.join(" "), minWidth: 0 }}>{grid.items}</div>
+          <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1, display: phone ? "none" : undefined }}>
+            {lines.filter((l) => visible(l.from) && visible(l.to)).map((l, i) => {
+              const lit = picked !== null && (l.from === picked || l.to === picked);
+              const dim = picked !== null && !lit;
+              /* At the same time: a dot on each end and a play sign in the middle, saying both run together. */
+              return <SameTime key={i} x1={l.x1} x2={l.x2} y={l.y} ink={lineInk} ground={canvasScope(ground).background as string | undefined} dim={dim} />;
+            })}
+          </svg>
+        </div>
+        {editing && bar ? floating : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function harnessName(tool?: string | null) {
+  const names: Record<string, string> = { gemini: "Gemini", claude: "Claude", "claude-code": "Claude Code", cursor: "Cursor", codex: "Codex", chatgpt: "ChatGPT", n8n: "n8n", elevenlabs: "ElevenLabs", notion: "Notion", midjourney: "Midjourney", figma: "Figma", canva: "Canva" };
+  return tool ? names[tool] ?? tool : "";
+}
+
+function Hatch({ ink }: { ink: string }) {
+  return (
+    <svg aria-hidden="true" width="34" height="34" style={{ position: "absolute", top: 0, right: 0, borderTopRightRadius: 16, overflow: "hidden" }}>
+      <defs><clipPath id="mm-hatch"><path d="M 0 0 H 34 V 34 Z" /></clipPath></defs>
+      <g clipPath="url(#mm-hatch)" stroke={ink} strokeOpacity="0.5" strokeWidth="1">
+        {[-30, -24, -18, -12, -6, 0, 6, 12, 18, 24, 30].map((o) => <line key={o} x1={o} y1={0} x2={o + 34} y2={34} />)}
+      </g>
+    </svg>
+  );
+}
+
+function MapTile({ placed, reuse, usedIn, steps, row, cols, inset, align, open, onToggle, onPick, onOpen, tools, colourOf }: { colourOf: (id: string) => string | undefined; usedIn: Map<string, number[]>; placed: Placed; reuse: { id: string; name: string; step: number }[]; steps: readonly Step[]; row: number; cols: string; inset: { left: number; right: number }; align: Align; open: boolean; onToggle: () => void; onPick: (id: string) => void; onOpen: (id: string) => void; tools: ReactNode }) {
+  const { step, outputs, sentWith } = placed;
+  /* An output a later step takes in sits on the tile's bottom edge, in the colour of the tags that take it in; one nobody takes in stays a Made chip. */
+  const carried = outputs.filter((o) => usedIn.has(o.id));
+  const kept = outputs.filter((o) => !usedIn.has(o.id));
+  const justify = align === "left" ? "flex-start" : align === "right" ? "flex-end" : align === "centre" ? "center" : "stretch";
+  return (
+    <div data-tile-wrap={step.id} style={{ gridRow: row, gridColumn: cols, padding: `${TILE_GAP / 2}px ${inset.right}px ${TILE_GAP / 2}px ${inset.left}px`, position: "relative", zIndex: 2, minWidth: 0, display: "flex", flexDirection: "column", alignItems: justify }}>
+      <div style={{ width: align === "full" ? "100%" : NARROW, display: "flex", flexDirection: "column" }}>
+        {/* The expand control sits on the tile's top-right corner, so a tile with no chips takes no extra line. */}
+        <div style={{ position: "relative", marginTop: tabsReach(reuse.length) + (reuse.length > 0 ? 2 : 0), marginBottom: tabsReach(carried.length) + (carried.length > 0 ? 4 : 0) }}>
+          {/* What the step takes in sits on its top edge, each tag in the colour of the Made chip it came from. */}
+          {reuse.length > 0 ? (
+            <EdgeTabs edge="top" label="Uses" tabs={reuse.map((r) => ({ key: `u-${r.id}`, name: r.name, note: `Step ${r.step}`, colour: colourOf(r.id) }))} />
+          ) : null}
+          {carried.length > 0 ? (
+            <EdgeTabs edge="bottom" label="Used in" tabs={carried.map((o) => ({ key: `m-${o.id}`, name: o.name, note: `Used in ${stepsNote(usedIn.get(o.id) ?? [])}`, colour: colourOf(o.id) }))} />
+          ) : null}
+          <div data-tile-id={step.id} data-kind={step.kind} data-compact={open ? "false" : "true"} onClick={() => onPick(step.id)} onDoubleClick={() => onOpen(step.id)} style={{ cursor: "pointer", borderRadius: 12 }}>
+            <StepTile tile={{ step }} steps={steps} show={open ? ["text", "settings", "files", "code", "picture"] : []} badge={String(placed.moment)} onSelect={onPick} />
+          </div>
+          <button type="button" onClick={onToggle} aria-expanded={open} aria-label={open ? MOMENT_MAP_COPY.tileLess : MOMENT_MAP_COPY.tileMore} title={open ? MOMENT_MAP_COPY.tileLess : MOMENT_MAP_COPY.tileMore} style={{ position: "absolute", top: 8, right: 8, width: 26, height: 24, borderRadius: 6, border: 0, background: "transparent", color: t.label, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}>
+            <span style={{ display: "inline-flex", transform: open ? "rotate(180deg)" : "none" }}><Glyph name="chevd" size={14} /></span>
+          </button>
+        </div>
+        {sentWith.length + kept.length > 0 ? (
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "6px 2px 0" }}>
+            {sentWith.map((name) => <Chip key={`w-${name}`} label={MOMENT_MAP_COPY.with} name={name} />)}
+            {kept.map((o) => <Chip key={`o-${o.id}`} id={o.id} label={MOMENT_MAP_COPY.made} name={o.name} colour={colourOf(o.id)} />)}
+          </div>
+        ) : null}
+        {tools}
+      </div>
+    </div>
+  );
+}
+
+/** A tab on a step's edge: on top, a file it takes in and the step that made it; underneath, a file it makes and the steps that take it in. */
+/** Two steps that run at the same time: a line between them with a dot on each end and a play sign in the middle. */
+function SameTime({ x1, x2, y, ink, ground, dim }: { x1: number; x2: number; y: number; ink: string; ground?: string; dim: boolean }) {
+  const mid = (x1 + x2) / 2;
+  const r = 6;
+  return (
+    <g data-same-time="" style={{ opacity: dim ? 0.3 : 0.9, transition: "opacity 200ms" }}>
+      <path d={`M ${x1} ${y} H ${x2}`} stroke={ink} strokeWidth={1.5} strokeLinecap="round" />
+      <circle cx={x1} cy={y} r={3} fill={ink} />
+      <circle cx={x2} cy={y} r={3} fill={ink} />
+      <circle cx={mid} cy={y} r={r} fill={ground ?? t.bg} stroke={ink} strokeWidth={1.5} />
+      <path d={`M ${mid - 1.6} ${y - 2.6} L ${mid + 2.6} ${y} L ${mid - 1.6} ${y + 2.6} Z`} fill={ink} />
+    </g>
+  );
+}
+
+function Chip({ label, name, id, colour }: { label: string; name: string; id?: string; colour?: string }) {
+  return (
+    <span data-out-chip={id} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 24, padding: "0 8px", borderRadius: 6, background: t.bg, boxShadow: colour ? `inset 0 0 0 1.25px ${colour}` : "inset 0 1px 2px rgba(0,0,0,0.45), inset 0 -0.5px 0 rgba(255,255,255,0.05)", fontFamily: MONO, fontSize: 11.5, color: t.text2, maxWidth: "100%", minWidth: 0 }}>
+      {colour ? <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: colour, flexShrink: 0 }} /> : null}
+      <span style={{ color: t.label, flexShrink: 0 }}>{label}</span>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: colour }}>{name}</span>
+    </span>
+  );
+}
+
+const pill = (on = false, small = false): CSSProperties => ({ height: small ? 28 : 32, padding: small ? "0 10px" : "0 14px", borderRadius: 999, border: 0, background: on ? t.text : t.control, color: on ? t.bg : t.text, font: "inherit", fontSize: small ? 12.5 : 13, fontWeight: 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" });
+
+function Legend() {
+  const item = (svg: ReactNode, label: string, width = 30) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: t.label, whiteSpace: "nowrap" }}>
+      <svg width={width} height="12" aria-hidden="true">{svg}</svg>
+      {label}
+    </span>
+  );
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+      {item(<><rect x="1" y="2" width="11" height="8" rx="2" fill="none" stroke={OUT_ON_DARK[0]} strokeWidth="1.5" /><rect x="17" y="2" width="11" height="8" rx="2" fill="none" stroke={OUT_ON_DARK[0]} strokeWidth="1.5" /></>, MOMENT_MAP_COPY.legendIn)}
+      {item(<SameTime x1={4} x2={40} y={6} ink={t.text2} ground={t.bg} dim={false} />, MOMENT_MAP_COPY.legendSame, 44)}
+    </span>
+  );
+}
+
+function MapBar({ playing, label, together, thick, expandAll, onExpand, onThick, onStart, onNext, onBack, onStop, atEnd, atStart, phone }: { playing: boolean; label: string; together: string | null; thick: boolean; expandAll: boolean; onExpand: () => void; onThick: () => void; onStart: () => void; onNext: () => void; onBack: () => void; onStop: () => void; atEnd: boolean; atStart: boolean; phone: boolean }) {
+  return (
+    <div data-testid="moment-bar" style={{ display: "flex", flexDirection: "column", gap: 8, padding: 8, borderRadius: 14, background: t.surface, boxShadow: `inset 0 0 0 1px ${t.control}` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {playing ? (
+          <>
+            <button type="button" style={pill()} onClick={onBack} disabled={atStart} data-testid="moment-back">{MOMENT_MAP_COPY.back}</button>
+            <span style={{ fontSize: 13.5, color: t.text, fontWeight: 500, padding: "0 6px", fontVariantNumeric: "tabular-nums" }}>{label}</span>
+            <button type="button" style={{ ...pill(), background: t.brandAccent, color: t.onBrandAccent }} onClick={onNext} disabled={atEnd} data-testid="moment-next">{MOMENT_MAP_COPY.next}</button>
+            {together && !phone ? <span style={{ fontSize: 13, color: t.label, paddingLeft: 4 }}>{together}</span> : null}
+            <span style={{ flex: 1 }} />
+            <button type="button" style={pill()} onClick={onStop} data-testid="moment-stop">{MOMENT_MAP_COPY.showAll}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" style={{ ...pill(), background: t.brandAccent, color: t.onBrandAccent }} onClick={onStart} data-testid="moment-start"><Glyph name="play" size={14} /> {MOMENT_MAP_COPY.start}</button>
+            <button type="button" aria-pressed={expandAll} style={pill(expandAll)} onClick={onExpand} data-testid="moment-expand">{expandAll ? MOMENT_MAP_COPY.collapseAll : MOMENT_MAP_COPY.expandAll}</button>
+
+          </>
+        )}
+      </div>
+      {!phone ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "0 6px 2px", flexWrap: "wrap" }}>
+          {!playing ? <span style={{ fontSize: 12, color: t.label }}>{MOMENT_MAP_COPY.hint}</span> : null}
+          <span style={{ flex: 1 }} />
+          <Legend />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+
+
+
+
+
+/** An input or text area that sits where the words were. */
+function fieldStyle(colour: string): CSSProperties {
+  return { font: "inherit", color: colour, background: "rgba(0,0,0,0.25)", border: 0, borderRadius: 8, padding: "4px 8px", margin: "-4px -8px", outline: `2px solid ${t.evidence}`, width: "100%", boxSizing: "border-box" };
+}
+
+/** The small copy the map loads: the picture at its own ratio, never cropped, no wider than 640px. */
+async function smallCopyOf(file: File): Promise<{ url: string; words: string }> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 640 / bitmap.width);
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+  const out = blob ?? file;
+  return { url: URL.createObjectURL(out), words: MOMENT_MAP_COPY.smallCopy(w, h, Math.max(1, Math.round(out.size / 1024))) };
+}

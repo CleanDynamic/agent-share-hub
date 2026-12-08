@@ -1,0 +1,152 @@
+diff --git a/src/pages/site/compose/BuildList.tsx b/src/pages/site/compose/BuildList.tsx
+index f53230e24..cdb8630c7 100644
+--- a/src/pages/site/compose/BuildList.tsx
++++ b/src/pages/site/compose/BuildList.tsx
+@@ -24,6 +24,9 @@
+ 
+    CA-03 P7: an agent that can use a tool reading content it doesn't control has the warning module under it. */
+ 
++import { stepsNote } from "@/lib/build/stepsNote";
++import { tabsReach } from "@/lib/build/edgeStack";
++import { EdgeTabs } from "@/pages/site/build/EdgeTabs";
+ import * as Menu from "@radix-ui/react-dropdown-menu";
+ import * as Popover from "@radix-ui/react-popover";
+ import { Link as JoinIcon, Unlink as SplitIcon } from "lucide-react";
+@@ -47,6 +50,7 @@ import {
+ 
+ import { Button } from "@/components/brand/Button";
+ import { drawBranches } from "@/components/build/BranchRows";
++import { StepFull } from "../build/stepsExpand";
+ import { LinkLines } from "@/components/build/LinkLines";
+ import { ShapeChip } from "@/components/build/RuntimeChips";
+ import { CostStrip, TileCostLines } from "@/components/build/CostLines";
+@@ -1056,31 +1060,12 @@ function UsesRow({
+   props: Pick<BuildListProps, "steps" | "names" | "suggestions" | "intoResult" | "onAccept" | "onDismiss" | "onSelect" | "reader">;
+   withGoes?: boolean;
+ }) {
+-  const { chips, mine, goes, any } = usesParts(step, props, withGoes);
+-  if (!any) return null;
++  const { mine, goes } = usesParts(step, props, withGoes);
++  if (mine.length === 0 && !goes) return null;
+   return (
+     <>
+-      {chips.length > 0 || mine.length > 0 ? <Quiet>Uses</Quiet> : null}
+-      {chips.map(({ use, text: label }) =>
+-        use.kind === "output" ? (
+-          <span key={suggestionKey(use)} style={chipStyle}>
+-            {label}
+-          </span>
+-        ) : (
+-          <button
+-            key={suggestionKey(use)}
+-            type="button"
+-            data-hit=""
+-            onClick={(event) => {
+-              event.stopPropagation();
+-              props.onSelect(use.node_id);
+-            }}
+-            style={{ ...chipStyle, minHeight: size.controlSmall, cursor: "pointer" }}
+-          >
+-            {label}
+-          </button>
+-        ),
+-      )}
++      {mine.length > 0 ? <Quiet>Uses</Quiet> : null}
++      {/* What a step takes in is drawn as tabs on its top edge (UsesTabs), so the foot names only suggestions and the Result. */}
+       {mine.map((suggestion) => (
+         <Suggestion
+           key={suggestionKey(suggestion.use)}
+@@ -1316,7 +1301,8 @@ function ExtraRow({ step, props, withGoes = true }: { step: Step; props: BuildLi
+   const INDENT = useTileIndent();
+   // MS-05: the map's lines carry what a tile uses, so it has no Uses chips.
+   if (useOnMap()) return null;
+-  if (!usesParts(step, props, withGoes).any) return null;
++  const parts = usesParts(step, props, withGoes);
++  if (parts.mine.length === 0 && !parts.goes) return null;
+   return (
+     <div style={footRow(INDENT)}>
+       <UsesRow step={step} props={props} withGoes={withGoes} />
+@@ -2565,7 +2551,74 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
+                         : step.kind === "check"
+                           ? CheckCard
+                           : ContainerCard;
+-  return <Card step={step} index={index} last={last} props={props} />;
++  const card = <Card step={step} index={index} last={last} props={props} />;
++  return <UsesTabs step={step} props={props}>{card}</UsesTabs>;
++}
++
++/* ── what a step takes in, on its top edge ── */
++
++/** Mid-tone colours that read on dark and light pages alike: each source a step takes in keeps one across the build. */
++const SOURCE_COLOURS = ["#1D9E75", "#D85A30", "#7F77DD", "#BA7517", "#378ADD", "#D4537E"];
++const sourceOrder = new WeakMap<readonly Step[], Map<string, number>>();
++function sourceColour(steps: readonly Step[], id: string): string {
++  let order = sourceOrder.get(steps);
++  if (!order) {
++    order = new Map();
++    for (const one of steps.flatMap((step) => [step, ...step.children])) for (const use of one.uses) if (!order.has(use.node_id)) order.set(use.node_id, order.size);
++    sourceOrder.set(steps, order);
++  }
++  return SOURCE_COLOURS[(order.get(id) ?? 0) % SOURCE_COLOURS.length];
++}
++
++/** Where one use of a step stands as a tab: the name of what it takes, in the colour of where it came from. Attachments are drawn in the prompt's strip, so they get none. */
++function tabOfUse(use: Step["uses"][number], user: Step, props: BuildListProps): { name: string; maker: Step | null } | null {
++  if (use.kind === "file" && (user.attachments ?? []).some((attachment) => attachment.id === use.node_id)) return null;
++  const maker = props.steps.flatMap((one) => [one, ...one.children]).find((one) => one.id === use.node_id) ?? null;
++  const name = use.kind === "output" ? (maker ? stepTitle(maker) : null) : (props.names[use.node_id] ?? null);
++  return name ? { name, maker } : null;
++}
++
++const steps = (numbers: string[]) => (numbers.every((n) => /^\d+$/.test(n)) ? stepsNote(numbers.map(Number)) : `Step${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}`);
++
++/**
++ * A step's inputs as tabs centred on its top edge, each naming the file or the step it came from. A step whose output a later
++ * step takes in carries the same tab, in the same colour, centred on its bottom edge, so the eye can follow it down the List.
++ */
++function UsesTabs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
++  const onMap = useOnMap();
++  type Tab = { key: string; name: string; note: string | null; colour: string; open: string; title?: string };
++  const top: Tab[] = [];
++  const bottom: Tab[] = [];
++  if (!onMap) {
++    for (const use of step.uses) {
++      const tab = tabOfUse(use, step, props);
++      if (tab) top.push({ key: `u-${use.node_id}`, name: tab.name, note: tab.maker && use.kind === "output" ? `Step ${tab.maker.number}` : null, colour: sourceColour(props.steps, use.node_id), open: use.node_id });
++    }
++    const users = new Map<string, { name: string; numbers: string[]; ids: string[] }>();
++    for (const user of props.steps.flatMap((one) => [one, ...one.children])) {
++      if (user.id === step.id) continue;
++      for (const use of user.uses) {
++        if (use.node_id !== step.id) continue;
++        const tab = tabOfUse(use, user, props);
++        if (!tab) continue;
++        const got = users.get(use.node_id) ?? { name: tab.name, numbers: [], ids: [] };
++        if (!got.numbers.includes(user.number)) {
++          got.numbers.push(user.number);
++          got.ids.push(user.id);
++        }
++        users.set(use.node_id, got);
++      }
++    }
++    for (const [id, got] of users) bottom.push({ key: `m-${id}`, name: got.name, note: `Used in ${steps(got.numbers)}`, colour: sourceColour(props.steps, id), open: got.ids[0] });
++  }
++  if (top.length === 0 && bottom.length === 0) return <>{children}</>;
++  return (
++    <div data-uses-tabs-wrap="" style={{ position: "relative", marginTop: tabsReach(top.length) + (top.length > 0 ? 2 : 0), marginBottom: tabsReach(bottom.length) + (bottom.length > 0 ? 4 : 0) }}>
++      {top.length > 0 ? <EdgeTabs edge="top" label="Uses" inset={16} tabs={top} onSelect={props.onSelect} /> : null}
++      {children}
++      {bottom.length > 0 ? <EdgeTabs edge="bottom" label="Used in" inset={16} tabs={bottom} onSelect={props.onSelect} /> : null}
++    </div>
++  );
+ }
+ 
+ /** MS-05: a Result's card, as the List draws it, for the map. */
+@@ -2754,6 +2807,7 @@ export function BuildList(raw: BuildListProps) {
+   /* Each top-level tile stands in a wrapper the page can find (to measure, to slide and to hide while it is held). */
+   const placed = (step: Step) => {
+     if (incomingStep && step.id === incomingStep.id) return <IncomingSlot key={step.id} kind="tile" id={step.id} container={containerOfTile.get(step.id) ?? ""} height={fromSources?.size.h ?? 0} />;
++    if (props.reader) return <StepFull key={step.id} id={step.id}>{card(step)}</StepFull>;
+     if (!nestOn) return card(step);
+     const box = {
+       "data-skel-kind": "tile",

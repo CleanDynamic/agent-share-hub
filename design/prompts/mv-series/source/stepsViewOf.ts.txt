@@ -1,0 +1,24 @@
+/* The build page's view of a tree: its steps, sessions, Result and Map. Lets the composer draw the Map the build page draws. */
+import type { Making } from "@/lib/build/making";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import type { NodeTree } from "@/lib/build/types";
+import type { BuildStepsView } from "./buildModel";
+
+export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildStepsView {
+  const reading = readerSteps(tree as NodeTree[], making, new Map());
+  const map = readerMap(tree as NodeTree[], making, new Map());
+  return {
+    steps: reading,
+    results: readerResults(tree as NodeTree[], new Map()),
+    need: whatYouNeed(reading, tree as NodeTree[], making, new Map()),
+    counts: buildCounts(reading),
+    map,
+    groups: map.groups,
+    making,
+    mapAvailable: true,
+    onCopy: async () => true,
+    resolveMedia: () => undefined,
+    otherBody: () => null,
+    focus: null,
+  } as BuildStepsView;
+}

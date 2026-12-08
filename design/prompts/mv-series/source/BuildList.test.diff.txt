@@ -1,0 +1,43 @@
+diff --git a/src/pages/site/compose/BuildList.test.tsx b/src/pages/site/compose/BuildList.test.tsx
+index f17f10fa2..369b044a9 100644
+--- a/src/pages/site/compose/BuildList.test.tsx
++++ b/src/pages/site/compose/BuildList.test.tsx
+@@ -104,8 +104,9 @@ describe("step cards", () => {
+     const props = list();
+     fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
+     expect(props.onSelect).toHaveBeenCalledWith("p3");
+-    expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
+-    expect(screen.getByText("menu.pdf")).toBeTruthy();
++    // What a step takes in is a tab on its top edge: the name, and the step that made it.
++    expect(screen.getAllByTitle("Prompt 2, Step 2").length).toBeGreaterThan(0);
++    expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
+     expect(screen.getByText(/Output of 1 · Homepage copy · 38 words match/)).toBeTruthy();
+     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+     expect(props.onAccept).toHaveBeenCalledWith(props.suggestions[0]);
+@@ -416,7 +417,7 @@ describe("agents and teams (UI-P69)", () => {
+     list({ steps: base.steps.map((step) => (step.id === "a5" ? withUses : step)) });
+     // CA-15 P10: the type line is "Agent · <model>"; where it was made is its Uses row.
+     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Agent · Opus 5.5");
+-    expect(within(screen.getByRole("group", { name: /^Step 5:/ })).getByText("Uses")).toBeTruthy();
++    expect(screen.getByRole("group", { name: /^Step 5:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[data-edge-tabs="top"]')).toBeTruthy();
+   });
+ 
+   it("draws an agent without 'made in' when it uses no step", () => {
+@@ -557,7 +558,7 @@ describe("a manual step (UI-P70)", () => {
+     manualList();
+     const line = within(card()).getByText(/Laid out the hero/);
+     expect(line.getAttribute("style")).not.toMatch(/line-clamp/);
+-    expect(within(card()).getByText("Output of 2 · Prompt 2")).toBeTruthy();
++    expect(card().closest("[data-uses-tabs-wrap]")?.querySelector('[title="Prompt 2, Step 2"]')).toBeTruthy();
+     expect(within(card()).getByText("1 screenshot")).toBeTruthy();
+   });
+ 
+@@ -602,7 +603,7 @@ describe("a manual step (UI-P70)", () => {
+   it("takes the next number: the prompt after it shows as 4 and uses its output", () => {
+     manualList();
+     expect(screen.getByRole("group", { name: /^Step 4:/ })).toBeTruthy();
+-    expect(within(screen.getByRole("group", { name: /^Step 4:/ })).getByText("Output of 3 · Manual step 3")).toBeTruthy();
++    expect(screen.getByRole("group", { name: /^Step 4:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[title="Manual step 3, Step 3"]')).toBeTruthy();
+   });
+ });
+ 

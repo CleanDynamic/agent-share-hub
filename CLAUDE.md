@@ -27,3 +27,7 @@ The prompts **SW-00 to SW-11** are in `design/prompts/sw-series/`: `README.md` h
 ## BP series (Build page)
 
 The prompts **BP-00 to BP-08** are in `design/prompts/bp-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `BP-nn-<name>.md`. They run only after SW-11 has merged, and take their look from the CS series and their steps from the SW series. The finished build page they build towards, with its pictures, outputs, patch and fixture, is in `design/reference/build-page/`. When asked to run "BP-01", "bp 1" or similar, open the file with that number and follow it.
+
+## MV series (Map visualiser)
+
+The prompts **MV-00 to MV-09** are in `design/prompts/mv-series/`: `README.md` holds the order, the rules, the decisions and the vocabulary, `source/` holds the working reference version, and each prompt is `MV-nn-<name>.md`. They run only after BP-08 has merged, and take their look from the CS series. When asked to run "MV-01", "mv 1" or similar, open the file with that number and follow it. The pictures it compares against are in `design/reference/map-visualiser/`.

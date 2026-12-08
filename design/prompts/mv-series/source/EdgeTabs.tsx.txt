@@ -1,0 +1,55 @@
+import { useState } from "react";
+import { t } from "@/lib/theme/tokens";
+import { MAX_ROWS, TAB_HEIGHT, TAB_OUTSIDE, TAB_STEP, tabRows, type EdgeTab } from "@/lib/build/edgeStack";
+
+const MONO = "Geist Mono, ui-monospace, monospace";
+
+/**
+ * One edge's tabs, centred on the tile and sitting on its border: up to three side by side, further rows stacked away from the
+ * edge with the row on the border in front. Each tab shows its name, cut short; pointing at it (or focusing it) opens it to the
+ * full name and the step it came from or goes to.
+ */
+export function EdgeTabs({ tabs, edge, inset = 12, onSelect, label }: { tabs: EdgeTab[]; edge: "top" | "bottom"; inset?: number; onSelect?: (id: string) => void; label?: string }) {
+  const rows = tabRows(tabs);
+  const ordered = edge === "top" ? [...rows].reverse() : rows;
+  const place = edge === "top" ? { bottom: `calc(100% - ${TAB_HEIGHT - TAB_OUTSIDE}px)` } : { top: `calc(100% - ${TAB_HEIGHT - TAB_OUTSIDE}px)` };
+  return (
+    <div data-edge-tabs={edge} aria-label={label} style={{ position: "absolute", ...place, left: inset, right: inset, zIndex: 3, display: "flex", flexDirection: "column", alignItems: "center", pointerEvents: "none" }}>
+      {ordered.map((row, i) => {
+        const fromEdge = edge === "top" ? ordered.length - 1 - i : i;
+        return (
+          <div key={row.map((tab) => tab.key).join("|")} style={{ display: "flex", gap: 4, justifyContent: "center", maxWidth: "100%", marginTop: i === 0 ? 0 : TAB_STEP - TAB_HEIGHT, position: "relative", zIndex: MAX_ROWS - fromEdge }}>
+            {row.map((tab) => <Tab key={tab.key} tab={tab} onSelect={onSelect} />)}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ink = tab.colour ?? t.text2;
+  const full = tab.title ?? (tab.note ? `${tab.name}, ${tab.note}` : tab.name);
+  return (
+    <button
+      type="button"
+      data-hit=""
+      data-open={open ? "true" : "false"}
+      title={full}
+      aria-label={full}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (tab.open && onSelect) onSelect(tab.open);
+      }}
+      style={{ pointerEvents: "auto", cursor: onSelect && tab.open ? "pointer" : "default", border: "none", display: "inline-flex", alignItems: "center", gap: 5, height: TAB_HEIGHT, padding: "0 6px", borderRadius: 5, background: t.bg, boxShadow: `inset 0 0 0 1px ${ink}`, fontFamily: MONO, fontSize: 10, lineHeight: `${TAB_HEIGHT}px`, color: ink, whiteSpace: "nowrap", minWidth: 0, maxWidth: open ? "none" : 132, flexShrink: open ? 0 : 1, position: "relative", zIndex: open ? 5 : undefined }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 16 }}>{tab.name}</span>
+      {open && tab.note ? <span style={{ color: t.text2, flexShrink: 0 }}>{tab.note}</span> : null}
+    </button>
+  );
+}
