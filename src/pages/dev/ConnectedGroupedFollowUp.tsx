@@ -31,6 +31,7 @@ import { person, row } from "./ConnectedComments";
 import { GROUPED_BUILD, Place, stepsViewOf } from "./ConnectedGrouped";
 
 const none = () => undefined;
+const attachOpen = (): boolean => typeof window === "undefined" || new URLSearchParams(window.location.search).get("attach") !== "closed";
 const flat = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...flat(node.children ?? [])]);
 
 /** Step 1, the screenshot taken out and a dataset added, as Kofi posted it. */
@@ -117,8 +118,10 @@ export function FollowUpPlaces({ phone, tree, making }: { phone: boolean; tree: 
       </Place>
       <Place name="Attach picker, open at Step">
         <QueryClientProvider client={client}>
-          <div style={{ paddingTop: phone ? 0 : 380 }}>
-            <AttachPicker userId="me" onPick={none} open size="step" />
+          {/* SW-03b P1: open from the start, unless `&attach=closed` (a full-page picture paints a phone's fixed sheet at the foot of its
+              first screen, so the 390 pictures open it at the window's height instead). On a phone it is the bottom sheet. */}
+          <div data-testid="attach-place" style={{ paddingTop: phone ? 0 : 380 }}>
+            <AttachPicker userId="me" onPick={none} open={attachOpen()} size="step" />
           </div>
         </QueryClientProvider>
       </Place>
