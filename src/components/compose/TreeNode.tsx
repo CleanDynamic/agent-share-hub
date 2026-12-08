@@ -74,8 +74,8 @@ function rowTransition(): string | undefined {
  * Inherited has no pill: a label on every unchanged row is noise on the
  * majority of the tree, and its silence is already the answer.
  */
-const REBUILD_TREATMENT: Record<
-  "inherited" | NodeTreatment["kind"],
+export const REBUILD_TREATMENT: Record<
+  "inherited" | "removed" | NodeTreatment["kind"],
   { accent: string; pill: string | null; colour: string }
 > = {
   inherited: { accent: t.line, pill: null, colour: t.text2 },
@@ -84,20 +84,29 @@ const REBUILD_TREATMENT: Record<
   // CS-09: a step that moved reads as a place, a pair that rests on place alone says it is not sure (`t.lit`).
   moved: { accent: t.line, pill: "moved", colour: t.text2 },
   unsure: { accent: t.lit, pill: "not sure", colour: t.lit },
+  // SW-03a P1: a tile a suggestion takes out of its step. Listed, as CS-09 lists a removed step.
+  removed: { accent: t.line, pill: "taken out", colour: t.text2 },
 };
 
 /** The 10px marker a touched row carries. Inline, like everything on this
  *  route: a class would not survive the build. */
 function TreatmentPill({ treatment }: { treatment: NodeTreatment | null }) {
   if (!treatment) return null;
-  const { pill, colour } = REBUILD_TREATMENT[treatment.kind];
+  const { pill } = REBUILD_TREATMENT[treatment.kind];
   if (!pill) return null;
-  const words =
-    treatment.kind === "moved"
-      ? `Moved from Step ${treatment.from}`
-      : treatment.kind === "unsure"
-        ? "Not sure it is the same step"
-        : pill;
+  return <MarkPill kind={treatment.kind} words={treatmentWords(treatment)} />;
+}
+
+/** What a mark says: the pill's word, a move with where it came from, or that a pair is not sure. */
+export function treatmentWords(treatment: NodeTreatment): string {
+  if (treatment.kind === "moved") return treatment.fromStep ? `Moved · From Step ${treatment.fromStep}` : `Moved from Step ${treatment.from}`;
+  if (treatment.kind === "unsure") return treatment.fromStep ? `Not sure it is the same step · From Step ${treatment.fromStep}` : "Not sure it is the same step";
+  return REBUILD_TREATMENT[treatment.kind].pill ?? "";
+}
+
+/** CS-09's mark as a small outlined label in the mark's colour: the rebuild tree's rows, and SW-03a's suggested tiles. */
+export function MarkPill({ kind, words }: { kind: keyof typeof REBUILD_TREATMENT; words: string }) {
+  const { colour } = REBUILD_TREATMENT[kind];
 
   return (
     <span
@@ -118,7 +127,7 @@ function TreatmentPill({ treatment }: { treatment: NodeTreatment | null }) {
         whiteSpace: "nowrap",
       }}
     >
-      {treatment.kind === "moved" ? words : pill}
+      {words}
     </span>
   );
 }

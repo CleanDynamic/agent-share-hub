@@ -116,6 +116,8 @@ export const parentNumberOf = (number: string): string | null => (number.include
 /** SW-02's words. README Decision 10: "Part of Step 3", for a piece inside a group. */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => `Part of ${stepLabel(number)}`,
+  /** SW-03a P6: a tile's window opened from its address goes back to its step's window. */
+  backTo: (number: string) => `Back to ${stepLabel(number)}`,
   sentWith: "Sent with it",
   /** A check's files are the cases it was run on, not tiles sent with an instruction: they keep their numbers (Decision 15). */
   testCases: "Test cases",
@@ -199,4 +201,28 @@ export function groupCountsOfRows(rows: readonly { id: string; parent_id: string
     sent: holds ? rows.filter((row) => row.parent_id === step.id).length : 0,
     outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id).length : 0,
   };
+}
+
+/**
+ * SW-03 P2, SW-03a P4: a step, then its tiles indented under it ("Step 2", "    Step 2.4 · routing-plan.md"). The comment's output
+ * picker and the OpenBuilds attach picker list steps with it, so a tile is always read under its step the same way.
+ */
+export const outputChoiceLabel = (view: { name: string; badge: string; title: string | null }): string => {
+  const words = view.title ? `${view.name} · ${view.title}` : view.name;
+  return parentNumberOf(view.badge) ? `\u00a0\u00a0\u00a0\u00a0${words}` : words;
+};
+
+/**
+ * SW-03a P4: a tile nested in a top-level step, numbered in its group from stored rows alone ("2.3"): the step's place among the
+ * top-level steps, then the tile's place among the step's nested tiles in their order, after the instruction (n.1). Null for a
+ * top-level step, or a row whose step is not among `tops`. Attachments, which live in a prompt's payload, are not rows here.
+ */
+export function nestedNumberOf(rows: readonly { id: string; parent_id: string | null; position: number | null }[], tops: readonly { id: string }[], id: string): { number: string; parent: string } | null {
+  const row = rows.find((candidate) => candidate.id === id);
+  if (!row?.parent_id) return null;
+  const at = tops.findIndex((top) => top.id === row.parent_id);
+  if (at < 0) return null;
+  const siblings = rows.filter((candidate) => candidate.parent_id === row.parent_id).sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
+  const parent = String(at + 1);
+  return { number: `${parent}.${siblings.findIndex((candidate) => candidate.id === id) + 2}`, parent };
 }

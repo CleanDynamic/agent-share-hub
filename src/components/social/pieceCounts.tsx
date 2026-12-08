@@ -5,7 +5,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import { countsLine, type PieceCounts } from "@/lib/social";
+import { countsLine, sumCounts, type PieceCounts } from "@/lib/social";
 
 const Context = createContext<PieceCounts | null>(null);
 
@@ -17,4 +17,10 @@ export function PieceCountsProvider({ counts, children }: { counts: PieceCounts 
 export function usePieceCountsLine(kind: keyof PieceCounts, id: string | null | undefined): string | null {
   const counts = useContext(Context);
   return counts && id ? countsLine(counts[kind][id]) : null;
+}
+
+/** SW-03a P5: one line for a step's whole group: its own count and its tiles' added together. Null at zero or with no counts. */
+export function usePieceGroupCountsLine(ids: readonly string[]): string | null {
+  const counts = useContext(Context);
+  return counts && ids.length > 0 ? countsLine(sumCounts(counts.node, ids)) : null;
 }

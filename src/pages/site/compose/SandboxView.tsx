@@ -261,36 +261,8 @@ export interface SandboxViewProps extends CardProps {
   phoneExtras?: PhoneEditorExtras;
 }
 
-export type AddKey = "prompt" | "agent" | "decision" | "retrieval" | "system_prompt" | "file" | "dataset" | "tool" | "repo" | "manual" | "approval" | "code" | "check" | "result" | "library";
-
-/**
- * CONCEPT §5's seven, in order, with their one line each, and Code after Manual step (CA-02 P7). `ready` is false
- * until the prompt that writes that kind has run: the item is listed but
- * disabled. UI-P76 turns the switch on only once they are all true.
- */
-export const ADD_ITEMS: readonly { key: AddKey; name: string; line: string; ready: boolean }[] = [
-  /* CA-12 P4: sessions are not in this menu: a session is a group of tiles, added with "+ Add a session" under the last one.
-     CA-15: the twelve, with the terms the modals use. System prompt, Dataset and GitHub repository are ready only once their
-     node type is live (`addEntries`). */
-  { key: "prompt", name: "Prompt", line: "Message sent to a model", ready: true },
-  { key: "agent", name: "Agent", line: "Single agent or multi-agent team", ready: true },
-  { key: "decision", name: "Decision", line: "Structured answer from a model", ready: true },
-  /* SV-29 P2: the registry's `retrieval_config`; ready once its node type is live. */
-  { key: "retrieval", name: "Retrieval", line: "Finds candidates by similarity search", ready: false },
-  { key: "system_prompt", name: "System prompt", line: "Instructions for several prompts", ready: false },
-  { key: "file", name: "File", line: "File the model read", ready: true },
-  { key: "dataset", name: "Dataset", line: "Data for training, evaluation or retrieval", ready: false },
-  { key: "tool", name: "Tool", line: "External app the model used", ready: true },
-  { key: "repo", name: "GitHub repository", line: "Repository used in this build", ready: false },
-  { key: "manual", name: "Manual step", line: "Work done outside AI", ready: true },
-  /* SV-28 P4: a manual step that holds a gate; no new node type. */
-  { key: "approval", name: "Approval", line: "A person approves before work continues", ready: true },
-  { key: "code", name: "Code", line: "Source code written or run", ready: true },
-  { key: "check", name: "Check", line: "Test of part of the build", ready: true },
-  { key: "result", name: "Result", line: "Output the build produced", ready: true },
-  /* SV-18: saved steps and sessions, copied in with their source. Listed after the twelve; it opens its own window. */
-  { key: "library", name: "From Library", line: "Steps and collections you saved", ready: true },
-];
+export { ADD_ITEMS, ADD_TYPE, type AddKey } from "./addItems";
+import { ADD_ITEMS, ADD_TYPE, type AddKey } from "./addItems";
 
 /** CA-03 P5: the Add menu's own words. */
 export const ADD_COPY = {
@@ -354,25 +326,6 @@ export interface AddEntry {
   type: string | null;
   live: boolean;
 }
-
-/** UX-02 P6: the node type each Add entry creates, read from its handler (`onAddAgentOrTeam`, `addFile`, `addCheckStep`…). Agent makes an `agent_config` or a `team`, both Configuration. */
-export const ADD_TYPE: Record<AddKey, string | null> = {
-  prompt: "prompt",
-  agent: "agent_config",
-  decision: "decision",
-  retrieval: "retrieval_config",
-  system_prompt: "system_prompt",
-  file: "document",
-  dataset: "dataset",
-  tool: "integration",
-  repo: "repo",
-  manual: "manual_step",
-  approval: "manual_step",
-  code: "code",
-  check: "eval_run",
-  result: "result",
-  library: null,
-};
 
 /** CA-13 P1: the line under Add › Decision while the database change is not live. */
 export const DECISION_OFF_LINE = "Not available yet";

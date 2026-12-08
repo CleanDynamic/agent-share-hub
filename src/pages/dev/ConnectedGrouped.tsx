@@ -58,6 +58,7 @@ import { BuildSelectionContext, useBuildSelection } from "@/pages/site/compose/u
 import { savedItemRow } from "@/pages/site/library/libraryModel";
 
 import { person, row } from "./ConnectedComments";
+import { FollowUpPlaces, TileLinkShot } from "./ConnectedGroupedFollowUp";
 
 const none = () => undefined;
 const no = async () => false;
@@ -227,9 +228,9 @@ export function LiveGroupsShot({ phone }: { phone: boolean }) {
 }
 
 /** A dev label over each place, so a picture says what it shows. */
-function Place({ name, children }: { name: string; children: ReactNode }) {
+export function Place({ name, children, wide = false }: { name: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section data-testid="grouped-place" data-place={name} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+    <section data-testid="grouped-place" data-place={name} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
       <h2 style={{ margin: 0, fontSize: 13, fontWeight: 500, color: t.text2 }}>{name}</h2>
       {children}
     </section>
@@ -310,6 +311,9 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
   const saved: LibrarySavedItem = { id: "e2", kind: "step", buildId: GROUPED_BUILD.id, ref: one.id, snapshot: { ...snapshot, source: { buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, buildSlug: GROUPED_BUILD.slug, makerId: null, number: Number(one.number) } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 3_600_000).toISOString() };
   const strip = useMemo(() => tilesOf(rowsOf(tree, GROUPED_BUILD.id) as never, null).tiles, [tree]);
   const lineUp = useMemo(lineUpOfFixture, []);
+  /* SW-03a: `&link=g3` is Step 1.3's address on the build page, at the window's width. */
+  const link = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("link") : null;
+  if (link) return <TileLinkShot phone={phone} tree={tree} making={making} id={link} />;
   return (
     <div data-testid="grouped-everywhere" style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "repeat(auto-fit, minmax(380px, 1fr))", gap: 32, alignItems: "start" }}>
       <Place name="Composer, List">
@@ -347,6 +351,8 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
           <LineUpTable lineUp={lineUp} />
         </Place>
       )}
+      {/* SW-03a: the six pieces SW-03 left over. */}
+      <FollowUpPlaces phone={phone} tree={tree} making={making} />
     </div>
   );
 }

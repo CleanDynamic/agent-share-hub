@@ -12,6 +12,8 @@ import type { NodeTree } from "@/lib/build/types";
 import { workstreamKeyOf } from "@/lib/build/workstreams";
 import { partSnapshot, sessionSnapshot, snapshotBytes, stepSnapshot } from "@/lib/library/savedItems";
 import { SNAPSHOT_MAX_BYTES } from "@/lib/social/work";
+import { GROUP_NODES_MAX_BYTES, groupSnapshotOf } from "@/lib/build/groupSnapshot";
+import { groupPlaces, shownNumberOf, stepGroups, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 
 export type AttachmentInput =
   | { kind: "build"; buildId: string }
@@ -30,6 +32,28 @@ const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
   }
   return null;
 };
+
+/**
+ * SW-03a P4: a draft's step as a post copies it. A step's instruction is copied with its group (the tiles sent with it, within
+ * `GROUP_NODES_MAX_BYTES`; outputs named, not copied), so the post draws the whole group; a tile inside a step is copied alone, with
+ * its number and the place line "Part of Step 2". A node in no group is copied as before.
+ */
+export function groupStepSnapshot(tree: NodeTree[], node: NodeTree, build: Parameters<typeof stepSnapshot>[1]): Record<string, unknown> {
+  const own = stepSnapshot(node, build);
+  const groups = stepGroups(tree);
+  const place = groupPlaces(groups).get(node.id);
+  if (!place) return own as unknown as Record<string, unknown>;
+  if (place.piece.role !== "instruction") return { ...own, note: STEP_GROUP_COPY.partOf(place.group.number), number: shownNumberOf(place) };
+  const sent = place.group.pieces.flatMap((piece) => {
+    if (piece.role !== "sent") return [];
+    const tile = findNode(tree, piece.id);
+    if (!tile) return [];
+    const copy = stepSnapshot(tile, build);
+    return [{ id: tile.id, type: tile.type, title: copy.title, note: copy.note, payload: copy.payload as never, number: piece.number }];
+  });
+  const outputs = place.group.pieces.filter((piece) => piece.role === "output").map((piece) => ({ id: piece.id, number: piece.number, name: piece.name }));
+  return groupSnapshotOf(own as never, place.group.number, sent, outputs, GROUP_NODES_MAX_BYTES) as unknown as Record<string, unknown>;
+}
 
 /** One attachment as create_post takes it. Reads the build only for work, and builds a copy only when the build is a draft. */
 export async function attachmentPayload(input: AttachmentInput): Promise<Record<string, unknown>> {
@@ -54,7 +78,7 @@ export async function attachmentPayload(input: AttachmentInput): Promise<Record<
 
   if (input.kind === "step") {
     const node = findNode(tree, input.nodeId);
-    return { ...reference, snapshot: node ? stepSnapshot(node, build) : { type: "step", title: null, note: null, payload: {}, source } };
+    return { ...reference, snapshot: node ? groupStepSnapshot(tree, node, build) : { type: "step", title: null, note: null, payload: {}, source } };
   }
   if (input.kind === "session") {
     return { ...reference, snapshot: sessionSnapshot(tree, input.sessionKey, build) };
