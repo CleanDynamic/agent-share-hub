@@ -78,7 +78,7 @@ import { Glyph } from "@/components/brand/Glyph";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
-import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { usePieceGroupCountsLine } from "@/components/social/pieceCounts";
 import { usedFooter } from "@/lib/build/useThis";
 import { checkHistoryLine, checkStatus, KIND_NAME, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
@@ -1496,7 +1496,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const nest = useNestAvailable(step);
   const onMap = useOnMap();
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
-  const conversation = usePieceCountsLine("node", step.id);
+  /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
+  const conversation = usePieceGroupCountsLine(groupCountIds(step, props.outputs));
   /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted. */
   const talk = step.credit?.kind === "suggested" ? (conversation ? `${conversation} · ${STEP_USED}` : usedFooter(1)) : conversation;
   /* SW-03 P1: on the map a group's tiles are counted, not drawn. */
@@ -1510,6 +1511,13 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
       <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
     </>
   );
+}
+
+/** SW-03a P5: the ids a step's foot counts: the step and, for an instruction, every tile of its group. A tile inside a step, itself. */
+export function groupCountIds(step: Step, outputs?: Readonly<Record<string, readonly GroupOutput[]>>): string[] {
+  if (step.inside) return [step.id];
+  const sent = (list: readonly Step[]): string[] => list.flatMap((tile) => [tile.id, ...sent(tile.sentWith ?? [])]);
+  return [step.id, ...sent(step.sentWith ?? []), ...(step.attachments ?? []).map((attachment) => attachment.id), ...(outputs?.[step.id] ?? []).map((output) => output.id)];
 }
 
 /**
