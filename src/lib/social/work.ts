@@ -298,6 +298,15 @@ export function countsOf(rows: readonly Countable[]): PieceCounts {
   return rows.reduce<PieceCounts>((counts, row) => countComment(counts, row), emptyCounts());
 }
 
+/**
+ * SW-03a P5: one count for many pieces: a step's group (the step, the tiles sent with it, its outputs), summed from the counts the
+ * page already fetched, so no tile is read again. Null at zero.
+ */
+export function sumCounts(counts: Record<string, PieceCount>, ids: readonly string[]): PieceCount | null {
+  const total = [...new Set(ids)].reduce((sum, id) => ({ comments: sum.comments + (counts[id]?.comments ?? 0), suggestions: sum.suggestions + (counts[id]?.suggestions ?? 0) }), { comments: 0, suggestions: 0 });
+  return total.comments > 0 || total.suggestions > 0 ? total : null;
+}
+
 /** "3 comments · 1 suggestion": each part only when it is more than none; null at zero, so nothing is drawn. */
 export function countsLine(count: PieceCount | null | undefined): string | null {
   if (!count) return null;

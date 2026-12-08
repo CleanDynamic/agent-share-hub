@@ -46,6 +46,7 @@ export {
   changedSince,
   countComment,
   countsLine,
+  sumCounts,
   countsOf,
   emptyCounts,
   isDeleted,
