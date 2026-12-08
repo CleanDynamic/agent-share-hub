@@ -9,7 +9,7 @@
    piece no longer matches what the comment kept, and an output under the words. Nothing here reads the database: the page gives
    the directory of pieces and the comment gives its snapshot. */
 
-import { groupChanges, groupChangesLine } from "@/lib/build/groupSnapshot";
+import { groupChanges, groupChangesLine, NO_GROUP_EDIT, suggestedGroupOf, suggestionChanges, type SuggestedTile } from "@/lib/build/groupSnapshot";
 import { parentNumberOf } from "@/lib/build/stepGroups";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -46,6 +46,7 @@ import { body, label as labelType } from "@/lib/theme/type";
 import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 
 import { IconAction, TextAction, TextBox, target } from "./commentControls";
+import { GroupChangeMarks, GroupEditor } from "./GroupEditor";
 import type { PieceDirectory, PieceView } from "./pieces";
 import { ChangedSince, PieceGone, MarkedText } from "@/components/build/pieceParts";
 
@@ -53,7 +54,8 @@ import { ChangedSince, PieceGone, MarkedText } from "@/components/build/piecePar
 
 export type WorkDraft =
   | { kind: "quote"; piece: PieceKey }
-  | { kind: "suggestion"; piece: PieceKey; text: string; model: string; tool: string }
+  /** SW-03a P1: `added` and `takenOut` are the tiles the commenter adds to the step's group and takes out of it. */
+  | { kind: "suggestion"; piece: PieceKey; text: string; model: string; tool: string; added?: SuggestedTile[]; takenOut?: string[] }
   /** The edit would span more than one piece: the box offers Rebuild from here instead of a suggestion. */
   | { kind: "offer"; piece: PieceKey }
   | { kind: "output"; mode: "file" | "text"; file: File | null; text: string; from: string; findings: readonly string[] };
@@ -74,16 +76,20 @@ const limitFor = (kind: MediaKind): number => (kind === "image" ? IMAGE_MAX_BYTE
 
 /** The edit's snapshot as posted: the piece with the commenter's text, model and tool, and the piece as it was beside it. */
 export function suggestionSnapshot(live: PieceSnapshot, draft: Extract<WorkDraft, { kind: "suggestion" }>): PieceSnapshot {
+  /* SW-03a P1: a tile added is stored as a `sent` tile at its place, a tile taken out is absent, and the group as it was is kept. */
+  const group = suggestedGroupOf(live, { added: draft.added ?? NO_GROUP_EDIT.added, takenOut: draft.takenOut ?? NO_GROUP_EDIT.takenOut });
   return {
     ...live,
     payload: { ...live.payload, text: draft.text, ...(live.payload.model !== undefined || draft.model ? { model: draft.model || null } : null), ...(live.payload.tool !== undefined || draft.tool ? { tool: draft.tool || null } : null) },
-    was: { title: live.title, payload: live.payload },
+    ...(group.children ? { children: group.children } : null),
+    was: { title: live.title, payload: live.payload, ...(group.wasChildren ? { children: group.wasChildren } : null) },
   };
 }
 
-/** Has the commenter changed anything a suggestion can change? */
+/** Has the commenter changed anything a suggestion can change: the words, the model, the tool, or a tile of the group? */
 export function suggestionIsChange(live: PieceSnapshot, draft: Extract<WorkDraft, { kind: "suggestion" }>): boolean {
-  return suggestionChanged(live, suggestionSnapshot(live, draft));
+  const edited = suggestionSnapshot(live, draft);
+  return suggestionChanged(live, edited) || suggestionChanges(edited).some((change) => change.role !== "instruction");
 }
 
 /** The draft as the box opens it for a request. */
@@ -204,6 +210,7 @@ export function WorkBox({ draft, directory, build, onChange, phone }: WorkBoxPro
             {changed ? WORK_COPY.suggestingNote : WORK_COPY.suggestingNoChange}
           </p>
           {changed ? <MarkedText words={markChanges(view.snapshot.payload.text ?? "", edited.payload.text ?? "")} /> : null}
+          <GroupEditor draft={draft} view={view} edited={edited} build={build} onChange={onChange} phone={phone} />
         </>
       }
     />
@@ -338,6 +345,8 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
   const marked = suggestion ? markChanges(snapshot.was?.payload.text ?? "", snapshot.payload.text ?? "") : null;
   const to = key ? pieceAddress(slug, key.kind === "step" ? { kind: "node", id: key.id } : { kind: key.kind, id: key.key }) : null;
   const source = (comment.snapshot as { source?: { build_id?: string; build_title?: string | null } } | null)?.source;
+  const changes = suggestion ? suggestionChanges(snapshot).filter((change) => change.role !== "instruction") : [];
+  const tileMarks = changes.length > 0 ? changes : null;
   return (
     <PieceDrawing
       testId={suggestion ? "comment-suggestion" : "comment-quote"}
@@ -351,7 +360,15 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
       marked={suggestion ? marked : undefined}
       phone={phone}
       menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
-      note={state === "changed" ? <ChangedSince name={name} to={to} detail={detail} /> : state === "gone" ? <PieceGone /> : null}
+      note={
+        tileMarks || state !== "same" ? (
+          <>
+            {/* SW-03a P1: the tiles a suggestion adds or takes out, with CS-09's marks. */}
+            {tileMarks ? <GroupChangeMarks changes={tileMarks} snapshot={snapshot} /> : null}
+            {state === "changed" ? <ChangedSince name={name} to={to} detail={detail} /> : state === "gone" ? <PieceGone /> : null}
+          </>
+        ) : null
+      }
     />
   );
 }

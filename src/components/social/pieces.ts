@@ -19,6 +19,8 @@ export interface PieceView {
   snapshot: PieceSnapshot;
   /** What its piece menu acts on. */
   ref: PieceRef;
+  /** SW-03a P1: for a step, the tiles of its group another step also holds, by tile id, with those steps' numbers. */
+  reach?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface PieceDirectory {
