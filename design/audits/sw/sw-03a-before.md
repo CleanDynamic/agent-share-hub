@@ -1,0 +1,27 @@
+# SW-03a plan
+
+SW-03a picks up the six pieces SW-03 (PR #572) left undone. It is stacked on #572: branch `sw-03a-groups-follow-up` from `claude/clever-wright-j45yg0`, and the PR's base is #572's branch, so its diff is only SW-03a.
+
+## Assumptions (checked at `b622a35`, #572's head, 8 December 2026)
+
+- A step's snapshot is its group (`groupSnapshotOf`, `src/lib/build/groupSnapshot.ts`): the tiles sent with it are `children` with `role`, `at` and `number`, and its attachments are `document` children. `groupChanges(snapshot, live)` pairs by id, then by kind in order.
+- A comment's suggestion is `WorkDraft` `suggestion` (`CommentWork.tsx`), turned into a snapshot by `suggestionSnapshot`, which keeps the instruction as it was in `was`. It edits only the instruction's text, model and tool.
+- The composer's add menu is `ADD_ITEMS` and `ADD_TYPE` in `SandboxView.tsx`. "Kinds a step can carry" are the entries left once these are taken off: manual step, approval and check (README Decision 3), setup (system prompt and repository, Decision 5's setup), From Library (not a kind), and the kinds that are steps or outputs in their own right (prompt, agent, decision, result). That leaves File, Dataset, Code, Tool and Retrieval.
+- Use this is `versionsOf`, `choicesOf` and `resultOf` (`src/lib/build/useThis.ts`), drawn by `UseThisPanel` and written by `useUseThis` as one `track` step. `track` diffs the whole build before and after, so any number of writes inside it make one Undo.
+- A tile is added to a step by nesting it (`parent_id` = the instruction), as `nest` and Sent together do (Decision 13). An attachment is taken out with the composer's own `removeAttachment` (drop the use, delete the file); a nested tile with `removeInside`.
+- The CS-09 marks are `rebuildMarks` (`src/lib/build/rebuild.ts`), drawn by `TreeNode`'s `TreatmentPill` in the rebuild composer (`ComposeFrame`). `groupPlacesOf` already finds tiles moved between groups.
+- The attach picker (`AttachPicker.tsx`) lists step rows from `listAttachableWork` (every node, no parent filter), named by `labelAttachable`, which reads top-level rows only. A draft's step attachment is copied by `attachmentPayload` with `stepSnapshot` (one tile).
+- Comment counts reach the List through `PieceCountsProvider` (`usePieceCountsLine("node", id)` in `TileFoot`). The counts are fetched once per build (`PART_COUNTS_KEY`).
+- Post replies on a step are `repliesByStep` and `threadItems(thread, context, step)` (`postModel.ts`), drawn by `PostStepMenu` on the strip's top-level tiles.
+- `#node-<id>` of a tile inside a step scrolls to its group (`groupOfTile`, `useStepsList`). Windows: `FullPromptWindow` for a prompt, `PartWindow` for any other part (`allParts` includes `sentWith`). `useWidthTier()` is `stacked` under 1024; `useIsPhone()` is under 768.
+
+## Plan
+
+- Part 0: this file -> verified by: read against the code above.
+- Part 1: `WorkDraft` `suggestion` gains `added` and `takenOut`; `suggestionSnapshot` writes the suggested group (added tiles `role: "sent"` at their place, taken-out tiles absent) and keeps the group as it was in `was.children`; `suggestionChanges` reads Added and Removed through `groupChanges`; the box offers "Add a tile" (the composer's menu, limited) and "Take out" on each tile; a taken-out tile another step also holds offers Rebuild from here -> verified by: `sw03aSuggest.test.ts` (adds a dataset, takes out a screenshot, both, the changes, the CS-09 marks of the posted suggestion).
+- Part 2: `tileVersionsOf` lines the three versions up tile by tile from `groupChanges`; the panel draws a Take/Leave switch on each changed tile (Take by default); `planOf` gives only what was taken; `useUseThis` writes it inside one `track`; credit goes only on taken tiles; leave all writes nothing and says so -> verified by: `sw03aUseThis.test.ts` and `UseThisPanel` tests (take all, take one of three, leave all, credit only on taken, one Undo).
+- Part 3: `rebuildMarks` marks a pair `groupPlacesOf` moved between groups as Moved with "From Step 3.2"; an edited tile in place stays Changed; an unsure pair stays unsure -> verified by: `sw03aMoved.test.ts`.
+- Part 4: `outputChoiceLabel` moves to `stepGroups.ts` (CommentWork re-exports it); `labelAttachable` reads nested rows and labels a tile "Step 2.3 · Dataset · tickets.csv" with `partOf`; the picker orders each step then its tiles, indented by the same function; `attachmentPayload` snapshots a top-level step as its group (`groupSnapshotOf`, within `GROUP_NODES_MAX_BYTES`) and a tile with "Part of Step 2" -> verified by: `sw03aAttach.test.ts`.
+- Part 5: `groupCountIds` and `sumCounts` give a step's foot the sum over its group; a tile's foot and window keep their own; `repliesByGroup` and `threadItems` with a group act on the whole group from the step and on one tile from a tile, labelled "on Step 2" or "on Step 2.4" -> verified by: `sw03aCounts.test.ts`.
+- Part 6: under 1024, `#node-<id>` of a tile inside a group scrolls to the group and opens the tile's window, whose footer reads "Back to Step 2" and opens the group's window; at 1024 and up, Details shows the tile -> verified by: `sw03aAddress.test.tsx` at 900, 390 and 1280, and Back.
+- Part 7: `npm test`, `npx tsc -p tsconfig.app.json --noEmit`, `npm run lint` on changed files; `?shot=everywhere&build=grouped` gains the six SW-03a pieces; pictures at 1440, 900 and 390 in Noon and Dusk into `design/audits/sw/sw-03a/`.
