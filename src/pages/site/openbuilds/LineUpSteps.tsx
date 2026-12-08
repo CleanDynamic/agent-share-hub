@@ -65,7 +65,9 @@ export function LineUpTable({ lineUp }: { lineUp: LineUp }) {
     <section aria-label={LINE_UP_TITLE} style={{ marginTop: 24, background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: r.card, padding: 16 }}>
       <h3 style={text(15, t.text, { fontWeight: 600, lineHeight: "20px" })}>{LINE_UP_TITLE}</h3>
       <p style={{ ...text(13, t.label), marginTop: 2 }}>{LINE_UP_META}</p>
-      <div style={{ marginTop: 16, overflowX: "auto" }}>
+      {/* SW-03b P3: the scroller is the containing block of the cells' hidden words (absolute), so they scroll with the table and
+          never widen the page past the window. */}
+      <div data-testid="line-up-scroll" style={{ position: "relative", marginTop: 16, overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", tableLayout: "fixed", width: "100%", minWidth: BUILD_COLUMN + columns.length * STEP_COLUMN }}>
           <caption style={{ captionSide: "top", textAlign: "left" }}>
             <VisuallyHidden>{`${LINE_UP_TITLE}. ${LINE_UP_META}`}</VisuallyHidden>
