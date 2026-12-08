@@ -38,8 +38,9 @@ import {
   setPromptModel,
   takeSuggestion,
 } from "@/lib/build/composePrompts";
-import { addAttachmentUses, addFile, orderAttachments, setFileMedia } from "@/lib/build/graph";
-import { ATTACHMENTS_MAX, namedFilesOf } from "@/lib/build/attachments";
+import { addAttachmentUses, addFile, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
+import { itemsOfPrompt } from "@/lib/build/importGroups";
+import { ATTACHMENTS_MAX } from "@/lib/build/attachments";
 import {
   addAgent,
   addAgentPrompt,
@@ -585,17 +586,28 @@ export function useComposePrompts({
         const build = await latest.current.ensureBuild();
         const node = await addSessionPrompt({ buildId: build, tree: nodes.current(), importSessionId: sessionId, model: session.modelName, prompt });
         nodes.record(node.id, node);
-        // The files the turn named but the import did not bring: placeholders on the prompt, in order, each filled in place when attached.
-        const named = namedFilesOf(prompt.text).names.slice(0, ATTACHMENTS_MAX);
-        if (named.length > 0) {
+        // SW-04: the turn's group. Sent with it: placeholders on the prompt, in order, each filled in place when attached. Made by
+        // it: its outputs. A file the reader could not place: a tile of its own in the session. The items say which; a proposal
+        // stored before they did reads the names the turn's marker left.
+        const items = prompt.items ?? itemsOfPrompt({ text: prompt.text });
+        const sent = items.filter((item) => item.role === "sent").slice(0, ATTACHMENTS_MAX);
+        if (sent.length > 0) {
           const ids: string[] = [];
-          for (const name of named) {
-            const file = await addFile(build, nodes.current(), { title: name, attached: true });
+          for (const item of sent) {
+            const file = await addFile(build, nodes.current(), { title: item.name, attached: true, size: item.size, mime: item.mime });
             nodes.record(file.id, file);
             ids.push(file.id);
           }
           const fresh = findNode(nodes.current(), node.id);
           if (fresh) nodes.record(node.id, await addAttachmentUses(rowOf(fresh), ids));
+        }
+        for (const item of items.filter((candidate) => candidate.role === "made")) {
+          const file = await writeMadeFile(build, nodes.current(), { stepId: node.id, name: item.name.slice(0, MADE_FILE_NAME_MAX) });
+          nodes.record(file.id, file);
+        }
+        for (const item of items.filter((candidate) => candidate.role === "loose")) {
+          const file = await addFile(build, nodes.current(), { title: item.name, tile: true, session: sessionId, size: item.size, mime: item.mime });
+          nodes.record(file.id, file);
         }
         return promptNodes(nodes.current()).findIndex((candidate) => candidate.id === node.id) + 1;
       })

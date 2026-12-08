@@ -660,7 +660,13 @@ function read(detection: Detection, sessionId: string): Reading {
     // A patch[] entry is the file-change summary the trajectory shape records
     // per prompt. It carries the path and the action and deliberately no body,
     // so the node lands with its source empty for the creator to fill.
+    // SW-04: the prompt this message's changes answered: the last prompt at or
+    // before it. With none, the path stays a node only, as it always was.
+    const answered = [...events].reverse().find((event) => event.kind === "prompt" && event.source_ref.index <= message.index);
     for (const entry of message.patch) {
+      if (answered) {
+        answered.payload.items = [...(answered.payload.items ?? []), { role: "made", name: entry.path, text: null, mime: null, size: null }];
+      }
       const { language } = languageForPath(entry.path);
       nodes.push({
         local_id: nextLocalId(),

@@ -52,6 +52,12 @@
 //      under a marker. `files[]` carries a name and a uuid and no bytes at all,
 //      so the names are recorded and the uuid is never dereferenced — this
 //      connector's world is closed and does not reach into Claude.ai storage.
+//      SW-04: each is ALSO carried as an item of its message (`payload.items`),
+//      so a client can draw it as a tile sent with the prompt: a human turn's
+//      are "sent" with it, an assistant turn's are "made" in answer to the
+//      human turn before it, and one with no human turn before it in its
+//      conversation is "loose", left on its own turn for the creator to place.
+//      The turn's text keeps its markers, word for word as before.
 //
 // NOTHING HERE ACTS ON WHAT IT READS. Every string lifted out of an export is
 // carried as data. No value in a conversation selects a code path, and no text
@@ -64,6 +70,7 @@ import type {
   ParseWarning,
   ProposedEvent,
   ProposedField,
+  ProposedItem,
 } from "../envelope.ts";
 import { mark } from "../inferred.ts";
 import { createOrdinalCounter } from "../ordinals.ts";
@@ -87,7 +94,7 @@ import { readAnchor, readTimestamp } from "../timestamps.ts";
  * field filled differently. Not for a comment or a refactor whose output is
  * identical: the number exists to tell a stale proposal from a current one.
  */
-export const READER_VERSION = "1.0.0";
+export const READER_VERSION = "1.1.0";
 
 /**
  * Where the schema was read from, and when.
@@ -173,7 +180,7 @@ interface Message {
   sender: string;
   created_at: string | null;
   content: ContentBlock[];
-  attachments: { file_name: string; extracted_content: string }[];
+  attachments: { file_name: string; extracted_content: string; file_type: string | null; file_size: number | null }[];
   files: { file_name: string }[];
 }
 
@@ -199,6 +206,10 @@ function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+function asSize(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 function readBlocks(value: unknown): ContentBlock[] {
   return asArray(value)
     .filter(isRecord)
@@ -217,6 +228,8 @@ function readMessage(value: unknown): Message | null {
       .map((attachment) => ({
         file_name: asString(attachment.file_name),
         extracted_content: asString(attachment.extracted_content),
+        file_type: asStringOrNull(attachment.file_type),
+        file_size: asSize(attachment.file_size),
       })),
     files: asArray(value.files)
       .filter(isRecord)
@@ -355,6 +368,25 @@ function foldTurn(message: Message): Folded {
 }
 
 /**
+ * SW-04: the files of one message as items, in the order the export lists
+ * them: the attachments whose text it carried (as the marker carries them),
+ * then the named files. Carried as data; nothing here reads what they say.
+ */
+function itemsOf(message: Message, role: ProposedItem["role"]): ProposedItem[] {
+  const items: ProposedItem[] = [];
+  for (const attachment of message.attachments) {
+    const content = attachment.extracted_content.trim();
+    if (content === "") continue;
+    items.push({ role, name: fileLabel(attachment.file_name), text: content, mime: attachment.file_type, size: attachment.file_size });
+  }
+  for (const file of message.files) {
+    // The uuid stays unread (decision 5): a name is all a named file carries.
+    items.push({ role, name: fileLabel(file.file_name), text: null, mime: null, size: null });
+  }
+  return items;
+}
+
+/**
  * Why this turn's text is not simply what was in the export.
  *
  * Null when nothing was folded, dropped or added, which is the ordinary case
@@ -468,6 +500,8 @@ export function parseClaudeExport(
     // there — but a reader with no anchor reads a relative stamp as no date,
     // and there is a real anchor here, so it is supplied rather than omitted.
     const anchor = readAnchor(conversation.updated_at);
+    // SW-04: the human turn an assistant turn answers, within this conversation only.
+    let asked: ProposedEvent<"claude", "prompt"> | null = null;
 
     for (const message of conversation.messages) {
       index += 1;
@@ -483,7 +517,7 @@ export function parseClaudeExport(
       const stamp = readTimestamp(message.created_at, anchor);
       const reason = foldReason(folded);
 
-      events.push({
+      const event: ProposedEvent<"claude", "prompt"> = {
         ordinal: ordinal.next(),
         kind: "prompt",
         visibility: "folded",
@@ -493,7 +527,23 @@ export function parseClaudeExport(
         payload: { text: folded.text, response_summary: null },
         source_ref: ref(index),
         ...mark(reason),
-      });
+      };
+      events.push(event);
+
+      // SW-04: where this message's files go. Never a guess: a file the
+      // assistant returned belongs to the human turn it answered, and with no
+      // such turn, or from a sender this format does not define, it is loose.
+      if (message.sender === "human") {
+        const sent = itemsOf(message, "sent");
+        if (sent.length > 0) event.payload.items = sent;
+        asked = event;
+      } else if (message.sender === "assistant" && asked !== null) {
+        const made = itemsOf(message, "made");
+        if (made.length > 0) asked.payload.items = [...(asked.payload.items ?? []), ...made];
+      } else {
+        const loose = itemsOf(message, "loose");
+        if (loose.length > 0) event.payload.items = loose;
+      }
     }
   }
 

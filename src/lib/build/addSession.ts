@@ -4,6 +4,10 @@
 // end of the draft, and records the session in `build_sessions` (its place in the order, and whether it starts collapsed).
 // The import is NOT marked claimed: it stays the maker's, and can be in any number of drafts, each with its own copy.
 //
+// SW-04: EACH PROMPT LANDS AS A GROUP. The files a reader says went with a message are written with its prompt, in the same
+// batch: sent with it as attachments, made by it as its outputs, and a file the reader could not place as a tile of its own
+// (`importGroups.ts`). A batch never splits a group.
+//
 // NOTHING MORE OF THE CONVERSATION IS COPIED. A tile is the prompt's text and the model, with the same source_ref a prompt
 // picked one at a time has (addSessionPrompt): the answers and the rest of the verbatim session stay in the import, and no
 // event is written, so nothing reaches the public timeline that the maker did not choose.
@@ -19,7 +23,6 @@ import { modelLabel } from "@/lib/models/registry";
 import { COLLAPSE_OVER, deleteBuildSession, insertBuildSession, isMissingTable, listBuildSessionRows, nextSessionPosition, type BuildSessionRow } from "./buildSessions";
 import { createBuild, getBuildHeader } from "./builds";
 import { creditColumn, creditFor, noteMissingContributorColumn, withoutCredit } from "./contributors";
-import { REPLY_MAX } from "./composePrompts";
 import { nextTopPosition } from "./composeCover";
 import { loadImportProposal } from "./imports";
 import type { TranscriptProposal, TranscriptSourceRef } from "./intake";
@@ -32,6 +35,7 @@ import { defaultWorkstream, orderWithNewSession, workstreamKeyOf } from "./works
 import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
 import { getNodeTree } from "./nodes";
+import { groupBatches, groupRows, itemsOfPrompt, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError, type BuildNodeInsert, type NodeTree } from "./types";
 
@@ -60,14 +64,16 @@ export interface PromptTile {
   /** CA-12 P12: what came back, as the parser stored it on the event (`response_summary`: the first 240 characters of the next turn). */
   reply: string | null;
   sourceRef: TranscriptSourceRef;
+  /** SW-04: what was sent with it, made by it, or left loose on its turn. Absent on an offer kept before SW-04: read from its text. */
+  items?: ImportItem[];
 }
 
-/** The prompts of a proposal, in order: one per user turn. */
+/** The prompts of a proposal, in order: one per user turn, each with its items. */
 export function promptsOfProposal(proposal: TranscriptProposal): PromptTile[] {
   return proposal.events
     .filter((event) => event.kind === "prompt")
     .sort((a, b) => a.ordinal - b.ordinal)
-    .map((event) => ({ text: event.payload.text, reply: event.payload.response_summary?.trim() || null, sourceRef: event.source_ref }));
+    .map((event) => ({ text: event.payload.text, reply: event.payload.response_summary?.trim() || null, sourceRef: event.source_ref, items: itemsOfPrompt(event.payload) }));
 }
 
 /**
@@ -113,18 +119,14 @@ export function placeSession(rows: readonly Pick<BuildSessionRow, "sessionKey" |
   return old ? old.position : nextSessionPosition(rows);
 }
 
-/** The tiles' rows: a prompt per row, placed one after another from `from`. */
+/** SW-04: each prompt and its files as one group, placed one after another from `from`. */
+export function promptGroups(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null): GroupRows[] {
+  return groupRows({ buildId, importId, model, from, credit, prompts: prompts.map((prompt) => ({ ...prompt, items: prompt.items ?? itemsOfPrompt({ text: prompt.text }) })) });
+}
+
+/** The tiles' rows, in order: each prompt, then the files of its group. */
 export function tileRows(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null): BuildNodeInsert[] {
-  return prompts.map((prompt, at) => ({
-    ...creditColumn(credit),
-    build_id: buildId,
-    parent_id: null,
-    position: from + at,
-    type: "prompt",
-    title: null,
-    payload: { text: prompt.text, ...(model ? { model } : null), ...(prompt.reply ? { reply: prompt.reply.slice(0, REPLY_MAX) } : null) } as Json,
-    source_ref: { ...prompt.sourceRef, import_session_id: importId } as unknown as Json,
-  }));
+  return rowsOfGroups(promptGroups(buildId, importId, model, prompts, from, credit));
 }
 
 interface ImportRow {
@@ -158,13 +160,14 @@ async function verifyDraft(buildId: string): Promise<string> {
 
 const isUniqueViolation = (error: unknown): boolean => Boolean(error) && typeof error === "object" && (error as { code?: unknown }).code === "23505";
 
-/** SV-05 P4: how many of a session's tiles are written so far, after each batch. */
+/** SV-05 P4: how many of a session's prompts are written so far, after each batch. */
 export type TileProgress = (progress: { done: number; total: number }) => void;
 
-async function insertTiles(rows: BuildNodeInsert[], onProgress?: TileProgress): Promise<string[]> {
+/** SW-04: a session's groups, written in batches of at most `TILE_BATCH` rows, a group never split; taken back if one fails. */
+async function insertTiles(groups: readonly GroupRows[], onProgress?: TileProgress): Promise<string[]> {
   const ids: string[] = [];
-  for (let at = 0; at < rows.length; at += TILE_BATCH) {
-    const batch = rows.slice(at, at + TILE_BATCH);
+  let done = 0;
+  for (const { rows: batch, prompts } of groupBatches(groups, TILE_BATCH)) {
     let { data, error } = await supabase.from("build_nodes").insert(batch).select("id");
     // SV-21: a tile credited to someone, before SV-16's column is applied, is written without the credit.
     if (error && noteMissingContributorColumn(error)) ({ data, error } = await supabase.from("build_nodes").insert(withoutCredit(batch)).select("id"));
@@ -173,7 +176,8 @@ async function insertTiles(rows: BuildNodeInsert[], onProgress?: TileProgress): 
       throw error;
     }
     for (const row of data ?? []) ids.push(row.id);
-    onProgress?.({ done: ids.length, total: rows.length });
+    done += prompts;
+    onProgress?.({ done, total: groups.length });
   }
   return ids;
 }
@@ -313,10 +317,10 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     let ids: string[];
     try {
       onProgress?.({ done: 0, total: prompts.length });
-      ids = await insertTiles(tileRows(buildId, importId, model, prompts, nextTopPosition(tree), credit), onProgress);
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit), onProgress);
     } catch (cause) {
       if (!isUniqueViolation(cause)) throw buildLayerError("addSessionToBuild (tiles)", cause);
-      ids = await insertTiles(tileRows(buildId, importId, model, prompts, nextTopPosition(await getNodeTree(buildId)), credit), onProgress).catch((again) => {
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(await getNodeTree(buildId)), credit), onProgress).catch((again) => {
         throw buildLayerError("addSessionToBuild (tiles)", again);
       });
     }
@@ -417,7 +421,7 @@ export async function fillMissingTiles(importId: string, buildId: string): Promi
   if (missing.length === 0) return 0;
   const model = row?.model?.trim() ? modelLabel(row.model) : null;
   try {
-    await insertTiles(tileRows(buildId, importId, model, missing, nextTopPosition(tree)));
+    await insertTiles(promptGroups(buildId, importId, model, missing, nextTopPosition(tree)));
   } catch (cause) {
     throw buildLayerError("fillMissingTiles", cause);
   }
@@ -452,11 +456,14 @@ export async function addSessionCopy(buildId: string, copy: SessionCopy, workstr
   const from = nextTopPosition(tree);
   const ids = await insertTiles(
     copy.tiles.map((tile, at) => ({
-      ...tile,
-      build_id: buildId,
-      parent_id: null,
-      position: from + at,
-      payload: { ...((tile.payload ?? {}) as Record<string, Json>), session: copy.key } as Json,
+      prompt: {
+        ...tile,
+        build_id: buildId,
+        parent_id: null,
+        position: from + at,
+        payload: { ...((tile.payload ?? {}) as Record<string, Json>), session: copy.key } as Json,
+      },
+      files: [],
     })),
   ).catch((cause) => {
     throw buildLayerError("addSessionCopy (tiles)", cause);

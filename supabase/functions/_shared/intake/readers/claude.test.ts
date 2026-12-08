@@ -454,3 +454,71 @@ Deno.test("EX-P12: the whole envelope is JSON, field for field, as the proposal 
   assertEquals(keys[keys.length - 2], "inferred");
   assertEquals(keys[keys.length - 1], "inferred_reason");
 });
+
+// -----------------------------------------------------------------------------
+// SW-04: the files of a message travel with it, as items
+// -----------------------------------------------------------------------------
+
+const exportOf = (messages: unknown[]): string =>
+  JSON.stringify([{ name: "Grouped", updated_at: "2026-05-04T10:00:00Z", chat_messages: messages }]);
+
+const human = (text: string, extra: Record<string, unknown> = {}) => ({
+  sender: "human",
+  created_at: "2026-05-04T09:00:00Z",
+  content: [{ type: "text", text }],
+  ...extra,
+});
+const assistant = (text: string, extra: Record<string, unknown> = {}) => ({
+  sender: "assistant",
+  created_at: "2026-05-04T09:01:00Z",
+  content: [{ type: "text", text }],
+  ...extra,
+});
+
+Deno.test("SW-04: a message with two attachments carries them as items sent with it, in the export's order", () => {
+  const { events } = read(exportOf([
+    human("Read both", {
+      attachments: [
+        { file_name: "a.md", file_type: "text/markdown", file_size: 12, extracted_content: "first" },
+        { file_name: "b.csv", file_type: "text/csv", file_size: 20, extracted_content: "x,y" },
+      ],
+    }),
+    assistant("Read"),
+  ]));
+  assertEquals(events[0].payload.items, [
+    { role: "sent", name: "a.md", text: "first", mime: "text/markdown", size: 12 },
+    { role: "sent", name: "b.csv", text: "x,y", mime: "text/csv", size: 20 },
+  ]);
+  // The text keeps its markers, word for word as before.
+  assertStringIncludes(events[0].payload.text, "[attachment: a.md]\nfirst");
+  assertEquals(events[1].payload.items, undefined);
+});
+
+Deno.test("SW-04: a message with an image carries it by name, never its bytes or its id", () => {
+  const { events } = read(exportOf([human("Look", { files: [{ file_name: "shot.png", file_uuid: "f-1" }] })]));
+  assertEquals(events[0].payload.items, [{ role: "sent", name: "shot.png", text: null, mime: null, size: null }]);
+  assert(!JSON.stringify(events).includes("f-1"), "the file's id leaked");
+});
+
+Deno.test("SW-04: a file the assistant returned is made in answer to the human turn before it", () => {
+  const { events } = read(exportOf([
+    human("Draw it", { files: [{ file_name: "ref.png", file_uuid: "f-1" }] }),
+    assistant("Here", { files: [{ file_name: "out.png", file_uuid: "f-2" }] }),
+  ]));
+  assertEquals(events[0].payload.items?.map((item) => [item.role, item.name]), [["sent", "ref.png"], ["made", "out.png"]]);
+  assertEquals(events[1].payload.items, undefined);
+});
+
+Deno.test("SW-04: a file with no human turn before it is loose, on the turn it was found on", () => {
+  const { events } = read(exportOf([
+    assistant("Hello", { files: [{ file_name: "early.png", file_uuid: "f-0" }] }),
+    human("Thanks"),
+  ]));
+  assertEquals(events[0].payload.items?.map((item) => [item.role, item.name]), [["loose", "early.png"]]);
+  assertEquals(events[1].payload.items, undefined);
+});
+
+Deno.test("SW-04: the fixture's first turn carries its attachment and both files as items", () => {
+  const items = read(ONE).events[0].payload.items ?? [];
+  assertEquals(items.map((item) => [item.role, item.name]), [["sent", "scaler-notes.md"], ["sent", "wrong-thirds.png"], ["sent", "unnamed file"]]);
+});
