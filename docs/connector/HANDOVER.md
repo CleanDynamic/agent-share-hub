@@ -219,6 +219,16 @@ did not; `attachments[].extracted_content` is carried under a marker and
 connector does not reach into Claude.ai to fetch them. **No migration**, so the
 `(select auth.uid())` rule has nothing to bind to here.
 
+**SW-04, the contract for files.** A file, image or pasted block goes with the
+message it was sent with, as an item of that message (`payload.items` on its
+event, `ProposedItem` in the envelope), not as a separate message. The Claude.ai
+reader (1.1.0) marks a human turn's files `sent`, an assistant turn's `made` on
+the human turn it answered, and one with no human turn before it `loose`; the
+Lovable parser (reader 1.1.0) adds each `patch[]` path as `made` on the prompt it
+answered. The turn's text keeps its markers word for word, the file uuid is
+still never carried, and every tool description that takes a conversation says
+the rule (`FILES_TRAVEL_WITH_MESSAGE` in `mcp/index.ts`).
+
 **Four things for the next session.**
 
 First, **the file drop is NOT the escape hatch the contract says it is.** The
