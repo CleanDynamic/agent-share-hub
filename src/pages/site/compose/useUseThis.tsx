@@ -13,7 +13,7 @@ import { COMMENTS_KEY } from "@/hooks/useBuildComments";
 import type { NodeTree } from "@/lib/build";
 import type { Step } from "@/lib/build/graph";
 import { creditOf } from "@/lib/build/credit";
-import { USE_THIS_COPY, creditPayload, pairSuggestion, resultOf, versionsOf, type Choice } from "@/lib/build/useThis";
+import { USE_THIS_COPY, attachedIdsOf, creditPayload, liveGroupOf, pairSuggestion, planOf, resultOf, tileVersionsOf, versionsOf, type Choice, type GroupPlan, type Takes } from "@/lib/build/useThis";
 import { parseReplyUseId, markReplySuggestionUsed, replySuggestionAsComment } from "@/lib/openbuilds/pieceState";
 import { getComment, markSuggestionUsed } from "@/lib/social";
 
@@ -27,18 +27,22 @@ export interface UseThisInput {
   /** The composer's history step: the write and its Undo sentence. */
   track: <T>(sentence: string, task: () => Promise<T>) => Promise<T>;
   take: (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) => Promise<void>;
+  /** SW-03a P2: what was taken of a suggestion to a group, in one write the history step wraps. */
+  takeGroup: (id: string, plan: GroupPlan, credit: Record<string, unknown>) => Promise<void>;
   /** The step's number as the list shows it, found in `steps`. */
   current: () => NodeTree[];
 }
 
 const flatSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatSteps(step.children)]);
 
-export function useUseThis({ buildId, tree, steps, phone, track, take, current }: UseThisInput): ReactNode {
+export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup, current }: UseThisInput): ReactNode {
   const [params, setParams] = useSearchParams();
   const wanted = params.get("use");
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<string | null>(null);
+  /* SW-03a P2: Take or Leave for each change to the group; Take by default. */
+  const [takes, setTakes] = useState<Takes>({});
   const comment = useQuery({ queryKey: ["use-this-comment", wanted], queryFn: () => (parseReplyUseId(wanted) ? replySuggestionAsComment(wanted as string) : getComment(wanted as string)), enabled: Boolean(wanted && buildId), staleTime: 0 });
 
   const close = useCallback(() => {
@@ -53,6 +57,37 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, current }
   const step = node ? flatSteps(steps).find((candidate) => candidate.id === node.id) : null;
   const place = step ? `Step ${step.number}` : null;
   const who = row?.author?.username || row?.author?.displayName || "someone";
+  const inTree = node ? tree.flatMap(function walk(n): NodeTree[] { return [n, ...n.children.flatMap(walk)]; }).find((n) => n.id === node.id) : undefined;
+  const live = inTree && step ? liveGroupOf(inTree, tree, String(step.number)) : null;
+  const tiles = row && live ? tileVersionsOf(row, live) : [];
+
+  /* SW-03a P2: only what was taken, as one history step; the suggestion reads Used once anything was taken. */
+  const takeChosen = useCallback(async () => {
+    if (!row || !node || !live || !place) return;
+    const plan = planOf(versions, tiles, takes, attachedIdsOf(node));
+    if (!plan) {
+      setGone(USE_THIS_COPY.leftAll);
+      return;
+    }
+    setBusy(true);
+    try {
+      const credit = creditPayload(row, new Date().toISOString());
+      await track(`Used @${who}'s suggestion on ${place}`, () => takeGroup(node.id, plan, credit));
+      const after = current().flatMap(function walk(n): NodeTree[] { return [n, ...n.children.flatMap(walk)]; });
+      const credited = after.some((n) => creditOf((n.payload ?? {}) as Record<string, unknown>, null)?.commentId === row.id);
+      const removed = plan.remove.length > 0 && plan.remove.every((out) => !after.some((n) => n.id === out.id));
+      if (!credited && !removed) {
+        setGone(USE_THIS_COPY.failed);
+        return;
+      }
+      await (parseReplyUseId(row.id) ? markReplySuggestionUsed(row.id) : markSuggestionUsed(row.id)).catch(() => null);
+      await queryClient.invalidateQueries({ queryKey: [COMMENTS_KEY, buildId] });
+      await queryClient.invalidateQueries({ queryKey: ["posts", "pieceState"] });
+      close();
+    } finally {
+      setBusy(false);
+    }
+  }, [row, node, live, place, versions, tiles, takes, who, track, takeGroup, current, close, queryClient, buildId]);
 
   const choose = useCallback(
     async (choice: Choice) => {
@@ -85,6 +120,10 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, current }
   return (
     <UseThisPanel
       versions={versions}
+      tiles={tiles}
+      takes={takes}
+      onTake={(key, choice) => setTakes((before) => ({ ...before, [key]: choice }))}
+      onUseTaken={() => void takeChosen()}
       place={place}
       badge={step ? String(step.number) : "·"}
       who={who}
