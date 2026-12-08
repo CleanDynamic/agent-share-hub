@@ -13,9 +13,13 @@ import { useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { Segmented } from "@/components/brand/Segmented";
+import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PostControl } from "@/components/post/postControls";
 import { groupAttachable, labelAttachable, listAttachableWork, postKey, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
+import { stepsThenTiles } from "@/lib/openbuilds/attachLabels";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { hoverFill } from "@/lib/theme/refinedControl";
@@ -32,6 +36,12 @@ const SIZES: readonly { value: WorkSize; label: string }[] = [
 
 export const attachableKey = (userId: string, size: WorkSize, query: string) => postKey("listAttachableWork", userId, size, query);
 
+/**
+ * SW-03a P4: a row's name. A step's tiles follow it, indented, as the comment's output picker lists them (`outputChoiceLabel`):
+ * picking the step attaches the whole group, picking a tile attaches that tile ("Part of Step 2").
+ */
+export const attachRowLabel = (work: LabelledWork): string => outputChoiceLabel({ name: work.label, badge: work.number ?? "", title: null });
+
 const rowBox: CSSProperties = { boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", height: 32, padding: "0 8px", border: 0, borderRadius: 6, fontFamily: FIGTREE, fontSize: 13, textAlign: "left" };
 
 /** UX-06: someone else's work in a reply: shown, not choosable, with Mention instead. */
@@ -39,7 +49,7 @@ function MentionRow({ work, onMention }: { work: LabelledWork; onMention: (handl
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <div aria-disabled="true" style={{ ...rowBox, color: t.textDisabled, cursor: "default" }}>
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: t.textDisabled }}>{work.label}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: t.textDisabled }}>{attachRowLabel(work)}</span>
       {work.handle ? (
         <button
           type="button"
@@ -55,16 +65,18 @@ function MentionRow({ work, onMention }: { work: LabelledWork; onMention: (handl
   );
 }
 
-function Row({ work, onPick }: { work: LabelledWork; onPick: (work: LabelledWork) => void }) {
+function Row({ work, onPick, phone }: { work: LabelledWork; onPick: (work: LabelledWork) => void; phone: boolean }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <button
       type="button"
+      data-testid="attach-row"
+      data-part-of={work.partOf ?? undefined}
       onClick={() => onPick(work)}
       {...handlers}
-      style={{ ...rowBox, background: state.hovered ? hoverFill() : "none", color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
+      style={{ ...rowBox, ...(phone ? { height: 44, fontSize: 15 } : null), background: state.hovered ? hoverFill() : "none", color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
     >
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{work.label}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachRowLabel(work)}</span>
       {work.context ? <span style={{ flexShrink: 0, maxWidth: "45%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: t.label }}>{work.context}</span> : null}
     </button>
   );
@@ -91,14 +103,11 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
     enabled: open,
     placeholderData: keepPreviousData,
   });
-  const groups = groupAttachable(work.data ?? []);
+  /* SW-03a P4: each step, then its tiles under it. */
+  const groups = groupAttachable(work.data ?? []).map((group) => (size === "step" ? { ...group, rows: stepsThenTiles(group.rows) } : group));
+  const phone = useIsPhone();
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <PostControl aria-haspopup="dialog">Attach work</PostControl>
-      </PopoverTrigger>
-      <PopoverContent align="start" style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
+  const content = (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <Segmented label="Size of work" items={SIZES} value={size} onChange={(value) => setSize(value as WorkSize)} size={28} fontSize={13} fullWidth />
           <input
@@ -138,6 +147,7 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
                       <Row
                         key={[row.size, row.buildId, row.nodeId, row.partKey, row.sessionKey].join("|")}
                         work={row}
+                        phone={phone}
                         onPick={(picked) => {
                           setOpen(false);
                           onPick(picked);
@@ -150,6 +160,29 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
             )}
           </div>
         </div>
+  );
+
+  /* SW-03a P4: on a phone the picker is the site's phone menu (the bottom sheet), with the same rows and the same indent. */
+  if (phone) {
+    return (
+      <>
+        <PostControl aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Attach work
+        </PostControl>
+        <PhoneBottomSheet open={open} onOpenChange={setOpen} title="Attach work" height="half" dirty={false}>
+          <div style={{ padding: "0 12px 12px" }}>{content}</div>
+        </PhoneBottomSheet>
+      </>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <PostControl aria-haspopup="dialog">Attach work</PostControl>
+      </PopoverTrigger>
+      <PopoverContent align="start" style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
+        {content}
       </PopoverContent>
     </Popover>
   );

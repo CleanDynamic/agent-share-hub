@@ -2,7 +2,7 @@
 
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { groupCountsOfRows } from "@/lib/build/stepGroups";
+import { groupCountsOfRows, nestedNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
@@ -175,16 +175,20 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const kind = type ? kindWord({ type, payload: node ? { tested: node.tested, setup: node.setup, step: node.step } : snapshot.payload }) : "Step";
     const tops = numberedSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
     const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
+    /* SW-03a P4: a tile inside a step is "Step 2.3", "Part of Step 2"; a draft's copy keeps the number it was copied with. */
+    const inner = node && place < 0 ? nestedNumberOf(nodes, tops, node.id) : null;
+    const copiedNumber = !node && typeof snapshot.number === "string" && snapshot.number ? snapshot.number : null;
+    const number = inner ? inner.number : place >= 0 ? String(place + 1) : copiedNumber;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? (textOf(node.payload?.source) || node.title) ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
-    const head = `Step ${place >= 0 ? `${place + 1} · ` : "· "}${kind}`.replace("· · ", "· ");
+    const head = `Step ${number ? `${number} · ` : "· "}${kind}`.replace("· · ", "· ");
     const suggestion = isSuggestionSnapshot(attachment.snapshot);
     // The tile's words: a reply's suggestion is the edit; a published step is read as it is now; a draft's copy is as it was copied.
     const read = suggestion
       ? readSnapshot(attachment.snapshot)
       : node
-        ? readSnapshot({ type: node.type, title: node.title, payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
+        ? readSnapshot({ type: node.type, title: node.title, ...(inner ? { note: STEP_GROUP_COPY.partOf(inner.parent) } : null), payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
         : readSnapshot({ ...snapshot, payload: { ...payload, text: textOf(payload.text) || textOf(payload.source) } });
     const copiedFrom = sourceOf(snapshot);
     const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();
@@ -200,7 +204,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         nodeId: attachment.nodeId,
         slug: facts?.slug && facts.status !== "draft" ? facts.slug : null,
         builderId: facts?.builderId ?? null,
-        badge: place >= 0 ? String(place + 1) : "·",
+        badge: number ?? "·",
         place: head,
         snapshot: read ?? { type: type || "step", title: null, payload: { text } },
         origin: title ? PIECE_COPY.origin(title, facts?.builder ?? null) : null,
