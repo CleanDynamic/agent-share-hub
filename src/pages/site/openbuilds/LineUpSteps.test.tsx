@@ -10,6 +10,7 @@ import type { LineUp } from "./postModel";
 const person = (id: string) => ({ id, name: id, handle: id, avatarUrl: null });
 const lineUp: LineUp = {
   steps: 3,
+  columns: [1, 2, 3].map((step) => ({ label: `Step ${step}`, step })),
   rows: [
     { key: "post", name: "The post", author: person("sam"), cells: [{ title: "Take the CV", changed: false, open: false }, { title: "Rubric", changed: false, open: false }, null], finished: true },
     { key: "kit", name: "@kit", author: person("kit"), cells: [{ title: "Take the CV", changed: false, open: false }, { title: "Rubric", changed: true, open: false }, { title: "Email", changed: true, open: false }], finished: true },

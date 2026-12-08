@@ -30,7 +30,8 @@
 import { SITE_URL } from "@/lib/site";
 import { approvalWithHarness } from "./harnessMap";
 import { effectiveSettings } from "./effectiveSettings";
-import { buildSteps, groupKind, sessionGroups, shownGroups } from "./graph";
+import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel } from "./graph";
+import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { EFFORT_LABEL } from "./tileExtras";
 import type {
@@ -72,6 +73,8 @@ export interface PortableNode {
   title: string;
   note: string | null;
   payload: Record<string, unknown>;
+  /** SW-03 P3: the number the page shows the piece by ("Step 2.3", README Decision 15), beside its path. Absent for a piece the page does not number. */
+  step?: string;
   /** SW-01 P5: a prompt in a session, the model and effort it ran on (`effectiveSettings`). Absent outside a session. */
   ran_with?: { model: string | null; effort: string | null };
   children: PortableNode[];
@@ -158,6 +161,8 @@ interface Context {
   typesByKey: Map<string, NodeType>;
   /** SW-01 P5: what each prompt in a session ran on, by node id. */
   ranWith?: Map<string, { model: string | null; effort: string | null }>;
+  /** SW-03 P3: the page's number for each numbered piece, by node id. */
+  stepById?: Map<string, string>;
 }
 
 // --- payload rewriting -------------------------------------------------------
@@ -275,8 +280,10 @@ function indexPaths(nodes: NodeTree[], prefix: string, into: Map<string, string>
 function portableNode(node: NodeTree, path: string, context: Context): PortableNode {
   const nodeType = context.typesByKey.get(node.type);
   const ranWith = context.ranWith?.get(node.id);
+  const step = context.stepById?.get(node.id);
   return {
     path,
+    ...(step ? { step } : null),
     type: node.type,
     title: node.title,
     note: node.note ?? null,
@@ -372,6 +379,7 @@ export function toPortable(record: BuildRecord, options: PortableOptions = {}): 
     pathById,
     typesByKey: new Map(record.nodeTypes.map((type) => [type.key, type])),
     ranWith: settings.ranWith,
+    stepById: new Map([...groupPlaces(stepGroups(record.tree)).entries()].map(([id, place]) => [id, stepLabel(shownNumberOf(place))])),
   };
 
   return {
@@ -604,7 +612,8 @@ export function toMarkdown(portable: PortableBuild): string {
     for (const node of steps) {
       const depth = node.path.split(".").length;
       const hashes = "#".repeat(Math.min(6, 2 + depth));
-      lines.push(`${hashes} ${node.path}. ${node.title}`, "");
+      // SW-03 P3: a piece is labelled with the number the page shows ("Step 2.3"), never its storage path.
+      lines.push(`${hashes} ${node.step ? `${node.step} · ` : `${node.path}. `}${node.title}`, "");
       lines.push(`*${node.type}*`, "");
       if (node.note) lines.push(node.note, "");
       if (node.ran_with && (node.ran_with.model || node.ran_with.effort)) {

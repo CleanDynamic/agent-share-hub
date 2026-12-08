@@ -9,7 +9,7 @@
  * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
  */
 
-import { buildSteps, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { buildSteps, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import type { NodeTree } from "./types";
 
 /** What a piece is to its group. */
@@ -184,4 +184,19 @@ export function sentTogetherOf(
   const head = prompts[0].id;
   const others = tiles.filter((step) => step.id !== head).map((step) => step.id);
   return others.every((id) => canNest(id, head)) ? { head, others } : null;
+}
+
+/**
+ * SW-03 P1: what a compact tile counts of a group read from flat rows (a feed card's nodes, which hold no tree): the tiles nested in
+ * the step and the files that name it as their maker. An agent's prompts and a team's agents are pieces of their own step, not sent
+ * with it, and a manual step or a check groups nothing, so those count none. A prompt's attachments are in its payload, which the
+ * rows do not carry: they are not counted here.
+ */
+export function groupCountsOfRows(rows: readonly { id: string; parent_id: string | null; type: string; made_by?: string | null; payload?: unknown }[], step: { id: string; type: string; payload?: unknown }): { sent: number; outputs: number } {
+  const kind = kindOfNode(step);
+  const holds = kind !== undefined && !NEVER_GROUPED.has(kind) && kind !== "check" && kind !== "agent" && kind !== "team";
+  return {
+    sent: holds ? rows.filter((row) => row.parent_id === step.id).length : 0,
+    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id).length : 0,
+  };
 }

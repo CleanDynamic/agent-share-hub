@@ -10,6 +10,8 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
+import { TITLE_LINE } from "@/lib/theme/truncate";
+import { FOOT_FACTS } from "@/pages/site/compose/tileRecipes";
 
 export interface StripTileData {
   id: string;
@@ -20,7 +22,12 @@ export interface StripTileData {
   title: string;
   /** The step the gap is, or is in. */
   open: boolean;
+  /** SW-03 P1: what the strip counts of the step's group ("3 sent with it · 2 outputs"); absent at zero. */
+  counts?: string | null;
 }
+
+/** SW-03 P1: the strip's key text is cut at one line; the group's tiles are counted under it, in the footer's own style. */
+const ONE_LINE: CSSProperties = { fontSize: 12.5, minWidth: 0, ...TITLE_LINE };
 
 /** A tile: `--tile`, 1px `--tile-border`, radius 6, padding 10 12. */
 export const tileBox: CSSProperties = { boxSizing: "border-box", minWidth: 0, background: t.module, border: 0, borderRadius: 12, padding: "12px 14px" };
@@ -71,7 +78,12 @@ export function StepStripTiles({
         ) : (
           <>
             <div style={{ fontSize: 11.5, color: t.label }}>{head}</div>
-            <div style={{ fontSize: 12.5, overflowWrap: "anywhere" }}>{tile.title}</div>
+            <div data-testid="strip-title" title={tile.title} style={ONE_LINE}>{tile.title}</div>
+            {tile.counts ? (
+              <div data-testid="strip-counts" style={FOOT_FACTS}>
+                {tile.counts}
+              </div>
+            ) : null}
           </>
         );
         // With onPick a tile is a button: the composer's way to mark the step that is still open.
@@ -79,7 +91,7 @@ export function StepStripTiles({
         const content = renderTile ? (
           renderTile(tile, inner)
         ) : onPick ? (
-          <TileButton label={`${head}, ${tile.title}`} pressed={tile.open} onPick={() => onPick(tile.id)}>
+          <TileButton label={[`${head}, ${tile.title}`, tile.counts].filter(Boolean).join(", ")} pressed={tile.open} onPick={() => onPick(tile.id)}>
             {inner}
           </TileButton>
         ) : (

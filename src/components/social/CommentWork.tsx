@@ -9,6 +9,8 @@
    piece no longer matches what the comment kept, and an output under the words. Nothing here reads the database: the page gives
    the directory of pieces and the comment gives its snapshot. */
 
+import { groupChanges, groupChangesLine } from "@/lib/build/groupSnapshot";
+import { parentNumberOf } from "@/lib/build/stepGroups";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { type CSSProperties } from "react";
@@ -292,7 +294,7 @@ function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkD
             <option value="">{WORK_COPY.noStep}</option>
             {directory.steps.map((view) => (
               <option key={view.key.kind === "step" ? view.key.id : view.name} value={view.key.kind === "step" ? view.key.id : ""}>
-                {view.title ? `${view.name} · ${view.title}` : view.name}
+                {outputChoiceLabel(view)}
               </option>
             ))}
           </select>
@@ -301,6 +303,12 @@ function OutputBox({ draft, directory, onChange, phone }: { draft: Extract<WorkD
     </div>
   );
 }
+
+/** SW-03 P2: a step, then its tiles indented under it ("Step 2", "  Step 2.4 · routing-plan.md"): an output can come from either. */
+export const outputChoiceLabel = (view: Pick<PieceView, "name" | "badge" | "title">): string => {
+  const words = view.title ? `${view.name} · ${view.title}` : view.name;
+  return parentNumberOf(view.badge) ? `\u00a0\u00a0\u00a0\u00a0${words}` : words;
+};
 
 /** The three ways to attach an output, as text actions beside Post: an image, a file, or pasted text. */
 export function OutputActions({ onPick, phone }: { onPick: (how: "image" | "file" | "text") => void; phone: boolean }) {
@@ -324,6 +332,8 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
   const suggestion = comment.workKind === "suggestion";
   // The piece the comment was made from, to compare with the piece as it is: a suggestion kept it in `was`.
   const state = directory && key ? changedSince(snapshot, view?.snapshot ?? null) : "same";
+  /* SW-03 P2: a step's line names what changed in its group, by the snapshot's numbers. */
+  const detail = state === "changed" && key?.kind === "step" && view ? groupChangesLine(groupChanges(snapshot, view.snapshot)) : null;
   const name = view?.name ?? (snapshot.title ?? "this piece");
   const marked = suggestion ? markChanges(snapshot.was?.payload.text ?? "", snapshot.payload.text ?? "") : null;
   const to = key ? pieceAddress(slug, key.kind === "step" ? { kind: "node", id: key.id } : { kind: key.kind, id: key.key }) : null;
@@ -341,7 +351,7 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
       marked={suggestion ? marked : undefined}
       phone={phone}
       menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
-      note={state === "changed" ? <ChangedSince name={name} to={to} /> : state === "gone" ? <PieceGone /> : null}
+      note={state === "changed" ? <ChangedSince name={name} to={to} detail={detail} /> : state === "gone" ? <PieceGone /> : null}
     />
   );
 }

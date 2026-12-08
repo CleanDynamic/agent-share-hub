@@ -278,3 +278,31 @@ export const VARIABLE: CSSProperties = { ...CONTROL, boxShadow: "none", fontFami
 
 /** A data-face line in a tile's body (a decision's answer, a dataset's columns). */
 export const DATA_LINE: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, fontVariantNumeric: "tabular-nums", ...ellipsis };
+
+/* ── SW-03 P1: what each tile variant shows of a step that is a group ──
+   README Decision 11 and CONNECTIVITY.md 4b ("A tile carries no more than its counts"). Where the whole group is drawn (the List
+   on both pages, the phone tiles) nothing repeats it as a count; the compact variants draw the instruction only and count the rest
+   in the footer's own style. Opening the step shows them. Every place reads this rule; none decides its own. */
+
+export type GroupVariant = "list" | "map" | "strip" | "phone";
+
+export const GROUP_VARIANT_RULE: Readonly<Record<GroupVariant, "group" | "instruction">> = {
+  list: "group",
+  map: "instruction",
+  strip: "instruction",
+  phone: "group",
+};
+
+/** Whether a variant draws the tiles of a group. A phone tile in a feed card is drawn as the strip. */
+export const drawsGroup = (variant: GroupVariant, inFeed = false): boolean => (variant === "phone" && inFeed ? GROUP_VARIANT_RULE.strip : GROUP_VARIANT_RULE[variant]) === "group";
+
+export const GROUP_COUNT_COPY = {
+  sent: (n: number) => `${n} sent with it`,
+  outputs: (n: number) => `${n} ${n === 1 ? "output" : "outputs"}`,
+} as const;
+
+/** "3 sent with it · 2 outputs": each only when more than none; null at zero, so nothing is drawn. */
+export function groupCounts({ sent, outputs }: { sent: number; outputs: number }): string | null {
+  const parts = [sent > 0 ? GROUP_COUNT_COPY.sent(sent) : null, outputs > 0 ? GROUP_COUNT_COPY.outputs(outputs) : null].filter((part): part is string => part !== null);
+  return parts.length ? parts.join(" · ") : null;
+}

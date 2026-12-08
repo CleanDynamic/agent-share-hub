@@ -7,7 +7,7 @@
 
 import { attachBlock, sentLine, sentModelOf } from "./attachments";
 import { bracketed } from "./changes";
-import type { Step } from "./graph";
+import { KIND_NAME, stepTitle, type Step } from "./graph";
 import { originNote } from "./promptOrigin";
 
 /** A code fence longer than any run of backticks inside the text, so the text appears whole. */
@@ -57,10 +57,16 @@ export function messageParts(step: Step): string[] {
 /** The message a step was: its own part, then each tile sent with it, depth first. Parts are a blank line apart. */
 export function copyTogether(step: Step): string {
   const parts: string[] = [];
-  const visit = (tile: Step) => {
+  const visit = (tile: Step, inside: boolean) => {
+    // SW-03 P3: a tile sent with the step that is not code, a file or a prompt goes under its kind ("Dataset · tickets.csv"),
+    // so a tile with no words of its own (a dataset, a repository) is still in the copy.
+    if (inside && tile.kind !== "code" && tile.kind !== "file" && tile.kind !== "prompt") parts.push(kindLine(tile));
     parts.push(...messageParts(tile));
-    for (const inner of tile.sentWith ?? []) visit(inner);
+    for (const inner of tile.sentWith ?? []) visit(inner, true);
   };
-  visit(step);
+  visit(step, false);
   return parts.join("\n\n");
 }
+
+/** SW-03 P3: "Dataset · tickets.csv", the head a tile sent with a step copies under. */
+export const kindLine = (tile: Step): string => `${KIND_NAME[tile.kind]} · ${tile.kind === "repo" && tile.repo?.url ? tile.repo.url : stepTitle(tile)}`;

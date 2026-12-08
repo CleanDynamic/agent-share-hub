@@ -2,6 +2,8 @@
 
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, topSteps } from "@/lib/build/graph";
+import { groupCountsOfRows } from "@/lib/build/stepGroups";
+import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
@@ -119,7 +121,9 @@ export function tilesOf(nodes: readonly CardNode[], openId: string | null): { ti
   const start = Math.max(0, Math.min((at < 0 ? 0 : at) - Math.floor(STRIP_MAX / 2), tops.length - STRIP_MAX));
   const tiles = tops.slice(start, start + STRIP_MAX).map((node, index) => {
     const kind = kindWord(node);
-    return { id: node.id, number: `Step ${start + index + 1}`, kind, title: node.title?.trim() || kind, open: node.id === openId };
+    // SW-03 P1: the strip draws the instruction only and counts the rest of its group (`GROUP_VARIANT_RULE`).
+    const counts = groupCounts(groupCountsOfRows(nodes, node));
+    return { id: node.id, number: `Step ${start + index + 1}`, kind, title: node.title?.trim() || kind, open: node.id === openId, ...(counts ? { counts } : null) };
   });
   return { tiles, count: tops.length };
 }

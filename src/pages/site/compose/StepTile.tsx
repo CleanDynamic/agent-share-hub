@@ -33,10 +33,12 @@ export interface StepTileProps {
   level?: number;
   selected?: boolean;
   onSelect?: (id: string) => void;
+  /** SW-03 P1: the files each step made, by step id, which the map's tile counts in its foot ("2 outputs"). */
+  outputs?: BuildListProps["outputs"];
 }
 
 /** One tile as the List draws it, for the map. */
-export function StepTile({ tile, steps, names = {}, variant = "map", show, badge, menu, level, selected = false, onSelect = none }: StepTileProps) {
+export function StepTile({ tile, steps, names = {}, variant = "map", show, badge, menu, level, selected = false, onSelect = none, outputs }: StepTileProps) {
   const id = "step" in tile ? tile.step.id : tile.result.id;
   const props = useMemo<BuildListProps>(
     () => ({
@@ -57,8 +59,9 @@ export function StepTile({ tile, steps, names = {}, variant = "map", show, badge
       onAddPrompt: no,
       onAddAgentPrompt: no,
       onAddAgentTo: none,
+      outputs,
     }),
-    [steps, names, selected, id, onSelect],
+    [steps, names, selected, id, onSelect, outputs],
   );
   const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu, level }), [variant, show, badge, menu, level]);
   return (

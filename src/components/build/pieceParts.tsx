@@ -134,10 +134,11 @@ export function EditedStepTile({ badge, name, snapshot, mark, marked, editor, co
 }
 
 /** "Changed since this comment · See Step 4 now": the piece differs from the snapshot; the link is its address. */
-export function ChangedSince({ name, to }: { name: string; to: string | null }) {
+export function ChangedSince({ name, to, detail }: { name: string; to: string | null; /** SW-03 P2: what changed in the group, "Step 2.3 edited, 1 tile added". */ detail?: string | null }) {
   return (
     <p data-testid="changed-since" style={QUIET_LINE}>
       {WORK_COPY.changedSince}
+      {detail ? <span data-testid="changed-since-detail">{` · ${detail}`}</span> : null}
       {to ? (
         <>
           {" · "}

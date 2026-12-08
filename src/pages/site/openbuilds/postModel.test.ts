@@ -187,3 +187,37 @@ describe("Line up steps", () => {
     expect(lineUpOf(thread, "b-post", { steps: same, facts }).sentence).toBeNull();
   });
 });
+
+describe("Line up steps, group by group (SW-03 P4)", () => {
+  const replies = [entry("kit", 90, { attachments: [attachment("build", { buildId: "b-kit" })] }), entry("jo", 70, { attachments: [attachment("build", { buildId: "b-jo" })] })];
+  const thread = entry("p1", 200, { parentId: null, attachments: [attachment("build", { buildId: "b-post" })], replies });
+  const facts = new Map([
+    ["b-kit", { id: "b-kit", slug: "k", title: "k", status: "published", creatorId: "kit", parentBuildId: "b-post", sourceHandle: "sam" }],
+    ["b-jo", { id: "b-jo", slug: "j", title: "j", status: "published", creatorId: "jo", parentBuildId: "b-post", sourceHandle: "sam" }],
+  ]);
+  const inside = (buildId: string, id: string, parent: string, position: number, type: string, title: string, words: string) => row(buildId, id, position, type, title, words, { parent_id: parent, step: true });
+  const steps = new Map([
+    // The post: Step 1 is a prompt with a dataset and a code tile sent with it; Step 2 a prompt alone.
+    ["b-post", [row("b-post", "p1", 0, "prompt", "Plan", "Plan it."), inside("b-post", "p1d", "p1", 1, "dataset", "tickets.csv", ""), inside("b-post", "p1c", "p1", 2, "code", "Trace", "boom"), row("b-post", "p2", 1, "prompt", "Build", "Build it.")]],
+    // Kit swapped the code tile's words and added a picture to Step 1.
+    ["b-kit", [row("b-kit", "k1", 0, "prompt", "Plan", "Plan it."), inside("b-kit", "k1d", "k1", 1, "dataset", "tickets.csv", ""), inside("b-kit", "k1c", "k1", 2, "code", "Trace", "bang"), inside("b-kit", "k1p", "k1", 3, "document", "shot.png", ""), row("b-kit", "k2", 1, "prompt", "Build", "Build it.")]],
+    // Jo's build was made before SW-02: every step a group of one.
+    ["b-jo", [row("b-jo", "j1", 0, "prompt", "Plan", "Plan it."), row("b-jo", "j2", 1, "prompt", "Build", "Build it.")]],
+  ]);
+  const lineUp = lineUpOf(thread, "b-post", { steps, facts });
+  const marks = (name: string) => lineUp.rows.find((one) => one.name === name)!.cells.map((cell) => (cell === null ? "-" : cell.changed ? "x" : "."));
+
+  it("has a column per step, then one per tile inside it, and one for a tile with no partner", () => {
+    expect(lineUp.columns.map((column) => column.label)).toEqual(["Step 1", "Step 1.2", "Step 1.3", "Step 1.4", "Step 2"]);
+  });
+
+  it("pairs the tiles inside each step; a tile with no partner leaves an empty cell and never shifts the row", () => {
+    expect(marks("The post")).toEqual([".", ".", ".", "-", "."]);
+    expect(marks("@kit")).toEqual([".", ".", "x", "x", "."]);
+    expect(marks("@jo")).toEqual([".", "-", "-", "-", "."]);
+  });
+
+  it("counts a step changed when a tile of its group changed", () => {
+    expect(lineUp.sentence).toBe("1 of 2 finished builds changed Step 1.");
+  });
+});

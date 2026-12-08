@@ -314,8 +314,18 @@ export interface LineRow {
   finished: boolean;
 }
 
+/** SW-03 P4: one column of Line up steps: a step's instruction ("Step 2") or a tile inside it ("Step 2.2"). */
+export interface LineColumn {
+  label: string;
+  /** The group it belongs to, from 1. */
+  step: number;
+}
+
 export interface LineUp {
+  /** How many steps (groups) the widest build has. */
   steps: number;
+  /** The columns, group by group: each step, then the tiles inside it. */
+  columns: LineColumn[];
   rows: LineRow[];
   /** "2 of 2 finished builds changed Step 4.", or null when no finished build changed a step. */
   sentence: string | null;
@@ -334,33 +344,76 @@ export function rebuildsInReplies(thread: PostThread, postBuildId: string | null
 /** Line up steps is offered only with two rebuilds of the post's build in replies. */
 export const lineUpOffered = (rebuilds: number): boolean => rebuilds >= 2;
 
-interface Compared {
+interface ComparedTile {
   kind: string;
   text: string;
   title: string;
+}
+
+interface Compared extends ComparedTile {
   open: boolean;
+  /** SW-03 P4: the tiles sent with it, in their stored order. A build made before SW-02 has none: a group of one. */
+  tiles: ComparedTile[];
 }
 
 const comparedOf = (rows: readonly LineStepRow[]): Compared[] => {
-  const tops = topSteps(rows.filter((row) => row.parent_id === null).map((row) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source })));
-  return tops.map((row) => {
+  const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source });
+  const tops = topSteps(rows.filter((row) => row.parent_id === null).map(like));
+  const tileOf = (row: ReturnType<typeof like>): ComparedTile => {
     const kind = kindWord(row);
-    return { kind, text: (row.type === "code" ? row.source : row.text)?.trim() ?? "", title: row.title?.trim() || kind, open: row.is_gap };
+    return { kind, text: (row.type === "code" ? row.source : row.text)?.trim() ?? "", title: row.title?.trim() || kind };
+  };
+  return tops.map((row) => {
+    const inside = rows.filter((one) => one.parent_id === row.id).map(like).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    return { ...tileOf(row), open: row.is_gap, tiles: inside.map(tileOf) };
   });
 };
+
+/**
+ * SW-03 P4: a build's tiles inside one step, placed on the base build's: paired by kind in order (as `matchNodes` pairs the
+ * children of a matched parent); the base's index for a paired tile, or the next extra column for one with no partner.
+ */
+function placeTiles(base: readonly ComparedTile[], tiles: readonly ComparedTile[]): { at: number[]; extra: number } {
+  const taken = new Set<number>();
+  let extra = 0;
+  const at = tiles.map((tile) => {
+    const j = base.findIndex((one, i) => !taken.has(i) && one.kind === tile.kind);
+    if (j >= 0) {
+      taken.add(j);
+      return j;
+    }
+    extra += 1;
+    return base.length + extra - 1;
+  });
+  return { at, extra };
+}
 
 export function lineUpOf(thread: PostThread, postBuildId: string | null, extras: Pick<PostPageExtras, "steps" | "facts">): LineUp {
   const base = comparedOf(postBuildId ? (extras.steps.get(postBuildId) ?? []) : []);
   const rebuilds = rebuildsInReplies(thread, postBuildId, extras.facts).map(({ reply, buildId }) => ({ reply, steps: comparedOf(extras.steps.get(buildId) ?? []) }));
   const steps = Math.max(base.length, ...rebuilds.map((entry) => entry.steps.length), 0);
+  /* Group by group: each step's columns are its instruction, the base build's tiles, then one column per tile another build has
+     with no partner in the base. A tile with no partner leaves an empty cell; it never shifts the row. */
+  const widths = Array.from({ length: steps }, (_, at) => {
+    const own = base[at]?.tiles ?? [];
+    return 1 + own.length + Math.max(0, ...rebuilds.map((entry) => placeTiles(own, entry.steps[at]?.tiles ?? []).extra));
+  });
+  const columns: LineColumn[] = widths.flatMap((width, at) => Array.from({ length: width }, (_, k) => ({ label: k === 0 ? `Step ${at + 1}` : `Step ${at + 1}.${k + 1}`, step: at + 1 })));
+  const differs = (a: ComparedTile | undefined, b: ComparedTile) => !a || a.kind !== b.kind || a.text !== b.text;
   const cellsOf = (row: readonly Compared[], compare: boolean): (LineCell | null)[] =>
     Array.from({ length: steps }, (_, at) => {
+      const cells: (LineCell | null)[] = Array.from({ length: widths[at] }, () => null);
       const step = row[at];
-      if (!step) return null;
+      if (!step) return cells;
       const against = base[at];
-      const changed = compare && (!against || against.kind !== step.kind || against.text !== step.text);
-      return { title: step.title, changed, open: step.open };
-    });
+      cells[0] = { title: step.title, changed: compare && differs(against, step), open: step.open };
+      const own = against?.tiles ?? [];
+      const placed = compare ? placeTiles(own, step.tiles).at : step.tiles.map((_, i) => i);
+      step.tiles.forEach((tile, i) => {
+        cells[1 + placed[i]] = { title: tile.title, changed: compare && differs(placed[i] < own.length ? own[placed[i]] : undefined, tile), open: false };
+      });
+      return cells;
+    }).flat();
 
   const rows: LineRow[] = [
     {
@@ -384,14 +437,15 @@ export function lineUpOf(thread: PostThread, postBuildId: string | null, extras:
   let best = -1;
   let most = 0;
   for (let at = 0; at < steps; at += 1) {
-    const changed = finished.filter((row) => row.cells[at]?.changed).length;
+    // A step counts as changed in a build when any tile of its group did.
+    const changed = finished.filter((row) => row.cells.some((cell, i) => columns[i].step === at + 1 && cell?.changed)).length;
     if (changed > most) {
       most = changed;
       best = at;
     }
   }
   const sentence = best >= 0 ? `${most} of ${finished.length} finished ${finished.length === 1 ? "build" : "builds"} changed Step ${best + 1}.` : null;
-  return { steps, rows, sentence };
+  return { steps, columns, rows, sentence };
 }
 
 /* ── the post's own words ── */

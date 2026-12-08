@@ -146,7 +146,7 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
     builds.length ? db.from("builds").select(FACT_COLUMNS).in("id", builds).limit(builds.length) : Promise.resolve({ data: [], error: null }),
     builds.length
-      ? db.from("build_nodes").select(LINE_COLUMNS).in("build_id", builds).is("parent_id", null).order("position", { ascending: true }).limit(LINE_ROWS_PER_BUILD * builds.length)
+      ? db.from("build_nodes").select(LINE_COLUMNS).in("build_id", builds).order("position", { ascending: true }).limit(LINE_ROWS_PER_BUILD * builds.length)
       : Promise.resolve({ data: [], error: null }),
     viewerId ? listMyLikes(posts.map((post) => post.id)) : Promise.resolve(new Set<string>()),
     space ? readSpaceCrowd(space.id, viewerId) : Promise.resolve(null),
