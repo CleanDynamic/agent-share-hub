@@ -89,7 +89,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-function ComposerList({ steps, groups, making, phone, selectedId, tree }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[] }) {
+export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"] }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -104,6 +104,7 @@ function ComposerList({ steps, groups, making, phone, selectedId, tree }: { step
     selectedId,
     outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
+    rebuildMarks,
     onSelect: none,
     onRename: none,
     onMove: none,
@@ -269,7 +270,7 @@ function rowsOf(tree: readonly NodeTree[], buildId: string) {
 }
 
 /** SW-03: Line up steps over two replies: one rebuilt from the grouped build, one made before SW-02 (every step a group of one). */
-function lineUpOfFixture() {
+export function lineUpOfFixture() {
   const reply = (id: string, buildId: string) => ({ id, authorId: id, author: { name: id, handle: id, avatarUrl: null }, attachments: [{ kind: "build", buildId }], replies: [], pinnedBy: null, pinnedAt: null, createdAt: "2026-12-01T00:00:00Z" });
   const thread = { ...reply("maya", "post"), replies: [reply("kit", "kit"), reply("jo", "jo")] };
   const edited = groupedTree.map((node) => (node.id === "g8" ? { ...node, children: node.children.map((child) => ({ ...child, payload: { ...payloadOf(child), source: "KeyError: 'refunds'" } as NodeTree["payload"] })) } : node));

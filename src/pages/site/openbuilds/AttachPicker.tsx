@@ -9,7 +9,7 @@
    the replier's own: each of those rows is `aria-disabled`, its name in `--text-disabled`, with `Mention instead` at its right,
    which puts the maker's @handle in the box. `open` and `size` start the picker open at a size (the Wall's Reply with a build). */
 
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { Segmented } from "@/components/brand/Segmented";
@@ -33,6 +33,9 @@ const SIZES: readonly { value: WorkSize; label: string }[] = [
   { value: "session", label: "Session" },
   { value: "step", label: "Step" },
 ];
+
+/** SW-03b P1: the popover keeps this far inside the window, as the site's other popovers do. */
+export const ATTACH_COLLISION_PADDING = 16;
 
 export const attachableKey = (userId: string, size: WorkSize, query: string) => postKey("listAttachableWork", userId, size, query);
 
@@ -106,6 +109,15 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
   /* SW-03a P4: each step, then its tiles under it. */
   const groups = groupAttachable(work.data ?? []).map((group) => (size === "step" ? { ...group, rows: stepsThenTiles(group.rows) } : group));
   const phone = useIsPhone();
+  /* SW-03b P1: the sheet closes onto the button that opened it, even after a tap that did not focus it (Safari's). */
+  const opener = useRef<HTMLButtonElement>(null);
+  const backToOpener = (event: Event) => {
+    const active = document.activeElement;
+    const moved = active && active !== document.body && !active.closest('[role="dialog"]');
+    if (moved || !opener.current?.isConnected) return;
+    event.preventDefault();
+    opener.current.focus();
+  };
 
   const content = (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -117,7 +129,8 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
             onChange={(event) => setQuery(event.target.value)}
             style={{ boxSizing: "border-box", width: "100%", height: 32, padding: "0 10px", borderRadius: 6, border: `1px solid ${t.controlBorder}`, background: t.well, color: t.text, fontFamily: FIGTREE, fontSize: 15 }}
           />
-          <div style={{ maxHeight: 320, overflowY: "auto" }}>
+          {/* SW-03b P1: on a phone the sheet's body is the one scroller; the popover keeps its own. */}
+          <div data-testid="attach-list" style={phone ? undefined : { maxHeight: 320, overflowY: "auto" }}>
             {work.isError ? (
               /* G30: the shared failed state, with Try again. */
               <div style={{ padding: 8 }}>
@@ -166,10 +179,10 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
   if (phone) {
     return (
       <>
-        <PostControl aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <PostControl ref={opener} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           Attach work
         </PostControl>
-        <PhoneBottomSheet open={open} onOpenChange={setOpen} title="Attach work" height="half" dirty={false}>
+        <PhoneBottomSheet open={open} onOpenChange={setOpen} title="Attach work" height="half" dirty={false} onCloseAutoFocus={backToOpener}>
           <div style={{ padding: "0 12px 12px" }}>{content}</div>
         </PhoneBottomSheet>
       </>
@@ -181,7 +194,7 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
       <PopoverTrigger asChild>
         <PostControl aria-haspopup="dialog">Attach work</PostControl>
       </PopoverTrigger>
-      <PopoverContent align="start" style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
+      <PopoverContent align="start" collisionPadding={ATTACH_COLLISION_PADDING} style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
         {content}
       </PopoverContent>
     </Popover>
