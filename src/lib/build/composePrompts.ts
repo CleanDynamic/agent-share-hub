@@ -206,6 +206,15 @@ export async function takeSuggestion(node: BuildNode, words: { text?: string; mo
   return upsertNode({ ...nodeRow(node), payload: payload as Json });
 }
 
+/**
+ * SW-03a P2: a tile a suggestion added, taken into a step: nested in it (`parent_id`, after its other tiles), as Send with Step n and
+ * Sent together nest one (README Decision 13), with the suggestion's credit on it, so "Suggested by" shows on this tile only.
+ */
+export async function addSentTile(parent: Pick<NodeTree, "id" | "build_id" | "children">, tile: { type: string; title: string | null; payload: Record<string, unknown> }, credit: Record<string, unknown>): Promise<BuildNode> {
+  const last = Math.max(-1, ...(parent.children ?? []).map((child) => child.position ?? -1));
+  return upsertNode({ build_id: parent.build_id, parent_id: parent.id, position: last + 1, type: tile.type, title: tile.title, note: null, payload: { ...tile.payload, credit } as Json });
+}
+
 /** CA-05 P1: say which words of a prompt a reader changes (`payload.changes`); none takes the key off. */
 export async function setPromptChanges(node: BuildNode, ranges: readonly ChangeRange[]): Promise<BuildNode> {
   if (node.type !== PROMPT_TYPE) throw buildLayerError("setPromptChanges", new Error("Only a prompt has words a reader changes."));

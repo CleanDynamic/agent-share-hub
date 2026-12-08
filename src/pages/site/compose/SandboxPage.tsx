@@ -450,7 +450,7 @@ function SandboxPageBody() {
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
   }, [tree, made, order, arriving]);
   /* CS-08: `?use=<comment id>` opens the suggestion beside the builder's step, at the top of the Build column. */
-  const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, current: nodes.current });
+  const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, takeGroup: prompts.takeGroupSuggestion, current: nodes.current });
   const strips =
     sessionEnded || offline || twoTabs.changedElsewhere || useThis ? (
       <Strips>
