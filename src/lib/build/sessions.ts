@@ -16,7 +16,7 @@
 // the calls go through the one cast declared here, as imports.ts does.
 
 import { supabase } from "@/integrations/supabase/client";
-import { itemsOfPrompt, proposalPlacesFiles, type ImportItem } from "./importGroups";
+import { itemsOfPrompt, proposalPlacesFiles, type ImportItem } from "./importItems";
 import { modelLabel } from "@/lib/models/registry";
 import { addSessionToBuild } from "./addSession";
 import { draftsOfImports, listBuildSessionRows } from "./buildSessions";
