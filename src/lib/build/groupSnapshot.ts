@@ -159,7 +159,8 @@ const tilesOf = (snapshot: GroupSnapshot, fallbackNumber: string): Tile[] => [
  */
 export function groupChanges(snapshot: GroupSnapshot, live: GroupSnapshot, liveNumber = live.number ?? ""): GroupChange[] {
   const headNumber = snapshot.number ?? liveNumber;
-  const was: GroupSnapshot = snapshot.was ? { ...snapshot, title: snapshot.was.title, payload: snapshot.was.payload } : snapshot;
+  // SW-03a P1: a suggestion that adds or takes out tiles keeps the group as it was in `was.children`.
+  const was: GroupSnapshot = snapshot.was ? { ...snapshot, title: snapshot.was.title, payload: snapshot.was.payload, ...(snapshot.was.children ? { children: snapshot.was.children } : null) } : snapshot;
   const out: GroupChange[] = [];
   const [beforeHead, ...beforeRest] = tilesOf(was, headNumber);
   const [nowHead, ...nowRest] = tilesOf(live, liveNumber);
@@ -179,7 +180,9 @@ export function groupChanges(snapshot: GroupSnapshot, live: GroupSnapshot, liveN
   });
   beforeRest.forEach((tile, i) => {
     if (pairs.has(i)) return;
-    const j = nowRest.findIndex((one, at) => !taken.has(at) && one.type === tile.type);
+    // A tile a suggestion added is new: it never pairs with a tile of its kind that was taken out.
+    if (isAddedTile(tile.id)) return;
+    const j = nowRest.findIndex((one, at) => !taken.has(at) && one.type === tile.type && !isAddedTile(one.id));
     if (j >= 0) {
       pairs.set(i, j);
       taken.add(j);
@@ -232,4 +235,55 @@ export function groupChangesLine(changes: readonly GroupChange[]): string {
   );
   const added = changes.filter((change) => change.kind === "added").length;
   return [...named, ...(added > 0 ? [GROUP_SNAPSHOT_COPY.added(added)] : [])].join(", ");
+}
+
+/* ── A suggestion that adds or takes out tiles (SW-03a P1) ── */
+
+/** The id a suggestion gives a tile it adds: it has no node yet, and never pairs with a live tile by kind. */
+export const ADDED_TILE_PREFIX = "added-";
+export const isAddedTile = (id: string): boolean => id.startsWith(ADDED_TILE_PREFIX);
+
+/** A tile the commenter adds in the suggestion box: its kind (the composer's add menu key and node type), its name and its words. */
+export interface SuggestedTile {
+  key: string;
+  type: string;
+  name: string;
+  text: string;
+}
+
+/** What the suggestion box changes in a group beside the instruction's words. */
+export interface GroupEdit {
+  added: readonly SuggestedTile[];
+  /** The ids of the tiles taken out. */
+  takenOut: readonly string[];
+}
+
+export const NO_GROUP_EDIT: GroupEdit = { added: [], takenOut: [] };
+
+/**
+ * The group a suggestion proposes, from the live group: the tiles taken out are absent, the kept ones keep their numbers, and each
+ * added tile is a `sent` tile at its place after them ("2.5"), with an `added-` id. The live group is kept as `was.children`, so
+ * `groupChanges` reads the edit as Added and Removed. A live snapshot with no group (an old one, or one over the limit) takes no
+ * tile edits.
+ */
+export function suggestedGroupOf(live: GroupSnapshot, edit: GroupEdit): Pick<GroupFields, "children"> & { wasChildren?: GroupTileSnap[] } {
+  if (!isGroupSnapshot(live) || live.more) return {};
+  const before = live.children ?? [];
+  const kept = before.filter((tile) => !edit.takenOut.includes(tile.id));
+  const head = live.number ?? "";
+  const added: GroupTileSnap[] = edit.added.map((tile, i) => {
+    const at = before.length + 2 + i;
+    return { id: `${ADDED_TILE_PREFIX}${i + 1}`, type: tile.type, title: tile.name.trim() || null, note: null, payload: tile.text.trim() ? { text: tile.text } : {}, role: "sent", at, number: head ? `${head}.${at}` : String(at) };
+  });
+  const children = [...kept, ...added];
+  if (children.length === before.length && edit.added.length === 0) return {};
+  return { children, wasChildren: before };
+}
+
+/** What a suggestion changes, tile by tile: the instruction Edited, a tile Added or Removed. Empty when it changes nothing. */
+export function suggestionChanges(snapshot: GroupSnapshot): GroupChange[] {
+  if (!snapshot.was) return [];
+  const before: GroupSnapshot = { ...snapshot, was: undefined, title: snapshot.was.title, payload: snapshot.was.payload, children: snapshot.was.children ?? snapshot.children };
+  const after: GroupSnapshot = { ...snapshot, was: undefined };
+  return groupChanges(before, after, snapshot.number ?? "");
 }

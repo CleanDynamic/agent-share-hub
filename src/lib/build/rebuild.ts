@@ -684,9 +684,10 @@ export type StepMark =
   | { kind: "unchanged" }
   | { kind: "changed" }
   | { kind: "added" }
-  | { kind: "moved"; from: number }
-  /** Paired by place alone. `sourceTitle` is the source step it was paired with. */
-  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null };
+  /** SW-03a P3: `fromStep` is the group number it had in the source ("3.2") when it moved from one step's group to another. */
+  | { kind: "moved"; from: number; fromStep?: string }
+  /** Paired by place alone. `sourceTitle` is the source step it was paired with; `fromStep` its group number there, when it moved. */
+  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null; fromStep?: string };
 
 export interface RebuildMarks {
   /** Draft node id -> its mark. Every draft node has one. */

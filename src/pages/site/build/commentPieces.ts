@@ -55,6 +55,17 @@ export function buildPieceDirectory({ steps, groups, making, build, files = [] }
 
   const outputs = outputsOfFiles(steps.map((entry) => entry.step), files);
   const top = new Set(steps.map((entry) => entry.step.id));
+  /* SW-03a P1: a file attached to more than one step is a tile of each group: taking it out of one reaches the others. */
+  const holders = new Map<string, string[]>();
+  for (const entry of steps) for (const attachment of entry.step.attachments ?? []) holders.set(attachment.id, [...(holders.get(attachment.id) ?? []), entry.step.number]);
+  const reachOf = (entry: ReaderStep): Record<string, string[]> | null => {
+    const out: Record<string, string[]> = {};
+    for (const attachment of entry.step.attachments ?? []) {
+      const others = (holders.get(attachment.id) ?? []).filter((number) => number !== entry.step.number);
+      if (others.length > 0) out[attachment.id] = others;
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  };
   const add = (view: PieceView) => {
     if (views.has(keyOf(view.key))) return;
     views.set(keyOf(view.key), view);
@@ -80,7 +91,8 @@ export function buildPieceDirectory({ steps, groups, making, build, files = [] }
           made,
         )
       : head;
-    add({ key: { kind: "step", id: step.id }, size: "step", name: `Step ${step.number}`, badge: step.number, title: entry.title, snapshot, ref: { id: step.id, name: `Step ${step.number}` } });
+    const reach = grouped ? reachOf(entry) : null;
+    add({ key: { kind: "step", id: step.id }, size: "step", name: `Step ${step.number}`, badge: step.number, title: entry.title, snapshot, ref: { id: step.id, name: `Step ${step.number}` }, ...(reach ? { reach } : null) });
     titles.set(step.number, entry.title);
     /* An attachment and an output are tiles of the group too: named "Step 1.4", so an output in a comment can come from one. */
     if (!top.has(step.id)) continue;
