@@ -1452,6 +1452,20 @@ export async function keepAsOwnStep(node: BuildNode): Promise<BuildNode> {
   return upsertNode(withPayload(node, { ...payload, own_step: true }));
 }
 
+/**
+ * SW-05a Part 1: "Add to Session 2 setup" from the drop menu. A setup kind is written through `payload.setup` (as `setup.ts` writes
+ * one); a repository is setup by its Usage, so it takes the session and loses any `own_step`. The caller moves it to the top first.
+ */
+export async function makeSetupOf(node: BuildNode, session: string, kind: "repo" | "instructions" | "skill" | "server" | "rule" | "workflow" | "plugin"): Promise<BuildNode> {
+  const payload = { ...payloadOf(node) };
+  if (kind === "repo") {
+    delete payload.own_step;
+    return upsertNode(withPayload(node, { ...payload, session }));
+  }
+  const setup = isRecord(payload.setup) ? payload.setup : {};
+  return upsertNode(withPayload(node, { ...payload, setup: { ...setup, session, kind } as unknown as Json }));
+}
+
 /** SW-04a: a prompt's link to a file taken away; the file stays where it was first sent. */
 export async function removeSentAgain(node: BuildNode, fileId: string): Promise<BuildNode> {
   const current = sentAgainOf(node.payload);

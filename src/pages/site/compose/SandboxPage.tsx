@@ -36,11 +36,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { useFinePointer, useIsPhone } from "@/components/shell/useMinWidth";
 import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
-import type { BuildNode } from "@/lib/build/types";
+import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -116,6 +116,8 @@ import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
+import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
+import type { DropChoiceWrite } from "./BuildList";
 import { opensEditDialog } from "./TileEditDialog";
 import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
@@ -196,6 +198,16 @@ import { reportError } from "@/lib/errors/report";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
 import { DONE } from "@/lib/copy/copy";
+
+/** A node anywhere in the tree, by id. */
+function nodeIn(list: readonly NodeTree[], id: string): NodeTree | null {
+  for (const node of list) {
+    if (node.id === id) return node;
+    const inner = node.children?.length ? nodeIn(node.children, id) : null;
+    if (inner) return inner;
+  }
+  return null;
+}
 
 /** builds.making.sessions, read defensively: it is a json column. */
 function makingSessions(making: unknown): MakingSession[] {
@@ -664,6 +676,14 @@ function SandboxPageBody() {
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
   const [setupOpen, setSetupOpen] = useState<string | null>(null);
   const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
+  /** SW-05a Part 1: how a tile can be setup, for the drop menu's "Add to Session 2 setup". */
+  const setupChoiceById = useCallback(
+    (id: string) => {
+      const step = steps.flatMap(withSentWith).find((one) => one.id === id);
+      return step ? setupChoiceOf(step, nodeIn(tree, id)?.payload) : null;
+    },
+    [steps, tree],
+  );
   const builtOnMap = useMemo(() => Object.values(builtBySessionKey).flat(), [builtBySessionKey]);
   // SW-05a answer 1: the composer lists an unanswered model-context repository under "Not sent with a step", not on the Setup row.
   const setupEntriesByKey = useMemo(() => Object.fromEntries([...setupEntriesOf(tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])), [tree]);
@@ -2826,6 +2846,12 @@ function SandboxPageBody() {
         await prompts.keepOwnStep(fileId);
         afterWrite();
       }),
+    /* SW-05a Part 1: a choice from the drop menu, one edit with one Undo (`writeDropChoice`). */
+    dropChoice: (drop: DropChoiceWrite) =>
+      track(drop.sentence, async () => {
+        await writeDropChoice(drop, tree, { nest: prompts.nest, makeSetup: prompts.makeSetup });
+        afterWrite();
+      }),
     move: (id: string, direction: -1 | 1) => moveOne(id, direction),
     session: (importId: string, workstream?: string) => track(`Added Session ${nextSessionNumber()}`, async () => onAddSession(importId, workstream), { notice: true }),
     startSession: asStep(ADDED.session, onStartSession),
@@ -3174,6 +3200,8 @@ function SandboxPageBody() {
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}
             onNest={stepOf.nest}
+            onDropChoice={stepOf.dropChoice}
+            setupChoiceOf={setupChoiceById}
             onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
             onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
             onSetupPrompt={onSetupPrompt}

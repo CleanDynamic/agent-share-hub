@@ -456,7 +456,9 @@ export function lineUpOf(thread: PostThread, postBuildId: string | null, extras:
     const session = sessionAt[at];
     if (sessionAt.indexOf(session) === at) segments.push({ kind: "setup", session });
     segments.push({ kind: "step", at });
-    if (sessionAt.lastIndexOf(session) === at) (segments.push({ kind: "built", session }), placedSession.add(session));
+    if (sessionAt.lastIndexOf(session) !== at) continue;
+    segments.push({ kind: "built", session });
+    placedSession.add(session);
   }
   for (let session = 0; session < sessions; session += 1) if (!placedSession.has(session) && !sessionAt.includes(session)) segments.push({ kind: "setup", session }, { kind: "built", session });
 

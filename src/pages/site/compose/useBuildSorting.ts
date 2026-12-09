@@ -387,6 +387,12 @@ export interface SortingOptions {
   send: (id: string, parentId: string) => Promise<boolean>;
   /** The line the send ends with. */
   sentLine: (id: string, parentId: string) => string;
+  /**
+   * SW-05a Part 1: a tile let go inside another step (dropped on it, or moved into it by the keys) is not sent with it at once. Given,
+   * it is asked first: true means it takes the drop over (a menu of choices opens), and the List settles back as it was, writing
+   * nothing; false, or absent, sends it as before.
+   */
+  askDrop?: (drop: DropAsk) => boolean;
   /** The line under the build, which is also what a screen reader hears. */
   say: (line: string) => void;
   /** Where an element stands at rest, by its slide id: the List's animator (`ListMotion.restOf`). Without it, boxes are read as drawn. */
@@ -399,6 +405,15 @@ export interface SortingOptions {
   takesFile?: (id: string) => boolean;
   /** UX-02 P3: the polite line for an add from outside. */
   addedLine?: (add: IncomingAdd) => string;
+}
+
+/** SW-05a Part 1: a tile let go inside a step: the step, and where inside it the move would have put it. */
+export interface DropAsk {
+  id: string;
+  parentId: string;
+  index: number;
+  /** Moved by the keys, not the pointer. */
+  viaKeys: boolean;
 }
 
 interface Drag {
@@ -857,6 +872,18 @@ export function useBuildSorting(options: SortingOptions): Sorting {
     if (current.held.type === "tile" || current.held.type === "nested") settleShake.current = current.held.id;
     fadeOut(SETTLE_MS);
     if (viaKeys.current) setRefocus(current.held.id);
+    // SW-05a Part 1: the List asks where it goes first; it settles back as it was while the menu is open.
+    const settleBack = () => {
+      // The menu takes the focus; it gives it back to the tile when it closes.
+      setRefocus(null);
+      setSettleMs(SETTLE_MS);
+      setPending({ model: current.start, held: current.held });
+      window.setTimeout(() => setPending((value) => (value && value.model === current.start ? null : value)), SETTLE_MS + 50);
+    };
+    if (current.send && o.askDrop?.({ id: current.held.id, parentId: current.send, index: Number.MAX_SAFE_INTEGER, viaKeys: viaKeys.current })) {
+      settleBack();
+      return;
+    }
     if (current.send) {
       const target = current.send;
       setSaid(o.sentLine(current.held.id, target));
@@ -872,6 +899,10 @@ export function useBuildSorting(options: SortingOptions): Sorting {
     }
     const was = spotOf(current.start, current.held.id) as Spot;
     const now = spotOf(current.live, current.held.id) as Spot;
+    if (write.kind === "nested" && write.parent && write.parent !== was.parent && write.index !== undefined && o.askDrop?.({ id: current.held.id, parentId: write.parent, index: write.index, viaKeys: viaKeys.current })) {
+      settleBack();
+      return;
+    }
     const crossed = (was.session ?? "") !== (now.session ?? "") || (was.part ?? "") !== (now.part ?? "");
     const move: Move = { kind: (current.held.type === "nested" ? "nested" : current.held.type) as MoveKind, id: current.held.id, from: was, to: now, crossed };
     const line = movedLine(move, o.names);
