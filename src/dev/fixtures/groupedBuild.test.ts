@@ -26,9 +26,9 @@ describe("groupedBuild (SW-00)", () => {
     expect(steps.map((step) => [step.number, step.id, step.kind])).toEqual([
       ["1", "g1", "prompt"],
       ["2", "g8", "prompt"],
-      ["3", "g10", "agent"],
-      ["4", "g11", "check"],
-      ["5", "g14", "prompt"],
+      // SW-05: the agent Step 2 built (g10) is Built in this session and the dependency repository (g19) is setup: neither is numbered.
+      ["3", "g11", "check"],
+      ["4", "g14", "prompt"],
     ]);
     expect(groups.map((group) => group.key)).toEqual([...GROUPED_S]);
     expect(groups.map((group) => group.tool)).toEqual(["Claude", "Claude Code", "ChatGPT"]);
@@ -36,7 +36,7 @@ describe("groupedBuild (SW-00)", () => {
 
   it("holds what was sent with each step in the shapes the code has today", () => {
     const { steps, making } = groupedBuild();
-    const [plan, build, , , hero] = steps;
+    const [plan, build, , hero] = steps;
     // Nested inside the prompt: the dataset and the repository, numbered inside Step 1 (SW-02).
     expect(plan.sentWith?.map((tile) => [tile.id, tile.kind, tile.number])).toEqual([
       ["g2", "dataset", "1.2"],

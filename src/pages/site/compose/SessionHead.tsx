@@ -48,6 +48,9 @@ import { iconButtonSide } from "./modalRecipes";
 import { DM_MONO, textStep } from "@/lib/theme/type";
 import { FAST, STANDARD, prefersReducedMotion } from "@/lib/theme/motion";
 import { EMPTY } from "@/lib/copy/copy";
+import { BottomSheet } from "@/components/shell/BottomSheet";
+import { PLACEMENT_COPY, SETUP_ROW_NAMES, type SetupEntry } from "@/lib/build/placement";
+import { DotLine } from "./refinedPieces";
 export const SESSION_HEAD_COPY = {
   titlePlaceholder: "Add a title",
   noTiles: EMPTY.steps,
@@ -123,6 +126,8 @@ export interface SessionHeadProps {
   /** CS-16: on the build page the session's name opens its window (read only), in the form the width gives a window. */
   onOpenWindow?: () => void;
   onOpenSetup?: (key: string) => void;
+  /** SW-05 Part 1: the session's Setup row is drawn under its facts line (`SetupRow`); the head then has no "Setup 2" of its own. */
+  setupEntries?: readonly SetupEntry[];
   onPickApp?: (key: string, tool: string | null) => void;
   /** Opens the colour picker for the session, anchored to the element. Absent: no colour. */
   onColour?: (anchor: HTMLElement) => void;
@@ -243,7 +248,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, setupEntries, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
@@ -353,7 +358,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
             {SESSION_HEAD_COPY.retry}
           </TextButton>
         ) : null}
-        {session.setupCount && onOpenSetup ? (
+        {session.setupCount && onOpenSetup && !setupEntries?.length ? (
           <TextButton target={phone} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2), flexShrink: 0 }} aria-label={`Setup of session ${session.number}: ${session.setupCount}`} onClick={() => onOpenSetup(session.key)}>
             {`Setup ${session.setupCount}`}
           </TextButton>
@@ -562,5 +567,79 @@ function SameStageRow({ part, phone, onChange }: { part: SessionPartInfo; phone:
       </Menu.CheckboxItem>
       {why.note}
     </>
+  );
+}
+
+/**
+ * SW-05 Part 1: the session's Setup row, under its facts line, in the head's own quiet line (`DotLine`): "Setup", then the items' names,
+ * cut with "and 3 more", each opening its window. Not drawn with no setup. On a phone it is one line, cut with an ellipsis, and opens a
+ * sheet that lists every item as a row.
+ */
+export function SetupRow({ sessionKey, sessionNumber, entries, phone, onOpen }: { sessionKey: string; sessionNumber: number; entries: readonly SetupEntry[]; phone: boolean; onOpen?: (key: string, entry: SetupEntry) => void }) {
+  const [sheet, setSheet] = useState(false);
+  if (entries.length === 0) return null;
+  const label = `${PLACEMENT_COPY.setupOf(sessionNumber)}: ${entries.map((entry) => entry.name).join(", ")}`;
+  const linkStyle = { ...text(textStep.meta, 400, t.text2), background: "none", border: 0, padding: 0, margin: 0, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line, borderRadius: 4 } as const;
+  if (phone) {
+    return (
+      <>
+        <DotLine testId="setup-row">
+          <button type="button" data-testid="setup-row-open" aria-haspopup="dialog" aria-label={label} onClick={() => setSheet(true)} style={{ ...linkStyle, textDecoration: "none", display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", minHeight: 30 }}>
+            <span style={{ color: t.label }}>{PLACEMENT_COPY.setup}</span> {entries.map((entry) => entry.name).join(", ")}
+          </button>
+        </DotLine>
+        <BottomSheet open={sheet} onOpenChange={setSheet} title={PLACEMENT_COPY.setupOf(sessionNumber)}>
+          <div data-testid="setup-sheet" style={{ display: "flex", flexDirection: "column" }}>
+            {entries.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                data-testid="setup-sheet-row"
+                onClick={() => {
+                  setSheet(false);
+                  onOpen?.(sessionKey, entry);
+                }}
+                style={{ ...menuItem(Boolean(onOpen), true), display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 2, background: "none", border: 0, width: "100%", textAlign: "left" }}
+              >
+                <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{entry.name}</span>
+                <span style={text(textStep.meta, 400, t.label)}>{entry.kind}</span>
+              </button>
+            ))}
+          </div>
+        </BottomSheet>
+      </>
+    );
+  }
+  const shown = entries.length > SETUP_ROW_NAMES + 1 ? entries.slice(0, SETUP_ROW_NAMES) : entries;
+  const rest = entries.length - shown.length;
+  return (
+    <DotLine testId="setup-row">
+      <span role="group" aria-label={label} style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 4, rowGap: 2 }}>
+        <span style={{ color: t.label }}>{PLACEMENT_COPY.setup}</span>
+        {shown.map((entry, i) => (
+          <span key={entry.id} style={{ whiteSpace: "nowrap" }}>
+            {onOpen ? (
+              <button type="button" data-testid="setup-row-item" aria-haspopup="dialog" onClick={() => onOpen(sessionKey, entry)} style={linkStyle}>
+                {entry.name}
+              </button>
+            ) : (
+              <span data-testid="setup-row-item">{entry.name}</span>
+            )}
+            {/* SW-05a answer 1: a model-context repository not yet sent with a step is labelled by its Usage. */}
+            {entry.context ? <span data-testid="setup-row-usage" style={{ color: t.label }}>{` · ${entry.kind}`}</span> : null}
+            {i < shown.length - 1 ? (i === shown.length - 2 && rest === 0 ? " and" : ",") : null}
+          </span>
+        ))}
+        {rest > 0 ? (
+          onOpen ? (
+            <button type="button" data-testid="setup-row-more" onClick={() => onOpen(sessionKey, entries[shown.length])} style={linkStyle}>
+              {PLACEMENT_COPY.more(rest)}
+            </button>
+          ) : (
+            <span data-testid="setup-row-more">{PLACEMENT_COPY.more(rest)}</span>
+          )
+        ) : null}
+      </span>
+    </DotLine>
   );
 }

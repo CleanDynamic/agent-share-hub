@@ -164,6 +164,8 @@ export interface Step {
   tool: string | null;
   /** SV-07 P7, a prompt only: Claude Code's summary of an earlier session, drawn as a Summary tile and counted as no prompt. */
   summary?: true;
+  /** SW-05 Part 4, a prompt only: the event that started it ("New ticket in Zendesk", `payload.trigger.event`). */
+  trigger?: string;
   runs: Runs | null;
   uses: Use[];
   /** Suggestions the maker dismissed, as "<kind>:<node_id>". */
@@ -489,6 +491,14 @@ const payloadOf = (node: Pick<BuildNode, "payload">): Payload => (isRecord(node.
 
 const stringOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
 
+/** SW-05a answer 2: the event that started a step, `payload.trigger.event`, trimmed; null when there is none. */
+export const triggerEventOf = (payload: Record<string, unknown>): string | null => {
+  const trigger = payload.trigger;
+  if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) return null;
+  const event = (trigger as Record<string, unknown>).event;
+  return typeof event === "string" && event.trim() ? event.trim() : null;
+};
+
 // G4: a refusal is our own sentence, so the screen may show it (screenError reads ShownError through the cause chain).
 const refuse = (operation: string, message: string): Error => buildLayerError(operation, new ShownError(message));
 
@@ -700,6 +710,53 @@ export const kindOfNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }
 
 const isStepNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): boolean =>
   (node.type in KIND_OF_TYPE && (node.type !== CHECK_TYPE || isCheckPayload(node.payload)) && (node.type !== RETRIEVAL_TYPE || isRetrievalTile(node.payload)) && !isSetupNode(node.payload)) || isStepTile(node);
+
+/**
+ * SW-05 (README Decisions 3, 13, 16): the kinds a session can make as its output. One the builder set up and used is a step; one whose
+ * `payload.made_by` is set was made by the session and is "Built in this session", unnumbered, below the session's steps.
+ */
+export const BUILT_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(["agent", "team", "retrieval", "decision"]);
+
+/** SW-05: a top-level node a session made as its output (an agent, team, retrieval or decision with `made_by`). Never a File. */
+export const isBuiltNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => {
+  const kind = kindOfNode(node);
+  return node.parent_id === null && kind !== undefined && BUILT_KINDS.has(kind) && isStepNode(node) && madeByOf(node as Pick<BuildNode, "payload">) !== null;
+};
+
+/** SW-05 Part 2: the usages of a repository that make it part of the session's setup when no step names it. */
+export const REPO_SETUP_USAGES: ReadonlySet<string> = new Set(["dependency", "tool", "docs", "copied", "fork"]);
+
+/** A repository tile's usages, as stored (`payload.usage`, `REPO_USAGES` in sourceTiles.ts). */
+export const repoUsagesOf = (node: { payload?: unknown }): string[] =>
+  isRecord(node.payload) && Array.isArray(node.payload.usage) ? node.payload.usage.filter((use): use is string => typeof use === "string") : [];
+
+/**
+ * SW-05 Part 2: a repository tile at the top of the build that is setup by its Usage: Installed as a dependency, Ran as a tool or MCP
+ * server, Followed its documentation, or Copied or Forked with no step named (a repository sent with a step is nested in it). One
+ * Provided as model context needs a step to be sent with, so it stays a step; one with no Usage stays where it is. Needs a session.
+ */
+export const isSetupRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => {
+  if (node.parent_id !== null || node.type !== REPO_TYPE || !isStepTile(node)) return false;
+  const usages = repoUsagesOf(node);
+  return usages.length > 0 && usages.every((use) => REPO_SETUP_USAGES.has(use)) && isRecord(node.payload) && typeof node.payload.session === "string" && node.payload.session.length > 0;
+};
+
+/** SW-05a answer 1: the Usage of a repository that needs a step to be sent with ("Provided as model context"). */
+export const REPO_CONTEXT_USAGE = "context";
+
+/**
+ * SW-05a answer 1: a repository Provided as model context, at the top of the build, in a session, that the builder has not answered.
+ * It is never a step of its own by guess: it keeps its place, unnumbered, under the session's "Not sent with a step" until it is sent
+ * with a step (nested, so no longer at the top) or left as its own step (`payload.own_step`, after which it is a numbered step).
+ */
+export const isContextRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => {
+  if (node.parent_id !== null || node.type !== REPO_TYPE || !isStepTile(node) || !isRecord(node.payload)) return false;
+  if (node.payload.own_step === true || typeof node.payload.session !== "string" || !node.payload.session) return false;
+  return repoUsagesOf(node).includes(REPO_CONTEXT_USAGE);
+};
+
+/** SW-05: a top-level node that is drawn somewhere other than among the numbered steps: built in a session, or setup. */
+export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => isBuiltNode(node) || isSetupRepoNode(node) || isContextRepoNode(node);
 
 const numberOf = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
@@ -1023,7 +1080,10 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   // F42: a prompt is called by its first eight words until its maker names it (its place is the number badge, its session is
   // not repeated). SV-07 P7: Claude Code's summary of an earlier session is a Summary tile, "Summary of an earlier chat".
   const summary = kind === "prompt" && isSummaryPayload(payload);
-  const defaultTitle = summary ? SUMMARY_COPY.title : kind === "prompt" ? promptTitleOf(text, number) : defaultTitleFor(kind, payload);
+  // SW-05 Part 4, SW-05a answer 2: a prompt an event started is a Trigger, called by its event (`payload.trigger.event`). A
+  // `payload.trigger` with no event is not a trigger. Its words, if any, stay its text.
+  const trigger = kind === "prompt" ? triggerEventOf(payload) : null;
+  const defaultTitle = summary ? SUMMARY_COPY.title : trigger ? trigger : kind === "prompt" ? promptTitleOf(text, number) : defaultTitleFor(kind, payload);
   const import_ = isRecord(node.source_ref) ? node.source_ref.import_session_id : undefined;
   const tool = kind === "tool" ? stringOf(payload.service) : stringOf(payload.tool);
   const where = kind === "manual" ? manualWhereOf(payload) : null;
@@ -1047,6 +1107,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(node.is_gap ? { stillOpen: gapProblem(node.payload) } : null),
     ...(titledBoxesOf(payload).length > 0 ? { boxes: titledBoxesOf(payload) } : null),
     ...(summary ? { summary: true as const } : null),
+    ...(trigger ? { trigger } : null),
     ...(kind === "manual" ? { mediaId: stringOf(payload.media_id), lines: manualLinesOf(text), ...(where ? { where } : null) } : null),
     ...((kind === "prompt" || kind === "agent" || kind === "code") && modelRunOf(payload.modelRun) ? { modelRun: modelRunOf(payload.modelRun) as ModelRun } : null),
     ...(kind === "prompt" && changesOf(payload, text).length > 0 ? { changes: changesOf(payload, text) } : null),
@@ -1234,8 +1295,30 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
 export function buildSteps(tree: readonly NodeTree[]): Step[] {
   // A File tile that is one prompt's attachment is drawn inside that prompt, not as a step of its own.
   const owners = attachmentOwners(tree);
-  const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id)));
+  // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
+  const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node)));
   return withAttachments(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), tree, owners);
+}
+
+/**
+ * SW-05 Part 3: what each session built, as unnumbered steps read like any other (an agent with its instructions and prompts, a team
+ * with its agents), in their stored order. `madeBy` is the step its `made_by` names, or null when it names no step of the build.
+ */
+export function builtSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
+  const steps = buildSteps(tree);
+  const ids = new Set(treeNodes(tree).map((node) => node.id));
+  const numbered = new Set<string>();
+  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
+  visit(steps);
+  return byPosition(tree.filter(isBuiltNode)).map((node) => {
+    const made = madeByOf(node);
+    return { step: readStep(node, "", kindOfNode(node) as StepKind, 0), madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
+  });
+}
+
+/** SW-05a answer 1: the repositories Provided as model context not yet answered, as unnumbered steps, in their stored order. */
+export function contextRepoSteps(tree: readonly NodeTree[]): Step[] {
+  return byPosition(tree.filter(isContextRepoNode)).map((node) => readStep(node, "", "repo", 0));
 }
 
 const treeNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...treeNodes(node.children ?? [])]);
@@ -1356,6 +1439,31 @@ export async function placeFile(node: BuildNode): Promise<BuildNode> {
   if (payload.unplaced !== true) return node;
   delete payload.unplaced;
   return upsertNode(withPayload(node, payload));
+}
+
+/**
+ * SW-04a, SW-05a answer 1: "Leave as its own step", the builder's answer for a tile under "Not sent with a step". A file the reader
+ * could not place loses `payload.unplaced`; a repository Provided as model context gains `payload.own_step` and is numbered from then on.
+ */
+export async function keepAsOwnStep(node: BuildNode): Promise<BuildNode> {
+  if (node.type !== REPO_TYPE) return placeFile(node);
+  const payload = payloadOf(node);
+  if (payload.own_step === true) return node;
+  return upsertNode(withPayload(node, { ...payload, own_step: true }));
+}
+
+/**
+ * SW-05a Part 1: "Add to Session 2 setup" from the drop menu. A setup kind is written through `payload.setup` (as `setup.ts` writes
+ * one); a repository is setup by its Usage, so it takes the session and loses any `own_step`. The caller moves it to the top first.
+ */
+export async function makeSetupOf(node: BuildNode, session: string, kind: "repo" | "instructions" | "skill" | "server" | "rule" | "workflow" | "plugin"): Promise<BuildNode> {
+  const payload = { ...payloadOf(node) };
+  if (kind === "repo") {
+    delete payload.own_step;
+    return upsertNode(withPayload(node, { ...payload, session }));
+  }
+  const setup = isRecord(payload.setup) ? payload.setup : {};
+  return upsertNode(withPayload(node, { ...payload, setup: { ...setup, session, kind } as unknown as Json }));
 }
 
 /** SW-04a: a prompt's link to a file taken away; the file stays where it was first sent. */
@@ -2685,6 +2793,14 @@ function checkPayload(operation: string, input: CheckInput, tree: readonly NodeT
 /** The top-level steps of a tree, in order: the rows that are numbered. */
 export function topSteps<T extends Pick<BuildNode, "parent_id" | "position" | "type"> & { payload?: unknown }>(tree: readonly T[]): T[] {
   return byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node)));
+}
+
+/**
+ * SW-05: the top-level steps that take a number, in order: `topSteps` without what sits off the steps (built in a session, a repository
+ * placed as setup). What reads flat rows (a feed card, a post, a comment's label) numbers through this, as `buildSteps` does.
+ */
+export function numberedSteps<T extends Pick<BuildNode, "parent_id" | "position" | "type"> & { payload?: unknown }>(tree: readonly T[]): T[] {
+  return topSteps(tree).filter((node) => !sitsOffSteps(node));
 }
 
 /**

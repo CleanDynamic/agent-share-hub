@@ -28,15 +28,19 @@ import { tilesOf } from "@/components/post/postCardModel";
 import { LineUpTable } from "@/pages/site/openbuilds/LineUpSteps";
 import { lineUpOf } from "@/pages/site/openbuilds/postModel";
 import { tileView } from "@/dev/fixtures/detailsKinds";
-import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree, groupedTree } from "@/dev/fixtures/grouped";
+import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree, groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
+import { changeSet, serialiseChangeSet } from "@/lib/build/rebuild";
+import { deltaLine } from "@/pages/site/build/buildModel";
+import { CreditBox } from "@/pages/site/rebuild/ReadinessPanel";
 import { groupOutputs, sentTogetherOf, STEP_GROUP_COPY, stepGroupsOf } from "@/lib/build/stepGroups";
 import { applyWrite } from "@/lib/build/moveMemory";
 import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { groupKey, groupOfStep, nestRefusal, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
-import type { NodeTree } from "@/lib/build/types";
+import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
+import type { BuildRecord, NodeTree } from "@/lib/build/types";
 import type { LibrarySavedItem } from "@/lib/library/savedItems";
 import { countsOf, nestComments, type BuildComment } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
@@ -73,6 +77,9 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
   const map = readerMap(tree as NodeTree[], making, new Map());
   return {
     steps: reading,
+    // SW-05: Session 2's built agent and its Setup row.
+    built: readerBuilt(tree as NodeTree[], making, new Map()),
+    setup: Object.fromEntries(setupEntriesOf(tree as NodeTree[])),
     results: readerResults(tree as NodeTree[], new Map()),
     need: whatYouNeed(reading, tree as NodeTree[], making, new Map()),
     counts: buildCounts(reading),
@@ -102,6 +109,9 @@ function ComposerList({ steps, groups, making, phone, selectedId, tree }: { step
     results: [],
     selectedId,
     outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
+    // SW-05: Session 2's Setup row and the agent it built.
+    built: tree ? Object.fromEntries(builtBySession(tree, steps)) : undefined,
+    setupEntries: tree ? Object.fromEntries(setupEntriesOf(tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     onSelect: none,
     onRename: none,
@@ -263,7 +273,7 @@ const payloadOf = (node: NodeTree) => (node.payload ?? {}) as Record<string, unk
 function rowsOf(tree: readonly NodeTree[], buildId: string) {
   return flatTree(tree).map((node) => {
     const payload = payloadOf(node);
-    return { id: node.id, build_id: buildId, parent_id: node.parent_id, type: node.type, title: node.title, position: node.position, is_gap: false, tested: payload.tested ?? null, setup: payload.setup ?? null, step: payload.step ?? null, text: typeof payload.text === "string" ? payload.text : null, source: typeof payload.source === "string" ? payload.source : null, session: null, made_by: typeof payload.made_by === "string" ? payload.made_by : null };
+    return { id: node.id, build_id: buildId, parent_id: node.parent_id, type: node.type, title: node.title, position: node.position, is_gap: false, tested: payload.tested ?? null, setup: payload.setup ?? null, step: payload.step ?? null, text: typeof payload.text === "string" ? payload.text : null, source: typeof payload.source === "string" ? payload.source : null, session: typeof payload.session === "string" ? payload.session : null, made_by: typeof payload.made_by === "string" ? payload.made_by : null, usage: payload.usage ?? null, own_step: payload.own_step ?? null };
   });
 }
 
@@ -429,5 +439,22 @@ export function GroupedCommentsShot({ view, phone }: { view: BuildStepsView; pho
         <StepsList view={view} phone={phone} announce={none} />
       </div>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * SW-05a Part 3: the Δ line of a rebuild of the grouped build that changed only the agent Session 2 built, as the rebuild's
+ * credit box draws it. The line names the agent by `pieceLabel` ("Ticket router · Built in Session 2"), not by its title alone.
+ */
+export function Sw05aDeltaShot() {
+  const credit = useMemo(() => {
+    const record = (id: string, tree: NodeTree[]) => ({ build: { id, making: groupedMaking, root_build_id: null } as never, tree, tray: [], events: [], nodeTypes: [] }) as unknown as BuildRecord;
+    const draft = groupedTree.map((node) => (node.id === "g10" ? { ...node, payload: { ...payloadOf(node), system_prompt: "Read each new ticket and send it to billing, delivery or product. Mark refunds urgent." } as NodeTree["payload"] } : node));
+    return { title: "A ticket router in three sessions", handle: "maya", delta: deltaLine(serialiseChangeSet(changeSet(record("post", groupedTree), record("kit", draft)))) };
+  }, []);
+  return (
+    <div data-testid="sw05a-delta" style={{ background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: 12, padding: 16 }}>
+      <CreditBox credit={credit} />
+    </div>
   );
 }

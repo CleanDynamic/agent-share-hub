@@ -24,6 +24,8 @@ import { createContext, Fragment, forwardRef, memo, useContext, useCallback, use
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { outputsOfFiles } from "@/lib/build/stepGroups";
+import { placeBuiltOnMap } from "@/lib/build/mapBuilt";
+import type { BuiltPiece } from "@/lib/build/placement";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure, type Rect } from "@/lib/build/mapGeometry";
 import { boxes, drawnFrames, MAP_LIMITS, nodeById, setCollapsed, type DrawnFrame, type MapBox, type MapEnd, type MapLayout, type MapNode, type MapRegion, type MapTilePart } from "@/lib/build/mapLayout";
 import { hiddenCount, MAP_LINES_COPY, mapLinks, outlineOf, routeLines, type MapLine, type MapRoute } from "@/lib/build/mapLines";
@@ -72,6 +74,7 @@ import { t } from "@/lib/theme/tokens";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { EXPLANATION_FIELD_COPY, ExplanationField } from "./ExplanationField";
 import { StepTile } from "./StepTile";
+import { BuiltTile } from "./BuiltPieces";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { MoreHorizontal } from "lucide-react";
 import { useMapNear } from "./useMapNear";
@@ -105,6 +108,11 @@ export interface MapCanvasProps {
   making: unknown;
   /** The build's Results: not steps, so given beside them (`ListResult`). */
   results?: ListResult[];
+  /**
+   * SW-05a Part 2: what each session built (`builtBySession`): not steps, so given beside them. Each is drawn in its session's box
+   * after the session's last step, unnumbered, as the List's compact built tile, with no line to it. Never stored in the layout.
+   */
+  built?: readonly BuiltPiece[];
   mode: "maker" | "reader";
   /** MS-06: the editor's selection, node or tile ids. */
   selected?: readonly string[];
@@ -202,6 +210,7 @@ function withoutRemoved(layout: MapLayout, exists: (id: string) => boolean): Map
 
 
 const NONE: readonly string[] = [];
+const NO_BUILT: readonly BuiltPiece[] = [];
 
 /** SW-03 P1: the files each step made, by step id, for the map's tiles to count in their feet ("2 outputs"). */
 const MapOutputsContext = createContext<ReturnType<typeof outputsOfFiles>>({});
@@ -213,6 +222,7 @@ export function MapCanvas({
   files,
   making,
   results = [],
+  built = NO_BUILT,
   mode,
   selected = NONE,
   onSelect,
@@ -251,7 +261,8 @@ export function MapCanvas({
   /* ── the build ── */
   const stepById = useMemo(() => new Map(steps.map((step) => [step.id, step])), [steps]);
   const resultById = useMemo(() => new Map(results.map((result) => [result.id, result])), [results]);
-  const exists = useCallback((id: string) => stepById.has(id) || resultById.has(id), [stepById, resultById]);
+  const builtById = useMemo(() => new Map(built.map((piece) => [piece.step.id, piece])), [built]);
+  const exists = useCallback((id: string) => stepById.has(id) || resultById.has(id) || builtById.has(id), [stepById, resultById, builtById]);
   const model = useMemo(() => {
     const made = sessionMapFor({ groups, steps, files, making });
     // A session's title is the maker's (`sessions_meta`) when its group has none.
@@ -269,8 +280,14 @@ export function MapCanvas({
       const group = from ? out.get(from.id) : undefined;
       if (group) out.set(result.id, group);
     }
+    for (const piece of built) {
+      const group = groups.find((each) => groupKey(each) === piece.session) ?? (piece.madeBy ? out.get(piece.madeBy.id) : undefined);
+      if (group) out.set(piece.step.id, group);
+    }
     return out;
-  }, [steps, groups, results]);
+  }, [steps, groups, results, built]);
+  /** SW-05a Part 2: a session's number, for a built piece's "Built in Session 2". */
+  const sessionNumberOfTile = useCallback((id: string) => sessionOfTile.get(id)?.number ?? null, [sessionOfTile]);
 
   /* ── the layout at the width it is drawn ── */
   useLayoutEffect(() => {
@@ -289,12 +306,31 @@ export function MapCanvas({
       const at = steps.findIndex((step) => step.id === id);
       if (at >= 0) return at;
       const result = results.findIndex((each) => each.id === id);
-      return result >= 0 ? steps.length + result : -1;
+      if (result >= 0) return steps.length + result;
+      // SW-05a Part 2: a built piece follows its session's last step.
+      const piece = builtById.get(id);
+      if (!piece) return -1;
+      const last = steps.reduce((found, step, i) => (sessionOfTile.get(step.id) && sessionOfTile.get(step.id) === sessionOfTile.get(id) ? i : found), -1);
+      return (last >= 0 ? last : steps.findIndex((step) => step.id === piece.madeBy?.id)) + 0.5;
     },
-    [steps, results],
+    [steps, results, builtById, sessionOfTile],
+  );
+  /** SW-05a Part 2: the stored layout with each built piece after its session's last step; drawn, never stored. */
+  const withBuilt = useMemo(
+    () =>
+      placeBuiltOnMap(
+        stored,
+        built.map((piece) => ({ id: piece.step.id, session: piece.session, madeBy: piece.madeBy?.id ?? null })),
+        steps.map((step) => step.id),
+        (id) => {
+          const group = sessionOfTile.get(id);
+          return group ? groupKey(group) : undefined;
+        },
+      ),
+    [stored, built, steps, sessionOfTile],
   );
   const layout = useMemo(() => {
-    const stripped = reader ? withoutRemoved(stored, exists) : stored;
+    const stripped = reader ? withoutRemoved(withBuilt, exists) : withBuilt;
     const unfolded = reader && opened.size ? setCollapsed(stripped, [...opened], false) : null;
     const shown = unfolded?.ok ? unfolded.layout : stripped;
     // MS-13: a phone's stack is worked out from the stored map and the build's order; nothing else is stored for it.
@@ -302,7 +338,7 @@ export function MapCanvas({
     // A reader's canvas takes the reader's width, never wider than the maker's; proportions scale it (a phone stacks, above).
     const width = reader && room > 0 ? Math.max(MAP_WIDTH.min, Math.min(stored.width, room)) : stored.width;
     return width === shown.width ? shown : { ...shown, width };
-  }, [stored, reader, exists, room, opened, stack, buildIndex]);
+  }, [stored, withBuilt, reader, exists, room, opened, stack, buildIndex]);
 
   /* ── MS-07b: which regions draw a frame ── */
   const drawn = useMemo(() => drawnFrames(layout), [layout]);
@@ -665,6 +701,8 @@ export function MapCanvas({
               exists={exists}
               stepById={stepById}
               resultById={resultById}
+              builtById={builtById}
+              sessionNumberOf={sessionNumberOfTile}
               steps={steps}
               order={order}
               describe={describe}
@@ -696,7 +734,7 @@ export function MapCanvas({
           {MAP_LINES_COPY.hiddenCounter(hidden)}
         </p>
       ) : null}
-      <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} steps={steps} badgeOf={badgeOf} scope={scope} words={words} pieces={pieces} />
+      <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} builtById={builtById} sessionNumberOf={sessionNumberOfTile} steps={steps} badgeOf={badgeOf} scope={scope} words={words} pieces={pieces} />
     </div>
     </MapOutputsContext.Provider>
   );
@@ -725,6 +763,8 @@ function MeasuringLayer({
   headOf,
   stepById,
   resultById,
+  builtById,
+  sessionNumberOf,
   steps,
   badgeOf,
   scope,
@@ -738,6 +778,8 @@ function MeasuringLayer({
   headOf: (box: MapBox) => BoxHead;
   stepById: ReadonlyMap<string, Step>;
   resultById: ReadonlyMap<string, ListResult>;
+  builtById: ReadonlyMap<string, BuiltPiece>;
+  sessionNumberOf: (id: string) => number | null;
   steps: Step[];
   badgeOf: (id: string) => string | undefined;
   scope: CSSProperties;
@@ -749,9 +791,12 @@ function MeasuringLayer({
       {tiles.map((request) => {
         const step = stepById.get(request.id);
         const result = resultById.get(request.id);
+        const piece = builtById.get(request.id);
         return (
           <div key={request.key} data-measure={request.key} data-measure-tile="" style={{ width: request.width, position: "absolute" }}>
-            {step ? (
+            {piece ? (
+              <BuiltTile piece={piece} sessionNumber={sessionNumberOf(piece.step.id)} phone={false} selected={false} onSelect={() => undefined} />
+            ) : step ? (
               <>
                 <StepTile tile={{ step }} steps={steps} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} />
                 <TileWords words={words?.get(step.id)} />
@@ -885,6 +930,8 @@ function BoxItemView({
   exists,
   stepById,
   resultById,
+  builtById,
+  sessionNumberOf,
   steps,
   order,
   describe,
@@ -915,6 +962,9 @@ function BoxItemView({
   exists: (id: string) => boolean;
   stepById: ReadonlyMap<string, Step>;
   resultById: ReadonlyMap<string, ListResult>;
+  /** SW-05a Part 2: what the session built, drawn as the List's compact built tile. */
+  builtById: ReadonlyMap<string, BuiltPiece>;
+  sessionNumberOf: (id: string) => number | null;
   steps: Step[];
   order: string[];
   describe: ReadonlyMap<string, string[]>;
@@ -1085,6 +1135,7 @@ function BoxItemView({
               const slot = geometry.tiles[id];
               const step = stepById.get(id);
               const result = resultById.get(id);
+              const piece = builtById.get(id);
               const words = describe.get(id);
               const descriptionId = `map-tile-${box.id}-${id}`;
               return (
@@ -1096,10 +1147,10 @@ function BoxItemView({
                   data-selected={selected.includes(id) || undefined}
                   role="listitem"
                   tabIndex={onSelectBox ? -1 : undefined}
-                  onPointerDown={onPress && exists(id) ? (event) => onPress({ tile: id }, event) : undefined}
-                  onClick={onSelectBox && !step && !result ? () => onClick(id) : undefined}
+                  onPointerDown={onPress && exists(id) && !piece ? (event) => onPress({ tile: id }, event) : undefined}
+                  onClick={onSelectBox && !step && !result && !piece ? () => onClick(id) : undefined}
                   onKeyDown={
-                    onSelectBox && !step && !result
+                    onSelectBox && !step && !result && !piece
                       ? (event) => {
                           if (event.target !== event.currentTarget || event.key !== " ") return;
                           event.preventDefault();
@@ -1109,7 +1160,9 @@ function BoxItemView({
                   }
                   style={{ ...tileScope, position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
-                  {step ? (
+                  {piece ? (
+                    <BuiltTile piece={piece} sessionNumber={sessionNumberOf(id)} phone={false} selected={selected.includes(id)} onSelect={onClick} />
+                  ) : step ? (
                     <>
                       <StepTile tile={{ step }} steps={steps} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} />
                       <TileWords words={tileWords?.get(id)} />

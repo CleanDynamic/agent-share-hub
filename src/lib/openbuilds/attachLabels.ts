@@ -4,7 +4,7 @@
 //   * Published work uses the reader's: "Step 3 · Code · Rubric", "Session 2 · Claude Code", "Part B · Support agent".
 //   * Another person's is credited: "@kit · Resume screener".
 
-import { kindOfNode, topSteps } from "@/lib/build/graph";
+import { kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
@@ -32,9 +32,13 @@ interface NodeRow {
   setup: unknown;
   step: unknown;
   session: string | null;
+  /** SW-05: read so that a piece built in a session or a repository placed as setup is not counted among the numbered steps. */
+  made_by?: string | null;
+  usage?: unknown;
+  own_step?: unknown;
 }
 
-const NODE_COLUMNS = "id, build_id, parent_id, type, title, position, tested:payload->tested, setup:payload->setup, step:payload->step, session:payload->>session";
+const NODE_COLUMNS = "id, build_id, parent_id, type, title, position, tested:payload->tested, setup:payload->setup, step:payload->step, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
 
 export async function labelAttachable(works: readonly AttachableWork[]): Promise<LabelledWork[]> {
   if (works.length === 0) return [];
@@ -78,7 +82,7 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
 
     // A step: its place among the build's top-level steps.
     const rows = byBuild.get(work.buildId) ?? [];
-    const tops = topSteps(rows.map((row) => ({ ...row, payload: { tested: row.tested, setup: row.setup, step: row.step } })));
+    const tops = numberedSteps(rows.map((row) => ({ ...row, payload: { tested: row.tested, setup: row.setup, step: row.step, made_by: row.made_by, usage: row.usage, own_step: row.own_step, session: row.session } })));
     const at = tops.findIndex((row) => row.id === work.nodeId);
     const row = at >= 0 ? tops[at] : undefined;
     const kindKey = row ? kindOfNode(row) : undefined;

@@ -70,6 +70,13 @@ const CLAUDE_CODE = HARNESS_MAP.find((entry) => entry.harness === "claude-code")
 /** SV-27 P6: "Install the email-triage skill from ClawHub." */
 export const installLine = (item: Pick<ReaderSetupItem, "name" | "registry" | "skillName">): string => `Install the ${item.skillName ?? item.name} skill from ${item.registry ?? "its registry"}.`;
 
+/**
+ * SW-05 Part 5: the repositories placed as a session's setup by their Usage (`setupEntriesOf`), as the folder's REPOSITORIES.md: one
+ * line each, listed once. A repository sent with a step is that step's, never here. Null when there are none.
+ */
+export const repositoriesFile = (names: readonly string[]): ZipEntry | null =>
+  names.length > 0 ? { path: "REPOSITORIES.md", data: new TextEncoder().encode(`# Repositories in the setup\n\n${[...new Set(names)].map((name) => `- ${name}`).join("\n")}\n`) } : null;
+
 /** SV-30 P5: the plugins a folder asks to install: each as its install line, never as the plugin's files. Null when there are none. */
 export const pluginsToInstall = (items: readonly ReaderSetupItem[]): string | null => {
   const lines = items.filter((item) => item.kind === "plugin" && item.plugin && !item.notShared).map((item) => pluginInstallLine(item.name, item.plugin as NonNullable<ReaderSetupItem["plugin"]>));

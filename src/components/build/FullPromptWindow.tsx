@@ -31,6 +31,7 @@
    a 5-row area), a "Response" block ("240 of 4,000 characters"), the Optional section (Model settings, Variables) and the
    footer ("Esc Close · ← → Previous or next prompt", Done). */
 
+import { STEP_KIND_COPY, instructionWord } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
@@ -60,7 +61,7 @@ import { SessionSettingsLine } from "./SessionSettingsLine";
 import { toolFor } from "@/lib/tools/registry";
 import { ExpandButton, PromptReaderSections, boxTitleOf, readerSectionsOf, READER_SECTION_COPY } from "./readerSections";
 import { Notepad } from "@/components/brand/Notepad";
-import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
+import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, TRIGGER_EVENT_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
@@ -214,7 +215,8 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   /** F56: the title is the step's identifier, "Step 11". CA-15 P2, F56: one grey line, "Step 11 · 8 of 20 in Session 2 · Claude · 7 Oct 2026"; the position in the session is said here and nowhere else. */
   const name = stepLabel(step.number);
   // SW-02: the kind follows the number; a tile inside a step says which step it is part of instead of a position.
-  const kindWord = isInstructions(step) ? null : KIND_NAME.prompt;
+  // SW-05 Part 4: "Prompt" for every harness, "Trigger" for a step an event started (`STEP_KIND_COPY`); the harness follows.
+  const kindWord = isInstructions(step) ? null : instructionWord(step);
   const line = [
     name,
     kindWord,
@@ -242,7 +244,7 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
   const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
   const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
-  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [kindWord, tool, when || null].filter(Boolean).join(" · ") };
 }
 
 /* ── the refined look (UI-P94) ── */
@@ -432,6 +434,7 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   const maker = mode === "maker" && Boolean(onExtras);
   const settings: PromptSettings = step.settings ?? { model: "", effort: "default", instructions: "" };
   const [instructions, setInstructions] = useState(settings.instructions);
+  const [event, setEvent] = useState(step.trigger ?? "");
   const [described, setDescribed] = useState<Record<string, string>>({});
   const variables = variablesFor(step.text, step.variables ?? []);
   // A reader of a message reads its model and effort in the meta line under the text, so this row does not say them again.
@@ -486,6 +489,20 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
         />
       </OptionalField>
       )}
+      {/* SW-05a Part 5: an event that started the step makes it a Trigger titled by the event; cleared, it is a Prompt again. */}
+      <OptionalField name={STEP_KIND_COPY.startedBy} summary={summaryOf(step.trigger)} phone={phone}>
+        <BlockHead label={STEP_KIND_COPY.whatStarted} htmlFor={`trigger-${step.id}`} />
+        <FieldInput
+          id={`trigger-${step.id}`}
+          phone={phone}
+          maxLength={TRIGGER_EVENT_MAX}
+          value={event}
+          onChange={(change) => setEvent(change.target.value)}
+          onBlur={() => {
+            if (event.trim() !== (step.trigger ?? "")) onExtras?.(step.id, { trigger: event.trim() ? { event: event.trim() } : null });
+          }}
+        />
+      </OptionalField>
       <OptionalField name={FULL_PROMPT_COPY.context} summary={metaLine(null, null, step.context)} phone={phone}>
         {/* SW-01 P2, P4: Sent from and Earlier messages leave the window; a stored value of either is kept and readers still see it. */}
         <PromptContextFields id={step.id} context={step.context} phone={phone} retired onSave={(next) => onExtras?.(step.id, { context: next })} />

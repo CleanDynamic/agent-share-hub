@@ -421,7 +421,7 @@ const isMcpJson = (path: string) => baseName(path).toLowerCase() === ".mcp.json"
 /** A dropped `.claude/settings.json`; dropped on its own a file has no folder, so its name and its hooks say it. */
 const isSettings = (file: DroppedFile) =>
   /(^|\/)\.claude\/settings(\.local)?\.json$/i.test(norm(file.path)) || (/^settings(\.local)?\.json$/i.test(baseName(file.path)) && readHooks(file.text ?? "").length > 0);
-const isSkillFile = (path: string) => baseName(path).toLowerCase() === "skill.md";
+export const isSkillFile = (path: string) => baseName(path).toLowerCase() === "skill.md";
 /** CA-04 P6: a workflow file that runs Claude Code's action: under .github/workflows/, or a .yml dropped on its own that uses it. */
 const isYaml = (path: string) => /\.ya?ml$/i.test(path);
 const isWorkflowFile = (file: DroppedFile) => isYaml(file.path) && usesClaudeAction(file.text ?? "");

@@ -19,6 +19,7 @@
    messages are fixed text, so a run's says whether it worked and the rest repeat
    the verb. A message that is not one of those fixed texts is shown whole. */
 
+import { stepPhrase } from "@/lib/build/placement";
 import {
   BUILD_NOTIFICATION_KINDS,
   isBuildNotificationKind,
@@ -205,9 +206,9 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
 
 /** CS-11: the words a row says, from CONNECTIVITY.md section 9. A step number is worked out when the row is shown (`n.step`). */
 export const ACTIVITY_COPY = {
-  suggestionOn: (step: string | null) => (step ? `suggested an edit to Step ${step} of` : "suggested an edit to"),
+  suggestionOn: (step: string | null) => (step ? `suggested an edit to ${stepPhrase(step)} of` : "suggested an edit to"),
   suggestionUsed: "used your suggestion in",
-  pieceUsed: (step: string | null) => (step ? `used Step ${step} of your build in` : "used a step of your build in"),
+  pieceUsed: (step: string | null) => (step ? `used ${stepPhrase(step)} of your build in` : "used a step of your build in"),
   postReply: "replied to your post",
   whyBuild: "Your build",
   whyCommented: "You commented on this build",

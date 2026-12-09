@@ -73,7 +73,7 @@ export function LineUpTable({ lineUp }: { lineUp: LineUp }) {
           <colgroup>
             <col style={{ width: BUILD_COLUMN }} />
             {columns.map((column) => (
-              <col key={column.label} style={{ width: STEP_COLUMN }} />
+              <col key={column.key ?? column.label} style={{ width: STEP_COLUMN }} />
             ))}
           </colgroup>
           <thead>
@@ -82,7 +82,7 @@ export function LineUpTable({ lineUp }: { lineUp: LineUp }) {
                 Build
               </th>
               {columns.map((column) => (
-                <th key={column.label} scope="col" style={{ ...text(13, t.label, { fontWeight: 400 }), textAlign: "left", padding: 4 }}>{column.label}</th>
+                <th key={column.key ?? column.label} scope="col" style={{ ...text(13, t.label, { fontWeight: 400 }), textAlign: "left", padding: 4 }}>{column.label}</th>
               ))}
             </tr>
           </thead>

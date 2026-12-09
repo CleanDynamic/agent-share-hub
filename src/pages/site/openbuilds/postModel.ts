@@ -8,7 +8,7 @@
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
 import { cardAttachment, splitBody, type CardAttachment } from "@/components/post/postCardModel";
-import { kindOfNode, topSteps } from "@/lib/build/graph";
+import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
@@ -63,13 +63,13 @@ export function postSearch(params: URLSearchParams, change: Partial<PostAddress>
 
 /* ── steps ── */
 
-const nodeLike = (node: Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">) => ({
+const nodeLike = (node: Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step"> & Partial<Pick<CardNode, "made_by" | "usage" | "own_step" | "session">>) => ({
   id: node.id,
   parent_id: node.parent_id,
   position: node.position,
   type: node.type,
   title: node.title,
-  payload: { tested: node.tested, setup: node.setup, step: node.step },
+  payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, own_step: node.own_step, session: node.session },
 });
 
 const kindWord = (node: { type: string; payload?: unknown }): string => {
@@ -88,7 +88,7 @@ export interface StepEntry {
 
 /** A build's top-level steps, in order, with the reader's words. */
 export function stepsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">[]): StepEntry[] {
-  const tops = topSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
   return tops.map((node, index) => {
     const kind = kindWord(node);
     return { id: node.id, number: index + 1, kind, title: node.title?.trim() || kind, label: `Step ${index + 1} · ${kind}` };
@@ -314,11 +314,16 @@ export interface LineRow {
   finished: boolean;
 }
 
-/** SW-03 P4: one column of Line up steps: a step's instruction ("Step 2") or a tile inside it ("Step 2.2"). */
+/**
+ * SW-03 P4: one column of Line up steps: a step's instruction ("Step 2") or a tile inside it ("Step 2.2"). SW-05a Part 3: or one
+ * of a session's setup items ("Session 2 setup") or built pieces ("Built in Session 2"), which belong to no step (`step` 0).
+ */
 export interface LineColumn {
   label: string;
-  /** The group it belongs to, from 1. */
+  /** The group it belongs to, from 1; 0 for a setup item or a built piece. */
   step: number;
+  /** Unique among the columns: two setup columns share a label. */
+  key?: string;
 }
 
 export interface LineUp {
@@ -356,17 +361,57 @@ interface Compared extends ComparedTile {
   tiles: ComparedTile[];
 }
 
-const comparedOf = (rows: readonly LineStepRow[]): Compared[] => {
-  const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source });
-  const tops = topSteps(rows.filter((row) => row.parent_id === null).map(like));
+/**
+ * SW-05a Part 3: one build as Line up steps reads it: its numbered steps, the session each sits in (by the order the build's
+ * sessions first appear), and each session's setup items and built pieces, which take no step number.
+ */
+interface ComparedBuild {
+  steps: Compared[];
+  /** The session index of each step, from 0. */
+  sessionOf: number[];
+  setup: Map<number, ComparedTile[]>;
+  built: Map<number, ComparedTile[]>;
+}
+
+const sessionKeyOf = (row: Pick<LineStepRow, "session" | "setup">): string | null => {
+  const setup = row.setup && typeof row.setup === "object" && !Array.isArray(row.setup) ? (row.setup as Record<string, unknown>).session : null;
+  const key = typeof setup === "string" && setup ? setup : row.session;
+  return typeof key === "string" && key ? key : null;
+};
+
+const comparedOf = (rows: readonly LineStepRow[]): ComparedBuild => {
+  const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source, row });
   const tileOf = (row: ReturnType<typeof like>): ComparedTile => {
     const kind = kindWord(row);
     return { kind, text: (row.type === "code" ? row.source : row.text)?.trim() ?? "", title: row.title?.trim() || kind };
   };
-  return tops.map((row) => {
+  const top = rows.filter((row) => row.parent_id === null).map(like).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const tops = numberedSteps(top);
+  const numbered = new Set(tops.map((row) => row.id));
+  const sessions: string[] = [];
+  const indexOf = (key: string | null, fallback: number): number => {
+    if (key === null) return fallback;
+    if (!sessions.includes(key)) sessions.push(key);
+    return sessions.indexOf(key);
+  };
+  let last = 0;
+  const sessionOf = tops.map((row) => (last = indexOf(sessionKeyOf(row.row), last)));
+  const steps = tops.map((row) => {
     const inside = rows.filter((one) => one.parent_id === row.id).map(like).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     return { ...tileOf(row), open: row.is_gap, tiles: inside.map(tileOf) };
   });
+  const setup = new Map<number, ComparedTile[]>();
+  const built = new Map<number, ComparedTile[]>();
+  for (const row of top) {
+    if (numbered.has(row.id)) continue;
+    const key = sessionKeyOf(row.row);
+    if (key === null) continue;
+    const into = isBuiltNode(row) ? built : row.row.setup || isSetupRepoNode(row) || isContextRepoNode(row) ? setup : null;
+    if (!into) continue;
+    const at = indexOf(key, 0);
+    into.set(at, [...(into.get(at) ?? []), tileOf(row)]);
+  }
+  return { steps, sessionOf, setup, built };
 };
 
 /**
@@ -388,32 +433,70 @@ function placeTiles(base: readonly ComparedTile[], tiles: readonly ComparedTile[
   return { at, extra };
 }
 
+export const LINE_UP_COPY = {
+  setupOf: (session: number) => `Session ${session} setup`,
+  builtIn: (session: number) => `Built in Session ${session}`,
+} as const;
+
+/** One stretch of Line up steps' columns: a step's group, or a session's setup items or built pieces. */
+type Segment = { kind: "step"; at: number } | { kind: "setup" | "built"; session: number };
+
 export function lineUpOf(thread: PostThread, postBuildId: string | null, extras: Pick<PostPageExtras, "steps" | "facts">): LineUp {
   const base = comparedOf(postBuildId ? (extras.steps.get(postBuildId) ?? []) : []);
-  const rebuilds = rebuildsInReplies(thread, postBuildId, extras.facts).map(({ reply, buildId }) => ({ reply, steps: comparedOf(extras.steps.get(buildId) ?? []) }));
-  const steps = Math.max(base.length, ...rebuilds.map((entry) => entry.steps.length), 0);
+  const rebuilds = rebuildsInReplies(thread, postBuildId, extras.facts).map(({ reply, buildId }) => ({ reply, build: comparedOf(extras.steps.get(buildId) ?? []) }));
+  const all = [base, ...rebuilds.map((entry) => entry.build)];
+  const steps = Math.max(...all.map((build) => build.steps.length), 0);
+  /* SW-05a Part 3: each step number's session, from the first build that has that step; a session's setup goes before its first
+     step and what it built after its last. A session no step sits in comes after every step. */
+  const sessionAt = Array.from({ length: steps }, (_, at) => all.find((build) => at < build.sessionOf.length)?.sessionOf[at] ?? 0);
+  const sessions = Math.max(0, ...all.flatMap((build) => [...build.sessionOf, ...build.setup.keys(), ...build.built.keys()].map((index) => index + 1)));
+  const segments: Segment[] = [];
+  const placedSession = new Set<number>();
+  for (let at = 0; at < steps; at += 1) {
+    const session = sessionAt[at];
+    if (sessionAt.indexOf(session) === at) segments.push({ kind: "setup", session });
+    segments.push({ kind: "step", at });
+    if (sessionAt.lastIndexOf(session) !== at) continue;
+    segments.push({ kind: "built", session });
+    placedSession.add(session);
+  }
+  for (let session = 0; session < sessions; session += 1) if (!placedSession.has(session) && !sessionAt.includes(session)) segments.push({ kind: "setup", session }, { kind: "built", session });
+
+  const piecesOf = (build: ComparedBuild, segment: Segment): readonly ComparedTile[] => (segment.kind === "step" ? (build.steps[segment.at]?.tiles ?? []) : (build[segment.kind].get(segment.session) ?? []));
   /* Group by group: each step's columns are its instruction, the base build's tiles, then one column per tile another build has
-     with no partner in the base. A tile with no partner leaves an empty cell; it never shifts the row. */
-  const widths = Array.from({ length: steps }, (_, at) => {
-    const own = base[at]?.tiles ?? [];
-    return 1 + own.length + Math.max(0, ...rebuilds.map((entry) => placeTiles(own, entry.steps[at]?.tiles ?? []).extra));
-  });
-  const columns: LineColumn[] = widths.flatMap((width, at) => Array.from({ length: width }, (_, k) => ({ label: k === 0 ? `Step ${at + 1}` : `Step ${at + 1}.${k + 1}`, step: at + 1 })));
+     with no partner in the base. A setup or built stretch is the base's pieces, then one per piece with no partner. A piece with
+     no partner leaves an empty cell; it never shifts the row. */
+  const widthOf = (segment: Segment) => {
+    const own = piecesOf(base, segment);
+    return (segment.kind === "step" ? 1 : 0) + own.length + Math.max(0, ...rebuilds.map((entry) => placeTiles(own, piecesOf(entry.build, segment)).extra));
+  };
+  const widths = segments.map(widthOf);
+  const columns: LineColumn[] = segments.flatMap((segment, i) =>
+    Array.from({ length: widths[i] }, (_, k): LineColumn => {
+      if (segment.kind === "step") return { label: k === 0 ? `Step ${segment.at + 1}` : `Step ${segment.at + 1}.${k + 1}`, step: segment.at + 1, key: k === 0 ? `step-${segment.at + 1}` : `step-${segment.at + 1}.${k + 1}` };
+      const label = segment.kind === "setup" ? LINE_UP_COPY.setupOf(segment.session + 1) : LINE_UP_COPY.builtIn(segment.session + 1);
+      return { label, step: 0, key: `${segment.kind}-${segment.session + 1}-${k + 1}` };
+    }),
+  );
   const differs = (a: ComparedTile | undefined, b: ComparedTile) => !a || a.kind !== b.kind || a.text !== b.text;
-  const cellsOf = (row: readonly Compared[], compare: boolean): (LineCell | null)[] =>
-    Array.from({ length: steps }, (_, at) => {
-      const cells: (LineCell | null)[] = Array.from({ length: widths[at] }, () => null);
-      const step = row[at];
-      if (!step) return cells;
-      const against = base[at];
-      cells[0] = { title: step.title, changed: compare && differs(against, step), open: step.open };
-      const own = against?.tiles ?? [];
-      const placed = compare ? placeTiles(own, step.tiles).at : step.tiles.map((_, i) => i);
-      step.tiles.forEach((tile, i) => {
-        cells[1 + placed[i]] = { title: tile.title, changed: compare && differs(placed[i] < own.length ? own[placed[i]] : undefined, tile), open: false };
+  const cellsOf = (build: ComparedBuild, compare: boolean): (LineCell | null)[] =>
+    segments.flatMap((segment, i) => {
+      const cells: (LineCell | null)[] = Array.from({ length: widths[i] }, () => null);
+      const lead = segment.kind === "step" ? 1 : 0;
+      if (segment.kind === "step") {
+        const step = build.steps[segment.at];
+        if (!step) return cells;
+        cells[0] = { title: step.title, changed: compare && differs(base.steps[segment.at], step), open: step.open };
+      }
+      const own = piecesOf(base, segment);
+      const pieces = piecesOf(build, segment);
+      const placed = compare ? placeTiles(own, pieces).at : pieces.map((_, j) => j);
+      pieces.forEach((tile, j) => {
+        cells[lead + placed[j]] = { title: tile.title, changed: compare && differs(placed[j] < own.length ? own[placed[j]] : undefined, tile), open: false };
       });
       return cells;
-    }).flat();
+    });
+  const openOf = (build: ComparedBuild) => build.steps.some((step) => step.open);
 
   const rows: LineRow[] = [
     {
@@ -421,14 +504,14 @@ export function lineUpOf(thread: PostThread, postBuildId: string | null, extras:
       name: "The post",
       author: { id: thread.authorId, name: thread.author?.name?.trim() || thread.author?.handle || "Someone", handle: thread.author?.handle ?? null, avatarUrl: thread.author?.avatarUrl ?? null },
       cells: cellsOf(base, false),
-      finished: !base.some((step) => step.open),
+      finished: !openOf(base),
     },
-    ...rebuilds.map(({ reply, steps: row }) => ({
+    ...rebuilds.map(({ reply, build }) => ({
       key: reply.id,
       name: reply.author?.handle ? `@${reply.author.handle}` : reply.author?.name?.trim() || "Someone",
       author: { id: reply.authorId, name: reply.author?.name?.trim() || reply.author?.handle || "Someone", handle: reply.author?.handle ?? null, avatarUrl: reply.author?.avatarUrl ?? null },
-      cells: cellsOf(row, true),
-      finished: !row.some((step) => step.open),
+      cells: cellsOf(build, true),
+      finished: !openOf(build),
     })),
   ];
 

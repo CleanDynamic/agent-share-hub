@@ -3,7 +3,7 @@
 // commands are the maker's to give, exactly as given: the site never invents a package name.
 
 import { apiOf } from "./answerShape";
-import type { SessionGroup, Step } from "./graph";
+import { stepTitle, type SessionGroup, type Step } from "./graph";
 import { isTypeSafe } from "./decision";
 
 export interface RuntimeNeed {
@@ -22,12 +22,14 @@ export const NEEDS = {
   langsmith: "LangSmith, if you want traces like the original's",
   apiKey: (provider: string) => `An API key for ${provider}`,
   install: (line: string) => `Install: ${line}`,
+  /** SW-05: a repository, named once: with the steps it was sent with, or as setup for its session. */
+  repo: (name: string) => `The repository ${name}`,
 } as const;
 
 const API_NAME = { claude: "Claude", openai: "OpenAI", gemini: "Gemini" } as const;
 
 /** The needs of a build, in the order the prompt lists them, each once, with the steps that need it. */
-export function runtimeNeeds(steps: readonly Step[], groups: readonly SessionGroup[] = []): RuntimeNeed[] {
+export function runtimeNeeds(steps: readonly Step[], groups: readonly SessionGroup[] = [], setupRepos: readonly string[] = []): RuntimeNeed[] {
   const all = flatten(steps);
   const order: string[] = [];
   const needs = new Map<string, Set<string>>();
@@ -51,6 +53,10 @@ export function runtimeNeeds(steps: readonly Step[], groups: readonly SessionGro
     const line = step.kind === "decision" ? step.decision?.install : step.install;
     if (line) add(NEEDS.install(line), step);
   }
+  // SW-05 Part 5: a repository is listed once, where the List places it: one sent with a step (or a step of its own) with that step's
+  // number; one placed as setup by its Usage (`setupEntriesOf`, never among `steps`) with no step.
+  for (const step of all) if (step.kind === "repo") add(NEEDS.repo(stepTitle(step)), step);
+  for (const name of setupRepos) add(NEEDS.repo(name));
   return order.map((title) => ({ title, steps: [...(needs.get(title) ?? [])] }));
 }
 

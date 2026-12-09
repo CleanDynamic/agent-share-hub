@@ -209,9 +209,10 @@ describe("each modal as its board (CA-15b P2)", () => {
     const window = screen.getByTestId("full-prompt-window");
     expect(within(window).getByRole("button", { name: "Rename prompt" })).toBeTruthy();
     expect(within(window).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "3 optional details", "Esc Close · ← → Previous or next prompt", "Close"])).toEqual([]);
+    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "4 optional details", "Esc Close · ← → Previous or next prompt", "Close"])).toEqual([]);
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
+      ["Started by an event", ""],
       ["What the app added", ""],
       ["Variables", "Format: {company name}"],
     ]);

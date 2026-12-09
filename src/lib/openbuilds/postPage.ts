@@ -58,6 +58,11 @@ export interface LineStepRow {
   text: string | null;
   /** A code step's lines. */
   source: string | null;
+  /** SW-05a Part 3: its session, and what places it off the numbered steps (built in a session, or setup by its Usage). */
+  session?: string | null;
+  made_by?: string | null;
+  usage?: unknown;
+  own_step?: unknown;
 }
 
 export interface PostPageExtras {
@@ -116,7 +121,7 @@ const REACTION_ROWS = 2000;
 
 const FACT_COLUMNS = "id, slug, title, status, creator_id, parent_build_id, source_handle_at_fork";
 const LINE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, source:payload->>source";
+  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, source:payload->>source, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
 
 /** The published builds the post and its replies attach by reference (a copy from a draft carries its own snapshot). */
 export function attachedBuildIds(posts: readonly Post[]): string[] {

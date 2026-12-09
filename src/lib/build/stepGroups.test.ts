@@ -2,10 +2,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { groupedTree } from "@/dev/fixtures/grouped";
+import { groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
 
 import { buildSteps, nestMoves, nestRefusal, NEST_COPY } from "./graph";
-import { groupPlaces, pieceLabel, shownNumberOf, stepGroups } from "./stepGroups";
+import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
+import { pieceLabel, sessionNumbersOf } from "./placement";
 import type { NodeTree } from "./types";
 
 const node = (id: string, type: string, payload: Record<string, unknown>, position: number, parent: string | null = null, children: NodeTree[] = [], title: string | null = null): NodeTree =>
@@ -44,16 +45,17 @@ describe("stepGroups (SW-02)", () => {
   });
 
   it("puts the files a step made and the Result that names it after what was sent", () => {
-    const hero = stepGroups(groupedTree)[4];
+    // SW-05: the agent Session 2 built is not a numbered step, so the hero photo is Step 4.
+    const hero = stepGroups(groupedTree)[3];
     expect(hero.pieces.map((piece) => [piece.number, piece.role, piece.kind])).toEqual([
-      ["5.1", "instruction", "prompt"],
-      ["5.2", "sent", "attachment"],
-      ["5.3", "sent", "attachment"],
-      ["5.4", "output", "made"],
-      ["5.5", "output", "made"],
-      ["5.6", "output", "made"],
-      ["5.7", "output", "made"],
-      ["5.8", "output", "result"],
+      ["4.1", "instruction", "prompt"],
+      ["4.2", "sent", "attachment"],
+      ["4.3", "sent", "attachment"],
+      ["4.4", "output", "made"],
+      ["4.5", "output", "made"],
+      ["4.6", "output", "made"],
+      ["4.7", "output", "made"],
+      ["4.8", "output", "result"],
     ]);
   });
 
@@ -111,11 +113,14 @@ describe("stepGroups (SW-02)", () => {
     expect(agent.children[1].sentWith?.map((tile) => tile.number)).toEqual(["1.2.2"]);
   });
 
-  it("names a piece to point at: Step 1, Step 1.2, else its title", () => {
-    expect(pieceLabel(groupedTree, "g1")).toBe("Step 1");
-    expect(pieceLabel(groupedTree, "g3")).toBe("Step 1.3");
-    expect(pieceLabel(groupedTree, "g10")).toBe("Step 3");
-    expect(pieceLabel(groupedTree, "g7")).toBe("CLAUDE.md");
+  it("names a piece to point at: Step 1, Step 1.2, a setup item by its session (SW-05)", () => {
+    const numberOf = sessionNumbersOf(groupedTree, groupedMaking);
+    expect(pieceLabel(groupedTree, "g1", numberOf)).toBe("Step 1");
+    expect(pieceLabel(groupedTree, "g3", numberOf)).toBe("Step 1.3");
+    expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Built in Session 2");
+    expect(pieceLabel(groupedTree, "g11", numberOf)).toBe("Step 3");
+    expect(pieceLabel(groupedTree, "g19", numberOf)).toBe("owner/ticket-tools · Session 2 setup");
+    expect(pieceLabel(groupedTree, "g7", numberOf)).toBe("CLAUDE.md · Session 2 setup");
     const place = groupPlaces(stepGroups(groupedTree)).get("g1");
     expect(place && shownNumberOf(place)).toBe("1");
   });
@@ -134,7 +139,7 @@ describe("groupOutputs and outputsOfFiles (SW-02 P2)", () => {
     const files = groupedTree.filter((one) => one.type === "document").map((one) => ({ id: one.id, name: String((one.payload as { title?: string }).title), madeBy: ((one.payload as { made_by?: string }).made_by ?? null) as string | null }));
     expect(outputsOfFiles(buildSteps(groupedTree), files)).toEqual(fromTree);
     expect(fromTree.g1).toEqual([{ id: "g5", number: "1.5", name: "routing-plan.md" }]);
-    expect(fromTree.g14.map((one) => one.number)).toEqual(["5.4", "5.5", "5.6", "5.7"]);
+    expect(fromTree.g14.map((one) => one.number)).toEqual(["4.4", "4.5", "4.6", "4.7"]);
   });
 });
 
@@ -164,14 +169,13 @@ describe("sentTogetherOf (SW-02 P3)", () => {
 });
 
 describe("the fixture before and after Sent together (SW-02 P7)", () => {
-  it("has the dataset and the repository as Steps 2 and 3 before, and inside Step 1 after", async () => {
+  it("has the dataset as Step 2 before, the model-context repository unnumbered (SW-05a answer 1), and both inside Step 1 after", async () => {
     const { groupedLooseTree } = await import("@/dev/fixtures/grouped");
     const before = stepGroups(groupedLooseTree());
-    expect(before.slice(0, 4).map((group) => [group.id, group.number])).toEqual([
+    expect(before.slice(0, 3).map((group) => [group.id, group.number])).toEqual([
       ["g1", "1"],
       ["g2", "2"],
-      ["g3", "3"],
-      ["g8", "4"],
+      ["g8", "3"],
     ]);
     expect(stepGroups(groupedTree).slice(0, 2).map((group) => [group.id, group.number])).toEqual([
       ["g1", "1"],

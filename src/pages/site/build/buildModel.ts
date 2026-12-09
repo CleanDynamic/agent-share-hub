@@ -4,6 +4,7 @@
    NOTHING HERE FETCHES. `BuildPage` loads, these map, `BuildView` draws; the dev
    compare page builds the same shapes from the sample data. */
 
+import type { SetupItemView } from "@/lib/build/setupWindow";
 import type { ReactNode } from "react";
 
 import type { PartViewerMode } from "@/components/brand/PartViewer";
@@ -39,7 +40,8 @@ import {
 } from "@/lib/build";
 import { mapOf, partLabelsOf, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making, type MakingSession } from "@/lib/build/making";
 import type { PortableCost } from "@/lib/build/portable";
-import type { NeedGroup, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
+import type { NeedGroup, ReaderBuilt, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
+import { setupEntriesOf, type SetupEntry } from "@/lib/build/placement";
 
 /* ── the tabs ── */
 
@@ -256,6 +258,12 @@ export interface BuildStepsView {
   groups?: readonly SessionGroup[];
   /** CA-17: `builds.making` as stored, for the parts, their labels and the map's settings. */
   making?: unknown;
+  /** SW-05 Part 3: what each session built, drawn below its steps, unnumbered. */
+  built?: readonly ReaderBuilt[];
+  /** SW-05 Part 1: each session's Setup row, by the session's key. */
+  setup?: Readonly<Record<string, readonly SetupEntry[]>>;
+  /** SW-05a Part 4: each setup item's read-only window: its sections and "Session 2 setup" in its place line. */
+  setupItems?: readonly SetupItemView[];
 }
 
 /** builds.making is jsonb the maker can write: keep only what has the shape. */
@@ -807,7 +815,7 @@ export function runBody(
   const graph = buildSteps(tree);
   const making = asMaking(build.making);
   const groups = sessionGroups(graph, making.sessions, making.session_tools ?? {}, sessionsMetaOf(build.making), sessionOrderOf(build.making), storedWorkstreamsOf(build.making));
-  const needs = runtimeNeeds(graph, groups).map((need, index): RunPrerequisiteView => ({ id: `need:${index}`, title: need.title, requirement: need.steps.length ? `step${need.steps.length === 1 ? "" : "s"} ${need.steps.join(", ")}` : null }));
+  const needs = runtimeNeeds(graph, groups, [...setupEntriesOf(tree).values()].flat().filter((entry) => entry.repo).map((entry) => entry.name)).map((need, index): RunPrerequisiteView => ({ id: `need:${index}`, title: need.title, requirement: need.steps.length ? `step${need.steps.length === 1 ? "" : "s"} ${need.steps.join(", ")}` : null }));
   if (!hasRuntimeFacts(graph) && needs.length === 0) {
     return { steps: base, prerequisites: prereqs, allText: runSequenceText(build, prerequisites, steps), words: runLayer ? layerSteps(runLayer, resolveNode) : null };
   }

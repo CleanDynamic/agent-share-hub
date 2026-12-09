@@ -213,7 +213,9 @@ import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type Wor
 import { ToolPicker } from "./ToolPicker";
 import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
 import { EmptyPlace, SkeletonLayer } from "./skeleton";
-import { useBuildSorting, viewOf, type Commit, type IncomingAdd } from "./useBuildSorting";
+import { useBuildSorting, viewOf, type Commit, type DropAsk, type IncomingAdd } from "./useBuildSorting";
+import { DropMenu } from "./DropMenu";
+import { DROP_MENU_COPY, dropChoicesOf, type DropChoice, type SetupChoice } from "@/lib/build/dropChoices";
 import { fileDropPlace, type DropBox, type FilePlace } from "@/lib/build/fileDrop";
 import { holdsFolder, readDrop } from "./dropFolders";
 import { SLIDE_ATTR } from "./flip";
@@ -226,7 +228,7 @@ import { FADE_AFTER_MS, FOLD } from "@/lib/build/buildMotion";
 import { ListMotionContext, MotionBoundary, NO_SLIDE, useListMotion, type SlideOptions } from "./listMotion";
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { ArrivingBlock, useArrival, type Arriving } from "./arrival";
-import { SESSION_HEAD_COPY, SessionHead, headName, type SessionOps } from "./SessionHead";
+import { SESSION_HEAD_COPY, SessionHead, SetupRow, headName, type SessionOps } from "./SessionHead";
 import { TOOL_PICKER_COPY, runsItself } from "./toolPickerModel";
 import {
   bareButton,
@@ -245,6 +247,8 @@ import { MenuContent, MenuSubContent } from "./ComposeMenu";
 import { MenuRow } from "./MenuRow";
 import { UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
+import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
+import { BuiltPieces } from "./BuiltPieces";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
@@ -377,6 +381,14 @@ export interface BuildListProps {
   onSendSeparately?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
+  built?: Readonly<Record<string, readonly BuiltPiece[]>>;
+  /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
+  setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;
+  /** SW-05a answer 1: each session's repositories Provided as model context, unnumbered, that wait under "Not sent with a step". */
+  unsent?: Readonly<Record<string, readonly Step[]>>;
+  /** SW-05 Part 1: a name in a Setup row opens that item. Absent: the names are not buttons. */
+  onOpenSetupItem?: (sessionKey: string, entry: SetupEntry) => void;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
   addSession?: Omit<AddSessionRowProps, "phone">;
   /** CA-14 P3: the sessions that are folded to their head, by key. Any session can be. */
@@ -418,6 +430,14 @@ export interface BuildListProps {
    * `index` among the top-level steps. Resolves true once written. Absent: no handles, no drops, no buttons.
    */
   onNest?: (id: string, parentId: string | null, index: number) => Promise<boolean>;
+  /**
+   * SW-05a Part 1: a tile let go inside a step (dropped on it, or moved into it by the keys) asks first, in a menu: "Send with Step 2",
+   * "Add to Session 2 setup" (only for a kind that can be setup) and "Its own step". Given, the page writes the choice as one edit
+   * with one Undo; absent, a drop sends the tile with the step as before.
+   */
+  onDropChoice?: (drop: DropChoiceWrite) => Promise<unknown> | void;
+  /** SW-05a Part 1: how a tile can be setup (its kind, or a repository by its Usage), or null when it cannot. */
+  setupChoiceOf?: (id: string) => SetupChoice | null;
   /** SW-04a: a file the reader could not place, sent with a step (`number` names it) or left as its own. Absent: such files are drawn as any step. */
   onSendUnplaced?: (fileId: string, stepId: string, number: string) => void;
   onLeaveUnplaced?: (fileId: string) => void;
@@ -1107,7 +1127,7 @@ const footRow = (indent: number): CSSProperties => ({
 /* ── a session's head (SessionHead.tsx) and what sits under it ── */
 
 /** CA-04 P6, CA-05: what the session worked until, when it runs, and how it went: one quiet line each, under an open session's head. */
-function SessionLines({ session }: { session: SourceSession }) {
+function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { session: SourceSession; setup?: readonly SetupEntry[]; phone?: boolean; onOpenSetupItem?: (key: string, entry: SetupEntry) => void }) {
   return (
     <>
       {session.sameStageAs ? <DotLine testId="same-stage-line">{WORKSTREAM_HEAD_COPY.sameStage(session.sameStageAs)}</DotLine> : null}
@@ -1118,6 +1138,8 @@ function SessionLines({ session }: { session: SourceSession }) {
       ) : null}
       {session.runsWhen ? <DotLine testId="runs-when-line">{session.runsWhen}</DotLine> : null}
       {session.facts ? <DotLine testId="facts-line">{session.facts}</DotLine> : null}
+      {/* SW-05 Part 1: what was in place for the whole session, under its facts line. */}
+      {setup?.length ? <SetupRow sessionKey={session.key} sessionNumber={session.number} entries={setup} phone={phone} onOpen={onOpenSetupItem} /> : null}
       {(session.lines ?? []).map((line) => (
         <DotLine key={line} testId="session-detail-line">
           {line}
@@ -1639,7 +1661,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         title={
           renaming ? (
             <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
-          ) : isDefault && props.reader && showText ? null : (
+          ) : isDefault && props.reader && showText && !step.trigger ? null : (
+            /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
             <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
@@ -2774,6 +2797,9 @@ export function BuildList(raw: BuildListProps) {
     part: (key) => base.parts?.parts.find((part) => part.view.key === key)?.view.label ?? "that part",
   };
   const composeDnd = useComposeDnd();
+  /* SW-05a Part 1: the drop menu, while it is open. */
+  const [dropAsk, setDropAsk] = useState<DropAsk | null>(null);
+  const topIdOf = (id: string): string => base.steps.find((top) => top.id === id || withSentWith(top).some((inner) => inner.id === id))?.id ?? id;
   const sorting = useBuildSorting({
     model: baseModel,
     phone: base.phone,
@@ -2798,6 +2824,11 @@ export function BuildList(raw: BuildListProps) {
     },
     send: async (id, parentId) => (await base.onNest?.(id, parentId, Number.MAX_SAFE_INTEGER)) ?? false,
     sentLine: (id, parentId) => NEST_LIST_COPY.nowSentWith(labelOf(stepsById, id), stepsById.get(parentId)?.number ?? labelOf(stepsById, parentId)),
+    askDrop: (drop) => {
+      if (!base.onDropChoice) return false;
+      setDropAsk(drop);
+      return true;
+    },
     say: setSaid,
     restOf: motion.restOf,
     slidesDone: () => motion.plan().slides.finished,
@@ -2956,7 +2987,8 @@ export function BuildList(raw: BuildListProps) {
     return { kept: loose.length ? run.steps.filter((step) => !step.unplaced) : run.steps, loose };
   };
   const drawUnplaced = (run: Run) => {
-    const { kept, loose } = unplacedIn(run);
+    const { kept, loose: files } = unplacedIn(run);
+    const loose = [...files, ...(settling && run.head ? (props.unsent?.[run.head.key] ?? []) : [])];
     if (loose.length === 0) return null;
     const targets = kept.filter((step) => step.kind !== "file" && (props.canNest?.(loose[0].id, step.id) ?? true)).map((step) => ({ id: step.id, number: step.number, title: stepTitle(step) }));
     const before = (fileId: string) => {
@@ -3015,6 +3047,7 @@ export function BuildList(raw: BuildListProps) {
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}
                 onOpenSetup={props.onOpenSetup}
+                setupEntries={props.setupEntries?.[run.head.key]}
                 onPickApp={props.onPickApp}
                 inBuild={props.inBuild}
                 onEdit={props.onEditTile ? () => props.onEditTile?.(run.head.key) : undefined}
@@ -3026,9 +3059,21 @@ export function BuildList(raw: BuildListProps) {
                 {shut ? null : (
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />
-                    <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} />
+                    <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} setup={props.setupEntries?.[run.head.key]} phone={props.phone} onOpenSetupItem={props.onOpenSetupItem} />
                     {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
                     {drawUnplaced(run)}
+                    {/* SW-05 Part 3: what the session built, below its steps, unnumbered. */}
+                    {props.built?.[run.head.key]?.length ? (
+                      <BuiltPieces
+                        pieces={props.built[run.head.key]}
+                        sessionNumber={run.head.number}
+                        phone={props.phone}
+                        selectedId={props.selectedId}
+                        onSelect={props.onSelect}
+                        onOpen={(step) => (step.kind === "prompt" ? props.onOpenPrompt?.(step.id) : props.onEditTile?.(step.id))}
+                        menu={props.reader ? (piece, name) => <PieceMenu size="step" piece={{ id: piece.step.id, name }} phone={props.phone} /> : undefined}
+                      />
+                    ) : null}
                     {/* SV-07 P6: an empty session looks one way, "No tiles yet" and "+ Add tile"; the dashed place shows only while a tile is dragged. */}
                     {run.steps.length === 0 && !promptHere ? sorting.held && sorting.held.type !== "session" && sorting.held.type !== "part" ? <EmptyPlace words="Drop a step here" /> : <p style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{SESSION_HEAD_COPY.noTiles}</p> : null}
                     {promptHere ? (
@@ -3154,11 +3199,47 @@ export function BuildList(raw: BuildListProps) {
         },
       }
     : null;
+  const dropMenuOf = (ask: DropAsk) => {
+    const target = stepsById.get(ask.parentId);
+    const topId = topIdOf(ask.parentId);
+    const key = spotOf(baseModel, topId)?.session ?? null;
+    const head = key ? headByKey.get(key) : undefined;
+    const session = key && head ? { key, number: head.number } : null;
+    const setup = base.setupChoiceOf?.(ask.id) ?? null;
+    const number = target?.number || labelOf(stepsById, ask.parentId);
+    const name = names.tile(ask.id);
+    const close = () => {
+      setDropAsk(null);
+      if (ask.viaKeys) window.setTimeout(() => document.querySelector<HTMLElement>(`[data-skel-id="${CSS.escape(ask.id)}"]`)?.focus(), 0);
+    };
+    return (
+      <DropMenu
+        name={name}
+        stepNumber={number}
+        anchorId={ask.parentId}
+        heldId={ask.id}
+        sessionNumber={session?.number ?? null}
+        choices={dropChoicesOf(setup)}
+        phone={props.phone}
+        onCancel={() => {
+          close();
+          setSaid(DROP_MENU_COPY.putBack(name));
+        }}
+        onChoose={(choice) => {
+          close();
+          const sentence = choice === "send" ? DROP_MENU_COPY.sent(number) : choice === "setup" ? DROP_MENU_COPY.added(session?.number ?? 0) : DROP_MENU_COPY.made;
+          setSaid(sentence);
+          void base.onDropChoice?.({ id: ask.id, parentId: ask.parentId, index: ask.index, topId, choice, setup, session, sentence });
+        }}
+      />
+    );
+  };
   const list = (
     /* The global field rule makes a field inherit its size on a desktop (`font-size: inherit !important`), so the
      fields' type is set here, where they inherit it. */
     <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
       {sorting.skeleton ? <SkeletonLayer skeleton={sorting.skeleton} shown={sorting.skeletonShown} /> : arrival.skeleton ? <SkeletonLayer skeleton={arrival.skeleton} shown={arrival.shown} fadeIn={arrival.fadeIn} opening={arrival.opening} fadeAfter={arrival.fadeAfter} onGone={arrival.gone} /> : director.skeleton ? <SkeletonLayer skeleton={director.skeleton} shown={director.shown} fadeAfter={FADE_AFTER_MS} onGone={director.gone} /> : null}
+      {dropAsk ? dropMenuOf(dropAsk) : null}
       {props.phone && !props.piece ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}
       {props.costGroups ? <CostStrip steps={steps} groups={props.costGroups} audience="maker" /> : null}
       {parts ? (
@@ -3264,5 +3345,21 @@ export function BuildList(raw: BuildListProps) {
 }
 
 const NO_MENTIONS: ReadonlySet<string> = new Set();
+
+/** SW-05a Part 1: a choice from the drop menu, for the page to write. */
+export interface DropChoiceWrite {
+  id: string;
+  /** The step it was let go on, and where inside it the move would have put it. */
+  parentId: string;
+  index: number;
+  /** The top-level step that holds the step it was let go on (itself when it is top-level). */
+  topId: string;
+  choice: DropChoice;
+  setup: SetupChoice | null;
+  /** The session the step sits in: its key and number. */
+  session: { key: string; number: number } | null;
+  /** "Sent with Step 2", "Added to Session 2 setup", "Made its own step": the history's step and the List's line. */
+  sentence: string;
+}
 
 export default BuildList;

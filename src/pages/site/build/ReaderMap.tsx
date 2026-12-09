@@ -11,6 +11,7 @@
    It is loaded on demand when a reader chooses Map, as `StepsList` always did. Whether the reader is offered the Map at all
    is the maker's choice (`readerSeesMap`, CA-17 P6). */
 
+import type { BuiltPiece } from "@/lib/build/placement";
 import { useEffect, useMemo, useRef } from "react";
 
 import { resultHoldsWord, type SessionGroup, type Step } from "@/lib/build/graph";
@@ -41,6 +42,8 @@ export interface ReaderMapProps {
 
 export default function ReaderMap({ view, start, onRead, phone = false, selected }: ReaderMapProps) {
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
+  // SW-05a Part 2: what each session built, after its last step, unnumbered.
+  const built = useMemo<BuiltPiece[]>(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step as Step, madeBy: piece.madeBy, session: piece.session })), [view.built]);
   const model = useMemo(() => sessionMapFor({ groups: view.map.groups, steps, files: view.map.files, making: view.making ?? {} }), [view.map, steps, view.making]);
   const stacked = !useMinWidth(BETWEEN.stack);
   // A reader's Result is drawn by the List's own card, which takes the List's shape.
@@ -59,7 +62,7 @@ export default function ReaderMap({ view, start, onRead, phone = false, selected
   if (phone) {
     return (
       <div ref={phoneRoot} data-testid="reader-map" data-phone="" style={MAP_STACKED}>
-        <MapStack layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} />
+        <MapStack layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} built={built} mode="reader" onOpenTile={onRead} />
       </div>
     );
   }
@@ -70,7 +73,7 @@ export default function ReaderMap({ view, start, onRead, phone = false, selected
           model={model}
           canvas={{
             width: layout.width,
-            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} mode="reader" onOpenTile={onRead} selected={selected} />,
+            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} built={built} mode="reader" onOpenTile={onRead} selected={selected} />,
           }}
         />
       </div>

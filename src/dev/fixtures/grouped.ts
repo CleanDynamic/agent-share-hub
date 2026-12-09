@@ -9,7 +9,8 @@
 //     stored file, so the dev page draws its name and kind, never "Not imported";
 //   - a reply is `payload.reply`; a file a step made is a File node with `made_by` (`madeByOf`);
 //   - a commit is one of the session's output links (`sessions_meta[key].outputs`), because a step has no outputs of its own;
-//   - an agent the session built is its own tile right after the prompt, because nothing records which step made an agent;
+//   - an agent the session built names the prompt that built it (`made_by`, SW-05), so it is Built in this session;
+//   - a repository installed as a dependency is setup by its Usage (SW-05), drawn in Session 2's Setup row;
 //   - the repository a session worked in is its own copy (`ownCopy`), because setup has no kind for a repository; CLAUDE.md
 //     is a setup item (`payload.setup`, setup.ts).
 //
@@ -125,6 +126,8 @@ export const groupedTree: NodeTree[] = [
   /* Session 2, Claude Code: setup, Step 2 with the traceback sent with it, the agent it built, the check. */
   node("g6", "document", { title: "data/tickets.csv", mime: "text/csv", size: 96_000 }, 4),
   node("g7", "document", { title: "CLAUDE.md", mime: "text/markdown", setup: { session: S[1], kind: "instructions" } }, 5),
+  // SW-05: a repository installed as a dependency is part of Session 2's setup by its Usage.
+  node("g19", "repo", { step: true, session: S[1], url: "https://github.com/owner/ticket-tools", ownership: "third_party", author: "owner", usage: ["dependency"], description: "Helpers for reading tickets." }, 5.5, "owner/ticket-tools"),
   node(
     "g8",
     "prompt",
@@ -140,7 +143,8 @@ export const groupedTree: NodeTree[] = [
     "Build the router",
     [node("g9", "code", { source: GROUPED_TRACEBACK, language: "other", session: S[1] }, 1, "Traceback", [], "g8")],
   ),
-  node("g10", "agent_config", { system_prompt: "Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.", harness: "claude-code", model: "Sonnet 5.5", session: S[1] }, 7, "Ticket router"),
+  // SW-05: the agent Step 2 built: `made_by` names the prompt, so it is Built in this session, not a numbered step.
+  node("g10", "agent_config", { system_prompt: "Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.", harness: "claude-code", model: "Sonnet 5.5", session: S[1], made_by: "g8" }, 7, "Ticket router"),
   node(
     "g11",
     "eval_run",
@@ -201,4 +205,18 @@ export function groupedBuild(tree: NodeTree[] = groupedTree): { tree: NodeTree[]
   const steps = buildSteps(tree);
   const groups = sessionGroups(steps, groupedMaking.sessions, groupedMaking.session_tools ?? {}, sessionsMetaOf(groupedMaking), sessionOrderOf(groupedMaking), storedWorkstreamsOf(groupedMaking));
   return { tree, steps, groups, making: groupedMaking, post: groupedPost };
+}
+
+/**
+ * SW-05a: the grouped build with two more pieces for its pictures (`&extra=sw05a`): a repository Session 2 used as model context,
+ * at the top and not yet answered, so it waits under "Not sent with a step"; a step started by an event (`payload.trigger`); and a skill
+ * file of its own, to drag onto Step 2 for the drop menu's three choices.
+ */
+export function groupedSw05aTree(): NodeTree[] {
+  return [
+    ...groupedTree,
+    node("g20", "repo", { step: true, session: S[1], url: "https://github.com/owner/routing-notes", ownership: "owned", usage: ["context"], description: "Notes on how tickets were routed by hand." }, 5.7, "owner/routing-notes"),
+    node("g21", "prompt", { text: "Route the new ticket and say which team it went to.", tool: "claude-code", model: "Sonnet 5.5", session: S[1], trigger: { event: "A new ticket arrives in the inbox" } }, 8.5),
+    node("g22", "document", { title: "SKILL.md", mime: "text/markdown", step: true, session: S[1] }, 6.5, "SKILL.md"),
+  ];
 }

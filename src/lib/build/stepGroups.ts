@@ -9,7 +9,7 @@
  * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
  */
 
-import { buildSteps, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { buildSteps, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import type { NodeTree } from "./types";
 
 /** What a piece is to its group. */
@@ -57,7 +57,8 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const madeBy = new Map<string, NodeTree[]>();
   const results = new Map<string, NodeTree[]>();
   for (const node of nodes) {
-    const maker = node.parent_id === null && node.type !== RESULT_TYPE ? madeByOf(node) : null;
+    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Built in this session, not an output: only a File is.
+    const maker = node.parent_id === null && node.type === FILE_TYPE ? madeByOf(node) : null;
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
     if (node.type !== RESULT_TYPE) continue;
     const from = usesOf(node).find((use) => use.kind === "output")?.node_id;
@@ -98,17 +99,6 @@ export function groupPlaces(groups: readonly StepGroup[]): Map<string, { group: 
 
 /** The number a piece is called by: the group's own for its instruction, "3.2" for a piece inside. */
 export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): string => (place.piece.role === "instruction" ? place.group.number : place.piece.number);
-
-/**
- * README Decision 17: the one name to point at a piece. A numbered piece is "Step 4" or "Step 4.2"; any other node is named by its
- * own title. SW-05 adds where an unnumbered piece sits.
- */
-export function pieceLabel(tree: readonly NodeTree[], nodeId: string, groups: readonly StepGroup[] = stepGroups(tree)): string | null {
-  const place = groupPlaces(groups).get(nodeId);
-  if (place) return stepLabel(shownNumberOf(place));
-  const node = flatNodes(tree).find((one) => one.id === nodeId);
-  return node ? titleOf(node) : null;
-}
 
 /** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
 export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
@@ -197,6 +187,7 @@ export function groupCountsOfRows(rows: readonly { id: string; parent_id: string
   const holds = kind !== undefined && !NEVER_GROUPED.has(kind) && kind !== "check" && kind !== "agent" && kind !== "team";
   return {
     sent: holds ? rows.filter((row) => row.parent_id === step.id).length : 0,
-    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id).length : 0,
+    // SW-05: only a file a step made is its output; a piece built in the session with `made_by` is not counted here.
+    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id && row.type === FILE_TYPE).length : 0,
   };
 }
