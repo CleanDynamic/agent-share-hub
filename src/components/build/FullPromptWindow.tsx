@@ -31,6 +31,7 @@
    a 5-row area), a "Response" block ("240 of 4,000 characters"), the Optional section (Model settings, Variables) and the
    footer ("Esc Close · ← → Previous or next prompt", Done). */
 
+import { instructionWord } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
@@ -214,7 +215,8 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   /** F56: the title is the step's identifier, "Step 11". CA-15 P2, F56: one grey line, "Step 11 · 8 of 20 in Session 2 · Claude · 7 Oct 2026"; the position in the session is said here and nowhere else. */
   const name = stepLabel(step.number);
   // SW-02: the kind follows the number; a tile inside a step says which step it is part of instead of a position.
-  const kindWord = isInstructions(step) ? null : KIND_NAME.prompt;
+  // SW-05 Part 4: "Prompt" for every harness, "Trigger" for a step an event started (`STEP_KIND_COPY`); the harness follows.
+  const kindWord = isInstructions(step) ? null : instructionWord(step);
   const line = [
     name,
     kindWord,
@@ -242,7 +244,7 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
   const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
   const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
-  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [tool, when || null].filter(Boolean).join(" · ") };
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [kindWord, tool, when || null].filter(Boolean).join(" · ") };
 }
 
 /* ── the refined look (UI-P94) ── */

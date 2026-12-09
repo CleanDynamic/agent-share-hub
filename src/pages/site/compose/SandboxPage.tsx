@@ -114,6 +114,7 @@ import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
+import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
 import { opensEditDialog } from "./TileEditDialog";
 import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
@@ -657,6 +658,9 @@ function SandboxPageBody() {
   }, [madeFiles, madeNames]);
   /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
   const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
+  const builtBySessionKey = useMemo(() => Object.fromEntries(builtBySession(tree, steps)), [tree, steps]);
+  const setupEntriesByKey = useMemo(() => Object.fromEntries(setupEntriesOf(tree)), [tree]);
   /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
   const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null })), [mapPieces.files, madeFiles]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
@@ -3150,6 +3154,9 @@ function SandboxPageBody() {
             onNameMade={onNameMade}
             madeNames={madeByStep}
             outputs={groupOutputsByStep}
+            built={builtBySessionKey}
+            setupEntries={setupEntriesByKey}
+            onOpenSetupItem={(key, entry) => (entry.repo ? openTile(entry.id) : onOpenSetup(key))}
             onSendSeparately={sendSeparately}
             onDropOnStep={(id, files) => void stepOf.dropOnStep(id, files)}
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}

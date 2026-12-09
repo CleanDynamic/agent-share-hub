@@ -46,6 +46,7 @@ import { bracketed } from "./changes";
 import { DECISION_TYPE, modelShort, originalAnswer, questionLine, runsWhenLabel } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
 import { copiesTogether, copyTogether } from "./copyTogether";
+import { builtBySession, setupEntriesOf } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -750,6 +751,21 @@ export function readerSteps(
   return context.topSteps.map((step) => readerStep(step, context, false));
 }
 
+/**
+ * SW-05 Part 3: what each session built, as the reader gets it: each piece read like a step (unnumbered), the step its `made_by` names
+ * with that step's number, and its session. In stored order.
+ */
+export interface ReaderBuilt {
+  entry: ReaderStep;
+  madeBy: { id: string; number: string } | null;
+  session: string | null;
+}
+
+export function readerBuilt(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
+  const context = contextFor(tree, making, media);
+  return [...builtBySession(tree, context.topSteps).values()].flat().map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
+}
+
 /** SV-27 P6: every setup as the reader gets it, by owner: a session's key, or `agent:<id>` for an agent's own setup. */
 export const readerSetup = (tree: readonly NodeTree[], media: ReadonlyMap<string, ReaderMedia> = new Map()): Map<string, ReaderSetupItem[]> => readSetup(tree, media);
 
@@ -959,7 +975,7 @@ export function whatYouNeed(
 
   /* CA-13 P14: the accounts, keys and installs a reader needs, each once: a TypeSafe or ScaleDown key, Deep Agents, LangSmith, an API
      key for an answer shape, and the install lines the maker gave. Keys are only named. */
-  const accounts: NeedRow[] = runtimeNeeds(context.topSteps, context.groups).map((need) => ({ title: need.title, detail: need.steps.length ? stepList(need.steps) : "" }));
+  const accounts: NeedRow[] = runtimeNeeds(context.topSteps, context.groups, [...setupEntriesOf(tree).values()].flat().filter((entry) => entry.repo).map((entry) => entry.name)).map((need) => ({ title: need.title, detail: need.steps.length ? stepList(need.steps) : "" }));
   if (accounts.length > 0) groups.push({ key: "accounts", label: "Accounts, keys and installs", rows: accounts });
 
   /* Time */

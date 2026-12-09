@@ -15,6 +15,7 @@
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
 import { outputsOfFiles } from "@/lib/build/stepGroups";
+import type { BuiltPiece } from "@/lib/build/placement";
 import { pieceHash } from "@/lib/build/addresses";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
@@ -202,8 +203,10 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     const out = new Map<string, ReaderStep>();
     const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (out.set(entry.step.id, entry), visit(entry.children)));
     visit(steps);
+    // SW-05: a piece a session built opens its window like any step.
+    visit((view.built ?? []).map((piece) => piece.entry));
     return out;
-  }, [steps]);
+  }, [steps, view.built]);
   /* Prompt 22: the Map is offered on a phone too, read only, in a well that pans and zooms. */
   const map = lens === "map" && view.mapAvailable;
   return { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map };
@@ -775,10 +778,22 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       },
     };
   }, [steps, flat, view, announce]);
+  const builtList = useMemo(() => {
+    const out: Record<string, BuiltPiece[]> = {};
+    for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session }];
+    return out;
+  }, [view.built]);
   const listProps: BuildListProps = {
     reader: true,
     // SW-02 P2: the files each step made, under it, numbered in its group.
     outputs: view.map ? outputsOfFiles(raw, view.map.files) : undefined,
+    // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
+    built: builtList,
+    setupEntries: view.setup,
+    onOpenSetupItem: (key: string) => {
+      sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPart(refTo({ kind: "session", id: key }));
+    },
     openOnClick: !detailsShown,
     onCopyStep: copyStep,
     outside: (id) => (flat.get(id)?.outside.length ? flat.get(id)?.outside : undefined),

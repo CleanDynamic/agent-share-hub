@@ -88,7 +88,7 @@ import {
 import { BUILD_PAGE_STEPS_ENABLED } from "@/lib/build/flags";
 import { toMarkdown, toPortable } from "@/lib/build/portable";
 import { stepsMarkdown, type ReaderMedia, type ReaderSetupItem } from "@/lib/build/readerSteps";
-import { setupFolderFor } from "@/lib/build/setupFolder";
+import { repositoriesFile, setupFolderFor } from "@/lib/build/setupFolder";
 import { harnessEntry } from "@/lib/build/harnessMap";
 import { runtimeFolder } from "@/lib/build/runtimeFolder";
 import { hasRuntimeFacts } from "@/lib/build/runSequence";
@@ -202,7 +202,7 @@ function downloadPortable(record: BuildRecord) {
 }
 
 /** CA-04 P4: every session's setup, as the folder its tool expects, in one ZIP. A file that cannot be fetched is left out and said. */
-async function downloadSetup(slug: string, items: readonly ReaderSetupItem[], steps: readonly Step[] = [], harness?: string, making?: unknown) {
+async function downloadSetup(slug: string, items: readonly ReaderSetupItem[], steps: readonly Step[] = [], harness?: string, making?: unknown, repos: readonly string[] = []) {
   const load = async (url: string) => {
     const response = await fetch(url);
     return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
@@ -210,8 +210,11 @@ async function downloadSetup(slug: string, items: readonly ReaderSetupItem[], st
   // SV-28 P8: "Rebuild in" another harness writes its layout, with NOT-CARRIED.md for what has no equivalent there.
   // SW-01 P5: the sessions' approvals, in the harness's own setting where its documentation names one.
   const { entries: setupEntries, missing } = await setupFolderFor(items, load, harnessEntry(harness), sharedApprovalOf(making));
-  const taken = new Set(setupEntries.map((entry) => entry.path));
-  const entries = [...setupEntries, ...runtimeFolder(steps).entries.filter((entry) => !taken.has(entry.path))];
+  // SW-05: the repositories placed as setup by their Usage, listed once.
+  const repoFile = repositoriesFile(repos);
+  const withRepos = repoFile ? [...setupEntries, repoFile] : setupEntries;
+  const taken = new Set(withRepos.map((entry) => entry.path));
+  const entries = [...withRepos, ...runtimeFolder(steps).entries.filter((entry) => !taken.has(entry.path))];
   const zip = writeZip(entries);
   const blob = new Blob([zip as unknown as BlobPart], { type: "application/zip" });
   const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
@@ -632,6 +635,8 @@ function BuildPageBody() {
     () => (reader?.steps ?? []).flatMap((entry) => (entry.chat?.kind === "new" ? entry.chat.setup : [])),
     [reader],
   );
+  /* SW-05: the repositories placed as setup by their Usage, for the setup folder's REPOSITORIES.md. */
+  const setupRepos = useMemo(() => Object.values(reader?.setup ?? {}).flat().filter((entry) => entry.repo).map((entry) => entry.name), [reader]);
   const [focus, setFocus] = useState<ReaderFocus | null>(null);
 
   /* CA-06 P3 — the post's links: what each points at, and what clicking one does. */
@@ -735,7 +740,7 @@ function BuildPageBody() {
      for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
      section is near). */
   const pieceDirectory = useMemo(
-    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files }) : null),
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
   const pieceCounts = usePartCommentCounts(build?.id, published);
@@ -1239,7 +1244,7 @@ function BuildPageBody() {
                 : toMarkdown(toPortable(record)),
             ),
           onDownload: () => downloadPortable(record),
-          ...(setupItems.length > 0 || hasRuntime ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making) } : null),
+          ...(setupItems.length > 0 || hasRuntime || setupRepos.length > 0 ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making, setupRepos) } : null),
           onRebuild: () => navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)),
           lineageTo: `/b2/${build.slug}/lineage`,
           // CA-13 P9: a rebuild whose source is still here can be set beside it.

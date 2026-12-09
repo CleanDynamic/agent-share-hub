@@ -22,9 +22,15 @@ const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
   build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "rebuild"]),
 };
 
-export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean): PieceItem[] {
-  return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : item !== "edit"));
+export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean, setup = false): PieceItem[] {
+  return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : item !== "edit") && !(setup && SETUP_LEAVES.has(item)));
 }
+
+/**
+ * SW-05 Part 5: a session's setup item is a fact about the session, not a step: Copy, Copy link, Comment on this, Suggest an edit (Edit
+ * for its builder) and Save. Add to a draft and Rebuild from here are left out, never greyed (CS-05).
+ */
+export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild"]);
 
 /**
  * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this

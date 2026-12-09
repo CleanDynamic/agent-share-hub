@@ -9,7 +9,8 @@
 //     stored file, so the dev page draws its name and kind, never "Not imported";
 //   - a reply is `payload.reply`; a file a step made is a File node with `made_by` (`madeByOf`);
 //   - a commit is one of the session's output links (`sessions_meta[key].outputs`), because a step has no outputs of its own;
-//   - an agent the session built is its own tile right after the prompt, because nothing records which step made an agent;
+//   - an agent the session built names the prompt that built it (`made_by`, SW-05), so it is Built in this session;
+//   - a repository installed as a dependency is setup by its Usage (SW-05), drawn in Session 2's Setup row;
 //   - the repository a session worked in is its own copy (`ownCopy`), because setup has no kind for a repository; CLAUDE.md
 //     is a setup item (`payload.setup`, setup.ts).
 //
@@ -125,6 +126,8 @@ export const groupedTree: NodeTree[] = [
   /* Session 2, Claude Code: setup, Step 2 with the traceback sent with it, the agent it built, the check. */
   node("g6", "document", { title: "data/tickets.csv", mime: "text/csv", size: 96_000 }, 4),
   node("g7", "document", { title: "CLAUDE.md", mime: "text/markdown", setup: { session: S[1], kind: "instructions" } }, 5),
+  // SW-05: a repository installed as a dependency is part of Session 2's setup by its Usage.
+  node("g19", "repo", { step: true, session: S[1], url: "https://github.com/owner/ticket-tools", ownership: "third_party", author: "owner", usage: ["dependency"], description: "Helpers for reading tickets." }, 5.5, "owner/ticket-tools"),
   node(
     "g8",
     "prompt",
@@ -140,7 +143,8 @@ export const groupedTree: NodeTree[] = [
     "Build the router",
     [node("g9", "code", { source: GROUPED_TRACEBACK, language: "other", session: S[1] }, 1, "Traceback", [], "g8")],
   ),
-  node("g10", "agent_config", { system_prompt: "Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.", harness: "claude-code", model: "Sonnet 5.5", session: S[1] }, 7, "Ticket router"),
+  // SW-05: the agent Step 2 built: `made_by` names the prompt, so it is Built in this session, not a numbered step.
+  node("g10", "agent_config", { system_prompt: "Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.", harness: "claude-code", model: "Sonnet 5.5", session: S[1], made_by: "g8" }, 7, "Ticket router"),
   node(
     "g11",
     "eval_run",

@@ -226,7 +226,7 @@ import { FADE_AFTER_MS, FOLD } from "@/lib/build/buildMotion";
 import { ListMotionContext, MotionBoundary, NO_SLIDE, useListMotion, type SlideOptions } from "./listMotion";
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { ArrivingBlock, useArrival, type Arriving } from "./arrival";
-import { SESSION_HEAD_COPY, SessionHead, headName, type SessionOps } from "./SessionHead";
+import { SESSION_HEAD_COPY, SessionHead, SetupRow, headName, type SessionOps } from "./SessionHead";
 import { TOOL_PICKER_COPY, runsItself } from "./toolPickerModel";
 import {
   bareButton,
@@ -245,6 +245,8 @@ import { MenuContent, MenuSubContent } from "./ComposeMenu";
 import { MenuRow } from "./MenuRow";
 import { UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
+import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
+import { BuiltPieces } from "./BuiltPieces";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { MENU_COPY, REASONS, moveReason } from "@/lib/build/componentMenus";
@@ -377,6 +379,12 @@ export interface BuildListProps {
   onSendSeparately?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
+  built?: Readonly<Record<string, readonly BuiltPiece[]>>;
+  /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
+  setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;
+  /** SW-05 Part 1: a name in a Setup row opens that item. Absent: the names are not buttons. */
+  onOpenSetupItem?: (sessionKey: string, entry: SetupEntry) => void;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
   addSession?: Omit<AddSessionRowProps, "phone">;
   /** CA-14 P3: the sessions that are folded to their head, by key. Any session can be. */
@@ -1107,7 +1115,7 @@ const footRow = (indent: number): CSSProperties => ({
 /* ── a session's head (SessionHead.tsx) and what sits under it ── */
 
 /** CA-04 P6, CA-05: what the session worked until, when it runs, and how it went: one quiet line each, under an open session's head. */
-function SessionLines({ session }: { session: SourceSession }) {
+function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { session: SourceSession; setup?: readonly SetupEntry[]; phone?: boolean; onOpenSetupItem?: (key: string, entry: SetupEntry) => void }) {
   return (
     <>
       {session.sameStageAs ? <DotLine testId="same-stage-line">{WORKSTREAM_HEAD_COPY.sameStage(session.sameStageAs)}</DotLine> : null}
@@ -1118,6 +1126,8 @@ function SessionLines({ session }: { session: SourceSession }) {
       ) : null}
       {session.runsWhen ? <DotLine testId="runs-when-line">{session.runsWhen}</DotLine> : null}
       {session.facts ? <DotLine testId="facts-line">{session.facts}</DotLine> : null}
+      {/* SW-05 Part 1: what was in place for the whole session, under its facts line. */}
+      {setup?.length ? <SetupRow sessionKey={session.key} sessionNumber={session.number} entries={setup} phone={phone} onOpen={onOpenSetupItem} /> : null}
       {(session.lines ?? []).map((line) => (
         <DotLine key={line} testId="session-detail-line">
           {line}
@@ -3015,6 +3025,7 @@ export function BuildList(raw: BuildListProps) {
                 editable={editable}
                 part={parts && inPart ? { moveTo: parts.parts.filter((other) => other !== inPart).map((other) => ({ key: other.view.key, label: other.title })), firstInPart: here === 0, withAbove: Boolean(key && parts.withAbove?.has(key)) } : undefined}
                 onOpenSetup={props.onOpenSetup}
+                setupEntries={props.setupEntries?.[run.head.key]}
                 onPickApp={props.onPickApp}
                 inBuild={props.inBuild}
                 onEdit={props.onEditTile ? () => props.onEditTile?.(run.head.key) : undefined}
@@ -3026,9 +3037,21 @@ export function BuildList(raw: BuildListProps) {
                 {shut ? null : (
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />
-                    <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} />
+                    <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} setup={props.setupEntries?.[run.head.key]} phone={props.phone} onOpenSetupItem={props.onOpenSetupItem} />
                     {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
                     {drawUnplaced(run)}
+                    {/* SW-05 Part 3: what the session built, below its steps, unnumbered. */}
+                    {props.built?.[run.head.key]?.length ? (
+                      <BuiltPieces
+                        pieces={props.built[run.head.key]}
+                        sessionNumber={run.head.number}
+                        phone={props.phone}
+                        selectedId={props.selectedId}
+                        onSelect={props.onSelect}
+                        onOpen={(step) => (step.kind === "prompt" ? props.onOpenPrompt?.(step.id) : props.onEditTile?.(step.id))}
+                        menu={props.reader ? (piece, name) => <PieceMenu size="step" piece={{ id: piece.step.id, name }} phone={props.phone} /> : undefined}
+                      />
+                    ) : null}
                     {/* SV-07 P6: an empty session looks one way, "No tiles yet" and "+ Add tile"; the dashed place shows only while a tile is dragged. */}
                     {run.steps.length === 0 && !promptHere ? sorting.held && sorting.held.type !== "session" && sorting.held.type !== "part" ? <EmptyPlace words="Drop a step here" /> : <p style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{SESSION_HEAD_COPY.noTiles}</p> : null}
                     {promptHere ? (

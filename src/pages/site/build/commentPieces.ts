@@ -6,7 +6,8 @@ import type { PieceDirectory, PieceView } from "@/components/social/pieces";
 import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
 import { groupSnapshotOf, type GroupOutputRef } from "@/lib/build/groupSnapshot";
 import { outputsOfFiles, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import type { ReaderStep } from "@/lib/build/readerSteps";
+import type { ReaderBuilt, ReaderStep } from "@/lib/build/readerSteps";
+import { PLACEMENT_COPY, type SetupEntry } from "@/lib/build/placement";
 import { NODES_MAX_BYTES, snapshotBytes } from "@/lib/library/savedItems";
 import type { PieceKey } from "@/lib/social";
 
@@ -19,6 +20,10 @@ interface DirectoryInput {
   build: { id: string; title?: string | null; slug: string | null };
   /** SW-03 P2: the build's files, so a step's outputs are named in its snapshot and can be picked as where an output came from. */
   files?: readonly { id: string; name: string; madeBy?: string | null }[];
+  /** SW-05: what each session built, named "Ticket router · Built in Session 2". */
+  built?: readonly ReaderBuilt[];
+  /** SW-05: each session's setup, by its key, named "CLAUDE.md · Session 2 setup". */
+  setup?: Readonly<Record<string, readonly SetupEntry[]>>;
 }
 
 /** CS-13b: a step as a copy keeps it (the kind, the title, the key text, the model and the tool, and what is inside it), so a quote or a suggestion of a session or a part can be drawn in full from the comment alone. */
@@ -47,7 +52,7 @@ function* walk(steps: readonly ReaderStep[]): Generator<ReaderStep> {
 /** A tile's own facts, as a snapshot keeps them. */
 const tileSnapOf = (entry: ReaderStep) => ({ id: entry.step.id, type: entry.step.kind, title: entry.title, note: null, payload: { text: entry.step.text, ...(entry.step.kind === "code" ? { source: entry.step.text, ...(entry.step.language ? { language: entry.step.language } : null) } : null), ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) }, number: entry.step.number });
 
-export function buildPieceDirectory({ steps, groups, making, build, files = [] }: DirectoryInput): PieceDirectory {
+export function buildPieceDirectory({ steps, groups, making, build, files = [], built = [], setup = {} }: DirectoryInput): PieceDirectory {
   const source = { build_id: build.id, build_title: build.title ?? null, build_slug: build.slug };
   const views = new Map<string, PieceView>();
   const stepViews: PieceView[] = [];
@@ -88,6 +93,22 @@ export function buildPieceDirectory({ steps, groups, making, build, files = [] }
     for (const tile of tiles) {
       const name = `Step ${tile.number}`;
       add({ key: { kind: "step", id: tile.id }, size: "step", name, badge: tile.number, title: tile.name, snapshot: { type: "document", title: tile.name, note: STEP_GROUP_COPY.partOf(step.number), payload: {}, source }, ref: { id: tile.id, name } });
+    }
+  }
+
+  /* SW-05 (README Decision 17): a piece without a number is named by its title and where it sits. */
+  const sessionNumber = new Map(groups.map((group) => [groupKey(group), group.number]));
+  for (const piece of built) {
+    const number = piece.session ? sessionNumber.get(piece.session) : undefined;
+    const name = number ? `${piece.entry.title} · ${PLACEMENT_COPY.builtIn(number)}` : piece.entry.title;
+    const { step } = piece.entry;
+    add({ key: { kind: "step", id: step.id }, size: "step", name, badge: "·", title: piece.entry.title, snapshot: { type: step.kind, title: piece.entry.title, note: null, payload: { text: step.text, model: step.model, tool: step.tool }, source }, ref: { id: step.id, name } });
+  }
+  for (const [key, entries] of Object.entries(setup)) {
+    const number = sessionNumber.get(key);
+    for (const entry of entries) {
+      const name = number ? `${entry.name} · ${PLACEMENT_COPY.setupOf(number)}` : entry.name;
+      views.set(keyOf({ kind: "step", id: entry.id }), { key: { kind: "step", id: entry.id }, size: "step", name, badge: "·", title: entry.name, snapshot: { type: entry.kind, title: entry.name, note: null, payload: {}, source }, ref: { id: entry.id, name } });
     }
   }
 

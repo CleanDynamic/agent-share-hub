@@ -47,6 +47,8 @@ export interface PieceMenuProps {
   defaultOpen?: boolean;
   /** SW-03 P3: a tile inside a step: its menu acts on the tile alone, and offers "Open Step 2" after a separator. */
   inStep?: { number: string; onOpen: () => void };
+  /** SW-05: a session's setup item: no Add to a draft and no Rebuild from here. */
+  setup?: boolean;
 }
 
 export const LINK_COPIED = "Link copied.";
@@ -83,7 +85,7 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
-export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen, inStep }: PieceMenuProps) {
+export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen, inStep, setup = false }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
   const from = build ?? actions.build;
@@ -114,7 +116,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
         : null,
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
-  const shown = pieceMenuItems(size, builder).filter((item) => rows[item]);
+  const shown = pieceMenuItems(size, builder, setup).filter((item) => rows[item]);
   const extras = pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep) });
   if (shown.length === 0 && extras.length === 0) return null;
 

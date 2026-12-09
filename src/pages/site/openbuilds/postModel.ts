@@ -8,7 +8,7 @@
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
 import { cardAttachment, splitBody, type CardAttachment } from "@/components/post/postCardModel";
-import { kindOfNode, topSteps } from "@/lib/build/graph";
+import { kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
@@ -63,13 +63,13 @@ export function postSearch(params: URLSearchParams, change: Partial<PostAddress>
 
 /* ── steps ── */
 
-const nodeLike = (node: Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">) => ({
+const nodeLike = (node: Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step"> & Partial<Pick<CardNode, "made_by" | "usage" | "session">>) => ({
   id: node.id,
   parent_id: node.parent_id,
   position: node.position,
   type: node.type,
   title: node.title,
-  payload: { tested: node.tested, setup: node.setup, step: node.step },
+  payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, session: node.session },
 });
 
 const kindWord = (node: { type: string; payload?: unknown }): string => {
@@ -88,7 +88,7 @@ export interface StepEntry {
 
 /** A build's top-level steps, in order, with the reader's words. */
 export function stepsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">[]): StepEntry[] {
-  const tops = topSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
   return tops.map((node, index) => {
     const kind = kindWord(node);
     return { id: node.id, number: index + 1, kind, title: node.title?.trim() || kind, label: `Step ${index + 1} · ${kind}` };
@@ -358,7 +358,7 @@ interface Compared extends ComparedTile {
 
 const comparedOf = (rows: readonly LineStepRow[]): Compared[] => {
   const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source });
-  const tops = topSteps(rows.filter((row) => row.parent_id === null).map(like));
+  const tops = numberedSteps(rows.filter((row) => row.parent_id === null).map(like));
   const tileOf = (row: ReturnType<typeof like>): ComparedTile => {
     const kind = kindWord(row);
     return { kind, text: (row.type === "code" ? row.source : row.text)?.trim() ?? "", title: row.title?.trim() || kind };

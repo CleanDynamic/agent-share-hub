@@ -5,7 +5,8 @@ import type { Build, NodeTree } from "@/lib/build/types";
 import { shownGroups } from "@/lib/build/graph";
 import { readerSeesMap } from "@/lib/build/making";
 import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
+import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
+import { setupEntriesOf } from "@/lib/build/placement";
 import { asMaking } from "./buildModel";
 
 export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTree[], files: ReadonlyMap<string, ReaderMedia>) {
@@ -18,6 +19,9 @@ export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTr
   const map = readerMap(drawnTree, making, files);
   return {
     steps,
+    // SW-05: what each session built (below its steps, unnumbered), and each session's Setup row (its items, and repositories by Usage).
+    built: readerBuilt(drawnTree, making, files),
+    setup: Object.fromEntries(setupEntriesOf(tree)),
     results: readerResults(tree, files),
     need: whatYouNeed(steps, tree, making, files),
     counts: buildCounts(steps),

@@ -1,7 +1,7 @@
 // UX-05 Part 1: a post as the card draws it. Pure: words and shapes from a Post and the work it names, no reads.
 
 import type { StripTileData } from "@/components/vision/StepStripTiles";
-import { kindOfNode, topSteps } from "@/lib/build/graph";
+import { kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { groupCountsOfRows } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
@@ -112,11 +112,11 @@ const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string 
   const kind = kindOfNode(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
-const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step } });
+const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, session: node.session } });
 
 /** A build's top-level steps as tiles, five at most centred on the open one; `openId` marks the step still open. */
 export function tilesOf(nodes: readonly CardNode[], openId: string | null): { tiles: StripTileData[]; count: number } {
-  const tops = topSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
   const at = openId ? tops.findIndex((node) => node.id === openId) : -1;
   const start = Math.max(0, Math.min((at < 0 ? 0 : at) - Math.floor(STRIP_MAX / 2), tops.length - STRIP_MAX));
   const tiles = tops.slice(start, start + STRIP_MAX).map((node, index) => {
@@ -173,7 +173,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const type = node?.type ?? textOf(snapshot.type);
     if (!node && !attachment.snapshot) return null;
     const kind = type ? kindWord({ type, payload: node ? { tested: node.tested, setup: node.setup, step: node.step } : snapshot.payload }) : "Step";
-    const tops = topSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
+    const tops = numberedSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
     const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.

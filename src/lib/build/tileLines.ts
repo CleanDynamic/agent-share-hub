@@ -12,6 +12,7 @@
 // A fact that does not exist is left out: never an empty fact, and never a zero ("0 variables"). Optional detail appears on a
 // tile only as one of these counted facts, where it is useful; the rest lives in the modal and in Details.
 
+import { instructionWord } from "./stepKind";
 import { modelLabel } from "@/lib/models/registry";
 import { modelRunLine } from "./modelRun";
 import { toolName } from "@/lib/tools/registry";
@@ -48,7 +49,8 @@ export function typeLineOf(step: Step): string {
   switch (step.kind) {
     case "prompt":
       // SV-07 P7: a Summary tile says so, with its length.
-      return step.summary ? dotted(SUMMARY_COPY.kind, counted(step.words, "word")) : "Prompt";
+      // SW-05 Part 4: Prompt for every harness, Trigger for an event with no words (`STEP_KIND_COPY`).
+      return step.summary ? dotted(SUMMARY_COPY.kind, counted(step.words, "word")) : instructionWord(step);
     case "agent":
       return dotted("Agent", step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
     case "team":

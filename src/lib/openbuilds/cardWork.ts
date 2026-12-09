@@ -51,6 +51,8 @@ export interface CardNode {
   tool?: string | null;
   /** SW-03 P1: the step a file was made by, so a feed card's strip can count a step's outputs. */
   made_by?: string | null;
+  /** SW-05: a repository's usages, so a repository placed as setup is not numbered among the steps. */
+  usage?: unknown;
   /** CS-16: a step attached on its own is read whole, as the build page reads it (a code step's lines are in `payload.source`). */
   payload?: Record<string, unknown> | null;
 }
@@ -64,7 +66,7 @@ export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
 
 const BUILD_FACTS = "id, slug, title, made_with, status, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
 const NODE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool, made_by:payload->>made_by";
+  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool, made_by:payload->>made_by, usage:payload->usage";
 
 interface BuildRow {
   id: string;
