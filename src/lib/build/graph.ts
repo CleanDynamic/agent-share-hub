@@ -1087,8 +1087,10 @@ function fileFactsOf(payload: Payload): FileTileFacts {
   };
 }
 
-function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[] = []): Step {
+function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[] = [], team?: Payload): Step {
   const payload = payloadOf(node);
+  // SW-07a P1: an agent inside a team reads each answer it has not made its own from the team.
+  const behaviour = (kind === "agent" || kind === "team") && hasBehaviourKeys(payload) ? agentBehaviourOf(payload, team) : null;
   const text =
     kind === "agent"
       ? (stringOf(payload.system_prompt) ?? "")
@@ -1131,8 +1133,8 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     tool: tool ? (toolName(tool) ?? tool) : null,
     // SW-07 P2: an agent saved by the Agent progression holds `starts`, `finishes` and `at_once`; its `runs` here is the nearest
     // old way, so every reader of `runs.how` agrees with them. The stored `runs` is never rewritten.
-    runs: kind === "agent" || kind === "team" ? (hasBehaviourKeys(payload) ? runsFromBehaviour(agentBehaviourOf(payload), parseRuns(payload.runs)) : parseRuns(payload.runs)) : null,
-    ...((kind === "agent" || kind === "team") && hasBehaviourKeys(payload) ? { behaviour: agentBehaviourOf(payload) } : null),
+    runs: kind === "agent" || kind === "team" ? (behaviour ? runsFromBehaviour(behaviour, parseRuns(payload.runs)) : parseRuns(payload.runs)) : null,
+    ...(behaviour ? { behaviour } : null),
     ...((kind === "agent" || kind === "team") && purposeOf(payload) ? { purpose: purposeOf(payload) as string } : null),
     uses: usesOf(node),
     dismissed: dismissedOf(payload),
@@ -1291,16 +1293,16 @@ export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "fi
  * "3.1.2"). Any other step's children are the tiles sent with it (CA-04 P2), read the same way, to `NEST_DEPTH_MAX` levels.
  * SW-02: a step is a group, so a tile sent with Step 3 is Step 3.2, 3.3 and on (3.1 is the instruction itself).
  */
-function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, inTeam = false): Step {
+function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, team?: Payload): Step {
   if (kind === "agent") {
     const prompts = byPosition((node.children ?? []).filter((child) => child.type === PROMPT_TYPE));
-    if (inTeam && prompts.length === 0) return stepFor(node, number, kind, []);
+    if (team && prompts.length === 0) return stepFor(node, number, kind, [], team);
     // SW-02: a prompt inside an agent is read like any prompt, so what is sent with it is numbered one level further.
-    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(readStep(child, sub(number, i + 2), "prompt", depth + 1), child))]);
+    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(readStep(child, sub(number, i + 2), "prompt", depth + 1), child))], team);
   }
   if (kind === "team") {
     const agents = byPosition((node.children ?? []).filter((child) => child.type === AGENT_TYPE));
-    return stepFor(node, number, kind, agents.map((child, i) => readStep(child, sub(number, i + 1), "agent", depth, true)));
+    return stepFor(node, number, kind, agents.map((child, i) => readStep(child, sub(number, i + 1), "agent", depth, payloadOf(node))));
   }
   const step = stepFor(node, number, kind);
   if (depth >= NEST_DEPTH_MAX) return step;

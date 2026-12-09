@@ -204,13 +204,14 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
 
   it("a team agent opens questions 2 to 4 on the team's answers, with Change", () => {
     const onSave = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { how: "once" }, atOnce: null } } } });
-    expect(screen.getAllByText(/From Team 3/).length).toBeGreaterThan(0);
+    // SW-07a P1: the review reads "From the team: …" for each answer it follows.
+    expect(screen.getAllByText(/^From the team: /).length).toBeGreaterThan(0);
     openQuestion(Q.starts);
     expect(screen.getByTestId("agent-from-team").textContent).toContain("From Team 3");
     expect(screen.queryByRole("checkbox", { name: "On a schedule" })).toBeNull();
     next();
     save();
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty("behaviour");
+    expect(onSave.mock.calls[0][0].owned).toEqual({ starts: false, finishes: false, atOnce: false });
     cleanup();
     const changed = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { how: "once" }, atOnce: null } } } });
     openQuestion(Q.starts);
@@ -220,6 +221,50 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     next();
     save();
     expect(changed.mock.calls[0][0].behaviour.starts.map((entry: { on: string }) => entry.on)).toEqual(["asked", "schedule"]);
+  });
+
+  it("SW-07a P1: changing only when it starts leaves its finish and how many at once following the team", () => {
+    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { how: "goal" as const }, atOnce: 3 } };
+    const onSave = edit({ current: { ...OLD, behaviour: null, owned: { starts: false, finishes: false, atOnce: false } }, inherited: { team } });
+    openQuestion(Q.starts);
+    fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "When I asked" }));
+    next();
+    // Its finish still follows the team, with its own Change.
+    openQuestion(Q.finishes);
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("When a goal is reached");
+    expect(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change })).toBeTruthy();
+    next();
+    openQuestion(Q.atOnce);
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("Several at the same time · 3");
+    next();
+    const rows = screen.getAllByTestId("review-row").map((row) => row.textContent ?? "");
+    expect(rows.find((row) => row.includes(Q.starts))).toContain(AGENT_DIALOG_COPY.changedHere);
+    expect(rows.find((row) => row.includes(Q.finishes))).toContain("From the team: When a goal is reached");
+    expect(rows.find((row) => row.includes(Q.atOnce))).toContain("From the team: Several at the same time · 3");
+    save();
+    expect(onSave.mock.calls[0][0].owned).toEqual({ starts: true, finishes: false, atOnce: false });
+    expect(onSave.mock.calls[0][0].behaviour.starts.map((entry: { on: string }) => entry.on)).toEqual(["asked", "schedule"]);
+  });
+
+  it("SW-07a P1: Use the team's answer puts back one answer and leaves the other two", () => {
+    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { how: "goal" as const }, atOnce: 3 } };
+    const own = { starts: [{ on: "event" as const, detail: "A new ticket" }], finishes: { how: "once" as const }, atOnce: 2 };
+    const onSave = edit({ current: { ...OLD, behaviour: own, owned: { starts: true, finishes: true, atOnce: true } }, inherited: { team } });
+    openQuestion(Q.finishes);
+    fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.useTeam }));
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("When a goal is reached");
+    next();
+    save();
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.owned).toEqual({ starts: true, finishes: false, atOnce: true });
+    expect(saved.behaviour).toEqual({ starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "goal" }, atOnce: 2 });
+  });
+
+  it("SW-07a answer 2: an agent with no session and no approvals reads Not recorded on the review", () => {
+    edit();
+    const row = screen.getAllByTestId("review-row").find((candidate) => candidate.textContent?.includes(Q.approvals));
+    expect(row?.textContent).toContain("Not recorded");
   });
 
   it("approvals read From Session n until Change for this agent", () => {

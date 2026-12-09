@@ -11,7 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
-import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys } from "./agentBehaviour";
+import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
@@ -402,7 +402,9 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
     const payload = payloadOf(tile);
-    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(agentBehaviourOf(payload)) || null);
+    // SW-07a P1: an agent inside a team says the team's answer for each it has not made its own.
+    const team = tile.kind === "agent" ? tile.teamBehaviour?.behaviour : undefined;
+    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(team ? mergeBehaviour(agentBehaviourOf(payload), team, ownedOf(payload)) : agentBehaviourOf(payload)) || null);
     return tile.runs && tile.runs.how !== "once" ? one("When it starts", behaviourLabel(behaviourFromRuns(tile.runs))) : null;
   }),
   S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
