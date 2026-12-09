@@ -50,7 +50,7 @@ export const EXAMPLE_PLACEHOLDERS: readonly [string, string][] = [
   ["EvalHarnessFields.tsx", "Retrieval, then the decision model picks"],
   ["EvalHarnessFields.tsx", "Over 2,000 times the cost"],
   ["EvalHarnessFields.tsx", "Fails when the pass rate drops 5 points"],
-  ["EvalHarnessFields.tsx", "Fail on any regression, one run"],
+  ["EvalHarnessFields.tsx", "Fail on any regression, one round"],
   ["EvalHarnessFields.tsx", "Does the answer apply the policy the reference states?"],
   ["EvalHarnessFields.tsx", "A correct answer failed on judge noise."],
   ["EvidenceControl.tsx", "Latency"],

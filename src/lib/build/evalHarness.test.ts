@@ -68,12 +68,12 @@ describe("graders", () => {
   });
 });
 
-describe("runs per case and stability", () => {
+describe("rounds per case and stability", () => {
   const cases = Array.from({ length: 20 }, (_, i) => ({ input: `q${i}`, expected: "a", actual: "", passed: i < 14, ...(i < 11 ? { stability: "always_pass" } : i < 15 ? { stability: "always_fail" } : i < 19 ? { stability: "flaky", flaky_cause: i < 18 ? "app" : "judge" } : { stability: "error" }) }));
-  it("reads 41 of 60 runs (20 cases × 3), never 41 of 60 alone", () => {
+  it("reads 41 of 60 rounds (20 cases × 3), never 41 of 60 alone", () => {
     const [step] = buildSteps([node("c", 0, "eval_run", { tested: "x", passing: "y", cases, runs_per_case: 3, passed: 41, total: 60 })] as never[]);
     expect(step.check?.total).toBe(60);
-    expect(checkStatus(step.check!)?.line).toBe("Passed 41 of 60 runs (20 cases × 3)");
+    expect(checkStatus(step.check!)?.line).toBe("Passed 41 of 60 rounds (20 cases × 3)");
   });
   it("counts stability", () => {
     const counts = stabilityCounts(checkCasesOf(cases));
@@ -107,22 +107,22 @@ describe("run history", () => {
   });
   it("compare without vs is refused", () => {
     const bad = [{ at: "2026-10-28", passed: 1, total: 3, id: "b", compare: { fixed: 1, regressions: 0, now_flaky: 0, still_failing: 0 } }];
-    expect(checkRunsRefusal(bad as never)).toMatch(/needs the run/);
+    expect(checkRunsRefusal(bad as never)).toMatch(/needs the round/);
   });
   it("vs must name an earlier run", () => {
     expect(checkRunsRefusal(checkRunsOf(runs) as never, cases)).toBeNull();
     const wrong = checkRunsOf([{ ...runs[2], vs: "main-prompt-v3", compare: { fixed: 0, regressions: 0, now_flaky: 0, still_failing: 0 } }, runs[1]]);
-    expect(checkRunsRefusal(wrong as never)).toMatch(/not an earlier run/);
+    expect(checkRunsRefusal(wrong as never)).toMatch(/not an earlier round/);
   });
-  it("a total that is not cases × runs per case is refused, with that reason", () => {
-    expect(checkRunsRefusal(checkRunsOf([{ at: "2026-10-28", passed: 5, total: 50 }]) as never, cases)).toMatch(/20 cases × 3 runs per case = 60/);
+  it("a total that is not cases × rounds per case is refused, with that reason", () => {
+    expect(checkRunsRefusal(checkRunsOf([{ at: "2026-10-28", passed: 5, total: 50 }]) as never, cases)).toMatch(/20 cases × 3 rounds per case = 60/);
   });
 });
 
 describe("the CI gate", () => {
   it("shows its line and its dropped rules", () => {
     const parsed = gateOf(gate)!;
-    expect(gateLine(parsed, () => "GitHub Actions")).toBe("CI gate: on every pull request in GitHub Actions · fails when a case goes from always pass to always fail, over 3 runs · a missing result fails · about 8 minutes");
+    expect(gateLine(parsed, () => "GitHub Actions")).toBe("CI gate: on every pull request in GitHub Actions · fails when a case goes from always pass to always fail, over 3 rounds · a missing result fails · about 8 minutes");
     expect(gateDroppedLines(parsed)).toEqual(["Tried and dropped: Fail on any regression, one run. A correct answer failed on judge noise."]);
   });
   it("holds 1 to 10 runs and up to 4 dropped rules", () => {

@@ -103,14 +103,14 @@ describe("ToolPicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("still lets a tool that runs prompts by itself be picked on a prompt", () => {
+  it("still lets a tool that answers prompts by itself be picked on a prompt", () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} step="prompt" />);
     fireEvent.click(trigger());
     fireEvent.change(find(), { target: { value: "hermes" } });
     const hermes = screen.getByRole("option", { name: /Hermes Agent/ });
     expect(hermes.getAttribute("aria-disabled")).toBeNull();
-    expect(hermes.textContent).toContain("Hermes Agent runs prompts by itself. Add it as an agent.");
+    expect(hermes.textContent).toContain("Hermes Agent answers prompts by itself. Add it as an agent.");
     fireEvent.click(hermes);
     expect(onChange).toHaveBeenCalledWith("hermes-agent");
   });
