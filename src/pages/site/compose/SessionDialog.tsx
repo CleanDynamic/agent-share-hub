@@ -30,7 +30,7 @@ import { environmentLine, proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
 import { FACTS_COPY, modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
-import { approvalOption, approvalWithHarness, harnessEntry } from "@/lib/build/harnessMap";
+import { approvalLabel, approvalNote } from "@/lib/build/harnessMap";
 import { modelLabel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 
@@ -134,8 +134,6 @@ export const SESSION_DIALOG_COPY = {
   },
   /** The fold on the review that holds everything else, and the access grid's on the approvals screen. */
   moreDetail: "More detail",
-  /** The harness's note under the chosen approval mode: "Claude Code: it blocks risky actions rather than asking, …". */
-  approvalNote: (harness: string, note: string) => `${harness}: ${note}`,
   setupAnswer: (names: readonly string[]) => names.join(", "),
   minutes: (minutes: string) => `${minutes} minutes`,
 } as const;
@@ -367,8 +365,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
 
   const setup = view.setup ?? [];
   const model = modelWithId(chosenModel, extras.model_id);
-  const harness = harnessEntry(tool);
-  const approvalNote = extras.approval_mode ? harness?.approvalNotes?.[extras.approval_mode] : undefined;
+  const note = extras.approval_mode ? approvalNote(extras.approval_mode, tool) : null;
 
   const questions: ProgressionScreen<SessionExtras>[] = [
     {
@@ -470,7 +467,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     {
       id: "approvals",
       title: SESSION_DIALOG_COPY.questions.approvals,
-      answer: extras.approval_mode ? approvalWithHarness(extras.approval_mode, tool) : null,
+      answer: extras.approval_mode ? approvalLabel(extras.approval_mode, tool) : null,
       render: () => (
         <>
           <Block label={SESSION_DIALOG_COPY.approvals} noRule>
@@ -480,7 +477,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
               phone={phone}
               value={extras.approval_mode ?? "not-said"}
               rows={[
-                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalOption(mode, tool), ...(mode === extras.approval_mode && approvalNote && harness ? { line: SESSION_DIALOG_COPY.approvalNote(harness.name, approvalNote) } : null) })),
+                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode, tool), ...(mode === extras.approval_mode && note ? { line: note } : null) })),
                 { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid },
               ]}
               onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}

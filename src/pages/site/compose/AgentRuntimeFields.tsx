@@ -16,7 +16,6 @@ import type { NodeTree } from "@/lib/build/types";
 import { Fragment, useState, type ReactNode } from "react";
 
 import {
-  APPROVAL_LABEL,
   APPROVAL_MODES,
   APPROVALS_COPY,
   COMPATIBLE_COPY,
@@ -39,6 +38,7 @@ import {
   type Sandbox,
 } from "@/lib/build/agentFields";
 import { harnessDefaultLine, sandboxShown } from "@/lib/build/harnessFacts";
+import { approvalLabel } from "@/lib/build/harnessMap";
 import { Checkbox } from "@/components/brand/Checkbox";
 import {
   HANDOFF_COPY,
@@ -295,7 +295,7 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
       <Field id={`${id}-approvals`} label={APPROVALS_COPY.label} hint={harnessLine ?? undefined} group>
         <PickMenu<ApprovalMode | typeof NOT_SAID>
           label={APPROVALS_COPY.label}
-          options={[...APPROVAL_MODES.map((mode) => ({ value: mode, label: APPROVAL_LABEL[mode] })), { value: NOT_SAID, label: APPROVALS_COPY.notSaid }]}
+          options={[...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode) })), { value: NOT_SAID, label: APPROVALS_COPY.notSaid }]}
           value={shown.approvalMode ?? NOT_SAID}
           placeholder={APPROVALS_COPY.notSaid}
           phone={phone}

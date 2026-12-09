@@ -554,6 +554,12 @@ function SessionSection({ section }: { section: SessionReaderSection }) {
       <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>
         {section.value}
       </p>
+      {/* SW-06a P2: the harness's note on the approvals, under the value as under the chosen option. */}
+      {section.note ? (
+        <p data-testid={`session-${section.key}-note`} style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>
+          {section.note}
+        </p>
+      ) : null}
     </Section>
   );
 }

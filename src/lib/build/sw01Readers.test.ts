@@ -36,7 +36,7 @@ describe("Copy for AI and the export", () => {
   it("Copy for AI says the session's effort and approvals once, and the prompt that ran on another model says so", () => {
     const text = stepsMarkdown({ title: "Router" }, readerSteps(tree, making()));
     expect(text.match(/Reasoning effort: high\./g)).toHaveLength(1);
-    expect(text.match(/Approvals: Asks before risky actions · Claude Code calls this acceptEdits\./g)).toHaveLength(1);
+    expect(text.match(/Approvals: Asks before risky actions · acceptEdits\./g)).toHaveLength(1);
     expect(text).toContain("Model: Opus 5.5 · reasoning effort low.");
     // The first prompt ran on the session's model: nothing is said about it.
     expect(text.indexOf("Model: Opus 5.5")).toBeGreaterThan(text.indexOf("Plan it"));
@@ -44,13 +44,13 @@ describe("Copy for AI and the export", () => {
 
   it("the export carries each prompt's effective model and effort, and the session's own facts once", () => {
     const portable = toPortable(record(making()), { exportedAt: new Date("2026-12-01T00:00:00Z") });
-    expect(portable.sessions).toEqual([{ number: 1, harness: "Claude Code", model: "Sonnet 5.5", effort: "High", approvals: "Asks before risky actions · Claude Code calls this acceptEdits" }]);
+    expect(portable.sessions).toEqual([{ number: 1, harness: "Claude Code", model: "Sonnet 5.5", effort: "High", approvals: "Asks before risky actions · acceptEdits" }]);
     expect(portable.nodes.map((entry) => entry.ran_with)).toEqual([
       { model: "Sonnet 5.5", effort: "High" },
       { model: "Opus 5.5", effort: "Low" },
     ]);
     const markdown = toMarkdown(portable);
-    expect(markdown).toContain("- Session 1: Claude Code · Sonnet 5.5 · High effort · Approvals: Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(markdown).toContain("- Session 1: Claude Code · Sonnet 5.5 · High effort · Approvals: Asks before risky actions · acceptEdits");
     expect(markdown).toContain("- Ran with: Opus 5.5 · Low effort");
   });
 

@@ -28,7 +28,7 @@
 // choices before the first fork has ever been exported.
 
 import { SITE_URL } from "@/lib/site";
-import { approvalWithHarness } from "./harnessMap";
+import { approvalLabel } from "./harnessMap";
 import { effectiveSettings } from "./effectiveSettings";
 import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel } from "./graph";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
@@ -346,7 +346,7 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
       harness: group.tool,
       model: group.model,
       effort: group.extras?.effort && group.extras.effort !== "default" ? EFFORT_LABEL[group.extras.effort] : null,
-      approvals: group.extras?.approval_mode ? approvalWithHarness(group.extras.approval_mode, group.tool) : null,
+      approvals: group.extras?.approval_mode ? approvalLabel(group.extras.approval_mode, group.tool) : null,
     }));
   const walk = (list: typeof steps) => {
     for (const step of list) {

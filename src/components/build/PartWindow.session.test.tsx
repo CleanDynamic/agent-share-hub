@@ -42,7 +42,7 @@ describe("the session window on the build page (SW-06 Part 4)", () => {
     const labels = within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
     expect(labels.slice(0, 5)).toEqual(["Reasoning effort", "Where it worked", "Approvals", "Worked until", "Time, tokens and cost"]);
     expect(within(window).getByTestId("session-where").textContent).toBe("Cloud sandbox · Isolation: git worktree");
-    expect(within(window).getByTestId("session-approvals").textContent).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(within(window).getByTestId("session-approvals").textContent).toBe("Asks before risky actions · acceptEdits");
     expect(within(window).getByTestId("session-goal").textContent).toBe("the tests pass · at most 40 turns");
     expect(within(window).getByTestId("session-cost").textContent).toBe("30 minutes · 4,000 tokens · Cost about £1.20");
   });

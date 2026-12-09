@@ -53,7 +53,7 @@ import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
 import { FACTS_COPY, sessionDetailLines, sessionFactsLine, togetherLine } from "./sessionFacts";
 import { effectiveSettings } from "./effectiveSettings";
-import { approvalWithHarness } from "./harnessMap";
+import { approvalLabel } from "./harnessMap";
 import { EFFORT_LABEL } from "./tileExtras";
 import { outputRow } from "./sessionOutputs";
 import { settingLines } from "./startedWith";
@@ -582,7 +582,7 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
 function sharedOfGroup(group: SessionGroup): { shared?: string[] } {
   const shared = [
     group.extras?.effort && group.extras.effort !== "default" ? FACTS_COPY.effort(group.extras.effort) : null,
-    group.extras?.approval_mode ? `Approvals: ${approvalWithHarness(group.extras.approval_mode, group.tool)}` : null,
+    group.extras?.approval_mode ? `Approvals: ${approvalLabel(group.extras.approval_mode, group.tool)}` : null,
   ].filter((line): line is string => Boolean(line));
   return shared.length > 0 ? { shared } : {};
 }

@@ -9,7 +9,7 @@
 import { toolFor } from "@/lib/tools/registry";
 
 import { monthWord } from "./harnessFacts";
-import { APPROVAL_LABEL, type ApprovalMode, type Sandbox } from "./agentFields";
+import { APPROVAL_LABEL, APPROVALS_COPY, type ApprovalMode, type Sandbox } from "./agentFields";
 
 export interface HarnessEntry {
   /** The registry tool id. */
@@ -183,17 +183,22 @@ export const notCarriedLine = (field: keyof typeof FIELD_WORDS, entry: HarnessEn
 /** A skill's folder in a harness: `skillsDir` with the name put in. */
 export const skillFolder = (entry: HarnessEntry, name: string): string | null => (entry.skillsDir ? entry.skillsDir.replace("<name>", name) : null);
 
-/** SW-01 P1: the plain label, then the harness's own name for the mode where its documentation gives one: "Asks before risky actions · Claude Code calls this acceptEdits". */
-export function approvalWithHarness(mode: ApprovalMode, harness: string | null | undefined): string {
-  const entry = harnessEntry(harness);
-  const own = entry?.approvalModes?.[mode];
-  return own ? `${APPROVAL_LABEL[mode]} · ${entry?.name} calls this ${own}` : APPROVAL_LABEL[mode];
+/**
+ * SW-06a P2: the one approvals label, read by every place that shows one (the progression's options and review, the build page's
+ * session window, Copy for AI, the export, an agent's runtime): the plain label, then the harness's own name for the mode where its
+ * documentation gives one, "Asks before risky actions · acceptEdits". No harness (an agent's runtime), or one that names none:
+ * the plain label alone.
+ */
+export function approvalLabel(mode: ApprovalMode, harness?: string | null): string {
+  const own = harness ? harnessEntry(harness)?.approvalModes?.[mode] : undefined;
+  return own ? APPROVALS_COPY.withHarness(APPROVAL_LABEL[mode], own) : APPROVAL_LABEL[mode];
 }
 
-/** SW-06 P2: an option of the session's approvals: the plain label, then the harness's own name for the mode where its documentation gives one: "Asks before risky actions · acceptEdits". */
-export function approvalOption(mode: ApprovalMode, harness: string | null | undefined): string {
-  const own = harnessEntry(harness)?.approvalModes?.[mode];
-  return own ? `${APPROVAL_LABEL[mode]} · ${own}` : APPROVAL_LABEL[mode];
+/** SW-06a P2: the harness's note on a mode, said under the label: "Claude Code: it blocks risky actions rather than asking, …". Null with no harness or no note. */
+export function approvalNote(mode: ApprovalMode, harness?: string | null): string | null {
+  const entry = harness ? harnessEntry(harness) : null;
+  const note = entry?.approvalNotes?.[mode];
+  return entry && note ? APPROVALS_COPY.note(entry.name, note) : null;
 }
 
 export const REBUILD_COPY = { label: "Rebuild in", notCarried: "Doesn't carry over", file: "NOT-CARRIED.md" } as const;
