@@ -87,7 +87,13 @@ SW-06a runs after PR #580 "SW-06 progression and session" has merged. On 2026-12
   - the review;
   - the build page's session window.
 
-## Questions for Miles
+## Decisions (Miles, 2026-12-09)
 
-1. Should a stored model, once picked, also win over an import's model in the Builds filter counts for builds imported before SW-06a? The plan says yes, because every reader goes through `effectiveSettings`.
-2. `AgentRuntimeFields` shows approvals without a harness name, because an agent runtime has no harness. The plan leaves it alone.
+1. **A picked model replaces the imported one everywhere, Builds filter counts included**, for builds imported before or after SW-06a.
+   - This applies only once the builder changes the model. A build nobody touches keeps its imported model and counts as before. No data is written and there is no backfill.
+   - The counts update through the existing save path. `models_used` is a stored column. After a save, `SandboxPage.tsx:1870` works it out again from the saved groups with `modelsRunOn`, and `useStoredModelsUsed` writes it. A change of session elsewhere goes through `refreshMakingStats` and then `refreshStoredCounts` (`buildCountsWrite.ts:47`), which writes `modelsRunOn` too.
+   - So once `graph.ts` prefers the stored model, the column updates on save with no new job or migration. `refreshMakingStats`'s imports-only list is put right by `refreshStoredCounts` in the same pass, as it is today.
+2. **Agent runtimes are left to SW-07.**
+   - Part 2's one label function takes a missing harness and returns the plain label, "Asks before risky actions", with no "· acceptEdits" and no note.
+   - `AgentRuntimeFields.tsx:298` uses that function with no harness, in place of `APPROVAL_LABEL[mode]`.
+   - A test checks that an agent runtime's label has no harness name and no "calls this" text.
