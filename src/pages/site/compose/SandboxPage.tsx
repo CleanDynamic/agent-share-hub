@@ -3259,7 +3259,12 @@ function SandboxPageBody() {
             arriving={arriving}
             onArrived={(key, status) => {
               setArriving((current) => (current && current.key === key ? null : current));
-              if (status === "written" && arriving && arriving.key === key) setSessionSaid(arriving.count > 0 ? `Added Session ${arriving.head.number} with ${arriving.count} ${arriving.count === 1 ? "prompt" : "prompts"}.` : `Added Session ${arriving.head.number}.`);
+              if (status === "written" && arriving && arriving.key === key) {
+                /* SW-06b: the number it was given once written, not the one guessed when it was asked for. A click made before every
+                   session had loaded guessed from fewer of them, and the page said "Added Session 2" over a session drawn as Session 1. */
+                const number = shownGroups(groups).find((group) => groupKey(group) === key)?.number ?? arriving.head.number;
+                setSessionSaid(arriving.count > 0 ? `Added Session ${number} with ${arriving.count} ${arriving.count === 1 ? "prompt" : "prompts"}.` : `Added Session ${number}.`);
+              }
               if (status === "failed") setSessionSaid(arriving?.kind === "empty" ? "Couldn't make the session. Try again." : "Couldn't add the session. Try again.");
             }}
           />

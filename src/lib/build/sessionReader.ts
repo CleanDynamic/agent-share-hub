@@ -40,7 +40,7 @@ export function sessionReaderSections({ tool, extras = {}, goal }: { tool: strin
   }
   // SW-06a P3: what it could reach, under its approvals, only when something is filled in.
   const access = accessLine(extras.access)?.replace(/^Access: /, "");
-  if (access) out.push({ key: "access", label: SESSION_READER_COPY.access, value: access.charAt(0).toUpperCase() + access.slice(1) });
+  if (access) out.push({ key: "access", label: SESSION_READER_COPY.access, value: access });
   if (goal?.condition.trim() || goal?.target) out.push({ key: "goal", label: SESSION_READER_COPY.goal, value: goalLine(goal).replace(/^Worked until /, "") });
   const shown = extras.showCost === true;
   const cost = [

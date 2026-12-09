@@ -1,18 +1,47 @@
 // UX-11 P1: every retired address lands, in one hop, where that thing lives now, with its search string and hash kept.
 // The real <App/> is rendered at the old address, so the table in src/App.tsx is what is under test, not a copy of it.
 import { render, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/routing/RouteWarmup", () => ({ RouteWarmup: () => null }));
 /* The redirect draws the new page's placeholder while it hands over; this test is about where the address goes, and the
    placeholders need the frame's providers, which the stand-in Layout below does not mount. */
 vi.mock("@/lib/routing/RoutePlaceholder", () => ({ RoutePlaceholder: () => null }));
+/* SW-06b P2: every destination is a guarded page, and the guard's own answer (signed out: on to /login) is not what this test is
+   about. Left to the real session check, that second replace landed before or after the hop count by chance, so the table ran
+   with no session settled at all. The reader is fixed instead: signed in for the table, signed out for the one test of the guard. */
+const reader = vi.hoisted(() => ({ signedIn: true }));
+vi.mock("@/contexts/AuthContext", () => {
+  const user = { id: "00000000-0000-4000-8000-000000000001" };
+  return {
+    AuthProvider: ({ children }: { children: unknown }) => children,
+    useAuth: () => ({
+      session: reader.signedIn ? { user } : null,
+      user: reader.signedIn ? user : null,
+      profile: null,
+      isLoggedIn: reader.signedIn,
+      isAdmin: false,
+      isCreator: false,
+      loading: false,
+      profileLoading: false,
+      signOut: async () => undefined,
+      refreshProfile: async () => undefined,
+    }),
+  };
+});
 vi.mock("@/components/Layout", async () => {
   const { Outlet } = await import("react-router-dom");
   return { Layout: () => <Outlet /> };
 });
 
 import App from "@/App";
+import { preloadComposer } from "@/pages/site/compose/preload";
+
+/* SW-06b P2: signed in, /compose/new starts the composer's code loading (`preloadComposer`, once per file). It is a large import
+   that can outlive the file, and an import landing after the environment is torn down fails the run. The file waits for it. */
+afterAll(async () => {
+  await preloadComposer();
+}, 60_000);
 
 /** [old address, where it lands]. Search and hash ride along unless the row says otherwise. */
 const RETIRED: ReadonlyArray<readonly [string, string]> = [
@@ -72,6 +101,10 @@ function openAt(address: string) {
 }
 
 describe("UX-11 P1 · retired addresses", () => {
+  beforeEach(() => {
+    reader.signedIn = true;
+  });
+
   it.each(RETIRED)("%s lands on %s, replacing the entry, in one hop", async (from, to) => {
     const view = openAt(from);
     await waitFor(() => expect(window.location.pathname).toBe(to));
@@ -90,6 +123,18 @@ describe("UX-11 P1 · retired addresses", () => {
   ])("%s keeps its search string and hash: %s", async (from, to) => {
     const view = openAt(from);
     await waitFor(() => expect(window.location.pathname + window.location.search + window.location.hash).toBe(to));
+    view.unmount();
+  });
+
+  it("a signed-out visitor ends on sign-in, which returns to the new address", async () => {
+    reader.signedIn = false;
+    const view = openAt("/upload/bounty");
+    // Only where it ends: the guard sends it to /login?redirect=/drafts, and /login is the sign-in dialog over Home, so it ends
+    // on Home with the dialog asked for and the new address to return to. How many hops that takes is the guard's business.
+    await waitFor(() => {
+      const query = new URLSearchParams(window.location.search);
+      expect([window.location.pathname, query.get("signin"), query.get("redirect")]).toEqual(["/", "login", "/drafts"]);
+    });
     view.unmount();
   });
 });

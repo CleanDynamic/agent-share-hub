@@ -343,7 +343,7 @@ describe("SW-06a: access for every build", () => {
     expect(toggle().textContent).toBe("Add access details");
     expect(within(dialog()).queryByTestId("access-control")).toBeNull();
     openOptional();
-    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "code: write" }));
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "Code: write" }));
     for (let i = 0; i < 4; i++) next();
     expect(questionTitle()).toBe("Review");
     expect(reviewFields()).toContain("Access");
