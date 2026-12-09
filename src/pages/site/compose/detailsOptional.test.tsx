@@ -13,6 +13,7 @@ import { agentRows, checkRows, codeRows, datasetRows, promptRows, repoRows, resu
 import { resolveView } from "./detailsView";
 import { TileEditDialog } from "./TileEditDialog";
 import { fieldNames, placeNamed } from "./optionalKit";
+import { next, openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -152,15 +153,16 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
   });
 
   it("saves a text field on Save, and not when it has not changed", () => {
+    // SW-07 P1: the tool's window is the Tool progression; Required plan is on "What does it need?".
     const { props } = windowFor([node("tl", "integration", { step: true, service: "Slack", plan: "Pro" })], "tl");
-    openRow("Required plan");
-    save();
+    openQuestion("What does it need?");
+    saveProgression();
     expect(props.onExtras).not.toHaveBeenCalled();
     cleanup();
     const again = windowFor([node("tl", "integration", { step: true, service: "Slack", plan: "Pro" })], "tl");
-    openRow("Required plan");
+    openQuestion("What does it need?");
     fireEvent.change(screen.getByRole("textbox", { name: "Required plan" }), { target: { value: "Business" } });
-    save();
+    saveProgression();
     expect(again.props.onExtras).toHaveBeenCalledWith("tl", { plan: "Business" });
   });
 
@@ -185,22 +187,20 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     expect(props.onExtras).toHaveBeenCalledWith("ag", { limits: ["Never deploys", "Never emails"] });
   });
 
-  it("a tool says Application and Actions performed, and has no Service or What it was used for", () => {
+  it("a tool says App and Actions performed, and has no Service or What it was used for", () => {
     windowFor([node("tl", "integration", { step: true, service: "Slack", scopes: "Posted" })], "tl");
+    openQuestion("Which app?");
     expect(screen.getByRole("button", { name: /(^|, )App$/ })).toBeTruthy();
-    openRow("Actions performed");
+    next();
+    openQuestion("What did it do?");
     expect(screen.getAllByLabelText("Actions performed").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Service")).toBeNull();
     expect(screen.queryByLabelText("What it was used for")).toBeNull();
-    // Synth 09: Permissions and Required plan are rows of the window; Setup steps and Alternatives stay optional.
-    expect(rowNames()).toEqual(expect.arrayContaining(["Setup steps", "Alternatives"]));
-    expect(placeNamed("Permissions").getAttribute("data-testid")).toBe("field-row");
-    expect(placeNamed("Required plan").getAttribute("data-testid")).toBe("field-row");
   });
 
   it("the placeholders of its fields are the example alone", () => {
     windowFor([node("tl", "integration", { step: true, service: "Slack" })], "tl");
-    openRow("Required plan");
+    openQuestion("What does it need?");
     expect((screen.getByRole("textbox", { name: "Required plan" }) as HTMLInputElement).placeholder).not.toMatch(/^e\.g\./);
   });
 });

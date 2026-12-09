@@ -70,17 +70,12 @@ describe("each modal as its board (CA-15b P2)", () => {
     footer("Required: Images and videos");
   });
 
-  it("Add a tool", () => {
+  it("Add a tool: the Tool progression (SW-07 P1)", () => {
     mount(<AddToolDialog open onOpenChange={() => {}} onAdd={() => {}} />);
-    header("Add a tool", "External app the model used");
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 1 of 5");
+    expect(screen.getByTestId("progression-title").textContent).toBe("Which app?");
     expect(screen.getByRole("button", { name: /(^|, )App$/ }).textContent).toBe("Select an app");
-    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["App", "Select an app", "2 optional details"])).toEqual([]);
-    // Synth 09: Connection method, Actions performed, Permissions and Required plan are rows of their own.
-    expect(optionalRows()).toEqual([
-      ["Setup steps", ""],
-      ["Alternatives", "Apps that do the same job"],
-    ]);
-    footer("Required: an application");
+    expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Add a check", () => {

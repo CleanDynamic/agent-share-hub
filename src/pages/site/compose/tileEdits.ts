@@ -26,6 +26,7 @@ import type { CodeLanguage } from "@/lib/build/graph";
 import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, datasetOf, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
+import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
@@ -84,7 +85,10 @@ export function toolCurrent(view: V<"tool">): AddToolInput {
     service: view.service,
     connection: view.connection ?? null,
     scopes: view.scopes,
-    permissions: (value("Permissions", "permissions") || null) as AddToolInput["permissions"],
+    // SW-07 P1: what it could do and whose account, read through the one mapping (a stored `delegated` is write with own).
+    permissions: toolAccessOf(payloadOf(view)).access,
+    account: toolAccessOf(payloadOf(view)).account,
+    runsAt: view.connection === "mcp" ? (view.runsAt ?? null) : null,
     plan: value("Required plan", "plan"),
     setup: value("Setup steps", "setup").split("\n").filter(Boolean),
     alternatives: value("Alternatives", "alternatives").split("\n").filter(Boolean),
@@ -255,14 +259,16 @@ function saveRows(h: H, id: string, rows: readonly ExtraRow[], next: Record<stri
   }
 }
 
-export function saveTool(view: V<"tool">, input: AddToolInput, runsAt: V<"tool">["runsAt"], h: H): void {
+export function saveTool(view: V<"tool">, input: AddToolInput, h: H): void {
   const id = view.id;
   if (input.service !== view.service) h.onFields(id, { service: input.service });
   if (input.scopes !== view.scopes) h.onFields(id, { scopes: input.scopes });
-  const at = input.connection === "mcp" ? (runsAt ?? null) : null;
+  const at = input.connection === "mcp" ? (input.runsAt ?? null) : null;
   if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null)) h.onToolConnection?.(id, input.connection, at);
+  // SW-07 P1: only what changed; a `delegated` tool saved unchanged keeps `delegated`.
+  const access = accessPatch(payloadOf(view), { access: input.permissions === "delegated" ? "write" : (input.permissions ?? null), account: input.account ?? null });
+  if (Object.keys(access).length > 0) h.onExtras?.(id, access);
   saveRows(h, id, toolRows(payloadOf(view)), {
-    Permissions: { permissions: input.permissions ?? "" },
     "Required plan": { plan: input.plan },
     "Setup steps": { setup: input.setup.join("\n") },
     Alternatives: { alternatives: input.alternatives.join("\n") },

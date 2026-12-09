@@ -38,6 +38,7 @@ import {
 } from "./teamFields";
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
+import { toolAccessOf, type ToolAccount } from "./toolAccess";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
 import { PROMPT_TYPE, REPLY_MAX, swapMoves } from "./composePrompts";
@@ -306,6 +307,8 @@ export interface ToolTileFacts {
   scopes: string | null;
   /** CA-15 P4: what the connection let it do (`payload.permissions`), the plan it needed (`payload.plan`), the steps to set it up (`payload.setup`) and the tools it could have been (`payload.alternatives`). Absent when not given. */
   permissions?: ToolPermission;
+  /** SW-07 P1: whose account it used (`payload.account`); a stored `delegated` reads as the builder's own (`toolAccessOf`). */
+  account?: ToolAccount;
   plan?: string;
   setup?: string[];
   alternatives?: string[];
@@ -1132,7 +1135,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),
-    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload) } } : null),
+    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
     ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
@@ -3100,9 +3103,12 @@ export interface ToolTileInput {
   plan?: string;
   setup?: readonly string[];
   alternatives?: readonly string[];
+  /** SW-07: where an MCP server ran (`runs_at`), and whose account the tool used (`account`). */
+  runsAt?: ToolRunsAt | null;
+  account?: string | null;
 }
 
-export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives }: ToolTileInput): Promise<BuildNode> {
+export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account }: ToolTileInput): Promise<BuildNode> {
   const name = service.trim();
   if (!name) throw refuse("addToolTile", "A tool needs its application.");
   if (connection && !TOOL_CONNECTIONS.includes(connection)) throw refuse("addToolTile", "That is not a way to connect a tool.");
@@ -3110,11 +3116,12 @@ export async function addToolTile(buildId: string, tree: readonly NodeTree[], { 
   if (did.length > TOOL_SCOPES_MAX) throw refuse("addToolTile", `Actions performed: ${TOOL_SCOPES_MAX} characters max`);
   const payload: Payload = { service: name, step: true };
   if (connection) payload.connection = connection;
+  if (connection === "mcp" && runsAt && TOOL_RUNS_AT.includes(runsAt)) payload.runs_at = runsAt;
   if (did) payload.scopes = did;
   if (session) payload.session = session;
   let extras: Record<string, Json | null>;
   try {
-    extras = cleanExtras(TOOL_TYPE, { permissions: permissions ?? null, plan: plan ?? "", setup: setup ?? [], alternatives: alternatives ?? [] });
+    extras = cleanExtras(TOOL_TYPE, { permissions: permissions ?? null, plan: plan ?? "", setup: setup ?? [], alternatives: alternatives ?? [], ...(account ? { account } : null) });
   } catch (cause) {
     throw refuse("addToolTile", cause instanceof Error ? cause.message : "That value is not allowed.");
   }

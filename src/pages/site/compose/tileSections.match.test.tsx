@@ -47,7 +47,20 @@ const detailsLabels = (): string[] => screen.getAllByTestId("details-section").m
 /** Details' section, and the window field that holds it. */
 const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it cost", "At the same time as": "Ran alongside" };
 
-const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session"].includes(kind));
+/** SW-07: the kinds whose window is a progression are held by their review, below. */
+const PROGRESSION_KINDS: readonly TileKind[] = ["tool"];
+const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", ...PROGRESSION_KINDS].includes(kind));
+
+/** SW-07: Details' section, and the question of a progression that asks it. */
+const PROGRESSION_REVIEW_AS: Record<string, string> = {
+  App: "Which app?",
+  "Connection method": "How was it connected?",
+  "Actions performed": "What did it do?",
+  Permissions: "What did it do?",
+  "Required plan": "What does it need?",
+  "Setup steps": "What does it need?",
+  Alternatives: "What does it need?",
+};
 
 /** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */
 const SESSION_REVIEW_AS: Record<string, string> = {
@@ -86,6 +99,18 @@ describe("a tile's window and its Details share their sections (CA-18)", () => {
     // The review asks in the progression's order (README Decision 6), not Details': only that each is there is held.
     openOptional();
     const at = positions(screen.getByRole("dialog"), drawn.map((label) => SESSION_REVIEW_AS[label] ?? label));
+    expect(drawn.filter((_, i) => at[i] === null)).toEqual([]);
+  });
+
+  it.each(PROGRESSION_KINDS)("%s (SW-07): every section Details draws is on the progression's review, a question or under More detail", (kind) => {
+    const view = tileView(kind, "full");
+    render(<DetailsPanel phone={false} view={view} build={buildFacts} {...handlers()} />);
+    const drawn = detailsLabels();
+    expect(drawn.length).toBeGreaterThan(0);
+    cleanup();
+    render(<TileEditDialog view={view} handlers={handlers()} inBuild={[]} onClose={vi.fn()} />);
+    openOptional();
+    const at = positions(screen.getByRole("dialog"), drawn.map((label) => PROGRESSION_REVIEW_AS[label] ?? label));
     expect(drawn.filter((_, i) => at[i] === null)).toEqual([]);
   });
 

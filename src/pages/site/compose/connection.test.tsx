@@ -1,5 +1,7 @@
 // CA-04 P5 — how a tool was connected: what is saved, what Details shows, and what a reader is told.
 
+import { openQuestion, saveProgression } from "./progressionKit";
+import { openOptional } from "./optionalKit";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,19 +61,22 @@ describe("Tool window (CA-18: the connection is chosen there, and Details only r
   const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
 
   it("offers the nine connection methods, and where an MCP server ran, saving them through onToolConnection", () => {
+    // SW-07 P1: the six most used first, Show all 9 for the rest; an MCP server's place on the same screen.
     const onToolConnection = mount(view());
-    placeNamed("Connection method");
+    openQuestion("How was it connected?");
+    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
     const group = screen.getByRole("group", { name: "Connection method" });
     expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["MCP server", "Native integration", "Custom code", "Browser extension", "API key", "Zapier, Make or n8n", "Plugin or skill", "Command-line interface", "Manual copy and paste"]);
-    expect(screen.queryByRole("group", { name: "Where it ran" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Where the server ran" })).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "MCP server" }));
     expect(onToolConnection).not.toHaveBeenCalled();
-    save();
+    saveProgression();
     expect(onToolConnection).toHaveBeenCalledWith("t", "mcp", null);
     cleanup();
     const again = mount(view({ connection: "mcp" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Where it ran" })).getByRole("radio", { name: "Web" }));
-    save();
+    openQuestion("How was it connected?");
+    fireEvent.click(within(screen.getByRole("group", { name: "Where the server ran" })).getByRole("radio", { name: "Remote (HTTP)" }));
+    saveProgression();
     expect(again).toHaveBeenCalledWith("t", "mcp", "web");
   });
 
@@ -81,6 +86,7 @@ describe("Tool window (CA-18: the connection is chosen there, and Details only r
       { name: "create_issue", count: 3 },
     ]);
     mount(view({ toolsUsed: [{ name: "get_file", count: 7 }] }));
+    openOptional();
     expect(within(screen.getByRole("group", { name: "Tools it used" })).getByText("get_file 7")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Tools it used" })).toBeNull();
     cleanup();

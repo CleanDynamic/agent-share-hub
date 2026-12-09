@@ -29,7 +29,7 @@ import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
-import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock, WhereRanBlock } from "./editKit";
+import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
 import { Block } from "./modalRecipes";
 import { SessionDialog } from "./SessionDialog";
@@ -138,7 +138,7 @@ function inputs(view: Extract<DetailsView, { uses: readonly unknown[] }>, h: Det
 function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"tool"> }) {
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
-  const [runsAt, setRunsAt] = useState(view.runsAt ?? null);
+  // SW-07 P1: where an MCP server ran is asked on the connection's own screen; what only this window has is under More detail.
   return (
     <AddToolDialog
       open
@@ -148,12 +148,11 @@ function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
       edit={{
         title: editTitle(view),
         onSave: (input) => {
-          saveTool(view, input, runsAt, h);
+          saveTool(view, input, h);
           flush();
         },
-        after: (input) => (
+        after: () => (
           <>
-            {input.connection === "mcp" ? <WhereRanBlock runsAt={runsAt} onChange={setRunsAt} phone={phone} /> : null}
             <ToolsUsedBlock toolsUsed={view.toolsUsed ?? []} />
             <GoesBlock rows={view.usedBy} label="Used by" />
             <RuntimeBlocks view={view} phone={phone} handlers={h} />

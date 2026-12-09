@@ -8,6 +8,7 @@
 // PURE. No React, no I/O. `read` takes the view the Details panel is given (`DetailsView`, type only) and a `BuildFacts`
 // for naming other tiles. Nothing here writes anything.
 
+import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
 import { asksHowRun, modelRunLine } from "@/lib/build/modelRun";
@@ -366,12 +367,13 @@ const TOOL: readonly SectionDef[] = [
   S("tool", "App", "External app the model used", (tile) => (tile.kind === "tool" ? one("App", tile.service) : null), true),
   S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
-    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Web" : tile.runsAt === "local" ? "Local" : null) : null]]);
+    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
   }),
   S("did", "Actions performed", "", (tile) => (tile.kind === "tool" ? prose(tile.scopes) : null)),
-  S("permissions", "Permissions", "Read only, read and write, or acts as the builder", (tile) => {
-    const permissions = toolExtrasOf(payloadOf(tile)).permissions;
-    return permissions ? one("Permissions", TOOL_PERMISSION_LABEL[permissions]) : null;
+  S("permissions", "Permissions", "Read only or read and write, and whose account", (tile) => {
+    // SW-07 P1: through the one mapping: a stored `delegated` reads Read and write · The builder's own account.
+    const line = toolAccessLine(toolAccessOf(payloadOf(tile)));
+    return line ? one("Permissions", line) : null;
   }),
   S("plan", "Required plan", "Free or plan name", (tile) => one("Required plan", toolExtrasOf(payloadOf(tile)).plan)),
   S("setup", "Setup steps", "", (tile) => numbered(toolExtrasOf(payloadOf(tile)).setup ?? [], "step")),

@@ -9,6 +9,7 @@ import { MERGE_LABEL, WORKSPACE_COPY } from "@/lib/build/teamFields";
 import { modelRunLine } from "@/lib/build/modelRun";
 import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, SCORING_LABEL } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
+import { TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, accessOfPermission } from "@/lib/build/toolAccess";
 
 export interface PartField {
   key: string;
@@ -27,7 +28,14 @@ export const PART_FIELD_COPY = {
   limits: "What it must not do",
   output: "Where its output goes",
   outputRules: "Output rules",
-  sample: "Sample run",
+  /** SW-07: "Sample run" took CS-15's out word; it holds a transcript. */
+  sample: "Sample transcript",
+  /** SW-07 P1: a tool's facts the body does not draw, in the Tool progression's order. */
+  canDo: "What it could do",
+  account: "Whose account",
+  plan: "Required plan",
+  setup: "Setup steps",
+  alternatives: "Alternatives",
   handoffs: "Hands off to",
   pattern: "How the agents work together",
   teamInstructions: "Team instructions",
@@ -55,6 +63,16 @@ export function partFieldsOf(step: Step, names: Readonly<Record<string, string>>
     if (value && value.trim()) rows.push({ key, label, value: value.trim() });
   };
   switch (step.kind) {
+    case "tool": {
+      // SW-07 P1: through the one mapping, so a stored `delegated` reads Read and write · The builder's own account.
+      const access = accessOfPermission(step.app?.permissions, step.app?.account);
+      add("canDo", PART_FIELD_COPY.canDo, access.access ? TOOL_ACCESS_LABEL[access.access] : null);
+      add("account", PART_FIELD_COPY.account, access.account ? TOOL_ACCOUNT_LABEL[access.account] : null);
+      add("plan", PART_FIELD_COPY.plan, step.app?.plan);
+      add("setup", PART_FIELD_COPY.setup, step.app?.setup?.join("\n"));
+      add("alternatives", PART_FIELD_COPY.alternatives, step.app?.alternatives?.join(", "));
+      break;
+    }
     case "code":
       add("part", PART_FIELD_COPY.belongsTo, step.partOf ? PART_OF_LABEL[step.partOf] : null);
       add("where", PART_FIELD_COPY.runsWhere, step.runsWhere);

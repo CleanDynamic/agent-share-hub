@@ -57,7 +57,7 @@ const clamp = (lines: number): CSSProperties => ({ display: "-webkit-box", Webki
 export function ToolTileBody({ step, indent = 0, lean = false }: { step: Step; indent?: number; lean?: boolean }) {
   const name = step.tool ?? step.title ?? "Tool";
   const connection = step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null;
-  const where = step.app?.connection === "mcp" && step.app.runsAt ? (step.app.runsAt === "web" ? "at a web address" : "on the builder's computer") : null;
+  const where = step.app?.connection === "mcp" && step.app.runsAt ? (step.app.runsAt === "web" ? "Remote (HTTP)" : "Local (stdio)") : null;
   const how = [connection, where].filter(Boolean).join(" · ");
   if (lean && !step.app?.scopes) return null;
   return (

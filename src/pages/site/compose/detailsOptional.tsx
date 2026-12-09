@@ -6,6 +6,7 @@
    pressed) through `onExtras`, which writes only the keys that field owns. Nothing here writes a key the modal does not. */
 
 import { useState, type ReactNode } from "react";
+import { toolAccessLine, toolAccessOf } from "@/lib/build/toolAccess";
 
 import {
   AGENT_PATTERNS,
@@ -374,7 +375,8 @@ export function toolRows(payload: Raw): ExtraRow[] {
     {
       name: TOOL_DIALOG_COPY.permissions,
       description: TOOL_DIALOG_COPY.permissionsLine,
-      summary: extras.permissions ? TOOL_PERMISSION_LABEL[extras.permissions] : null,
+      // SW-07 P1: read through the one mapping: a stored `delegated` reads Read and write · The builder's own account.
+      summary: toolAccessLine(toolAccessOf(payload)) || null,
       fields: [{ key: "permissions", label: TOOL_DIALOG_COPY.permissions, kind: "choice", items: items(TOOL_PERMISSIONS, TOOL_PERMISSION_LABEL) }],
       values: { permissions: extras.permissions ?? "" },
       toPatch: (v) => ({ permissions: v.permissions || null }),
