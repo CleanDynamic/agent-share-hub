@@ -164,7 +164,7 @@ export interface Step {
   tool: string | null;
   /** SV-07 P7, a prompt only: Claude Code's summary of an earlier session, drawn as a Summary tile and counted as no prompt. */
   summary?: true;
-  /** SW-05 Part 4, a prompt only: the event that started it when it has no words ("New ticket in Zendesk", `payload.trigger`). */
+  /** SW-05 Part 4, a prompt only: the event that started it ("New ticket in Zendesk", `payload.trigger.event`). */
   trigger?: string;
   runs: Runs | null;
   uses: Use[];
@@ -491,6 +491,14 @@ const payloadOf = (node: Pick<BuildNode, "payload">): Payload => (isRecord(node.
 
 const stringOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
 
+/** SW-05a answer 2: the event that started a step, `payload.trigger.event`, trimmed; null when there is none. */
+export const triggerEventOf = (payload: Record<string, unknown>): string | null => {
+  const trigger = payload.trigger;
+  if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) return null;
+  const event = (trigger as Record<string, unknown>).event;
+  return typeof event === "string" && event.trim() ? event.trim() : null;
+};
+
 // G4: a refusal is our own sentence, so the screen may show it (screenError reads ShownError through the cause chain).
 const refuse = (operation: string, message: string): Error => buildLayerError(operation, new ShownError(message));
 
@@ -733,8 +741,22 @@ export const isSetupRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & { 
   return usages.length > 0 && usages.every((use) => REPO_SETUP_USAGES.has(use)) && isRecord(node.payload) && typeof node.payload.session === "string" && node.payload.session.length > 0;
 };
 
+/** SW-05a answer 1: the Usage of a repository that needs a step to be sent with ("Provided as model context"). */
+export const REPO_CONTEXT_USAGE = "context";
+
+/**
+ * SW-05a answer 1: a repository Provided as model context, at the top of the build, in a session, that the builder has not answered.
+ * It is never a step of its own by guess: it keeps its place, unnumbered, under the session's "Not sent with a step" until it is sent
+ * with a step (nested, so no longer at the top) or left as its own step (`payload.own_step`, after which it is a numbered step).
+ */
+export const isContextRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => {
+  if (node.parent_id !== null || node.type !== REPO_TYPE || !isStepTile(node) || !isRecord(node.payload)) return false;
+  if (node.payload.own_step === true || typeof node.payload.session !== "string" || !node.payload.session) return false;
+  return repoUsagesOf(node).includes(REPO_CONTEXT_USAGE);
+};
+
 /** SW-05: a top-level node that is drawn somewhere other than among the numbered steps: built in a session, or setup. */
-export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => isBuiltNode(node) || isSetupRepoNode(node);
+export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => isBuiltNode(node) || isSetupRepoNode(node) || isContextRepoNode(node);
 
 const numberOf = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
@@ -1058,8 +1080,9 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   // F42: a prompt is called by its first eight words until its maker names it (its place is the number badge, its session is
   // not repeated). SV-07 P7: Claude Code's summary of an earlier session is a Summary tile, "Summary of an earlier chat".
   const summary = kind === "prompt" && isSummaryPayload(payload);
-  // SW-05 Part 4: a prompt with no words that an event started is a Trigger, called by its event.
-  const trigger = kind === "prompt" && !text.trim() ? stringOf(payload.trigger)?.trim() || null : null;
+  // SW-05 Part 4, SW-05a answer 2: a prompt an event started is a Trigger, called by its event (`payload.trigger.event`). A
+  // `payload.trigger` with no event is not a trigger. Its words, if any, stay its text.
+  const trigger = kind === "prompt" ? triggerEventOf(payload) : null;
   const defaultTitle = summary ? SUMMARY_COPY.title : trigger ? trigger : kind === "prompt" ? promptTitleOf(text, number) : defaultTitleFor(kind, payload);
   const import_ = isRecord(node.source_ref) ? node.source_ref.import_session_id : undefined;
   const tool = kind === "tool" ? stringOf(payload.service) : stringOf(payload.tool);
@@ -1293,6 +1316,11 @@ export function builtSteps(tree: readonly NodeTree[]): { step: Step; madeBy: str
   });
 }
 
+/** SW-05a answer 1: the repositories Provided as model context not yet answered, as unnumbered steps, in their stored order. */
+export function contextRepoSteps(tree: readonly NodeTree[]): Step[] {
+  return byPosition(tree.filter(isContextRepoNode)).map((node) => readStep(node, "", "repo", 0));
+}
+
 const treeNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...treeNodes(node.children ?? [])]);
 
 /**
@@ -1411,6 +1439,17 @@ export async function placeFile(node: BuildNode): Promise<BuildNode> {
   if (payload.unplaced !== true) return node;
   delete payload.unplaced;
   return upsertNode(withPayload(node, payload));
+}
+
+/**
+ * SW-04a, SW-05a answer 1: "Leave as its own step", the builder's answer for a tile under "Not sent with a step". A file the reader
+ * could not place loses `payload.unplaced`; a repository Provided as model context gains `payload.own_step` and is numbered from then on.
+ */
+export async function keepAsOwnStep(node: BuildNode): Promise<BuildNode> {
+  if (node.type !== REPO_TYPE) return placeFile(node);
+  const payload = payloadOf(node);
+  if (payload.own_step === true) return node;
+  return upsertNode(withPayload(node, { ...payload, own_step: true }));
 }
 
 /** SW-04a: a prompt's link to a file taken away; the file stays where it was first sent. */

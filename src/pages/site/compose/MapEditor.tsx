@@ -19,6 +19,7 @@
    removes the selected box; Ctrl or Cmd Z and Shift Z undo and redo the map. The List's own keys are stopped here (they would
    act on the List's tiles, whose cards the map draws). */
 
+import type { BuiltPiece } from "@/lib/build/placement";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -147,6 +148,8 @@ export interface MapBuild {
   files: MapPieceLike[];
   making: unknown;
   results?: ListResult[];
+  /** SW-05a Part 2: what each session built, drawn after its last step; never in the stored layout. */
+  built?: readonly BuiltPiece[];
 }
 
 export interface MapEditorForInput extends MapBuild {
@@ -652,6 +655,7 @@ export function MapEditor({ editor, identity = NO_IDENTITY, notify, ...build }: 
                 files={files}
                 making={making}
                 results={results}
+                built={build.built}
                 mode="maker"
                 selected={selected}
                 onSelect={(id, add) => {

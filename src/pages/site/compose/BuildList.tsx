@@ -383,6 +383,8 @@ export interface BuildListProps {
   built?: Readonly<Record<string, readonly BuiltPiece[]>>;
   /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
   setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;
+  /** SW-05a answer 1: each session's repositories Provided as model context, unnumbered, that wait under "Not sent with a step". */
+  unsent?: Readonly<Record<string, readonly Step[]>>;
   /** SW-05 Part 1: a name in a Setup row opens that item. Absent: the names are not buttons. */
   onOpenSetupItem?: (sessionKey: string, entry: SetupEntry) => void;
   /** CA-12 P4: "+ Add a session", the full-width row under the last session. Absent: no row. */
@@ -2966,7 +2968,8 @@ export function BuildList(raw: BuildListProps) {
     return { kept: loose.length ? run.steps.filter((step) => !step.unplaced) : run.steps, loose };
   };
   const drawUnplaced = (run: Run) => {
-    const { kept, loose } = unplacedIn(run);
+    const { kept, loose: files } = unplacedIn(run);
+    const loose = [...files, ...(settling && run.head ? (props.unsent?.[run.head.key] ?? []) : [])];
     if (loose.length === 0) return null;
     const targets = kept.filter((step) => step.kind !== "file" && (props.canNest?.(loose[0].id, step.id) ?? true)).map((step) => ({ id: step.id, number: step.number, title: stepTitle(step) }));
     const before = (fileId: string) => {

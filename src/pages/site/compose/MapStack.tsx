@@ -15,7 +15,7 @@ export const MAP_STACK_COPY = {
   wider: "Open on a wider screen to arrange the map.",
 };
 
-type Props = Pick<MapCanvasProps, "layout" | "steps" | "groups" | "files" | "making" | "results" | "mode" | "onOpenTile">;
+type Props = Pick<MapCanvasProps, "layout" | "steps" | "groups" | "files" | "making" | "results" | "built" | "mode" | "onOpenTile">;
 
 export function MapStack(props: Props) {
   const wrap = useRef<HTMLDivElement | null>(null);

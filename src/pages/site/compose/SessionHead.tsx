@@ -625,6 +625,8 @@ export function SetupRow({ sessionKey, sessionNumber, entries, phone, onOpen }: 
             ) : (
               <span data-testid="setup-row-item">{entry.name}</span>
             )}
+            {/* SW-05a answer 1: a model-context repository not yet sent with a step is labelled by its Usage. */}
+            {entry.context ? <span data-testid="setup-row-usage" style={{ color: t.label }}>{` · ${entry.kind}`}</span> : null}
             {i < shown.length - 1 ? (i === shown.length - 2 && rest === 0 ? " and" : ",") : null}
           </span>
         ))}

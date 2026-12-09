@@ -40,7 +40,7 @@ import type { BuildNode } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -49,7 +49,7 @@ import { pendingWrites, trackWrite } from "@/lib/build/pendingWrites";
 import { fieldLabel } from "@/lib/build/clash";
 import type { RawClash } from "@/lib/build/staleWrites";
 import { RECONNECTED } from "@/lib/build/reconnect";
-import { goalRefusal, patchMaking, type SessionGoal } from "@/lib/build/making";
+import { goalRefusal, patchMaking, type Making, type SessionGoal } from "@/lib/build/making";
 import { countCases, isTestFileName, TEST_FILE_MAX_BYTES } from "@/lib/build/testCases";
 import { extrasOf, extrasRefusal, readResultFile, togetherChanges, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
 import { claudePromptOf, runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
@@ -114,7 +114,8 @@ import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
-import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
+import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { setupItemViews } from "@/lib/build/setupWindow";
 import { opensEditDialog } from "./TileEditDialog";
 import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
 import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
@@ -660,7 +661,17 @@ function SandboxPageBody() {
   const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
   const builtBySessionKey = useMemo(() => Object.fromEntries(builtBySession(tree, steps)), [tree, steps]);
-  const setupEntriesByKey = useMemo(() => Object.fromEntries(setupEntriesOf(tree)), [tree]);
+  /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
+  const [setupOpen, setSetupOpen] = useState<string | null>(null);
+  const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
+  const builtOnMap = useMemo(() => Object.values(builtBySessionKey).flat(), [builtBySessionKey]);
+  // SW-05a answer 1: the composer lists an unanswered model-context repository under "Not sent with a step", not on the Setup row.
+  const setupEntriesByKey = useMemo(() => Object.fromEntries([...setupEntriesOf(tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])), [tree]);
+  const unsentByKey = useMemo(() => {
+    const out: Record<string, Step[]> = {};
+    for (const step of contextRepoSteps(tree)) if (step.session) out[step.session] = [...(out[step.session] ?? []), step];
+    return out;
+  }, [tree]);
   /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
   const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null })), [mapPieces.files, madeFiles]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
@@ -2812,7 +2823,7 @@ function SandboxPageBody() {
       }),
     leaveUnplaced: (fileId: string) =>
       track(`Left ${whatIs(fileId)} as its own step`, async () => {
-        await prompts.settleFile(fileId);
+        await prompts.keepOwnStep(fileId);
         afterWrite();
       }),
     move: (id: string, direction: -1 | 1) => moveOne(id, direction),
@@ -3156,7 +3167,8 @@ function SandboxPageBody() {
             outputs={groupOutputsByStep}
             built={builtBySessionKey}
             setupEntries={setupEntriesByKey}
-            onOpenSetupItem={(key, entry) => (entry.repo ? openTile(entry.id) : onOpenSetup(key))}
+            unsent={unsentByKey}
+            onOpenSetupItem={(_key, entry) => (entry.repo ? openTile(entry.id) : setSetupOpen(entry.id))}
             onSendSeparately={sendSeparately}
             onDropOnStep={(id, files) => void stepOf.dropOnStep(id, files)}
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
@@ -3282,6 +3294,7 @@ function SandboxPageBody() {
             files={mapFiles}
             making={madeShown}
             results={listFacts.results as ListResult[]}
+            built={builtOnMap}
             identity={mapIdentity}
             notify={(sentence) => buildHistory.notify(sentence, { undo: false })}
             save={saveMap}
@@ -3430,11 +3443,13 @@ function SandboxPageBody() {
         steps={steps}
         groups={groups}
         names={listFacts.names}
-        open={links.openPart}
+        open={links.openPart ?? (setupOpen ? `node:${setupOpen}` : null)}
         fromPost={links.fromPost}
         onBackToPost={links.backToPost}
-        onClose={links.closeWindows}
-        onGo={links.goFromWindow}
+        onClose={() => (setSetupOpen(null), links.closeWindows())}
+        onGo={(to) => (setSetupOpen(null), links.goFromWindow(to))}
+        setupItems={setupItemsShown}
+        onEditSetup={(key) => (setSetupOpen(null), onOpenSetup(key))}
         onDownload={(id) => void download(id)}
         audience="maker"
         setupCounts={setupCounts}

@@ -74,8 +74,9 @@ import {
 } from "./gallery";
 import { canonicalJson } from "./layers";
 import { APPROVAL_LABEL } from "./agentFields";
-import { sessionOrderOf, sessionsMetaOf } from "./making";
+import { sessionOrderOf, sessionsMetaOf, type Making } from "./making";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
+import { offStepLabels } from "./placement";
 import { extrasOf } from "./sessionFacts";
 import { SESSION_EFFORT_LABEL } from "./tileExtras";
 import { modelLabel } from "@/lib/models/registry";
@@ -181,6 +182,11 @@ export interface GroupPlaces {
   source: Record<string, string>;
   /** A tile in a different step's group than its source was: its number there and the step it is in now. */
   moved: { node_id: string; from: string; to: string }[];
+  /**
+   * SW-05a Part 3: a piece with no step number, by its pieceLabel: built in a session or setup ("CLAUDE.md · Session 2 setup").
+   * Draft ids on `draft`, source ids on `source`. Absent on a change set made before SW-05a; its lines then read as before.
+   */
+  named?: { draft: Record<string, string>; source: Record<string, string> };
 }
 
 /** SW-01 P5: one of a session's own facts, before and after. */
@@ -608,7 +614,10 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
     events_added: eventsAdded(source, draft),
     header: headerChanges(source, draft, matching.draftBySource),
     sessions: sessionChanges((source.build as { making?: unknown }).making, (draft.build as { making?: unknown }).making),
-    places: groupPlacesOf(source.tree, draft.tree, matching.draftBySource),
+    places: {
+      ...groupPlacesOf(source.tree, draft.tree, matching.draftBySource),
+      named: { draft: offStepLabels(draft.tree, makingOf(draft.build)), source: offStepLabels(source.tree, makingOf(source.build)) },
+    },
   };
 }
 
@@ -616,6 +625,12 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
  * SW-03 P4: each node's number in its step on both sides, and the tiles a rebuild moved from one step's group to another: a pair
  * whose groups' heads are not themselves a pair. A tile that stays in its step but changes place there is not a move between steps.
  */
+/** The build's `making`, read as `placement` reads it; anything else is none. */
+const makingOf = (build: unknown): Making | null => {
+  const making = (build as { making?: unknown } | null)?.making;
+  return making && typeof making === "object" && !Array.isArray(making) ? (making as Making) : null;
+};
+
 export function groupPlacesOf(sourceTree: NodeTree[], draftTree: NodeTree[], draftBySource: ReadonlyMap<string, string>): GroupPlaces {
   const numbersOf = (tree: NodeTree[]) => {
     const places = groupPlaces(stepGroups(tree));
@@ -1007,13 +1022,16 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
   const places = changes.places;
   const inGroup = (number: string | undefined) => Boolean(number && number.includes("."));
   const movedIds = new Set((places?.moved ?? []).map((move) => move.node_id));
+  // SW-05a Part 3: a built piece or a setup item is named by pieceLabel, never by a raw title or a path.
+  const named = places?.named;
   for (const change of changes.changed) {
     // SW-03 P4: a tile moved between steps is said once, as a move.
     if (movedIds.has(change.node_id)) continue;
+    const label = named?.draft[change.node_id];
     lines.push({
       kind: "changed",
       key: `changed:${change.node_id}`,
-      text: changedText(change, places?.draft[change.node_id]),
+      text: label ? `Changed ${label}` : changedText(change, places?.draft[change.node_id]),
     });
   }
 
@@ -1028,19 +1046,21 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
 
   for (const node of changes.added) {
     const number = places?.draft[node.node_id];
+    const label = named?.draft[node.node_id];
     lines.push({
       kind: "added",
       key: `added:${node.node_id}`,
-      text: inGroup(number) ? `Added a tile to Step ${parentOf(number as string)}` : `Added ${article(node.type_label)} ${partName(node)}`,
+      text: label ? `Added ${label}` : inGroup(number) ? `Added a tile to Step ${parentOf(number as string)}` : `Added ${article(node.type_label)} ${partName(node)}`,
     });
   }
 
   for (const node of changes.removed) {
     const number = places?.source[node.node_id];
+    const label = named?.source[node.node_id];
     lines.push({
       kind: "removed",
       key: `removed:${node.node_id}`,
-      text: inGroup(number) ? `Took a tile out of Step ${parentOf(number as string)}` : `Removed the ${partName(node)}`,
+      text: label ? `Removed ${label}` : inGroup(number) ? `Took a tile out of Step ${parentOf(number as string)}` : `Removed the ${partName(node)}`,
     });
   }
 

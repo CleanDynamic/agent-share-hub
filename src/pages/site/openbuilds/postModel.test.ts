@@ -221,3 +221,40 @@ describe("Line up steps, group by group (SW-03 P4)", () => {
     expect(lineUp.sentence).toBe("1 of 2 finished builds changed Step 1.");
   });
 });
+
+describe("Line up steps with setup and built pieces (SW-05a Part 3)", () => {
+  const replies = [entry("kit", 90, { attachments: [attachment("build", { buildId: "b-kit" })] }), entry("jo", 70, { attachments: [attachment("build", { buildId: "b-jo" })] })];
+  const thread = entry("p1", 200, { parentId: null, attachments: [attachment("build", { buildId: "b-post" })], replies });
+  const facts = new Map([
+    ["b-kit", { id: "b-kit", slug: "k", title: "k", status: "published", creatorId: "kit", parentBuildId: "b-post", sourceHandle: "sam" }],
+    ["b-jo", { id: "b-jo", slug: "j", title: "j", status: "published", creatorId: "jo", parentBuildId: "b-post", sourceHandle: "sam" }],
+  ]);
+  const at = (buildId: string, id: string, position: number, type: string, title: string, words: string, session: string, extra: Partial<LineStepRow> = {}) => row(buildId, id, position, type, title, words, { session, ...extra });
+  const claude = (buildId: string, id: string, session: string, words: string) => row(buildId, id, 0.5, "document", "CLAUDE.md", words, { text: words, setup: { session, kind: "instructions" } });
+  const steps = new Map([
+    // The post: Session 1 has CLAUDE.md as setup and one step; Session 2 has two steps and built nothing.
+    ["b-post", [claude("b-post", "ps", "s1", "Be brief"), at("b-post", "p1", 1, "prompt", "Plan", "Plan it.", "s1"), at("b-post", "p2", 2, "prompt", "Build", "Build it.", "s2"), at("b-post", "p3", 3, "prompt", "Ship", "Ship it.", "s2")]],
+    // Kit's Step 2 built an agent: it has no partner in the post, so it is a column of its own, after Session 2's steps.
+    ["b-kit", [claude("b-kit", "ks", "s1", "Be brief"), at("b-kit", "k1", 1, "prompt", "Plan", "Plan it.", "s1"), at("b-kit", "k2", 2, "prompt", "Build", "Build it.", "s2"), at("b-kit", "k3", 3, "prompt", "Ship", "Ship it.", "s2"), at("b-kit", "ka", 4, "agent_config", "Ticket router", "", "s2", { made_by: "k2" })]],
+    // Jo changed CLAUDE.md's words and built nothing.
+    ["b-jo", [claude("b-jo", "js", "s1", "Be very brief"), at("b-jo", "j1", 1, "prompt", "Plan", "Plan it.", "s1"), at("b-jo", "j2", 2, "prompt", "Build", "Build it.", "s2"), at("b-jo", "j3", 3, "prompt", "Ship", "Ship it.", "s2")]],
+  ]);
+  const lineUp = lineUpOf(thread, "b-post", { steps, facts });
+  const cells = (name: string) => lineUp.rows.find((one) => one.name === name)!.cells.map((cell) => (cell === null ? "-" : cell.changed ? `x ${cell.title}` : cell.title));
+
+  it("puts setup items at the top of their session and built pieces after its steps, numbering only the steps", () => {
+    expect(lineUp.steps).toBe(3);
+    expect(lineUp.columns.map((column) => column.label)).toEqual(["Session 1 setup", "Step 1", "Step 2", "Step 3", "Built in Session 2"]);
+    expect(new Set(lineUp.columns.map((column) => column.key)).size).toBe(lineUp.columns.length);
+  });
+
+  it("pairs the pieces; a built piece on one side only leaves an empty cell", () => {
+    expect(cells("The post")).toEqual(["CLAUDE.md", "Plan", "Build", "Ship", "-"]);
+    expect(cells("@kit")).toEqual(["CLAUDE.md", "Plan", "Build", "Ship", "x Ticket router"]);
+    expect(cells("@jo")).toEqual(["x CLAUDE.md", "Plan", "Build", "Ship", "-"]);
+  });
+
+  it("names no step changed for a change to a setup item or a built piece", () => {
+    expect(lineUp.sentence).toBeNull();
+  });
+});

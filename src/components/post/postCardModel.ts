@@ -112,7 +112,7 @@ const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string 
   const kind = kindOfNode(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
-const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, session: node.session } });
+const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, own_step: node.own_step, session: node.session } });
 
 /** A build's top-level steps as tiles, five at most centred on the open one; `openId` marks the step still open. */
 export function tilesOf(nodes: readonly CardNode[], openId: string | null): { tiles: StripTileData[]; count: number } {

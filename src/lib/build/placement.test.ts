@@ -7,7 +7,7 @@ import { groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
 import { pieceMenuItems } from "@/components/build/pieceMenuModel";
 import { buildPieceDirectory } from "@/pages/site/build/commentPieces";
 
-import { buildSteps, numberedSteps, sessionGroups } from "./graph";
+import { buildSteps, contextRepoSteps, numberedSteps, sessionGroups } from "./graph";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf } from "./making";
 import { builtBySession, builtLine, pieceLabel, placementOf, sessionNumbersOf, setupEntriesOf, setupRowWords, stepPhrase } from "./placement";
 import { readerBuilt, readerSteps, whatYouNeed } from "./readerSteps";
@@ -82,10 +82,25 @@ describe("where each kind sits (SW-05 Part 2)", () => {
     expect(sits("copy")).toEqual({ sits: "setup", session: S });
     expect(sits("fork")).toEqual({ sits: "setup", session: S });
     expect(sits("rc")).toEqual({ sits: "sent", step: "p1" });
-    // Provided as model context needs a step to be sent with: a step until it is sent with one. No Usage: where it is.
-    expect(sits("ctx")).toEqual({ sits: "step" });
-    expect(sits("mix")).toEqual({ sits: "step" });
+    // SW-05a answer 1: Provided as model context is never a step by guess: unnumbered, with the session, until the builder answers.
+    expect(sits("ctx")).toEqual({ sits: "setup", session: S });
+    expect(sits("mix")).toEqual({ sits: "setup", session: S });
     expect(sits("none")).toEqual({ sits: "unplaced" });
+  });
+
+  it("a model-context repository: nested stays sent; unanswered sits with the setup by its Usage; left as its own step is numbered", () => {
+    const nested = [node("p", "prompt", { text: "go", session: S }, 1, null, [repo("in", ["context"], 1, "p")]), repo("top", ["context"], 2), node("q", "prompt", { text: "next", session: S }, 3)];
+    expect(placementOf(nested).get("in")).toEqual({ sits: "sent", step: "p" });
+    expect(buildSteps(nested).map((step) => [step.number, step.id])).toEqual([["1", "p"], ["2", "q"]]);
+    expect(contextRepoSteps(nested).map((step) => [step.id, step.number])).toEqual([["top", ""]]);
+    const entries = setupEntriesOf(nested).get(S) ?? [];
+    expect(entries).toEqual([{ id: "top", name: "owner/top", kind: "Provided as model context", repo: true, context: true }]);
+    expect(pieceLabel(nested, "top", () => 2)).toBe("owner/top · Session 2 setup");
+    // "Leave as its own step" stores `own_step`, the way SW-04a stores its answer: from then on it is a numbered step, in its place.
+    const left = nested.map((one) => (one.id === "top" ? { ...one, payload: { ...(one.payload as Record<string, unknown>), own_step: true } } : one));
+    expect(buildSteps(left).map((step) => [step.number, step.id])).toEqual([["1", "p"], ["2", "top"], ["3", "q"]]);
+    expect(contextRepoSteps(left)).toEqual([]);
+    expect(placementOf(left).get("top")).toEqual({ sits: "step" });
   });
 
   it("numbers only what is a step: built pieces and setup repositories take no number, and the flat-row reader agrees", () => {
@@ -96,9 +111,7 @@ describe("where each kind sits (SW-05 Part 2)", () => {
       ["3", "a1"],
       ["4", "g1"],
       ["5", "k1"],
-      ["6", "ctx"],
-      ["7", "none"],
-      ["8", "mix"],
+      ["6", "none"],
     ]);
     const flat = tree.map((one) => ({ ...one, children: [] }));
     expect(numberedSteps(flat).map((one) => one.id)).toEqual(steps.map((step) => step.id));
@@ -172,13 +185,19 @@ describe("one word for the instruction (SW-05 Part 4)", () => {
       expect(instructionWord(step)).toBe(STEP_KIND_COPY.prompt);
       expect(typeLineOf(step)).toBe("Prompt");
     }
-    const [trigger] = buildSteps([node("t", "prompt", { text: "", trigger: "New ticket in Zendesk", tool: "claude-code" }, 1)]);
+    const [trigger] = buildSteps([node("t", "prompt", { text: "", trigger: { event: "New ticket in Zendesk" }, tool: "claude-code" }, 1)]);
     expect(instructionWord(trigger)).toBe("Trigger");
     expect(typeLineOf(trigger)).toBe("Trigger");
     expect(trigger.defaultTitle).toBe("New ticket in Zendesk");
-    // Words win: a prompt with words is a Prompt even if it names an event.
-    const [worded] = buildSteps([node("w", "prompt", { text: "Route it", trigger: "New ticket" }, 1)]);
-    expect(instructionWord(worded)).toBe("Prompt");
+    // SW-05a Part 5: with an event the words are optional; they stay its text.
+    const [worded] = buildSteps([node("w", "prompt", { text: "Route it", trigger: { event: "New ticket" } }, 1)]);
+    expect(instructionWord(worded)).toBe("Trigger");
+    expect(worded.text).toBe("Route it");
+    // SW-05a answer 2: `payload.trigger` with no `event` is not a trigger, nor is a bare string.
+    for (const trigger of [{}, { event: "  " }, "New ticket", null]) {
+      const [none] = buildSteps([node("n", "prompt", { text: "", trigger }, 1)]);
+      expect(instructionWord(none)).toBe("Prompt");
+    }
   });
 });
 

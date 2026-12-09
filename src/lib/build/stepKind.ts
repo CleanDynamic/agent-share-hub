@@ -10,6 +10,9 @@ import type { Step } from "./graph";
 export const STEP_KIND_COPY = {
   prompt: "Prompt",
   trigger: "Trigger",
+  /** SW-05a Part 5: the Prompt window's folded line, and the field it opens. */
+  startedBy: "Started by an event",
+  whatStarted: "What started it",
 } as const;
 
 /** "Prompt", or "Trigger" for a step an event started with no words. Any harness: the harness is named after it in the place line. */

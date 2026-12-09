@@ -4,6 +4,7 @@
    NOTHING HERE FETCHES. `BuildPage` loads, these map, `BuildView` draws; the dev
    compare page builds the same shapes from the sample data. */
 
+import type { SetupItemView } from "@/lib/build/setupWindow";
 import type { ReactNode } from "react";
 
 import type { PartViewerMode } from "@/components/brand/PartViewer";
@@ -261,6 +262,8 @@ export interface BuildStepsView {
   built?: readonly ReaderBuilt[];
   /** SW-05 Part 1: each session's Setup row, by the session's key. */
   setup?: Readonly<Record<string, readonly SetupEntry[]>>;
+  /** SW-05a Part 4: each setup item's read-only window: its sections and "Session 2 setup" in its place line. */
+  setupItems?: readonly SetupItemView[];
 }
 
 /** builds.making is jsonb the maker can write: keep only what has the shape. */

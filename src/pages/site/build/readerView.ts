@@ -6,7 +6,8 @@ import { shownGroups } from "@/lib/build/graph";
 import { readerSeesMap } from "@/lib/build/making";
 import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
 import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
-import { setupEntriesOf } from "@/lib/build/placement";
+import { sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { setupItemViews } from "@/lib/build/setupWindow";
 import { asMaking } from "./buildModel";
 
 export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTree[], files: ReadonlyMap<string, ReaderMedia>) {
@@ -22,6 +23,8 @@ export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTr
     // SW-05: what each session built (below its steps, unnumbered), and each session's Setup row (its items, and repositories by Usage).
     built: readerBuilt(drawnTree, making, files),
     setup: Object.fromEntries(setupEntriesOf(tree)),
+    // SW-05a Part 4: what a setup name opens: the read-only window built from its payload.
+    setupItems: setupItemViews(tree, sessionNumbersOf(tree, making)),
     results: readerResults(tree, files),
     need: whatYouNeed(steps, tree, making, files),
     counts: buildCounts(steps),

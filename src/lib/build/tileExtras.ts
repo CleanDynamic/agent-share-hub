@@ -356,6 +356,9 @@ export function cleanVariablesValue(value: unknown): Json | null {
 export type Cleaner = (value: unknown) => Json | null;
 
 /** A one-line text of at most `max` characters; empty takes the key off. */
+/** SW-05a Part 5: the longest event a trigger names ("New ticket in Zendesk"). */
+export const TRIGGER_EVENT_MAX = 80;
+
 export const lineCleaner =
   (what: string, max: number): Cleaner =>
   (value) => {
@@ -472,6 +475,11 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     interval: lineCleaner("Interval", 20),
     event: lineCleaner("Event", 80),
     asks_for: (value) => (value === "outcome" || value === "procedure" ? value : null),
+    /* SW-05a Part 5: the event that started the step (`payload.trigger.event`). Cleared, the whole `trigger` comes off. */
+    trigger: (value) => {
+      const event = lineCleaner("What started it", TRIGGER_EVENT_MAX)(isRecord(value) ? value.event : null);
+      return event ? { event } : null;
+    },
     /* Prompt attachments: where the attachments sat in the message ("before" is the default, so it is not stored), and what the app added. */
     attachments_at: (value) => (value === "after" ? "after" : null),
     context: (value) => cleanContextValue(value),

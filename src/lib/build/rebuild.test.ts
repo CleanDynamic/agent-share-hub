@@ -1050,3 +1050,51 @@ describe("publishRebuild", () => {
     expect(mocks.updateBuild.mock.calls[0][1]).toEqual({ rebuild_note: null });
   });
 });
+
+// =============================================================================
+// SW-05a Part 3: Δ lines name built pieces and setup items through pieceLabel
+// =============================================================================
+
+describe("Δ lines for built pieces and setup items (SW-05a Part 3)", () => {
+  const S = "typed-s";
+  const withBuilt = (): BuildRecord => ({
+    ...sourceRecord(),
+    tree: tree([
+      { id: "n-plan", type: "prompt", title: "Plan it", payload: { text: "Plan the router", session: S } },
+      { id: "n-router", type: "agent_config", title: "Ticket router", payload: { system_prompt: "Route tickets", model: "m", session: S, made_by: "n-plan" } },
+      { id: "n-claude", type: "document", title: "CLAUDE.md", payload: { title: "CLAUDE.md", text: "Be brief", setup: { session: S, kind: "instructions" } } },
+    ]),
+  });
+
+  it("names an edited built piece and setup item by pieceLabel, never a raw title or a path", () => {
+    const source = withBuilt();
+    const draft = forkOf(source);
+    (draftNode(draft, "n-router").payload as Record<string, unknown>).system_prompt = "Route tickets by urgency";
+    (draftNode(draft, "n-claude").payload as Record<string, unknown>).text = "Be briefer";
+    const lines = texts(source, draft);
+    expect(lines).toContain("Changed Ticket router · Built in Session 1");
+    expect(lines).toContain("Changed CLAUDE.md · Session 1 setup");
+  });
+
+  it("names an added and a removed built piece and setup item the same way", () => {
+    const source = withBuilt();
+    const added = forkOf(source);
+    added.tree.push(
+      node({ id: "d:n-refund", type: "decision", title: "Refund or not", payload: { session: S, made_by: "d:n-plan" } }, null, 5),
+      node({ id: "d:n-skill", type: "document", title: "review-kit", payload: { title: "review-kit", setup: { session: S, kind: "skill" } } }, null, 6),
+    );
+    expect(texts(source, added)).toEqual(expect.arrayContaining(["Added Refund or not · Built in Session 1", "Added review-kit · Session 1 setup"]));
+    const removed = forkOf(source);
+    removed.tree = removed.tree.filter((one) => one.id !== "d:n-router" && one.id !== "d:n-claude");
+    expect(texts(source, removed)).toEqual(expect.arrayContaining(["Removed Ticket router · Built in Session 1", "Removed CLAUDE.md · Session 1 setup"]));
+  });
+
+  it("a change set made before SW-05a, with no names, reads as before", () => {
+    const source = withBuilt();
+    const draft = forkOf(source);
+    (draftNode(draft, "n-router").payload as Record<string, unknown>).system_prompt = "Route tickets by urgency";
+    const changes = changeSet(source, draft);
+    const old = { ...changes, places: changes.places ? { ...changes.places, named: undefined } : undefined };
+    expect(serialiseChangeSet(old).map((line) => line.text).some((text) => text.includes("Built in Session"))).toBe(false);
+  });
+});

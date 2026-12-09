@@ -11,6 +11,7 @@
 
    PURE. The page says which part is open (`open`, a link's `to`) and what going to another part does. */
 
+import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
@@ -102,6 +103,13 @@ export interface PartWindowProps {
   onCloseAutoFocus?: (event: Event) => void;
   /** CA-13 P8: whose eyes it is for: a reader sees money only when the maker shows costs. The maker's composer says "maker". */
   audience?: "maker" | "reader";
+  /**
+   * SW-05a Part 4: each session's setup items. A setup item has no window of its own anywhere on the site, so its name opens this
+   * read-only window, built from its payload: its sections, and "Session 2 setup" in its place line. Back returns to the session.
+   */
+  setupItems?: readonly SetupItemView[];
+  /** SW-05a Part 4: the builder's Edit on a setup item: the session's whole Setup. Absent for a reader: no Edit. */
+  onEditSetup?: (sessionKey: string) => void;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -615,13 +623,28 @@ export function FromPostNote({ onBack, phone }: { onBack: () => void; phone: boo
   );
 }
 
+/** SW-05a Part 4: a setup item's sections, each a label over its value, as CS-04 reads every filled field. */
+function SetupItemBody({ item }: { item: SetupItemView }) {
+  return (
+    <dl data-testid="setup-window-sections" style={{ display: "flex", flexDirection: "column", gap: 12, margin: 0 }}>
+      {item.sections.map((section) => (
+        <div key={section.label} style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <dt style={{ ...text(textStep.meta, 400, t.label) }}>{section.label}</dt>
+          <dd style={{ ...text(textStep.body, 400, t.text), margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{section.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function PartWindow(props: PartWindowProps) {
   const phone = useIsPhone();
   const [said, say] = useAnnouncer();
   const target = parseRefTo(props.open);
   const step = target?.kind === "node" ? allParts(props.steps).find((candidate) => candidate.id === target.id) : undefined;
   const group = target?.kind === "session" ? props.groups.find((candidate) => groupKey(candidate) === target.id) : undefined;
-  const shown = Boolean(step || group);
+  const setupItem = !step && target?.kind === "node" ? props.setupItems?.find((candidate) => candidate.id === target.id) : undefined;
+  const shown = Boolean(step || group || setupItem);
   const heading = useRef<HTMLHeadingElement>(null);
   /** CS-04 P3: the build page's kit; a reader's window has Comment, Suggest an edit or Edit, Rebuild from here. The composer has none. */
   const kit = useStepWindowKit();
@@ -642,8 +665,8 @@ export function PartWindow(props: PartWindowProps) {
       [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null].filter(Boolean).join(" · ")
     : group
       ? `Session ${group.number}`
-      : "";
-  const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : "";
+      : (setupItem?.place ?? "");
+  const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : (setupItem?.name ?? "");
 
   return (
     <Dialog.Root open={shown} onOpenChange={(open) => !open && props.onClose()}>
@@ -709,6 +732,7 @@ export function PartWindow(props: PartWindowProps) {
           {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
           {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
           {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
+          {setupItem ? <SetupItemBody item={setupItem} /> : null}
           <div
             style={{
               paddingTop: 16,
@@ -721,7 +745,26 @@ export function PartWindow(props: PartWindowProps) {
             }}
           >
             {props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+            {setupItem && setupItem.sessionNumber ? (
+              <RecipeButton variant="ghost" phone={phone} data-testid="setup-window-back" onClick={() => props.onGo(`session:${setupItem.session}`)}>
+                {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
+              </RecipeButton>
+            ) : null}
             <span style={{ flexGrow: 1 }} />
+            {/* SW-05a Part 4: Edit opens the session's whole Setup (the composer), or the composer at it (the build page), for the builder only. */}
+            {setupItem && (props.onEditSetup || (readerKit?.builder && readerKit.onEdit)) ? (
+              <RecipeButton
+                phone={phone}
+                data-testid="setup-window-edit"
+                onClick={() => {
+                  leave();
+                  if (props.onEditSetup) props.onEditSetup(setupItem.session);
+                  else readerKit?.onEdit?.(setupItem.id);
+                }}
+              >
+                {SETUP_WINDOW_COPY.edit}
+              </RecipeButton>
+            ) : null}
             {readerKit && step ? (
               <>
                 <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "step", id: step.id }); }}>

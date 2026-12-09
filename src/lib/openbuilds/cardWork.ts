@@ -53,6 +53,8 @@ export interface CardNode {
   made_by?: string | null;
   /** SW-05: a repository's usages, so a repository placed as setup is not numbered among the steps. */
   usage?: unknown;
+  /** SW-05a: a repository Provided as model context the builder left as its own step. */
+  own_step?: unknown;
   /** CS-16: a step attached on its own is read whole, as the build page reads it (a code step's lines are in `payload.source`). */
   payload?: Record<string, unknown> | null;
 }
@@ -66,7 +68,7 @@ export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
 
 const BUILD_FACTS = "id, slug, title, made_with, status, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
 const NODE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool, made_by:payload->>made_by, usage:payload->usage";
+  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
 
 interface BuildRow {
   id: string;

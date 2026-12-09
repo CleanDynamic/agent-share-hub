@@ -15,7 +15,7 @@
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
 import { outputsOfFiles } from "@/lib/build/stepGroups";
-import type { BuiltPiece } from "@/lib/build/placement";
+import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { pieceHash } from "@/lib/build/addresses";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
@@ -790,9 +790,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
     built: builtList,
     setupEntries: view.setup,
-    onOpenSetupItem: (key: string) => {
+    // SW-05a Part 4: a setup name opens that item's read-only window; one with none (none today) opens the session's.
+    onOpenSetupItem: (key: string, entry: SetupEntry) => {
       sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setPart(refTo({ kind: "session", id: key }));
+      const own = view.setupItems?.some((item) => item.id === entry.id);
+      setPart(own ? refTo({ kind: "node", id: entry.id }) : refTo({ kind: "session", id: key }));
     },
     openOnClick: !detailsShown,
     onCopyStep: copyStep,
@@ -923,6 +925,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           setFromPost(false);
         }}
         onGo={goPart}
+        setupItems={view.setupItems}
         onCloseAutoFocus={onCloseAutoFocus}
       />
     </div>

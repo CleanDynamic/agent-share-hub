@@ -169,14 +169,13 @@ describe("sentTogetherOf (SW-02 P3)", () => {
 });
 
 describe("the fixture before and after Sent together (SW-02 P7)", () => {
-  it("has the dataset and the repository as Steps 2 and 3 before, and inside Step 1 after", async () => {
+  it("has the dataset as Step 2 before, the model-context repository unnumbered (SW-05a answer 1), and both inside Step 1 after", async () => {
     const { groupedLooseTree } = await import("@/dev/fixtures/grouped");
     const before = stepGroups(groupedLooseTree());
-    expect(before.slice(0, 4).map((group) => [group.id, group.number])).toEqual([
+    expect(before.slice(0, 3).map((group) => [group.id, group.number])).toEqual([
       ["g1", "1"],
       ["g2", "2"],
-      ["g3", "3"],
-      ["g8", "4"],
+      ["g8", "3"],
     ]);
     expect(stepGroups(groupedTree).slice(0, 2).map((group) => [group.id, group.number])).toEqual([
       ["g1", "1"],

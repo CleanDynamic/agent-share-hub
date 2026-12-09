@@ -44,7 +44,8 @@ export function BuiltPieces({ pieces, sessionNumber, phone, selectedId, onSelect
   );
 }
 
-function BuiltTile({ piece, sessionNumber, phone, selected, onSelect, onOpen, menu }: { piece: BuiltPiece; sessionNumber: number | null; phone: boolean; selected: boolean; onSelect: (id: string) => void; onOpen?: (step: Step) => void; menu?: BuiltPiecesProps["menu"] }) {
+/** SW-05a Part 2: the map draws the same compact tile. */
+export function BuiltTile({ piece, sessionNumber, phone, selected, onSelect, onOpen, menu }: { piece: BuiltPiece; sessionNumber: number | null; phone: boolean; selected: boolean; onSelect: (id: string) => void; onOpen?: (step: Step) => void; menu?: BuiltPiecesProps["menu"] }) {
   const { step } = piece;
   const focus = useItemRing(step.id);
   const kind = KIND_NAME[step.kind];

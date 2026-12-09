@@ -13,9 +13,10 @@
  *   Result                                           the build's result
  */
 
-import { attachmentOwners, builtSteps, buildSteps, groupKey, sessionGroups, FILE_TYPE, isBuiltNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, groupKey, sessionGroups, FILE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
+import { REPO_USAGE_LABEL } from "./sourceTiles";
 import type { NodeTree } from "./types";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 
@@ -72,7 +73,7 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
       out.set(node.id, { sits: "built", session: str(payload.session), madeBy: made && numbered.has(made) ? made : null });
       continue;
     }
-    if (isSetupRepoNode(node)) {
+    if (isSetupRepoNode(node) || isContextRepoNode(node)) {
       out.set(node.id, { sits: "setup", session: str((node.payload as Record<string, unknown>).session) ?? "" });
       continue;
     }
@@ -104,6 +105,11 @@ export interface SetupEntry {
   kind: string;
   /** Opened as the session's setup (a setup item) or as the tile's own window (a repository). */
   repo: boolean;
+  /**
+   * SW-05a answer 1: a repository Provided as model context the builder has not sent with a step. The build page lists it with the
+   * session's setup, labelled by its Usage; the composer lists it under "Not sent with a step" instead.
+   */
+  context?: true;
 }
 
 /** Each session's setup, in the order of the build: its setup items, then the repositories placed as setup by their Usage. */
@@ -111,8 +117,12 @@ export function setupEntriesOf(tree: readonly NodeTree[]): Map<string, SetupEntr
   const out = new Map<string, SetupEntry[]>();
   const add = (session: string, entry: SetupEntry) => out.set(session, [...(out.get(session) ?? []), entry]);
   for (const item of setupItemsOf(tree)) if (item.session) add(item.session, { id: item.id, name: item.name || SETUP_KIND_LABEL[item.kind], kind: SETUP_KIND_LABEL[item.kind], repo: false });
-  const repos = tree.filter(isSetupRepoNode).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  for (const node of repos) add(str((node.payload as Record<string, unknown>).session) ?? "", { id: node.id, name: repoName(node), kind: PLACEMENT_COPY.repository, repo: true });
+  const repos = tree.filter((node) => isSetupRepoNode(node) || isContextRepoNode(node)).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  for (const node of repos) {
+    const session = str((node.payload as Record<string, unknown>).session) ?? "";
+    if (isContextRepoNode(node)) add(session, { id: node.id, name: repoName(node), kind: REPO_USAGE_LABEL.context, repo: true, context: true });
+    else add(session, { id: node.id, name: repoName(node), kind: PLACEMENT_COPY.repository, repo: true });
+  }
   return out;
 }
 
@@ -169,14 +179,31 @@ export function pieceLabel(
   const node = flat(tree).find((one) => one.id === nodeId);
   if (!node) return null;
   const setup = setupOfNode(node);
-  const session = setup?.session ?? (isSetupRepoNode(node) || isBuiltNode(node) ? str((node.payload as Record<string, unknown>).session) : null);
+  const session = setup?.session ?? (isSetupRepoNode(node) || isContextRepoNode(node) || isBuiltNode(node) ? str((node.payload as Record<string, unknown>).session) : null);
   const number = session ? sessionNumber(session) : null;
-  if (setup || isSetupRepoNode(node)) {
+  if (setup || isSetupRepoNode(node) || isContextRepoNode(node)) {
     const name = setup ? (setupEntriesOf(tree).get(setup.session)?.find((entry) => entry.id === nodeId)?.name ?? titleOf(node)) : repoName(node);
     return number ? `${name} · ${PLACEMENT_COPY.setupOf(number)}` : name;
   }
   if (isBuiltNode(node)) return number ? `${titleOf(node)} · ${PLACEMENT_COPY.builtIn(number)}` : titleOf(node);
   return titleOf(node);
+}
+
+/**
+ * SW-05a Part 3: the pieceLabel of every piece that has no step number: what a session built ("Ticket router · Built in Session 2")
+ * and each setup item or repository placed as setup ("CLAUDE.md · Session 2 setup"). Δ lines and Line up steps name them by it.
+ */
+export function offStepLabels(tree: readonly NodeTree[], making?: Making | null): Record<string, string> {
+  const steps = buildSteps(tree);
+  const numberOf = sessionNumbersOf(tree, making, steps);
+  const groups = stepGroupsOf(steps, tree);
+  const out: Record<string, string> = {};
+  for (const node of flat(tree)) {
+    if (!setupOfNode(node) && !isBuiltNode(node) && !isSetupRepoNode(node) && !isContextRepoNode(node)) continue;
+    const label = pieceLabel(tree, node.id, numberOf, groups);
+    if (label) out[node.id] = label;
+  }
+  return out;
 }
 
 function titleOf(node: NodeTree): string {
