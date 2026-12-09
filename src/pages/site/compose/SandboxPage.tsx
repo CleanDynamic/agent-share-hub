@@ -2798,6 +2798,17 @@ function SandboxPageBody() {
     agentPrompt: asStep(ADDED.promptToAgent, onAddAgentPrompt),
     agentTo: asStep(ADDED.agentToTeam, onAddAgentTo),
     nest: asStep((id: string) => `Moved ${whatIs(id)}`, onNest),
+    /* SW-04a: a file the reader could not place, sent with a step (one move and the flag cleared, one Undo) or left as its own. */
+    sendUnplaced: (fileId: string, promptId: string, number: string) =>
+      track(`Sent ${whatIs(fileId)} with Step ${number}`, async () => {
+        if (await prompts.nest(fileId, promptId, Number.POSITIVE_INFINITY)) await prompts.settleFile(fileId);
+        afterWrite();
+      }),
+    leaveUnplaced: (fileId: string) =>
+      track(`Left ${whatIs(fileId)} as its own step`, async () => {
+        await prompts.settleFile(fileId);
+        afterWrite();
+      }),
     move: (id: string, direction: -1 | 1) => moveOne(id, direction),
     session: (importId: string, workstream?: string) => track(`Added Session ${nextSessionNumber()}`, async () => onAddSession(importId, workstream), { notice: true }),
     startSession: asStep(ADDED.session, onStartSession),
@@ -3142,6 +3153,8 @@ function SandboxPageBody() {
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}
             onNest={stepOf.nest}
+            onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
+            onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
             onSetupPrompt={onSetupPrompt}
             onStillOpen={onStillOpen}
             canNest={canNest}

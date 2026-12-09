@@ -38,7 +38,7 @@ import {
   setPromptModel,
   takeSuggestion,
 } from "@/lib/build/composePrompts";
-import { addAttachmentUses, addFile, addSentAgain, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
+import { addAttachmentUses, addFile, addSentAgain, placeFile, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
 import { filesByHash, itemsOfPrompt } from "@/lib/build/importGroups";
 import { ATTACHMENTS_MAX, sentAgainOf, type SentAgain } from "@/lib/build/attachments";
 import {
@@ -332,6 +332,7 @@ export interface ComposePrompts {
    * step at `index` among the top-level steps (null). Resolves true once it is written; a refusal is said as written.
    */
   nest: (id: string, parentId: string | null, index: number) => Promise<boolean>;
+  settleFile: (id: string) => Promise<void>;
   /** CA-04 P2: Accept on a block sent with an imported prompt: a code tile inside it. */
   keepSentWith: (suggestion: CodeSuggestion) => void;
   /** CA-04 P2: Ignore on one: it is not offered again. */
@@ -983,6 +984,9 @@ export function useComposePrompts({
       return key;
     }, null);
 
+  /** SW-04a: a file the reader could not place, settled: sent with a step or left as its own; it leaves "Not sent with a step". */
+  const settleFile = (id: string) => writeStep(id, "Couldn't move the file. Try again.", (node) => placeFile(node));
+
   const setSessionOf = (id: string, session: string | null) =>
     void writeStep(id, "Couldn't move the step. Try again.", (node) => setStepSession(node, session));
 
@@ -1047,5 +1051,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, keepSentWith, ignoreSentWith, setConnection };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepSentWith, ignoreSentWith, setConnection };
 }

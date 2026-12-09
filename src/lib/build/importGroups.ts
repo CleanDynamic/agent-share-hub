@@ -125,7 +125,7 @@ export function groupRows({ buildId, importId, model, prompts, from, credit = nu
         files.push(row(id, item, { ...filePayload(item), attached: true }));
       });
     for (const item of prompt.items.filter((candidate) => candidate.role === "made")) files.push(row(newId(), item, { ...filePayload(item), made_by: promptId }));
-    for (const item of prompt.items.filter((candidate) => candidate.role === "loose")) files.push(row(newId(), item, { ...filePayload(item), step: true }));
+    for (const item of prompt.items.filter((candidate) => candidate.role === "loose")) files.push(row(newId(), item, { ...filePayload(item), step: true, unplaced: true }));
 
     promptRow.payload = {
       text: namedFilesOf(prompt.text).text,

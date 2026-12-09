@@ -221,6 +221,8 @@ export interface Step {
   credit?: StepCredit;
   /** CA-12 P7, a tool tile only: how it was connected and what it did. Its app is `tool`. */
   app?: ToolTileFacts;
+  /** SW-04a, a top-level file tile only: imported, and the reader could not tell which message it was sent with (`payload.unplaced`). */
+  unplaced?: true;
   /** CA-12 P8, a file tile only: what kind of file it is, its size and a short preview. */
   fileFacts?: FileTileFacts;
   /** CA-12 P10, a manual step only: where it was done, and its lines (`text` is the same lines joined by line breaks). */
@@ -1068,6 +1070,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
+    ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
     ...(kind === "file" && typeof payload.rows === "number" && Number.isInteger(payload.rows) && payload.rows > 0 ? { rows: payload.rows } : null),
     ...(kind === "decision" && decisionOf(payload) ? { decision: decisionOf(payload) as DecisionFacts } : null),
     ...(kind === "retrieval" ? { retrieval: retrievalOf(payload) } : null),
@@ -1345,6 +1348,14 @@ export async function addSentAgain(node: BuildNode, links: readonly SentAgain[])
   const fresh = links.filter((link) => !current.some((entry) => entry.node_id === link.node_id));
   if (fresh.length === 0) return node;
   return upsertNode(withPayload(node, { ...payloadOf(node), sent_again: [...current, ...fresh] as unknown as Json }));
+}
+
+/** SW-04a: a file the reader could not place, settled by the builder: sent with a step, or left as its own step. */
+export async function placeFile(node: BuildNode): Promise<BuildNode> {
+  const payload = { ...payloadOf(node) };
+  if (payload.unplaced !== true) return node;
+  delete payload.unplaced;
+  return upsertNode(withPayload(node, payload));
 }
 
 /** SW-04a: a prompt's link to a file taken away; the file stays where it was first sent. */
