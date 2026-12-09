@@ -9,7 +9,7 @@ export const PATTERNS: readonly Pattern[] = ["router", "long-running", "structur
 /** The words the Gallery's filter, a card's mark and the build page's facts line use. */
 export const PATTERN_LABEL: Record<Pattern, string> = {
   router: "Uses a router",
-  "long-running": "Long-running agent",
+  "long-running": "Agent that keeps going",
   "structured-output": "Structured output",
 };
 

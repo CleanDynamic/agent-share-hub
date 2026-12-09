@@ -81,11 +81,11 @@ describe("each modal as its board (CA-15b P2)", () => {
   it("Add a check", () => {
     mount(<AddCheckDialog open onOpenChange={() => {}} onAdd={() => {}} />);
     header("Add a check", "Test of part of the build");
-    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Test description", "0 / 280", "Pass criteria", "Runs", "passed out of", "14 optional details"])).toEqual([]);
+    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Test description", "0 / 280", "Pass criteria", "Rounds", "passed out of", "14 optional details"])).toEqual([]);
     expect(optionalRows()).toEqual([
       ["Test cases", "Input, expected output, actual output"],
       ["Failure notes", "What failed and what changed"],
-      ["Last run date", ""],
+      ["Last used date", ""],
       ["Test method", "Manual, automated, test suite, peer review, comparison"],
       ["Reviewer", "Builder, user or client"],
       ["Scoring method", "Pass or fail, metric vs target, rating, comparison of approaches"],
@@ -96,10 +96,10 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Metric", "What the comparison measures"],
       ["Failure types", "Kinds of failure found by reading real outputs one by one, and how many cases showed each"],
       ["Graders", "What scores one answer, and what each is shown"],
-      ["Runs per case", "1 to 10. Answers vary between runs"],
+      ["Rounds per case", "1 to 10. Answers vary between rounds"],
       ["CI gate", "An automated check that fails a change by a stated rule"],
     ]);
-    footer("Required: Test description, Pass criteria, Runs");
+    footer("Required: Test description, Pass criteria, Rounds");
   });
 
   it("Add code", () => {
@@ -179,7 +179,7 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Path", "Folder or file, if only part was used"],
       ["Modifications", "Changes from the original"],
       ["Key files", "README, CLAUDE.md, agent configuration, skills folder"],
-      ["Run instructions", "Clone, dependencies, start command, environment variable names"],
+      ["How to use it", "Clone, dependencies, start command, environment variable names"],
     ]);
     footer("Required: Repository URL");
   });

@@ -112,7 +112,7 @@ export const SESSION_DIALOG_COPY = {
   targetValue: "Target",
   achieved: "Result",
   makersFigure: "Builder's figure",
-  fromRun: "From the run",
+  fromRun: "Measured",
   badTarget: "Metric, baseline and target are needed, and the numbers are numbers.",
   badTurns: `Turns: whole number, ${GOAL_TURNS_MIN} to ${GOAL_TURNS_MAX}`,
   setup: "Setup",

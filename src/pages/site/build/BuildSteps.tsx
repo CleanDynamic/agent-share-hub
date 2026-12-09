@@ -132,7 +132,7 @@ export function headNote(steps: readonly ReaderStep[]): string {
   if (at < 0) return "copy each step into the chat it names";
   const word = steps[at].step.kind === "team" ? "team" : "agent";
   const before = steps.slice(0, at).map((entry) => entry.step.number);
-  return before.length > 0 ? `${stepList(before)} set it up · the ${word} then runs by itself` : `the ${word} runs by itself`;
+  return before.length > 0 ? `${stepList(before)} set it up · the ${word} then works by itself` : `the ${word} works by itself`;
 }
 
 export interface StepsListProps {

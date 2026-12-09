@@ -612,7 +612,7 @@ export function toMarkdown(portable: PortableBuild): string {
   if (build.time_to_first_result !== null) {
     lines.push(`- Time to first result: ${build.time_to_first_result} minutes`);
   }
-  if (build.live_url) lines.push(`- Running at: ${build.live_url}`);
+  if (build.live_url) lines.push(`- Live at: ${build.live_url}`);
   if (build.repo_url) lines.push(`- Repository: ${build.repo_url}`);
   lines.push(`- Source: ${portable.source_url}`);
   lines.push(`- Exported: ${portable.exported_at}`);

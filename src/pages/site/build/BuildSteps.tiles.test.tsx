@@ -131,7 +131,7 @@ describe.skip("the build page, every kind with its optional details given: read 
     page(full());
     expect(facts(byKind("system_prompt")).map((row) => row[0])).toEqual(["Model", "Version", "Variables"]);
     expect(facts(byKind("dataset")).map((row) => row[0])).toEqual(["Format", "Record count", "Columns", "Source", "Sample records", "Licence", "Chunking"]);
-    expect(facts(byKind("repo")).map((row) => row[0])).toEqual(["Primary language", "Licence", "Last commit", "Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(facts(byKind("repo")).map((row) => row[0])).toEqual(["Primary language", "Licence", "Last commit", "Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
   });
 
 

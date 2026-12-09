@@ -72,11 +72,11 @@ const SUMMARY_MAX = 72;
  */
 const DONE_LABEL: Record<RequirementKey, string> = {
   outcome: "what this does for someone",
-  instruction_or_artefact: "the thing someone would run",
+  instruction_or_artefact: "the thing someone would use",
   evidence: "an output from it",
   made_for: "who it is for",
   made_with: "what it was made with",
-  cost: "what it costs to run",
+  cost: "what it costs to use",
   time_to_first_result: "how long to a first result",
   prerequisite: "what to have in place first",
   link: "where to find it",

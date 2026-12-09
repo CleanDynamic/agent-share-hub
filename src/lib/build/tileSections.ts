@@ -158,14 +158,14 @@ function makesOf(tile: DetailsView): SectionValue | null {
 }
 
 function modelRunOf(tile: DetailsView): SectionValue | null {
-  if (tile.kind === "prompt") return tile.modelRun?.run ? one("How it was run", modelRunLine(tile.model ?? "", tile.modelRun.run)) : null;
-  if (tile.kind === "agent" || tile.kind === "team") return tile.modelRun ? one("How it was run", modelRunLine(tile.model ?? "", tile.modelRun)) : null;
+  if (tile.kind === "prompt") return tile.modelRun?.run ? one("How the model was set up", modelRunLine(tile.model ?? "", tile.modelRun.run)) : null;
+  if (tile.kind === "agent" || tile.kind === "team") return tile.modelRun ? one("How the model was set up", modelRunLine(tile.model ?? "", tile.modelRun)) : null;
   return null;
 }
 
 /** Every tile that can run: its answer shape, helpers and so on come from `tile.runtime`. */
 const runtimeReaders = {
-  runsWhen: (tile: DetailsView): SectionValue | null => one("Runs when", tile.runtime?.runsWhen?.currentLabel ?? null),
+  runsWhen: (tile: DetailsView): SectionValue | null => one("Only when", tile.runtime?.runsWhen?.currentLabel ?? null),
   helpers: (tile: DetailsView): SectionValue | null => {
     const helpers = tile.runtime?.agent?.helpers ?? [];
     return helpers.length === 0 ? null : { type: "list", items: helpers.map((helper, at) => ({ badge: String(at + 1), name: HELPER_JOB_LABEL[helper.job] ?? helper.job, detail: [helper.provider, helper.model].filter(Boolean).join(" · ") || null })), count: noun(helpers.length, "helper") };
@@ -205,20 +205,20 @@ function costRows(figures: { ms?: number; tokensIn?: number; tokensOut?: number;
 const S = (key: string, label: string, hint: string, read: SectionDef["read"], required = false): SectionDef => ({ key, label, hint, required, read });
 
 const RUNTIME = {
-  runsWhen: S("runsWhen", "Runs when", "Only when a decision above it went a certain way", runtimeReaders.runsWhen),
+  runsWhen: S("runsWhen", "Only when", "Only when a decision above it went a certain way", runtimeReaders.runsWhen),
   helpers: S("helpers", "Helpers", "Models that summarise history or extract fields", runtimeReaders.helpers),
   definedIn: S("definedIn", "Defined in", "", runtimeReaders.definedIn),
   trace: S("trace", "Trace link", "https only", runtimeReaders.trace),
   install: S("install", "How to install", "As typed", runtimeReaders.install),
   shape: S("shape", "Answer shape", "How the answer was constrained, and the schema", runtimeReaders.shape),
   buildCost: S("buildCost", "Build cost", "Time, tokens and cost of making it", runtimeReaders.buildCost),
-  runCost: S("runCost", "Running cost", "Time, tokens and cost of each run", runtimeReaders.runCost),
+  runCost: S("runCost", "Ongoing cost", "Time, tokens and cost of each use", runtimeReaders.runCost),
 } as const;
 
 const USES = S("uses", "Uses", "", usesOf);
 const MAKES = S("makes", "Makes", "", (tile) => makesOf(tile));
 const GOES = S("goesInto", "Used by", "", goesIntoOf);
-const MODEL_RUN = S("modelRun", "How it was run", "Where the model ran, and its size", (tile) => modelRunOf(tile));
+const MODEL_RUN = S("modelRun", "How the model was set up", "Where the model was hosted, and its size", (tile) => modelRunOf(tile));
 
 const textOf = (tile: DetailsView): string => ("text" in tile ? tile.text : "");
 
@@ -278,10 +278,10 @@ const CODE: readonly SectionDef[] = [
 const CHECK: readonly SectionDef[] = [
   S("tested", "Test description", "What the check tests", (tile) => (tile.kind === "check" ? prose(tile.check.tested) : null), true),
   S("passing", "Pass criteria", "What counts as passing", (tile) => (tile.kind === "check" ? prose(tile.check.passing) : null)),
-  S("runs", "Runs", "", (tile) => {
+  S("runs", "Rounds", "", (tile) => {
     if (tile.kind !== "check") return null;
     const runs = tile.check.runs ?? [];
-    if (runs.length > 0) return { type: "list", items: runs.map((run, at) => ({ badge: String(at + 1), name: `${run.passed} of ${run.total} passed`, detail: run.at ?? null })), count: noun(runs.length, "run") };
+    if (runs.length > 0) return { type: "list", items: runs.map((run, at) => ({ badge: String(at + 1), name: `${run.passed} of ${run.total} passed`, detail: run.at ?? null })), count: noun(runs.length, "round") };
     return tile.check.passed !== null && tile.check.total !== null ? rows([["Passed", `${tile.check.passed} of ${tile.check.total}`]]) : null;
   }),
   S("cases", "Test cases", "Input, expected output, actual output", (tile) => {
@@ -290,7 +290,7 @@ const CHECK: readonly SectionDef[] = [
     return cases.length === 0 ? null : { type: "list", items: cases.map((entry, at) => ({ badge: String(at + 1), name: entry.input || `Case ${at + 1}`, detail: entry.expected || null, value: entry.passed === true ? "Passed" : entry.passed === false ? "Failed" : null })), count: noun(cases.length, "test case") };
   }),
   S("failed", "Failure notes", "What failed and what changed", (tile) => (tile.kind === "check" ? prose(tile.check.onFail ?? "") : null)),
-  S("lastRun", "Last run date", "", (tile) => (tile.kind === "check" ? one("Last run", tile.check.runAt) : null)),
+  S("lastRun", "Last used date", "", (tile) => (tile.kind === "check" ? one("Last used", tile.check.runAt) : null)),
   S("method", "Test method", "Manual, automated, test suite, peer review, comparison", (tile) => {
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
@@ -553,7 +553,7 @@ const REPO: readonly SectionDef[] = [
   S("path", "Path", "Folder or file, if only part was used", (tile) => (tile.kind === "repo" ? one("Path", repoOf(tile.payload)?.path) : null)),
   S("modifications", "Modifications", "Changes from the original", (tile) => (tile.kind === "repo" ? prose(repoOf(tile.payload)?.modifications ?? "") : null)),
   S("keyFiles", "Key files", "README, CLAUDE.md, agent configuration, skills folder", (tile) => (tile.kind === "repo" ? chips(repoOf(tile.payload)?.keyFiles ?? [], noun(repoOf(tile.payload)?.keyFiles.length ?? 0, "file")) : null)),
-  S("run", "Run instructions", "Clone, dependencies, start command, environment variable names", (tile) => (tile.kind === "repo" ? numbered(repoOf(tile.payload)?.run ?? [], "command") : null)),
+  S("run", "How to use it", "Clone, dependencies, start command, environment variable names", (tile) => (tile.kind === "repo" ? numbered(repoOf(tile.payload)?.run ?? [], "command") : null)),
   USES,
   GOES,
 ];
@@ -657,7 +657,7 @@ export function headOf(tile: DetailsView): TileHead {
     case "check":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null), tool: null, model: null };
     case "decision":
-      return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "runs in the app"), tool: null, model: null };
+      return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "works in the app"), tool: null, model: null };
     case "file":
       return { title: tile.name, untitled: false, line: join("File", tile.size), tool: null, model: null };
     case "tool":

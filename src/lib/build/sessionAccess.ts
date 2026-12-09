@@ -18,7 +18,7 @@ export type AccessSystem = (typeof ACCESS_SYSTEMS)[number];
 export const ACCESS_LABEL: Record<AccessSystem, string> = {
   code: "code",
   tests: "tests",
-  run_app: "run the app",
+  run_app: "start the app",
   prod_logs: "production logs",
   metrics: "metrics",
   deploy: "deploy",

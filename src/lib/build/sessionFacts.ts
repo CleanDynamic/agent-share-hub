@@ -227,7 +227,7 @@ export const FACTS_COPY = {
   long: (words: number) => `Long session, about ${words.toLocaleString("en-GB")} words. Smaller models may not read it all at once.`,
   cost: (cost: number, currency: Currency) => `Cost about ${currency === "USD" ? "$" : "£"}${cost.toFixed(2)}`,
   tokens: (tokens: number) => (tokens >= 1_000_000 ? `${(Math.round(tokens / 100_000) / 10).toString()} million tokens` : `${tokens.toLocaleString("en-GB")} tokens`),
-  cached: "Later runs cost less, because the start is reused.",
+  cached: "Later prompts cost less, because the start is reused.",
   background: "Ran in the background",
   /** SV-30 P1. */
   effort: (effort: Effort) => `Reasoning effort: ${EFFORT_LABEL[effort].toLowerCase()}`,

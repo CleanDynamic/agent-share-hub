@@ -184,7 +184,7 @@ export function DeploymentDialog({ open, onOpenChange, kind, agents, forAgent = 
             <>
               {provider("e.g. Telegram")}
               <Pick id={id("direction")} label="Direction" value={str(payload.direction) || "both"} list={options(CHANNEL_DIRECTIONS)} phone={phone} onChange={(value) => set({ direction: value })} />
-              <Toggle label="Starts runs" line="A message here starts the agent" checked={payload.starts_runs === true} onChange={(on) => set({ starts_runs: on })} />
+              <Toggle label="Starts the agent" line="A message here starts the agent" checked={payload.starts_runs === true} onChange={(on) => set({ starts_runs: on })} />
             </>
           ) : null}
           {kind === "voice" ? (
@@ -202,7 +202,7 @@ export function DeploymentDialog({ open, onOpenChange, kind, agents, forAgent = 
                   return <Toggle key={measure} label={capital(measure)} checked={measures.includes(measure)} onChange={(on) => set({ measures: on ? [...measures, measure] : measures.filter((entry) => entry !== measure) })} />;
                 })}
               </Field>
-              <Toggle label="Test traffic tagged" line="Test runs are tagged apart from real users" checked={payload.test_traffic_tagged === true} onChange={(on) => set({ test_traffic_tagged: on })} />
+              <Toggle label="Test traffic tagged" line="Test traffic is tagged apart from real users" checked={payload.test_traffic_tagged === true} onChange={(on) => set({ test_traffic_tagged: on })} />
             </>
           ) : null}
           {kind === "billing" ? (

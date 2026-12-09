@@ -276,7 +276,7 @@ describe("deriveClassification: Skill needed", () => {
   });
 });
 
-describe("deriveClassification: Cost to run", () => {
+describe("deriveClassification: Cost to use", () => {
   const cost = (tree: NodeTree[], build: DeriveBuild = {}) => values(tree, "cost", build);
 
   it("is Cost not stated with no entries", () => {

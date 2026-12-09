@@ -729,9 +729,9 @@ export function forChat(build: MapFileBuild): string {
 
   const pairs = simultaneous(context);
   const words = [...pairs.tiles.map(([a, b]) => `${context.numberOf.get(a)} and ${context.numberOf.get(b)}`), ...pairs.sessions.map(([a, b]) => `${sessionLabel(context, a)} and ${sessionLabel(context, b)}`)];
-  out.push("", "### What can run at the same time", "");
+  out.push("", "### What can happen at the same time", "");
   if (pairs.limited) out.push("This build is large, so only tiles from sessions that ran side by side are listed, with every pair of sessions.", "");
-  out.push(words.length ? `These pairs have no link between them, so a two-way arrow is allowed: ${words.join(", ")}.` : "No two tiles here can run at the same time, so the map has no two-way arrows.");
+  out.push(words.length ? `These pairs have no link between them, so a two-way arrow is allowed: ${words.join(", ")}.` : "No two tiles here can happen at the same time, so the map has no two-way arrows.");
 
   const frames = partsShown.length ? `\`Frame: ${clean(partsShown[0].label)}\`` : "`Frame: S1`";
   out.push(
@@ -750,7 +750,7 @@ export function forChat(build: MapFileBuild): string {
     "8. Optional box settings: `Stack`, `Across`, `Grid 2` or `Grid 3`; `notes left` or `notes right`; `indent N` (`indent N:2` for two levels, up to 3); `show N: text settings` to show more of tile N; `fill`, `border` and `corners` from the palette below; `collapsed`.",
     "9. Optional lines under a box: `Title:`, `Explanation:`, `Note N:` (a note beside tile N).",
     `10. ${frames} on the line under a \`## Row\` heading draws a frame around that row; rows next to each other with the same frame share one. \`Frame: S2\` frames it as one session.`,
-    "11. `## Two-way` lists pairs as `1 <-> 4`, or `S1 <-> S2` for two sessions. Use only pairs from \"What can run at the same time\".",
+    "11. `## Two-way` lists pairs as `1 <-> 4`, or `S1 <-> S2` for two sessions. Use only pairs from \"What can happen at the same time\".",
     "12. Do not write lines between tiles. They come from the build.",
     "13. A row can be text only: `- Text · cols 12` with the text on the next line.",
     "",

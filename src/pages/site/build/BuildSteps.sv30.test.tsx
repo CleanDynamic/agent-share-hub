@@ -34,7 +34,7 @@ describe("SV-30: the SDLC session on the build page", () => {
     page();
     expect(screen.getByTestId("facts-line").textContent).toBe("Claude Opus 4.5 (claude-opus-4-5-20251101) · Reasoning effort: high · Cloud sandbox · Isolation: git worktree · Could install packages · Ran in the background");
     expect(screen.getAllByTestId("session-detail-line").map((node) => node.textContent)).toEqual([
-      "Access: code (write) · tests (write) · run the app (write) · production logs (read) · deploy (write) · feature flags (write) · issues (write)",
+      "Access: code (write) · tests (write) · start the app (write) · production logs (read) · deploy (write) · feature flags (write) · issues (write)",
       "Produced: 3 commits · 1 pull request",
       "Length: 3,714 messages · 2 compactions",
       "Human review: high-blast-radius files only (vm/boot.ts, db/migrations/0042_boot_cache.sql)",
@@ -60,7 +60,7 @@ describe("SV-30: the SDLC session on the build page", () => {
   it.skip("shows a comparison row's evidence under its label", () => {
     page();
     const rows = screen.getAllByTestId("comparison-evidence").map((node) => node.textContent);
-    expect(rows).toEqual(["Evidence: Boot time · Before 120 ms · after 58 ms · 20 runs", "Evidence: Test run output · Pasted output"]);
+    expect(rows).toEqual(["Evidence: Boot time · Before 120 ms · after 58 ms · 20 runs", "Evidence: Test output · Pasted output"]);
   });
   it("shows each prompt's origin before its text, and what it asks for", () => {
     page();

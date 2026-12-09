@@ -106,12 +106,12 @@ export const EVAL_COPY = {
   rowsLine: "Two or more, measured on the same test set",
   addRow: "Add a row",
   design: "Controlled experiment",
-  designLine: "A control, one thing varied, runs per arm",
+  designLine: "A control, one thing varied, rounds per arm",
   control: "Control",
   varied: "What was varied",
   variedHint: "AGENTS.md present",
-  runsPerArm: "Runs per arm",
-  freshContext: "Each run in a fresh context",
+  runsPerArm: "Rounds per arm",
+  freshContext: "Each round in a fresh context",
   drawnFrom: "Where the test cases came from",
   traceTag: "Trace tag",
   file: "Test cases file",
@@ -182,7 +182,7 @@ const rowOfDraft = (draft: RowDraft): ComparisonRow => {
   };
 };
 
-const SOURCES = [{ value: "run" as const, label: "From the run" }, { value: "maker" as const, label: "Builder's figure" }];
+const SOURCES = [{ value: "run" as const, label: "Measured" }, { value: "maker" as const, label: "Builder's figure" }];
 
 /** The rows editor: starts from the stored rows, or two empty ones for a comparison that has none. */
 function RowsEditor({ rows, onChange, phone, tiles }: { rows: ComparisonRow[]; onChange: (rows: ComparisonRow[]) => void; phone: boolean; tiles: EvalChoices["tiles"] }) {
@@ -277,14 +277,14 @@ export function comparisonFields({ extras, onChange, phone, comparing, choices }
       <OptionalField key="rows" name={EVAL_COPY.rows} description={EVAL_COPY.rowsLine} summary={summaryOf(rows.map((row) => row.label))} phone={phone}>
         <RowsEditor rows={rows} tiles={choices.tiles} phone={phone} onChange={(next) => set("rows", next.length > 0 ? JSON.parse(JSON.stringify(rowsPayload(next))) : null)} />
       </OptionalField>,
-      <OptionalField key="design" name={EVAL_COPY.design} description={EVAL_COPY.designLine} summary={summaryOf(design ? `${design.runsPerArm} runs per arm` : null)} phone={phone}>
+      <OptionalField key="design" name={EVAL_COPY.design} description={EVAL_COPY.designLine} summary={summaryOf(design ? `${design.runsPerArm} rounds per arm` : null)} phone={phone}>
         <PickMenu field label={EVAL_COPY.control} phone={phone} placeholder="The control row" value={typeof designRaw.control === "string" ? designRaw.control : null} options={rows.map((row) => ({ value: row.label, label: row.label }))} onChange={(next) => setDesign({ control: next })} />
         <FieldInput phone={phone} aria-label={EVAL_COPY.varied} maxLength={VARIED_MAX} value={typeof designRaw.varied === "string" ? designRaw.varied : ""} placeholder={EVAL_COPY.variedHint} onChange={(event) => setDesign({ varied: event.target.value })} />
         <Inline>
           <FieldInput phone={phone} mono width={NARROW.date} aria-label={EVAL_COPY.runsPerArm} inputMode="numeric" maxLength={3} value={designRaw.runs_per_arm === undefined ? "" : String(designRaw.runs_per_arm)} placeholder="10" onChange={(event) => setDesign({ runs_per_arm: event.target.value === "" ? undefined : Number(digits(event.target.value)) })} />
           <SegmentedField<"fresh" | "shared"> label={EVAL_COPY.freshContext} phone={phone} items={[{ value: "fresh", label: EVAL_COPY.freshContext }, { value: "shared", label: "Shared history" }]} value={designRaw.fresh_context === true ? "fresh" : "shared"} onChange={(next) => setDesign({ fresh_context: next === "fresh" })} />
         </Inline>
-        <Hint>{`${RUNS_PER_ARM_MIN} to ${RUNS_PER_ARM_MAX} runs per arm`}</Hint>
+        <Hint>{`${RUNS_PER_ARM_MIN} to ${RUNS_PER_ARM_MAX} rounds per arm`}</Hint>
       </OptionalField>,
     );
   }
@@ -426,15 +426,15 @@ function GateEditor({ value, onChange, phone }: { value: unknown; onChange: (nex
   const setRejected = (next: { rule: string; why: string }[]) => emit({ rejected: next.length > 0 ? next : undefined });
   return (
     <div style={PANEL_LIST} data-testid="gate-editor">
-      <FieldInput phone={phone} aria-label="Where the gate runs" maxLength={GATE_RUNS_IN_MAX} value={String(raw.runs_in ?? "")} placeholder="e.g. GitHub Actions" onChange={(event) => emit({ runs_in: event.target.value })} />
-      <PickMenu field label="When the gate runs" phone={phone} placeholder="When it runs" value={GATE_ON.includes(raw.on as GateOn) ? (raw.on as GateOn) : null} options={GATE_ON.map((value) => ({ value, label: GATE_ON_LABEL[value][0].toUpperCase() + GATE_ON_LABEL[value].slice(1) }))} onChange={(on) => emit({ on })} />
+      <FieldInput phone={phone} aria-label="Where the gate is checked" maxLength={GATE_RUNS_IN_MAX} value={String(raw.runs_in ?? "")} placeholder="e.g. GitHub Actions" onChange={(event) => emit({ runs_in: event.target.value })} />
+      <PickMenu field label="When the gate is checked" phone={phone} placeholder="When it is checked" value={GATE_ON.includes(raw.on as GateOn) ? (raw.on as GateOn) : null} options={GATE_ON.map((value) => ({ value, label: GATE_ON_LABEL[value][0].toUpperCase() + GATE_ON_LABEL[value].slice(1) }))} onChange={(on) => emit({ on })} />
       <FieldInput phone={phone} mono aria-label="Paths that start the gate" maxLength={GATE_PATHS_MAX} value={String(raw.paths ?? "")} placeholder="e.g. src/prompts/**" onChange={(event) => emit({ paths: event.target.value })} />
       <PickMenu field label="The gate's rule" phone={phone} placeholder="Its rule" value={GATE_RULES.includes(rule.kind as GateRuleKind) ? (rule.kind as GateRuleKind) : null} options={GATE_RULES.map((value) => ({ value, label: GATE_RULE_LABEL[value] }))} onChange={(kind) => emit({ rule: { kind } })} />
       {rule.kind === "pass_rate_below" ? <FieldInput phone={phone} mono width={NARROW.date} aria-label="Pass rate below" inputMode="decimal" maxLength={5} value={rule.value === undefined ? "" : String(rule.value)} placeholder="0.9" onChange={(event) => setRule({ value: event.target.value === "" ? undefined : Number(decimal(event.target.value)) })} /> : null}
       {rule.kind === "custom" ? <FieldInput phone={phone} aria-label="Your rule" maxLength={GATE_CUSTOM_MAX} value={String(rule.text ?? "")} placeholder="e.g. Fails when the pass rate drops 5 points" onChange={(event) => setRule({ text: event.target.value })} /> : null}
       <Inline>
-        <FieldInput phone={phone} mono width={NARROW.count} aria-label="Runs per check" inputMode="numeric" maxLength={2} value={raw.runs === undefined ? "" : String(raw.runs)} placeholder="3" onChange={(event) => emit({ runs: event.target.value === "" ? undefined : Number(digits(event.target.value)) })} />
-        <span>runs</span>
+        <FieldInput phone={phone} mono width={NARROW.count} aria-label="Rounds per check" inputMode="numeric" maxLength={2} value={raw.runs === undefined ? "" : String(raw.runs)} placeholder="3" onChange={(event) => emit({ runs: event.target.value === "" ? undefined : Number(digits(event.target.value)) })} />
+        <span>rounds</span>
         <SegmentedField<"fails" | "ignored"> label="A missing result" phone={phone} items={[{ value: "fails", label: "A missing result fails" }, { value: "ignored", label: "A missing result is ignored" }]} value={raw.missing_result_fails === true ? "fails" : "ignored"} onChange={(next) => emit({ missing_result_fails: next === "fails" })} />
       </Inline>
       <Inline>
@@ -443,12 +443,12 @@ function GateEditor({ value, onChange, phone }: { value: unknown; onChange: (nex
         <SegmentedField<"run" | "maker"> label="Where the minutes came from" phone={phone} items={SOURCES} value={minutes.source === "run" ? "run" : "maker"} onChange={(source) => emit({ minutes: { value: minutes.value ?? 0, source } })} />
       </Inline>
       <Inline>
-        <FieldInput phone={phone} mono width={NARROW.date} aria-label="Cost per gate run, dollars" inputMode="decimal" maxLength={7} value={cost.cost === undefined ? "" : String(cost.cost)} placeholder="1.40" onChange={(event) => emit({ cost_per_run: event.target.value === "" ? undefined : { cost: Number(decimal(event.target.value)), currency: "USD", source: cost.source ?? "maker" } })} />
+        <FieldInput phone={phone} mono width={NARROW.date} aria-label="Cost per gate check, dollars" inputMode="decimal" maxLength={7} value={cost.cost === undefined ? "" : String(cost.cost)} placeholder="1.40" onChange={(event) => emit({ cost_per_run: event.target.value === "" ? undefined : { cost: Number(decimal(event.target.value)), currency: "USD", source: cost.source ?? "maker" } })} />
         <SegmentedField<"run" | "maker"> label="Where the cost came from" phone={phone} items={SOURCES} value={cost.source === "run" ? "run" : "maker"} onChange={(source) => emit({ cost_per_run: { cost: cost.cost ?? 0, currency: "USD", source } })} />
       </Inline>
       {rejected.map((entry, at) => (
         <div key={at} role="group" aria-label={`Dropped rule ${at + 1}`} style={PANEL_LIST}>
-          <FieldInput phone={phone} aria-label={`Rule ${at + 1} that was dropped`} maxLength={GATE_REJECTED_RULE_MAX} value={entry.rule} placeholder="e.g. Fail on any regression, one run" onChange={(event) => setRejected(rejected.map((other, i) => (i === at ? { ...other, rule: event.target.value } : other)))} />
+          <FieldInput phone={phone} aria-label={`Rule ${at + 1} that was dropped`} maxLength={GATE_REJECTED_RULE_MAX} value={entry.rule} placeholder="e.g. Fail on any regression, one round" onChange={(event) => setRejected(rejected.map((other, i) => (i === at ? { ...other, rule: event.target.value } : other)))} />
           <FieldInput phone={phone} aria-label={`Why rule ${at + 1} was dropped`} maxLength={GATE_REJECTED_WHY_MAX} value={entry.why} placeholder="e.g. A correct answer failed on judge noise." onChange={(event) => setRejected(rejected.map((other, i) => (i === at ? { ...other, why: event.target.value } : other)))} />
           <Inline>
             <TextLink phone={phone} aria-label={`Remove dropped rule ${at + 1}`} onClick={() => setRejected(rejected.filter((_, i) => i !== at))}>
@@ -487,8 +487,8 @@ export function harnessFields({ extras, onChange, phone }: EvalFieldsProps): Rea
       ) : null}
       <FieldInput phone={phone} aria-label="Framework" maxLength={FRAMEWORK_MAX} value={typeof extras.framework === "string" ? extras.framework : ""} placeholder="e.g. DeepEval" onChange={(event) => set("framework", event.target.value || null)} />
     </OptionalField>,
-    <OptionalField key="runs_per_case" name="Runs per case" titleCount={TAG} description={`1 to ${RUNS_PER_CASE_MAX}. Answers vary between runs`} summary={summaryOf(extras.runs_per_case === undefined ? null : String(extras.runs_per_case))} phone={phone}>
-      <FieldInput phone={phone} mono width={NARROW.count} aria-label="Runs per case" inputMode="numeric" maxLength={2} value={extras.runs_per_case === undefined || extras.runs_per_case === null ? "" : String(extras.runs_per_case)} placeholder="3" onChange={(event) => set("runs_per_case", event.target.value === "" ? null : Number(digits(event.target.value)))} />
+    <OptionalField key="runs_per_case" name="Rounds per case" titleCount={TAG} description={`1 to ${RUNS_PER_CASE_MAX}. Answers vary between rounds`} summary={summaryOf(extras.runs_per_case === undefined ? null : String(extras.runs_per_case))} phone={phone}>
+      <FieldInput phone={phone} mono width={NARROW.count} aria-label="Rounds per case" inputMode="numeric" maxLength={2} value={extras.runs_per_case === undefined || extras.runs_per_case === null ? "" : String(extras.runs_per_case)} placeholder="3" onChange={(event) => set("runs_per_case", event.target.value === "" ? null : Number(digits(event.target.value)))} />
     </OptionalField>,
     <OptionalField key="gate" name="CI gate" titleCount={TAG} description="An automated check that fails a change by a stated rule" summary={summaryOf(gate ? gateRuleClause(gate) : null)} phone={phone}>
       <GateEditor value={extras.gate} phone={phone} onChange={(next) => set("gate", next)} />

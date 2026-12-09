@@ -75,7 +75,7 @@ export const COLUMN_NAME: Record<ColumnId, string> = {
   sessions: "Sessions",
   rebuilds: "Rebuilds",
   open: "Open",
-  cost: "Cost to run",
+  cost: "Cost to use",
   shape: "Shape",
   task: "Task",
   setting: "Setting",

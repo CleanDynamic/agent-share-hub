@@ -15,7 +15,7 @@ const items: ReaderSetupItem[] = [
   { ...base, id: "i", kind: "instructions", name: "CLAUDE.md", download: "u:instructions" },
   { ...base, id: "k", kind: "skill", name: "launch-checklist", download: "u:skill", path: "skills/launch-checklist/SKILL.md", files: [{ id: "f", name: "steps.md", path: "skills/launch-checklist/steps.md", download: "u:steps" }] },
   { ...base, id: "s", kind: "server", name: "gmail", server: { name: "gmail", type: "stdio", url: null, command: "npx", args: ["gmail-mcp"], env: { GMAIL_TOKEN: "${GMAIL_TOKEN}" }, headers: {} } as never },
-  { ...base, id: "r", kind: "rule", name: "lint", rule: { when: "After a tool runs", filter: "Edit", command: "npm run lint" } },
+  { ...base, id: "r", kind: "rule", name: "lint", rule: { when: "After a tool is called", filter: "Edit", command: "npm run lint" } },
 ];
 const load = async (url: string) => new TextEncoder().encode(`contents of ${url}`);
 const decode = (data: Uint8Array) => new TextDecoder().decode(data);

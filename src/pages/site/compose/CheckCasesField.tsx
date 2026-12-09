@@ -31,7 +31,7 @@ export const CASES_COPY = {
   ruleHint: "The rule behind the expected answer",
   failureType: "Failure type",
   example: "Show this case in full on the build page",
-  stability: "Across runs",
+  stability: "Across rounds",
   cause: "Why it is flaky",
   none: "Not set",
 } as const;

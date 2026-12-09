@@ -58,7 +58,7 @@ export const MAP_LINE_TOOLS_COPY = {
   allShown: (count: number) => (count === 1 ? "1 line shown." : `${count} lines shown.`),
   moved: "Line moved to another gutter.",
   reset_: "Line back where the map routes it.",
-  noOtherGutter: "This line has no other gutter to run through.",
+  noOtherGutter: "This line has no other gutter to go through.",
   noGutterThatWay: "No gutter that way.",
   // L from a tile.
   pointing: (name: string, at: number, of: number) => `${name}. Line ${at} of ${of}. Enter selects it.`,

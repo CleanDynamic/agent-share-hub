@@ -38,7 +38,7 @@ describe("the product categories pipeline", () => {
     expect(text).toContain("Candidates: top 30 from Step 2");
     expect(text).toContain("One call over the candidates");
     expect(text).toContain("Zero-shot: no examples");
-    expect(text).toContain("Accuracy ceiling: 99% (Recall@30 of Step 2) · From the run");
+    expect(text).toContain("Accuracy ceiling: 99% (Recall@30 of Step 2) · Measured");
     expect(within(decision).getByTestId("decision-limit").textContent).toBe("Known limit: Sequential narrowing over large label sets degrades accuracy");
   });
 
@@ -55,7 +55,7 @@ describe("the product categories pipeline", () => {
     expect(rows[0].textContent).toContain("Retrieval, then the decision model picks");
     expect(rows[0].textContent).toContain("0.972");
     expect(rows[0].textContent).toContain("about $0.0005 per item");
-    expect(rows[0].textContent).toContain("From the run");
+    expect(rows[0].textContent).toContain("Measured");
     expect(rows[0].textContent).toContain("Maker's figure");
     expect(screen.getAllByTestId("comparison-reason").map((node) => node.textContent)).toContain("Over 2,000 times the cost");
     expect(screen.getByTestId("comparison-test-set").textContent).toBe("1,000 test items, labelled by annotators in Sep 2026");
@@ -96,6 +96,6 @@ describe("the support bot's eval harness", () => {
 
   it("reads passed of total with its cases and runs, never alone", () => {
     page("pipeline-support-bot-evals");
-    expect(document.body.textContent).toContain("Passed 54 of 60 runs (20 cases × 3)");
+    expect(document.body.textContent).toContain("Passed 54 of 60 rounds (20 cases × 3)");
   });
 });

@@ -69,7 +69,7 @@ describe("SV-30 P8: the one output control", () => {
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "20" } });
     fieldNamed("Output");
     fireEvent.click(screen.getByRole("button", { name: "Before and after measurement" }));
-    for (const [label, value] of [["What was measured", "Boot time"], ["Unit", "ms"], ["Before", "120"], ["After", "58"], ["Runs measured", "20"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    for (const [label, value] of [["What was measured", "Boot time"], ["Unit", "ms"], ["Before", "120"], ["After", "58"], ["Times measured", "20"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(onAdd.mock.calls[0][0].evidence).toEqual({ kind: "measurement", measurement: { metric: "Boot time", unit: "ms", before: 120, after: 58, runs: 20 } });
   });
@@ -89,7 +89,7 @@ describe("SV-30 P8: a comparison row's output", () => {
     fieldNamed("Approaches");
     fireEvent.change(screen.getByLabelText("Label of row 1"), { target: { value: "Old boot" } });
     fireEvent.change(screen.getByLabelText("Label of row 2"), { target: { value: "New boot" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Row 2: Kind of output" })).getByRole("button", { name: "Test run output" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Row 2: Kind of output" })).getByRole("button", { name: "Test output" }));
     fireEvent.change(screen.getByLabelText("Row 2: Pasted output"), { target: { value: "58 ms over 20 runs" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     const rows = onAdd.mock.calls[0][0].extras.rows as { label: string; evidence?: unknown }[];

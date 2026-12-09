@@ -20,8 +20,8 @@ export interface PartField {
 
 export const PART_FIELD_COPY = {
   belongsTo: "Belongs to",
-  runsWhere: "Runs where",
-  modelRun: "How the model was run",
+  runsWhere: "Where it worked",
+  modelRun: "How the model was set up",
   role: "Role",
   install: "Installation command",
   memory: "Memory",
@@ -46,15 +46,15 @@ export const PART_FIELD_COPY = {
   pattern: "How the agents work together",
   teamInstructions: "Team instructions",
   workspace: "Shared workspace",
-  exampleRun: "Example run",
+  exampleRun: "Example transcript",
   method: "How it was tested",
   reviewer: "Who judged it",
   scoring: "Scored by",
   modelTested: "Model tested",
   evidence: "Output",
   cases: "Test cases",
-  perRun: "Cases in each run",
-  runsPerCase: "Runs of each case",
+  perRun: "Cases in each round",
+  runsPerCase: "Rounds of each case",
 } as const;
 
 const words = (raw: string): string => {

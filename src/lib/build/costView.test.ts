@@ -19,14 +19,14 @@ describe("cost lines (CA-13 P8)", () => {
   it("keeps to-build and to-run apart, each saying how many parts it counted", () => {
     const lines = costLines(steps, sessions, "maker");
     expect(lines.build).toBe("To build: 3 h 12 min · 1M tokens · £8.40 · from 2 of 5 steps");
-    expect(lines.run).toEqual(["To run: about £0.003 a call · 400 ms"]);
-    expect(lines.savings).toBe("Helpers cut about 310k tokens a run");
+    expect(lines.run).toEqual(["Cost to use: about £0.003 a call · 400 ms"]);
+    expect(lines.savings).toBe("Helpers cut about 310k tokens each time");
   });
 
   it("shows readers money only when the maker ticked Show readers, and time and tokens always", () => {
     const hidden = costLines(steps, [group({ ...sessions[0].extras, showCost: undefined })], "reader");
     expect(hidden.build).toBe("To build: 3 h 12 min · 1M tokens · from 2 of 5 steps");
-    expect(hidden.run).toEqual(["To run: 400 ms"]);
+    expect(hidden.run).toEqual(["Cost to use: 400 ms"]);
     expect(costLines(steps, sessions, "reader").build).toContain("£8.40");
     expect(showsCost(sessions)).toBe(true);
   });

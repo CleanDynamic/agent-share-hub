@@ -14,7 +14,7 @@ import { TOOL_PERMISSIONS, registerCleaners, type ToolPermission } from "./tileE
 
 export const FRAMEWORK_COPY = {
   label: "Framework",
-  help: "A harness runs an agent for you. A framework is a library you build one with.",
+  help: "A harness hosts an agent for you. A framework is a library you build one with.",
   select: "Select a framework",
 } as const;
 
@@ -64,7 +64,7 @@ export const APPROVALS_COPY = {
 
 export const SANDBOXES = ["none", "container", "vm", "vendor"] as const;
 export type Sandbox = (typeof SANDBOXES)[number];
-export const SANDBOX_LABEL: Record<Sandbox, string> = { none: "None, runs on the host", container: "Container", vm: "Virtual machine", vendor: "The vendor's cloud" };
+export const SANDBOX_LABEL: Record<Sandbox, string> = { none: "None, works on the host", container: "Container", vm: "Virtual machine", vendor: "The vendor's cloud" };
 export const SANDBOX_COPY = { label: "Sandbox", notSaid: "Not said" } as const;
 
 /* ── Role in a team ── */

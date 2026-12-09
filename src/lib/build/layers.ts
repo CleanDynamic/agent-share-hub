@@ -85,7 +85,7 @@ export const LAYER_ATTRIBUTION =
   `Written by ${SITE_NAME} from this build’s record, reviewed by the creator.`;
 
 export const LAYER_TITLE: Record<Layer, string> = {
-  run: "Run it",
+  run: "Use it",
   understand: "Understand it",
 };
 

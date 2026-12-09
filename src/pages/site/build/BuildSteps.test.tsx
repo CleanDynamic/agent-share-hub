@@ -170,7 +170,7 @@ describe("StepsList · an agent that reads content it doesn't control (CA-03 P7)
   it("has the warning module under it, naming the tools", () => {
     mountList(view("list", { steps: readerSteps(SHAPES.agent.tree, null) }));
     const warning = screen.getByTestId("outside-warning");
-    expect(warning.textContent).toBe("This agent reads content it doesn't control.It can use Hermes Agent and Gmail. Before you run it, check what it's allowed to change.");
+    expect(warning.textContent).toBe("This agent reads content it doesn't control.It can use Hermes Agent and Gmail. Before you use it, check what it's allowed to change.");
     expect(warning.querySelector("svg")).toBeNull();
   });
 });

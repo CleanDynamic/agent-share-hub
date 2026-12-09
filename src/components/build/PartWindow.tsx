@@ -66,7 +66,7 @@ export const PART_WINDOW_COPY = {
   tested: "Test description",
   passing: "Pass criteria",
   onFail: "Failure notes",
-  runs: "Runs",
+  runs: "Rounds",
   starts: "Trigger",
   cases: "Test cases",
   tiles: "Its steps",
@@ -438,7 +438,7 @@ function HelperBody({ helper, decisionName }: { helper: Helper; decisionName: (i
     helper.tools?.length ? `Results of ${helper.tools.join(", ")}` : null,
     helper.fields?.length ? `Pulls out ${helper.fields.join(", ")}` : null,
     helper.labels?.length ? `Labels ${helper.labels.join(", ")}` : null,
-    helper.stopAt !== undefined ? `Stops the run at ${Math.round(helper.stopAt * 100) / 100}` : null,
+    helper.stopAt !== undefined ? `Stops the agent at ${Math.round(helper.stopAt * 100) / 100}` : null,
   ].filter((fact): fact is string => Boolean(fact));
   const ba = beforeAfterLine(did);
   return (

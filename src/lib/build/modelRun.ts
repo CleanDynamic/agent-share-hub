@@ -51,7 +51,7 @@ export const PLACES: readonly RunPlace[] = ["computer", "server"];
 
 /** The menu's words. */
 export const RUN_COPY = {
-  how: "How it was run",
+  how: "How the model was set up",
   /** SV-27 P4: the first field's label; `precision` keeps its key and values. */
   precision: "Precision",
   where: "Where",
@@ -108,7 +108,7 @@ export function modelRunOf(value: unknown): ModelRun | null {
 /** Why a run cannot be kept, or null. */
 export function modelRunRefusal(run: ModelRun): string | null {
   if (run.precision !== undefined && (!run.precision.trim() || run.precision.trim().length > PRECISION_OTHER_MAX)) return `Size: ${PRECISION_OTHER_MAX} characters max`;
-  if (run.where !== undefined && !PLACES.includes(run.where)) return "That is not a place a model runs.";
+  if (run.where !== undefined && !PLACES.includes(run.where)) return "That is not a place a model is hosted.";
   if (run.parameters !== undefined && run.parameters.trim().length > PARAMETERS_MAX) return `Parameter count: ${PARAMETERS_MAX} characters max`;
   if (run.context_length !== undefined && (!Number.isInteger(run.context_length) || run.context_length <= 0 || run.context_length > CONTEXT_LENGTH_MAX)) return "Context length: a whole number of tokens";
   if (run.weights_format !== undefined && !WEIGHTS_FORMATS.includes(run.weights_format)) return "That is not a weights format.";

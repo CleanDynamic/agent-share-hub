@@ -17,7 +17,7 @@ const NONE = "__none__";
 import type { RunsWhenView } from "./runtimeView";
 
 import { textStep } from "@/lib/theme/type";
-export const RUNS_WHEN_COPY = { label: "Runs when", always: "Always", decision: "Decision", question: "Question", value: "Value", pickDecision: "Select a decision", pickQuestion: "Select a question", pickValue: "Select a value", none: "Add a decision above this step first" } as const;
+export const RUNS_WHEN_COPY = { label: "Only when", always: "Always", decision: "Decision", question: "Question", value: "Value", pickDecision: "Select a decision", pickQuestion: "Select a question", pickValue: "Select a value", none: "Add a decision above this step first" } as const;
 
 const sameIs = (a: RunsWhenIs, b: RunsWhenIs) => JSON.stringify(a) === JSON.stringify(b);
 

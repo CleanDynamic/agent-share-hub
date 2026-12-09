@@ -178,7 +178,7 @@ export function goalRefusal(goal: SessionGoal): string | null {
     if ((target.unit ?? "").trim().length > TARGET_UNIT_MAX) return `Unit: ${TARGET_UNIT_MAX} characters max`;
     if (!finiteNumber(target.baseline) || !finiteNumber(target.target)) return "Baseline and target are numbers.";
     if (target.achieved !== undefined && !finiteNumber(target.achieved)) return "What it reached is a number.";
-    if (target.source !== "run" && target.source !== "maker") return "The figure is from the run or the builder.";
+    if (target.source !== "run" && target.source !== "maker") return "The figure is measured or the builder's.";
   }
   return null;
 }
@@ -370,7 +370,7 @@ export function readerSeesMap(making: unknown): boolean {
 /** Why the map settings cannot be saved, or null. */
 export function mapRefusal(map: MapSettings): string | null {
   if (typeof map.on !== "boolean" || typeof map.onBuildPage !== "boolean") return "The map settings are on or off.";
-  if (map.direction !== "horizontal" && map.direction !== "vertical") return "The map runs horizontally or vertically.";
+  if (map.direction !== "horizontal" && map.direction !== "vertical") return "The map goes horizontally or vertically.";
   if (map.view !== undefined && map.view !== "sessions" && map.view !== "architecture") return "The map shows sessions or the architecture.";
   return null;
 }

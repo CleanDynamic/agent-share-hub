@@ -33,7 +33,7 @@ const ADD_NAME: Record<StepKey, string> = {
 
 export const TOOL_PICKER_COPY = {
   /** CA-02 P4: a tool that only runs as an agent, named on a prompt. */
-  runsItself: (tool: string) => `${tool} runs prompts by itself. Add it as an agent.`,
+  runsItself: (tool: string) => `${tool} answers prompts by itself. Add it as an agent.`,
   /** CA-02 P4: an automation tool named on a prompt. */
   workflow: "Add its workflow with Add › File",
   /** A tool that does not fit this step: the Add item it does fit. */

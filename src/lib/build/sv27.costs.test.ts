@@ -50,7 +50,7 @@ describe("Compare", () => {
     const rows = totalsRows(a, b);
     expect(rows.find((row) => row.label === "To set up")).toEqual({ label: "To set up", a: "£4200.00", b: "£200.00" });
     expect(rows.find((row) => row.label === "API estimate")).toEqual({ label: "API estimate", a: "about £20.00 a month", b: "–" });
-    expect(rows.find((row) => row.label === "To run")?.a).toBe("–");
+    expect(rows.find((row) => row.label === "Cost to use")?.a).toBe("–");
     expect(differences(a, b)).toContain("about £4000.00 more to set up");
     expect(totalsRows(side({ setup: 4200, money: false }), b).find((row) => row.label === "To set up")?.a).toBe("–");
   });
@@ -59,7 +59,7 @@ describe("Compare", () => {
 describe("measured speed is output", () => {
   it("reads as the builder's or from the run, and a fork drops it", () => {
     expect(measuredLine(measuredOf({ tokens_per_second: 92, time_to_first_token_ms: 240 }))).toBe("92 tokens a second · 240 ms to the first token · Builder's figure");
-    expect(measuredLine(measuredOf({ tokens_per_second: 92, source: "run" }))).toBe("92 tokens a second · From the run");
+    expect(measuredLine(measuredOf({ tokens_per_second: 92, source: "run" }))).toBe("92 tokens a second · Measured");
     expect(methodOf({ summary: "x", measured: { tokens_per_second: 92 } })).toEqual({ summary: "x" });
   });
 });

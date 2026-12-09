@@ -304,7 +304,7 @@ export function designOf(raw: unknown): Design | null {
 
 /** "Control: no AGENTS.md. Varied: AGENTS.md present. 10 runs per arm, each in a fresh context." */
 export const designLine = (design: Design): string =>
-  `Control: ${design.control}. Varied: ${design.varied}. ${design.runsPerArm} ${design.runsPerArm === 1 ? "run" : "runs"} per arm${design.freshContext ? ", each in a fresh context" : ""}.`;
+  `Control: ${design.control}. Varied: ${design.varied}. ${design.runsPerArm} ${design.runsPerArm === 1 ? "round" : "rounds"} per arm${design.freshContext ? ", each in a fresh context" : ""}.`;
 
 /** The tiles a row can name, and the kind of the tile under test: for the Check window. Pure; `Step` is a type here only. */
 export function evalChoicesOf(steps: readonly { id: string; number: string; kind: string; title: string | null; defaultTitle: string; decision?: { questions: readonly { type: QuestionType }[] } | null }[], testedId: string | null | undefined): { testedKind: TestedKind; tiles: { id: string; label: string }[] } {
@@ -405,7 +405,7 @@ registerCleaners("eval_run", {
   design: (value) => {
     if (value === null || value === undefined) return null;
     const design = designOf(value);
-    if (!design) throw new Error(`Design: the control, what was varied, and ${RUNS_PER_ARM_MIN} to ${RUNS_PER_ARM_MAX} runs per arm`);
+    if (!design) throw new Error(`Design: the control, what was varied, and ${RUNS_PER_ARM_MIN} to ${RUNS_PER_ARM_MAX} rounds per arm`);
     return { control: design.control, varied: design.varied, runs_per_arm: design.runsPerArm, fresh_context: design.freshContext } as Json;
   },
 });

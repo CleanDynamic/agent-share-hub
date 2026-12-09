@@ -76,8 +76,8 @@ describe("to run (summed only across matching units)", () => {
   it("sums per-call figures when every tile on the main path is per call, and says how many it counted", () => {
     const totals = runTotals([tile("decision", call(0.0001, 120)), tile("agent", call(0.0029, 280)), tile("code", null)]);
     expect(totals).toMatchObject({ kind: "sum", ms: 400, counted: 2, of: 3 });
-    expect(runTotalsLines(totals)).toEqual(["To run: about £0.003 a call · 400 ms · from 2 of 3 steps"]);
-    expect(runTotalsLines(totals, false)).toEqual(["To run: 400 ms · from 2 of 3 steps"]);
+    expect(runTotalsLines(totals)).toEqual(["Cost to use: about £0.003 a call · 400 ms · from 2 of 3 steps"]);
+    expect(runTotalsLines(totals, false)).toEqual(["Cost to use: 400 ms · from 2 of 3 steps"]);
   });
 
   it("lists each tile's own figure and adds nothing across different units", () => {

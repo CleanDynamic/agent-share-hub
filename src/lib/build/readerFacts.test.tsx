@@ -51,7 +51,7 @@ describe("readerFacts", () => {
 
   it("says a repository's modifications only for a third party's, and never a run line as anything but what was written", () => {
     expect(labels("repo", { url: "github.com/a/b", ownership: "owned", modifications: "m" })).toEqual([]);
-    expect(readerFacts({ kind: "repo", text: "" }, { url: "github.com/a/b", ownership: "owned", run: ["export TOKEN=$TOKEN"] })[0]).toEqual({ label: "Run instructions", lines: ["export TOKEN=$TOKEN"], mono: true });
+    expect(readerFacts({ kind: "repo", text: "" }, { url: "github.com/a/b", ownership: "owned", run: ["export TOKEN=$TOKEN"] })[0]).toEqual({ label: "How to use it", lines: ["export TOKEN=$TOKEN"], mono: true });
   });
 
   it("says what GitHub told us only once it was retrieved", () => {

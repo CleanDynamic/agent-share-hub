@@ -148,7 +148,7 @@ describe("addSessionToBuild", () => {
     expect((files[2].payload as { made_by: string }).made_by).toBe(look.id);
   });
 
-  it("SV-30 P6: stores the import's turn count with the session's entry when it is added, as From the run", async () => {
+  it("SV-30 P6: stores the import's turn count with the session's entry when it is added, as Measured", async () => {
     startAuditBackend({ schema: REPO_SCHEMA });
     await addSessionToBuild(WAITING, { kind: "existing", buildId: DRAFT });
     const entry = sessionsMetaOf(tableRows("builds").find((r) => r.id === DRAFT)?.making)[WAITING];

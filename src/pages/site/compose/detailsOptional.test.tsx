@@ -81,7 +81,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
 
   it("an output file is named, and reads as test output when it has no kind; an address reads as a link (SV-30 P8)", () => {
     const evidence = checkRows({ evidence: { media_id: "m1", name: "results.csv" } })[4];
-    expect(evidence.summary).toBe("Test run output · results.csv");
+    expect(evidence.summary).toBe("Test output · results.csv");
     expect(JSON.parse(evidence.values.evidence)).toMatchObject({ kind: "test_output", mediaId: "m1", name: "results.csv" });
     expect(evidence.toPatch(evidence.values)).toEqual({ evidence: { kind: "test_output", media_id: "m1", name: "results.csv" } });
     expect(JSON.parse(checkRows({ evidence: { url: "https://example.com/r" } })[4].values.evidence).kind).toBe("link");
@@ -110,7 +110,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(datasetRows({ description: "d", format: "CSV", record_count: 1200, columns: ["a", "b"] }).map((r) => [r.name, r.summary]).slice(0, 3)).toEqual([["Format", "CSV"], ["Record count", "1,200"], ["Columns", "a, b"]]);
     expect(datasetRows({ description: "d", use: "retrieval", chunk_strategy: "By paragraph", chunk_size: 512 }).map((r) => r.name)).toContain("Chunking");
     expect(datasetRows({ description: "d", use: "training" }).map((r) => r.name)).not.toContain("Chunking");
-    expect(repoRows({ url: "github.com/acme/shop", ownership: "third_party", pin: { kind: "tag", value: "v1" } }).map((r) => r.name)).toEqual(["Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(repoRows({ url: "github.com/acme/shop", ownership: "third_party", pin: { kind: "tag", value: "v1" } }).map((r) => r.name)).toEqual(["Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
     expect(repoRows({ url: "github.com/me/mine", ownership: "owned" }).map((r) => r.name)).not.toContain("Modifications");
     expect(repoRows({ url: "not a url" })).toEqual([]);
   });
@@ -273,7 +273,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(retrieved.textContent).toContain("Possibly unmaintained");
     expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
     expect(screen.queryByText("Visibility")).toBeNull();
-    expect(rowNames()).toEqual(["Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
   });
 
   it("a repository of your own asks Visibility, Generated with and the Deployed URL, not an author", () => {
@@ -295,7 +295,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a repository's run instructions say to name keys, never paste values", () => {
     windowFor([node("rp", "repo", { step: true, url: "github.com/acme/shop", ownership: "owned" })], "rp");
-    openRow("Run instructions");
+    openRow("How to use it");
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
   });
 

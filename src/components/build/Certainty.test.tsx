@@ -10,8 +10,8 @@ describe("Certainty (CA-13 P4)", () => {
     render(<Certainty answer="billing" share={0.92} source="run" probabilities={{ billing: 0.92, support: 0.08 }} />);
     expect(screen.getByText("billing")).toBeTruthy();
     expect(screen.getByTestId("certainty-words").textContent).toBe("92% confidence");
-    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("billing, 92 percent sure, from the run");
-    expect(screen.getByText("From the run")).toBeTruthy();
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("billing, 92 percent sure, measured");
+    expect(screen.getByText("Measured")).toBeTruthy();
   });
 
   it("reads 54% as 'unsure (54%)' and never in an alarm colour", () => {

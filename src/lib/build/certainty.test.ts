@@ -12,12 +12,12 @@ describe("certainty wording", () => {
     expect(certaintyWords(0.599).unsure).toBe(true);
   });
   it("says the source in the page's words, and nothing for none", () => {
-    expect(certaintySource("run")).toBe("From the run");
+    expect(certaintySource("run")).toBe("Measured");
     expect(certaintySource("maker")).toBe("Builder's figure");
     expect(certaintySource(undefined)).toBeNull();
   });
   it("speaks one sentence", () => {
-    expect(certaintySpoken("billing", 0.92, "run")).toBe("billing, 92 percent sure, from the run");
+    expect(certaintySpoken("billing", 0.92, "run")).toBe("billing, 92 percent sure, measured");
     expect(certaintySpoken("billing", 0.54)).toBe("billing, unsure, 54 percent sure");
   });
   it("sorts every option high to low and keeps ties in order", () => {

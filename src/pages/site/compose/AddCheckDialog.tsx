@@ -55,7 +55,7 @@ export const CHECK_DIALOG_COPY = {
   testedPlaceholder: "Places a test order for 2 sourdough loaves",
   passing: "Pass criteria",
   passingPlaceholder: "The total shows £9.00",
-  runs: "Runs",
+  runs: "Rounds",
   rateLine: (percent: number) => `${percent}% pass rate`,
   passed: "Passed",
   total: "Total",
@@ -65,7 +65,7 @@ export const CHECK_DIALOG_COPY = {
   failed: "Failure notes",
   failedLine: "What failed and what changed",
   failedPlaceholder: "The total showed 0.00 until the basket was refreshed",
-  lastRun: "Last run date",
+  lastRun: "Last used date",
   lastRunPlaceholder: "2026-10-12",
   casesLine: "Input, expected output, actual output",
   method: "Test method",
@@ -174,7 +174,7 @@ function Form({ onAdd, onCancel, phone, seed, edit, evalChoices }: Pick<AddCheck
   const missing = missingLabels([
     [tested.trim().length > 0, "Test description"],
     [passing.trim().length > 0, "Pass criteria"],
-    [fromCases || (passed.trim() !== "" && total.trim() !== ""), "Runs"],
+    [fromCases || (passed.trim() !== "" && total.trim() !== ""), "Rounds"],
   ]);
 
   const rate = (() => {

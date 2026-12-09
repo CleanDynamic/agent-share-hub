@@ -17,7 +17,7 @@ export const COST_COPY = {
   setUp: "To set up",
   estimate: "API estimate",
   makers: "builder's figure",
-  fromRun: "From the run",
+  fromRun: "Measured",
   makersFigure: "Builder's figure",
 } as const;
 

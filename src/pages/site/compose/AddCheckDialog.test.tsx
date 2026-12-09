@@ -34,7 +34,7 @@ function fill() {
 }
 
 describe("Add › Check", () => {
-  it("asks the test description, the pass criteria and the runs, then keeps fourteen optional fields closed (SV-29 adds Test set, Metric, Failure types, Graders, Runs per case and CI gate)", () => {
+  it("asks the test description, the pass criteria and the runs, then keeps fourteen optional fields closed (SV-29 adds Test set, Metric, Failure types, Graders, Rounds per case and CI gate)", () => {
     open();
     const dialog = screen.getByRole("dialog", { name: "Add a check" });
     expect(screen.getByTestId("modal-subtitle").textContent).toBe("Test of part of the build");
@@ -47,7 +47,7 @@ describe("Add › Check", () => {
     expect(fieldNames()).toEqual([
       "Test cases",
       "Failure notes",
-      "Last run date",
+      "Last used date",
       "Test method",
       "Reviewer",
       "Scoring method",
@@ -57,7 +57,7 @@ describe("Add › Check", () => {
       "Metric",
       "Failure types",
       "Graders",
-      "Runs per case",
+      "Rounds per case",
       "CI gate",
     ]);
     // Add is the one primary.
@@ -67,11 +67,11 @@ describe("Add › Check", () => {
 
   it("says the first missing thing, in order, and Add waits", () => {
     open();
-    expect(status()).toBe("Required: Test description, Pass criteria, Runs");
+    expect(status()).toBe("Required: Test description, Pass criteria, Rounds");
     type("Test description", "Places a test order");
-    expect(status()).toBe("Required: Pass criteria, Runs");
+    expect(status()).toBe("Required: Pass criteria, Rounds");
     type("Pass criteria", "The total shows £9.00");
-    expect(status()).toBe("Required: Runs");
+    expect(status()).toBe("Required: Rounds");
     expect(add().disabled).toBe(true);
     type("Passed", "14");
     type("Total", "14");
@@ -94,8 +94,8 @@ describe("Add › Check", () => {
   it("hands the three required answers over trimmed, with nothing else when nothing else was given", () => {
     const { onAdd, onOpenChange } = open();
     fill();
-    openRow("Last run date");
-    type("Last run date", "2026-10-12");
+    openRow("Last used date");
+    type("Last used date", "2026-10-12");
     fireEvent.click(add());
     expect(onAdd).toHaveBeenCalledWith({ tested: "Places a test order", passing: "The total shows £9.00", onFail: null, passed: 14, total: 14, runAt: "2026-10-12" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -186,11 +186,11 @@ describe("Add › Check", () => {
     fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("Passed: no more than total");
     type("Passed", "14");
-    openRow("Last run date");
-    type("Last run date", "2026-13-01");
+    openRow("Last used date");
+    type("Last used date", "2026-13-01");
     fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("Format: 2026-10-12");
-    type("Last run date", "");
+    type("Last used date", "");
     openRow("Output");
     type("Output URL", "not a url");
     fireEvent.click(add());

@@ -265,7 +265,7 @@ describe("readerSteps · B3 the team", () => {
   it("carries its runs, where it was made and when it last ran", () => {
     expect(tm.runs).toBe("On a schedule · Mondays 07:00");
     expect(tm.madeIn).toBe("made in steps 1 and 2");
-    expect(tm.runsByItself).toBe("runs by itself · last run 29 Sep, 09:00");
+    expect(tm.runsByItself).toBe("starts by itself · last used 29 Sep, 09:00");
   });
   it("the last agent of the loop goes into 3.3, until the condition, then the result", () => {
     expect(tm.children[3].goesInto).toEqual(["3.3, until every claim has a source", "then the result"]);
@@ -282,7 +282,7 @@ describe("readerSteps · B3 the team", () => {
       { title: "Web search", detail: "tool · agent 3.2", kind: "tool", where: "Agent 3.2" },
     ]);
     expect(need[1].rows).toEqual([{ title: "template.md", detail: "0.8 KB", download: "https://files.test/b/template.md", kind: "file", steps: [expect.objectContaining({ number: "3.3", label: "agent 3.3" })] }]);
-    expect(need[2].rows).toEqual([{ title: "On a schedule", detail: "Mondays 07:00 · 6 agents a run" }]);
+    expect(need[2].rows).toEqual([{ title: "On a schedule", detail: "Mondays 07:00 · 6 agents at a time" }]);
   });
   it("the heading", () => {
     expect(buildCounts(steps)).toBe("1 session · 1 team · 4 agents · 2 prompts · 1 file · 29 Sep");

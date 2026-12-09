@@ -52,7 +52,7 @@ describe("Recall@k", () => {
     expect(() => cleanExtras("retrieval_config", { recall: [{ k: 3, value: 2, source: "run" }] })).toThrow();
   });
   it("says where the figures came from", () => {
-    expect(recallSource(retrievalOf(retrieval).recall)).toBe("From the run");
+    expect(recallSource(retrievalOf(retrieval).recall)).toBe("Measured");
   });
 });
 

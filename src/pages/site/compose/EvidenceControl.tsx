@@ -25,7 +25,7 @@ export const EVIDENCE_COPY = {
   unit: "Unit",
   before: "Before",
   after: "After",
-  runs: "Runs measured",
+  runs: "Times measured",
   output: "Pasted output",
   attached: (name: string) => `${name} attached`,
 } as const;

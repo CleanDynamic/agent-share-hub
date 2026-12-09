@@ -143,7 +143,7 @@ describe("Classification: the sheet", () => {
     expect(rows[6]).toBe("Age suitabilityNot set");
     expect(rows[7]).toMatch(/Web app/);
     expect(rows[7]).toMatch(/\d questions?$/);
-    expect(rows[8]).toContain("Known issue, Build cost, Running cost per month, Time to first result");
+    expect(rows[8]).toContain("Known issue, Build cost, Ongoing cost per month, Time to first result");
   });
 
   it("shows a set Field as its last two levels, and a set Task and Tools line as values", async () => {
@@ -333,7 +333,7 @@ describe("Classification: Build details", () => {
     mount({ onDetail });
     await screen.findByTestId("sandbox-card");
     fireEvent.click(row("Build details"));
-    for (const name of ["Known issue", "Build cost (£)", "Running cost per month (£)", "Time to first result (minutes)"]) {
+    for (const name of ["Known issue", "Build cost (£)", "Ongoing cost per month (£)", "Time to first result (minutes)"]) {
       expect(row(name).getAttribute("aria-expanded")).toBe("false");
     }
     expect(within(card()).queryByText("Monthly cost (£)")).toBeNull();
@@ -342,8 +342,8 @@ describe("Classification: Build details", () => {
     fireEvent.change(screen.getByLabelText("Fix"), { target: { value: "I fixed it" } });
     fireEvent.click(row("Build cost (£)"));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Build cost (£)" }), { target: { value: "12" } });
-    fireEvent.click(row("Running cost per month (£)"));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Running cost per month (£)" }), { target: { value: "5" } });
+    fireEvent.click(row("Ongoing cost per month (£)"));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Ongoing cost per month (£)" }), { target: { value: "5" } });
     fireEvent.click(row("Time to first result (minutes)"));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Time to first result (minutes)" }), { target: { value: "20" } });
     // UX-11: no "Open a bounty" row any more.

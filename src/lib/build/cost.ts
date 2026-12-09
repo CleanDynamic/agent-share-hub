@@ -148,7 +148,7 @@ export function buildLine(figures: CostFigures | null | undefined, showMoney = t
   return said.length ? `Made in ${said.join(" · ")}` : null;
 }
 
-const PER_LEAD: Record<RunPer, string> = { call: "Each call", run: "Each run", hour: "Per hour", day: "Per day", item: "Each item" };
+const PER_LEAD: Record<RunPer, string> = { call: "Each call", run: "Each time", hour: "Per hour", day: "Per day", item: "Each item" };
 
 /** "(batch pricing)" after the figure, only for batch. */
 const pricingNote = (figures: Pick<RunCost, "pricing">): string => (figures.pricing === "batch" ? " (batch pricing)" : "");
@@ -191,7 +191,7 @@ export function originalRunLine(figures: RunCost | null | undefined, showMoney: 
   if (!figures) return null;
   const said = parts(figures, showMoney);
   if (!said.length) return null;
-  const lead = figures.per === "call" ? "Each call" : figures.per === "run" ? "Each run" : figures.per === "hour" ? "Each hour" : figures.per === "item" ? `Each ${figures.itemNoun ?? "item"}` : "Each day";
+  const lead = figures.per === "call" ? "Each call" : figures.per === "run" ? "Each time" : figures.per === "hour" ? "Each hour" : figures.per === "item" ? `Each ${figures.itemNoun ?? "item"}` : "Each day";
   return `${lead} took the original ${said.join(" · ")}`;
 }
 
@@ -296,5 +296,5 @@ export function runTotalsLines(totals: RunTotals | null, showMoney = true): stri
     totals.ms > 0 ? duration(totals.ms) : null,
     totals.tokens > 0 ? tokensWords(totals.tokens) : null,
   ].filter((part): part is string => part !== null);
-  return said.length ? [`To run: ${said.join(" · ")}${fromLine(totals.counted, totals.of)}`] : [];
+  return said.length ? [`Cost to use: ${said.join(" · ")}${fromLine(totals.counted, totals.of)}`] : [];
 }

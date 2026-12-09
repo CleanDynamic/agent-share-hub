@@ -233,7 +233,7 @@ describe("a team that checks itself (CA-03 P9)", () => {
       passed: 14,
       total: 14,
     });
-    expect(checkStatus(check.check!)).toEqual({ allPassed: true, line: "Passed 14 of 14 runs · since 12 Oct" });
+    expect(checkStatus(check.check!)).toEqual({ allPassed: true, line: "Passed 14 of 14 rounds · since 12 Oct" });
     const result = tree.find((entry) => entry.type === "result") as NodeTree;
     expect(usesOf(result)).toEqual([{ kind: "output", node_id: "k-c1" }]);
   });
@@ -295,7 +295,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
       ["server", "github"],
       ["rule", "npm test"],
     ]);
-    expect(setup[3].rule?.when).toBe("After a tool runs");
+    expect(setup[3].rule?.when).toBe("After a tool is called");
     expect(steps[3].children.map((child) => child.title)).toEqual(["Lead", "Build"]);
   });
 
@@ -314,7 +314,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     // CS-02: the session heads are the composer's; Setup is read in the session's window (CS-04).
     expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Claude", "Session 2 · Claude Code"]);
     const md = stepsMarkdown({ title: "T" }, steps);
-    expect(md).toContain("Skills: order-forms.\nMCP servers: github.\nHooks: After a tool runs: npm test.");
+    expect(md).toContain("Skills: order-forms.\nMCP servers: github.\nHooks: After a tool is called: npm test.");
     cleanup();
   });
 
@@ -330,7 +330,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     expect(steps.map((entry) => entry.step.text)).toEqual(["Review this pull request for bugs and say what to fix."]);
     const view = { steps, results: [], need: [], counts: "", map: { groups: (await import("./graph")).sessionGroups((await import("./graph")).buildSteps(tree), [], {}, (making("runs-on-github").sessions_meta ?? {}) as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement(StepsList, { view, phone: false, announce: () => undefined })));
-    expect(container.querySelector('[data-testid="runs-when-line"]')?.textContent).toBe("Runs when a pull request is opened");
+    expect(container.querySelector('[data-testid="runs-when-line"]')?.textContent).toBe("Only when a pull request is opened");
     cleanup();
   });
 
@@ -341,7 +341,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
       [2, "Claude Code", 4, true],
     ]);
     const github = shapeListProps("runs-on-github");
-    expect([...github.dividers.values()].map((session) => session.runsWhen)).toEqual(["Runs when a pull request is opened"]);
+    expect([...github.dividers.values()].map((session) => session.runsWhen)).toEqual(["Only when a pull request is opened"]);
     const details = shapeDetailsProps("one-sitting").view;
     expect(details && details.kind === "session" ? details.setup?.map((row) => row.name) : null).toEqual(["CLAUDE.md", "order-forms", "github", "npm test"]);
   });

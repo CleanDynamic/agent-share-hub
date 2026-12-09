@@ -89,7 +89,7 @@ export function tileView(kind: TileKind, fill: Fill = "full"): DetailsView {
         insideRows: full ? [{ id: "a5:p", label: "5.2 · Prompt 5.2" }] : [],
         instructions: full ? "Check the menu and reply with any item that has no price." : "",
         parent: null,
-        setup: { harness: full ? "Claude Code" : null, models: [{ model: "opus-5-5", role: "main" }], tools: full ? ["Gmail"] : [], ...(full ? { memory: "Notes between runs" } : null) },
+        setup: { harness: full ? "Claude Code" : null, models: [{ model: "opus-5-5", role: "main" }], tools: full ? ["Gmail"] : [], ...(full ? { memory: "Notes between sessions" } : null) },
         ...io,
         payload: full ? { limits: ["Ten steps"], output: "A menu document", sample: "User: hello" } : {},
       };

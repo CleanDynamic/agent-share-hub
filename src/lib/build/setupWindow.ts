@@ -21,7 +21,7 @@ export const SETUP_WINDOW_COPY = {
   variables: "Variables",
   notShared: "The builder kept its contents to themselves.",
   files: "Files",
-  when: "When it runs",
+  when: "When it starts",
   matches: "Matches",
   command: "Command",
   transport: "Connection",

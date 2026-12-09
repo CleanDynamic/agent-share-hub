@@ -48,7 +48,7 @@ describe("Framework", () => {
     const onExtras = fields({ harness: null, builtInCode: true });
     choose("Framework", "LangGraph");
     expect(onExtras).toHaveBeenCalledWith("a1", { framework: "langgraph" });
-    expect(screen.getByText("A harness runs an agent for you. A framework is a library you build one with.")).toBeTruthy();
+    expect(screen.getByText("A harness hosts an agent for you. A framework is a library you build one with.")).toBeTruthy();
     cleanup();
     fields({ harness: "openclaw" });
     expect(screen.queryByRole("button", { name: "Framework" })).toBeNull();
@@ -95,7 +95,7 @@ describe("How did it run?", () => {
   it("offers background and ongoing under More ways it ran", () => {
     expect(RUNS_CHOICES.find((choice) => choice.how === "background")).toMatchObject({ label: "All the time, as a background service", more: true });
     expect(RUNS_CHOICES.find((choice) => choice.how === "ongoing")).toMatchObject({ label: "Keeps working on an ongoing goal", more: true });
-    expect(RUNS_HELP.notRunsWhen).toBe("Runs when decides which branch runs. How did it run? says what starts the agent.");
+    expect(RUNS_HELP.notRunsWhen).toBe("Only when decides which branch goes ahead. When it starts says what starts the agent.");
   });
 
   it("reads background and ongoing with their details, and older values as before", () => {

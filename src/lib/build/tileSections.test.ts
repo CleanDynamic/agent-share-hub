@@ -61,7 +61,7 @@ describe("the list", () => {
     expect(hint("tool", "Permissions")).toBe(TOOL_DIALOG_COPY.permissionsLine);
     expect(hint("check", "Output")).toBe(CHECK_DIALOG_COPY.evidenceLine);
     expect(hint("dataset", "Sample records")).toBe(DATASET_DIALOG_COPY.sampleLine);
-    expect(hint("repo", "Run instructions")).toBe(REPO_DIALOG_COPY.runLine);
+    expect(hint("repo", "How to use it")).toBe(REPO_DIALOG_COPY.runLine);
     expect(hint("prompt", "Variables")).toBe(FULL_PROMPT_COPY.variablesLine);
     expect(hint("agent", "Limits")).toBe(AGENT_DIALOG_COPY.limitsLine);
   });

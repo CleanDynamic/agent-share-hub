@@ -26,8 +26,8 @@ describe("buildSummary", () => {
   it("says how it ran only when it is not When I asked, reading the top-level agents and teams", () => {
     expect(buildSummary([step("agent", { runs: { how: "once" } })])).toBe("An agent");
     expect(buildSummary([step("agent", { runs: { how: "parallel", count: 3 } })])).toBe("An agent");
-    expect(buildSummary([step("agent", { runs: { how: "schedule", detail: "every Monday at 09:00" } })])).toBe("An agent · runs on a schedule");
-    expect(buildSummary([step("agent", { runs: { how: "event" } })])).toBe("An agent · runs when something happens");
+    expect(buildSummary([step("agent", { runs: { how: "schedule", detail: "every Monday at 09:00" } })])).toBe("An agent · starts on a schedule");
+    expect(buildSummary([step("agent", { runs: { how: "event" } })])).toBe("An agent · starts when something happens");
     expect(buildSummary([team(2, { how: "until", detail: "the review has no changes" })])).toBe("A team of 2 agents · repeats until a condition is met");
     const inside = step("team", { children: [step("agent", { runs: { how: "until" } }), step("agent")] });
     expect(buildSummary([inside])).toBe("A team of 2 agents");
@@ -50,7 +50,7 @@ describe("buildSummary", () => {
       step("agent", { runs: { how: "schedule" } }),
       step("code"),
     ];
-    expect(buildSummary(steps)).toBe("2 agents · runs on a schedule · runs when something happens · checks its own work · 2 code files · 1 manual step");
+    expect(buildSummary(steps)).toBe("2 agents · starts on a schedule · starts when something happens · checks its own work · 2 code files · 1 manual step");
   });
 
   it("is empty for a build with nothing but a title", () => {
@@ -61,7 +61,7 @@ describe("buildSummary", () => {
     const of = (key: keyof typeof SHAPES) => buildSummary(buildSteps(SHAPES[key].tree));
     expect(of("alone")).toBe("One prompt");
     expect(of("retrieval")).toBe("One prompt");
-    expect(of("agent")).toBe("An agent · runs when something happens");
+    expect(of("agent")).toBe("An agent · starts when something happens");
     expect(of("team")).toBe("A team of 4 agents");
     expect(of("code")).toBe("2 prompts · 2 code files · 1 manual step");
   });

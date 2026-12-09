@@ -109,7 +109,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
       add({ label: "Path", text: facts.path ?? "", mono: true });
       if (facts.ownership === "third_party") add({ label: "Modifications", text: facts.modifications ?? "" });
       add({ label: "Key files", lines: facts.keyFiles, mono: true });
-      add({ label: "Run instructions", lines: facts.run, mono: true });
+      add({ label: "How to use it", lines: facts.run, mono: true });
     }
   }
   return out;

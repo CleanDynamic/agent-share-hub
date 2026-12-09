@@ -324,7 +324,7 @@ export const checkLine = (q: DecisionQuestion, a: DecisionAnswer): string => `On
 
 /** Where the figures came from, in the words the page uses. The site never states a vendor's figure as fact. */
 export function sourceNote(source: AnswerSource | undefined): string | null {
-  if (source === "run") return "From the run";
+  if (source === "run") return "Measured";
   if (source === "maker") return "Builder's figure";
   if (source === "original") return "The original's answer";
   return null;
@@ -416,7 +416,7 @@ export function runsWhenValue(rw: RunsWhen, question: DecisionQuestion | undefin
 export const runsWhenClause = (rw: RunsWhen, question: DecisionQuestion | undefined): string => `${rw.question} is ${runsWhenValue(rw, question)}`;
 
 /** "Runs when team is billing". */
-export const runsWhenLabel = (rw: RunsWhen, question: DecisionQuestion | undefined): string => `Runs when ${runsWhenClause(rw, question)}`;
+export const runsWhenLabel = (rw: RunsWhen, question: DecisionQuestion | undefined): string => `Only when ${runsWhenClause(rw, question)}`;
 
 /** "If team is billing". */
 export const branchHead = (rw: RunsWhen, question: DecisionQuestion | undefined): string => `If ${runsWhenClause(rw, question)}`;
@@ -461,10 +461,10 @@ export interface DecisionRef {
  * must come before it. Fixed words only (CONTRACT §9).
  */
 export function runsWhenRefusal(kind: string, index: number, rw: RunsWhen, decisions: readonly DecisionRef[]): string | null {
-  if (!canRunWhen(kind)) return "Only an agent, a team, code, a tool or a decision runs when something was decided.";
+  if (!canRunWhen(kind)) return "Only an agent, a team, code, a tool or a decision goes ahead only when something was decided.";
   const decision = decisions.find((d) => d.id === rw.decision);
   if (!decision || !decision.facts) return "That decision is no longer in the build.";
-  if (decision.index >= index) return "A step can only run when a decision above it went a certain way.";
+  if (decision.index >= index) return "A step can only go ahead when a decision above it went a certain way.";
   const q = decision.facts.questions.find((candidate) => candidate.id === rw.question);
   if (!q) return "That question is no longer in the decision.";
   if (!runsWhenFits(rw, q)) return "That value is not one the question can take.";

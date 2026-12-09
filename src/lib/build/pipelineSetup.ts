@@ -46,7 +46,7 @@ function runtimeLines(steps: readonly Step[]): string[] {
       const what = r.corpus ?? "the items to search";
       lines.push(`Build a vector index of ${what}${r.embeddingModel ? ` with ${r.embeddingModel}` : ""}; return the top ${r.k ?? "k"}.`);
       if (r.query) lines.push(`Build each search from ${lowerFirst(r.query)}.`);
-      if (r.hybrid) lines.push("Also run a keyword search over the same items.");
+      if (r.hybrid) lines.push("Also do a keyword search over the same items.");
     }
     if (step.kind === "decision" && step.decision) {
       const d = step.decision;
@@ -101,7 +101,7 @@ function resultsToBeat(checks: readonly Step[], showCost: boolean, noun: string)
       if (row.outcome === "rejected" || row.outcome === "ruled out") lines.push(`${OUTCOME_LABEL[row.outcome]}: ${row.label}${row.value ? ` (${metric} ${metricValue(row.value.value)})` : ""}: ${(row.reason ?? "").replace(/[.\s]+$/, "")}.`);
     }
     const newest = c?.runs?.find((run) => run.id) ?? null;
-    if (newest) lines.push(`Newest run: ${newest.id}, ${c?.casesPerRun && c.runsPerCase ? runsOfCasesLine(newest.passed, c.casesPerRun, c.runsPerCase) : `${newest.passed} of ${newest.total}`}${newest.changed ? ` (${lowerFirst(newest.changed)})` : ""}.`);
+    if (newest) lines.push(`Newest round: ${newest.id}, ${c?.casesPerRun && c.runsPerCase ? runsOfCasesLine(newest.passed, c.casesPerRun, c.runsPerCase) : `${newest.passed} of ${newest.total}`}${newest.changed ? ` (${lowerFirst(newest.changed)})` : ""}.`);
   }
   return lines.length > 0 ? ["Results to beat:", ...lines.map((line) => `- ${line}`)] : [];
 }

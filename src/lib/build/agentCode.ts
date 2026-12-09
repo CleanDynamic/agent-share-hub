@@ -35,7 +35,7 @@ export const startingPointIsCode = (spec: Pick<AgentSpec, "harness" | "helpers">
 /** A plain description of the setup, for a provider or framework the site will not guess code for. */
 export function agentDescription(spec: AgentSpec, decisionName?: (id: string) => string | undefined): string {
   const lines = [`${STARTING_POINT_NOTE}.`, "", `Agent${spec.name ? ` '${spec.name}'` : ""}`, `Model: ${spec.model || "not given"}`];
-  if (spec.harness) lines.push(`Runs in: ${providerLabel(spec.harness)}`);
+  if (spec.harness) lines.push(`Works in: ${providerLabel(spec.harness)}`);
   if (spec.tools.length) lines.push(`Tools: ${spec.tools.join(", ")}`);
   if (spec.instructions?.trim()) lines.push("", "Instructions:", spec.instructions.trim());
   if (spec.helpers.length) {
@@ -64,7 +64,7 @@ export function agentStartingPoint(spec: AgentSpec, decisionName?: (id: string) 
         "@after_model",
         "def stop_if_looping(state, runtime):",
         `    # Labels: ${(helper.labels ?? []).join(", ") || "none given"}.`,
-        helper.stopAt !== undefined ? `    # Stop the run when a non-progress label scores ${share(helper.stopAt)} or more.` : "    # Fill in when to stop the run.",
+        helper.stopAt !== undefined ? `    # Stop the agent when a non-progress label scores ${share(helper.stopAt)} or more.` : "    # Fill in when to stop the agent.",
         "    ...",
         "",
       );

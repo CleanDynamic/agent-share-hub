@@ -167,8 +167,8 @@ function BuildDetails({ phone, details, onChange, onTopicSource }: { phone: bool
       <OptionalRow phone={phone} filledText name="Build cost (£)" description="What it cost to make" summary={money(details.costSetup)}>
         <NumberInput id="card-build-cost-input" label="Build cost (£)" value={details.costSetup} phone={phone} onChange={(value) => onChange("costSetup", value)} />
       </OptionalRow>
-      <OptionalRow phone={phone} filledText name="Running cost per month (£)" description="What it costs to keep running" summary={money(details.costMonthly)}>
-        <NumberInput id="card-running-cost-input" label="Running cost per month (£)" value={details.costMonthly} phone={phone} onChange={(value) => onChange("costMonthly", value)} />
+      <OptionalRow phone={phone} filledText name="Ongoing cost per month (£)" description="What it costs to keep going" summary={money(details.costMonthly)}>
+        <NumberInput id="card-running-cost-input" label="Ongoing cost per month (£)" value={details.costMonthly} phone={phone} onChange={(value) => onChange("costMonthly", value)} />
       </OptionalRow>
       <OptionalRow phone={phone} filledText name="Time to first result (minutes)" description="How soon someone sees it work" summary={details.firstResult.trim() ? `${details.firstResult} min` : ""}>
         <NumberInput id="card-first-result-input" label="Time to first result (minutes)" value={details.firstResult} whole phone={phone} onChange={(value) => onChange("firstResult", value)} />
@@ -463,7 +463,7 @@ function CardBody(props: SandboxCardProps & { guard: CloseGuard }) {
               : null}
             {row(
               "Build details",
-              "Known issue, Build cost, Running cost per month, Time to first result",
+              "Known issue, Build cost, Ongoing cost per month, Time to first result",
               "",
               undefined,
               <BuildDetails phone={phone} details={details} onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))} onTopicSource={props.onTopicSourceSwitch ? (on) => setDetails((current) => ({ ...current, allowAsTopicSource: on })) : undefined} />,

@@ -169,7 +169,7 @@ export function helperSavingsLine(helpers: readonly Helper[]): string | null {
   const saved = helpers.reduce((sum, helper) => (helper.did?.unit === "tokens" && helper.did.before !== undefined && helper.did.after !== undefined && helper.did.before >= helper.did.after ? sum + (helper.did.before - helper.did.after) : sum), 0);
   if (saved <= 0) return null;
   const rounded = saved >= 1_000_000 ? `${Math.round(saved / 100_000) / 10}M` : saved >= 1000 ? `${Math.round(saved / 1000)}k` : String(saved);
-  return `Helpers cut about ${rounded} tokens a run`;
+  return `Helpers cut about ${rounded} tokens each time`;
 }
 
 /** The label for a helper's provider: ScaleDown, TypeSafe, or as typed. */

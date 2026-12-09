@@ -457,7 +457,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     model: lineCleaner("The model", 80),
     /* SV-30 P9: what it belongs to, and where it runs. */
     part_of: (value) => (value === "app" || value === "eval_harness" || value === "ci" || value === "setup" ? value : null),
-    runs_where: lineCleaner("Where it runs", 40),
+    runs_where: lineCleaner("Where it worked", 40),
   },
   result: {
     caption: lineCleaner("A caption", 140),

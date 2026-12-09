@@ -247,9 +247,9 @@ describe("CA-18: the fields that were shown and locked are editable", () => {
     expect(field("Pass criteria").value).toBe("The total shows £9.00");
     openRow("Failure notes");
     expect((field("Failure notes") as HTMLTextAreaElement).value).toBe("The total showed 0.00");
-    openRow("Last run date");
-    expect(field("Last run date").value).toBe("2026-10-12");
-    for (const name of ["Test description", "Pass criteria", "Failure notes", "Last run date"]) expect(field(name).hasAttribute("readonly"), name).toBe(false);
+    openRow("Last used date");
+    expect(field("Last used date").value).toBe("2026-10-12");
+    for (const name of ["Test description", "Pass criteria", "Failure notes", "Last used date"]) expect(field(name).hasAttribute("readonly"), name).toBe(false);
   });
 
   it("a check: Save writes each changed field through onCheckText, and only those", () => {
@@ -258,8 +258,8 @@ describe("CA-18: the fields that were shown and locked are editable", () => {
     fireEvent.change(field("Pass criteria"), { target: { value: "The total shows £12.00" } });
     openRow("Failure notes");
     fireEvent.change(field("Failure notes"), { target: { value: "Showed £0" } });
-    openRow("Last run date");
-    fireEvent.change(field("Last run date"), { target: { value: "2026-10-20" } });
+    openRow("Last used date");
+    fireEvent.change(field("Last used date"), { target: { value: "2026-10-20" } });
     save();
     expect(callsOf(h)).toEqual([["onCheckText", "k1", { tested: "Places a delivery order", passing: "The total shows £12.00", onFail: "Showed £0", runAt: "2026-10-20" }]]);
   });
@@ -286,8 +286,8 @@ describe("CA-18: the fields that were shown and locked are editable", () => {
     expect(within(dialog()).getByRole("alert").textContent).toContain("Test description");
     expect(callsOf(h)).toEqual([]);
     fireEvent.change(field("Test description"), { target: { value: "Places a test order" } });
-    openRow("Last run date");
-    fireEvent.change(field("Last run date"), { target: { value: "2026-13-45" } });
+    openRow("Last used date");
+    fireEvent.change(field("Last used date"), { target: { value: "2026-13-45" } });
     save();
     expect(within(dialog()).getByRole("alert").textContent).toContain("Format: 2026-10-12");
     expect(callsOf(h)).toEqual([]);

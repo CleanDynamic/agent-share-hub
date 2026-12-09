@@ -96,7 +96,7 @@ describe("the Check's lines", () => {
   it("are in the List: the history is a line, and the cases are a counted fact in the footer (CA-15 P10)", () => {
     list(buildSteps(tree({ runs: RUNS }, [file("f1", "cases.csv", 40)])));
     expect(screen.queryByTestId("check-cases")).toBeNull();
-    expect(within((document.querySelector('[data-testid="step-card"][data-kind="check"]') as HTMLElement)).getByTestId("tile-footer-facts").textContent).toBe("40 test cases · Last run 14 Oct 2026");
+    expect(within((document.querySelector('[data-testid="step-card"][data-kind="check"]') as HTMLElement)).getByTestId("tile-footer-facts").textContent).toBe("40 test cases · Last used 14 Oct 2026");
     expect(screen.getByTestId("check-history").textContent).toBe("31 of 40 → 37 of 40 → 40 of 40");
   });
 
@@ -144,23 +144,23 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
   it("lists the runs newest first", () => {
     mount(view(RUNS));
     const rows = screen.getAllByTestId("check-run");
-    expect(rows.map((r) => (within(r).getByLabelText(/^Date of run/) as HTMLInputElement).value)).toEqual(["2026-10-14", "2026-10-12", "2026-10-10"]);
-    expect((within(rows[2]).getByLabelText("Passed in run 3") as HTMLInputElement).value).toBe("31");
+    expect(rows.map((r) => (within(r).getByLabelText(/^Date of round/) as HTMLInputElement).value)).toEqual(["2026-10-14", "2026-10-12", "2026-10-10"]);
+    expect((within(rows[2]).getByLabelText("Passed in round 3") as HTMLInputElement).value).toBe("31");
   });
 
   it("adds a run once it is whole, and not before", () => {
     const onCheckRuns = mount(view(RUNS.slice(1)));
-    fireEvent.click(screen.getByRole("button", { name: "Add a run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a round" }));
     const [fresh] = screen.getAllByTestId("check-run");
-    const date = within(fresh).getByLabelText("Date of run 1");
+    const date = within(fresh).getByLabelText("Date of round 1");
     fireEvent.change(date, { target: { value: "2026-10-16" } });
     fireEvent.keyDown(date, { key: "Enter" });
     expect(onCheckRuns).not.toHaveBeenCalled();
-    expect(screen.getByText(/Each run: date as 2026-10-12/)).toBeTruthy();
-    const passed = within(fresh).getByLabelText("Passed in run 1");
+    expect(screen.getByText(/Each round: date as 2026-10-12/)).toBeTruthy();
+    const passed = within(fresh).getByLabelText("Passed in round 1");
     fireEvent.change(passed, { target: { value: "38" } });
     fireEvent.keyDown(passed, { key: "Enter" });
-    const total = within(fresh).getByLabelText("Out of in run 1");
+    const total = within(fresh).getByLabelText("Out of in round 1");
     fireEvent.change(total, { target: { value: "40" } });
     fireEvent.keyDown(total, { key: "Enter" });
     save();
@@ -173,7 +173,7 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
 
   it("removes a run", () => {
     const onCheckRuns = mount(view(RUNS));
-    fireEvent.click(screen.getByRole("button", { name: "Remove run 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove round 3" }));
     save();
     expect(onCheckRuns).toHaveBeenCalledWith("c", [RUNS[2], RUNS[1]]);
   });
@@ -181,7 +181,7 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
   it("stops offering a twenty-first", () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ at: `2026-09-${String(i + 1).padStart(2, "0")}`, passed: 1, total: 1 }));
     mount(view(many));
-    expect(screen.queryByRole("button", { name: "Add a run" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a round" })).toBeNull();
     expect(screen.getByText(/20 max/)).toBeTruthy();
   });
 });

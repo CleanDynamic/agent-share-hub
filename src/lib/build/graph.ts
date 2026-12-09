@@ -1864,7 +1864,7 @@ export function inputRefusal(
       const parent = parentOf(nodeId);
       const sameContainer = Boolean(parent) && parent === parentOf(use.node_id);
       if (!sameContainer || all[to].runs?.how !== "until") {
-        return "Only a step that repeats until a condition is met can be used before it runs.";
+        return "Only a step that repeats until a condition is met can be used before it starts.";
       }
     }
   }
@@ -1937,7 +1937,7 @@ export async function dismissSentWith(node: BuildNode, key: string): Promise<Bui
  * Several at the same time needs a count of 2 to 20; the others take one short line.
  */
 export async function setRuns(node: BuildNode, runs: Runs | null): Promise<BuildNode> {
-  if (node.type !== AGENT_TYPE && node.type !== TEAM_TYPE) throw refuse("setRuns", "Only an agent or a team has a way it runs.");
+  if (node.type !== AGENT_TYPE && node.type !== TEAM_TYPE) throw refuse("setRuns", "Only an agent or a team has a way it starts.");
   const payload = { ...payloadOf(node) };
   delete payload.runs;
   const next = runsPayload("setRuns", runs);
@@ -1948,7 +1948,7 @@ export async function setRuns(node: BuildNode, runs: Runs | null): Promise<Build
 /** The `runs` value to store, checked; null for "When I asked", which is no `runs` at all. */
 function runsPayload(operation: string, runs: Runs | null | undefined): Json | null {
   if (!runs || runs.how === "once") return null;
-  if (!RUNS_HOWS.includes(runs.how)) throw refuse(operation, "That is not a way to run.");
+  if (!RUNS_HOWS.includes(runs.how)) throw refuse(operation, "That is not a way to start.");
   const next: Runs = { how: runs.how };
   if (runs.how === "parallel") {
     const count = runs.count;
@@ -2259,7 +2259,7 @@ export async function setRuntimeFields(node: BuildNode, patch: RuntimePatch): Pr
     set("build_cost", patch.buildCost && buildCostOf(patch.buildCost) ? patch.buildCost : null);
   }
   if ("runCost" in patch) {
-    if (!RUNTIME_TYPES.has(node.type)) throw refuse("setRuntimeFields", "Only a runtime step has a cost to run.");
+    if (!RUNTIME_TYPES.has(node.type)) throw refuse("setRuntimeFields", "Only a runtime step has a cost to use.");
     if (patch.runCost) {
       const why = costRefusal(patch.runCost);
       if (why) throw refuse("setRuntimeFields", why);
@@ -2345,7 +2345,7 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
  * run with neither key, takes it off. For a prompt, an agent (its main model) or code.
  */
 export async function setModelRun(node: BuildNode, run: ModelRun | null): Promise<BuildNode> {
-  if (node.type !== PROMPT_TYPE && node.type !== AGENT_TYPE && node.type !== CODE_TYPE) throw refuse("setModelRun", "Only a prompt, an agent or code has a model that was run.");
+  if (node.type !== PROMPT_TYPE && node.type !== AGENT_TYPE && node.type !== CODE_TYPE) throw refuse("setModelRun", "Only a prompt, an agent or code has a model that was set up.");
   const payload = { ...payloadOf(node) };
   const kept = run ? modelRunOf(run) : null;
   if (run && kept) {
@@ -2633,7 +2633,7 @@ export function checkRefusal(input: Omit<CheckInput, "testedStep">): string | nu
   const why = casesRefusal(input.cases);
   if (why) return why;
   for (const n of input.cases?.length ? [] : [input.passed, input.total]) {
-    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Runs: whole numbers, 0 to 10,000";
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
   }
   if (!input.cases?.length && input.passed > input.total) return "Passed: no more than total";
   const day = (input.runAt ?? "").trim();
@@ -2643,11 +2643,11 @@ export function checkRefusal(input: Omit<CheckInput, "testedStep">): string | nu
 
 /** Why a check's runs cannot be kept, or null. Pure, so the composer can say it before anything is written. */
 export function checkRunsRefusal(runs: readonly CheckRun[], context?: { cases: number; runsPerCase: number | null }): string | null {
-  if (runs.length > CHECK_RUNS_KEPT) return `Runs: ${CHECK_RUNS_KEPT} max`;
+  if (runs.length > CHECK_RUNS_KEPT) return `Rounds: ${CHECK_RUNS_KEPT} max`;
   for (const run of runs) {
     if (!isIsoDay(run.at)) return "Format: 2026-10-12";
     for (const n of [run.passed, run.total]) {
-      if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Runs: whole numbers, 0 to 10,000";
+      if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
     }
     if (run.passed > run.total) return "Passed: no more than total";
   }
@@ -2721,7 +2721,7 @@ export async function setCodeSource(node: BuildNode, patch: { source?: string; l
  * runs takes the key off and leaves the last run as it was.
  */
 export async function setCheckRuns(node: BuildNode, runs: readonly CheckRun[]): Promise<BuildNode> {
-  if (node.type !== CHECK_TYPE) throw refuse("setCheckRuns", "Only a check has runs.");
+  if (node.type !== CHECK_TYPE) throw refuse("setCheckRuns", "Only a check has rounds.");
   const before = checkCasesOf(payloadOf(node).cases);
   const perCase = evalHarnessOf(payloadOf(node))?.runsPerCase ?? null;
   const why = checkRunsRefusal(runs, { cases: before.length, runsPerCase: perCase });
@@ -2752,7 +2752,7 @@ export function checkStatus(check: Pick<CheckFacts, "passed" | "total" | "runAt"
   const since = check.runAt ? ` · since ${checkDay(check.runAt)}` : "";
   // SV-29 P4: "Passed 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
   if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Passed ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
-  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total} ${check.total === 1 ? "run" : "runs"}${since}` };
+  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total} ${check.total === 1 ? "round" : "rounds"}${since}` };
 }
 
 /** CA-12 P12: what a check can test: any step but another check. It no longer needs an agent or code. */
@@ -3617,7 +3617,7 @@ export function toolsUsedOf(node: Pick<BuildNode, "payload">): { name: string; c
 export async function setToolConnection(node: BuildNode, connection: ToolConnection | null, runsAt: ToolRunsAt | null = null): Promise<BuildNode> {
   if (node.type !== TOOL_TYPE) throw refuse("setToolConnection", "Only a tool is connected.");
   if (connection !== null && !TOOL_CONNECTIONS.includes(connection)) throw refuse("setToolConnection", "That is not a way to connect a tool.");
-  if (runsAt !== null && !TOOL_RUNS_AT.includes(runsAt)) throw refuse("setToolConnection", "That is not where a server runs.");
+  if (runsAt !== null && !TOOL_RUNS_AT.includes(runsAt)) throw refuse("setToolConnection", "That is not where a server is hosted.");
   const payload = { ...payloadOf(node) };
   if (connection) payload.connection = connection;
   else delete payload.connection;
