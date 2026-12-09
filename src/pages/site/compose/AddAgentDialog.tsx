@@ -527,7 +527,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   };
 
   /** SW-07a P1: back to the team's answer for one of the three, leaving the other two as they are. */
-  const useTeam = (key: keyof BehaviourOwned) => {
+  const followTeamFor = (key: keyof BehaviourOwned) => {
     if (!team) return;
     const said = team.behaviour;
     if (key === "starts") setStarts(said.starts);
@@ -557,7 +557,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const backToTeam = (key: keyof BehaviourOwned): ReactNode =>
     team && !followTeam[key] ? (
       <span data-testid="agent-use-team">
-        <TextLink phone={phone} onClick={() => useTeam(key)}>
+        <TextLink phone={phone} onClick={() => followTeamFor(key)}>
           {AGENT_DIALOG_COPY.useTeam}
         </TextLink>
       </span>
