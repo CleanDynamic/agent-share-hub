@@ -75,3 +75,16 @@ SW-06 (#580) and SW-06a (#581) have merged into main (`e1c2428`). SW-06b has onl
 - Part 4: trust line, export, Δ lines, Builds filters read the mapping -> verified by: `sw07Readers.test.ts`.
 - Part 5: phone at 390 in both themes -> verified by: pictures.
 - Part 6: Playwright (keyboard only), dev page `?window=tool`, `agent`, `edit-tool`, `edit-agent`, pictures in `design/audits/sw/sw-07/`; `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## After (what changed from the plan)
+
+- `runsOfPayload` (agentBehaviour.ts) is the one reader the old `runs` readers use: the architecture map, the setup prompt and
+  `triggerOf` in `classify/derive.ts` (so the Builds filters too). It gives the nearest `runs` of an agent saved with the new keys.
+- Activity reads no agent's behaviour, so it has nothing to change.
+- Use this carries words, model and tool only; `takeSuggestion` spreads the payload, so an agent's `starts` and `finishes` survive it.
+  A change to `starts` alone shows as its own Δ line when comparing ("Changed when Ticket router starts").
+- `START_DETAIL_MAX` and `FINISH_DETAIL_MAX` read graph.ts's limits through getters: graph.ts imports agentBehaviour.ts, and a
+  page that loaded agentBehaviour.ts first threw "Cannot access 'WHEN_DETAIL_MAX' before initialization".
+- The phone sheet (`stepSheetStyle`) has a bottom scroll padding the height of its sticky footer, so a field focused with the
+  keyboard open (At most) scrolls clear of Back, Skip and Next.
+- `editTitle` says a piece with only its default name once ("Agent 5", not "Agent 5 · Agent 5").
