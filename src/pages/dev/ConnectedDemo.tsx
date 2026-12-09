@@ -53,7 +53,8 @@ import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
 import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt } from "@/lib/build/readerSteps";
+import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
 import { PostGroup, postFoldKey } from "@/pages/site/build/PostGroup";
@@ -96,10 +97,10 @@ const RESULTS: ListResult[] = [
   } as ListResult,
 ];
 
-/** SW-00: the grouped build's one Result, the hero photo Step 5 made. */
+/** SW-00: the grouped build's one Result, the hero photo Step 4 made (Step 5 before SW-05 took the built agent out of the numbers). */
 const GROUPED_RESULTS: ListResult[] = groupedTree
   .filter((node) => node.type === "result")
-  .map((node) => ({ id: node.id, title: "The hero photo, version 3", holds: resultHoldsWord(resultFactsOf(node)), facts: resultFactsOf(node), from: "5" }) as ListResult);
+  .map((node) => ({ id: node.id, title: "The hero photo, version 3", holds: resultHoldsWord(resultFactsOf(node)), facts: resultFactsOf(node), from: "4" }) as ListResult);
 
 /** SW-00: what changes with `&build=grouped`. */
 const BUILDS = {
@@ -177,6 +178,9 @@ function ConnectedShots(_: DesignPageProps) {
     const map = readerMap(build.tree, making, new Map());
     return {
       steps: reading,
+      // SW-05: what each session built, and each session's Setup row.
+      built: readerBuilt(build.tree, making, new Map()),
+      setup: Object.fromEntries(setupEntriesOf(build.tree)),
       results: readerResults(build.tree, new Map()),
       need: whatYouNeed(reading, build.tree, making, new Map()),
       counts: buildCounts(reading),
@@ -261,6 +265,9 @@ function ConnectedShots(_: DesignPageProps) {
       suggestions: [],
       intoResult: new Set<string>(),
       results: kit.results,
+      // SW-05: Session 2's Setup row and the agent it built.
+      built: Object.fromEntries(builtBySession(build.tree, steps)),
+      setupEntries: Object.fromEntries(setupEntriesOf(build.tree)),
       selectedId: params.get("select") ?? kit.step,
       parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
       onSelect: none,

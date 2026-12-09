@@ -35,7 +35,8 @@ import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { groupKey, groupOfStep, nestRefusal, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
 import type { NodeTree } from "@/lib/build/types";
 import type { LibrarySavedItem } from "@/lib/library/savedItems";
 import { countsOf, nestComments, type BuildComment } from "@/lib/social";
@@ -73,6 +74,9 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
   const map = readerMap(tree as NodeTree[], making, new Map());
   return {
     steps: reading,
+    // SW-05: Session 2's built agent and its Setup row.
+    built: readerBuilt(tree as NodeTree[], making, new Map()),
+    setup: Object.fromEntries(setupEntriesOf(tree as NodeTree[])),
     results: readerResults(tree as NodeTree[], new Map()),
     need: whatYouNeed(reading, tree as NodeTree[], making, new Map()),
     counts: buildCounts(reading),
@@ -102,6 +106,9 @@ function ComposerList({ steps, groups, making, phone, selectedId, tree }: { step
     results: [],
     selectedId,
     outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
+    // SW-05: Session 2's Setup row and the agent it built.
+    built: tree ? Object.fromEntries(builtBySession(tree, steps)) : undefined,
+    setupEntries: tree ? Object.fromEntries(setupEntriesOf(tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     onSelect: none,
     onRename: none,
