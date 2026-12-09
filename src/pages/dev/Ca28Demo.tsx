@@ -5,6 +5,7 @@
    SW-06: `&question=<id>` opens the Session progression on one question (harness, model, where, approvals, setup, goal, cost)
    or on `review`; without it the session opens on its review, as a session that holds answers does.
    SW-06a: `&fresh=1` is a new build's session (nothing said but its harness); `&approvals=<mode>` chooses its approvals.
+   SW-06b: `&access=1` fills its access.
    Nothing is written anywhere. */
 
 import { useSearchParams } from "react-router-dom";
@@ -44,7 +45,9 @@ function sessionView(params: URLSearchParams): SessionView {
   const fresh = params.get("fresh") === "1";
   const base: SessionView = fresh ? { ...full, model: "", extras: undefined, goal: undefined, setup: undefined } : full;
   const mode = params.get("approvals") as ApprovalMode | null;
-  const extras = mode && (APPROVAL_MODES as readonly string[]).includes(mode) ? { ...base.extras, approval_mode: mode } : base.extras;
+  const chosen = mode && (APPROVAL_MODES as readonly string[]).includes(mode) ? { ...base.extras, approval_mode: mode } : base.extras;
+  // SW-06b: `&access=1` fills what it could reach.
+  const extras = params.get("access") === "1" ? { ...chosen, access: [{ system: "code" as const, scope: "write" as const }, { system: "prod_logs" as const, scope: "read" as const }] } : chosen;
   return { ...base, editable: { tool: "claude-code", date: "2026-10-08" }, ...(extras ? { extras } : null) };
 }
 
