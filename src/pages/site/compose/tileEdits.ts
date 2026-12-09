@@ -27,7 +27,7 @@ import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, datasetOf, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
-import { agentBehaviourOf, behaviourPatch, hasBehaviourKeys, purposeOf, runsFromBehaviour, sameBehaviour } from "@/lib/build/agentBehaviour";
+import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels } from "@/lib/build/graph";
 
@@ -170,6 +170,8 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
     purpose: purposeOf(payloadOf(view)) ?? "",
     behaviour: ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null,
+    // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
+    ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
     channels: view.runs?.channels ?? [],
   };
@@ -347,6 +349,28 @@ export function saveCheck(view: V<"check">, input: AddCheckInput, h: H): void {
   });
 }
 
+/**
+ * SW-07a P1: the keys of an agent inside a team that change, each on its own, as a session's approvals do: an answer that went
+ * from following the team to its own (or back), or an own answer that changed. The others are left as stored, so an agent SW-07
+ * saved with all three its own is never rewritten until one changes. `at_once` also moves with its marker (`ownedOf`).
+ */
+export function teamAgentChanges(payload: Record<string, unknown>, next: AgentBehaviour, owned: BehaviourOwned): Record<string, unknown> | null {
+  const wasOwned = ownedOf(payload);
+  const was = agentBehaviourOf(payload);
+  const patch = behaviourPatch(next, owned);
+  const same = {
+    starts: JSON.stringify(startsOf(next.starts)) === JSON.stringify(startsOf(was.starts)),
+    finishes: JSON.stringify(finishesOf(next.finishes)) === JSON.stringify(finishesOf(was.finishes)),
+    atOnce: atOnceOf(next.atOnce) === atOnceOf(was.atOnce),
+  };
+  const out: Record<string, unknown> = {};
+  if (owned.starts !== wasOwned.starts || (owned.starts && !same.starts)) out.starts = patch.starts;
+  if (owned.finishes !== wasOwned.finishes || (owned.finishes && !same.finishes)) out.finishes = patch.finishes;
+  const marker = (payload.at_once ?? null) === patch.at_once;
+  if (owned.atOnce !== wasOwned.atOnce || (owned.atOnce && !same.atOnce) || (!owned.atOnce && !marker)) out.at_once = patch.at_once;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H): void {
   const id = view.id;
   const now = agentCurrent(view);
@@ -365,7 +389,10 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
   const next = input.behaviour ?? null;
   const before = was.behaviour ?? null;
   const none = { starts: [], finishes: null, atOnce: null };
-  if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
+  if (input.owned) {
+    const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
+    if (changed) h.onExtras?.(id, changed);
+  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
   if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
   const channels = input.channels ?? [];
   if (!same(channels, was.channels ?? []) && next) {

@@ -163,12 +163,51 @@ export function behaviourFromRuns(runs: Runs | null | undefined): AgentBehaviour
   }
 }
 
-/** An agent's (or a team's) behaviour from its payload: the new keys when any is stored, else the old `runs` mapped. */
-export function agentBehaviourOf(payload: unknown): AgentBehaviour {
-  const raw = isRecord(payload) ? payload : {};
-  if (!hasBehaviourKeys(raw)) return behaviourFromRuns(parseRuns(raw.runs));
-  return { starts: startsOf(raw.starts), finishes: finishesOf(raw.finishes), atOnce: atOnceOf(raw.at_once) };
+/**
+ * SW-07a P1: which of the three answers an agent makes its own. An agent inside a team follows each answer it has not changed, so
+ * each is stored under its own key, as a session's approvals are (`approval_mode`): a stored key is its own answer, a missing key
+ * follows the team. `at_once` has two more stored values, as no key already says "follow": 1 is its own "One", and 0
+ * (`AT_ONCE_FOLLOWS`) follows the team while both other keys are its own. An agent SW-07 saved after Change holds `starts` and
+ * `finishes` with no `at_once` (one at a time was no key): it made all three its own, and still reads so. An agent with only the
+ * old `runs` made all three its own; one with nothing follows all three.
+ */
+export interface BehaviourOwned {
+  starts: boolean;
+  finishes: boolean;
+  atOnce: boolean;
 }
+export const AT_ONCE_FOLLOWS = 0;
+export const AT_ONCE_ONE = 1;
+export const ALL_OWNED: BehaviourOwned = { starts: true, finishes: true, atOnce: true };
+export const NONE_OWNED: BehaviourOwned = { starts: false, finishes: false, atOnce: false };
+
+export function ownedOf(payload: unknown): BehaviourOwned {
+  const raw = isRecord(payload) ? payload : {};
+  if (!hasBehaviourKeys(raw)) return raw.runs !== undefined ? ALL_OWNED : NONE_OWNED;
+  const starts = raw.starts !== undefined && raw.starts !== null;
+  const finishes = raw.finishes !== undefined && raw.finishes !== null;
+  const atOnce = raw.at_once === undefined || raw.at_once === null ? starts && finishes : raw.at_once !== AT_ONCE_FOLLOWS;
+  return { starts, finishes, atOnce };
+}
+
+/**
+ * An agent's (or a team's) behaviour from its payload: the new keys when any is stored, else the old `runs` mapped. SW-07a P1: with
+ * its team's payload, an agent inside a team reads each answer it has not made its own from the team.
+ */
+export function agentBehaviourOf(payload: unknown, team?: unknown): AgentBehaviour {
+  const raw = isRecord(payload) ? payload : {};
+  if (!hasBehaviourKeys(raw)) return team !== undefined && raw.runs === undefined ? agentBehaviourOf(team) : behaviourFromRuns(parseRuns(raw.runs));
+  const own: AgentBehaviour = { starts: startsOf(raw.starts), finishes: finishesOf(raw.finishes), atOnce: atOnceOf(raw.at_once) };
+  if (team === undefined) return own;
+  return mergeBehaviour(own, agentBehaviourOf(team), ownedOf(raw));
+}
+
+/** SW-07a P1: each answer from `own` where it is owned, else from the team's. */
+export const mergeBehaviour = (own: AgentBehaviour, team: AgentBehaviour, owned: BehaviourOwned): AgentBehaviour => ({
+  starts: owned.starts ? own.starts : team.starts,
+  finishes: owned.finishes ? own.finishes : team.finishes,
+  atOnce: owned.atOnce ? own.atOnce : team.atOnce,
+});
 
 /**
  * The nearest old `Runs` of a behaviour, for the readers that switch on `runs.how`: all the time, then keeps going, then several at
@@ -249,8 +288,20 @@ export function behaviourLabel(behaviour: AgentBehaviour): string {
   return [said, ends, atOnce !== null ? atOnceLabel(atOnce) : ""].filter(Boolean).join(" · ");
 }
 
-/** The three answers as a stored patch, for `setExtras`. An empty list of starts and no finish take the keys off. */
-export function behaviourPatch(behaviour: AgentBehaviour): { starts: Json | null; finishes: Json | null; at_once: number | null } {
+/**
+ * The three answers as a stored patch, for `setExtras`. An empty list of starts and no finish take the keys off. SW-07a P1: with
+ * `owned`, for an agent inside a team, each answer it follows takes its key off and each it owns is always stored (an empty list
+ * of starts is "When I asked", no finish is "Once", one at a time is 1); `at_once` is 0 when it follows the team's count while both
+ * other answers are its own (see `ownedOf`).
+ */
+export function behaviourPatch(behaviour: AgentBehaviour, owned?: BehaviourOwned): { starts: Json | null; finishes: Json | null; at_once: number | null } {
+  if (owned) {
+    return {
+      starts: owned.starts ? ((behaviour.starts.length > 0 ? behaviour.starts : [{ on: "asked" }]) as unknown as Json) : null,
+      finishes: owned.finishes ? ((behaviour.finishes ?? { how: "once" }) as unknown as Json) : null,
+      at_once: owned.atOnce ? (behaviour.atOnce ?? AT_ONCE_ONE) : owned.starts && owned.finishes ? AT_ONCE_FOLLOWS : null,
+    };
+  }
   return {
     starts: behaviour.starts.length > 0 ? (behaviour.starts as unknown as Json) : null,
     finishes: behaviour.finishes ? (behaviour.finishes as unknown as Json) : null,
@@ -270,7 +321,8 @@ const cleaners = {
     return list.length > 0 ? (list as unknown as Json) : null;
   },
   finishes: (value: unknown): Json | null => (finishesOf(value) as unknown as Json) ?? null,
-  at_once: (value: unknown): Json | null => atOnceOf(value),
+  // SW-07a P1: 0 and 1 are kept, for an agent inside a team (`ownedOf`).
+  at_once: (value: unknown): Json | null => (value === AT_ONCE_FOLLOWS || value === AT_ONCE_ONE ? value : atOnceOf(value)),
   purpose: (value: unknown): Json | null => line(value, PURPOSE_MAX) ?? null,
 };
 

@@ -42,7 +42,6 @@ import {
   datasetCurrent,
   editTitle,
   manualCurrent,
-  ownsBehaviour,
   repoCurrent,
   resultCurrent,
   retrievalCurrent,
@@ -290,7 +289,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
       teamsAvailable={teamsAvailable}
       inBuild={inBuild}
       current={current}
-      inherited={{ session: view.sessionApproval ?? null, team: ownsBehaviour(view) ? null : (view.teamBehaviour ?? null), channels }}
+      inherited={{ session: view.sessionApproval ?? null, team: view.kind === "agent" ? (view.teamBehaviour ?? null) : null, channels }}
       edit={{
         title: editTitle(view),
         slots: {
