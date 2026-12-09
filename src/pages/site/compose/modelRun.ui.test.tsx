@@ -97,6 +97,8 @@ describe("the windows", () => {
 
   it("asks for an agent that runs in Ollama, and writes it on Save", () => {
     const props = agentWindow("a1");
+    // SW-07 P2: How the model was run sits under More detail in the Agent progression.
+    fireEvent.click(within(screen.getByRole("dialog")).getByTestId("optional-toggle"));
     fireEvent.keyDown(screen.getByRole("button", { name: "Precision" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitemradio", { name: "8-bit" }));
     expect(props.onModelRun).not.toHaveBeenCalled();

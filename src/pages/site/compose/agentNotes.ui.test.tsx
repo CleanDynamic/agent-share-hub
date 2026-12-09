@@ -1,5 +1,6 @@
 // CA-05 P9 — what an agent tidies and what changes each round: Details writes them, the List and the build page say them.
 
+import { openQuestion, saveProgression } from "./progressionKit";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,8 +89,9 @@ describe("The agent's window (CA-18: its notes are written there)", () => {
     render(<TileEditDialog view={view} handlers={handlers} onClose={vi.fn()} />);
     return handlers;
   }
-  const openRow = (name: string) => void fieldNamed(name);
-  const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  // SW-07 P2: the agent's window is the Agent progression; memory is on What can it use?, the round's change on When does it finish?
+  const openRow = (name: string) => openQuestion(name === "Memory" ? "What can it use?" : "When does it finish?");
+  const save = () => saveProgression();
 
   it("asks How it tidies its notes under Memory, up to 120 characters", () => {
     const props = windowFor();
@@ -111,7 +113,7 @@ describe("The agent's window (CA-18: its notes are written there)", () => {
 
   it("asks What it changes each round only for an agent that runs again until a condition was met", () => {
     const props = windowFor();
-    openRow("Trigger");
+    openRow("Finish");
     const well = screen.getByRole("textbox", { name: "What it changes each round" }) as HTMLInputElement;
     expect(well.placeholder).toBe("Its own review checklist");
     fireEvent.change(well, { target: { value: "its checklist" } });
@@ -120,7 +122,7 @@ describe("The agent's window (CA-18: its notes are written there)", () => {
     expect(props.onAgentNotes).toHaveBeenCalledWith("a1", { changesEachRound: "its checklist" });
     cleanup();
     windowFor({}, null);
-    openRow("Trigger");
+    openRow("Finish");
     expect(screen.queryByRole("textbox", { name: "What it changes each round" })).toBeNull();
   });
 });

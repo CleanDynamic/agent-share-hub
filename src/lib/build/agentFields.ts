@@ -74,7 +74,7 @@ export const ROLE_COPY = { label: "Role", placeholder: "Researcher", lone: "Only
 
 /* ── Limits (Part 5.10) ── */
 
-export const LIMITS_HINT = "Steps, budget, run time, prohibited actions";
+export const LIMITS_HINT = "Steps, budget, time, prohibited actions";
 
 /* ── reading ── */
 

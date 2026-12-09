@@ -115,26 +115,12 @@ describe("each modal as its board (CA-15b P2)", () => {
     footer("Required fields complete");
   });
 
-  it("Add an agent", () => {
+  it("Add an agent: the Agent progression (SW-07 P2)", () => {
     mount(<AddAgentDialog open onOpenChange={() => {}} onAdd={() => {}} nextNumber={4} teamsAvailable />);
-    header("Add an agent", "Autonomous model with instructions and tools");
+    expect(screen.getByTestId("progression-eyebrow").textContent).toMatch(/^Add an agent · Question 1 of \d+$/);
+    expect(screen.getByTestId("progression-title").textContent).toBe("What is it called, and what is it for?");
     expect(within(screen.getByRole("radiogroup", { name: "Type" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Single agent", "Multi-agent team"]);
-    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Name", "Models", "Primary", "9 optional details"])).toEqual([]);
-    expect(optionalRows()).toEqual([
-      ["System instructions", ""],
-      ["Available tools", "Apps the agent can call"],
-      ["Trigger", ""],
-      ["Harness", ""],
-      ["Memory", "Stored between runs, and where"],
-      ["Helpers", "Models that summarise history or extract fields"],
-      ["Limits", "Steps, budget, run time, prohibited actions"],
-      ["Output and destination", "Format and destination"],
-      ["Sample run", "Transcript or trace of one run"],
-    ]);
-    fireEvent.click(screen.getByRole("radio", { name: "Multi-agent team" }));
-    expect(optionalRows().at(-1)).toEqual(["Orchestration pattern", "Sequential, lead and delegates, parallel then merge, writer and reviewer"]);
-    expect(screen.getByTestId("optional-title-count").textContent).toBe("Multi-agent only");
-    footer("Required fields complete");
+    expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Add a decision", () => {

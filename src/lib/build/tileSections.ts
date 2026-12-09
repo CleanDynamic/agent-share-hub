@@ -8,6 +8,7 @@
 // PURE. No React, no I/O. `read` takes the view the Details panel is given (`DetailsView`, type only) and a `BuildFacts`
 // for naming other tiles. Nothing here writes anything.
 
+import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
@@ -394,16 +395,19 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   }, !team),
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
   S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
-  S("starts", "Trigger", "", (tile) => {
+  // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
+  S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
-    return tile.runs && tile.runs.how !== "once" ? one("How it runs", [tile.runs.how === "parallel" ? `${tile.runs.count ?? ""} at the same time` : tile.runs.detail ?? tile.runs.how].filter(Boolean).join(" ")) : null;
+    const payload = payloadOf(tile);
+    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(agentBehaviourOf(payload)) || null);
+    return tile.runs && tile.runs.how !== "once" ? one("When it starts", behaviourLabel(behaviourFromRuns(tile.runs))) : null;
   }),
-  S("memory", "Memory", "Stored between runs, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
+  S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,
   RUNTIME.helpers,
-  S("limits", "Limits", "Steps, budget, run time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
+  S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
-  S("sample", "Sample run", "Transcript or trace of one run", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
+  S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
   S("pattern", "Orchestration pattern", "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
     const pattern = patternOf(payloadOf(tile).pattern);
     return team && pattern ? one("Pattern", AGENT_PATTERN_LABEL[pattern]) : null;

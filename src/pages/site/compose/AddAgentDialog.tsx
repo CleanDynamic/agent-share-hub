@@ -82,10 +82,10 @@ export const AGENT_DIALOG_COPY = {
   schedulePlaceholder: "Weekdays 07:30",
   event: "Triggering event",
   eventPlaceholder: "A new email arrives",
-  script: "Command or workflow",
+  script: "Command or GitHub Action",
   scriptPlaceholder: ".github/workflows/agent.yml",
-  background: "What it listens for",
-  backgroundPlaceholder: "The support inbox",
+  listensFor: "What it listens for",
+  listensForPlaceholder: "The support inbox",
   channels: "Channels that start it",
   finishes: "When it finishes",
   condition: "The condition",
@@ -256,7 +256,7 @@ const START_LINE: Partial<Record<AgentStart, { label: string; placeholder: strin
   schedule: { label: AGENT_DIALOG_COPY.schedule, placeholder: AGENT_DIALOG_COPY.schedulePlaceholder },
   event: { label: AGENT_DIALOG_COPY.event, placeholder: AGENT_DIALOG_COPY.eventPlaceholder },
   script: { label: AGENT_DIALOG_COPY.script, placeholder: AGENT_DIALOG_COPY.scriptPlaceholder },
-  background: { label: AGENT_DIALOG_COPY.background, placeholder: AGENT_DIALOG_COPY.backgroundPlaceholder },
+  ["background" as AgentStart]: { label: AGENT_DIALOG_COPY.listensFor, placeholder: AGENT_DIALOG_COPY.listensForPlaceholder },
 };
 
 /** What a screen holds when it opens, put back by Skip. */

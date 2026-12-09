@@ -34,7 +34,7 @@ function open(view: DetailsView, h = handlers()) {
 
 const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "result", "system_prompt", "dataset", "repo"] as const;
 /** SW-07: the kinds whose window is a progression: they open on their review. */
-const PROGRESSIONS: readonly string[] = ["tool"];
+const PROGRESSIONS: readonly string[] = ["tool", "agent", "team"];
 
 describe("every kind opens in edit mode, filled in", () => {
   it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: Edit above its own line, Save as its primary", (kind) => {
@@ -50,7 +50,9 @@ describe("every kind opens in edit mode, filled in", () => {
   it.each(PROGRESSIONS)("%s (SW-07): opens on its review, named by its own line, Save as its primary", (kind) => {
     open(tileView(kind as (typeof KINDS)[number], "full"));
     expect(screen.getByTestId("progression-review")).toBeTruthy();
-    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Tool · Gmail · Review");
+    const eyebrow = screen.getByTestId("progression-eyebrow").textContent ?? "";
+    if (kind === "tool") expect(eyebrow).toBe("Tool · Gmail · Review");
+    else expect(eyebrow).toMatch(/ · Review$/);
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
@@ -170,23 +172,24 @@ describe("Save writes through the same handlers with the same arguments", () => 
 
   it("an agent: its name is onRename and its instructions onInstructions", () => {
     const { h } = open(tileView("agent", "full"));
+    openQuestion("What is it called, and what is it for?");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: "Name" }), { target: { value: "Price checker" } });
-    openRow("System instructions");
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: "System instructions" }), { target: { value: "Check prices." } });
-    save();
+    fireEvent.change(within(dialog()).getAllByLabelText("System instructions").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Check prices." } });
+    saveProgression();
     expect(callsOf(h)).toEqual(expect.arrayContaining([["onRename", "a5", "Price checker"], ["onInstructions", "a5", "Check prices."]]));
   });
 
-  it("an agent: how it runs is onRuns", () => {
+  it("an agent (SW-07 P2): when it starts is written as its starts, finishes and at_once", () => {
     const { h } = open(tileView("agent", "full"));
-    openRow("Trigger");
-    fireEvent.click(within(dialog()).getByRole("radio", { name: "On a schedule" }));
-    save();
-    expect(h.onRuns).toHaveBeenCalledWith("a5", { how: "schedule", detail: "" });
+    openQuestion("When does it start?");
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "On a schedule" }));
+    saveProgression();
+    expect(h.onExtras).toHaveBeenCalledWith("a5", expect.objectContaining({ starts: expect.arrayContaining([{ on: "schedule" }]) }));
   });
 
   it("an agent's inside rows and a team's: Remove is onRemoveInside", () => {
     const { h } = open(tileView("agent", "full"));
+    fireEvent.click(within(dialog()).getByTestId("optional-toggle"));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Remove 5.2 · Prompt 5.2" }));
     save();
     expect(h.onRemoveInside).toHaveBeenCalledWith("a5:p");

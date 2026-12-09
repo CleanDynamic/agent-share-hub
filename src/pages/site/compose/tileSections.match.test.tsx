@@ -48,7 +48,7 @@ const detailsLabels = (): string[] => screen.getAllByTestId("details-section").m
 const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it cost", "At the same time as": "Ran alongside" };
 
 /** SW-07: the kinds whose window is a progression are held by their review, below. */
-const PROGRESSION_KINDS: readonly TileKind[] = ["tool"];
+const PROGRESSION_KINDS: readonly TileKind[] = ["tool", "agent", "team"];
 const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", ...PROGRESSION_KINDS].includes(kind));
 
 /** SW-07: Details' section, and the question of a progression that asks it. */
@@ -60,6 +60,20 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Required plan": "What does it need?",
   "Setup steps": "What does it need?",
   Alternatives: "What does it need?",
+  // SW-07 P2: the Agent progression.
+  "System instructions": "What is it called, and what is it for?",
+  "Team instructions": "What is it called, and what is it for?",
+  "When it starts": "When does it start?",
+  Models: "What can it use?",
+  Harness: "What can it use?",
+  "Available tools": "What can it use?",
+  Memory: "What can it use?",
+  Helpers: "What can it use?",
+  Approvals: "What could it do without asking?",
+  Limits: "What did it produce?",
+  "Output and destination": "What did it produce?",
+  "Sample transcript": "What did it produce?",
+  "Orchestration pattern": "What did it produce?",
 };
 
 /** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */

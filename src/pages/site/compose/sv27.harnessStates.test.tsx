@@ -74,13 +74,16 @@ describe("each state saves and reads back", () => {
 
   it("the Add window hands back each state", () => {
     const onAdd = vi.fn();
+    // SW-07 P2: the Agent progression asks where it runs on What can it use?
     render(<AddAgentDialog open onOpenChange={vi.fn()} nextNumber={1} teamsAvailable onAdd={onAdd} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Builder" } });
+    while (screen.getByTestId("progression-title").textContent !== "What can it use?") fireEvent.click(screen.getByTestId("progression-next"));
     const harness = () => screen.getAllByRole("button", { name: /(^|, )Harness$/ }).at(-1) as HTMLElement;
-    fieldNamed("Harness");
     fireEvent.click(harness());
     fireEvent.click(screen.getByRole("option", { name: "Built in code (no harness)" }));
     expect(harness().textContent).toBe("Built in code (no harness)");
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    while (screen.queryByTestId("progression-next")) fireEvent.click(screen.getByTestId("progression-next"));
+    fireEvent.click(screen.getByTestId("progression-save"));
     expect(onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ harness: null, builtInCode: true }));
   });
 });

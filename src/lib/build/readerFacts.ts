@@ -63,7 +63,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     const extras = agentExtrasOf(raw);
     add({ label: "Limits", lines: extras.limits ?? [] });
     add({ label: "Output and destination", text: extras.output });
-    add({ label: "Sample run", text: extras.sample, mono: true });
+    add({ label: "Sample transcript", text: extras.sample, mono: true });
   } else if (step.kind === "team") {
     const pattern = patternOf(raw.pattern);
     add({ label: "Orchestration pattern", text: pattern ? AGENT_PATTERN_LABEL[pattern] : "" });

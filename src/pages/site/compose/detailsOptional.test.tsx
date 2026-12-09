@@ -61,9 +61,9 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(promptRows({}, "Hi")[1].summary).toBeNull();
   });
 
-  it("an agent: Limits, Output and destination, Sample run; a team: Orchestration pattern", () => {
+  it("an agent: Limits, Output and destination, Sample transcript; a team: Orchestration pattern", () => {
     const agent = agentRows({ limits: ["Never deploys"], output: "Slack" }, false);
-    expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample run"]);
+    expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample transcript"]);
     expect(agent[0].summary).toBe("Never deploys");
     expect(agent[2].summary).toBeNull();
     expect(agent[0].toPatch({ limits: "A\n\nB" })).toEqual({ limits: ["A", "B"] });
@@ -174,16 +174,22 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     expect(screen.getByRole("textbox", { name: "Target" })).toBeTruthy();
   });
 
-  it("a team has Orchestration pattern, an agent Limits, Output and destination and Sample run", () => {
+  it("a team has its instructions and Orchestration pattern, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
     windowFor([node("tm", "team", { pattern: "lead" }, { children: [node("tm1", "agent_config", { system_prompt: "Lead", model: "Opus 5.5" }, { parent_id: "tm" })] })], "tm");
-    // SV-28 P1: a team's window also edits the team's own instructions.
-    expect(rowNames().map((name) => name?.replace("Multi-agent only", ""))).toEqual(["Team instructions", "Trigger", "Orchestration pattern"]);
+    // SV-28 P1: a team's window also edits the team's own instructions; SW-07: it asks no tools or approvals of its own.
+    const questions = screen.getAllByTestId("review-row").map((entry) => entry.querySelector("label, span")?.textContent ?? entry.textContent ?? "");
+    expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
+    openQuestion("What is it called, and what is it for?");
+    expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
+    next();
+    openQuestion("What did it produce?");
+    expect(screen.getAllByText("Orchestration pattern").length).toBeGreaterThan(0);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
-    expect(rowNames()).toEqual(expect.arrayContaining(["Limits", "Output and destination", "Sample run"]));
-    openRow("Limits");
-    fireEvent.change(screen.getByRole("textbox", { name: "Limits" }), { target: { value: "Never deploys\nNever emails" } });
-    save();
+    openQuestion("What did it produce?");
+    for (const name of ["Limits", "Output and destination", "Sample transcript"]) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getAllByLabelText("Limits").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never deploys\nNever emails" } });
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ag", { limits: ["Never deploys", "Never emails"] });
   });
 
