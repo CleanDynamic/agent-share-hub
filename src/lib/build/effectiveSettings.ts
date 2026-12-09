@@ -90,8 +90,12 @@ export function effectiveSettings({ steps, groups }: SettingsSource, nodeId: str
   let effortFrom: SettingFrom | null = sessionEffort ? "session" : null;
   const carriedFrom: EffectiveSettings["carriedFrom"] = {};
 
+  // SW-06a P1: an imported prompt carries the import's model in `payload.model`; once the builder changes the session's, that is
+  // still what the session ran on, not the prompt's own change.
+  const importModel = session?.importModel ?? null;
   const apply = (from: Step, kind: "carried" | "step") => {
-    const own = ownModelOf(from);
+    const stored = ownModelOf(from);
+    const own = stored && importModel && !from.settings?.model && same(stored, importModel) ? null : stored;
     if (own && !same(own, model)) {
       model = own;
       modelFrom = kind;

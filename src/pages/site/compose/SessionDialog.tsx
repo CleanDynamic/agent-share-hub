@@ -72,6 +72,7 @@ import {
   timeHeld,
   togetherHeld,
 } from "./SessionExtrasFields";
+import { ModelPicker } from "./ModelPicker";
 import { ToolPicker } from "./ToolPicker";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { PageState } from "@/components/pagestate/PageState";
@@ -284,6 +285,8 @@ interface Held {
   wrongTurns: boolean;
   notShared: ReadonlySet<string>;
   shared: Record<number, boolean>;
+  model: string | null;
+  modelPicked: boolean;
 }
 
 /** A harness as the review says it: its name in the tools list, or as it was typed. */
@@ -304,6 +307,9 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
   const [wrongTurns, setWrongTurns] = useState(false);
   const [notShared, setNotShared] = useState<ReadonlySet<string>>(new Set((view.setup ?? []).filter((row) => row.notShared).map((row) => row.id)));
   const [shared, setShared] = useState<Record<number, boolean>>(Object.fromEntries(view.checklist.map((row) => [row.ordinal, row.stepId !== null])));
+  /** SW-06a P1: the session's model as chosen here, and whether the builder has picked one over what it came with. */
+  const [chosenModel, setChosenModel] = useState<string | null>(view.model ? modelLabel(view.model) : null);
+  const [modelPicked, setModelPicked] = useState(Boolean(view.ownModel));
   const editableMeta = Boolean(view.editable && h.onSessionMeta);
   /** It came from an import: what the import gave says so on the review. */
   const imported = !view.editable;
@@ -344,7 +350,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     onClose();
   };
 
-  const snapshot = (): Held => ({ buffer: buffer.copy(), tool, extras, goal, date, wrongDate, wrongTurns, notShared, shared });
+  const snapshot = (): Held => ({ buffer: buffer.copy(), tool, extras, goal, date, wrongDate, wrongTurns, notShared, shared, model: chosenModel, modelPicked });
   const restore = (held: Held) => {
     buffer.restore(held.buffer);
     setTool(held.tool);
@@ -355,10 +361,12 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     setWrongTurns(held.wrongTurns);
     setNotShared(held.notShared);
     setShared(held.shared);
+    setChosenModel(held.model);
+    setModelPicked(held.modelPicked);
   };
 
   const setup = view.setup ?? [];
-  const model = modelWithId(view.model ? modelLabel(view.model) : null, extras.model_id);
+  const model = modelWithId(chosenModel, extras.model_id);
   const harness = harnessEntry(tool);
   const approvalNote = extras.approval_mode ? harness?.approvalNotes?.[extras.approval_mode] : undefined;
 
@@ -411,11 +419,29 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
       id: "model",
       title: SESSION_DIALOG_COPY.questions.model,
       answer: summaryOf(model, effortHeld(extras)),
-      source: imported && view.model ? PROGRESSION_COPY.fromImport : null,
+      // SW-06a P1: an imported model says so until the builder picks another.
+      source: imported && chosenModel && !modelPicked ? PROGRESSION_COPY.fromImport : null,
       render: () => (
         <>
-          <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} phone={phone} noRule>
-            <span style={BODY_TEXT}>{model ?? SESSION_DIALOG_COPY.notNamed}</span>
+          <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} group phone={phone} noRule>
+            {h.onSessionMeta ? (
+              <ModelPicker
+                tool={tool}
+                value={chosenModel}
+                anyWithoutTool
+                field
+                /* An import's model can be changed, not taken away: with none picked it is the import's again. */
+                allowNone={!imported}
+                phone={phone}
+                onChange={(next) => {
+                  setChosenModel(next);
+                  setModelPicked(true);
+                  h.onSessionMeta?.(key, { model: next });
+                }}
+              />
+            ) : (
+              <span style={BODY_TEXT}>{chosenModel ?? SESSION_DIALOG_COPY.notNamed}</span>
+            )}
           </Row>
           {h.onSessionExtras ? (
             <Block label={EXTRAS_COPY.modelId}>

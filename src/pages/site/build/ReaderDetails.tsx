@@ -50,7 +50,8 @@ export function ReaderDetails({ steps }: { steps: BuildStepsView }) {
   const head = stepHead(step);
   const facts = [
     [READER_DETAILS_COPY.harness, (entry.chat?.kind === "new" ? entry.chat.tool : null) ?? step.tool ?? ""],
-    [READER_DETAILS_COPY.model, modelOf(step)],
+    // SW-06a P1: a prompt in a session reads the model it ran on through `effectiveSettings`.
+    [READER_DETAILS_COPY.model, entry.model ?? modelOf(step)],
     [READER_DETAILS_COPY.uses, entry.uses.join(", ")],
   ].filter(([, value]) => value);
   return (

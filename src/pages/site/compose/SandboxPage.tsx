@@ -53,7 +53,7 @@ import { goalRefusal, patchMaking, type Making, type SessionGoal } from "@/lib/b
 import { countCases, isTestFileName, TEST_FILE_MAX_BYTES } from "@/lib/build/testCases";
 import { extrasOf, extrasRefusal, readResultFile, togetherChanges, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
 import { claudePromptOf, runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
-import { excludedModelsOf, isLegacySession, isTypedSession, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
+import { excludedModelsOf, isLegacySession, isTypedSession, sessionMetaChanged, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
 import { defaultWorkstream, labelsOf, orderByWorkstream, orderWithNewSession, workstreamKeyOf, workstreamLabel, workstreamMark, workstreamsOf } from "@/lib/build/workstreams";
 import { deleteMedia, fileKindFor, getMediaById, MEDIA_MAX_BYTES, mediaKindFor, signedMediaUrl, uploadMedia } from "@/lib/build/media";
 import { addSessionCopy, addSessionToBuild, fillMissingTiles, hasSession, type SessionCopy } from "@/lib/build/addSession";
@@ -1155,7 +1155,7 @@ function SandboxPageBody() {
   }, [groups, made, collapsedKeys, onToggleCollapsed, onPartFold]);
 
   const onSessionMeta = useCallback(
-    async function again(key: string, change: { tool?: string | null; date?: string }): Promise<void> {
+    async function again(key: string, change: { tool?: string | null; date?: string; model?: string | null }): Promise<void> {
       try {
         if (isLegacySession(key)) {
           await claim(key, change);
@@ -1163,8 +1163,9 @@ function SandboxPageBody() {
         }
         const id = await ensureBuild();
         const group = groups.find((candidate) => groupKey(candidate) === key);
-        // SV-07 P1: changed on the entry as it is stored, not as this page last read it.
-        await setSessionMeta(id, key, (stored) => ({ ...(stored ?? { tool: group?.tool ?? null, date: group?.startedAt ?? todayDay() }), ...change }));
+        // SV-07 P1: changed on the entry as it is stored, not as this page last read it. SW-06a P1: an imported session's entry
+        // starts with no tool and no day of its own (`fallbackMeta`), and a model taken away leaves the import's in its place.
+        await setSessionMeta(id, key, (stored) => sessionMetaChanged(stored ?? fallbackMeta(group, key), change));
         await refreshRecord(id);
       } catch (cause) {
         // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)

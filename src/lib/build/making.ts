@@ -732,6 +732,17 @@ export function sessionMetaRefusal(key: string, meta: SessionMeta): string | nul
 }
 
 /**
+ * SW-06a P1: a session's entry with its harness, day or model changed. A model given as null or blank is taken off the entry,
+ * so an imported session reads the import's model again; a change that names no model keeps the one stored. Pure.
+ */
+export function sessionMetaChanged(entry: SessionMeta, change: { tool?: string | null; date?: string; model?: string | null }): SessionMeta {
+  const { model: stored, ...rest } = entry;
+  const { model: given, ...other } = change;
+  const model = given === undefined ? stored : given?.trim();
+  return { ...rest, ...other, ...(model ? { model } : null) };
+}
+
+/**
  * Write what one session carries (`making.sessions_meta[key]`), or take it away (null). Only that key changes; the
  * rest of `making` is kept as it is. A named tool joins Made with, as a session's tool does. Resolves with the
  * session's entries as they stand. SV-07 P1: a change to the entry is given as a function of the entry as it is stored
