@@ -58,9 +58,33 @@ export const FINISHES_LABEL: Record<AgentFinishHow, string> = {
 };
 
 /** The longest line each start keeps. */
-export const START_DETAIL_MAX: Record<AgentStart, number> = { asked: 0, schedule: WHEN_DETAIL_MAX, event: WHEN_DETAIL_MAX, script: SCRIPT_DETAIL_MAX, background: BACKGROUND_DETAIL_MAX };
+// Getters: graph.ts imports this module, so its constants are read when asked for, never while the two modules load.
+export const START_DETAIL_MAX: Readonly<Record<AgentStart, number>> = {
+  asked: 0,
+  get schedule() {
+    return WHEN_DETAIL_MAX;
+  },
+  get event() {
+    return WHEN_DETAIL_MAX;
+  },
+  get script() {
+    return SCRIPT_DETAIL_MAX;
+  },
+  get background() {
+    return BACKGROUND_DETAIL_MAX;
+  },
+};
 /** The longest condition or ongoing goal. */
-export const FINISH_DETAIL_MAX: Record<AgentFinishHow, number> = { once: 0, condition: UNTIL_DETAIL_MAX, goal: 0, ongoing: ONGOING_DETAIL_MAX };
+export const FINISH_DETAIL_MAX: Readonly<Record<AgentFinishHow, number>> = {
+  once: 0,
+  get condition() {
+    return UNTIL_DETAIL_MAX;
+  },
+  goal: 0,
+  get ongoing() {
+    return ONGOING_DETAIL_MAX;
+  },
+};
 /** The longest purpose: one line. */
 export const PURPOSE_MAX = 120;
 

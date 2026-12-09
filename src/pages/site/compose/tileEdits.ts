@@ -44,7 +44,11 @@ const listText = (value: string | readonly string[] | undefined): string => (typ
 
 /** A tile's own line: its kind and number, then its name. */
 export function editTitle(view: DetailsView): string {
-  const named = (kind: string, number: string | null | undefined, name: string) => [number ? `${kind} ${number}` : kind, name].filter(Boolean).join(" · ");
+  // SW-07: a piece with only its default name ("Agent 5") is said once, not "Agent 5 · Agent 5".
+  const named = (kind: string, number: string | null | undefined, name: string) => {
+    const head = number ? `${kind} ${number}` : kind;
+    return [head, name === head ? null : name].filter(Boolean).join(" · ");
+  };
   switch (view.kind) {
     case "prompt":
       return named("Prompt", view.number, view.title ?? view.defaultTitle);

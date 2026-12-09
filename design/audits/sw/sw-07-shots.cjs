@@ -41,8 +41,8 @@ const jobs = [
       await page.goto(`${job.url}&theme=${job.theme}`, { waitUntil: "networkidle", timeout: 120000 });
       await page.waitForTimeout(600);
       for (const name of job.click ?? []) await page.getByRole("button", { name, exact: true }).click();
-      for (const name of job.check ?? []) await page.getByRole("checkbox", { name, exact: true }).check();
-      if (job.radio) await page.getByRole("radio", { name: job.radio, exact: true }).check();
+      for (const name of job.check ?? []) await page.getByRole("checkbox", { name, exact: true }).check({ force: true });
+      if (job.radio) await page.getByRole("radio", { name: job.radio, exact: true }).check({ force: true });
       if (job.focus) {
         await page.getByRole("textbox", { name: job.focus, exact: true }).focus();
         await page.waitForTimeout(300);
