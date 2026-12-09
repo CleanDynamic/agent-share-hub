@@ -33,8 +33,8 @@ describe("readerFacts", () => {
   });
 
   it("uses the same names as the modals' Optional rows", () => {
-    expect(labels("agent", { limits: ["a"], output: "b", sample: "c" })).toEqual([AGENT_DIALOG_COPY.limits, AGENT_DIALOG_COPY.output, "Sample run"]);
-    expect(AGENT_DIALOG_COPY.sample).toBe("Sample run");
+    expect(labels("agent", { limits: ["a"], output: "b", sample: "c" })).toEqual([AGENT_DIALOG_COPY.limits, AGENT_DIALOG_COPY.output, "Sample transcript"]);
+    expect(AGENT_DIALOG_COPY.sample).toBe("Sample transcript");
     expect(labels("team", { pattern: "lead" })).toEqual([AGENT_DIALOG_COPY.pattern]);
     expect(labels("check", { method: "manual", reviewer: "you", scoring: { how: "pass_fail" }, model_tested: { model: "m" }, evidence: { url: "https://example.com" } })).toEqual([CHECK_DIALOG_COPY.method, CHECK_DIALOG_COPY.reviewer, CHECK_DIALOG_COPY.scoring, CHECK_DIALOG_COPY.modelTested, CHECK_DIALOG_COPY.evidence]);
     expect(labels("tool", { permissions: "read", plan: "Pro", setup: ["a"], alternatives: ["b"] })).toEqual([TOOL_DIALOG_COPY.permissions, TOOL_DIALOG_COPY.plan, TOOL_DIALOG_COPY.setup, TOOL_DIALOG_COPY.alternatives]);

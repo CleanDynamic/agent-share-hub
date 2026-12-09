@@ -246,6 +246,8 @@ export const stepSheetStyle = (bottom: number, layer: number): CSSProperties => 
   top: SHEET_TOP_GAP,
   boxSizing: "border-box",
   overflowY: "auto",
+  // SW-07 P5: a field focused with the keyboard open scrolls clear of the sticky footer (Back, Skip, Next), not under it.
+  scrollPaddingBottom: space[16] + space[4],
   padding: "16px 16px 0",
   borderRadius: `${PHONE_SHEET_RADIUS}px ${PHONE_SHEET_RADIUS}px 0 0`,
   background: t.module,

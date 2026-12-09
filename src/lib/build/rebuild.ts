@@ -1080,6 +1080,15 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
   return lines;
 }
 
+/** SW-07 P4: the line for a change to one new key alone, by the piece's name. */
+const NEW_KEY_TEXT: Readonly<Record<string, (name: string) => string>> = {
+  starts: (name) => `Changed when ${name} starts`,
+  finishes: (name) => `Changed when ${name} finishes`,
+  at_once: (name) => `Changed how many of ${name} at once`,
+  purpose: (name) => `Changed what ${name} is for`,
+  account: (name) => `Changed whose account ${name} used`,
+};
+
 /** "2" for "2.3". */
 const parentOf = (number: string): string => number.slice(0, number.lastIndexOf("."));
 
@@ -1093,6 +1102,12 @@ function changedText(change: NodeChange, number?: string): string {
     const rest = others > 0 ? ` (and ${others} other edit${others === 1 ? "" : "s"})` : "";
     return `Swapped model: ${clip(model.before)} → ${clip(model.after)}${rest}`;
   }
+
+  // SW-07 P4: a change to only one of the progressions' new keys says which: "Changed when Ticket router starts".
+  const only = change.fields.length === 1 ? change.fields[0].key : null;
+  const name = change.title ? clip(change.title) : `the ${partName(change)}`;
+  const said = only ? NEW_KEY_TEXT[only] : undefined;
+  if (said) return said(name);
 
   // SW-03 P4: a tile inside a step is named by its number in the group: "Changed Step 2.3 tickets.csv".
   if (number && number.includes(".")) return `Changed Step ${number}${change.title ? ` ${clip(change.title)}` : ""}`;

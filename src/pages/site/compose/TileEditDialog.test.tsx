@@ -8,6 +8,7 @@ import { tileView } from "@/dev/fixtures/detailsKinds";
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { TileEditDialog, opensEditDialog } from "./TileEditDialog";
 import { placeNamed } from "./optionalKit";
+import { openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -32,9 +33,11 @@ function open(view: DetailsView, h = handlers()) {
 }
 
 const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "result", "system_prompt", "dataset", "repo"] as const;
+/** SW-07: the kinds whose window is a progression: they open on their review. */
+const PROGRESSIONS: readonly string[] = ["tool", "agent", "team"];
 
 describe("every kind opens in edit mode, filled in", () => {
-  it.each(KINDS)("%s: Edit above its own line, Save as its primary", (kind) => {
+  it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: Edit above its own line, Save as its primary", (kind) => {
     open(tileView(kind, "full"));
     expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Edit");
     const dialog = screen.getByRole("dialog");
@@ -44,9 +47,13 @@ describe("every kind opens in edit mode, filled in", () => {
     expect(dialog.querySelector('[role="dialog"], h2')?.textContent ?? dialog.textContent).toBeTruthy();
   });
 
-  it("names a tile by its own line", () => {
-    open(tileView("tool", "full"));
-    expect(screen.getByRole("dialog", { name: "Tool · Gmail" })).toBeTruthy();
+  it.each(PROGRESSIONS)("%s (SW-07): opens on its review, named by its own line, Save as its primary", (kind) => {
+    open(tileView(kind as (typeof KINDS)[number], "full"));
+    expect(screen.getByTestId("progression-review")).toBeTruthy();
+    const eyebrow = screen.getByTestId("progression-eyebrow").textContent ?? "";
+    if (kind === "tool") expect(eyebrow).toBe("Tool · Gmail · Review");
+    else expect(eyebrow).toMatch(/ · Review$/);
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
   it("takes a prompt and a file out: a prompt has its own window and a file has none", () => {
@@ -63,30 +70,38 @@ const openRow = (name: string) => void placeNamed(name);
 const callsOf = (h: ReturnType<typeof handlers>) => HANDLER_NAMES.flatMap((name) => h[name].mock.calls.map((args) => [name, ...args]));
 
 describe("Save writes through the same handlers with the same arguments", () => {
-  it("a tool: Actions performed is onFields, Permissions is onExtras, the connection is onToolConnection", () => {
+  it("a tool: Actions performed is onFields, what it could do is onExtras, the connection is onToolConnection", () => {
     const { h } = open(tileView("tool", "full"));
-    openRow("Actions performed");
+    openQuestion("What did it do?");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: "Actions performed" }), { target: { value: "read, send" } });
-    openRow("Permissions");
     fireEvent.click(within(dialog()).getByRole("radio", { name: "Read only" }));
-    save();
+    saveProgression();
     expect(callsOf(h)).toHaveLength(2);
     expect(callsOf(h)).toEqual(expect.arrayContaining([["onFields", "t1", { scopes: "read, send" }], ["onExtras", "t1", { permissions: "read" }]]));
   });
 
   it("a tool: choosing a connection other than MCP drops where it ran", () => {
     const { h } = open(tileView("tool", "full"));
-    openRow("Connection method");
+    openQuestion("How was it connected?");
     fireEvent.click(within(dialog()).getByRole("button", { name: "API key" }));
-    save();
+    saveProgression();
     expect(h.onToolConnection).toHaveBeenCalledWith("t1", "api_key", null);
   });
 
   it("a tool: where an MCP server ran is written with the connection", () => {
     const { h } = open(tileView("tool", "full"));
-    fireEvent.click(within(dialog()).getByRole("radio", { name: "Local" }));
-    save();
+    openQuestion("How was it connected?");
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "Local (stdio)" }));
+    saveProgression();
     expect(h.onToolConnection).toHaveBeenCalledWith("t1", "mcp", "local");
+  });
+
+  it("a tool (SW-07): whose account is onExtras, beside the permission", () => {
+    const { h } = open(tileView("tool", "full"));
+    openQuestion("Whose account did it use?");
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "A shared or team account" }));
+    saveProgression();
+    expect(callsOf(h)).toEqual([["onExtras", "t1", { account: "shared" }]]);
   });
 
   it("writes nothing when nothing changed", () => {
@@ -103,19 +118,20 @@ describe("Save writes through the same handlers with the same arguments", () => 
   });
 
   it("Cancel and Escape write nothing, and close", () => {
-    const { h, onClose } = open(tileView("tool", "full"));
-    openRow("Actions performed");
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: "Actions performed" }), { target: { value: "changed" } });
+    const { h, onClose } = open(tileView("manual", "full"));
+    fireEvent.change(within(dialog()).getByRole("textbox", { name: "Line 2" }), { target: { value: "changed" } });
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("Escape discards too", () => {
+  it("Escape discards too, and on a progression asks first (SW-07)", () => {
     const { h, onClose } = open(tileView("tool", "full"));
-    openRow("Actions performed");
+    openQuestion("What did it do?");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: "Actions performed" }), { target: { value: "changed" } });
     fireEvent.keyDown(dialog(), { key: "Escape" });
+    expect(screen.getByTestId("progression-discard")).toBeTruthy();
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Discard" }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });
@@ -156,23 +172,24 @@ describe("Save writes through the same handlers with the same arguments", () => 
 
   it("an agent: its name is onRename and its instructions onInstructions", () => {
     const { h } = open(tileView("agent", "full"));
+    openQuestion("What is it called, and what is it for?");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: "Name" }), { target: { value: "Price checker" } });
-    openRow("System instructions");
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: "System instructions" }), { target: { value: "Check prices." } });
-    save();
+    fireEvent.change(within(dialog()).getAllByLabelText("System instructions").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Check prices." } });
+    saveProgression();
     expect(callsOf(h)).toEqual(expect.arrayContaining([["onRename", "a5", "Price checker"], ["onInstructions", "a5", "Check prices."]]));
   });
 
-  it("an agent: how it runs is onRuns", () => {
+  it("an agent (SW-07 P2): when it starts is written as its starts, finishes and at_once", () => {
     const { h } = open(tileView("agent", "full"));
-    openRow("Trigger");
-    fireEvent.click(within(dialog()).getByRole("radio", { name: "On a schedule" }));
-    save();
-    expect(h.onRuns).toHaveBeenCalledWith("a5", { how: "schedule", detail: "" });
+    openQuestion("When does it start?");
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "On a schedule" }));
+    saveProgression();
+    expect(h.onExtras).toHaveBeenCalledWith("a5", expect.objectContaining({ starts: expect.arrayContaining([{ on: "schedule" }]) }));
   });
 
   it("an agent's inside rows and a team's: Remove is onRemoveInside", () => {
     const { h } = open(tileView("agent", "full"));
+    fireEvent.click(within(dialog()).getByTestId("optional-toggle"));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Remove 5.2 · Prompt 5.2" }));
     save();
     expect(h.onRemoveInside).toHaveBeenCalledWith("a5:p");

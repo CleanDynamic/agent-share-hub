@@ -12,6 +12,7 @@
 // servers do not carry over and are listed in `notCarried`. A target harness (Part 8) renames the files after its entry and lists
 // each field it has no documented equivalent for.
 
+import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
 
@@ -330,7 +331,8 @@ function deploymentLines(tiles: readonly DeploymentTile[], into: Collect, nameOf
 
 /** How it runs: "Run it all the time as a background service, listening for messages on Telegram." */
 function runsLine(payload: Raw, tiles: readonly DeploymentTile[]): string | null {
-  const runs = isRecord(payload.runs) ? payload.runs : null;
+  // SW-07 P4: the nearest runs, so an agent saved with `starts` and `finishes` reads the same.
+  const runs = runsOfPayload(payload);
   const how = runs ? str(runs.how) : "";
   const detail = runs ? str(runs.detail) : "";
   const channels = runs && Array.isArray(runs.channels) ? (runs.channels as string[]).map((id) => tiles.find((tile) => tile.id === id)).filter(Boolean).map((tile) => providerName(str(((tile as DeploymentTile).payload as unknown as Raw).provider))).filter(Boolean) : [];
@@ -427,7 +429,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   /* Vendor-hosted: only the goal, the tools and the approvals carry over. */
   if (!harness && isVendorHosted(ownHarness)) {
     const product = toolName(ownHarness) ?? ownHarness;
-    const runs = isRecord(p.runs) ? p.runs : {};
+    const runs = runsOfPayload(p) ?? {};
     add(`In ${product}, set this goal: ${sentence(str(runs.detail) || str(p.system_prompt).split("\n")[0] || "the goal the maker set")}`);
     add(toolsLine(payloadOf(lead), all));
     add(...approvalLines(p, null, into, approvals));

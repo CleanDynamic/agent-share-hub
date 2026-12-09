@@ -13,6 +13,7 @@ import { agentRows, checkRows, codeRows, datasetRows, promptRows, repoRows, resu
 import { resolveView } from "./detailsView";
 import { TileEditDialog } from "./TileEditDialog";
 import { fieldNames, placeNamed } from "./optionalKit";
+import { next, openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -60,9 +61,9 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(promptRows({}, "Hi")[1].summary).toBeNull();
   });
 
-  it("an agent: Limits, Output and destination, Sample run; a team: Orchestration pattern", () => {
+  it("an agent: Limits, Output and destination, Sample transcript; a team: Orchestration pattern", () => {
     const agent = agentRows({ limits: ["Never deploys"], output: "Slack" }, false);
-    expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample run"]);
+    expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample transcript"]);
     expect(agent[0].summary).toBe("Never deploys");
     expect(agent[2].summary).toBeNull();
     expect(agent[0].toPatch({ limits: "A\n\nB" })).toEqual({ limits: ["A", "B"] });
@@ -152,15 +153,16 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
   });
 
   it("saves a text field on Save, and not when it has not changed", () => {
+    // SW-07 P1: the tool's window is the Tool progression; Required plan is on "What does it need?".
     const { props } = windowFor([node("tl", "integration", { step: true, service: "Slack", plan: "Pro" })], "tl");
-    openRow("Required plan");
-    save();
+    openQuestion("What does it need?");
+    saveProgression();
     expect(props.onExtras).not.toHaveBeenCalled();
     cleanup();
     const again = windowFor([node("tl", "integration", { step: true, service: "Slack", plan: "Pro" })], "tl");
-    openRow("Required plan");
+    openQuestion("What does it need?");
     fireEvent.change(screen.getByRole("textbox", { name: "Required plan" }), { target: { value: "Business" } });
-    save();
+    saveProgression();
     expect(again.props.onExtras).toHaveBeenCalledWith("tl", { plan: "Business" });
   });
 
@@ -172,35 +174,39 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     expect(screen.getByRole("textbox", { name: "Target" })).toBeTruthy();
   });
 
-  it("a team has Orchestration pattern, an agent Limits, Output and destination and Sample run", () => {
+  it("a team has its instructions and Orchestration pattern, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
     windowFor([node("tm", "team", { pattern: "lead" }, { children: [node("tm1", "agent_config", { system_prompt: "Lead", model: "Opus 5.5" }, { parent_id: "tm" })] })], "tm");
-    // SV-28 P1: a team's window also edits the team's own instructions.
-    expect(rowNames().map((name) => name?.replace("Multi-agent only", ""))).toEqual(["Team instructions", "Trigger", "Orchestration pattern"]);
+    // SV-28 P1: a team's window also edits the team's own instructions; SW-07: it asks no tools or approvals of its own.
+    const questions = screen.getAllByTestId("review-row").map((entry) => entry.querySelector("label, span")?.textContent ?? entry.textContent ?? "");
+    expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
+    openQuestion("What is it called, and what is it for?");
+    expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
+    next();
+    openQuestion("What did it produce?");
+    expect(screen.getAllByText("Orchestration pattern").length).toBeGreaterThan(0);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
-    expect(rowNames()).toEqual(expect.arrayContaining(["Limits", "Output and destination", "Sample run"]));
-    openRow("Limits");
-    fireEvent.change(screen.getByRole("textbox", { name: "Limits" }), { target: { value: "Never deploys\nNever emails" } });
-    save();
+    openQuestion("What did it produce?");
+    for (const name of ["Limits", "Output and destination", "Sample transcript"]) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getAllByLabelText("Limits").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never deploys\nNever emails" } });
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ag", { limits: ["Never deploys", "Never emails"] });
   });
 
-  it("a tool says Application and Actions performed, and has no Service or What it was used for", () => {
+  it("a tool says App and Actions performed, and has no Service or What it was used for", () => {
     windowFor([node("tl", "integration", { step: true, service: "Slack", scopes: "Posted" })], "tl");
+    openQuestion("Which app?");
     expect(screen.getByRole("button", { name: /(^|, )App$/ })).toBeTruthy();
-    openRow("Actions performed");
+    next();
+    openQuestion("What did it do?");
     expect(screen.getAllByLabelText("Actions performed").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Service")).toBeNull();
     expect(screen.queryByLabelText("What it was used for")).toBeNull();
-    // Synth 09: Permissions and Required plan are rows of the window; Setup steps and Alternatives stay optional.
-    expect(rowNames()).toEqual(expect.arrayContaining(["Setup steps", "Alternatives"]));
-    expect(placeNamed("Permissions").getAttribute("data-testid")).toBe("field-row");
-    expect(placeNamed("Required plan").getAttribute("data-testid")).toBe("field-row");
   });
 
   it("the placeholders of its fields are the example alone", () => {
     windowFor([node("tl", "integration", { step: true, service: "Slack" })], "tl");
-    openRow("Required plan");
+    openQuestion("What does it need?");
     expect((screen.getByRole("textbox", { name: "Required plan" }) as HTMLInputElement).placeholder).not.toMatch(/^e\.g\./);
   });
 });

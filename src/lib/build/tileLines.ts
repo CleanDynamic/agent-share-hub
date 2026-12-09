@@ -12,6 +12,7 @@
 // A fact that does not exist is left out: never an empty fact, and never a zero ("0 variables"). Optional detail appears on a
 // tile only as one of these counted facts, where it is useful; the rest lives in the modal and in Details.
 
+import { accessOfPermission, toolAccessLine } from "./toolAccess";
 import { instructionWord } from "./stepKind";
 import { modelLabel } from "@/lib/models/registry";
 import { modelRunLine } from "./modelRun";
@@ -115,7 +116,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       break;
     }
     case "tool":
-      facts.push(step.app?.permissions ? { read: "Read only", write: "Read and write", delegated: "Acting on your behalf" }[step.app.permissions] : null, planFact(step.app?.plan));
+      // SW-07 P1: what it could do and whose account, through the one mapping ("delegated" is write with the builder's own).
+      facts.push(toolAccessLine(accessOfPermission(step.app?.permissions, step.app?.account)) || null, planFact(step.app?.plan));
       break;
     case "manual":
       facts.push(counted(step.lines?.length && step.lines.length > 1 ? step.lines.length : 0, "step"), step.mediaId ? "1 screenshot" : null);

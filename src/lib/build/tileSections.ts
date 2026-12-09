@@ -8,6 +8,8 @@
 // PURE. No React, no I/O. `read` takes the view the Details panel is given (`DetailsView`, type only) and a `BuildFacts`
 // for naming other tiles. Nothing here writes anything.
 
+import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys } from "./agentBehaviour";
+import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
 import { asksHowRun, modelRunLine } from "@/lib/build/modelRun";
@@ -366,12 +368,13 @@ const TOOL: readonly SectionDef[] = [
   S("tool", "App", "External app the model used", (tile) => (tile.kind === "tool" ? one("App", tile.service) : null), true),
   S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
-    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Web" : tile.runsAt === "local" ? "Local" : null) : null]]);
+    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
   }),
   S("did", "Actions performed", "", (tile) => (tile.kind === "tool" ? prose(tile.scopes) : null)),
-  S("permissions", "Permissions", "Read only, read and write, or acts as the builder", (tile) => {
-    const permissions = toolExtrasOf(payloadOf(tile)).permissions;
-    return permissions ? one("Permissions", TOOL_PERMISSION_LABEL[permissions]) : null;
+  S("permissions", "Permissions", "Read only or read and write, and whose account", (tile) => {
+    // SW-07 P1: through the one mapping: a stored `delegated` reads Read and write · The builder's own account.
+    const line = toolAccessLine(toolAccessOf(payloadOf(tile)));
+    return line ? one("Permissions", line) : null;
   }),
   S("plan", "Required plan", "Free or plan name", (tile) => one("Required plan", toolExtrasOf(payloadOf(tile)).plan)),
   S("setup", "Setup steps", "", (tile) => numbered(toolExtrasOf(payloadOf(tile)).setup ?? [], "step")),
@@ -392,16 +395,19 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   }, !team),
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
   S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
-  S("starts", "Trigger", "", (tile) => {
+  // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
+  S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
-    return tile.runs && tile.runs.how !== "once" ? one("How it runs", [tile.runs.how === "parallel" ? `${tile.runs.count ?? ""} at the same time` : tile.runs.detail ?? tile.runs.how].filter(Boolean).join(" ")) : null;
+    const payload = payloadOf(tile);
+    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(agentBehaviourOf(payload)) || null);
+    return tile.runs && tile.runs.how !== "once" ? one("When it starts", behaviourLabel(behaviourFromRuns(tile.runs))) : null;
   }),
-  S("memory", "Memory", "Stored between runs, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
+  S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,
   RUNTIME.helpers,
-  S("limits", "Limits", "Steps, budget, run time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
+  S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
-  S("sample", "Sample run", "Transcript or trace of one run", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
+  S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
   S("pattern", "Orchestration pattern", "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
     const pattern = patternOf(payloadOf(tile).pattern);
     return team && pattern ? one("Pattern", AGENT_PATTERN_LABEL[pattern]) : null;

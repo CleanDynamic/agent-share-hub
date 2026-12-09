@@ -227,7 +227,9 @@ describe("CA-14 P5 · adding to the right session", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /(^|, )App$/ }));
     fireEvent.change(await screen.findByRole("combobox", { name: "Find an app" }), { target: { value: "GitHub" } });
     fireEvent.click(await screen.findByRole("option", { name: /GitHub/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    // SW-07 P1: the Tool progression: Next to the review, then Save.
+    while (!within(dialog).queryByTestId("progression-save")) fireEvent.click(within(dialog).getByTestId("progression-next"));
+    fireEvent.click(within(dialog).getByTestId("progression-save"));
     await waitFor(() => expect(positions().some((row) => row.type === "integration")).toBe(true), { timeout: 15_000 });
     expect(positions().find((row) => row.type === "integration")?.payload).toMatchObject({ session: WAITING });
   });

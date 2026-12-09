@@ -80,6 +80,8 @@ import type { Gate } from "@/lib/build/teamFields";
 import type { AgentSetupValue } from "./AgentSetupFields";
 import type { OtherSession } from "./SessionExtrasFields";
 import type { RunFacts, SessionExtras } from "@/lib/build/sessionFacts";
+import type { AgentBehaviour } from "@/lib/build/agentBehaviour";
+import type { ApprovalMode } from "@/lib/build/agentFields";
 import type { SessionGoal } from "@/lib/build/making";
 import type { SetupLoaded, SetupPlugin } from "@/lib/build/setup";
 import { Swap } from "./buildMotion";
@@ -253,6 +255,10 @@ export interface AgentView extends InputsView {
   /** CA-05 P9, an agent only: how it tidies its notes, and what it changes each round. */
   memoryTidy?: string;
   changesEachRound?: string;
+  /** SW-07 P2: its session's approvals, which it follows until it changes them: "From Session 2". */
+  sessionApproval?: { number: number; mode: ApprovalMode } | null;
+  /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
+  teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
 }
 
 export interface ResultView {
