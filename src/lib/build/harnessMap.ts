@@ -190,4 +190,10 @@ export function approvalWithHarness(mode: ApprovalMode, harness: string | null |
   return own ? `${APPROVAL_LABEL[mode]} · ${entry?.name} calls this ${own}` : APPROVAL_LABEL[mode];
 }
 
+/** SW-06 P2: an option of the session's approvals: the plain label, then the harness's own name for the mode where its documentation gives one: "Asks before risky actions · acceptEdits". */
+export function approvalOption(mode: ApprovalMode, harness: string | null | undefined): string {
+  const own = harnessEntry(harness)?.approvalModes?.[mode];
+  return own ? `${APPROVAL_LABEL[mode]} · ${own}` : APPROVAL_LABEL[mode];
+}
+
 export const REBUILD_COPY = { label: "Rebuild in", notCarried: "Doesn't carry over", file: "NOT-CARRIED.md" } as const;

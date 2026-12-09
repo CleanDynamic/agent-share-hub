@@ -210,6 +210,9 @@ export const FOOT_NOTE: CSSProperties = { ...NOTE, flexGrow: 1, minWidth: 0, ove
 
 /* ── SW-06: the progression window ── */
 
+/** The progression's head: the window's header on a computer; on a phone the step sheet's (`FullPromptWindow`), which pads itself. */
+export const progressionHeader = (phone: boolean): CSSProperties => (phone ? { ...HEADER, padding: "4px 0 16px" } : HEADER);
+
 /** The progression's eyebrow, "Session 2 · Question 3 of 7": the subtitle recipe, set above the title. */
 export const EYEBROW_LINE: CSSProperties = { ...SUBTITLE, margin: `0 0 ${space[1]}px` };
 

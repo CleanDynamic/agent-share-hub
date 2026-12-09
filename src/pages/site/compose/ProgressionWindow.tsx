@@ -35,7 +35,6 @@ import {
   FOOT_NOTE,
   FOOT_SIDE,
   FOOT_SPLIT,
-  HEADER,
   HEADER_ICONS,
   HEADER_TEXT,
   Hint,
@@ -55,6 +54,7 @@ import {
   footAtSheetEnd,
   keptHeight,
   progressFill,
+  progressionHeader,
   progressRow,
   scrimAt,
   stepSheetStyle,
@@ -204,7 +204,7 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
   );
 
   const head = (
-    <div data-testid="modal-header" style={HEADER}>
+    <div data-testid="modal-header" style={progressionHeader(phone)}>
       <div style={HEADER_TEXT}>
         <p data-testid="progression-eyebrow" style={EYEBROW_LINE}>
           {eyebrow}
@@ -313,7 +313,10 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
           data-testid={testId}
           aria-describedby={undefined}
           // Focus goes to the question (the effect above), not the first control.
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            title.current?.focus();
+          }}
           onCloseAutoFocus={focus.onCloseAutoFocus}
           onEscapeKeyDown={(event) => {
             event.preventDefault();

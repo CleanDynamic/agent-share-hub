@@ -28,9 +28,9 @@ import { GOAL_CONDITION_MAX, GOAL_TURNS_MAX, GOAL_TURNS_MIN, TARGET_METRIC_MAX, 
 import { isIsoDay } from "@/lib/build/graph";
 import { environmentLine, proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
-import { modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
+import { FACTS_COPY, modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
-import { approvalWithHarness, harnessEntry } from "@/lib/build/harnessMap";
+import { approvalOption, approvalWithHarness, harnessEntry } from "@/lib/build/harnessMap";
 import { modelLabel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 
@@ -71,7 +71,6 @@ import {
   reviewHeld,
   timeHeld,
   togetherHeld,
-  tokensHeld,
 } from "./SessionExtrasFields";
 import { ToolPicker } from "./ToolPicker";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
@@ -138,7 +137,6 @@ export const SESSION_DIALOG_COPY = {
   approvalNote: (harness: string, note: string) => `${harness}: ${note}`,
   setupAnswer: (names: readonly string[]) => names.join(", "),
   minutes: (minutes: string) => `${minutes} minutes`,
-  tokens: (tokens: string) => `${tokens} tokens`,
 } as const;
 
 const REACHED = [
@@ -456,7 +454,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
               phone={phone}
               value={extras.approval_mode ?? "not-said"}
               rows={[
-                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalWithHarness(mode, tool), ...(mode === extras.approval_mode && approvalNote && harness ? { line: SESSION_DIALOG_COPY.approvalNote(harness.name, approvalNote) } : null) })),
+                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalOption(mode, tool), ...(mode === extras.approval_mode && approvalNote && harness ? { line: SESSION_DIALOG_COPY.approvalNote(harness.name, approvalNote) } : null) })),
                 { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid },
               ]}
               onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}
@@ -560,7 +558,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     {
       id: "cost",
       title: SESSION_DIALOG_COPY.questions.cost,
-      answer: summaryOf(timeHeld(extras) ? SESSION_DIALOG_COPY.minutes(timeHeld(extras) as string) : null, tokensHeld(extras) ? SESSION_DIALOG_COPY.tokens(tokensHeld(extras) as string) : null, costHeld(extras)),
+      answer: summaryOf(timeHeld(extras) ? SESSION_DIALOG_COPY.minutes(timeHeld(extras) as string) : null, extras.tokens !== undefined ? FACTS_COPY.tokens(extras.tokens) : null, costHeld(extras)),
       render: () => (
         <>
           <Block label={EXTRAS_COPY.time} noRule>

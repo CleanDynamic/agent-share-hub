@@ -112,7 +112,7 @@ describe("the Session progression", () => {
     // Isolation is asked once it says where it worked.
     fireEvent.click(within(dialog()).getByRole("radio", { name: "Git worktree" }));
     next();
-    fireEvent.click(within(dialog()).getByRole("radio", { name: "Asks before risky actions · Claude Code calls this acceptEdits" }));
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "Asks before risky actions · acceptEdits" }));
     next();
     next(); // setup
     const condition = within(dialog()).getByRole("textbox", { name: "The condition" });
@@ -144,7 +144,7 @@ describe("the Session progression", () => {
     open({ tool: "Claude Code", extras: { approval_mode: "reviewer" } });
     openQuestion("What could it do without asking?");
     const text = dialog().textContent ?? "";
-    expect(text).toContain("Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(text).toContain("Asks before risky actions · acceptEdits");
     expect(text).toContain("Claude Code: it blocks risky actions rather than asking");
     // The access grid is for a build that holds it, folded under More detail.
     expect(within(dialog()).queryByRole("group", { name: /Access/ })).toBeNull();

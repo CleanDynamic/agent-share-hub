@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const tree = [{ id: "p1", build_id: "b1", parent_id: null, position: 1, type: "prompt", title: null, note: null, payload: { text: "Plan it", session: "typed-s1" }, source_ref: null, event_id: null, is_gap: false, created_at: "", children: [] } as NodeTree];
+const tree = [{ id: "p1", build_id: "b1", contributor_id: null, updated_at: "", parent_id: null, position: 1, type: "prompt", title: null, note: null, payload: { text: "Plan it", session: "typed-s1" }, source_ref: null, event_id: null, is_gap: false, created_at: "", children: [] } as NodeTree];
 
 const group = (over: Partial<SessionGroup> = {}): SessionGroup => ({ key: "typed-s1", kind: "typed", sessionId: null, number: 1, tool: "Claude Code", model: "Sonnet 5.5", startedAt: "2026-10-08", stepNumbers: ["1"], ...over });
 
