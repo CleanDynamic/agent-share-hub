@@ -10,9 +10,9 @@ describe("SV-30 P4: environment and access in the Session window", () => {
   it("proposes a system from the setup unticked, and writes only what the builder ticks", () => {
     const onChange = vi.fn();
     render(<AccessControl id="s" extras={{}} proposed={["code"]} phone={false} onChange={onChange} />);
-    const write = screen.getByRole("checkbox", { name: "code: write" }) as HTMLInputElement;
+    const write = screen.getByRole("checkbox", { name: "Code: write" }) as HTMLInputElement;
     expect(write.checked).toBe(false);
-    expect(screen.getByRole("checkbox", { name: "code: read" })).toHaveProperty("checked", false);
+    expect(screen.getByRole("checkbox", { name: "Code: read" })).toHaveProperty("checked", false);
     expect(screen.getByText(/in this session's setup/)).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(write);
@@ -21,7 +21,7 @@ describe("SV-30 P4: environment and access in the Session window", () => {
   it("takes a system back off, and removes the key when none is left", () => {
     const onChange = vi.fn();
     render(<AccessControl id="s" extras={{ access: [{ system: "tests", scope: "read" }] }} phone={false} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "tests: read" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tests: read" }));
     expect(onChange).toHaveBeenCalledWith({ access: undefined });
   });
   it("saves the environment, isolation and installing", () => {

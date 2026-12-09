@@ -57,7 +57,7 @@ describe("the session window on the build page (SW-06 Part 4)", () => {
     const window = open(group({ extras: { approval_mode: "risky", access: [{ system: "code", scope: "write" }, { system: "prod_logs", scope: "read" }] } }));
     const labels = within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
     expect(labels.indexOf("Access")).toBe(labels.indexOf("Approvals") + 1);
-    expect(within(window).getByTestId("session-access").textContent).toBe("Code (write) · production logs (read)");
+    expect(within(window).getByTestId("session-access").textContent).toBe("Code (write) · Production logs (read)");
     cleanup();
     const empty = open(group({ extras: { approval_mode: "risky" } }));
     expect(within(empty).queryByTestId("session-access")).toBeNull();
