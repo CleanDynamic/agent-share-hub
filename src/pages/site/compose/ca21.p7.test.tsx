@@ -159,6 +159,8 @@ describe("the page is off screen", () => {
     fireEvent.click(within(await openRow()).getByRole("listitem", { name: / 1 prompt$/ }));
     await waitFor(() => expect(helper.mock.calls.some(([options]) => typeof options === "object" && (options as ScrollToOptions).top !== undefined && (options as ScrollToOptions).top !== 0)).toBe(true), { timeout: 10_000 });
     expect(scrolled).toEqual([]);
+    // SW-06b P2: the add it started runs on after the scroll; left going, it landed in the next test as a second session.
+    await finished();
   });
 });
 

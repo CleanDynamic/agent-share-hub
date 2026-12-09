@@ -86,14 +86,21 @@ describe("the build page's buttons (the ca22 build)", () => {
     expect(problems()).toEqual([]);
   });
 
+  /* SW-06b P2: the page as a whole is checked by the test above. This one checks the parts it changes, the selection bar and the
+     folded session's head, and finds its buttons by test id and label: working out every button's name on the whole page (most of
+     it in `isInaccessible`'s computed styles, about 0.6 s a pass) three times over passed the 5 s limit under the full run's load. */
   it("holds with two things selected (the selection bar), and when a session is folded", async () => {
     await page();
-    fireEvent.click(screen.getByRole("button", { name: "pick-two" }));
-    await screen.findByRole("button", { name: "Clear selection" });
-    expect(problems()).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: "Collapse Session 1" }));
-    expect(screen.getByRole("button", { name: "Expand Session 1" })).toBeTruthy();
-    expect(problems()).toEqual([]);
+    fireEvent.click(screen.getByTestId("act-pick-two"));
+    const bar = await screen.findByTestId("selection-bar");
+    expect(within(bar).getByRole("button", { name: "Clear selection" })).toBeTruthy();
+    expect(problems(bar)).toEqual([]);
+    const fold = document.querySelector<HTMLElement>('[aria-label="Collapse Session 1"]');
+    expect(fold).toBeTruthy();
+    fireEvent.click(fold as HTMLElement);
+    const head = document.querySelector<HTMLElement>('[aria-label="Expand Session 1"]')?.closest<HTMLElement>('[data-testid="session-head"]');
+    expect(head).toBeTruthy();
+    expect(problems(head as HTMLElement)).toEqual([]);
   });
 
   it("holds on a phone", async () => {
