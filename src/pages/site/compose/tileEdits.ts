@@ -27,6 +27,9 @@ import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, datasetOf, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
+import { agentBehaviourOf, behaviourPatch, hasBehaviourKeys, purposeOf, runsFromBehaviour, sameBehaviour } from "@/lib/build/agentBehaviour";
+import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
+import { runsTakeChannels } from "@/lib/build/graph";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
@@ -160,8 +163,19 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     transcript: flat.sample ?? "",
     pattern: (flat.pattern || null) as AgentCurrent["pattern"],
     helpers: view.runtime?.agent?.helpers ?? [],
+    // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
+    purpose: purposeOf(payloadOf(view)) ?? "",
+    behaviour: ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null,
+    approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
+    channels: view.runs?.channels ?? [],
   };
 }
+
+/**
+ * SW-07 P2: whether an agent says when it starts of its own: it holds the new keys or a `runs`, or it is not inside a team (an agent
+ * of its own with nothing stored is "When I asked", once). An agent inside a team with neither follows its team.
+ */
+export const ownsBehaviour = (view: V<"agent" | "team">): boolean => hasBehaviourKeys(payloadOf(view)) || payloadOf(view).runs !== undefined || !view.parent;
 
 export function resultCurrent(view: V<"result">): ResultCurrent {
   const what = view.what ?? (view.pictures.length > 0 ? "picture" : "link");
@@ -340,6 +354,20 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     if (changed) h.onAgentSetup?.(id, next);
     if ((input.instructions ?? "") !== view.instructions) h.onInstructions?.(id, input.instructions ?? "");
   } else if ((input.instructions ?? "").trim() !== view.instructions) h.onExtras?.(id, { system_prompt: input.instructions?.trim() || null });
+  // SW-07 P2: the new keys, each only when it changed; `runs` is kept as it was (only its channels move with the answer).
+  const was = agentCurrent(view);
+  const purpose = input.purpose ?? "";
+  if (purpose !== (was.purpose ?? "")) h.onExtras?.(id, { purpose: purpose || null });
+  const next = input.behaviour ?? null;
+  const before = was.behaviour ?? null;
+  const none = { starts: [], finishes: null, atOnce: null };
+  if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
+  if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
+  const channels = input.channels ?? [];
+  if (!same(channels, was.channels ?? []) && next) {
+    const runs = runsFromBehaviour(next, view.runs);
+    if (runs && runsTakeChannels(runs.how)) h.onRuns(id, { ...runs, ...(channels.length > 0 ? { channels } : { channels: undefined }) });
+  }
   const rows = agentRows(payloadOf(view), view.kind === "team");
   saveRows(
     h,
@@ -347,7 +375,7 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     rows,
     view.kind === "team"
       ? { "Orchestration pattern": { pattern: input.pattern ?? "" } }
-      : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample run": { sample: input.sample ?? "" } },
+      : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
 }

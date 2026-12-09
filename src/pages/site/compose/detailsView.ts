@@ -5,6 +5,7 @@
    a result. Nothing is guessed: a field the build does not hold is left out,
    and a title the maker did not type stays the default. */
 
+import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
@@ -219,6 +220,19 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
   };
 }
 
+/** SW-07 P2: the session's approvals, as an agent's window opens on them. */
+const sessionApprovalOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionApproval"> | null =>
+  group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode } } : null;
+
+/** SW-07 P3: an agent inside a team follows the team's answers to questions 2 to 4: "From Team 3". */
+function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): Pick<AgentView, "teamBehaviour"> | null {
+  if (step.kind !== "agent") return null;
+  const team = flatten(steps).find((candidate) => candidate.kind === "team" && candidate.children.some((child) => child.id === step.id));
+  if (!team) return null;
+  const node = findNode(tree, team.id);
+  return { teamBehaviour: { label: `Team ${team.number}`, behaviour: agentBehaviourOf(node ? payloadOf(node) : { runs: team.runs }) } };
+}
+
 function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>): AgentView {
   return {
     kind: step.kind === "team" ? "team" : "agent",
@@ -240,6 +254,9 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     inside: insideCounts(step),
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
+    // SW-07 P2, P3: what it follows until it changes it: its session's approvals, and (inside a team) the team's answers.
+    ...sessionApprovalOf(groupOfStep(ctx.groups, step)),
+    ...teamBehaviourOf(step, ctx.steps, ctx.tree),
     // SV-28 P1: a team's instructions are its own (`payload.system_prompt`).
     instructions: step.kind === "agent" ? step.text : (step.teamInstructions ?? ""),
     parent: parentLine(step.id, ctx.steps),

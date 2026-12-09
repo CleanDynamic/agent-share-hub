@@ -127,6 +127,8 @@ import type { ChangeRange } from "@/lib/build/changes";
 import type { RunsWhen } from "@/lib/build/decision";
 import type { Helper } from "@/lib/build/helpers";
 import type { AgentPattern } from "@/lib/build/tileExtras";
+import { behaviourPatch, type AgentBehaviour } from "@/lib/build/agentBehaviour";
+import type { ApprovalMode } from "@/lib/build/agentFields";
 import type { ModelRun } from "@/lib/build/modelRun";
 import { rowOf, type ComposeNodes } from "./useComposeNodes";
 import { showMadeWithIn } from "./useComposeSessions";
@@ -202,6 +204,10 @@ export interface AgentInput extends AgentSetupInput {
   sample?: string;
   traceUrl?: string;
   pattern?: AgentPattern;
+  /** SW-07 P2: what it is for, when it starts and finishes and how many at once, and its own approvals. */
+  purpose?: string;
+  behaviour?: AgentBehaviour | null;
+  approval?: ApprovalMode | null;
 }
 
 export interface ComposePrompts {
@@ -850,7 +856,7 @@ export function useComposePrompts({
     return refs;
   };
 
-  const addAgentOrTeam = ({ kind, name, model, instructions, harness, builtInCode, models, tools, memory, runs, session, helpers, limits, output, sample, traceUrl, pattern }: AgentInput) =>
+  const addAgentOrTeam = ({ kind, name, model, instructions, harness, builtInCode, models, tools, memory, runs, session, helpers, limits, output, sample, traceUrl, pattern, purpose, behaviour, approval }: AgentInput) =>
     attempt(`Couldn't add the ${kind}. Try again.`, async () => {
       const build = await latest.current.ensureBuild();
       const toolRefs = await toolRefsFor(build, tools ?? []);
@@ -864,11 +870,16 @@ export function useComposePrompts({
         ...(runs ? { runs } : null),
         ...(session ? { session } : null),
       };
+      /** SW-07 P2: what the step is for, and when it starts and finishes: on the agent, or on the team it is. */
+      const said = {
+        ...(purpose?.trim() ? { purpose: purpose.trim() } : null),
+        ...(behaviour ? Object.fromEntries(Object.entries(behaviourPatch(behaviour)).filter(([, value]) => value !== null)) : null),
+      };
       /** CA-13 P6, CA-15 P7: what the agent says beyond its setup, written to the agent itself (the one that leads a team). */
       const dressed = async (agent: BuildNode): Promise<BuildNode> => {
         let made = agent;
         if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-        const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null) };
+        const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(kind === "agent" ? said : null) };
         return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
       };
       if (kind === "agent") {
@@ -879,7 +890,8 @@ export function useComposePrompts({
       }
       const { team, agent } = await addTeam(build, nodes.current(), { name, model, ...setup });
       await dressed(agent);
-      const made = pattern ? await setExtras(team, { pattern }) : team;
+      const teamExtras = { ...(pattern ? { pattern } : null), ...said };
+      const made = Object.keys(teamExtras).length > 0 ? await setExtras(team, teamExtras) : team;
       noteTool(build, harness);
       nodes.record(made.id, made);
       return made.id;

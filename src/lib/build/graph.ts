@@ -39,6 +39,7 @@ import {
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
+import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
 import { PROMPT_TYPE, REPLY_MAX, swapMoves } from "./composePrompts";
@@ -168,6 +169,10 @@ export interface Step {
   /** SW-05 Part 4, a prompt only: the event that started it ("New ticket in Zendesk", `payload.trigger.event`). */
   trigger?: string;
   runs: Runs | null;
+  /** SW-07 P2, an agent or a team saved by the Agent progression: when it starts and finishes, and how many at once. */
+  behaviour?: AgentBehaviour;
+  /** SW-07 P2, an agent or a team: what it is for, in one line (`payload.purpose`). */
+  purpose?: string;
   uses: Use[];
   /** Suggestions the maker dismissed, as "<kind>:<node_id>". */
   dismissed?: string[];
@@ -622,7 +627,9 @@ export function untilClause(detail: string): string {
  * The words that say how a step ran (CA-03 P3), as the List, the Map and the build page show them. "When I asked"
  * is the normal case and shows nothing: an empty string. Nothing stored changes; only the words.
  */
-export function runsLabel(runs: Runs | null | undefined): string {
+export function runsLabel(runs: Runs | null | undefined, behaviour?: AgentBehaviour | null): string {
+  // SW-07 P2: the new keys, when the agent holds them.
+  if (behaviour) return behaviourLabel(behaviour);
   const detail = runs?.detail ? ` · ${runs.detail}` : "";
   switch (runs?.how) {
     case "parallel":
@@ -660,8 +667,8 @@ export function changesEachRoundClause(text: string): string {
  * condition was met, what it changes each round: "Again until the review has no changes · at most 3 times · changes
  * its checklist each round".
  */
-export function stepRunsLabel(step: Pick<Step, "runs" | "changesEachRound">): string {
-  const base = runsLabel(step.runs);
+export function stepRunsLabel(step: Pick<Step, "runs" | "changesEachRound" | "behaviour">): string {
+  const base = runsLabel(step.runs, step.behaviour);
   return base && step.runs?.how === "until" && step.changesEachRound ? `${base} · ${changesEachRoundClause(step.changesEachRound)}` : base;
 }
 
@@ -1107,7 +1114,11 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     sessionId: typeof import_ === "string" && import_ ? import_ : null,
     session: stringOf(payload.session) ?? (typeof import_ === "string" && import_ ? import_ : null),
     tool: tool ? (toolName(tool) ?? tool) : null,
-    runs: kind === "agent" || kind === "team" ? parseRuns(payload.runs) : null,
+    // SW-07 P2: an agent saved by the Agent progression holds `starts`, `finishes` and `at_once`; its `runs` here is the nearest
+    // old way, so every reader of `runs.how` agrees with them. The stored `runs` is never rewritten.
+    runs: kind === "agent" || kind === "team" ? (hasBehaviourKeys(payload) ? runsFromBehaviour(agentBehaviourOf(payload), parseRuns(payload.runs)) : parseRuns(payload.runs)) : null,
+    ...((kind === "agent" || kind === "team") && hasBehaviourKeys(payload) ? { behaviour: agentBehaviourOf(payload) } : null),
+    ...((kind === "agent" || kind === "team") && purposeOf(payload) ? { purpose: purposeOf(payload) as string } : null),
     uses: usesOf(node),
     dismissed: dismissedOf(payload),
     children,

@@ -145,6 +145,8 @@ export interface AgentRuntimeFieldsProps {
   tools: readonly string[];
   /** The agent sits inside a team. */
   inTeam: boolean;
+  /** SW-07 P2: draw the Approvals field; the Agent progression asks it as a question of its own. Default true. */
+  approvals?: boolean;
   deployment: readonly { id: string; kind: string; name: string }[];
   /** SV-27 P6: its own setup items. */
   ownSetup?: readonly { id: string; kind: string; name: string; origin: string | null }[];
@@ -175,7 +177,7 @@ export function AgentRuntimeSection({ tree, ...rest }: Omit<AgentRuntimeFieldsPr
   );
 }
 
-export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCode = false, tools, inTeam, deployment, ownSetup = [], onExtras, onOpenTile, onAddDeployment }: AgentRuntimeFieldsProps) {
+export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCode = false, tools, inTeam, deployment, ownSetup = [], approvals = true, onExtras, onOpenTile, onAddDeployment }: AgentRuntimeFieldsProps) {
   const [shown, setShown] = useState<AgentFields>(fields);
   const [addingModels, setAddingModels] = useState(false);
   const write = (patch: Record<string, unknown>, next: Partial<AgentFields>) => {
@@ -292,6 +294,8 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
         ) : null}
       </Field>
 
+      {/* SW-07 P2: the Agent progression asks approvals as a question of its own, so its window leaves them out here. */}
+      {approvals ? (
       <Field id={`${id}-approvals`} label={APPROVALS_COPY.label} hint={harnessLine ?? undefined} group>
         <PickMenu<ApprovalMode | typeof NOT_SAID>
           label={APPROVALS_COPY.label}
@@ -308,6 +312,7 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
           <Typed label={APPROVALS_COPY.reviewer} value={shown.reviewerModel ?? ""} max={60} placeholder="e.g. Haiku 5.5" phone={phone} onCommit={(model) => write({ reviewer_model: model || null }, { reviewerModel: model || undefined })} />
         ) : null}
       </Field>
+      ) : null}
 
       <Field id={`${id}-sandbox`} label={SANDBOX_COPY.label} group>
         <PickMenu<Sandbox | typeof NOT_SAID>

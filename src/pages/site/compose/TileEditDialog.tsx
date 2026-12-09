@@ -24,6 +24,7 @@ import { AddResultDialog } from "./AddResultDialog";
 import { AddSystemPromptDialog } from "./AddSystemPromptDialog";
 import { AddToolDialog } from "./AddToolDialog";
 import { ChangesEachRoundField, MemoryTidyField } from "./AgentNotesFields";
+import { deploymentTilesOf, runChannelsOf } from "@/lib/build/deployment";
 import { CheckRunsField } from "./SessionExtrasFields";
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { WriteBuffer } from "./editBuffer";
@@ -34,7 +35,6 @@ import { ModelRunFields } from "./ModelRunFields";
 import { Block } from "./modalRecipes";
 import { SessionDialog } from "./SessionDialog";
 import { TeamWorkFields } from "./TeamWorkFields";
-import { RunsGroup } from "./RunsFields";
 import {
   agentCurrent,
   checkCurrent,
@@ -42,6 +42,7 @@ import {
   datasetCurrent,
   editTitle,
   manualCurrent,
+  ownsBehaviour,
   repoCurrent,
   resultCurrent,
   retrievalCurrent,
@@ -278,8 +279,9 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   const current = agentCurrent(view);
-  const how = view.runs?.how ?? (view.sessionGoal ? "goal" : "once");
-  const startsSummary = how === "once" ? null : [view.runs?.detail, how === "parallel" ? `${view.runs?.count ?? ""} at the same time` : null].filter(Boolean).join(" · ") || how;
+  // SW-07 P2: the Agent progression. When it starts and finishes, how many at once and its approvals are questions of their own;
+  // what only this window has is under More detail on the review.
+  const channels = view.deploymentTree ? runChannelsOf(deploymentTilesOf(view.deploymentTree)).map((channel) => ({ id: channel.id, name: channel.name })) : [];
   return (
     <AddAgentDialog
       open
@@ -288,11 +290,11 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
       teamsAvailable={teamsAvailable}
       inBuild={inBuild}
       current={current}
+      inherited={{ session: view.sessionApproval ?? null, team: ownsBehaviour(view) ? null : (view.teamBehaviour ?? null), channels }}
       edit={{
         title: editTitle(view),
         slots: {
-          startsSummary: startsSummary as ReactNode,
-          starts: <RunsGroup view={view} phone={phone} onRuns={h.onRuns} onAgentNotes={h.onAgentNotes} />,
+          changes: view.kind === "agent" && h.onAgentNotes ? <ChangesEachRoundField id={view.id} value={view.changesEachRound ?? ""} phone={phone} onCommit={(said) => h.onAgentNotes?.(view.id, { changesEachRound: said })} /> : undefined,
           memory: view.kind === "agent" && h.onAgentNotes ? <MemoryTidyField id={view.id} value={view.memoryTidy ?? ""} phone={phone} onCommit={(said) => h.onAgentNotes?.(view.id, { memoryTidy: said })} /> : undefined,
         },
         onSave: (input) => {
@@ -304,7 +306,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
             {view.kind === "agent" && h.onModelRun && asksHowRun(input.harness, input.model) ? <ModelRunFields id={view.id} run={view.modelRun ?? null} hosts={view.runHosts} phone={phone} onChange={(run) => h.onModelRun?.(view.id, run)} /> : null}
             {/* SV-28: SV-27's and SV-28's fields take the window's inset, as a Block from modalRecipes. */}
             <Block>
-              {/* SV-27 P5: framework, compatible models, model routing, approvals, sandbox, role, tool permissions, the Deployment line. */}
+              {/* SV-27 P5: framework, compatible models, model routing, sandbox, role, tool permissions, the Deployment line. Approvals are question 6. */}
               <Suspense fallback={null}>
               <AgentRuntimeSection
                 id={view.id}
@@ -315,6 +317,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
                 builtInCode={!input.harness && input.builtInCode === true}
                 tools={input.tools ?? []}
                 inTeam={Boolean(view.parent)}
+                approvals={false}
                 onExtras={h.onExtras}
                 onOpenTile={h.onSelect}
                 onAddDeployment={h.onAddDeployment}
