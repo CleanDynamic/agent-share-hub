@@ -206,3 +206,17 @@ export function groupedBuild(tree: NodeTree[] = groupedTree): { tree: NodeTree[]
   const groups = sessionGroups(steps, groupedMaking.sessions, groupedMaking.session_tools ?? {}, sessionsMetaOf(groupedMaking), sessionOrderOf(groupedMaking), storedWorkstreamsOf(groupedMaking));
   return { tree, steps, groups, making: groupedMaking, post: groupedPost };
 }
+
+/**
+ * SW-05a: the grouped build with two more pieces for its pictures (`&extra=sw05a`): a repository Session 2 used as model context,
+ * at the top and not yet answered, so it waits under "Not sent with a step"; a step started by an event (`payload.trigger`); and a skill
+ * file of its own, to drag onto Step 2 for the drop menu's three choices.
+ */
+export function groupedSw05aTree(): NodeTree[] {
+  return [
+    ...groupedTree,
+    node("g20", "repo", { step: true, session: S[1], url: "https://github.com/owner/routing-notes", ownership: "owned", usage: ["context"], description: "Notes on how tickets were routed by hand." }, 5.7, "owner/routing-notes"),
+    node("g21", "prompt", { text: "Route the new ticket and say which team it went to.", tool: "claude-code", model: "Sonnet 5.5", session: S[1], trigger: { event: "A new ticket arrives in the inbox" } }, 8.5),
+    node("g22", "document", { title: "SKILL.md", mime: "text/markdown", step: true, session: S[1] }, 6.5, "SKILL.md"),
+  ];
+}

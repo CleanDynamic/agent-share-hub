@@ -54,7 +54,11 @@ import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_R
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt } from "@/lib/build/readerSteps";
-import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
+import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { setupItemViews } from "@/lib/build/setupWindow";
+import { setupChoiceOf } from "@/lib/build/dropChoices";
+import { contextRepoSteps, type Step } from "@/lib/build/graph";
+import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
 import { PostGroup, postFoldKey } from "@/pages/site/build/PostGroup";
@@ -77,11 +81,12 @@ import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
 import { ImportsShot } from "./ConnectedImports";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, LiveGroupsShot, WindowsShot } from "./ConnectedGrouped";
-import { GROUPED_NAMES, groupedBuild, groupedTree } from "@/dev/fixtures/grouped";
+import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/dev/fixtures/grouped";
+import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -149,7 +154,9 @@ function ConnectedShots(_: DesignPageProps) {
 
   const grouped = params.get("build") === "grouped";
   const kit = grouped ? BUILDS.grouped : BUILDS.bakery;
-  const build = useMemo(() => (grouped ? groupedBuild() : connectedBuild()), [grouped]);
+  // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
+  const extra = params.get("extra") === "sw05a";
+  const build = useMemo(() => (grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [grouped, extra]);
   const { steps, groups, making, post } = build;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);
@@ -181,6 +188,8 @@ function ConnectedShots(_: DesignPageProps) {
       // SW-05: what each session built, and each session's Setup row.
       built: readerBuilt(build.tree, making, new Map()),
       setup: Object.fromEntries(setupEntriesOf(build.tree)),
+      // SW-05a Part 4: what a setup name opens.
+      setupItems: setupItemViews(build.tree, sessionNumbersOf(build.tree, making)),
       results: readerResults(build.tree, new Map()),
       need: whatYouNeed(reading, build.tree, making, new Map()),
       counts: buildCounts(reading),
@@ -208,6 +217,7 @@ function ConnectedShots(_: DesignPageProps) {
     return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} />;
   }
 
+  if (shot === "delta") return page(<Sw05aDeltaShot />);
   if (shot === "groups") return page(<GroupsShot phone={phone} />);
   if (shot === "groups-live") return page(<LiveGroupsShot phone={phone} />);
   /* The review stands in /compose/start's own margins: its pinned button reaches them on a phone. */
@@ -267,7 +277,19 @@ function ConnectedShots(_: DesignPageProps) {
       results: kit.results,
       // SW-05: Session 2's Setup row and the agent it built.
       built: Object.fromEntries(builtBySession(build.tree, steps)),
-      setupEntries: Object.fromEntries(setupEntriesOf(build.tree)),
+      setupEntries: Object.fromEntries([...setupEntriesOf(build.tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])),
+      // SW-05a: a model-context repository not yet answered waits under "Not sent with a step"; a drop on a step asks first.
+      unsent: contextRepoSteps(build.tree).reduce<Record<string, Step[]>>((out, one) => (one.session ? { ...out, [one.session]: [...(out[one.session] ?? []), one] } : out), {}),
+      onDropChoice: none,
+      onSendUnplaced: none,
+      onLeaveUnplaced: none,
+      setupChoiceOf: (id: string) => {
+        const one = steps.find((step) => step.id === id);
+        const node = flatNodes(build.tree).find((each) => each.id === id);
+        return one ? setupChoiceOf(one, node?.payload) : null;
+      },
+      canNest: () => true,
+      onNest: no,
       selectedId: params.get("select") ?? kit.step,
       parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
       onSelect: none,
@@ -382,4 +404,9 @@ function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildS
       </ReaderSelectionProvider>
     </div>
   );
+}
+
+/** Every node of a tree, nested ones too. */
+function flatNodes(tree: readonly NodeTree[]): NodeTree[] {
+  return tree.flatMap((node) => [node, ...flatNodes(node.children ?? [])]);
 }

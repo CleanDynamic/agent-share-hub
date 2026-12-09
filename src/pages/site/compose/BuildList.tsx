@@ -1661,7 +1661,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         title={
           renaming ? (
             <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
-          ) : isDefault && props.reader && showText ? null : (
+          ) : isDefault && props.reader && showText && !step.trigger ? null : (
+            /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
             <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>

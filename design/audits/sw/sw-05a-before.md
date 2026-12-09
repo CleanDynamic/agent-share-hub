@@ -1,8 +1,8 @@
 # SW-05a · before
 
-## Status: stopped at Part 0
+## Status: done, stacked on #579
 
-SW-05a's order says it runs after PR #579 ("SW-05 setup and built parts") has merged, and before SW-06. On 2026-12-09 PR #579 is still open: its head is `3d2af59`, and `origin/main` is still `0e5fc36`. Every part of SW-05a changes code that #579 adds: `placement.ts`, `pieceLabel`, `BuiltPieces.tsx`, `SetupRow` and `isSetupRepoNode`. The house rule says that if a prompt this one relies on has not merged, it stops at Part 0 and says which. So this file is the only change, and it is the plan for when #579 has landed.
+This file began as the plan, written while PR #579 ("SW-05 setup and built parts") was still open, so SW-05a first stopped at Part 0. Then the user asked for it to be stacked on #579. Every part is now on #579's branch, `claude/determined-volta-59oafm`, after SW-05's own commits. The pictures are in `design/audits/sw/sw-05a/`, taken by `design/audits/sw/sw-05a-shots.cjs`. The assumptions below are as Part 0 found them.
 
 ## Assumptions (what Part 0 found, on #579's branch)
 

@@ -63,3 +63,25 @@ describe("on the build page (SW-05a answer 1)", () => {
     expect(screen.getByTestId("setup-row-usage").textContent).toBe(" · Provided as model context");
   });
 });
+
+describe("a Trigger on the build page's List (SW-05a Part 5)", () => {
+  it("is called by its event for a reader, with its words shown too; a Prompt with no title of its own keeps none", () => {
+    const base = sandboxListProps("bakery");
+    const first = base.steps.find((step) => step.kind === "prompt") as Step;
+    const trigger = { ...first, title: null, trigger: "New ticket in Zendesk", defaultTitle: "New ticket in Zendesk" } as Step;
+    const plain = { ...first, id: "plain", title: null } as Step;
+    render(
+      <MemoryRouter>
+        <BuildList {...base} reader onSelect={vi.fn()} steps={base.steps.map((step) => (step.id === first.id ? trigger : step))} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "New ticket in Zendesk" })).toBeTruthy();
+    cleanup();
+    render(
+      <MemoryRouter>
+        <BuildList {...base} reader onSelect={vi.fn()} steps={base.steps.map((step) => (step.id === first.id ? plain : step))} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("heading", { name: plain.defaultTitle })).toBeNull();
+  });
+});
