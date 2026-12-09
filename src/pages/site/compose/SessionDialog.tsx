@@ -1,11 +1,17 @@
-/* CA-18 P2: a session's own window, on the same frame as the tile windows.
+/* CA-18 P2, SW-06 P2: a session's own window, the Session progression.
 
    A session is not a tile, but it is changed the same way: opened by Edit in its Details, by a double click on its head, and by
-   "Edit session…" in its menu. Its sections, in this order: App and model, Date, Worked until, Cost and tokens (with Background),
-   Started with and Own copy, At the same time as, Setup, and Prompts shared. Every save goes through the handler Details used
-   for it (`onSessionTool`, `onSessionMeta`, `onSessionGoal`, `onSessionExtras`, `onSessionTogether`, `onNotShared`,
-   `onToggleSessionPrompt`), held back until Save (`WriteBuffer`); Cancel and Escape write nothing. Its title and colour stay where
-   CA-14 and CA-06 put them. "Add to setup" opens the file picker at once, as it always did: it adds files, it is not a draft.
+   "Edit session…" in its menu. Since SW-06 it asks one question per screen (`ProgressionWindow`), in this order: Which harness?,
+   Which model?, Where did it work?, What could it do without asking?, What was set up first?, What was it for?, and Time,
+   tokens and cost; then the review. Everything else it holds (the date, the trace link, messages and compactions, output links,
+   human review, method, started with, own copy, ran alongside, and the prompts shared) is under More detail on the review.
+   Labels, options and stored keys are the ones the window had. A session that already holds answers, or came from an import,
+   opens on the review.
+
+   Every save goes through the handler Details used for it (`onSessionTool`, `onSessionMeta`, `onSessionGoal`, `onSessionExtras`,
+   `onSessionTogether`, `onNotShared`, `onToggleSessionPrompt`), held back until Save (`WriteBuffer`); Cancel and Escape write
+   nothing, and Skip puts its screen back as it opened. "Add to setup" opens the file picker at once, as it always did: it adds
+   files, it is not a draft.
 
    Built from `modalRecipes` (lookRules holds this file to it); the fields that are not the recipes' own (the cost fields, the
    command it started with, the menu of sessions it ran beside) are the ones Details had, drawn as they always were. */
@@ -20,20 +26,23 @@ import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { GOAL_CONDITION_MAX, GOAL_TURNS_MAX, GOAL_TURNS_MIN, TARGET_METRIC_MAX, TARGET_UNIT_MAX, type GoalTarget, type SessionGoal } from "@/lib/build/making";
 import { isIsoDay } from "@/lib/build/graph";
-import { proposedAccess } from "@/lib/build/sessionAccess";
+import { environmentLine, proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
 import { modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
-import { approvalWithHarness } from "@/lib/build/harnessMap";
+import { approvalWithHarness, harnessEntry } from "@/lib/build/harnessMap";
 import { modelLabel } from "@/lib/models/registry";
+import { toolFor } from "@/lib/tools/registry";
 
+import { ChoiceRows } from "./ChoiceRows";
 import type { DetailsHandlers, SessionView } from "./DetailsPanel";
 import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
-import { MODAL_COPY, ModalForm, ModalShell } from "./ModalFrame";
-import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, LabelText, MODAL_WIDTH, NARROW, PANEL_LIST, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
-import { OptionalField, OptionalSection } from "./OptionalSection";
+import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, LabelText, NARROW, PANEL_LIST, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
+import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
+import { PROGRESSION_COPY } from "./progressionModel";
 import {
   AccessControl,
   CompactionsControl,
@@ -56,10 +65,8 @@ import {
   compactionsHeld,
   costHeld,
   effortHeld,
-  environmentHeld,
   messagesHeld,
   methodHeld,
-  modelIdHeld,
   outputsHeld,
   reviewHeld,
   timeHeld,
@@ -67,7 +74,6 @@ import {
   tokensHeld,
 } from "./SessionExtrasFields";
 import { ToolPicker } from "./ToolPicker";
-import { PickMenu } from "./PickMenu";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { PageState } from "@/components/pagestate/PageState";
 import { readOf } from "@/components/pagestate/pageStateModel";
@@ -78,8 +84,6 @@ const PROMPTS_FAILED = { name: "PromptsError", message: "a session's prompts did
 export const SESSION_DIALOG_COPY = {
   /** Synth 09: the session by its number alone; its harness is a field inside. */
   title: (n: number, _tool?: string) => `Session ${n}`,
-  subtitle: "Harness, date, cost and setup",
-  appAndModel: "Harness and model",
   /** SV-27 P1: the session's harness (`sessions_meta[key].tool`, key unchanged). */
   app: HARNESS_COPY.label,
   noApp: NO_HARNESS,
@@ -111,14 +115,30 @@ export const SESSION_DIALOG_COPY = {
   fromRun: "From the run",
   badTarget: "Metric, baseline and target are needed, and the numbers are numbers.",
   badTurns: `Turns: whole number, ${GOAL_TURNS_MIN} to ${GOAL_TURNS_MAX}`,
-  costAndTokens: "Cost and tokens",
-  together: "At the same time as",
   setup: "Setup",
   addToSetup: "Add to setup",
   notShared: "Not shared",
   keepToMyself: "Keep private",
   prompts: "Prompts shared",
   promptsIn: (inBuild: number, total: number | null) => (total === null ? `${inBuild}` : `${inBuild} of ${total}`),
+  /** SW-06 P2: the Session progression's questions, in their order. */
+  questions: {
+    harness: "Which harness?",
+    model: "Which model?",
+    where: "Where did it work?",
+    approvals: "What could it do without asking?",
+    setup: "What was set up first?",
+    goal: "What was it for?",
+    goalHelp: "The goal, and how it ended.",
+    cost: "Time, tokens and cost",
+  },
+  /** The fold on the review that holds everything else, and the access grid's on the approvals screen. */
+  moreDetail: "More detail",
+  /** The harness's note under the chosen approval mode: "Claude Code: it blocks risky actions rather than asking, …". */
+  approvalNote: (harness: string, note: string) => `${harness}: ${note}`,
+  setupAnswer: (names: readonly string[]) => names.join(", "),
+  minutes: (minutes: string) => `${minutes} minutes`,
+  tokens: (tokens: string) => `${tokens} tokens`,
 } as const;
 
 const REACHED = [
@@ -251,14 +271,34 @@ export interface SessionDialogProps {
   handlers: DetailsHandlers;
   inBuild?: readonly string[];
   onClose: () => void;
+  /** A dev page's screen to open on: a question's id ("where") or "review". */
+  start?: string | null;
 }
 
-function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "view"> & { view: SessionView }) {
+/** SW-06 P2: what a screen holds when it opens, put back by Skip. */
+interface Held {
+  buffer: ReturnType<WriteBuffer["copy"]>;
+  tool: string | null;
+  extras: SessionExtras;
+  goal: SessionGoal | null;
+  date: string;
+  wrongDate: boolean;
+  wrongTurns: boolean;
+  notShared: ReadonlySet<string>;
+  shared: Record<number, boolean>;
+}
+
+/** A harness as the review says it: its name in the tools list, or as it was typed. */
+const harnessName = (tool: string | null): string | null => (tool ? (toolFor(tool)?.name ?? tool) : null);
+
+function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogProps, "view"> & { view: SessionView }) {
   const phone = useIsPhone();
   const [buffer] = useState(() => new WriteBuffer());
   const h = useMemo(() => bufferedHandlers(handlers, buffer), [handlers, buffer]);
   const key = view.key;
 
+  /** The harness as chosen here: a session made here, or one whose client names none; else the one it came with. */
+  const [tool, setTool] = useState<string | null>(view.editable ? view.editable.tool : view.pickTool ? view.pickTool.value : view.tool);
   const [extras, setExtras] = useState<SessionExtras>(view.extras ?? {});
   const [goal, setGoal] = useState<SessionGoal | null>(view.goal ?? null);
   const [date, setDate] = useState(view.editable?.date ?? view.date);
@@ -267,6 +307,8 @@ function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "vi
   const [notShared, setNotShared] = useState<ReadonlySet<string>>(new Set((view.setup ?? []).filter((row) => row.notShared).map((row) => row.id)));
   const [shared, setShared] = useState<Record<number, boolean>>(Object.fromEntries(view.checklist.map((row) => [row.ordinal, row.stepId !== null])));
   const editableMeta = Boolean(view.editable && h.onSessionMeta);
+  /** It came from an import: what the import gave says so on the review. */
+  const imported = !view.editable;
 
   const saveExtras = (next: SessionExtras) => {
     setExtras(next);
@@ -283,8 +325,7 @@ function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "vi
     if (n !== null) saveGoal({ [field]: n });
   };
 
-  const close = (open: boolean) => {
-    if (open) return;
+  const close = () => {
     buffer.clear();
     onClose();
   };
@@ -305,225 +346,342 @@ function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "vi
     onClose();
   };
 
-  return (
-    <ModalShell open onOpenChange={close} title={SESSION_DIALOG_COPY.title(view.number, view.tool)} eyebrow={MODAL_COPY.edit} subtitle={SESSION_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId="edit-session-dialog">
-      <ModalForm phone={phone} missing={null} onCancel={() => close(false)} addLabel={MODAL_COPY.save} onSubmit={submit}>
-        <Block label={SESSION_DIALOG_COPY.appAndModel} noRule>
-          <BlockHead label={SESSION_DIALOG_COPY.appAndModel} />
-        </Block>
+  const snapshot = (): Held => ({ buffer: buffer.copy(), tool, extras, goal, date, wrongDate, wrongTurns, notShared, shared });
+  const restore = (held: Held) => {
+    buffer.restore(held.buffer);
+    setTool(held.tool);
+    setExtras(held.extras);
+    setGoal(held.goal);
+    setDate(held.date);
+    setWrongDate(held.wrongDate);
+    setWrongTurns(held.wrongTurns);
+    setNotShared(held.notShared);
+    setShared(held.shared);
+  };
+
+  const setup = view.setup ?? [];
+  const model = modelWithId(view.model ? modelLabel(view.model) : null, extras.model_id);
+  const harness = harnessEntry(tool);
+  const approvalNote = extras.approval_mode ? harness?.approvalNotes?.[extras.approval_mode] : undefined;
+
+  const questions: ProgressionScreen<SessionExtras>[] = [
+    {
+      id: "harness",
+      title: SESSION_DIALOG_COPY.questions.harness,
+      required: true,
+      answer: harnessName(tool),
+      answered: tool !== null && tool !== "",
+      source: imported && !view.pickTool ? PROGRESSION_COPY.fromImport : null,
+      render: () => (
         <Row id={`${key}-app`} label={SESSION_DIALOG_COPY.app} group phone={phone} noRule>
           {view.editable && h.onSessionMeta ? (
-            <ToolPicker label={SESSION_DIALOG_COPY.app} value={view.editable.tool} inBuild={inBuild ?? []} allowNone noneLabel={SESSION_DIALOG_COPY.noApp} phone={phone} step="session" field onChange={(tool) => h.onSessionMeta?.(key, { tool })} />
+            <ToolPicker
+              label={SESSION_DIALOG_COPY.app}
+              value={tool}
+              inBuild={inBuild ?? []}
+              allowNone
+              noneLabel={SESSION_DIALOG_COPY.noApp}
+              phone={phone}
+              step="session"
+              field
+              onChange={(next) => {
+                setTool(next);
+                h.onSessionMeta?.(key, { tool: next });
+              }}
+            />
           ) : view.pickTool && h.onSessionTool ? (
-            <ToolPicker label={SESSION_DIALOG_COPY.app} value={view.pickTool.value} inBuild={inBuild ?? []} allowNone phone={phone} step="session" field onChange={(tool) => h.onSessionTool?.(key, tool)} />
+            <ToolPicker
+              label={SESSION_DIALOG_COPY.app}
+              value={tool}
+              inBuild={inBuild ?? []}
+              allowNone
+              phone={phone}
+              step="session"
+              field
+              onChange={(next) => {
+                setTool(next);
+                h.onSessionTool?.(key, next);
+              }}
+            />
           ) : (
             <span style={BODY_TEXT}>{view.tool}</span>
           )}
         </Row>
-        <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} phone={phone}>
-          <span style={BODY_TEXT}>{modelWithId(view.model ? modelLabel(view.model) : null, extras.model_id) ?? SESSION_DIALOG_COPY.notNamed}</span>
-        </Row>
-        {h.onSessionExtras ? (
-          <Row id={`${key}-approvals`} label={SESSION_DIALOG_COPY.approvals} phone={phone}>
-            <PickMenu<ApprovalMode | "not-said">
+      ),
+    },
+    {
+      id: "model",
+      title: SESSION_DIALOG_COPY.questions.model,
+      answer: summaryOf(model, effortHeld(extras)),
+      source: imported && view.model ? PROGRESSION_COPY.fromImport : null,
+      render: () => (
+        <>
+          <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} phone={phone} noRule>
+            <span style={BODY_TEXT}>{model ?? SESSION_DIALOG_COPY.notNamed}</span>
+          </Row>
+          {h.onSessionExtras ? (
+            <Block label={EXTRAS_COPY.modelId}>
+              <ModelIdControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+            </Block>
+          ) : null}
+          {h.onSessionExtras ? (
+            <Block label={EXTRAS_COPY.effort}>
+              <BlockHead label={EXTRAS_COPY.effort} />
+              <EffortControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+            </Block>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "where",
+      title: SESSION_DIALOG_COPY.questions.where,
+      answer: environmentLine(extras),
+      render: () => (
+        <Block label={SESSION_DIALOG_COPY.questions.where} noRule>
+          <EnvironmentControl id={key} extras={extras} phone={phone} progressive onChange={saveExtras} />
+        </Block>
+      ),
+    },
+    {
+      id: "approvals",
+      title: SESSION_DIALOG_COPY.questions.approvals,
+      answer: extras.approval_mode ? approvalWithHarness(extras.approval_mode, tool) : null,
+      render: () => (
+        <>
+          <Block label={SESSION_DIALOG_COPY.approvals} noRule>
+            <ChoiceRows<ApprovalMode | "not-said">
               label={SESSION_DIALOG_COPY.approvals}
-              id={`${key}-approvals`}
-              field
+              name={`${key}-approvals`}
               phone={phone}
               value={extras.approval_mode ?? "not-said"}
-              placeholder={SESSION_DIALOG_COPY.approvalsNotSaid}
-              options={[...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalWithHarness(mode, view.tool) })), { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid }]}
+              rows={[
+                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalWithHarness(mode, tool), ...(mode === extras.approval_mode && approvalNote && harness ? { line: SESSION_DIALOG_COPY.approvalNote(harness.name, approvalNote) } : null) })),
+                { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid },
+              ]}
               onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}
             />
-          </Row>
-        ) : null}
-
-        <Row id={`${key}-date`} label={SESSION_DIALOG_COPY.date} phone={phone}>
-          {editableMeta ? (
-            <>
-              <FieldInput
-                phone={phone}
-                mono
-                width={NARROW.date}
-                id={`${key}-date`}
-                value={date}
-                maxLength={10}
-                placeholder={SESSION_DIALOG_COPY.dateHint}
-                /* Prompt 24: the phone's own date picker (its value is the same 2026-10-12); a pick saves as a blur would. */
-                type={phone ? "date" : "text"}
-                onChange={(event) => {
-                  setDate(event.target.value);
-                  const day = event.target.value.trim();
-                  if (phone && isIsoDay(day) && day !== (view.editable?.date ?? "")) {
-                    setWrongDate(false);
-                    h.onSessionMeta?.(key, { date: day });
-                  }
-                }}
-                onBlur={() => {
-                  const day = date.trim();
-                  const ok = isIsoDay(day);
-                  setWrongDate(day !== "" && !ok);
-                  if (ok && day !== (view.editable?.date ?? "")) h.onSessionMeta?.(key, { date: day });
-                }}
-              />
-              {wrongDate ? <Hint>{SESSION_DIALOG_COPY.badDate}</Hint> : null}
-            </>
-          ) : (
-            <span style={BODY_TEXT}>{view.date || SESSION_DIALOG_COPY.notDated}</span>
-          )}
-        </Row>
-
-        {h.onSessionGoal ? (
-          <Block label={SESSION_DIALOG_COPY.goal} testId="session-goal">
-            <BlockHead label={SESSION_DIALOG_COPY.goal} htmlFor={`${key}-goal`} count={`${(goal?.condition ?? "").length} / ${GOAL_CONDITION_MAX}`}>
-              {goal ? (
-                <TextLink
-                  phone={phone}
-                  onClick={() => {
-                    setGoal(null);
-                    h.onSessionGoal?.(key, null);
-                  }}
-                >
-                  {SESSION_DIALOG_COPY.removeGoal}
-                </TextLink>
-              ) : null}
-            </BlockHead>
-            <FieldArea phone={phone} id={`${key}-goal`} rows={2} maxLength={GOAL_CONDITION_MAX} aria-label={SESSION_DIALOG_COPY.condition} value={goal?.condition ?? ""} placeholder={SESSION_DIALOG_COPY.conditionHint} onChange={(event) => setGoal((now) => ({ ...now, condition: event.target.value }))} onBlur={(event) => event.target.value.trim() !== (view.goal?.condition ?? "") && saveGoal({ condition: event.target.value.trim() })} />
-            <Inline>
-              <LabelText>{SESSION_DIALOG_COPY.atMost}</LabelText>
-              <FieldInput phone={phone} mono width={NARROW.count} aria-label={SESSION_DIALOG_COPY.atMost} maxLength={3} defaultValue={goal?.atMost ? String(goal.atMost) : ""} onBlur={(event) => turns("atMost")(event.target.value)} />
-              <LabelText>{SESSION_DIALOG_COPY.turns}</LabelText>
-            </Inline>
-            {goal ? (
-              <>
-                <SegmentedField<"reached" | "limit" | "me"> label={SESSION_DIALOG_COPY.reached} phone={phone} value={goal.reached ?? null} items={REACHED.map((row) => ({ ...row }))} onChange={(reached) => saveGoal({ reached, ...(reached === "reached" ? null : { turns: undefined }) })} />
-                {goal.reached === "reached" ? (
-                  <Inline>
-                    <LabelText>{SESSION_DIALOG_COPY.tookTurns}</LabelText>
-                    <FieldInput phone={phone} mono width={NARROW.count} aria-label={SESSION_DIALOG_COPY.tookTurns} maxLength={3} defaultValue={goal.turns ? String(goal.turns) : ""} onBlur={(event) => turns("turns")(event.target.value)} />
-                    <LabelText>{SESSION_DIALOG_COPY.turns}</LabelText>
-                  </Inline>
+          </Block>
+          {/* The access grid stays, folded, for a build that holds it. */}
+          {extras.access?.length ? (
+            <OptionalSection heading={SESSION_DIALOG_COPY.moreDetail} folded>
+              <OptionalField name="Access" summary={accessHeld(extras)} phone={phone}>
+                <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
+              </OptionalField>
+            </OptionalSection>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "setup",
+      title: SESSION_DIALOG_COPY.questions.setup,
+      answer: setup.length > 0 ? SESSION_DIALOG_COPY.setupAnswer(setup.map((row) => row.name)) : null,
+      source: imported && setup.length > 0 ? PROGRESSION_COPY.fromImport : null,
+      render: () => (
+        <Block label={SESSION_DIALOG_COPY.setup} testId="session-setup" noRule>
+          <BlockHead label={SESSION_DIALOG_COPY.setup} count={setup.length || undefined} />
+          <div style={PANEL_LIST}>
+            {setup.map((row) => (
+              <Inline key={row.id}>
+                <LabelText>{row.kind}</LabelText>
+                <span style={BODY_TEXT}>{row.name}</span>
+                {notShared.has(row.id) ? (
+                  <Hint>{SESSION_DIALOG_COPY.notShared}</Hint>
+                ) : h.onNotShared ? (
+                  <TextLink
+                    phone={phone}
+                    aria-label={`${SESSION_DIALOG_COPY.keepToMyself}: ${row.name}`}
+                    onClick={() => {
+                      setNotShared((now) => new Set([...now, row.id]));
+                      h.onNotShared?.(row.id);
+                    }}
+                  >
+                    {SESSION_DIALOG_COPY.keepToMyself}
+                  </TextLink>
                 ) : null}
-              </>
-            ) : null}
-            {goal ? <TargetFields phone={phone} goal={goal} onChange={(target) => saveGoal({ target })} /> : null}
-            {wrongTurns ? <Hint>{SESSION_DIALOG_COPY.badTurns}</Hint> : null}
-          </Block>
-        ) : null}
-
-        {/* Prompt 24: on a phone Cost and Tokens stand in their own group, before the optional fold. */}
-        {h.onSessionExtras && phone ? (
-          <Block label={SESSION_DIALOG_COPY.costAndTokens} testId="session-cost-tokens">
-            <BlockHead label={SESSION_DIALOG_COPY.costAndTokens} />
-            <CostControl id={key} extras={extras} phone onChange={saveExtras} />
-            <TokensControl id={key} extras={extras} phone onChange={saveExtras} />
-          </Block>
-        ) : null}
-        {h.onSessionExtras ? (
-          <OptionalSection>
-            <OptionalField name={EXTRAS_COPY.modelId} summary={modelIdHeld(extras)} phone={phone}>
-              <ModelIdControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name={EXTRAS_COPY.effort} summary={effortHeld(extras)} phone={phone}>
-              <EffortControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Where it ran" summary={environmentHeld(extras)} phone={phone}>
-              <EnvironmentControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Access" summary={accessHeld(extras)} phone={phone}>
-              <AccessControl id={key} extras={extras} proposed={proposedAccess((view.setup ?? []).filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            {phone ? null : (
-              <OptionalField name={EXTRAS_COPY.cost} summary={costHeld(extras)} phone={phone}>
-                <CostControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-              </OptionalField>
-            )}
-            <OptionalField name={EXTRAS_COPY.time} description={EXTRAS_COPY.timeHint} summary={timeHeld(extras)} phone={phone}>
-              <TimeControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            {phone ? null : (
-              <OptionalField name={EXTRAS_COPY.tokens} summary={tokensHeld(extras)} phone={phone}>
-                <TokensControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-              </OptionalField>
-            )}
-            <OptionalField name={EXTRAS_COPY.trace} description={EXTRAS_COPY.traceHint} summary={extras.traceUrl ?? null} phone={phone}>
-              <TraceControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Messages" summary={messagesHeld(extras, view.run)} phone={phone}>
-              <MessagesControl id={key} extras={extras} run={view.run} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Compactions" summary={compactionsHeld(extras, view.run)} phone={phone}>
-              <CompactionsControl id={key} extras={extras} run={view.run} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Output links" summary={outputsHeld(extras)} phone={phone}>
-              <OutputsControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name="Human review" summary={reviewHeld(extras)} phone={phone}>
-              <ReviewControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name={EXTRAS_COPY.how} summary={methodHeld(extras)} phone={phone}>
-              <MethodControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name={EXTRAS_COPY.startedWith} summary={extras.startedWith?.trim() || null} phone={phone}>
-              <StartedWithControl key={`${key}:started`} id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            <OptionalField name={EXTRAS_COPY.ownCopy} summary={extras.ownCopy ?? null} phone={phone}>
-              <OwnCopyControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
-            </OptionalField>
-            {(view.others ?? []).length > 0 && h.onSessionTogether ? (
-              <OptionalField name={EXTRAS_COPY.together} summary={togetherHeld(extras, view.others ?? [])} phone={phone}>
-                <TogetherControl
-                  extras={extras}
-                  others={view.others ?? []}
-                  phone={phone}
-                  onTogether={(keys) => {
-                    setExtras((now) => ({ ...now, parallelWith: keys.length > 0 ? keys : undefined }));
-                    h.onSessionTogether?.(key, keys);
-                  }}
-                />
-              </OptionalField>
-            ) : null}
-          </OptionalSection>
-        ) : null}
-
-        {(view.setup ?? []).length > 0 || h.onAddToSetup ? (
-          <Block label={SESSION_DIALOG_COPY.setup} testId="session-setup">
-            <BlockHead label={SESSION_DIALOG_COPY.setup} count={(view.setup ?? []).length || undefined} />
-            <div style={PANEL_LIST}>
-              {(view.setup ?? []).map((row) => (
-                <Inline key={row.id}>
-                  <LabelText>{row.kind}</LabelText>
-                  <span style={BODY_TEXT}>{row.name}</span>
-                  {notShared.has(row.id) ? (
-                    <Hint>{SESSION_DIALOG_COPY.notShared}</Hint>
-                  ) : h.onNotShared ? (
-                    <TextLink
-                      phone={phone}
-                      aria-label={`${SESSION_DIALOG_COPY.keepToMyself}: ${row.name}`}
-                      onClick={() => {
-                        setNotShared((now) => new Set([...now, row.id]));
-                        h.onNotShared?.(row.id);
-                      }}
-                    >
-                      {SESSION_DIALOG_COPY.keepToMyself}
-                    </TextLink>
-                  ) : null}
-                </Inline>
-              ))}
-            </div>
-            {handlers.onAddToSetup ? (
-              <Inline>
-                <RecipeButton small phone={phone} onClick={() => handlers.onAddToSetup?.(key)}>
-                  {SESSION_DIALOG_COPY.addToSetup}
-                </RecipeButton>
               </Inline>
+            ))}
+          </div>
+          {handlers.onAddToSetup ? (
+            <Inline>
+              <RecipeButton small phone={phone} onClick={() => handlers.onAddToSetup?.(key)}>
+                {SESSION_DIALOG_COPY.addToSetup}
+              </RecipeButton>
+            </Inline>
+          ) : null}
+          {handlers.onAddPlugin ? <PluginForm phone={phone} onAdd={(plugin) => handlers.onAddPlugin?.(key, plugin)} /> : null}
+        </Block>
+      ),
+    },
+    {
+      id: "goal",
+      title: SESSION_DIALOG_COPY.questions.goal,
+      help: SESSION_DIALOG_COPY.questions.goalHelp,
+      answer: goal?.condition.trim() ? summaryOf(goal.condition, goal.reached ? REACHED.find((row) => row.value === goal.reached)?.label : null) : null,
+      render: () => (
+        <Block label={SESSION_DIALOG_COPY.goal} testId="session-goal" noRule>
+          <BlockHead label={SESSION_DIALOG_COPY.goal} htmlFor={`${key}-goal`} count={`${(goal?.condition ?? "").length} / ${GOAL_CONDITION_MAX}`}>
+            {goal ? (
+              <TextLink
+                phone={phone}
+                onClick={() => {
+                  setGoal(null);
+                  h.onSessionGoal?.(key, null);
+                }}
+              >
+                {SESSION_DIALOG_COPY.removeGoal}
+              </TextLink>
             ) : null}
-            {handlers.onAddPlugin ? <PluginForm phone={phone} onAdd={(plugin) => handlers.onAddPlugin?.(key, plugin)} /> : null}
+          </BlockHead>
+          <FieldArea phone={phone} id={`${key}-goal`} rows={2} maxLength={GOAL_CONDITION_MAX} aria-label={SESSION_DIALOG_COPY.condition} value={goal?.condition ?? ""} placeholder={SESSION_DIALOG_COPY.conditionHint} onChange={(event) => setGoal((now) => ({ ...now, condition: event.target.value }))} onBlur={(event) => event.target.value.trim() !== (view.goal?.condition ?? "") && saveGoal({ condition: event.target.value.trim() })} />
+          <Inline>
+            <LabelText>{SESSION_DIALOG_COPY.atMost}</LabelText>
+            <FieldInput phone={phone} mono width={NARROW.count} aria-label={SESSION_DIALOG_COPY.atMost} maxLength={3} defaultValue={goal?.atMost ? String(goal.atMost) : ""} onBlur={(event) => turns("atMost")(event.target.value)} />
+            <LabelText>{SESSION_DIALOG_COPY.turns}</LabelText>
+          </Inline>
+          {goal ? (
+            <>
+              <SegmentedField<"reached" | "limit" | "me"> label={SESSION_DIALOG_COPY.reached} phone={phone} value={goal.reached ?? null} items={REACHED.map((row) => ({ ...row }))} onChange={(reached) => saveGoal({ reached, ...(reached === "reached" ? null : { turns: undefined }) })} />
+              {goal.reached === "reached" ? (
+                <Inline>
+                  <LabelText>{SESSION_DIALOG_COPY.tookTurns}</LabelText>
+                  <FieldInput phone={phone} mono width={NARROW.count} aria-label={SESSION_DIALOG_COPY.tookTurns} maxLength={3} defaultValue={goal.turns ? String(goal.turns) : ""} onBlur={(event) => turns("turns")(event.target.value)} />
+                  <LabelText>{SESSION_DIALOG_COPY.turns}</LabelText>
+                </Inline>
+              ) : null}
+            </>
+          ) : null}
+          {goal ? <TargetFields phone={phone} goal={goal} onChange={(target) => saveGoal({ target })} /> : null}
+          {wrongTurns ? <Hint>{SESSION_DIALOG_COPY.badTurns}</Hint> : null}
+        </Block>
+      ),
+    },
+    {
+      id: "cost",
+      title: SESSION_DIALOG_COPY.questions.cost,
+      answer: summaryOf(timeHeld(extras) ? SESSION_DIALOG_COPY.minutes(timeHeld(extras) as string) : null, tokensHeld(extras) ? SESSION_DIALOG_COPY.tokens(tokensHeld(extras) as string) : null, costHeld(extras)),
+      render: () => (
+        <>
+          <Block label={EXTRAS_COPY.time} noRule>
+            <BlockHead label={EXTRAS_COPY.time} />
+            <TimeControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
           </Block>
-        ) : null}
+          <Block label={EXTRAS_COPY.tokens}>
+            <BlockHead label={EXTRAS_COPY.tokens} />
+            <TokensControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+          </Block>
+          <Block label={EXTRAS_COPY.cost}>
+            <BlockHead label={EXTRAS_COPY.cost} />
+            <CostControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+          </Block>
+        </>
+      ),
+    },
+  ].filter((question) => {
+    // A question with nothing to change and nothing to say is not asked.
+    if (question.id === "harness" || question.id === "model") return true;
+    if (question.id === "setup") return setup.length > 0 || Boolean(handlers.onAddToSetup) || Boolean(handlers.onAddPlugin);
+    if (question.id === "goal") return Boolean(h.onSessionGoal);
+    return Boolean(h.onSessionExtras);
+  });
 
-        <Block label={SESSION_DIALOG_COPY.prompts} testId="session-prompts">
-          <BlockHead label={SESSION_DIALOG_COPY.prompts} count={SESSION_DIALOG_COPY.promptsIn(Object.values(shared).filter(Boolean).length, view.total)} />
+  /** It already holds answers, or came from an import: it opens on the review. */
+  const held = imported || Boolean(view.editable?.tool) || Object.keys(view.extras ?? {}).length > 0 || Boolean(view.goal) || setup.length > 0;
+
+  /* Everything else the window holds, folded under More detail on the review, saved with the same keys. */
+  const more = (
+    <>
+      <OptionalField name={SESSION_DIALOG_COPY.date} summary={date || null} phone={phone}>
+        {editableMeta ? (
+          <>
+            <FieldInput
+              phone={phone}
+              mono
+              width={NARROW.date}
+              id={`${key}-date`}
+              aria-label={SESSION_DIALOG_COPY.date}
+              value={date}
+              maxLength={10}
+              placeholder={SESSION_DIALOG_COPY.dateHint}
+              /* Prompt 24: the phone's own date picker (its value is the same 2026-10-12); a pick saves as a blur would. */
+              type={phone ? "date" : "text"}
+              onChange={(event) => {
+                setDate(event.target.value);
+                const day = event.target.value.trim();
+                if (phone && isIsoDay(day) && day !== (view.editable?.date ?? "")) {
+                  setWrongDate(false);
+                  h.onSessionMeta?.(key, { date: day });
+                }
+              }}
+              onBlur={() => {
+                const day = date.trim();
+                const ok = isIsoDay(day);
+                setWrongDate(day !== "" && !ok);
+                if (ok && day !== (view.editable?.date ?? "")) h.onSessionMeta?.(key, { date: day });
+              }}
+            />
+            {wrongDate ? <Hint>{SESSION_DIALOG_COPY.badDate}</Hint> : null}
+          </>
+        ) : (
+          <span style={BODY_TEXT}>{view.date || SESSION_DIALOG_COPY.notDated}</span>
+        )}
+      </OptionalField>
+      {h.onSessionExtras ? (
+        <OptionalField name={EXTRAS_COPY.trace} description={EXTRAS_COPY.traceHint} summary={extras.traceUrl ?? null} phone={phone}>
+          <TraceControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name="Messages" summary={messagesHeld(extras, view.run)} phone={phone}>
+          <MessagesControl id={key} extras={extras} run={view.run} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name="Compactions" summary={compactionsHeld(extras, view.run)} phone={phone}>
+          <CompactionsControl id={key} extras={extras} run={view.run} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name="Output links" summary={outputsHeld(extras)} phone={phone}>
+          <OutputsControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name="Human review" summary={reviewHeld(extras)} phone={phone}>
+          <ReviewControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name={EXTRAS_COPY.how} summary={methodHeld(extras)} phone={phone}>
+          <MethodControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name={EXTRAS_COPY.startedWith} summary={extras.startedWith?.trim() || null} phone={phone}>
+          <StartedWithControl key={`${key}:started`} id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {h.onSessionExtras ? (
+        <OptionalField name={EXTRAS_COPY.ownCopy} summary={extras.ownCopy ?? null} phone={phone}>
+          <OwnCopyControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
+      {(view.others ?? []).length > 0 && h.onSessionTogether ? (
+        <OptionalField name={EXTRAS_COPY.together} summary={togetherHeld(extras, view.others ?? [])} phone={phone}>
+          <TogetherControl
+            extras={extras}
+            others={view.others ?? []}
+            phone={phone}
+            onTogether={(keys) => {
+              setExtras((now) => ({ ...now, parallelWith: keys.length > 0 ? keys : undefined }));
+              h.onSessionTogether?.(key, keys);
+            }}
+          />
+        </OptionalField>
+      ) : null}
+      <OptionalField name={SESSION_DIALOG_COPY.prompts} titleCount={SESSION_DIALOG_COPY.promptsIn(Object.values(shared).filter(Boolean).length, view.total)} summary={SESSION_DIALOG_COPY.promptsIn(Object.values(shared).filter(Boolean).length, view.total)} phone={phone}>
+        <div data-testid="session-prompts">
           {view.status === "loading" ? (
             <LoadingRegion what="prompts" data-testid="session-prompts-loading">
               <LoadingBlocks kind="box" rows={SESSION_PROMPT_ROWS} width="fill" />
@@ -539,22 +697,43 @@ function Form({ view, handlers, inBuild, onClose }: Omit<SessionDialogProps, "vi
             {view.checklist.map((row) => (
               <label key={row.ordinal} style={BODY_TEXT}>
                 <Inline>
-                  <Checkbox checked={shared[row.ordinal] ?? false} onChange={(event) => {
-                    setShared((now) => ({ ...now, [row.ordinal]: event.target.checked }));
-                    h.onToggleSessionPrompt(view, row, event.target.checked);
-                  }} />
+                  <Checkbox
+                    checked={shared[row.ordinal] ?? false}
+                    onChange={(event) => {
+                      setShared((now) => ({ ...now, [row.ordinal]: event.target.checked }));
+                      h.onToggleSessionPrompt(view, row, event.target.checked);
+                    }}
+                  />
                   {row.label}
                 </Inline>
               </label>
             ))}
           </div>
-        </Block>
-      </ModalForm>
-    </ModalShell>
+        </div>
+      </OptionalField>
+    </>
+  );
+
+  return (
+    <ProgressionWindow<SessionExtras, Held>
+      where={SESSION_DIALOG_COPY.title(view.number)}
+      questions={questions}
+      answers={extras}
+      held={held}
+      start={start}
+      more={more}
+      moreLabel={SESSION_DIALOG_COPY.moreDetail}
+      snapshot={snapshot}
+      restore={restore}
+      isDirty={() => buffer.size > 0}
+      onSave={submit}
+      onClose={close}
+      testId="edit-session-dialog"
+    />
   );
 }
 
-/** The window for a session, in edit mode. */
+/** The window for a session, in edit mode: the Session progression (SW-06). */
 export function SessionDialog({ view, ...rest }: SessionDialogProps) {
   if (!view) return null;
   return <Form key={view.key} view={view} {...rest} />;

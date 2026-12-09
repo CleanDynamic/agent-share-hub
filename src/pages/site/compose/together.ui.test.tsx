@@ -15,6 +15,7 @@ import { BuildList } from "./BuildList";
 import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
+import { openOptional } from "./optionalKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -50,6 +51,8 @@ function mount(view: SessionView) {
 describe("Session window › Ran at the same time as, Own copy of the code", () => {
   it("lists the other sessions and allows more than one", () => {
     const { onSessionTogether } = mount(session({ others: OTHERS, extras: { parallelWith: ["typed-c"] } }));
+    // SW-06: the review keeps it under More detail.
+    openOptional();
     fireEvent.keyDown(screen.getByRole("button", { name: "Ran alongside" }), { key: "Enter" });
     const items = screen.getAllByRole("menuitemcheckbox");
     expect(items.map((item) => item.textContent)).toEqual(["Session 1 · Claude Code", "Session 3 · Claude Code"]);
@@ -61,11 +64,15 @@ describe("Session window › Ran at the same time as, Own copy of the code", () 
 
   it("has no menu when the build has no other session", () => {
     mount(session());
+    // SW-06: the review keeps it under More detail.
+    openOptional();
     expect(screen.queryByRole("button", { name: "Ran alongside" })).toBeNull();
   });
 
   it("saves the name of the copy and keeps the rest of the entry", () => {
     const { onSessionExtras } = mount(session({ extras: { cost: 2, currency: "GBP" } }));
+    // SW-06: the review keeps it under More detail.
+    openOptional();
     const field = screen.getByRole("textbox", { name: "Own copy of the code" });
     fireEvent.change(field, { target: { value: "fix-totals" } });
     fireEvent.blur(field);

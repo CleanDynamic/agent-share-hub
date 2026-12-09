@@ -1587,6 +1587,11 @@ export const CA03_FILES: readonly string[] = [
   "src/lib/settings/apps.ts",
   "src/pages/site/settings/settings.p7.test.tsx",
   "src/pages/site/settings/settings.p8.test.tsx",
+  // SW-06 P1, P2
+  "src/pages/site/compose/ProgressionWindow.tsx",
+  "src/pages/site/compose/progressionModel.ts",
+  "src/pages/site/compose/progressionModel.test.ts",
+  "src/pages/site/compose/progressionKit.ts",
 ];
 
 /**
@@ -1612,6 +1617,7 @@ export const MODAL_FILES: readonly string[] = [
   "src/pages/site/compose/editKit.tsx",
   "src/pages/site/compose/TileEditDialog.tsx",
   "src/pages/site/compose/SessionDialog.tsx",
+  "src/pages/site/compose/ProgressionWindow.tsx",
 ];
 
 /** CA-15b: the recipe modules hold the boards' exact measures (14, 18, 9, 7 ...) and the fields' focus edge. */

@@ -15,6 +15,7 @@ import { BuildList } from "./BuildList";
 import { dividers } from "./buildListModel";
 import { DetailsPanel, type DetailsPanelProps, type SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
+import { openQuestion, saveProgression } from "./progressionKit";
 import { resolveView } from "./detailsView";
 import { sourceSessions } from "./sourcesModel";
 
@@ -77,6 +78,7 @@ describe("Session window › Setup", () => {
     const view = resolveView({ ...base, selectedId: "typed-b" }) as SessionView;
     const handlers = { onNotShared: vi.fn(), onAddToSetup: vi.fn(), onRename: vi.fn(), onModel: vi.fn(), onAddUse: vi.fn(), onRemoveUse: vi.fn(), onRuns: vi.fn(), onRemoveInside: vi.fn(), onToggleSessionPrompt: vi.fn(), onDownload: vi.fn(), onFields: vi.fn(), onAddPicture: vi.fn(), onUseAsCover: vi.fn() };
     render(<SessionDialog view={view} onClose={vi.fn()} handlers={handlers} />);
+    openQuestion("What was set up first?");
     const section = screen.getByTestId("session-setup");
     const text = section.textContent ?? "";
     for (const word of ["Instructions", "CLAUDE.md", "MCP server", "github", "Hook", "npm test", "Skill", "order-forms"]) expect(text).toContain(word);
@@ -86,7 +88,7 @@ describe("Session window › Setup", () => {
     expect(handlers.onNotShared).not.toHaveBeenCalled();
     fireEvent.click(within(section).getByRole("button", { name: "Add to setup" }));
     expect(handlers.onAddToSetup).toHaveBeenCalledWith("typed-b");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    saveProgression();
     expect(handlers.onNotShared).toHaveBeenCalledWith("x1");
   });
 

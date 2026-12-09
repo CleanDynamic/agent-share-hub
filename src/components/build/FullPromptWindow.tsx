@@ -41,8 +41,6 @@ import { Button } from "@/components/brand/Button";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
-import { SHEET_TOP_GAP as STEP_SHEET_TOP } from "@/components/phone/BottomSheet";
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
 import { ChangedText } from "@/components/build/ChangedText";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -68,7 +66,7 @@ import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { OptionalField, OptionalSection, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
-import { Block, BlockHead, Count, FOOT_NOTE, FieldArea, FieldInput, HEADER, HEADER_ICONS, HEADER_TEXT, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SUBTITLE, SegmentedField, areaStyle, bodyStyle, footerStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, Count, FOOT_NOTE, FieldArea, FieldInput, HEADER, HEADER_ICONS, HEADER_TEXT, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SUBTITLE, SegmentedField, areaStyle, bodyStyle, footerStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editKit";
@@ -873,7 +871,7 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
           style={{
             ...(phone
               ? /* Prompt 24: the step sheet, a full sheet (59 below the top) on Card, radius 16 at the top, sliding up. */
-                { position: "fixed", zIndex: LAYER.promptWindow, left: 0, right: 0, bottom: keyboard, top: STEP_SHEET_TOP, boxSizing: "border-box", overflowY: "auto", padding: "16px 16px 0", borderRadius: `${PHONE_SHEET_RADIUS}px ${PHONE_SHEET_RADIUS}px 0 0`, background: t.module, color: t.text, fontFamily: FIGTREE }
+                stepSheetStyle(keyboard, LAYER.promptWindow)
               : /* F38, Synth 09: the shared window placement, its top pinned at 48 (F25), so a section that opens moves nothing above it. */
                 windowPlacement(MODAL_WIDTH.wide, LAYER.promptWindow)),
           }}

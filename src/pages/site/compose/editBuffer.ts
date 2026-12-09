@@ -47,6 +47,17 @@ export class WriteBuffer {
     return this.runs.has(key);
   }
 
+  /** SW-06: what is queued now, to be put back by `restore` (a progression's Skip leaves its screen as it found it). */
+  copy(): { order: string[]; runs: Map<string, () => void> } {
+    return { order: [...this.order], runs: new Map(this.runs) };
+  }
+
+  /** SW-06: the queue as a `copy` held it. */
+  restore(from: { order: readonly string[]; runs: ReadonlyMap<string, () => void> }): void {
+    this.order = [...from.order];
+    this.runs = new Map(from.runs);
+  }
+
   /** Drop everything queued. */
   clear(): void {
     this.order = [];

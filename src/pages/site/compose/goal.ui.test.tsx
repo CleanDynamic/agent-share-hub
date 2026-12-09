@@ -1,6 +1,6 @@
 // CA-04 P6 — Worked until on screen: the Session window saves it (CA-18: Details only reads it now); the List and the build page say it under the head.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import { BuildList } from "./BuildList";
 import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
+import { openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -33,11 +34,13 @@ const mount = (view: SessionView, onSessionGoal = vi.fn()) => {
   render(<SessionDialog view={view} onClose={vi.fn()} handlers={{ onSessionGoal, onRename: vi.fn(), onModel: vi.fn(), onAddUse: vi.fn(), onRemoveUse: vi.fn(), onRuns: vi.fn(), onRemoveInside: vi.fn(), onToggleSessionPrompt: vi.fn(), onDownload: vi.fn(), onFields: vi.fn(), onAddPicture: vi.fn(), onUseAsCover: vi.fn() }} />);
   return onSessionGoal;
 };
-const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+/** SW-06: Next back to the review, then Save. */
+const save = saveProgression;
 
 describe("Session window › Worked until", () => {
   it("saves the condition word for word, when Save is pressed", () => {
     const onSessionGoal = mount(session());
+    openQuestion("What was it for?");
     const condition = screen.getByRole("textbox", { name: "The condition" });
     fireEvent.change(condition, { target: { value: "the order form passes its tests" } });
     fireEvent.blur(condition);
@@ -48,6 +51,7 @@ describe("Session window › Worked until", () => {
 
   it("asks Was it reached?, refuses turns outside 1 to 500, and takes the goal off", () => {
     const onSessionGoal = mount(session({ goal: { condition: "x" } }));
+    openQuestion("What was it for?");
     fireEvent.click(screen.getByRole("radio", { name: "Reached" }));
     const most = screen.getByRole("textbox", { name: "At most" });
     fireEvent.change(most, { target: { value: "900" } });
@@ -63,6 +67,7 @@ describe("Session window › Worked until", () => {
 
   it("takes the goal off with null", () => {
     const onSessionGoal = mount(session({ goal: { condition: "x" } }));
+    openQuestion("What was it for?");
     fireEvent.click(screen.getByRole("button", { name: "Remove goal" }));
     save();
     expect(onSessionGoal).toHaveBeenLastCalledWith("typed-a", null);
