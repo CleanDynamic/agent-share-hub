@@ -10,7 +10,12 @@ export interface ImportItem {
   text: string | null;
   mime: string | null;
   size: number | null;
+  /** SW-04a: SHA-256 of the content the export carried; null when none, and on a proposal stored before SW-04a. */
+  hash: string | null;
 }
+
+/** A content hash as the readers write it: 64 lowercase hex characters. */
+export const isContentHash = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 
 const ROLES: ReadonlySet<string> = new Set(["sent", "made", "loose"]);
 
@@ -27,6 +32,7 @@ function itemOf(value: unknown): ImportItem | null {
     text: typeof value.text === "string" && value.text.trim() ? value.text : null,
     mime: typeof value.mime === "string" && value.mime.trim() ? value.mime.trim() : null,
     size: typeof value.size === "number" && Number.isFinite(value.size) && value.size >= 0 ? value.size : null,
+    hash: isContentHash(value.hash) ? value.hash : null,
   };
 }
 
@@ -46,5 +52,5 @@ export const proposalPlacesFiles = (events: readonly { payload?: unknown }[]): b
 export function itemsOfPrompt(payload: { text: string; items?: unknown }, placed = false): ImportItem[] {
   if (carriesItems(payload)) return (payload.items as unknown[]).map(itemOf).filter((item): item is ImportItem => item !== null);
   if (placed) return [];
-  return namedFilesOf(payload.text).names.map((name) => ({ role: "sent", name, text: null, mime: null, size: null }));
+  return namedFilesOf(payload.text).names.map((name) => ({ role: "sent", name, text: null, mime: null, size: null, hash: null }));
 }

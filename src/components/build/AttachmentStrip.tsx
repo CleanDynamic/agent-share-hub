@@ -69,9 +69,10 @@ function Thumb({ attachment, side }: { attachment: Attachment; side: number }) {
 }
 
 function FileChip({ attachment, side }: { attachment: Attachment; side: number }) {
-  const size = fileSize(attachment.size);
+  // SW-04a: a file sent again says where it was first sent, in place of its size line.
+  const size = attachment.from ? ATTACHMENT_COPY.fromStep(attachment.from) : fileSize(attachment.size);
   return (
-    <span data-testid="attachment-chip" style={{ height: side, maxWidth: 220, display: "inline-flex", alignItems: "center", gap: space[2], padding: `0 ${space[3]}px 0 ${space[2]}px`, boxSizing: "border-box", borderRadius: ATTACHMENT_RADIUS, border: `1px solid ${t.line}`, background: t.cell, flexShrink: 0, minWidth: 0 }}>
+    <span data-testid="attachment-chip" data-from={attachment.from} style={{ height: side, maxWidth: 220, display: "inline-flex", alignItems: "center", gap: space[2], padding: `0 ${space[3]}px 0 ${space[2]}px`, boxSizing: "border-box", borderRadius: ATTACHMENT_RADIUS, border: `1px solid ${t.line}`, background: t.cell, flexShrink: 0, minWidth: 0 }}>
       <FileMark kind={attachment.kind} size={Math.min(32, side - 16)} />
       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 500, lineHeight: "16px", color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{attachment.name}</span>
@@ -91,6 +92,8 @@ function PlaceholderChip({ attachment, side }: { attachment: Attachment; side: n
 
 /** One attachment as it is drawn, at `side`. */
 export function AttachmentItem({ attachment, side }: { attachment: Attachment; side: number }) {
+  // SW-04a: a link to a file first sent with another step is drawn as that file, never as a placeholder to fill.
+  if (attachment.from) return <FileChip attachment={attachment} side={side} />;
   if (!attachment.mediaId) return <PlaceholderChip attachment={attachment} side={side} />;
   return attachment.kind === "picture" ? <Thumb attachment={attachment} side={side} /> : <FileChip attachment={attachment} side={side} />;
 }

@@ -130,9 +130,15 @@ describe("addSessionToBuild", () => {
       },
     });
     const { requests } = await import("./__audit__/fakeSupabase");
-    await addSessionToBuild(LONG, { kind: "existing", buildId: DRAFT });
+    const progress: { done: number; total: number; groups?: { text: string; files: string[] }[] }[] = [];
+    await addSessionToBuild(LONG, { kind: "existing", buildId: DRAFT }, (step) => progress.push(step));
     const posts = requests().filter((r) => r.method === "POST" && r.path.startsWith("/rest/v1/build_nodes"));
     expect(posts).toHaveLength(2);
+    // SW-04a: each batch says which groups are in, with their files, so the arriving session can show them.
+    const last = progress[progress.length - 1];
+    expect(last).toMatchObject({ done: 100, total: 100 });
+    expect(last.groups?.[99]).toEqual({ text: "Look", files: ["a.png", "b.md", "out.png"] });
+    expect(progress[progress.length - 2].groups).toHaveLength(99);
     const nodes = nodesOf(DRAFT);
     expect(nodes).toHaveLength(103);
     const look = nodes.find((row) => (row.payload as { text?: string }).text === "Look") as { id: string; payload: { uses: { node_id: string }[] } };

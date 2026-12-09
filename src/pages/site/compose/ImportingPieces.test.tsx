@@ -182,6 +182,16 @@ describe("prompts already in", () => {
     expect(within(within(places[0]).getByTestId("socket-blocks")).getByTestId("loading-blocks").hasAttribute("data-gone")).toBe(true);
     expect(within(within(places[2]).getByTestId("socket-blocks")).getByTestId("loading-blocks").hasAttribute("data-gone")).toBe(false);
   });
+
+  it("SW-04a: show the files that came with each, as its group arrives", () => {
+    block({ count: 2, written: ["First prompt"], writtenFiles: [["brief.md", "logo.png"]], progress: { done: 1, total: 2 } });
+    act(() => {
+      vi.advanceTimersByTime(SLOW_IMPORT_MS);
+    });
+    const places = screen.getAllByTestId("arriving-place");
+    expect(within(places[0]).getByTestId("written-files").textContent).toBe("With brief.md, logo.png");
+    expect(within(places[1]).queryByTestId("written-files")).toBeNull();
+  });
 });
 
 describe("the blocks wave with the rest of the page", () => {

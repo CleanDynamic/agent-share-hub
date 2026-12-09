@@ -49,6 +49,8 @@ export interface Arriving {
   progress?: { done: number; total: number };
   /** CA-24 P4: the text of the prompts already in, when the import can say. Their sockets show them; the others show building blocks. */
   written?: readonly string[];
+  /** SW-04a: the names of the files that came with each prompt already in, in the same order: its socket shows them under its text. */
+  writtenFiles?: readonly (readonly string[])[];
   /** CA-24 P4: ends the import, keeping what is in. Absent: it cannot be stopped, and there is no Stop. */
   onStop?: () => void;
   /** Writing: the rows are on their way. Written: the data has them. Failed: nothing was added. */
@@ -299,7 +301,7 @@ export function ArrivingBlock({ arriving, rootRef, first }: { arriving: Arriving
         <div id={`session-tiles-${arriving.key}`} data-testid="session-tiles" style={RUN}>
           {Array.from({ length: arriving.count }, (_, at) => (
             <div key={at} data-skel-kind="tile" data-skel-id={`${arriving.key}:wait:${at}`} data-skel-container={arriving.key} data-testid="arriving-place" style={{ position: "relative", height: height.current ?? TILE_HEIGHT, visibility: "hidden" }}>
-              {arriving.written && at < arriving.written.length ? <WrittenPrompt text={arriving.written[at]} /> : null}
+              {arriving.written && at < arriving.written.length ? <WrittenPrompt text={arriving.written[at]} files={arriving.writtenFiles?.[at]} /> : null}
               {/* SV-05 P4: the blocks stay over the prompt that drops in and fade out there, so the socket is never empty for a frame. */}
               {slow ? <SocketBlocks gone={Boolean(arriving.written && at < arriving.written.length)} /> : null}
             </div>

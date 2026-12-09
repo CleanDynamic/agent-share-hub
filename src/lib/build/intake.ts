@@ -54,6 +54,8 @@ export interface ProposedItem {
   text: string | null;
   mime: string | null;
   size: number | null;
+  /** SW-04a: SHA-256 of the content the export carried; null when none. Absent on a proposal stored before SW-04a. */
+  hash?: string | null;
 }
 
 export interface ProposedEvent {
