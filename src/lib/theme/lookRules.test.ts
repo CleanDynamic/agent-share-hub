@@ -1592,6 +1592,9 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/compose/progressionModel.ts",
   "src/pages/site/compose/progressionModel.test.ts",
   "src/pages/site/compose/progressionKit.ts",
+  // SW-06 P4
+  "src/lib/build/sessionReader.ts",
+  "src/components/build/PartWindow.session.test.tsx",
 ];
 
 /**
