@@ -4,6 +4,8 @@
    session, or edit-<kind> for a saved tile of that kind in the edit window (tool, code, check, agent, decision, result, ...).
    SW-06: `&question=<id>` opens the Session progression on one question (harness, model, where, approvals, setup, goal, cost)
    or on `review`; without it the session opens on its review, as a session that holds answers does.
+   SW-07: `window=tool` and `window=agent` take `&question=<id>` too (tool: app, connection, did, account, needs; agent: name,
+   starts, finishes, atOnce, uses, approvals, produced; or `review`). `edit-tool` and `edit-agent` open on their review.
    SW-06a: `&fresh=1` is a new build's session (nothing said but its harness); `&approvals=<mode>` chooses its approvals.
    Nothing is written anywhere. */
 
@@ -56,7 +58,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
   const edit = which.startsWith("edit-") ? tileView(which.slice(5) as Parameters<typeof tileView>[0], "full") : null;
   return (
     <div style={{ minHeight: "100dvh" }}>
-      {which === "agent" ? <AddAgentDialog {...common} nextNumber={5} teamsAvailable onAdd={noop} /> : null}
+      {which === "agent" ? <AddAgentDialog {...common} nextNumber={5} teamsAvailable onAdd={noop} start={params.get("question")} /> : null}
       {which === "check" ? <AddCheckDialog {...common} onAdd={noop} /> : null}
       {which === "code" ? <AddCodeDialog {...common} onAdd={noop} /> : null}
       {which === "dataset" ? <AddDatasetDialog {...common} onAdd={noop} /> : null}
@@ -65,7 +67,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
       {which === "repo" ? <AddRepoDialog {...common} onAdd={noop} fetchRepo={async () => null} /> : null}
       {which === "result" ? <AddResultDialog {...common} onAdd={noop} /> : null}
       {which === "system-prompt" ? <AddSystemPromptDialog {...common} prompts={STEP_CHOICES} session="s1" onAdd={noop} /> : null}
-      {which === "tool" ? <AddToolDialog {...common} onAdd={noop} /> : null}
+      {which === "tool" ? <AddToolDialog {...common} onAdd={noop} start={params.get("question")} /> : null}
       {which === "prompt" ? <FullPromptWindow steps={list.steps} names={list.names} openId="p3" mode="maker" onTitle={noop} onChanges={noop} onNavigate={noop} onClose={noop} onExtras={noop} /> : null}
       {which === "session" ? <SessionDialog view={sessionView(params)} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} /> : null}
       {edit ? <TileEditDialog view={edit} handlers={handlers} inBuild={[]} onClose={noop} /> : null}
