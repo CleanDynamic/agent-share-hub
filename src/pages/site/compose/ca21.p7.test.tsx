@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", async () => (await import("@/lib/build/__audit__/fakeSupabase")).clientModule);
 
 import { PG } from "@/lib/build/__audit__/fakeSupabase";
+import { serial } from "@/lib/build/staleWrites";
 import { promptStart } from "@/lib/build/buildMotion";
 import { __resetMotionMediaCache } from "@/lib/theme/motion";
 
@@ -42,6 +43,17 @@ afterEach(() => {
   delete (Element.prototype as { animate?: unknown }).animate;
   __resetMotionMediaCache();
   harnessAfter();
+});
+/* SW-06b P2: every test here writes to the same draft, through one queue per build (`serial`). A write still on its way when a
+   test ended (the slow build update "Start a new session" waits on) went on after the page was gone and landed in a later test's
+   fresh draft as an extra empty session, so the page there swapped "Add your first session" for the list under the test's click.
+   Each test ends once the page's queue has settled. Hooks run last-registered first, so this one runs before the unmount above
+   (an unmounted page's queue is no longer the build's, and waiting on it waits on nothing); one that does not settle in 10 s
+   fails here, by name, instead of later. */
+const QUEUE_SETTLES_MS = 10_000;
+afterEach(async () => {
+  const settled = await Promise.race([serial(DRAFT, async () => true), new Promise<false>((resolve) => setTimeout(() => resolve(false), QUEUE_SETTLES_MS))]);
+  expect(settled, "the draft's writes settled before the next test").toBe(true);
 });
 
 const falls = () => played.filter((entry) => String(entry.keyframes[0].transform) === "translateY(-20px)");
