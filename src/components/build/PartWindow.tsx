@@ -42,9 +42,7 @@ import { REF_KIND } from "@/lib/build/postRefs";
 import { insideLabelOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { modelLabel } from "@/lib/models/registry";
-import { APPROVALS_COPY } from "@/lib/build/agentFields";
-import { approvalWithHarness } from "@/lib/build/harnessMap";
-import { FACTS_COPY } from "@/lib/build/sessionFacts";
+import { sessionReaderSections, type SessionReaderSection } from "@/lib/build/sessionReader";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -547,23 +545,34 @@ function SessionCommentFact({ kit, ids, sessionKey }: { kit: StepWindowKit; ids:
   );
 }
 
+/** SW-06 P4: the sections that come after the session's setup line, as the progression asks them after setup. */
+const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost"]);
+
+function SessionSection({ section }: { section: SessionReaderSection }) {
+  return (
+    <Section label={section.label}>
+      <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>
+        {section.value}
+      </p>
+    </Section>
+  );
+}
+
 function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowProps & { kit?: StepWindowKit | null } }) {
   const key = groupKey(group);
   const tiles = props.steps.filter((step) => group.stepNumbers.includes(step.number));
   const setup = props.setupCounts?.[key];
   const facts = [group.tool, group.model, groupKind(group) === "legacy" ? null : shortDay(group.startedAt)].filter((fact): fact is string => Boolean(fact));
+  const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal });
   return (
     <>
       <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
-      {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
-      {/* SW-01 P1: what the session holds for every step: its effort and its approvals, each a section of label and value. */}
-      {group.extras?.effort && group.extras.effort !== "default" ? <p data-testid="session-effort" style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{FACTS_COPY.effort(group.extras.effort)}</p> : null}
-      {group.extras?.approval_mode ? (
-        <Section label={APPROVALS_COPY.label}>
-          <p data-testid="session-approvals" style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>{approvalWithHarness(group.extras.approval_mode, group.tool)}</p>
-        </Section>
-      ) : null}
+      {/* SW-01 P1, SW-06 P4: every filled fact as a section of label and value, in the Session progression's order: effort, where it
+          worked, approvals, then setup, then what it worked until, and time, tokens and cost. A fact not recorded is left out. */}
+      {sections.filter((section) => !LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
+      {sections.filter((section) => LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
+      {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
       <Section label={PART_WINDOW_COPY.tiles}>
         <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
           {tiles.map((step) => (

@@ -1,6 +1,7 @@
-// CA-18 P2: the Session modal: its sections, and its writes through the handlers Details used.
+// CA-18 P2, SW-06 P2: the Session window, a progression: its questions in order, the review, and its writes through the handlers
+// Details used, with the same payloads as the window of fields it replaced.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tileView } from "@/dev/fixtures/detailsKinds";
@@ -8,12 +9,14 @@ import { tileView } from "@/dev/fixtures/detailsKinds";
 import type { DetailsHandlers, SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { openOptional } from "./optionalKit";
+import { next, openQuestion, questionTitle, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -25,41 +28,141 @@ function view(): SessionView {
   return { ...base, editable: { tool: "claude-code", date: "2026-10-08" }, checklist: [{ ordinal: 0, label: "Fix the mobile layout", stepId: "p3" }, { ordinal: 1, label: "Add a footer", stepId: null }], total: 2 };
 }
 
-function open(over: Partial<SessionView> = {}, h = handlers()) {
+function open(over: Partial<SessionView> = {}, h = handlers(), start?: string) {
   const onClose = vi.fn();
   const v = { ...view(), ...over };
-  render(<SessionDialog view={v} handlers={h} inBuild={[]} onClose={onClose} />);
+  render(<SessionDialog view={v} handlers={h} inBuild={[]} onClose={onClose} start={start} />);
   return { h, onClose, v };
 }
 
+/** A session made here with nothing said yet: no harness, no facts. */
+const fresh: Partial<SessionView> = { editable: { tool: null, date: "" }, extras: undefined, goal: undefined, setup: undefined, model: "" };
+
 const dialog = () => screen.getByRole("dialog");
-const save = () => fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+const save = saveProgression;
 const calls = (h: ReturnType<typeof handlers>) => NAMES.flatMap((name) => h[name].mock.calls.map((args) => [name, ...args]));
+const QUESTIONS = ["Which harness?", "Which model?", "Where did it work?", "What could it do without asking?", "What was set up first?", "What was it for?", "Time, tokens and cost"];
 
-describe("the Session modal", () => {
-  it("is the tile frame: Edit above the session's own line, Save, and its sections in order", () => {
+describe("the Session progression", () => {
+  it("asks its seven questions in order, one per screen, counting questions, then the review", () => {
+    open({}, handlers(), "harness");
+    const seen: string[] = [];
+    for (let at = 1; at <= QUESTIONS.length; at++) {
+      expect(screen.getByTestId("progression-eyebrow").textContent).toBe(`Session 2 · Question ${at} of 7`);
+      seen.push(questionTitle());
+      next();
+    }
+    expect(seen).toEqual(QUESTIONS);
+    expect(questionTitle()).toBe("Review");
+    expect(within(dialog()).getAllByTestId("review-row").map((row) => row.querySelector("label, span")?.textContent)).toEqual(QUESTIONS);
+    expect(dialog().textContent).not.toMatch(/\bStep \d+ of\b|\brun\b/);
+  });
+
+  it("opens a session that holds answers on the review, each answer with Edit, and an imported one says so", () => {
+    open({ editable: undefined });
+    expect(questionTitle()).toBe("Review");
+    const harness = within(dialog()).getAllByTestId("review-row")[0];
+    expect(harness.textContent).toContain("Claude Code");
+    expect(harness.textContent).toContain("From the import");
+    expect(within(harness).getByRole("button", { name: "Edit: Which harness?" })).toBeTruthy();
+    // A question with nothing recorded says so; Where did it work? holds nothing here.
+    expect(within(dialog()).getAllByTestId("review-row")[2].textContent).toContain("Not recorded");
+  });
+
+  it("opens a new session on question 1; the harness is required: no Skip, and Next waits", () => {
+    open(fresh);
+    expect(questionTitle()).toBe("Which harness?");
+    expect(screen.queryByTestId("progression-skip")).toBeNull();
+    expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("progression-back").textContent).toBe("Cancel");
+  });
+
+  it("an answer's Edit opens its question, and Next returns to the review", () => {
     open();
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Edit");
-    expect(screen.getByRole("dialog", { name: "Session 2" })).toBeTruthy();
+    openQuestion("Where did it work?");
+    expect(questionTitle()).toBe("Where did it work?");
+    expect(screen.getByTestId("progression-next").textContent).toBe("Review");
+    next();
+    expect(questionTitle()).toBe("Review");
+  });
+
+  it("saves the same payload as the window of fields did, for the same answers", () => {
+    // The answers CA-18's test gave the old window: a cost of 3.40 and the command it started with, on a session that ran in the background.
+    const { h } = open({ extras: { background: true } });
+    openQuestion("Time, tokens and cost");
+    const cost = within(dialog()).getByRole("textbox", { name: "What it cost" });
+    fireEvent.change(cost, { target: { value: "3.40" } });
+    fireEvent.blur(cost);
+    next();
     openOptional();
-    const text = dialog().textContent ?? "";
-    const order = ["Harness and model", "Date", "Worked until", "What it cost", "Started with", "Own copy of the code", "Ran alongside", "Setup", "Prompts shared"].map((label) => text.indexOf(label));
-    expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order]).toEqual([...order].sort((a, b) => a - b));
+    const started = within(dialog()).getByRole("textbox", { name: "Started with" });
+    fireEvent.change(started, { target: { value: "claude -p" } });
+    fireEvent.blur(started);
+    expect(calls(h)).toEqual([]);
+    save();
+    expect(h.onSessionExtras).toHaveBeenCalledTimes(1);
+    expect(h.onSessionExtras).toHaveBeenCalledWith("s2", { background: true, cost: 3.4, currency: "GBP", startedWith: "claude -p" });
   });
 
-  it("SW-01 P1: holds the session's approvals, each mode with the harness's own name for it", () => {
-    open({ tool: "Claude Code", extras: { approval_mode: "risky" } });
+  it("walks every question and writes each fact under its key through its handler", () => {
+    const { h } = open({ extras: undefined, goal: undefined }, handlers(), "harness");
+    next(); // harness: as it is
+    next(); // model
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "Cloud sandbox" }));
+    // Isolation is asked once it says where it worked.
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "Git worktree" }));
+    next();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: "Asks before risky actions · acceptEdits" }));
+    next();
+    next(); // setup
+    const condition = within(dialog()).getByRole("textbox", { name: "The condition" });
+    fireEvent.change(condition, { target: { value: "the tests pass" } });
+    fireEvent.blur(condition);
+    next();
+    next(); // time, tokens and cost
+    save();
+    expect(calls(h)).toEqual([
+      ["onSessionGoal", "s2", { condition: "the tests pass" }],
+      ["onSessionExtras", "s2", { environment: "cloud_sandbox", isolation: "worktree", approval_mode: "risky" }],
+    ]);
+  });
+
+  it("Skip stores nothing: the screen is put back as it opened, and the review says Not recorded", () => {
+    const { h } = open({ extras: undefined }, handlers(), "approvals");
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^Full access, never asks/ }));
+    fireEvent.click(screen.getByTestId("progression-skip"));
+    expect(questionTitle()).toBe("What was set up first?");
+    fireEvent.click(screen.getByTestId("progression-back"));
+    expect((within(dialog()).getByRole("radio", { name: "Not said" }) as HTMLInputElement).checked).toBe(true);
+    for (let i = 0; i < 4; i++) next();
+    expect(within(dialog()).getAllByTestId("review-row")[3].textContent).toContain("Not recorded");
+    save();
+    expect(calls(h)).toEqual([]);
+  });
+
+  it("holds the session's approvals, with the harness's own name for each mode and its note under the chosen one", () => {
+    open({ tool: "Claude Code", extras: { approval_mode: "reviewer" } });
+    openQuestion("What could it do without asking?");
     const text = dialog().textContent ?? "";
-    expect(text).toContain("Approvals");
-    expect(text).toContain("Asks before risky actions · Claude Code calls this acceptEdits");
-    // Its place is above the folded details, after the model; the access grid stays folded.
-    expect(text.indexOf("Approvals")).toBeLessThan(text.indexOf("Date"));
+    expect(text).toContain("Asks before risky actions · acceptEdits");
+    expect(text).toContain("Claude Code: it blocks risky actions rather than asking");
+    // The access grid is for a build that holds it, folded under More detail.
     expect(within(dialog()).queryByRole("group", { name: /Access/ })).toBeNull();
+    expect(within(dialog()).queryByText("More detail")).toBeNull();
   });
 
-  it("writes the date through onSessionMeta", () => {
+  it("keeps the access grid of a build that holds it under More detail on the approvals screen", () => {
+    open({ extras: { access: [{ system: "code", scope: "write" }] } });
+    openQuestion("What could it do without asking?");
+    expect(within(dialog()).getByText("More detail")).toBeTruthy();
+    expect(within(dialog()).queryByTestId("access-control")).toBeNull();
+    openOptional();
+    expect(within(dialog()).getByTestId("access-control")).toBeTruthy();
+  });
+
+  it("writes the date, under More detail, through onSessionMeta", () => {
     const { h } = open();
+    openOptional();
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "2026-10-09" } });
     fireEvent.blur(field);
@@ -70,6 +173,7 @@ describe("the Session modal", () => {
 
   it("says a day that is not one, and does not write it", () => {
     const { h } = open();
+    openOptional();
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "9 October" } });
     fireEvent.blur(field);
@@ -78,38 +182,20 @@ describe("the Session modal", () => {
     expect(calls(h)).toEqual([]);
   });
 
-  it("writes what it worked until through onSessionGoal, the whole goal", () => {
-    const { h } = open({ goal: undefined });
-    const condition = within(dialog()).getByRole("textbox", { name: "The condition" });
-    fireEvent.change(condition, { target: { value: "the tests pass" } });
-    fireEvent.blur(condition);
-    save();
-    expect(calls(h)).toEqual([["onSessionGoal", "s2", { condition: "the tests pass" }]]);
-  });
-
   it("takes a goal off with null", () => {
     const { h } = open({ goal: { condition: "the tests pass", atMost: 40 } });
+    openQuestion("What was it for?");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Remove goal" }));
     save();
     expect(calls(h)).toEqual([["onSessionGoal", "s2", null]]);
   });
 
-  it("writes cost and the command it started with as one whole entry through onSessionExtras", () => {
-    const { h } = open({ extras: { background: true } });
-    const cost = within(dialog()).getByRole("textbox", { name: "What it cost" });
-    fireEvent.change(cost, { target: { value: "3.40" } });
-    fireEvent.blur(cost);
-    const started = within(dialog()).getByRole("textbox", { name: "Started with" });
-    fireEvent.change(started, { target: { value: "claude -p" } });
-    fireEvent.blur(started);
-    save();
-    expect(h.onSessionExtras).toHaveBeenCalledTimes(1);
-    expect(h.onSessionExtras).toHaveBeenCalledWith("s2", { background: true, cost: 3.4, currency: "GBP", startedWith: "claude -p" });
-  });
-
-  it("marks a setup item Not shared (onNotShared), and ticks a prompt (onToggleSessionPrompt)", () => {
+  it("marks a setup item Not shared (onNotShared), and ticks a prompt under More detail (onToggleSessionPrompt)", () => {
     const { h, v } = open({ setup: [{ id: "su1", kind: "Skill", name: "Brand skill", description: null, notShared: false }] });
+    openQuestion("What was set up first?");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Keep private: Brand skill" }));
+    next();
+    openOptional();
     fireEvent.click(within(within(dialog()).getByRole("group", { name: "Prompts in this session" })).getAllByRole("checkbox")[1]);
     save();
     expect(calls(h)).toEqual(
@@ -123,23 +209,71 @@ describe("the Session modal", () => {
 
   it("Add to setup opens the file picker at once: it adds files, it is not a draft", () => {
     const { h } = open({ setup: [{ id: "su1", kind: "Skill", name: "Brand skill", description: null, notShared: false }] });
+    openQuestion("What was set up first?");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Add to setup" }));
     expect(h.onAddToSetup).toHaveBeenCalledWith("s2");
   });
 
-  it("Cancel and Escape write nothing", () => {
+  it("Escape with nothing changed closes and writes nothing", () => {
     const { h, onClose } = open();
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+    expect(calls(h)).toEqual([]);
+  });
+
+  it("Escape with answers not saved asks in the footer: Keep going stays, Discard closes and writes nothing", () => {
+    const { h, onClose } = open();
+    openOptional();
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "2026-10-09" } });
     fireEvent.blur(field);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
-    expect(calls(h)).toEqual([]);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId("modal-footer")).getByText("Discard your answers?")).toBeTruthy();
+    // Never a second window.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Keep going" }));
+    expect(screen.queryByText("Discard your answers?")).toBeNull();
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalled();
+    expect(calls(h)).toEqual([]);
   });
 
-  it("a session whose client names its tool shows it and does not offer to change it", () => {
+  it("Cancel on the first question closes and writes nothing", () => {
+    const { h, onClose } = open(fresh);
+    fireEvent.click(screen.getByTestId("progression-back"));
+    expect(onClose).toHaveBeenCalled();
+    expect(calls(h)).toEqual([]);
+  });
+
+  it("Enter is Next, but not in a text box of several lines; focus goes to the question and the live region says it", () => {
+    vi.useFakeTimers();
+    open({}, handlers(), "where");
+    fireEvent.keyDown(within(dialog()).getByRole("radio", { name: "Cloud sandbox" }), { key: "Enter" });
+    expect(questionTitle()).toBe("What could it do without asking?");
+    expect(document.activeElement).toBe(screen.getByTestId("progression-title"));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(document.querySelector('[data-ui="live-region"]')?.textContent).toBe("Question 4 of 7, What could it do without asking?");
+    openQuestionByEdit("What was it for?");
+    fireEvent.keyDown(within(dialog()).getByRole("textbox", { name: "The condition" }), { key: "Enter" });
+    expect(questionTitle()).toBe("What was it for?");
+  });
+
+  it("a session whose client names its harness shows it and does not offer to change it", () => {
     open({ editable: undefined });
-    expect(within(dialog()).queryByPlaceholderText("2026-10-12")).toBeNull();
+    openQuestion("Which harness?");
     expect(within(dialog()).getByText("Claude Code")).toBeTruthy();
+    next();
+    openOptional();
+    expect(within(dialog()).queryByPlaceholderText("2026-10-12")).toBeNull();
   });
 });
+
+/** From a question, back to the review, then that question's Edit. */
+function openQuestionByEdit(title: string) {
+  for (let i = 0; i < 8 && questionTitle() !== "Review"; i++) next();
+  openQuestion(title);
+}

@@ -15,11 +15,13 @@ import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { openOptional } from "./optionalKit";
+import { openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
-const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+/** SW-06: Next back to the review, then Save. */
+const save = saveProgression;
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -57,7 +59,7 @@ const renderPage = (sessionsMeta: Record<string, unknown>) => {
 describe("Session window › What it cost, Show readers and How did you work?", () => {
   it("saves a cost in pounds, labelled with the rest of the entry kept", () => {
     const onSessionExtras = mount(session({ extras: { background: true } }));
-    openOptional();
+    openQuestion("Time, tokens and cost");
     const field = screen.getByRole("textbox", { name: "What it cost" });
     fireEvent.change(field, { target: { value: "3.4" } });
     fireEvent.blur(field);
@@ -67,18 +69,18 @@ describe("Session window › What it cost, Show readers and How did you work?", 
 
   it("refuses a cost that is not a number", () => {
     const onSessionExtras = mount(session());
-    openOptional();
+    openQuestion("Time, tokens and cost");
     const field = screen.getByRole("textbox", { name: "What it cost" });
     fireEvent.change(field, { target: { value: "lots" } });
     fireEvent.blur(field);
+    expect(screen.getByText(/Cost: 0 to/)).toBeTruthy();
     save();
     expect(onSessionExtras).not.toHaveBeenCalled();
-    expect(screen.getByText(/Cost: 0 to/)).toBeTruthy();
   });
 
   it("has Show readers off by default, and turns it on", () => {
     const onSessionExtras = mount(session({ extras: { cost: 2, currency: "GBP" } }));
-    openOptional();
+    openQuestion("Time, tokens and cost");
     const box = screen.getByRole("checkbox", { name: "Show readers" }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     fireEvent.click(box);

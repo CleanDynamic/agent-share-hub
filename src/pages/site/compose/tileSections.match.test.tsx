@@ -47,7 +47,16 @@ const detailsLabels = (): string[] => screen.getAllByTestId("details-section").m
 /** Details' section, and the window field that holds it. */
 const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it cost", "At the same time as": "Ran alongside" };
 
-const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file"].includes(kind));
+const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session"].includes(kind));
+
+/** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */
+const SESSION_REVIEW_AS: Record<string, string> = {
+  "Harness and model": "Which harness?",
+  "Worked until": "What was it for?",
+  "Cost and tokens": "Time, tokens and cost",
+  "At the same time as": "Ran alongside",
+  Setup: "What was set up first?",
+};
 
 describe("a tile's window and its Details share their sections (CA-18)", () => {
   it.each(WINDOW_KINDS)("%s: every section Details draws is in the window, in the same order", (kind) => {
@@ -65,6 +74,19 @@ describe("a tile's window and its Details share their sections (CA-18)", () => {
     expect(missing, `${kind}: in Details but not in its window`).toEqual([]);
     const found = at.filter((position): position is number => position !== null);
     expect(found, `${kind}: the order differs`).toEqual([...found].sort((a, b) => a - b));
+  });
+
+  it("session (SW-06): every section Details draws is on the progression's review, a question or a field under More detail", () => {
+    const view = tileView("session", "full");
+    render(<DetailsPanel phone={false} view={view} build={buildFacts} {...handlers()} />);
+    const drawn = detailsLabels();
+    expect(drawn.length).toBeGreaterThan(0);
+    cleanup();
+    render(<TileEditDialog view={view} handlers={handlers()} inBuild={[]} onClose={vi.fn()} />);
+    // The review asks in the progression's order (README Decision 6), not Details': only that each is there is held.
+    openOptional();
+    const at = positions(screen.getByRole("dialog"), drawn.map((label) => SESSION_REVIEW_AS[label] ?? label));
+    expect(drawn.filter((_, i) => at[i] === null)).toEqual([]);
   });
 
   it("a prompt: the prompt window has the sections Details draws, in order", () => {

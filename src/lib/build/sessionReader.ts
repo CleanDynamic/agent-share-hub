@@ -1,0 +1,44 @@
+// SW-06 Part 4: what a reader sees of a session in its window on the build page, as sections of label and value, in the order the
+// Session progression asks them (README Decision 8): the model's effort, where it worked, its approvals, what it worked until,
+// then time, tokens and cost. Harness, model and date are the facts line above them; setup and the steps follow. A fact that was
+// not recorded is left out; nothing about questions, Skip or Not recorded reaches a reader. PURE.
+
+import { APPROVALS_COPY } from "./agentFields";
+import { approvalWithHarness } from "./harnessMap";
+import { goalLine, type SessionGoal } from "./making";
+import { environmentLine } from "./sessionAccess";
+import { FACTS_COPY, type SessionExtras } from "./sessionFacts";
+import { SESSION_EFFORT_LABEL } from "./tileExtras";
+
+export const SESSION_READER_COPY = {
+  effort: "Reasoning effort",
+  where: "Where it worked",
+  approvals: APPROVALS_COPY.label,
+  goal: "Worked until",
+  cost: "Time, tokens and cost",
+  minutes: (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
+} as const;
+
+export interface SessionReaderSection {
+  key: "effort" | "where" | "approvals" | "goal" | "cost";
+  label: string;
+  value: string;
+}
+
+/** The session's filled facts, each a section, in the progression's order. Tokens and cost only when the builder shows readers the cost. */
+export function sessionReaderSections({ tool, extras = {}, goal }: { tool: string | null; extras?: SessionExtras; goal?: SessionGoal | null }): SessionReaderSection[] {
+  const out: SessionReaderSection[] = [];
+  if (extras.effort && extras.effort !== "default") out.push({ key: "effort", label: SESSION_READER_COPY.effort, value: SESSION_EFFORT_LABEL[extras.effort] });
+  const where = environmentLine(extras);
+  if (where) out.push({ key: "where", label: SESSION_READER_COPY.where, value: where });
+  if (extras.approval_mode) out.push({ key: "approvals", label: SESSION_READER_COPY.approvals, value: approvalWithHarness(extras.approval_mode, tool) });
+  if (goal?.condition.trim() || goal?.target) out.push({ key: "goal", label: SESSION_READER_COPY.goal, value: goalLine(goal).replace(/^Worked until /, "") });
+  const shown = extras.showCost === true;
+  const cost = [
+    extras.ms !== undefined ? SESSION_READER_COPY.minutes(Math.round((extras.ms / 60_000) * 10) / 10) : null,
+    shown && extras.tokens !== undefined ? FACTS_COPY.tokens(extras.tokens) : null,
+    shown && extras.cost !== undefined ? FACTS_COPY.cost(extras.cost, extras.currency ?? "GBP") : null,
+  ].filter((part): part is string => part !== null);
+  if (cost.length > 0) out.push({ key: "cost", label: SESSION_READER_COPY.cost, value: cost.join(" · ") });
+  return out;
+}

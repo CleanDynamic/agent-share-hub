@@ -2,6 +2,8 @@
 
    `window=` takes agent, check, code, dataset, decision, manual, repo, result, system-prompt, tool, prompt (the prompt's window),
    session, or edit-<kind> for a saved tile of that kind in the edit window (tool, code, check, agent, decision, result, ...).
+   SW-06: `&question=<id>` opens the Session progression on one question (harness, model, where, approvals, setup, goal, cost)
+   or on `review`; without it the session opens on its review, as a session that holds answers does.
    Nothing is written anywhere. */
 
 import { useSearchParams } from "react-router-dom";
@@ -52,7 +54,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
       {which === "system-prompt" ? <AddSystemPromptDialog {...common} prompts={STEP_CHOICES} session="s1" onAdd={noop} /> : null}
       {which === "tool" ? <AddToolDialog {...common} onAdd={noop} /> : null}
       {which === "prompt" ? <FullPromptWindow steps={list.steps} names={list.names} openId="p3" mode="maker" onTitle={noop} onChanges={noop} onNavigate={noop} onClose={noop} onExtras={noop} /> : null}
-      {which === "session" ? <SessionDialog view={tileView("session", "full") as SessionView} handlers={handlers} inBuild={[]} onClose={noop} /> : null}
+      {which === "session" ? <SessionDialog view={{ ...(tileView("session", "full") as SessionView), editable: { tool: "claude-code", date: "2026-10-08" } }} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} /> : null}
       {edit ? <TileEditDialog view={edit} handlers={handlers} inBuild={[]} onClose={noop} /> : null}
     </div>
   );

@@ -25,6 +25,7 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 
 import { LoadingBlocks } from "./LoadingBlocks";
 import { tileStyle } from "./tileRecipes";
+import { PROGRESS_TRACK, progressFill } from "./modalRecipes";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 
@@ -114,7 +115,6 @@ export function WrittenPrompt({ text, files }: { text: string; files?: readonly 
 }
 
 const ROW: CSSProperties = { display: "flex", alignItems: "center", gap: 12, marginTop: 4, minWidth: 0 };
-const BAR: CSSProperties = { flex: "1 1 auto", minWidth: 0, height: 4, borderRadius: 2, background: t.hairline, overflow: "hidden" };
 const COUNT: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, fontWeight: 400, lineHeight: "normal", color: t.label, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" };
 const STOP: CSSProperties = {
   appearance: "none",
@@ -141,8 +141,8 @@ export function ImportProgress({ progress, onStop }: { progress?: { done: number
   const filled = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
   return (
     <div data-testid="import-progress" style={ROW}>
-      <div role="progressbar" aria-label="Importing" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} style={BAR}>
-        <div data-testid="import-bar-fill" style={{ width: `${filled * 100}%`, height: "100%", background: t.text2 }} />
+      <div role="progressbar" aria-label="Importing" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} style={PROGRESS_TRACK}>
+        <div data-testid="import-bar-fill" style={progressFill(filled)} />
       </div>
       <span data-testid="import-count" style={COUNT}>
         {IMPORTING_COPY.count(done, total)}

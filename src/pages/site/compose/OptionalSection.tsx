@@ -113,6 +113,10 @@ export interface OptionalSectionProps {
   children: ReactNode;
   /** The body's side padding to run the rules across: the section reaches the window's edges and pads its own rows back in. */
   bleed?: number;
+  /** SW-06: the toggle's words in place of the count ("More detail"). */
+  heading?: string;
+  /** SW-06: stays folded to its one line when it opens, even when a field holds a value. */
+  folded?: boolean;
 }
 
 /** What opening has to do once its fields are drawn: where the frame stood, and where focus goes. */
@@ -121,7 +125,7 @@ type Opening = { heightBefore: number; scrollTop: number; byKey: boolean; focusA
 const FOCUSABLE = "input, textarea, select, button, [tabindex]:not([tabindex='-1'])";
 
 /** The section: its toggle row, and under it, when open, its fields. Draws nothing when it has no field. */
-export function OptionalSection({ children, bleed = 0 }: OptionalSectionProps) {
+export function OptionalSection({ children, bleed = 0, heading, folded = false }: OptionalSectionProps) {
   const context = useModalInset();
   const phone = useIsPhone();
   const uid = useId();
@@ -129,7 +133,7 @@ export function OptionalSection({ children, bleed = 0 }: OptionalSectionProps) {
   const filled = rows.filter((row) => Boolean(row.props.summary && row.props.summary.trim())).length;
   const forced = rows.findIndex((row) => row.props.forceOpen);
 
-  const [open, setOpen] = useState(() => filled > 0 || forced >= 0);
+  const [open, setOpen] = useState(() => (!folded && filled > 0) || forced >= 0);
   /** The fields are drawn: while the section is open, and while they lift out. */
   const [shown, setShown] = useState(open);
   const section = useRef<HTMLElement>(null);
@@ -272,7 +276,7 @@ export function OptionalSection({ children, bleed = 0 }: OptionalSectionProps) {
   // A field that held nothing now holds a value while the section is shut (an import filled it): open.
   const held = useRef(filled);
   useEffect(() => {
-    if (held.current === 0 && filled > 0 && !open) openIt(false);
+    if (!folded && held.current === 0 && filled > 0 && !open) openIt(false);
     held.current = filled;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filled]);
@@ -307,7 +311,7 @@ export function OptionalSection({ children, bleed = 0 }: OptionalSectionProps) {
             data-ring-inset=""
             style={OPTIONAL.toggle(inset, hovered, phone, state.focusVisible)}
           >
-            <span data-testid="optional-count" style={OPTIONAL.heading}>{OPTIONAL_COPY.details(rows.length)}</span>
+            <span data-testid="optional-count" style={OPTIONAL.heading}>{heading ?? OPTIONAL_COPY.details(rows.length)}</span>
             <span style={OPTIONAL.tail}>
               <span aria-hidden="true" style={{ ...OPTIONAL.chevron(open), transition: move(BASE) }}>
                 <Glyph name="chevd" size={size.icon} />

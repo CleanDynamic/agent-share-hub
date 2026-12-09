@@ -510,7 +510,8 @@ export function EffortControl({ id, extras, phone, onChange }: { id: string; ext
 /* ── SV-30 P4: where it ran, how it was kept apart, and what it could reach ── */
 
 export const environmentHeld = (extras: SessionExtras): string | null => (extras.environment ? ENVIRONMENT_LABEL[extras.environment] : null);
-export function EnvironmentControl({ id, extras, phone, onChange }: { id: string; extras: SessionExtras; phone: boolean; onChange: (change: SessionExtras) => void }) {
+export function EnvironmentControl({ id, extras, phone, onChange, progressive = false }: { id: string; extras: SessionExtras; phone: boolean; onChange: (change: SessionExtras) => void; /** SW-06: isolation and installing are asked only once it says where it ran (or already hold an answer). */ progressive?: boolean }) {
+  const more = !progressive || extras.environment !== undefined || extras.isolation !== undefined || extras.can_install !== undefined;
   return (
     <>
       <span style={text(textStep.meta, 500, t.text2)}>Where it ran</span>
@@ -522,19 +523,23 @@ export function EnvironmentControl({ id, extras, phone, onChange }: { id: string
         onChange={(environment) => onChange({ ...extras, environment: environment === "unsaid" ? undefined : environment })}
         rows={[{ value: "unsaid", label: "Not said" }, ...ENVIRONMENTS.map((value) => ({ value, label: ENVIRONMENT_LABEL[value] }))]}
       />
-      <span style={text(textStep.meta, 500, t.text2)}>Isolation</span>
-      <ChoiceRows<Isolation | "unsaid">
-        label="Isolation"
-        name={`isolation-${id}`}
-        phone={phone}
-        value={extras.isolation ?? "unsaid"}
-        onChange={(isolation) => onChange({ ...extras, isolation: isolation === "unsaid" ? undefined : isolation })}
-        rows={[{ value: "unsaid", label: "Not said" }, ...ISOLATIONS.map((value) => ({ value, label: ISOLATION_LABEL[value] }))]}
-      />
-      <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, cursor: "pointer" }}>
-        <Checkbox checked={extras.can_install === true} onChange={(event) => onChange({ ...extras, can_install: event.target.checked ? true : undefined })} />
-        <span style={text(textStep.body, 400, t.text)}>Could install packages</span>
-      </label>
+      {more ? (
+        <>
+          <span style={text(textStep.meta, 500, t.text2)}>Isolation</span>
+          <ChoiceRows<Isolation | "unsaid">
+            label="Isolation"
+            name={`isolation-${id}`}
+            phone={phone}
+            value={extras.isolation ?? "unsaid"}
+            onChange={(isolation) => onChange({ ...extras, isolation: isolation === "unsaid" ? undefined : isolation })}
+            rows={[{ value: "unsaid", label: "Not said" }, ...ISOLATIONS.map((value) => ({ value, label: ISOLATION_LABEL[value] }))]}
+          />
+          <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, cursor: "pointer" }}>
+            <Checkbox checked={extras.can_install === true} onChange={(event) => onChange({ ...extras, can_install: event.target.checked ? true : undefined })} />
+            <span style={text(textStep.body, 400, t.text)}>Could install packages</span>
+          </label>
+        </>
+      ) : null}
     </>
   );
 }

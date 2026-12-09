@@ -74,6 +74,8 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { TEXT_LINK_BOX } from "./tileRecipes";
+import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
+import { SHEET_TOP_GAP } from "@/components/phone/BottomSheet";
 
 /* ── sizes ── */
 
@@ -205,6 +207,58 @@ export const footerStyle = (phone: boolean): CSSProperties => ({
 
 /** The footer's note, at the left: it takes the room the buttons leave. */
 export const FOOT_NOTE: CSSProperties = { ...NOTE, flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" };
+
+/* ── SW-06: the progression window ── */
+
+/** The progression's head: the window's header on a computer; on a phone the step sheet's (`FullPromptWindow`), which pads itself. */
+export const progressionHeader = (phone: boolean): CSSProperties => (phone ? { ...HEADER, padding: "4px 0 16px" } : HEADER);
+
+/** The progression's eyebrow, "Session 2 · Question 3 of 7": the subtitle recipe, set above the title. */
+export const EYEBROW_LINE: CSSProperties = { ...SUBTITLE, margin: `0 0 ${space[1]}px` };
+
+/** A progress bar's track: the import bar's (`ImportingPieces.tsx`), 4 tall, radius 2, on `--hairline`. */
+export const PROGRESS_TRACK: CSSProperties = { flex: "1 1 auto", minWidth: 0, height: 4, borderRadius: 2, background: t.hairline, overflow: "hidden" };
+/** Its fill, `--text2`, to `share` (0 to 1) of the track. */
+export const progressFill = (share: number): CSSProperties => ({ width: `${Math.min(1, Math.max(0, share)) * 100}%`, height: "100%", background: t.text2 });
+/** The bar's row under the progression's head: the header's side padding on a computer, the sheet's own on a phone. */
+export const progressRow = (phone: boolean): CSSProperties => ({ display: "flex", flexShrink: 0, padding: phone ? `0 0 ${space[3]}px` : `0 ${MODAL_PAD}px ${space[3]}px` });
+/**
+ * A body that keeps the height of the tallest screen it has shown, so the footer does not jump: on a computer that height is its
+ * basis, and it still gives way to a window cut short by the screen (it scrolls); on a phone the sheet scrolls, so it is a floor.
+ */
+export const keptHeight = (phone: boolean, tallest: number): CSSProperties =>
+  phone ? { ...bodyStyle(true), flex: "1 0 auto", minHeight: tallest } : { ...bodyStyle(false), flex: tallest > 0 ? `0 1 ${tallest}px` : "1 1 auto" };
+/** The answer on a review row, and what it came from after it in `--label`. */
+export const REVIEW_ANSWER: CSSProperties = { ...type(textStep.body, 400, t.text, 19), flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" };
+export const REVIEW_NOTE: CSSProperties = type(textStep.body, 400, t.label, 19);
+/** A review row's content: the answer, then Edit at the right. */
+export const REVIEW_LINE: CSSProperties = { display: "flex", alignItems: "baseline", gap: space[3], minWidth: 0 };
+/**
+ * Prompt 24's step sheet on a phone (`FullPromptWindow`, and SW-06's progression): a full sheet 59 below the top, on Card, radius
+ * 16 at the top, its foot at the keyboard's top (`bottom`).
+ */
+export const stepSheetStyle = (bottom: number, layer: number): CSSProperties => ({
+  position: "fixed",
+  zIndex: layer,
+  left: 0,
+  right: 0,
+  bottom,
+  top: SHEET_TOP_GAP,
+  boxSizing: "border-box",
+  overflowY: "auto",
+  padding: "16px 16px 0",
+  borderRadius: `${PHONE_SHEET_RADIUS}px ${PHONE_SHEET_RADIUS}px 0 0`,
+  background: t.module,
+  color: t.text,
+  fontFamily: FIGTREE,
+});
+/** The window's one column: the head, the body, and the footer (pushed to the sheet's foot on a phone; under a body that scrolls on a computer). */
+export const windowColumn = (phone: boolean): CSSProperties => (phone ? { display: "flex", flexDirection: "column", minHeight: "100%" } : { display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto" });
+/** A footer at the foot of a sheet's column, over the bottom inset. */
+export const footAtSheetEnd = (phone: boolean): CSSProperties => ({ ...footerStyle(phone), ...(phone ? { paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null) });
+/** The footer's two sides: Back at the left, Skip and Next at the right. */
+export const FOOT_SIDE: CSSProperties = { display: "flex", alignItems: "center", gap: space[2], flexWrap: "wrap" };
+export const FOOT_SPLIT: CSSProperties = { display: "flex", alignItems: "center", gap: space[2], flex: "1 1 auto", minWidth: 0, justifyContent: "space-between", flexWrap: "wrap" };
 
 /* ── icon button ── */
 
