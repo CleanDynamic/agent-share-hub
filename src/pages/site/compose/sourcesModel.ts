@@ -7,17 +7,18 @@
 
    A file's note is "opened in session {n}" when its node names a session that
    is in the build, and "added by you" otherwise. A file a step makes is noted
-   "made in step {n}". */
+   "made in step {n}", and (SW-04) a file sent with a step's message "sent with
+   step {n}". */
 
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { sessionDetailLines, sessionFactsLine, togetherLine } from "@/lib/build/sessionFacts";
-import { FILE_TYPE, groupKey, groupKind, madeByOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { attachmentOwners, FILE_TYPE, groupKey, groupKind, madeByOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { detectExportSource } from "@/lib/build/lovable";
 import { goalLine, toolLabel } from "@/lib/build/making";
 import type { SessionSummary, UnfinishedSession } from "@/lib/build/sessions";
 import { matchesProjectFile, toolFor, toolName } from "@/lib/tools/registry";
 import { isSetupPayload } from "@/lib/build/setup";
-import type { BuildNode } from "@/lib/build/types";
+import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { nextSessionNumber } from "@/lib/build/sessionNumbers";
 import { sessionApp, sessionDate, sessionSource } from "@/pages/site/drafts/draftsModel";
 
@@ -331,6 +332,8 @@ export function sourceSessions(
 /** The build's files, from its top-level file nodes. */
 export function sourceFiles(tree: readonly BuildNode[], groups: readonly SessionGroup[], steps: readonly Step[] = []): SourceFile[] {
   const numbers = new Map(flatten(steps).map((step) => [step.id, step.number]));
+  // SW-04: a file sent with a prompt's message, as the List draws it inside that prompt.
+  const sentWith = attachmentOwners(tree as readonly NodeTree[]);
   return tree
     // CA-04 P4: a session's setup is not a file of the build.
     .filter((node) => node.type === FILE_TYPE && node.parent_id === null && !isSetupPayload(node.payload))
@@ -341,6 +344,8 @@ export function sourceFiles(tree: readonly BuildNode[], groups: readonly Session
       const maker = madeByOf(node);
       const made = maker ? numbers.get(maker) : undefined;
       if (made) return { id: node.id, name, note: `made in step ${made}` };
+      const sent = numbers.get(sentWith.get(node.id) ?? "");
+      if (sent) return { id: node.id, name, note: `sent with step ${sent}` };
       return { id: node.id, name, note: from ? `opened in session ${from.number}` : "added by you" };
     });
 }

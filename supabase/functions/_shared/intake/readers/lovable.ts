@@ -40,7 +40,7 @@ import type { DetectedFormat } from "../parsers/lovable.ts";
  * a field filled differently. Not for a comment or a refactor whose output is
  * identical: the number exists to tell a stale proposal from a current one.
  */
-export const READER_VERSION = "1.0.0";
+export const READER_VERSION = "1.1.0";
 
 /**
  * Where each schema was read from, and when.

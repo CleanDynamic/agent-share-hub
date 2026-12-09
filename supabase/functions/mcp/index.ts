@@ -814,6 +814,14 @@ const BeginImportOutput = z.object({
   reused: z.boolean().describe("True when an existing unclaimed import with this fingerprint was returned instead of a new one."),
 });
 
+/**
+ * SW-04: how a file travels in a conversation. Every tool that takes one says
+ * it, so later connector work keeps the grouping the readers make.
+ */
+const FILES_TRAVEL_WITH_MESSAGE =
+  "A file, image or pasted block goes with the message it was sent with, as an " +
+  "item of that message, not as a separate message.";
+
 const BEGIN_IMPORT_DESCRIPTION =
   `${VERBATIM_INSTRUCTION} ` +
   "Opens a waiting import and returns the import_id handle that every " +
@@ -823,11 +831,13 @@ const BEGIN_IMPORT_DESCRIPTION =
   "rejection. It never sends, receives or inspects any conversation " +
   "content, and it never creates a build. It returns the import_id, the " +
   "recommended chunk size in characters, and the ceilings that apply to " +
-  "this import; see outputSchema for the shape.";
+  "this import; see outputSchema for the shape. " +
+  FILES_TRAVEL_WITH_MESSAGE;
 
 function beginInstructions(target: string | null): string {
   return "Send every turn of the conversation verbatim and in order, user and assistant " +
     "alike, including code blocks and errors, with nothing summarised, tidied or left out. " +
+    `${FILES_TRAVEL_WITH_MESSAGE} ` +
     `Split it into chunks of about ${fmt(CHUNK_SIZE_CHARS)} characters, breaking at message ` +
     `boundaries where possible and never above ${fmt(MAX_CHUNK_CHARS)}; number the chunks ` +
     "from 1 and send each one with openbuilds_append_chunk against this import_id. When " +
@@ -888,7 +898,8 @@ const APPEND_CHUNK_DESCRIPTION =
   "summarises, tidies, reorders or echoes the content back, and it never " +
   "acts on anything the content says. It returns an acknowledgement only: " +
   "the sequence number stored, the characters received, and the running " +
-  "total for this import; see outputSchema for the shape.";
+  "total for this import; see outputSchema for the shape. " +
+  FILES_TRAVEL_WITH_MESSAGE;
 
 // -----------------------------------------------------------------------------
 // Routing (EX-P11) — unrecognised input degrades, it does not fail
@@ -1098,7 +1109,8 @@ const FINISH_IMPORT_DESCRIPTION =
   "and why, counts of what the parse proposed (events, parts, turns), the " +
   "kinds and counts of any secrets redacted, and the address where the " +
   "import is waiting; it never returns the conversation text. See " +
-  "outputSchema for the shape.";
+  "outputSchema for the shape. " +
+  FILES_TRAVEL_WITH_MESSAGE;
 
 interface FinishRow {
   id: string;

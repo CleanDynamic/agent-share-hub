@@ -79,6 +79,18 @@ describe("sourceFiles and librarySources", () => {
     expect(rows.map((r) => r.note)).toEqual(["made in step 2", "added by you"]);
   });
 
+  it("SW-04: notes a file sent with a step's message with the step's number", () => {
+    const node = (id: string, type: string, payload: object) => ({ id, type, parent_id: null, payload }) as unknown as BuildNode;
+    const tree = [
+      node("p3", "prompt", { text: "Look", uses: [{ kind: "file", node_id: "f1" }] }),
+      node("f1", "document", { title: "shot.png", attached: true }),
+      node("f2", "document", { title: "out.png", made_by: "p3" }),
+      node("f3", "document", { title: "logo.png" }),
+    ];
+    const rows = sourceFiles(tree, [group({})], [step({ id: "p3", number: "3" })]);
+    expect(rows.map((r) => [r.name, r.note])).toEqual([["shot.png", "sent with step 3"], ["out.png", "made in step 3"], ["logo.png", "added by you"]]);
+  });
+
   it("lists every finished session: waiting, in this draft, in other drafts and expired, none hidden", () => {
     const rows = librarySources(
       [

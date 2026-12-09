@@ -105,6 +105,43 @@ describe("addSessionToBuild", () => {
     expect(requests().filter((r) => r.method === "POST" && r.path.startsWith("/rest/v1/build_nodes"))).toHaveLength(3);
   });
 
+  it("SW-04: writes each prompt with its group in one batch, the files placed as the reader said", async () => {
+    startAuditBackend({
+      schema: REPO_SCHEMA,
+      seed: (rows) => {
+        const big = rows.import_sessions.find((r) => r.id === LONG) as { proposal: { events: Record<string, unknown>[] } };
+        // 99 plain prompts, then one with two files sent and one made: the group does not fit after them, so it starts the next batch.
+        big.proposal.events = [
+          ...Array.from({ length: 99 }, (_, at) => ({ kind: "prompt", ordinal: at + 1, payload: { text: `p${at}` }, source_ref: { source: "claude", session_id: LONG, index: at + 1 } })),
+          {
+            kind: "prompt",
+            ordinal: 100,
+            payload: {
+              text: "Look\n\n[files on this turn: a.png, b.md]",
+              items: [
+                { role: "sent", name: "a.png", text: null, mime: null, size: null },
+                { role: "sent", name: "b.md", text: null, mime: null, size: null },
+                { role: "made", name: "out.png", text: null, mime: null, size: null },
+              ],
+            },
+            source_ref: { source: "claude", session_id: LONG, index: 100 },
+          },
+        ];
+      },
+    });
+    const { requests } = await import("./__audit__/fakeSupabase");
+    await addSessionToBuild(LONG, { kind: "existing", buildId: DRAFT });
+    const posts = requests().filter((r) => r.method === "POST" && r.path.startsWith("/rest/v1/build_nodes"));
+    expect(posts).toHaveLength(2);
+    const nodes = nodesOf(DRAFT);
+    expect(nodes).toHaveLength(103);
+    const look = nodes.find((row) => (row.payload as { text?: string }).text === "Look") as { id: string; payload: { uses: { node_id: string }[] } };
+    const files = nodes.filter((row) => row.type === "document");
+    expect(files.map((row) => (row.payload as { title: string }).title)).toEqual(["a.png", "b.md", "out.png"]);
+    expect(look.payload.uses.map((use) => use.node_id)).toEqual(files.slice(0, 2).map((row) => row.id));
+    expect((files[2].payload as { made_by: string }).made_by).toBe(look.id);
+  });
+
   it("SV-30 P6: stores the import's turn count with the session's entry when it is added, as From the run", async () => {
     startAuditBackend({ schema: REPO_SCHEMA });
     await addSessionToBuild(WAITING, { kind: "existing", buildId: DRAFT });

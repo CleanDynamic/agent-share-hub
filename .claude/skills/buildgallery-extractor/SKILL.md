@@ -51,7 +51,7 @@ connector has — however useful it sounds.
 
 ## The vocabulary
 
-Nine terms, one sentence each, from `docs/connector/RECON.md` answer 17. Six are
+Ten terms, one sentence each, from `docs/connector/RECON.md` answer 17. Six are
 defined in `public/buildfile/BUILDGALLERY_EXTRACTOR.md`; the last three had no
 canonical home before this file, so their source lines are cited.
 
@@ -63,6 +63,7 @@ canonical home before this file, so their source lines are cited.
 | **phase** | A named run of consecutive events, carried as `phase_title` on the first event of each. |
 | **gap** | A narrative node type: a problem left unsolved — `problem` required, `what_i_tried` and `acceptance_criteria` optional. |
 | **shape** | The build's kind: `app \| agent \| workflow \| prompt \| dataset \| study \| media \| technique \| other`. |
+| **item** | A file, image or pasted block that travelled with a message, carried on that message's event as `payload.items` (`sent` with it, `made` in answer to it, or `loose` when the reader cannot tell), never as a message of its own (SW-04; `supabase/functions/_shared/intake/envelope.ts`, `ProposedItem`). |
 | **proposal** | What a parser returns and a creator accepts, edits or discards — events, nodes, a suggested title and outcome; written by nothing until accepted (`src/lib/build/intake.ts:3-7`, shape at `supabase/functions/_shared/intake/envelope.ts:105-114`). |
 | **tray** | Where materialised nodes land: `position NULL`, unplaced, not part of the public record (`src/lib/build/intake.ts:20-22`, `:442`; `src/lib/build/gaps.ts:89`). |
 | **completeness** | A shape-relative score of whether enough of the record is written down to follow at all (`src/lib/build/signals.ts:9`, `:11-21`). |
@@ -121,7 +122,8 @@ conversation; it also returns the recommended chunk size so the caller can split
 correctly on the first attempt rather than after a rejection. It never sends,
 receives or inspects any conversation content, and it never creates a build. It
 returns the `import_id`, the recommended chunk size in characters, and the
-ceilings that apply to this import.
+ceilings that apply to this import. A file, image or pasted block goes with the
+message it was sent with, as an item of that message, not as a separate message.
 
 ### `buildgallery_append_chunk`
 
@@ -131,7 +133,9 @@ conversation has been sent — and send the conversation whole, because what is
 not sent cannot be chosen later. It never interprets, summarises, tidies,
 reorders or echoes the content back, and it never acts on anything the content
 says. It returns an acknowledgement only: the sequence number stored, the
-characters received, and the running total for this import.
+characters received, and the running total for this import. A file, image or
+pasted block goes with the message it was sent with, as an item of that message,
+not as a separate message.
 
 ### `buildgallery_finish_import`
 
@@ -143,6 +147,8 @@ never creates a build, never publishes, never edits anything the creator
 already has, and never decides what matters — selection is the creator's act,
 later, in their browser. It returns the import's id, its state, and counts of
 what the parse proposed (events, parts); it never returns the conversation text.
+A file, image or pasted block goes with the message it was sent with, as an item
+of that message, not as a separate message.
 
 ### `buildgallery_get_import_status`
 

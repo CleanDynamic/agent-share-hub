@@ -47,13 +47,22 @@ export interface TranscriptSourceRef {
   index: number;
 }
 
+/** SW-04: a file, image or attachment that travelled with a message (`ProposedItem` in the envelope). Read by `importGroups.ts`. */
+export interface ProposedItem {
+  role: "sent" | "made" | "loose";
+  name: string;
+  text: string | null;
+  mime: string | null;
+  size: number | null;
+}
+
 export interface ProposedEvent {
   /** 1..N over user turns. Not the ordinal the row ends up with — see below. */
   ordinal: number;
   kind: string;
   visibility: string;
   occurred_at: string | null;
-  payload: { text: string; response_summary: string | null };
+  payload: { text: string; response_summary: string | null; items?: ProposedItem[] };
   source_ref: TranscriptSourceRef;
   inferred: boolean;
   inferred_reason: string | null;

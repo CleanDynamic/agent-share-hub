@@ -34,6 +34,26 @@ export interface SourceRef<Source extends string = string> {
   index: number;
 }
 
+/**
+ * SW-04: a file, image or pasted block that travelled with a message, as the
+ * export records it. Carried as data beside the turn's text, which keeps
+ * whatever markers the reader writes there, so a client that does not read
+ * `items` sees exactly what it saw before.
+ *
+ *   sent   the builder sent it with this message
+ *   made   the harness wrote or returned it in answer to this message
+ *   loose  the reader cannot tell which message it belongs to; it sits on the
+ *          turn it was found on, and the client asks rather than guesses
+ */
+export interface ProposedItem {
+  role: "sent" | "made" | "loose";
+  name: string;
+  /** The text the export carried for it (a Claude.ai attachment's extracted_content); null when it carried none. */
+  text: string | null;
+  mime: string | null;
+  size: number | null;
+}
+
 /** Maps to a build_events row. `ordinal` is renumbered against the build on write. */
 export interface ProposedEvent<
   Source extends string = string,
@@ -43,7 +63,7 @@ export interface ProposedEvent<
   kind: Kind;
   visibility: "folded";
   occurred_at: string | null;
-  payload: { text: string; response_summary: string | null };
+  payload: { text: string; response_summary: string | null; items?: ProposedItem[] };
   source_ref: SourceRef<Source>;
   inferred: boolean;
   inferred_reason: string | null;

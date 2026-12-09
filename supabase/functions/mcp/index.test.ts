@@ -3692,3 +3692,41 @@ Deno.test("EX-P19: what extract keeps from BUILDGALLERY_EXTRACTOR.md is still in
     inPrompt = p;
   }
 });
+
+// -----------------------------------------------------------------------------
+// SW-04 — a message's files travel with it
+// -----------------------------------------------------------------------------
+
+Deno.test("SW-04: two files sent with one message land as one group: items of that message's prompt, not messages of their own", async () => {
+  const exported = JSON.stringify([{
+    name: "Grouped",
+    updated_at: "2026-05-04T10:00:00Z",
+    chat_messages: [
+      {
+        sender: "human",
+        created_at: "2026-05-04T09:00:00Z",
+        content: [{ type: "text", text: "Compare these two." }],
+        attachments: [{ file_name: "notes.md", file_type: "text/markdown", file_size: 9, extracted_content: "the notes" }],
+        files: [{ file_name: "shot.png", file_uuid: "f-1" }],
+      },
+      { sender: "assistant", created_at: "2026-05-04T09:01:00Z", content: [{ type: "text", text: "Compared." }] },
+    ],
+  }]);
+  const { result, last } = await finish(1, { 1: exported });
+
+  assertEquals(result?.isError, undefined, text(result));
+  assertEquals(last.payload!.reader_id, "claude");
+  const events = (last.payload!.proposal as { events: Array<{ payload: { text: string; items?: Array<{ role: string; name: string }> } }> }).events;
+  assertEquals(events.length, 2, "one event per message: the files are not messages");
+  assertEquals(events[0].payload.items?.map((item) => [item.role, item.name]), [["sent", "notes.md"], ["sent", "shot.png"]]);
+  assertEquals(events[1].payload.items, undefined);
+});
+
+Deno.test("SW-04: the tools that take a conversation, and begin's instructions, say a file goes with the message it was sent with", async () => {
+  const sentWith = "goes with the message it was sent with, as an item of that message, not as a separate message";
+  const tools = await listTools();
+  for (const name of ["openbuilds_begin_import", "openbuilds_append_chunk", "openbuilds_finish_import"]) {
+    const tool = tools.find((candidate) => candidate.name === name)!;
+    assertStringIncludes(tool.description as string, sentWith, name);
+  }
+});
