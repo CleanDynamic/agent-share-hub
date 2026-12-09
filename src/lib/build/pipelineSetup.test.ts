@@ -56,14 +56,14 @@ describe("the support bot's eval harness", () => {
   });
 
   it("adds the CI gate and the rule it dropped, in that order", () => {
-    const gate = lines.findIndex((line) => line.startsWith("Add a CI gate in GitHub Actions on every pull request that fails when a case goes from always pass to always fail over 3 runs."));
+    const gate = lines.findIndex((line) => line.startsWith("Add a CI gate in GitHub Actions on every pull request that fails when a case goes from always pass to always fail over 3 rounds."));
     expect(gate).toBeGreaterThan(-1);
     expect(lines[gate]).toContain("Treat a missing result as a failure.");
     expect(lines[gate + 1]).toBe("Don't fail on any regression from one run: a correct answer failed on judge noise.");
   });
 
   it("puts the newest run in Results to beat, and the lines in their order", () => {
-    expect(prompt).toContain("Newest run: main-embedding-search, 54 of 60 runs (20 cases × 3) (search by meaning).");
+    expect(prompt).toContain("Newest round: main-embedding-search, 54 of 60 rounds (20 cases × 3) (search by meaning).");
     const order = ["Collect test cases", "Read the failures first", "Grade with", "Run each case", "Add a CI gate", "Results to beat"].map((word) => prompt.indexOf(word));
     expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
   });

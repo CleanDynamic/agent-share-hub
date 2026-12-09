@@ -74,7 +74,7 @@ describe("the controlled experiment", () => {
     const design = { control: "No AGENTS.md", varied: "AGENTS.md present", runs_per_arm: 10, fresh_context: true };
     expect(comparisonPatchRefusal(payload, { design })).toBeNull();
     expect(comparisonPatchRefusal(payload, { design: { ...design, control: "Nope" } })).toMatch(/control/);
-    expect(designLine({ control: "No AGENTS.md", varied: "AGENTS.md present", runsPerArm: 10, freshContext: true })).toBe("Control: No AGENTS.md. Varied: AGENTS.md present. 10 runs per arm, each in a fresh context.");
+    expect(designLine({ control: "No AGENTS.md", varied: "AGENTS.md present", runsPerArm: 10, freshContext: true })).toBe("Control: No AGENTS.md. Varied: AGENTS.md present. 10 rounds per arm, each in a fresh context.");
     expect(() => cleanExtras("eval_run", { design: { ...design, runs_per_arm: 101 } })).toThrow();
   });
   it("rows need a comparison of approaches", () => {

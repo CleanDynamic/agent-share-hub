@@ -38,7 +38,7 @@ import { AddResultDialog } from "@/pages/site/compose/AddResultDialog";
 import { AddRetrievalDialog } from "@/pages/site/compose/AddRetrievalDialog";
 import { AddSystemPromptDialog } from "@/pages/site/compose/AddSystemPromptDialog";
 import { AddToolDialog } from "@/pages/site/compose/AddToolDialog";
-import type { DetailsHandlers, SessionView } from "@/pages/site/compose/DetailsPanel";
+import type { AgentView, DetailsHandlers, SessionView } from "@/pages/site/compose/DetailsPanel";
 import { SessionDialog } from "@/pages/site/compose/SessionDialog";
 import { TileEditDialog } from "@/pages/site/compose/TileEditDialog";
 
@@ -74,12 +74,27 @@ function sessionView(params: URLSearchParams): SessionView {
   return { ...base, editable: { tool: "claude-code", date: "2026-10-08" }, ...(extras ? { extras } : null) };
 }
 
+/** SW-07a: an agent inside Team 3 that changed only when it starts; the team starts on a schedule, works to a goal, three at once. */
+function teamAgentView(): AgentView & { payload: Record<string, unknown> } {
+  const agent = tileView("agent", "full") as AgentView & { payload: Record<string, unknown> };
+  return {
+    ...agent,
+    id: "a3-1",
+    number: "3.1",
+    name: "Ticket triage",
+    runs: null,
+    parent: "Team 3",
+    teamBehaviour: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Weekdays 07:30" }], finishes: { how: "goal", at_most: 5 }, atOnce: 3 } },
+    payload: { ...agent.payload, starts: [{ on: "event", detail: "A new ticket" }] },
+  };
+}
+
 export default function Ca28Demo(_props: DesignPageProps) {
   const [params] = useSearchParams();
   const which = params.get("window") ?? "tool";
   const common = { open: true, onOpenChange: noop };
   const list = sandboxListProps("bakery");
-  const edit = which.startsWith("edit-") ? tileView(which.slice(5) as Parameters<typeof tileView>[0], "full") : null;
+  const edit = which === "team-agent" ? teamAgentView() : which.startsWith("edit-") ? tileView(which.slice(5) as Parameters<typeof tileView>[0], "full") : null;
   return (
     <div style={{ minHeight: "100dvh" }}>
       {which === "agent" ? <AddAgentDialog {...common} nextNumber={5} teamsAvailable onAdd={noop} start={params.get("question")} /> : null}
