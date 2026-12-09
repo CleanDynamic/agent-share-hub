@@ -11,6 +11,7 @@
    step {n}". */
 
 import { NO_HARNESS } from "@/lib/build/harnessWords";
+import { sentAgainOf } from "@/lib/build/attachments";
 import { sessionDetailLines, sessionFactsLine, togetherLine } from "@/lib/build/sessionFacts";
 import { attachmentOwners, FILE_TYPE, groupKey, groupKind, madeByOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { detectExportSource } from "@/lib/build/lovable";
@@ -329,11 +330,27 @@ export function sourceSessions(
   return [...grouped, ...waiting];
 }
 
+/** SW-04a: the note for a file sent again with later steps. */
+export const SOURCE_FILE_COPY = {
+  sentAgain: (steps: readonly string[]) => `sent again with step ${steps.length === 1 ? steps[0] : `${steps.slice(0, -1).join(", ")} and ${steps[steps.length - 1]}`}`,
+} as const;
+
 /** The build's files, from its top-level file nodes. */
 export function sourceFiles(tree: readonly BuildNode[], groups: readonly SessionGroup[], steps: readonly Step[] = []): SourceFile[] {
   const numbers = new Map(flatten(steps).map((step) => [step.id, step.number]));
   // SW-04: a file sent with a prompt's message, as the List draws it inside that prompt.
   const sentWith = attachmentOwners(tree as readonly NodeTree[]);
+  // SW-04a: the steps that sent a file again: a link to it, never a second file, so it is one row.
+  const again = new Map<string, string[]>();
+  for (const node of tree) {
+    const number = numbers.get(node.id);
+    if (!number) continue;
+    for (const link of sentAgainOf(node.payload)) again.set(link.node_id, [...(again.get(link.node_id) ?? []), number]);
+  }
+  const withAgain = (id: string, note: string): string => {
+    const later = again.get(id);
+    return later?.length ? `${note} · ${SOURCE_FILE_COPY.sentAgain(later)}` : note;
+  };
   return tree
     // CA-04 P4: a session's setup is not a file of the build.
     .filter((node) => node.type === FILE_TYPE && node.parent_id === null && !isSetupPayload(node.payload))
@@ -343,9 +360,9 @@ export function sourceFiles(tree: readonly BuildNode[], groups: readonly Session
       const from = typeof payload.session_id === "string" ? groups.find((group) => group.sessionId === payload.session_id) : undefined;
       const maker = madeByOf(node);
       const made = maker ? numbers.get(maker) : undefined;
-      if (made) return { id: node.id, name, note: `made in step ${made}` };
+      if (made) return { id: node.id, name, note: withAgain(node.id, `made in step ${made}`) };
       const sent = numbers.get(sentWith.get(node.id) ?? "");
-      if (sent) return { id: node.id, name, note: `sent with step ${sent}` };
+      if (sent) return { id: node.id, name, note: withAgain(node.id, `sent with step ${sent}`) };
       return { id: node.id, name, note: from ? `opened in session ${from.number}` : "added by you" };
     });
 }

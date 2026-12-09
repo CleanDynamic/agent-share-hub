@@ -3358,7 +3358,7 @@ function SandboxPageBody() {
         onText={prompts.setTextOf}
         onAttach={(id, files) => void attach(id, files)}
         onOrderAttachments={prompts.orderAttachments}
-        onRemoveAttachment={(_id, fileId) => prompts.removeAttachment(fileId)}
+        onRemoveAttachment={(id, fileId) => prompts.removeAttachment(fileId, id)}
         onAttachmentExtras={prompts.setExtras}
         onEditPicture={(attachment) => setEditingPicture(attachment)}
         onNavigate={openPrompt}

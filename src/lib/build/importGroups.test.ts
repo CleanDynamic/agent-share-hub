@@ -5,7 +5,7 @@ import { groupBatches, groupRows, itemCounts, itemsOfPrompt, proposalPlacesFiles
 import type { NodeTree } from "./types";
 
 const ref = (index: number) => ({ source: "claude", session_id: "s", index });
-const item = (role: ImportItem["role"], name: string, extra: Partial<ImportItem> = {}): ImportItem => ({ role, name, text: null, mime: null, size: null, ...extra });
+const item = (role: ImportItem["role"], name: string, extra: Partial<ImportItem> = {}): ImportItem => ({ role, name, text: null, mime: null, size: null, hash: null, ...extra });
 
 const ids = () => {
   let n = 0;

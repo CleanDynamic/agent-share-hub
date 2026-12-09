@@ -598,6 +598,6 @@ describe("SW-04: a grouped export", () => {
     ]);
     const proposal = parseLovable(trajectory, { session_id: SESSION });
     const prompt = proposal.events.find((event) => event.kind === "prompt");
-    expect(prompt?.payload.items).toEqual([{ role: "made", name: "src/pages/Recipes.tsx", text: null, mime: null, size: null }]);
+    expect(prompt?.payload.items).toEqual([{ role: "made", name: "src/pages/Recipes.tsx", text: null, mime: null, size: null, hash: null }]);
   });
 });

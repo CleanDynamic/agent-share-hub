@@ -35,7 +35,7 @@ import { defaultWorkstream, orderWithNewSession, workstreamKeyOf } from "./works
 import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
 import { getNodeTree } from "./nodes";
-import { groupBatches, groupRows, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
+import { filesByHash, groupBatches, groupRows, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError, type BuildNodeInsert, type NodeTree } from "./types";
 
@@ -121,8 +121,9 @@ export function placeSession(rows: readonly Pick<BuildSessionRow, "sessionKey" |
 }
 
 /** SW-04: each prompt and its files as one group, placed one after another from `from`. */
-export function promptGroups(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null): GroupRows[] {
-  return groupRows({ buildId, importId, model, from, credit, prompts: prompts.map((prompt) => ({ ...prompt, items: prompt.items ?? itemsOfPrompt({ text: prompt.text }) })) });
+export function promptGroups(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null, tree: readonly NodeTree[] = []): GroupRows[] {
+  // SW-04a: a file this build already holds, sent again, is linked to it.
+  return groupRows({ buildId, importId, model, from, credit, known: filesByHash(tree), prompts: prompts.map((prompt) => ({ ...prompt, items: prompt.items ?? itemsOfPrompt({ text: prompt.text }) })) });
 }
 
 /** The tiles' rows, in order: each prompt, then the files of its group. */
@@ -318,10 +319,11 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     let ids: string[];
     try {
       onProgress?.({ done: 0, total: prompts.length });
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit), onProgress);
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit, tree), onProgress);
     } catch (cause) {
       if (!isUniqueViolation(cause)) throw buildLayerError("addSessionToBuild (tiles)", cause);
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(await getNodeTree(buildId)), credit), onProgress).catch((again) => {
+      const fresh = await getNodeTree(buildId);
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(fresh), credit, fresh), onProgress).catch((again) => {
         throw buildLayerError("addSessionToBuild (tiles)", again);
       });
     }
@@ -422,7 +424,7 @@ export async function fillMissingTiles(importId: string, buildId: string): Promi
   if (missing.length === 0) return 0;
   const model = row?.model?.trim() ? modelLabel(row.model) : null;
   try {
-    await insertTiles(promptGroups(buildId, importId, model, missing, nextTopPosition(tree)));
+    await insertTiles(promptGroups(buildId, importId, model, missing, nextTopPosition(tree), null, tree));
   } catch (cause) {
     throw buildLayerError("fillMissingTiles", cause);
   }

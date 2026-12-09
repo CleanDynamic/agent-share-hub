@@ -38,9 +38,9 @@ import {
   setPromptModel,
   takeSuggestion,
 } from "@/lib/build/composePrompts";
-import { addAttachmentUses, addFile, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
-import { itemsOfPrompt } from "@/lib/build/importGroups";
-import { ATTACHMENTS_MAX } from "@/lib/build/attachments";
+import { addAttachmentUses, addFile, addSentAgain, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
+import { filesByHash, itemsOfPrompt } from "@/lib/build/importGroups";
+import { ATTACHMENTS_MAX, sentAgainOf, type SentAgain } from "@/lib/build/attachments";
 import {
   addAgent,
   addAgentPrompt,
@@ -267,7 +267,8 @@ export interface ComposePrompts {
   /** A prompt's attachments in a new order (File node ids). */
   orderAttachments: (promptId: string, order: readonly string[]) => void;
   /** An attachment goes: out of the prompt's inputs, its File node and its stored media. */
-  removeAttachment: (fileId: string) => void;
+  /** SW-04a: with the prompt, a file that prompt only links to (sent again) is unlinked; the original is never touched. */
+  removeAttachment: (fileId: string, promptId?: string) => void;
   /** An attached picture replaced by a new upload (crop or blur): the node points at it (`replacePicture` deletes the old object). */
   replaceAttachmentMedia: (fileId: string, media: { id: string; size?: number | null; mime?: string | null }) => Promise<boolean>;
   /** TF-08: name a file a step makes; resolves its id, or null if it failed. */
@@ -593,20 +594,31 @@ export function useComposePrompts({
         const sent = items.filter((item) => item.role === "sent").slice(0, ATTACHMENTS_MAX);
         if (sent.length > 0) {
           const ids: string[] = [];
-          for (const item of sent) {
-            const file = await addFile(build, nodes.current(), { title: item.name, attached: true, size: item.size, mime: item.mime });
+          // SW-04a: a file this build already holds (the same content), sent again: a link to it, never a second copy.
+          const known = filesByHash(nodes.current());
+          const links: SentAgain[] = [];
+          for (const [at, item] of sent.entries()) {
+            const first = item.hash ? known.get(item.hash) : undefined;
+            if (first) {
+              links.push({ node_id: first, at });
+              continue;
+            }
+            const file = await addFile(build, nodes.current(), { title: item.name, attached: true, size: item.size, mime: item.mime, contentHash: item.hash });
             nodes.record(file.id, file);
             ids.push(file.id);
+            if (item.hash) known.set(item.hash, file.id);
           }
-          const fresh = findNode(nodes.current(), node.id);
-          if (fresh) nodes.record(node.id, await addAttachmentUses(rowOf(fresh), ids));
+          let fresh = findNode(nodes.current(), node.id);
+          if (fresh && ids.length > 0) nodes.record(node.id, await addAttachmentUses(rowOf(fresh), ids));
+          fresh = findNode(nodes.current(), node.id);
+          if (fresh && links.length > 0) nodes.record(node.id, await addSentAgain(rowOf(fresh), links));
         }
         for (const item of items.filter((candidate) => candidate.role === "made")) {
           const file = await writeMadeFile(build, nodes.current(), { stepId: node.id, name: item.name.slice(0, MADE_FILE_NAME_MAX) });
           nodes.record(file.id, file);
         }
         for (const item of items.filter((candidate) => candidate.role === "loose")) {
-          const file = await addFile(build, nodes.current(), { title: item.name, tile: true, session: sessionId, size: item.size, mime: item.mime });
+          const file = await addFile(build, nodes.current(), { title: item.name, tile: true, session: sessionId, size: item.size, mime: item.mime, contentHash: item.hash });
           nodes.record(file.id, file);
         }
         return promptNodes(nodes.current()).findIndex((candidate) => candidate.id === node.id) + 1;
@@ -730,7 +742,16 @@ export function useComposePrompts({
     return typeof payload?.media_id === "string" ? payload.media_id : null;
   };
 
-  const removeAttachment = (fileId: string) =>
+  const removeAttachment = (fileId: string, promptId?: string) => {
+    const prompt = promptId ? findNode(nodes.current(), promptId) : undefined;
+    if (prompt && sentAgainOf(prompt.payload).some((link) => link.node_id === fileId)) {
+      void writeStep(promptId as string, "Couldn't remove the attachment. Try again.", (node) => removeSentAgain(node, fileId));
+      return;
+    }
+    removeFile(fileId);
+  };
+
+  const removeFile = (fileId: string) =>
     void attempt("Couldn't remove the attachment. Try again.", async () => {
       const media = mediaOfFile(fileId);
       await dropFile(fileId);

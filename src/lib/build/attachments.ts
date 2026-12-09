@@ -27,6 +27,8 @@ export interface Attachment {
   note?: string;
   /** `payload.captured_at`, a day, on a picture. */
   capturedAt?: string;
+  /** SW-04a: a link to a file first sent with another step: that step's number ("3"). The id is the original File's. */
+  from?: string;
 }
 
 export const ATTACHMENT_COPY = {
@@ -46,6 +48,7 @@ export const ATTACHMENT_COPY = {
   more: (n: number) => `+${n}`,
   placeholder: (name: string) => `Not imported: attach ${name}`,
   count: (n: number) => `${n} ${n === 1 ? "attachment" : "attachments"}`,
+  fromStep: (n: string) => `From Step ${n}`,
   tooMany: (max: number) => `${max} attachments max on one prompt`,
   open: (name: string) => `Open ${name}`,
   context: "What the app added",
@@ -69,15 +72,21 @@ export function attachmentsTitle(defaultTitle: string, words: number, count: num
   return count > 0 && words < 4 ? `${defaultTitle} · ${ATTACHMENT_COPY.count(count)}` : defaultTitle;
 }
 
-/** One attachment as the attach list writes it: "screenshot.png (Pricing reference)". */
-const listed = (attachment: Pick<Attachment, "name" | "note">): string => (attachment.note ? `${attachment.name} (${attachment.note})` : attachment.name);
+/**
+ * One attachment as the attach list writes it: "screenshot.png (Pricing reference)". SW-04a: a file sent again says where it was
+ * first sent, "screenshot.png (From Step 3)", so a rebuilder attaches the same file again rather than looking for another.
+ */
+const listed = (attachment: Pick<Attachment, "name" | "note" | "from">): string => {
+  const notes = [attachment.note, attachment.from ? ATTACHMENT_COPY.fromStep(attachment.from) : null].filter(Boolean);
+  return notes.length > 0 ? `${attachment.name} (${notes.join(", ")})` : attachment.name;
+};
 
 /**
  * The block that tells a rebuilder what to attach, numbered in order: pictures cannot travel in text, so this is how they
  * know. Before the text: "Attach these 4 files first, in this order:"; after it: "Then attach these 4 files, in this order:".
  * Null when there are none.
  */
-export function attachBlock(attachments: readonly Pick<Attachment, "name" | "note">[], at: AttachmentsAt): string | null {
+export function attachBlock(attachments: readonly Pick<Attachment, "name" | "note" | "from">[], at: AttachmentsAt): string | null {
   if (attachments.length === 0) return null;
   const n = attachments.length;
   const head =
@@ -166,6 +175,41 @@ export function zipNameOf(index: number, name: string): string {
 /** The names in the "Download with files" zip, in order: prompt.md, then each attachment with its place. Placeholders hold no file. */
 export function zipEntriesOf(attachments: readonly Pick<Attachment, "name" | "mediaId">[]): { name: string; mediaId: string | null }[] {
   return [{ name: "prompt.md", mediaId: null }, ...attachments.flatMap((attachment, index) => (attachment.mediaId ? [{ name: zipNameOf(index, attachment.name), mediaId: attachment.mediaId }] : []))];
+}
+
+/* ── SW-04a: a file sent again ── */
+
+/**
+ * A file sent again with a later prompt: a link to the File node where it was first sent, never a second copy. Stored on the later
+ * prompt as `payload.sent_again`, each with its place among that prompt's attachments (`at`). Only an import writes one, when the
+ * file's content hash matches a file already in the build.
+ */
+export interface SentAgain {
+  node_id: string;
+  at: number;
+}
+
+/** A prompt's links, read from its payload; anything that is not one is left out. */
+export function sentAgainOf(payload: unknown): SentAgain[] {
+  const raw = typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as { sent_again?: unknown }).sent_again : undefined;
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: SentAgain[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { node_id: nodeId, at } = entry as { node_id?: unknown; at?: unknown };
+    if (typeof nodeId !== "string" || !nodeId || seen.has(nodeId)) continue;
+    seen.add(nodeId);
+    out.push({ node_id: nodeId, at: typeof at === "number" && Number.isInteger(at) && at >= 0 ? at : Number.MAX_SAFE_INTEGER });
+  }
+  return out;
+}
+
+/** The attachments with each link put in its place; a place past the end puts it last. */
+export function withLinks<T>(own: readonly T[], links: readonly { item: T; at: number }[]): T[] {
+  const out = [...own];
+  for (const link of [...links].sort((a, b) => a.at - b.at)) out.splice(Math.min(link.at, out.length), 0, link.item);
+  return out;
 }
 
 /* ── imports: files a message named but did not bring ── */

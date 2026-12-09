@@ -86,6 +86,7 @@ import type {
   ReaderResult,
   SchemaProvenance,
 } from "../reader.ts";
+import { sha256Text } from "../content-hash.ts";
 import { sourceRefFor } from "../source-ref.ts";
 import { readAnchor, readTimestamp } from "../timestamps.ts";
 
@@ -377,11 +378,12 @@ function itemsOf(message: Message, role: ProposedItem["role"]): ProposedItem[] {
   for (const attachment of message.attachments) {
     const content = attachment.extracted_content.trim();
     if (content === "") continue;
-    items.push({ role, name: fileLabel(attachment.file_name), text: content, mime: attachment.file_type, size: attachment.file_size });
+    // SW-04a: hashed as the export carried it, before anything is trimmed.
+    items.push({ role, name: fileLabel(attachment.file_name), text: content, mime: attachment.file_type, size: attachment.file_size, hash: sha256Text(attachment.extracted_content) });
   }
   for (const file of message.files) {
     // The uuid stays unread (decision 5): a name is all a named file carries.
-    items.push({ role, name: fileLabel(file.file_name), text: null, mime: null, size: null });
+    items.push({ role, name: fileLabel(file.file_name), text: null, mime: null, size: null, hash: null });
   }
   return items;
 }

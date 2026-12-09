@@ -81,7 +81,7 @@ import {
   type SystemPromptFacts,
   type SystemPromptScope,
 } from "./sourceTiles";
-import { attachmentsTitle, type Attachment } from "./attachments";
+import { attachmentsTitle, sentAgainOf, withLinks, type Attachment, type SentAgain } from "./attachments";
 import { creditOf, type StepCredit } from "./credit";
 import { agentExtrasOf, attachmentsAtOf, checkExtrasOf, cleanExtras, contextOf, patternOf, settingsOf, toolExtrasOf, variablesOf, type PromptContext, type CheckEvidence, type CheckMethod, type CheckModelTested, type CheckReviewer, type CheckScoring, type AgentPattern, type PromptSettings, type PromptVariable, type ToolPermission } from "./tileExtras";
 import { canRunWhen, DECISION_TYPE, decisionOf, questionsRefusal, runsWhenOf, runsWhenRefusal, STATE_SAMPLE_MAX, takesOptions, type DecisionAnswer, type DecisionExample, type DecisionFacts, type DecisionQuestion, type DecisionRef, type LowConfidence, type RunsWhen } from "./decision";
@@ -1286,14 +1286,33 @@ function attachmentOf(node: Pick<BuildNode, "id" | "payload">): Attachment {
   };
 }
 
-/** Each prompt carries its attachments, in the order of its inputs; a short text with attachments is named with their count. */
+/**
+ * Each prompt carries its attachments, in the order of its inputs; a short text with attachments is named with their count.
+ * SW-04a: a file sent again (`payload.sent_again`) is drawn among them in its place, as the original File with the number of the
+ * step it was first sent with or made by ("From Step 3"). It is one file: it stays the first step's attachment.
+ */
 function withAttachments(steps: Step[], tree: readonly NodeTree[], owners: ReadonlyMap<string, string>): Step[] {
-  if (owners.size === 0) return steps;
   const byId = new Map(treeNodes(tree).map((node) => [node.id, node]));
+  const linked = (id: string): SentAgain[] => (byId.get(id)?.type === PROMPT_TYPE ? sentAgainOf(byId.get(id)?.payload) : []);
+  const anyLinks = [...byId.keys()].some((id) => linked(id).length > 0);
+  if (owners.size === 0 && !anyLinks) return steps;
+  const numbers = new Map(flattenSteps(steps).map((step) => [step.id, step.number]));
+  const firstPlace = (fileId: string): string | undefined => {
+    const file = byId.get(fileId);
+    const at = owners.get(fileId) ?? (file ? madeByOf(file) : null);
+    return at ? numbers.get(at) : undefined;
+  };
   const apply = (step: Step): Step => {
     const inner = { ...step, children: step.children.map(apply), ...(step.sentWith ? { sentWith: step.sentWith.map(apply) } : null) };
     if (step.kind !== "prompt") return inner;
-    const attachments = step.uses.flatMap((use) => (use.kind === "file" && owners.get(use.node_id) === step.id && byId.has(use.node_id) ? [attachmentOf(byId.get(use.node_id) as NodeTree)] : []));
+    const own = step.uses.flatMap((use) => (use.kind === "file" && owners.get(use.node_id) === step.id && byId.has(use.node_id) ? [attachmentOf(byId.get(use.node_id) as NodeTree)] : []));
+    const links = linked(step.id).flatMap((link) => {
+      const file = byId.get(link.node_id);
+      if (!file || file.type !== FILE_TYPE) return [];
+      const from = firstPlace(link.node_id);
+      return [{ item: { ...attachmentOf(file), ...(from ? { from } : null) }, at: link.at }];
+    });
+    const attachments = withLinks(own, links);
     if (attachments.length === 0) return inner;
     return { ...inner, attachments, defaultTitle: step.summary ? step.defaultTitle : attachmentsTitle(step.defaultTitle, step.words, attachments.length) };
   };
@@ -1318,6 +1337,25 @@ export async function addAttachmentUses(node: BuildNode, fileIds: readonly strin
   const fresh = fileIds.filter((id) => !current.some((use) => use.kind === "file" && use.node_id === id)).map((id): Use => ({ kind: "file", node_id: id }));
   if (fresh.length === 0) return node;
   return upsertNode(withPayload(node, { ...payloadOf(node), uses: [...current, ...fresh] as unknown as Json }));
+}
+
+/** SW-04a: a prompt's links to files first sent with an earlier step, after any it has; one already linked is not linked again. */
+export async function addSentAgain(node: BuildNode, links: readonly SentAgain[]): Promise<BuildNode> {
+  const current = sentAgainOf(node.payload);
+  const fresh = links.filter((link) => !current.some((entry) => entry.node_id === link.node_id));
+  if (fresh.length === 0) return node;
+  return upsertNode(withPayload(node, { ...payloadOf(node), sent_again: [...current, ...fresh] as unknown as Json }));
+}
+
+/** SW-04a: a prompt's link to a file taken away; the file stays where it was first sent. */
+export async function removeSentAgain(node: BuildNode, fileId: string): Promise<BuildNode> {
+  const current = sentAgainOf(node.payload);
+  if (!current.some((link) => link.node_id === fileId)) return node;
+  const rest = current.filter((link) => link.node_id !== fileId);
+  const payload = { ...payloadOf(node) };
+  if (rest.length > 0) payload.sent_again = rest as unknown as Json;
+  else delete payload.sent_again;
+  return upsertNode(withPayload(node, payload));
 }
 
 /** An attachment's picture replaced (cropped or blurred): the File node points at the new media, with its size and type. */
@@ -2826,8 +2864,11 @@ export async function addFile(
     mime,
     preview,
     attached,
+    contentHash,
   }: {
     title: string;
+    /** SW-04a: an imported file's content hash, kept on its `source_ref` so the same file sent again is linked to it. */
+    contentHash?: string | null;
     /** The file is attached to a prompt's message (`payload.attached`): drawn inside that prompt while it is its only use. */
     attached?: boolean;
     url?: string;
@@ -2858,7 +2899,12 @@ export async function addFile(
     if (typeof size === "number" && Number.isFinite(size) && size >= 0) tileKeys.size = size;
     if (mime?.trim()) tileKeys.mime = mime.trim();
   }
-  const node = { type: FILE_TYPE, title: null, payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null) } as Json };
+  const node = {
+    type: FILE_TYPE,
+    title: null,
+    payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null) } as Json,
+    ...(contentHash ? { source_ref: { content_hash: contentHash } as Json } : null),
+  };
   if (parentId) {
     const why = nestHomeRefusal(tree, parentId);
     if (why) throw refuse("addFile", why);

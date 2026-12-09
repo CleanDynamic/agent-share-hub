@@ -665,7 +665,7 @@ function read(detection: Detection, sessionId: string): Reading {
     const answered = [...events].reverse().find((event) => event.kind === "prompt" && event.source_ref.index <= message.index);
     for (const entry of message.patch) {
       if (answered) {
-        answered.payload.items = [...(answered.payload.items ?? []), { role: "made", name: entry.path, text: null, mime: null, size: null }];
+        answered.payload.items = [...(answered.payload.items ?? []), { role: "made", name: entry.path, text: null, mime: null, size: null, hash: null }];
       }
       const { language } = languageForPath(entry.path);
       nodes.push({
