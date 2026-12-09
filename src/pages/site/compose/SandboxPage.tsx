@@ -1010,7 +1010,9 @@ function SandboxPageBody() {
         const id = await ensureBuild();
         if (source.kind === "import") {
           // SV-05 P4: the progress row follows the tiles as each batch is written. Stop is not offered: a session is never half-added.
-          await addSessionToBuild(source.importId, { kind: "existing", buildId: id, workstream }, (progress) => setArriving((current) => (current && current.key === key ? { ...current, progress } : current)));
+          await addSessionToBuild(source.importId, { kind: "existing", buildId: id, workstream }, ({ done, total, groups }) =>
+            setArriving((current) => (current && current.key === key ? { ...current, progress: { done, total }, ...(groups ? { written: groups.map((group) => group.text), writtenFiles: groups.map((group) => group.files) } : null) } : current)),
+          );
         } else if (source.kind === "copy") await addSessionCopy(id, source.copy, workstream);
         else {
           const keys = orderKeys(groups).filter((entry) => !isLegacySession(entry));

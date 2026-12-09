@@ -77,8 +77,10 @@ describe("SW-04: a prompt lands as a group", () => {
 
   it("writes a file the reader could not place as a tile of its own", () => {
     const tree = treeOf([{ text: "Hello", reply: null, sourceRef: ref(1), items: [item("loose", "early.png")] }]);
-    expect(tree[1].payload).toEqual({ title: "early.png", step: true });
+    // SW-04a: marked unplaced, so the composer offers it under "Not sent with a step".
+    expect(tree[1].payload).toEqual({ title: "early.png", step: true, unplaced: true });
     expect(buildSteps(tree).map((step) => step.kind)).toEqual(["prompt", "file"]);
+    expect(buildSteps(tree)[1].unplaced).toBe(true);
   });
 
   it("places groups one after another", () => {

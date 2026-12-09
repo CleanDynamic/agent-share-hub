@@ -77,6 +77,8 @@ export interface PieceViewProps {
   by?: string | null;
   /** Draws no "Open in" line (the place has the link already). */
   noLink?: boolean;
+  /** SW-04a: starts folded to its head and count, as a long session starts in the composer; the visit opens it. */
+  startFolded?: boolean;
 }
 
 const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
@@ -159,7 +161,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, startFolded = false }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -187,7 +189,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   }, [liveSlice, live, saved, piece, prefer, theme, name, badge]);
 
   /* The state of the fold is the visit's: it is not stored. */
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!startFolded);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const registry = useMemo<PartRegistry>(() => new Map(), []);
 

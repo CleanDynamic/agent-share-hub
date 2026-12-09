@@ -163,12 +163,25 @@ async function verifyDraft(buildId: string): Promise<string> {
 const isUniqueViolation = (error: unknown): boolean => Boolean(error) && typeof error === "object" && (error as { code?: unknown }).code === "23505";
 
 /** SV-05 P4: how many of a session's prompts are written so far, after each batch. */
-export type TileProgress = (progress: { done: number; total: number }) => void;
+export type TileProgress = (progress: { done: number; total: number; groups?: ArrivedGroup[] }) => void;
+
+/** SW-04a: a group already written, as the arriving session shows it: the prompt's text and the names of the files that came with it. */
+export interface ArrivedGroup {
+  text: string;
+  files: string[];
+}
+
+const arrivedOf = (group: GroupRows): ArrivedGroup => {
+  const text = (group.prompt.payload as { text?: unknown } | null)?.text;
+  const name = (row: GroupRows["files"][number]) => (row.payload as { title?: unknown } | null)?.title;
+  return { text: typeof text === "string" ? text : "", files: group.files.map(name).filter((title): title is string => typeof title === "string") };
+};
 
 /** SW-04: a session's groups, written in batches of at most `TILE_BATCH` rows, a group never split; taken back if one fails. */
 async function insertTiles(groups: readonly GroupRows[], onProgress?: TileProgress): Promise<string[]> {
   const ids: string[] = [];
   let done = 0;
+  const arrived: ArrivedGroup[] = [];
   for (const { rows: batch, prompts } of groupBatches(groups, TILE_BATCH)) {
     let { data, error } = await supabase.from("build_nodes").insert(batch).select("id");
     // SV-21: a tile credited to someone, before SV-16's column is applied, is written without the credit.
@@ -178,8 +191,9 @@ async function insertTiles(groups: readonly GroupRows[], onProgress?: TileProgre
       throw error;
     }
     for (const row of data ?? []) ids.push(row.id);
+    arrived.push(...groups.slice(done, done + prompts).map(arrivedOf));
     done += prompts;
-    onProgress?.({ done, total: groups.length });
+    onProgress?.({ done, total: groups.length, groups: [...arrived] });
   }
   return ids;
 }

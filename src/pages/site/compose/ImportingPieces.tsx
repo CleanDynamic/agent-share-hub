@@ -37,6 +37,8 @@ export const SOCKET_NUMBER_ROOM = 32;
 export const IMPORTING_COPY = {
   tag: "Importing",
   count: (done: number, total: number) => `${done} of ${total} ${total === 1 ? "prompt" : "prompts"}`,
+  /** SW-04a: the files that came with a prompt already in, under its text. */
+  sentWith: (names: readonly string[]) => `With ${names.join(", ")}`,
   stop: "Stop",
 } as const;
 
@@ -97,11 +99,16 @@ export function SocketBlocks({ gone = false }: { gone?: boolean }) {
 }
 
 /* The arriving block is a column with a gap of 4, so 4 more makes the 8 under the sockets. */
-/** A prompt that is already in, standing in its socket where its blocks were. */
-export function WrittenPrompt({ text }: { text: string }) {
+/** A prompt that is already in, standing in its socket where its blocks were; SW-04a: with the files of its group under it. */
+export function WrittenPrompt({ text, files }: { text: string; files?: readonly string[] }) {
   return (
     <div data-testid="written-prompt" style={{ ...tileStyle(false), position: "absolute", inset: 0, visibility: "visible", overflow: "hidden" }}>
       <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: textStep.body, fontWeight: 400, lineHeight: "normal", color: t.text, overflow: "hidden" }}>{text}</p>
+      {files && files.length > 0 ? (
+        <p data-testid="written-files" style={{ margin: 0, fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, lineHeight: "normal", color: t.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {IMPORTING_COPY.sentWith(files)}
+        </p>
+      ) : null}
     </div>
   );
 }
