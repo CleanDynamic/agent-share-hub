@@ -19,6 +19,7 @@
 // The host is a frame around everything that runs on it, its name and GPUs in its top edge. Lines come from `connects` and the
 // implied ones, each once. Coordinates are rounded to one decimal. PURE.
 
+import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolName } from "@/lib/tools/registry";
 
 import { agentFieldsOf, APPROVAL_LABEL } from "./agentFields";
@@ -206,8 +207,10 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
   // Column 1: channels, then what starts each agent.
   for (const tile of tiles) if (tile.kind === "channel") drafts.push(tileDraft(tile, 1, all));
   for (const agent of agents) {
-    const how = str(record(record(agent.payload).runs).how);
-    if (TRIGGER_LABEL[how] && !drafts.some((draft) => draft.id === `trigger:${how}`)) drafts.push({ id: `trigger:${how}`, tile: null, kind: "trigger", column: 1, title: TRIGGER_LABEL[how], lines: how === "ongoing" && str(record(record(agent.payload).runs).detail) ? [str(record(record(agent.payload).runs).detail)] : [] });
+    // SW-07 P4: through the nearest runs, so an agent saved with `starts` and `finishes` draws its trigger too.
+    const runs = record(runsOfPayload(agent.payload));
+    const how = str(runs.how);
+    if (TRIGGER_LABEL[how] && !drafts.some((draft) => draft.id === `trigger:${how}`)) drafts.push({ id: `trigger:${how}`, tile: null, kind: "trigger", column: 1, title: TRIGGER_LABEL[how], lines: how === "ongoing" && str(runs.detail) ? [str(runs.detail)] : [] });
   }
   // Column 2: agents and teams.
   for (const agent of agents) drafts.push(agentDraft(agent));
@@ -243,7 +246,7 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
   const everyAgent = agentIds.length > 0 ? agentIds : agents.map((agent) => agent.id);
   const ownerOf = (tile: DeploymentTile): string | null => (tile.kind === "front_end" ? tile.payload.front_end_of : tile.payload.agent) || (agents.length === 1 ? agents[0].id : null);
   for (const agent of agents) {
-    const runs = record(record(agent.payload).runs);
+    const runs = record(runsOfPayload(agent.payload));
     if (TRIGGER_LABEL[str(runs.how)]) edge(`trigger:${str(runs.how)}`, agent.id, "starts");
     const run = modelRunOf(record(agent.payload).modelRun);
     if (run?.server) edge(agent.id, run.server, "calls");

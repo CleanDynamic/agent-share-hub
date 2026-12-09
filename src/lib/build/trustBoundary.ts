@@ -5,7 +5,9 @@
 //   Reads outside content  `readsOutsideContent(agent, tree)` names at least one tool (the harness, or an Available tool whose
 //                          registry entry has `readsOutside: true`). `reads` holds those names.
 //   Can send or spend      any `tool_permissions` value is `write` or `delegated`, or `approval_mode` is `full`. `acts` holds the
-//                          tools and what they may do ("Slack", "write"), or "full access".
+//                          tools and what they may do ("Slack", "write"), or "full access". SW-07 P4: read through
+//                          `accessOfPermission` with the tool's `account` beside it, so Read and write with "The builder's own
+//                          account" reads "acts as the builder", as `delegated` does.
 //   A crossing             one agent that does both, or a handoff rule from an agent that reads to one that acts. One agent that
 //                          reads and writes through the same tool is a crossing: it is the commonest injection path (an email that
 //                          makes the agent forward the inbox; a Slack message that makes it post private content elsewhere).
@@ -18,6 +20,7 @@
 
 import { toolName } from "@/lib/tools/registry";
 
+import { accessOfPermission, actsAsBuilder } from "./toolAccess";
 import { sessionApprovals, sessionsMetaFrom } from "./effectiveSettings";
 import { readsOutsideContent } from "./outsideContent";
 import { agentLabel, gateOf, handoffsOf, jobOf, type TeamNode } from "./teamFields";
@@ -63,17 +66,24 @@ export function readsOf(agent: TeamNode, all: readonly TeamNode[]): string[] {
 type Meta = Readonly<Record<string, unknown>>;
 const approvalOf = (agent: TeamNode, all: readonly TeamNode[], meta: Meta): string | undefined => (sessionApprovals(all, meta, agent.id) ?? undefined)?.mode;
 
-/** What an agent may do that sends or spends: its tools with Read and write or Acts as the maker, and full access. */
+/** SW-07 P4: the account a tool used, from its Tool node in the build (by service), when one says. */
+function accountOf(tool: string, all: readonly TeamNode[]): unknown {
+  const node = all.find((candidate) => candidate.type === TOOL_NODE && payloadOf(candidate).service === tool && payloadOf(candidate).account !== undefined);
+  return node ? payloadOf(node).account : undefined;
+}
+
+/** What an agent may do that sends or spends: its tools with Read and write or Acts as the builder, and full access. */
 export function actsOf(agent: TeamNode, all: readonly TeamNode[] = [agent], meta: Meta = {}): string[] {
   const payload = payloadOf(agent);
   const permissions = isRecord(payload.tool_permissions) ? payload.tool_permissions : {};
   const tools: string[] = [];
   const kinds: string[] = [];
   for (const [tool, permission] of Object.entries(permissions)) {
-    if (permission !== "write" && permission !== "delegated") continue;
+    const facts = accessOfPermission(permission, accountOf(tool, all));
+    if (facts.access !== "write") continue;
     const name = toolName(tool) ?? tool;
     if (!tools.includes(name)) tools.push(name);
-    const word = permission === "write" ? "write" : "acts as the builder";
+    const word = actsAsBuilder(facts) ? "acts as the builder" : "write";
     if (!kinds.includes(word)) kinds.push(word);
   }
   return [...tools, ...kinds, ...(approvalOf(agent, all, meta) === "full" ? ["full access"] : [])];

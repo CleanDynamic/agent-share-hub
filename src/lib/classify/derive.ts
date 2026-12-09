@@ -12,6 +12,7 @@
    WHERE A RULE'S EVIDENCE IS NOT BUILT YET (CA-15's Required plan on a Tool tile, a repository's "created here", a
    dataset's use), it is read from the payload key it will use and counts as absent until it is there. */
 
+import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { autonomyFromApprovals, engineAndFramework, namesApproval, oversightFromApprovals } from "@/lib/build/agentFields";
 import { deploymentStack } from "@/lib/build/deployment";
 import { toolFor, toolName } from "@/lib/tools/registry";
@@ -147,7 +148,7 @@ const promptTextOf = (tile: Tile): string => str(tile.payload.text) || tile.step
 
 /** An agent's trigger: "schedule", "event", or "manual" for anything else (including none). */
 const triggerOf = (tile: Tile): "schedule" | "event" | "manual" => {
-  const how = tile.step?.runs?.how ?? str(isRecord(tile.payload.runs) ? tile.payload.runs.how : "");
+  const how = tile.step?.runs?.how ?? str(runsOfPayload(tile.payload)?.how ?? "");
   // SV-27 P8: a background service and an ongoing goal start on their own too.
   return how === "schedule" ? "schedule" : how === "event" || how === "background" || how === "ongoing" ? "event" : "manual";
 };

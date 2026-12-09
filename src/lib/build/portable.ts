@@ -28,7 +28,9 @@
 // choices before the first fork has ever been exported.
 
 import { SITE_URL } from "@/lib/site";
+import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
+import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
 import { effectiveSettings } from "./effectiveSettings";
 import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel } from "./graph";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
@@ -474,6 +476,43 @@ function refLabel(key: string, value: unknown, titleByPath: Map<string, string>)
   return title ? `${value}. ${title}` : null;
 }
 
+/**
+ * SW-07 P4: the keys the Tool and Agent progressions write, each under its label and read through its mapping, so a
+ * stored `delegated` reads "Read and write" with "The builder's own account". Null for any other key.
+ */
+function labelledLine(node: PortableNode, key: string, value: unknown): string[] | null {
+  const payload = node.payload;
+  if (node.type === "integration") {
+    if (key === "permissions" || key === "account") {
+      // Both answers are written once, at the first of the two keys.
+      const first = Object.keys(payload).find((name) => name === "permissions" || name === "account");
+      if (key !== first) return [];
+      const facts = toolAccessOf(payload);
+      return [
+        ...(facts.access ? [`- ${TOOL_ACCESS_COPY.access}: ${TOOL_ACCESS_LABEL[facts.access]}`] : []),
+        ...(facts.account ? [`- ${TOOL_ACCESS_COPY.account}: ${TOOL_ACCOUNT_LABEL[facts.account]}`] : []),
+      ];
+    }
+    if (key === "runs_at") return value === "local" || value === "web" ? [`- ${TOOL_ACCESS_COPY.transport}: ${value === "local" ? TOOL_ACCESS_COPY.local : TOOL_ACCESS_COPY.remote}`] : [];
+    return null;
+  }
+  if (node.type !== "agent_config" && node.type !== "team") return null;
+  if (key === "purpose") return purposeOf(payload) ? [`- ${BEHAVIOUR_COPY.purpose}: ${inline(purposeOf(payload) as string)}`] : [];
+  if (key === "starts") {
+    const starts = startsOf(value);
+    return starts.length ? [`- ${BEHAVIOUR_COPY.starts}: ${inline(starts.map(startLabel).join(", "))}`] : [];
+  }
+  if (key === "finishes") {
+    const finish = finishesOf(value);
+    return finish ? [`- ${BEHAVIOUR_COPY.finishes}: ${inline(finishLabel(finish))}`] : [];
+  }
+  if (key === "at_once") {
+    const count = atOnceOf(value);
+    return count !== null ? [`- ${BEHAVIOUR_COPY.atOnce}: ${atOnceLabel(count)}`] : [];
+  }
+  return null;
+}
+
 function payloadLines(node: PortableNode, titleByPath: Map<string, string>): string[] {
   const lines: string[] = [];
   const payload = node.payload;
@@ -483,6 +522,12 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>): str
     if (!isPresent(value)) continue;
     // Folded into the fence info string on the block it describes.
     if (key === "language") continue;
+
+    const labelled = labelledLine(node, key, value);
+    if (labelled) {
+      lines.push(...labelled);
+      continue;
+    }
 
     if (Array.isArray(value)) {
       lines.push(`- ${humanise(key)}:`);

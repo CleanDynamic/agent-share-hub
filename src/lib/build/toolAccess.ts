@@ -27,6 +27,10 @@ export const TOOL_ACCOUNT_LABEL: Record<ToolAccount, string> = {
 export const TOOL_ACCESS_COPY = {
   access: "What it could do",
   account: "Whose account",
+  /** SW-07 P4: an MCP server's `runs_at`, for the export. */
+  transport: "Where the server ran",
+  local: "Local (stdio)",
+  remote: "Remote (HTTP)",
 } as const;
 
 export interface ToolAccessFacts {
