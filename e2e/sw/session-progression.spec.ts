@@ -53,7 +53,9 @@ test("the session progression, completed by keyboard only", async ({ page }) => 
 
   await expect(title(page)).toHaveText("Review");
   await expect(reviewRow(page, "Where did it work?")).toContainText("The builder's machine");
-  await expect(reviewRow(page, "What could it do without asking?")).toContainText("AI reviewer, then asks you when unsure · Claude Code calls this auto");
+  // SW-06a P2: one label everywhere, the same as the option's; no "calls this".
+  await expect(reviewRow(page, "What could it do without asking?")).toContainText("AI reviewer, then asks you when unsure · auto");
+  await expect(page.getByRole("dialog")).not.toContainText("calls this");
   const save = page.getByRole("button", { name: "Save" });
   await tabTo(page, save);
 });

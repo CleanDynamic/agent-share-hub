@@ -386,6 +386,7 @@ export const WINDOW_KEYS = [
   "part-agent",
   "part-check",
   "part-session",
+  "part-session-sw06a",
 ] as const;
 type WindowKey = (typeof WINDOW_KEYS)[number];
 
@@ -405,6 +406,11 @@ export function WindowsShot({ which }: { which: string | null }) {
     body = <SessionDialog view={{ ...view, tool: "Claude Code", extras: { ...view.extras, approval_mode: "risky" } }} handlers={handlers} inBuild={[]} onClose={none} />;
   }
   else if (key.startsWith("edit-")) body = <TileEditDialog view={tileView(key.slice(5) as Parameters<typeof tileView>[0], "full")} handlers={handlers} inBuild={[]} onClose={none} />;
+  else if (key === "part-session-sw06a") {
+    // SW-06a: Session 2 with the reviewer mode, whose note Claude Code gives, and the access it had.
+    const shown = groups.map((group, at) => (at === 1 ? { ...group, extras: { ...group.extras, approval_mode: "reviewer" as const, access: [{ system: "code" as const, scope: "write" as const }, { system: "prod_logs" as const, scope: "read" as const }] } } : group));
+    body = <PartWindow steps={steps} groups={shown} names={GROUPED_NAMES} open={`session:${groupKey(groups[1])}`} onClose={none} onGo={none} audience="reader" />;
+  }
   else {
     const open = key === "part-session" ? `session:${groupKey(groups[1])}` : PART_OPEN[key];
     body = <PartWindow steps={steps} groups={groups} names={GROUPED_NAMES} open={open} onClose={none} onGo={none} audience="reader" />;
