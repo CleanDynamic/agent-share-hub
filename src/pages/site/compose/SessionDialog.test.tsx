@@ -331,6 +331,38 @@ describe("SW-06a: the session's model is a choice", () => {
   });
 });
 
+describe("SW-06a: access for every build", () => {
+  const toggle = () => within(dialog()).getByTestId("optional-toggle");
+  const reviewFields = () => {
+    openOptional();
+    return within(dialog()).getAllByTestId("optional-title").map((title) => title.textContent);
+  };
+
+  it("a new build adds access from question 4: Add access details opens the grid, and it saves and shows on the review", () => {
+    const { h } = open({ ...fresh, editable: { tool: "claude-code", date: "2026-10-08" } }, handlers(), "approvals");
+    expect(toggle().textContent).toBe("Add access details");
+    expect(within(dialog()).queryByTestId("access-control")).toBeNull();
+    openOptional();
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "code: write" }));
+    for (let i = 0; i < 4; i++) next();
+    expect(questionTitle()).toBe("Review");
+    expect(reviewFields()).toContain("Access");
+    save();
+    expect(h.onSessionExtras).toHaveBeenLastCalledWith("s2", { access: [{ system: "code", scope: "write" }] });
+  });
+
+  it("a build that holds a grid reads More detail, as before", () => {
+    open({ extras: { access: [{ system: "code", scope: "write" }] } });
+    openQuestion("What could it do without asking?");
+    expect(toggle().textContent).toBe("More detail");
+  });
+
+  it("with nothing filled in, the review leaves access out", () => {
+    open({ extras: { background: true } });
+    expect(reviewFields()).not.toContain("Access");
+  });
+});
+
 /** From a question, back to the review, then that question's Edit. */
 function openQuestionByEdit(title: string) {
   for (let i = 0; i < 8 && questionTitle() !== "Review"; i++) next();

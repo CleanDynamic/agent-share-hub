@@ -134,6 +134,9 @@ export const SESSION_DIALOG_COPY = {
   },
   /** The fold on the review that holds everything else, and the access grid's on the approvals screen. */
   moreDetail: "More detail",
+  /** SW-06a P3: the approvals screen's fold for a build that holds no access yet. */
+  addAccess: "Add access details",
+  access: "Access",
   setupAnswer: (names: readonly string[]) => names.join(", "),
   minutes: (minutes: string) => `${minutes} minutes`,
 } as const;
@@ -483,14 +486,12 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
               onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}
             />
           </Block>
-          {/* The access grid stays, folded, for a build that holds it. */}
-          {extras.access?.length ? (
-            <OptionalSection heading={SESSION_DIALOG_COPY.moreDetail} folded>
-              <OptionalField name="Access" summary={accessHeld(extras)} phone={phone}>
-                <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
-              </OptionalField>
-            </OptionalSection>
-          ) : null}
+          {/* SW-06a P3: every build can say what it could reach, folded. A build with none yet reads "Add access details". */}
+          <OptionalSection heading={view.extras?.access?.length ? SESSION_DIALOG_COPY.moreDetail : SESSION_DIALOG_COPY.addAccess} folded>
+            <OptionalField name={SESSION_DIALOG_COPY.access} summary={accessHeld(extras)} phone={phone}>
+              <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
+            </OptionalField>
+          </OptionalSection>
         </>
       ),
     },
@@ -648,6 +649,12 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
           <span style={BODY_TEXT}>{view.date || SESSION_DIALOG_COPY.notDated}</span>
         )}
       </OptionalField>
+      {/* SW-06a P3: what it could reach, listed only when something is filled in. */}
+      {h.onSessionExtras && extras.access?.length ? (
+        <OptionalField name={SESSION_DIALOG_COPY.access} summary={accessHeld(extras)} phone={phone}>
+          <AccessControl id={`${key}-review`} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
       {h.onSessionExtras ? (
         <OptionalField name={EXTRAS_COPY.trace} description={EXTRAS_COPY.traceHint} summary={extras.traceUrl ?? null} phone={phone}>
           <TraceControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
