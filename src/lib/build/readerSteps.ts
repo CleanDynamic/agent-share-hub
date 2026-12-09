@@ -53,7 +53,7 @@ import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
 import { FACTS_COPY, sessionDetailLines, sessionFactsLine, togetherLine } from "./sessionFacts";
 import { effectiveSettings } from "./effectiveSettings";
-import { approvalWithHarness } from "./harnessMap";
+import { approvalLabel } from "./harnessMap";
 import { EFFORT_LABEL } from "./tileExtras";
 import { outputRow } from "./sessionOutputs";
 import { settingLines } from "./startedWith";
@@ -188,6 +188,8 @@ export interface ReaderStep {
   step: Step;
   /** SW-01 P5: a prompt that ran on a model or effort other than its session's: "Model: Opus 5.5 · reasoning effort low". */
   ranWith?: string;
+  /** SW-06a P1: the model a prompt in a session ran on, through `effectiveSettings` (the session's, unless it changed it). */
+  model?: string;
   /** The maker's title, or the default, as stepTitle reads it. */
   title: string;
   isDefaultTitle: boolean;
@@ -580,9 +582,16 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
 function sharedOfGroup(group: SessionGroup): { shared?: string[] } {
   const shared = [
     group.extras?.effort && group.extras.effort !== "default" ? FACTS_COPY.effort(group.extras.effort) : null,
-    group.extras?.approval_mode ? `Approvals: ${approvalWithHarness(group.extras.approval_mode, group.tool)}` : null,
+    group.extras?.approval_mode ? `Approvals: ${approvalLabel(group.extras.approval_mode, group.tool)}` : null,
   ].filter((line): line is string => Boolean(line));
   return shared.length > 0 ? { shared } : {};
+}
+
+/** SW-06a P1: the model a prompt in a session ran on, through `effectiveSettings`; null outside a session or when none is named. */
+function ranOnOf(step: Step, context: Context): string | null {
+  if (step.kind !== "prompt") return null;
+  const read = effectiveSettings({ steps: context.topSteps, groups: context.groups }, step.id);
+  return read?.session ? read.model : null;
 }
 
 /** SW-01 P5: a prompt that ran on a model or effort other than its session's, through `effectiveSettings`; null when it ran on the session's. */
@@ -716,6 +725,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     isDefaultTitle: step.title === null,
     chat: chatFor(step, context),
     ...(ranWithOf(step, context) ? { ranWith: ranWithOf(step, context) as string } : null),
+    ...(ranOnOf(step, context) ? { model: ranOnOf(step, context) as string } : null),
     pasteIns,
     attach: attached,
     makes: [...context.files.values()].filter((file) => file.madeIn?.stepId === step.id),

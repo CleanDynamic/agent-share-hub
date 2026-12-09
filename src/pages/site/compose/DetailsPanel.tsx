@@ -151,6 +151,8 @@ export interface SessionView {
   /** TF-13: present when the session's client names no tool, so its tool can be picked. `value` is the tool given, or null. */
   pickTool?: { value: string | null };
   model: string;
+  /** SW-06a P1: an imported session whose model the builder picked (`sessions_meta[key].model`). Absent: the import's own. */
+  ownModel?: boolean;
   date: string;
   inBuild: number;
   total: number | null;
@@ -406,7 +408,7 @@ export interface DetailsHandlers {
   /** TF-13: give a session whose client names no tool its tool (null: none). Absent: the picker is not shown. */
   onSessionTool?: (sessionId: string, tool: string | null) => void;
   /** CA-04 P1: change a session made here: its tool (null: "Typed here") or its day. Absent: they are shown, not edited. */
-  onSessionMeta?: (key: string, change: { tool?: string | null; date?: string }) => void;
+  onSessionMeta?: (key: string, change: { tool?: string | null; date?: string; model?: string | null }) => void;
   /** CA-04 P6: what a session worked until (null takes it off). Absent: Worked until is shown, not edited. */
   onSessionGoal?: (key: string, goal: SessionGoal | null) => void;
   /** CA-05: change what a session carries beyond its steps: its extras are written whole (a key left out goes). Absent: they are shown, not edited. */

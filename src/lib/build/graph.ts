@@ -411,6 +411,10 @@ export interface SessionGroup {
   number: number;
   tool: string | null;
   model: string | null;
+  /** SW-06a P1: an imported session whose model the builder picked (`sessions_meta[key].model`), which wins over the import's. */
+  ownModel?: boolean;
+  /** SW-06a P1: with `ownModel`, the model the import gave, as a label: its prompts still carry it, and it is no override of theirs. */
+  importModel?: string | null;
   /** The session's date, or "typed here" for prompts with no session. */
   startedAt: string | null;
   /** CA-04 P1: every top-level step in the session, not only its prompts. */
@@ -1607,20 +1611,22 @@ export function sessionGroups(
     return made;
   };
 
+  const importModelOf = (model: string | null | undefined): string | null => (model ? modelLabel(model) : null);
   const recorded = (key: string, step: Step): SessionGroup => {
     const found = byKey.get(key);
     if (found) return found;
     const session = known.get(key);
     const own = meta[key];
     if (session || !own || !key.startsWith(TYPED_SESSION_PREFIX)) {
-      // An import (or a key nothing else names, read as one).
-      const model = session?.model ?? own?.model ?? (step.kind === "prompt" ? step.model : null);
+      // An import (or a key nothing else names, read as one). SW-06a P1: a model the builder picked wins over the import's.
+      const model = own?.model ?? session?.model ?? (step.kind === "prompt" ? step.model : null);
       return open({
         key,
         kind: "import",
         sessionId: key,
         tool: (session ? toolLabel(session.client) : null) ?? chosenTool(sessionTools[key]) ?? chosenTool(own?.tool ?? undefined),
         model: model ? modelLabel(model) : null,
+        ...(own?.model ? { ownModel: true, importModel: importModelOf(session?.model ?? (step.kind === "prompt" ? step.model : null)) } : null),
         startedAt: session?.started_at ?? null,
       });
     }
@@ -1670,13 +1676,14 @@ export function sessionGroups(
       open({ key, kind: "typed", sessionId: null, tool: chosenTool(own.tool ?? undefined), model: own.model ? modelLabel(own.model) : null, startedAt: own.date ?? TYPED_HERE });
       continue;
     }
-    const model = session?.model ?? own?.model ?? null;
+    const model = own?.model ?? session?.model ?? null;
     open({
       key,
       kind: "import",
       sessionId: key,
       tool: (session ? toolLabel(session.client) : null) ?? chosenTool(sessionTools[key]) ?? chosenTool(own?.tool ?? undefined),
       model: model ? modelLabel(model) : null,
+      ...(own?.model ? { ownModel: true, importModel: importModelOf(session?.model ?? null) } : null),
       startedAt: session?.started_at ?? null,
     });
   }

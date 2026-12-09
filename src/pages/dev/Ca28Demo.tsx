@@ -4,9 +4,12 @@
    session, or edit-<kind> for a saved tile of that kind in the edit window (tool, code, check, agent, decision, result, ...).
    SW-06: `&question=<id>` opens the Session progression on one question (harness, model, where, approvals, setup, goal, cost)
    or on `review`; without it the session opens on its review, as a session that holds answers does.
+   SW-06a: `&fresh=1` is a new build's session (nothing said but its harness); `&approvals=<mode>` chooses its approvals.
    Nothing is written anywhere. */
 
 import { useSearchParams } from "react-router-dom";
+
+import { APPROVAL_MODES, type ApprovalMode } from "@/lib/build/agentFields";
 
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
@@ -35,6 +38,16 @@ const STEP_CHOICES = [
   { id: "p2", label: "Prompt 2" },
 ];
 
+/** The session the dev page opens: the full fixture, or (SW-06a) a new build's, with the approvals asked for. */
+function sessionView(params: URLSearchParams): SessionView {
+  const full = tileView("session", "full") as SessionView;
+  const fresh = params.get("fresh") === "1";
+  const base: SessionView = fresh ? { ...full, model: "", extras: undefined, goal: undefined, setup: undefined } : full;
+  const mode = params.get("approvals") as ApprovalMode | null;
+  const extras = mode && (APPROVAL_MODES as readonly string[]).includes(mode) ? { ...base.extras, approval_mode: mode } : base.extras;
+  return { ...base, editable: { tool: "claude-code", date: "2026-10-08" }, ...(extras ? { extras } : null) };
+}
+
 export default function Ca28Demo(_props: DesignPageProps) {
   const [params] = useSearchParams();
   const which = params.get("window") ?? "tool";
@@ -54,7 +67,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
       {which === "system-prompt" ? <AddSystemPromptDialog {...common} prompts={STEP_CHOICES} session="s1" onAdd={noop} /> : null}
       {which === "tool" ? <AddToolDialog {...common} onAdd={noop} /> : null}
       {which === "prompt" ? <FullPromptWindow steps={list.steps} names={list.names} openId="p3" mode="maker" onTitle={noop} onChanges={noop} onNavigate={noop} onClose={noop} onExtras={noop} /> : null}
-      {which === "session" ? <SessionDialog view={{ ...(tileView("session", "full") as SessionView), editable: { tool: "claude-code", date: "2026-10-08" } }} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} /> : null}
+      {which === "session" ? <SessionDialog view={sessionView(params)} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} /> : null}
       {edit ? <TileEditDialog view={edit} handlers={handlers} inBuild={[]} onClose={noop} /> : null}
     </div>
   );

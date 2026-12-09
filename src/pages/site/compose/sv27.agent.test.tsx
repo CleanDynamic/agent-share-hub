@@ -132,6 +132,16 @@ describe("Approvals", () => {
   });
 });
 
+describe("SW-06a P2: an agent runtime's approvals label", () => {
+  it("is the one label function's plain label, even in a harness that names its modes: no harness name, no calls this", () => {
+    fields({ harness: "claude-code" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Approvals" }), { key: "Enter" });
+    const options = screen.getAllByRole("menuitemradio").map((item) => item.textContent ?? "");
+    expect(options).toEqual(["Full access, never asks", "Asks before risky actions", "Asks before every action", "AI reviewer, then asks you when unsure", "Not said"]);
+    for (const option of options) expect(option).not.toMatch(/calls this|Claude Code|acceptEdits| · /);
+  });
+});
+
 describe("Sandbox", () => {
   it("saves each choice", () => {
     for (const sandbox of ["none", "container", "vm", "vendor"]) expect(cleanExtras("agent_config", { sandbox })).toEqual({ sandbox });

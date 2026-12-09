@@ -50,7 +50,15 @@ export const APPROVAL_LABEL: Record<ApprovalMode, string> = {
   every: "Asks before every action",
   reviewer: "AI reviewer, then asks you when unsure",
 };
-export const APPROVALS_COPY = { label: "Approvals", notSaid: "Not said", reviewer: "Reviewer model" } as const;
+export const APPROVALS_COPY = {
+  label: "Approvals",
+  notSaid: "Not said",
+  reviewer: "Reviewer model",
+  /** SW-06a P2: the one label, with the harness's own name for the mode: "Asks before risky actions · acceptEdits". */
+  withHarness: (label: string, own: string) => `${label} · ${own}`,
+  /** SW-06a P2: the harness's note on the mode, under the label: "Claude Code: it blocks risky actions rather than asking, …". */
+  note: (harness: string, note: string) => `${harness}: ${note}`,
+} as const;
 
 /* ── Sandbox ── */
 

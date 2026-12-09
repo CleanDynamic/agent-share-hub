@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { assistantTree } from "@/dev/fixtures/deployment/assistant";
 import { TOOLS } from "@/lib/tools/registry";
 
-import { HARNESS_MAP, approvalWithHarness, harnessEntry, mappedHarnesses, notCarriedLine } from "./harnessMap";
+import { HARNESS_MAP, approvalLabel, approvalNote, harnessEntry, mappedHarnesses, notCarriedLine } from "./harnessMap";
 import type { ReaderSetupItem } from "./readerSteps";
 import { setupFolder, setupFolderFor } from "./setupFolder";
 import { setupPromptOf } from "./setupPrompt";
@@ -97,11 +97,25 @@ describe("harnessMap", () => {
   });
 });
 
-describe("SW-01 P1: approvalWithHarness", () => {
-  it("says the harness's own name beside the plain label, and the label alone where it documents none", () => {
-    expect(approvalWithHarness("risky", "claude-code")).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
-    expect(approvalWithHarness("risky", "Claude Code")).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
-    expect(approvalWithHarness("every", "devin-desktop")).toBe("Asks before every action");
-    expect(approvalWithHarness("full", null)).toBe("Full access, never asks");
+describe("SW-06a P2: approvalLabel, the one label", () => {
+  it("says the harness's own name for the mode beside the plain label, and the label alone where it documents none", () => {
+    expect(approvalLabel("risky", "claude-code")).toBe("Asks before risky actions · acceptEdits");
+    expect(approvalLabel("risky", "Claude Code")).toBe("Asks before risky actions · acceptEdits");
+    expect(approvalLabel("every", "devin-desktop")).toBe("Asks before every action");
+    expect(approvalLabel("full", null)).toBe("Full access, never asks");
+  });
+
+  it("with no harness (an agent's runtime) it is the plain label: no harness name, no note, no calls this", () => {
+    for (const mode of ["full", "risky", "every", "reviewer"] as const) {
+      const label = approvalLabel(mode);
+      expect(label).not.toMatch(/ · |calls this|Claude Code|acceptEdits|bypassPermissions/);
+      expect(approvalNote(mode)).toBeNull();
+    }
+    expect(approvalLabel("risky")).toBe("Asks before risky actions");
+  });
+
+  it("the note is the harness's, by its name, and only where it gives one", () => {
+    expect(approvalNote("reviewer", "claude-code")).toMatch(/^Claude Code: it blocks risky actions rather than asking/);
+    expect(approvalNote("risky", "claude-code")).toBeNull();
   });
 });

@@ -30,7 +30,7 @@ import { environmentLine, proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
 import { FACTS_COPY, modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
-import { approvalOption, approvalWithHarness, harnessEntry } from "@/lib/build/harnessMap";
+import { approvalLabel, approvalNote } from "@/lib/build/harnessMap";
 import { modelLabel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 
@@ -72,6 +72,7 @@ import {
   timeHeld,
   togetherHeld,
 } from "./SessionExtrasFields";
+import { ModelPicker } from "./ModelPicker";
 import { ToolPicker } from "./ToolPicker";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { PageState } from "@/components/pagestate/PageState";
@@ -133,8 +134,9 @@ export const SESSION_DIALOG_COPY = {
   },
   /** The fold on the review that holds everything else, and the access grid's on the approvals screen. */
   moreDetail: "More detail",
-  /** The harness's note under the chosen approval mode: "Claude Code: it blocks risky actions rather than asking, …". */
-  approvalNote: (harness: string, note: string) => `${harness}: ${note}`,
+  /** SW-06a P3: the approvals screen's fold for a build that holds no access yet. */
+  addAccess: "Add access details",
+  access: "Access",
   setupAnswer: (names: readonly string[]) => names.join(", "),
   minutes: (minutes: string) => `${minutes} minutes`,
 } as const;
@@ -284,6 +286,8 @@ interface Held {
   wrongTurns: boolean;
   notShared: ReadonlySet<string>;
   shared: Record<number, boolean>;
+  model: string | null;
+  modelPicked: boolean;
 }
 
 /** A harness as the review says it: its name in the tools list, or as it was typed. */
@@ -304,6 +308,9 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
   const [wrongTurns, setWrongTurns] = useState(false);
   const [notShared, setNotShared] = useState<ReadonlySet<string>>(new Set((view.setup ?? []).filter((row) => row.notShared).map((row) => row.id)));
   const [shared, setShared] = useState<Record<number, boolean>>(Object.fromEntries(view.checklist.map((row) => [row.ordinal, row.stepId !== null])));
+  /** SW-06a P1: the session's model as chosen here, and whether the builder has picked one over what it came with. */
+  const [chosenModel, setChosenModel] = useState<string | null>(view.model ? modelLabel(view.model) : null);
+  const [modelPicked, setModelPicked] = useState(Boolean(view.ownModel));
   const editableMeta = Boolean(view.editable && h.onSessionMeta);
   /** It came from an import: what the import gave says so on the review. */
   const imported = !view.editable;
@@ -344,7 +351,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     onClose();
   };
 
-  const snapshot = (): Held => ({ buffer: buffer.copy(), tool, extras, goal, date, wrongDate, wrongTurns, notShared, shared });
+  const snapshot = (): Held => ({ buffer: buffer.copy(), tool, extras, goal, date, wrongDate, wrongTurns, notShared, shared, model: chosenModel, modelPicked });
   const restore = (held: Held) => {
     buffer.restore(held.buffer);
     setTool(held.tool);
@@ -355,12 +362,13 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     setWrongTurns(held.wrongTurns);
     setNotShared(held.notShared);
     setShared(held.shared);
+    setChosenModel(held.model);
+    setModelPicked(held.modelPicked);
   };
 
   const setup = view.setup ?? [];
-  const model = modelWithId(view.model ? modelLabel(view.model) : null, extras.model_id);
-  const harness = harnessEntry(tool);
-  const approvalNote = extras.approval_mode ? harness?.approvalNotes?.[extras.approval_mode] : undefined;
+  const model = modelWithId(chosenModel, extras.model_id);
+  const note = extras.approval_mode ? approvalNote(extras.approval_mode, tool) : null;
 
   const questions: ProgressionScreen<SessionExtras>[] = [
     {
@@ -411,11 +419,29 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
       id: "model",
       title: SESSION_DIALOG_COPY.questions.model,
       answer: summaryOf(model, effortHeld(extras)),
-      source: imported && view.model ? PROGRESSION_COPY.fromImport : null,
+      // SW-06a P1: an imported model says so until the builder picks another.
+      source: imported && chosenModel && !modelPicked ? PROGRESSION_COPY.fromImport : null,
       render: () => (
         <>
-          <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} phone={phone} noRule>
-            <span style={BODY_TEXT}>{model ?? SESSION_DIALOG_COPY.notNamed}</span>
+          <Row id={`${key}-model`} label={SESSION_DIALOG_COPY.model} group phone={phone} noRule>
+            {h.onSessionMeta ? (
+              <ModelPicker
+                tool={tool}
+                value={chosenModel}
+                anyWithoutTool
+                field
+                /* An import's model can be changed, not taken away: with none picked it is the import's again. */
+                allowNone={!imported}
+                phone={phone}
+                onChange={(next) => {
+                  setChosenModel(next);
+                  setModelPicked(true);
+                  h.onSessionMeta?.(key, { model: next });
+                }}
+              />
+            ) : (
+              <span style={BODY_TEXT}>{chosenModel ?? SESSION_DIALOG_COPY.notNamed}</span>
+            )}
           </Row>
           {h.onSessionExtras ? (
             <Block label={EXTRAS_COPY.modelId}>
@@ -444,7 +470,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     {
       id: "approvals",
       title: SESSION_DIALOG_COPY.questions.approvals,
-      answer: extras.approval_mode ? approvalWithHarness(extras.approval_mode, tool) : null,
+      answer: extras.approval_mode ? approvalLabel(extras.approval_mode, tool) : null,
       render: () => (
         <>
           <Block label={SESSION_DIALOG_COPY.approvals} noRule>
@@ -454,20 +480,18 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
               phone={phone}
               value={extras.approval_mode ?? "not-said"}
               rows={[
-                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalOption(mode, tool), ...(mode === extras.approval_mode && approvalNote && harness ? { line: SESSION_DIALOG_COPY.approvalNote(harness.name, approvalNote) } : null) })),
+                ...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode, tool), ...(mode === extras.approval_mode && note ? { line: note } : null) })),
                 { value: "not-said" as const, label: SESSION_DIALOG_COPY.approvalsNotSaid },
               ]}
               onChange={(mode) => saveExtras({ ...extras, approval_mode: mode === "not-said" ? undefined : mode })}
             />
           </Block>
-          {/* The access grid stays, folded, for a build that holds it. */}
-          {extras.access?.length ? (
-            <OptionalSection heading={SESSION_DIALOG_COPY.moreDetail} folded>
-              <OptionalField name="Access" summary={accessHeld(extras)} phone={phone}>
-                <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
-              </OptionalField>
-            </OptionalSection>
-          ) : null}
+          {/* SW-06a P3: every build can say what it could reach, folded. A build with none yet reads "Add access details". */}
+          <OptionalSection heading={view.extras?.access?.length ? SESSION_DIALOG_COPY.moreDetail : SESSION_DIALOG_COPY.addAccess} folded>
+            <OptionalField name={SESSION_DIALOG_COPY.access} summary={accessHeld(extras)} phone={phone}>
+              <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
+            </OptionalField>
+          </OptionalSection>
         </>
       ),
     },
@@ -625,6 +649,12 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
           <span style={BODY_TEXT}>{view.date || SESSION_DIALOG_COPY.notDated}</span>
         )}
       </OptionalField>
+      {/* SW-06a P3: what it could reach, listed only when something is filled in. */}
+      {h.onSessionExtras && extras.access?.length ? (
+        <OptionalField name={SESSION_DIALOG_COPY.access} summary={accessHeld(extras)} phone={phone}>
+          <AccessControl id={`${key}-review`} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
+        </OptionalField>
+      ) : null}
       {h.onSessionExtras ? (
         <OptionalField name={EXTRAS_COPY.trace} description={EXTRAS_COPY.traceHint} summary={extras.traceUrl ?? null} phone={phone}>
           <TraceControl id={key} extras={extras} phone={phone} onChange={saveExtras} />

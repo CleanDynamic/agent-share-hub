@@ -42,7 +42,7 @@ describe("the session window on the build page (SW-06 Part 4)", () => {
     const labels = within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
     expect(labels.slice(0, 5)).toEqual(["Reasoning effort", "Where it worked", "Approvals", "Worked until", "Time, tokens and cost"]);
     expect(within(window).getByTestId("session-where").textContent).toBe("Cloud sandbox · Isolation: git worktree");
-    expect(within(window).getByTestId("session-approvals").textContent).toBe("Asks before risky actions · Claude Code calls this acceptEdits");
+    expect(within(window).getByTestId("session-approvals").textContent).toBe("Asks before risky actions · acceptEdits");
     expect(within(window).getByTestId("session-goal").textContent).toBe("the tests pass · at most 40 turns");
     expect(within(window).getByTestId("session-cost").textContent).toBe("30 minutes · 4,000 tokens · Cost about £1.20");
   });
@@ -51,6 +51,17 @@ describe("the session window on the build page (SW-06 Part 4)", () => {
     const window = open(group({ extras: { approval_mode: "every" } }));
     expect(within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).not.toContain("Where it worked");
     expect(window.textContent).not.toMatch(/Not recorded|Question \d|Skip|Which harness\?/);
+  });
+
+  it("SW-06a P3: shows what the session could reach after its approvals, only when something is filled in", () => {
+    const window = open(group({ extras: { approval_mode: "risky", access: [{ system: "code", scope: "write" }, { system: "prod_logs", scope: "read" }] } }));
+    const labels = within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+    expect(labels.indexOf("Access")).toBe(labels.indexOf("Approvals") + 1);
+    expect(within(window).getByTestId("session-access").textContent).toBe("Code (write) · production logs (read)");
+    cleanup();
+    const empty = open(group({ extras: { approval_mode: "risky" } }));
+    expect(within(empty).queryByTestId("session-access")).toBeNull();
+    expect(sessionReaderSections({ tool: null, extras: { access: [] } })).toEqual([]);
   });
 
   it("keeps tokens and cost from readers until the builder shows them; the time stays", () => {

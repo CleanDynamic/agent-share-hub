@@ -296,6 +296,7 @@ function sessionView(source: SourceSession, ctx: ViewContext): SessionView {
     tool: group?.tool ?? source.tool,
     ...(source.pickTool ? { pickTool: source.pickTool } : null),
     model: model || "",
+    ...(group?.ownModel ? { ownModel: true } : null),
     date: group ? (groupKind(group) !== "legacy" ? shortDate(group.startedAt) : "") : rest.join(" · "),
     inBuild: checklist.filter((row) => row.stepId !== null).length,
     total,

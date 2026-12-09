@@ -272,6 +272,97 @@ describe("the Session progression", () => {
   });
 });
 
+describe("SW-06a: the session's model is a choice", () => {
+  const modelRow = () => within(dialog()).getAllByTestId("review-row")[1];
+  const pick = (name: string) => {
+    fireEvent.keyDown(within(dialog()).getByRole("button", { name: /^model/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitemradio", { name }));
+  };
+
+  it("an imported session opens on the review, its model From the import", () => {
+    open({ editable: undefined });
+    expect(questionTitle()).toBe("Review");
+    expect(modelRow().textContent).toContain("Sonnet 5.5");
+    expect(modelRow().textContent).toContain("From the import");
+  });
+
+  it("question 2 changes the model, then Model ID and effort; the review drops From the import, and Save writes it through onSessionMeta", () => {
+    const { h } = open({ editable: undefined });
+    openQuestion("Which model?");
+    const body = within(dialog()).getByTestId("modal-body");
+    const [model, id, effort] = [within(body).getByRole("button", { name: /^model/ }), within(body).getByRole("textbox", { name: "Model ID" }), within(body).getByRole("radiogroup", { name: "Reasoning effort" })];
+    expect(model.compareDocumentPosition(id) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(id.compareDocumentPosition(effort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    pick("Opus 5.5");
+    next();
+    expect(modelRow().textContent).toContain("Opus 5.5");
+    expect(modelRow().textContent).not.toContain("From the import");
+    expect(h.onSessionMeta).not.toHaveBeenCalled();
+    save();
+    expect(calls(h)).toEqual([["onSessionMeta", "s2", { model: "Opus 5.5" }]]);
+  });
+
+  it("a model the builder already picked is theirs: no From the import", () => {
+    open({ editable: undefined, model: "Opus 5.5", ownModel: true });
+    expect(modelRow().textContent).toContain("Opus 5.5");
+    expect(modelRow().textContent).not.toContain("From the import");
+  });
+
+  it("Skip puts the imported model back and writes nothing", () => {
+    const { h } = open({ editable: undefined });
+    openQuestion("Which model?");
+    pick("Opus 5.5");
+    fireEvent.click(screen.getByTestId("progression-skip"));
+    expect(modelRow().textContent).toContain("From the import");
+    openQuestion("Which model?");
+    expect(within(dialog()).getByRole("button", { name: /^model/ }).textContent).toContain("Sonnet 5.5");
+    save();
+    expect(calls(h)).toEqual([]);
+  });
+
+  it("a session made here picks its model the same way", () => {
+    const { h } = open();
+    openQuestion("Which model?");
+    pick("Haiku 5.5");
+    next();
+    expect(modelRow().textContent).not.toContain("From the import");
+    save();
+    expect(calls(h)).toEqual([["onSessionMeta", "s2", { model: "Haiku 5.5" }]]);
+  });
+});
+
+describe("SW-06a: access for every build", () => {
+  const toggle = () => within(dialog()).getByTestId("optional-toggle");
+  const reviewFields = () => {
+    openOptional();
+    return within(dialog()).getAllByTestId("optional-title").map((title) => title.textContent);
+  };
+
+  it("a new build adds access from question 4: Add access details opens the grid, and it saves and shows on the review", () => {
+    const { h } = open({ ...fresh, editable: { tool: "claude-code", date: "2026-10-08" } }, handlers(), "approvals");
+    expect(toggle().textContent).toBe("Add access details");
+    expect(within(dialog()).queryByTestId("access-control")).toBeNull();
+    openOptional();
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: "code: write" }));
+    for (let i = 0; i < 4; i++) next();
+    expect(questionTitle()).toBe("Review");
+    expect(reviewFields()).toContain("Access");
+    save();
+    expect(h.onSessionExtras).toHaveBeenLastCalledWith("s2", { access: [{ system: "code", scope: "write" }] });
+  });
+
+  it("a build that holds a grid reads More detail, as before", () => {
+    open({ extras: { access: [{ system: "code", scope: "write" }] } });
+    openQuestion("What could it do without asking?");
+    expect(toggle().textContent).toBe("More detail");
+  });
+
+  it("with nothing filled in, the review leaves access out", () => {
+    open({ extras: { background: true } });
+    expect(reviewFields()).not.toContain("Access");
+  });
+});
+
 /** From a question, back to the review, then that question's Edit. */
 function openQuestionByEdit(title: string) {
   for (let i = 0; i < 8 && questionTitle() !== "Review"; i++) next();

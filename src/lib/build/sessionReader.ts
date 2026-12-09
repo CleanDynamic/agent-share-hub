@@ -4,9 +4,9 @@
 // not recorded is left out; nothing about questions, Skip or Not recorded reaches a reader. PURE.
 
 import { APPROVALS_COPY } from "./agentFields";
-import { approvalWithHarness } from "./harnessMap";
+import { approvalLabel, approvalNote } from "./harnessMap";
 import { goalLine, type SessionGoal } from "./making";
-import { environmentLine } from "./sessionAccess";
+import { accessLine, environmentLine } from "./sessionAccess";
 import { FACTS_COPY, type SessionExtras } from "./sessionFacts";
 import { SESSION_EFFORT_LABEL } from "./tileExtras";
 
@@ -14,15 +14,18 @@ export const SESSION_READER_COPY = {
   effort: "Reasoning effort",
   where: "Where it worked",
   approvals: APPROVALS_COPY.label,
+  access: "Access",
   goal: "Worked until",
   cost: "Time, tokens and cost",
   minutes: (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
 } as const;
 
 export interface SessionReaderSection {
-  key: "effort" | "where" | "approvals" | "goal" | "cost";
+  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost";
   label: string;
   value: string;
+  /** SW-06a P2: the approvals' harness note, said under the value. */
+  note?: string;
 }
 
 /** The session's filled facts, each a section, in the progression's order. Tokens and cost only when the builder shows readers the cost. */
@@ -31,7 +34,13 @@ export function sessionReaderSections({ tool, extras = {}, goal }: { tool: strin
   if (extras.effort && extras.effort !== "default") out.push({ key: "effort", label: SESSION_READER_COPY.effort, value: SESSION_EFFORT_LABEL[extras.effort] });
   const where = environmentLine(extras);
   if (where) out.push({ key: "where", label: SESSION_READER_COPY.where, value: where });
-  if (extras.approval_mode) out.push({ key: "approvals", label: SESSION_READER_COPY.approvals, value: approvalWithHarness(extras.approval_mode, tool) });
+  if (extras.approval_mode) {
+    const note = approvalNote(extras.approval_mode, tool);
+    out.push({ key: "approvals", label: SESSION_READER_COPY.approvals, value: approvalLabel(extras.approval_mode, tool), ...(note ? { note } : null) });
+  }
+  // SW-06a P3: what it could reach, under its approvals, only when something is filled in.
+  const access = accessLine(extras.access)?.replace(/^Access: /, "");
+  if (access) out.push({ key: "access", label: SESSION_READER_COPY.access, value: access.charAt(0).toUpperCase() + access.slice(1) });
   if (goal?.condition.trim() || goal?.target) out.push({ key: "goal", label: SESSION_READER_COPY.goal, value: goalLine(goal).replace(/^Worked until /, "") });
   const shown = extras.showCost === true;
   const cost = [
