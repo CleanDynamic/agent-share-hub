@@ -64,7 +64,7 @@ export const AGENT_SETUP_COPY = {
   main: "Primary",
   /** CA-03 P6. */
   memory: "Memory",
-  memoryLine: "Stored between runs",
+  memoryLine: "Kept between sessions",
   memoryPlaceholder: "Which dishes it featured, in a notes file it keeps",
   /** CA-15b: the Add dialog's words. */
   memoryDialogPlaceholder: "Dishes already featured, stored in a notes file",

@@ -42,7 +42,7 @@ export function drawBranches<T>(items: readonly T[], stepOf: (item: T) => Step, 
       out.push(<span key={`join-${i}`} data-testid="branch-join" style={text(textStep.meta, 400, t.label)}>{JOIN_LINE}</span>);
     } else {
       if (row.step.kind === "decision" && !sawDecision) {
-        out.push(<span key={`how-${row.step.id}`} data-testid="how-it-runs" style={text(textStep.meta, 400, t.label)}>How it runs</span>);
+        out.push(<span key={`how-${row.step.id}`} data-testid="how-it-runs" style={text(textStep.meta, 400, t.label)}>How it starts</span>);
         sawDecision = true;
       }
       out.push(draw(byId.get(row.step.id) as T));

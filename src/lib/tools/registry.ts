@@ -468,7 +468,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   {
     id: "muse", name: "Muse", group: "agents", logo: null, aliases: ["meta muse", "muse by meta"],
     kind: "agent",
-    models: { mode: "hidden", note: "Muse runs on Muse Spark" },
+    models: { mode: "hidden", note: "Muse uses Muse Spark" },
     steps: ["agent", "manual", "result"],
     readsOutside: true,
     status: "current",

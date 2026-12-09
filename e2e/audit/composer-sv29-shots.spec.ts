@@ -53,7 +53,7 @@ const CASES: Case[] = [
   { name: "eval-cases", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: optionalAt("Test cases") },
   { name: "eval-failure-types", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: optionalAt("Failure types") },
   { name: "eval-graders", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: optionalAt("Graders") },
-  { name: "eval-run-history", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: async (page) => (await openOptional(page), await scrollTo(page, "Runs")) },
+  { name: "eval-run-history", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: async (page) => (await openOptional(page), await scrollTo(page, "Rounds")) },
   { name: "eval-ci-gate", path: `${SB}&window=edit&for=sb-k1`, dialog: true, then: optionalAt("CI gate") },
   // Costs per item: the Decision's Details, and its tile line.
   { name: "costs-per-item", path: `${PC}&select=pc-d1`, then: scrollTestId("tile-cost") },

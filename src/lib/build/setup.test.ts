@@ -137,12 +137,12 @@ describe("what is kept", () => {
   it("turns each hook into a rule: its event in plain words, its matcher as the filter, its command as the code", async () => {
     const rules = readHooks(SETTINGS);
     expect(rules).toEqual([
-      { when: "After a tool runs", filter: "Edit|Write", command: "npm test" },
+      { when: "After a tool is called", filter: "Edit|Write", command: "npm test" },
       { when: "When the session starts", filter: null, command: "git status" },
       { when: "Notification", filter: null, command: "say done" },
     ]);
     await addSetupRule("b", [], "typed-a", rules[0]);
-    expect(placeTopNode.mock.calls[0][2]).toMatchObject({ type: "code", payload: { source: "npm test", language: "bash", setup: { session: "typed-a", kind: "rule" }, rule: { when: "After a tool runs", filter: "Edit|Write" } } });
+    expect(placeTopNode.mock.calls[0][2]).toMatchObject({ type: "code", payload: { source: "npm test", language: "bash", setup: { session: "typed-a", kind: "rule" }, rule: { when: "After a tool is called", filter: "Edit|Write" } } });
     expect(JSON.stringify(placeTopNode.mock.calls[0][2])).not.toContain("permissions");
   });
 
@@ -231,7 +231,7 @@ describe("loaded at the start, or only when needed (CA-05 P6)", () => {
   });
 
   it("stamps new items with their default", async () => {
-    await addSetupRule("b", [], "typed-a", { when: "After a tool runs", filter: null, command: "npm test" });
+    await addSetupRule("b", [], "typed-a", { when: "After a tool is called", filter: null, command: "npm test" });
     expect(placeTopNode.mock.calls.at(-1)?.[2].payload.setup).toEqual({ session: "typed-a", kind: "rule", loaded: "start" });
   });
 

@@ -27,9 +27,9 @@ describe("branch rows (CA-13 P3)", () => {
     expect(screen.getAllByTestId("tile").map((n) => n.textContent)).toEqual(["1", "2"]);
   });
 
-  it("puts a quiet 'How it runs' over the decision, a head over each branch, and 'Branches join here' after them", () => {
+  it("puts a quiet 'How it starts' over the decision, a head over each branch, and 'Branches join here' after them", () => {
     draw([step("1", "prompt"), decision, step("3", "agent", { runsWhen: when("billing") }), step("4", "agent", { runsWhen: when("support") }), step("5", "agent")]);
-    expect(screen.getByTestId("how-it-runs").textContent).toBe("How it runs");
+    expect(screen.getByTestId("how-it-runs").textContent).toBe("How it starts");
     const heads = screen.getAllByTestId("branch-head").map((n) => n.textContent);
     expect(heads).toEqual(["If team is billing", "If team is support"]);
     const groups = screen.getAllByTestId("branch-group");

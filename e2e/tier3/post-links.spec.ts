@@ -75,7 +75,7 @@ test.describe("the windows a link opens", () => {
     await page.goto(COMPOSER);
     await link(page, "sandbox-post", "node:o-k1").click();
     const win = page.getByTestId("part-window");
-    for (const label of ["What it tested", "What counts as passing", "When it failed", "Runs"]) await expect(win.getByRole("heading", { name: label })).toBeVisible();
+    for (const label of ["What it tested", "What counts as passing", "When it failed", "Rounds"]) await expect(win.getByRole("heading", { name: label })).toBeVisible();
   });
 
   test("a session opens the session window, whose rows go to its tiles", async ({ page }) => {

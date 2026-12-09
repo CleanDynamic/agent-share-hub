@@ -98,7 +98,7 @@ test.describe("the first screen, with the sample build", () => {
 
   test("names the sections: tabs in the viewer on a desktop, a sideways row of chips on a phone", async ({ page }) => {
     await openSample(page);
-    const names = ["Anatomy", "Watch it get built", "Run it yourself", "Understand it", "Where it broke"];
+    const names = ["Anatomy", "Watch it get built", "Use it yourself", "Understand it", "Where it broke"];
     if (isPhone(page)) {
       const row = page.getByRole("tablist", { name: "Sections of this build" });
       for (const name of names) await expect(row.getByRole("tab", { name })).toHaveCount(1);

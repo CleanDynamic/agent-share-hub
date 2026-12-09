@@ -28,7 +28,7 @@ describe("the line", () => {
     const extras = { cost: 3.4, currency: "GBP" as const, tokens: 1_200_000, cached: 900_000, background: true };
     expect(sessionFactsLine({ extras }, "reader")).toBe("Ran in the background");
     expect(sessionFactsLine({ extras: { ...extras, showCost: true } }, "reader")).toBe(
-      "Cost about £3.40 and 1.2 million tokens · Later runs cost less, because the start is reused. · Ran in the background",
+      "Cost about £3.40 and 1.2 million tokens · Later prompts cost less, because the start is reused. · Ran in the background",
     );
   });
   it("joins the parts that exist with a dot", () => {

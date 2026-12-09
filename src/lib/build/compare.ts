@@ -90,7 +90,7 @@ export function totalsRows(a: SideTotals, b: SideTotals): TotalsRow[] {
     { label: "Time to build", a: buildCell(a, (t) => (t.ms > 0 ? duration(t.ms) : null)), b: buildCell(b, (t) => (t.ms > 0 ? duration(t.ms) : null)) },
     { label: "Tokens to build", a: buildCell(a, (t) => (t.tokens > 0 ? tokensWords(t.tokens) : null)), b: buildCell(b, (t) => (t.tokens > 0 ? tokensWords(t.tokens) : null)) },
     { label: "Cost to build", a: a.money ? buildCell(a, (t) => (t.money.length ? t.money.map((m) => money(m.cost, m.currency)).join(" and ") : null)) : dash, b: b.money ? buildCell(b, (t) => (t.money.length ? t.money.map((m) => money(m.cost, m.currency)).join(" and ") : null)) : dash },
-    { label: "To run", a: runCell(a), b: runCell(b) },
+    { label: "Cost to use", a: runCell(a), b: runCell(b) },
     // SV-27 P9: each in its own row, never added to To build or To run.
     { label: "To set up", a: a.money && a.setup !== null ? money(a.setup, a.currency) : dash, b: b.money && b.setup !== null ? money(b.setup, b.currency) : dash },
     { label: "API estimate", a: a.money && a.estimate ? a.estimate : dash, b: b.money && b.estimate ? b.estimate : dash },
@@ -110,8 +110,8 @@ export function differences(a: SideTotals, b: SideTotals): string[] {
   for (const pattern of ["router", "long-running", "structured-output"] as const) {
     const mine = a.patterns.includes(pattern);
     const theirs = b.patterns.includes(pattern);
-    if (mine && !theirs) out.push(pattern === "router" ? "used a router" : pattern === "long-running" ? "used a long-running agent" : "used structured output");
-    else if (!mine && theirs) out.push(pattern === "router" ? "did not use a router" : pattern === "long-running" ? "did not use a long-running agent" : "did not use structured output");
+    if (mine && !theirs) out.push(pattern === "router" ? "used a router" : pattern === "long-running" ? "used an agent that keeps going" : "used structured output");
+    else if (!mine && theirs) out.push(pattern === "router" ? "did not use a router" : pattern === "long-running" ? "did not use an agent that keeps going" : "did not use structured output");
   }
   if (a.build && b.build) {
     if (a.build.tokens > 0 && b.build.tokens > 0 && a.build.tokens !== b.build.tokens && share(a.build.tokens, b.build.tokens) >= 5) out.push(`used ${share(a.build.tokens, b.build.tokens)}% ${a.build.tokens < b.build.tokens ? "fewer" : "more"} tokens`);

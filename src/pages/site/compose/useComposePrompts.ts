@@ -736,9 +736,9 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
   const setNoteOf = (id: string, note: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, note));
   const setModelRunOf = (id: string, run: ModelRun | null) =>
-    void writeStep(id, "Couldn't save the model run. Try again.", (node) => setModelRun(node, run));
+    void writeStep(id, "Couldn't save how the model was set up. Try again.", (node) => setModelRun(node, run));
   const setCheckRunsOf = (id: string, runs: readonly CheckRun[]) =>
-    void writeStep(id, "Couldn't save the runs. Try again.", (node) => setCheckRuns(node, runs));
+    void writeStep(id, "Couldn't save the rounds. Try again.", (node) => setCheckRuns(node, runs));
   const accept = (id: string, use: Use, steps: readonly Step[]) =>
     void writeStep(id, "Couldn't add the input. Try again.", (node) => addUse(node, use, steps, madeFilesOf(nodes.current()), madeFileNamesOf(nodes.current())));
   const dismiss = (id: string, key: string) =>
@@ -747,7 +747,7 @@ export function useComposePrompts({
   const removeUseFrom = (id: string, use: Use) =>
     void writeStep(id, "Couldn't remove the input. Try again.", (node) => removeUse(node, use));
   const setRunsOf = (id: string, runs: Runs | null) =>
-    void writeStep(id, "Couldn't change the run method. Try again.", (node) => setRuns(node, runs));
+    void writeStep(id, "Couldn't change when it starts. Try again.", (node) => setRuns(node, runs));
   const setModelOf = (id: string, model: string | null) =>
     void writeStep(id, "Couldn't change the model. Try again.", (node) => setPromptModel(node, model));
   const takeSuggestionOf = (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) =>

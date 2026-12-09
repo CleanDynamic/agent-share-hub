@@ -20,8 +20,8 @@ describe("SV-30 P8: output kinds", () => {
     const stored = cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: measured } });
     expect(stored).toEqual({ evidence: { kind: "measurement", measurement: measured } });
     const read = checkExtrasOf(stored);
-    expect(evidenceText(read.evidence)).toBe("Latency · Before 120 ms · after 58 ms · 20 runs");
-    expect(measurementLine(measured)).toBe("Before 120 ms · after 58 ms · 20 runs");
+    expect(evidenceText(read.evidence)).toBe("Latency · Before 120 ms · after 58 ms · 20 times measured");
+    expect(measurementLine(measured)).toBe("Before 120 ms · after 58 ms · 20 times measured");
     expect(evidenceText(checkExtrasOf({ evidence: { kind: "video", media_id: "m1", name: "demo.mp4" } }).evidence)).toBe("Demo video · demo.mp4");
     expect(evidenceText(checkExtrasOf({ evidence: { kind: "test_output", text: "42 passed" } }).evidence)).toBe("Test output · Pasted output");
   });

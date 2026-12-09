@@ -11,7 +11,7 @@ import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddChec
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
 import type { AddDatasetInput, DatasetCurrent } from "./AddDatasetDialog";
 import type { AddManualStepInput, ManualSeed } from "./AddManualStepDialog";
-import type { AddRepoInput, RepoCurrent } from "./AddRepoDialog";
+import { REPO_DIALOG_COPY, type AddRepoInput, type RepoCurrent } from "./AddRepoDialog";
 import type { AddRetrievalInput, RetrievalCurrent } from "./AddRetrievalDialog";
 import { retrievalOf } from "@/lib/build/retrieval";
 import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
@@ -543,7 +543,7 @@ export function saveRepo(view: V<"repo">, input: AddRepoInput, h: H): void {
     Path: { path: input.path ?? "" },
     Modifications: { modifications: input.modifications ?? "" },
     "Key files": { keyFiles: listText(input.keyFiles) },
-    "Run instructions": { run: listText(input.run) },
+    [REPO_DIALOG_COPY.run]: { run: listText(input.run) },
   });
 }
 

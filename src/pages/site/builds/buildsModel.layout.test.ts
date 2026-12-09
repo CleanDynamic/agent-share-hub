@@ -102,7 +102,7 @@ describe("the calculations", () => {
   it("list the ones added as footer entries, for the drawn columns only, and say where they cannot be worked out", () => {
     const added = [{ column: "steps", kind: "sum" as const }, { column: "cost", kind: "common" as const }, { column: "skill", kind: "common" as const }];
     const entries = footerCalculations(added, ["build", "steps", "cost"], rows, () => undefined);
-    expect(entries.map((entry) => entry.text)).toEqual(["Sum, Steps 14", "Most common, Cost to run Free"]);
+    expect(entries.map((entry) => entry.text)).toEqual(["Sum, Steps 14", "Most common, Cost to use Free"]);
     expect(footerCalculations([{ column: "steps", kind: "median" }], ["build", "steps"], [row({ steps: null })], () => undefined)[0].text).toBe("Median, Steps –");
   });
 

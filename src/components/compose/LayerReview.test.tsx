@@ -223,7 +223,7 @@ describe("the review pass", () => {
     expect(await screen.findByDisplayValue("Paste the prompt")).toBeTruthy();
     expect(screen.getByDisplayValue("Open a new chat and paste it.")).toBeTruthy();
     expect(screen.getByDisplayValue("Why a prompt")).toBeTruthy();
-    expect(dialog).toHaveTextContent(/Run it/);
+    expect(dialog).toHaveTextContent(/Use it/);
     expect(dialog).toHaveTextContent(/Understand it/);
 
     // The confirmation has not happened yet, and neither has the write.
@@ -286,7 +286,7 @@ describe("the review pass", () => {
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
 
-    fireEvent.change(screen.getByLabelText("Run it step 1 text"), {
+    fireEvent.change(screen.getByLabelText("Use it step 1 text"), {
       target: { value: "Open Claude, paste it, press enter." },
     });
 
@@ -305,7 +305,7 @@ describe("the review pass", () => {
     await pressPublish();
     await screen.findByDisplayValue("Paste the prompt");
 
-    fireEvent.change(screen.getByLabelText("Run it step 1 title"), {
+    fireEvent.change(screen.getByLabelText("Use it step 1 title"), {
       target: { value: "Paste it into a new chat" },
     });
     // The screen says so before the press does anything.

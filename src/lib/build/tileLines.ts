@@ -43,7 +43,7 @@ const REPO_OWNERSHIP_WORD: Record<keyof typeof REPO_OWNERSHIP_LABEL, string> = {
 const planFact = (plan: string | undefined): string | null => (plan?.trim() ? (/\bplan\b/i.test(plan) ? plan.trim() : `${plan.trim()} plan`) : null);
 
 /** A check's last run, "Last run 12 Oct 2026". */
-const lastRun = (day: string | null | undefined): string | null => (day ? `Last run ${checkDay(day)}${/^\d{4}-/.test(day) ? ` ${day.slice(0, 4)}` : ""}` : null);
+const lastRun = (day: string | null | undefined): string | null => (day ? `Last used ${checkDay(day)}${/^\d{4}-/.test(day) ? ` ${day.slice(0, 4)}` : ""}` : null);
 
 /** The type line under a tile's number: "Code · TypeScript · 42 lines", "System prompt · Applies to 3 prompts". Always at least the kind's name. */
 export function typeLineOf(step: Step): string {

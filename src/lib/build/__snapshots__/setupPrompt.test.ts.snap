@@ -31,7 +31,7 @@ Let the agents reach each other through a relay on Tailscale that queues message
 Keep working towards this goal: Keep the launch post on track.
 
 Have an AI reviewer check each action, and ask a person when it is unsure (reviewer model: Haiku 5.5).
-Run commands in a container.
+Work in a container.
 
 Create three agents that talk in one group chat.
 
@@ -126,7 +126,7 @@ Receive and send messages on Slack. It needs \${SLACK_BOT_TOKEN}.
 Run it when a request arrives in Slack.
 
 Ask before risky actions.
-Run commands in a container.
+Work in a container.
 
 Create four agents led by the first, who hands work to the others.
 

@@ -285,7 +285,7 @@ export const ADD_ITEMS: readonly { key: AddKey; name: string; line: string; read
   { key: "manual", name: "Manual step", line: "Work done outside AI", ready: true },
   /* SV-28 P4: a manual step that holds a gate; no new node type. */
   { key: "approval", name: "Approval", line: "A person approves before work continues", ready: true },
-  { key: "code", name: "Code", line: "Source code written or run", ready: true },
+  { key: "code", name: "Code", line: "Source code written or used", ready: true },
   { key: "check", name: "Check", line: "Test of part of the build", ready: true },
   { key: "result", name: "Result", line: "Output the build produced", ready: true },
   /* SV-18: saved steps and sessions, copied in with their source. Listed after the twelve; it opens its own window. */

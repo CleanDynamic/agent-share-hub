@@ -43,7 +43,7 @@ import { UnderlineTabs, type UnderlineTab } from "./UnderlineTabs";
 export type PartViewerMode = "run" | "understand";
 
 const MODES: readonly SegmentedItem<PartViewerMode>[] = [
-  { value: "run", label: "Run" },
+  { value: "run", label: "Use" },
   { value: "understand", label: "Understand" },
 ];
 

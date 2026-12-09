@@ -110,7 +110,7 @@ describe("the line under the session head", () => {
   it("shows the maker everything in the List", () => {
     renderList(meta({ words: 150_000, cost: 3.4, currency: "GBP", tokens: 1_200_000, cached: 9, background: true }));
     expect(screen.getByTestId("facts-line").textContent).toBe(
-      "Long session, about 150,000 words. Smaller models may not read it all at once. · Cost about £3.40 and 1.2 million tokens · Later runs cost less, because the start is reused. · Ran in the background",
+      "Long session, about 150,000 words. Smaller models may not read it all at once. · Cost about £3.40 and 1.2 million tokens · Later prompts cost less, because the start is reused. · Ran in the background",
     );
   });
 

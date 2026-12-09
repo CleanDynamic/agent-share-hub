@@ -220,8 +220,8 @@ describe("BuildPage (site frame)", () => {
     // UI-P30: the replay is the site frame's own body now, not the legacy Replay.
     expect(within(viewer).getByTestId("build-replay")).toBeTruthy();
 
-    fireEvent.click(tab("Run it yourself"));
-    expect(within(viewer).getByRole("button", { name: "Run" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(tab("Use it yourself"));
+    expect(within(viewer).getByRole("button", { name: "Use" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(viewer).getByRole("button", { name: "Understand" }));
     expect(tab("Understand it").getAttribute("aria-selected")).toBe("true");
     expect(viewer.textContent).toContain("There is no plain-language reading of this build yet.");
@@ -389,7 +389,7 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
   it("replays the build: a slider over the steps, play and pause, and the step's kind and line", async () => {
     const viewer = await openTab("Watch it get built");
     // A body that is not a reading of the part drops the switch and Copy.
-    expect(within(viewer).queryByRole("button", { name: "Run" })).toBeNull();
+    expect(within(viewer).queryByRole("button", { name: "Use" })).toBeNull();
 
     const slider = within(viewer).getByRole("slider", { name: "Step through the build" });
     expect(slider.getAttribute("max")).toBe("3");
@@ -444,9 +444,9 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
   });
 
   it("lists the sequence to run: numbered steps in a well, each with its own Copy, and the checklist before them", async () => {
-    const viewer = await openTab("Run it yourself");
+    const viewer = await openTab("Use it yourself");
     // Run and Understand stay a reading of the part, so the switch stays.
-    expect(within(viewer).getByRole("button", { name: "Run" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(viewer).getByRole("button", { name: "Use" }).getAttribute("aria-pressed")).toBe("true");
 
     const steps = within(viewer).getAllByTestId("build-run-step");
     expect(steps).toHaveLength(1);
@@ -468,7 +468,7 @@ describe("BuildPage (site frame) — the tab bodies, UI-P30", () => {
     getApprovedLayers.mockResolvedValue([
       { id: "l1", build_id: "b", layer: "run", status: "approved", content: { steps: [{ n: 1, title: "Paste the prompt", body: "Into a new chat.", node_ref: "n1" }] } },
     ]);
-    const viewer = await openTab("Run it yourself");
+    const viewer = await openTab("Use it yourself");
     fireEvent.click(await within(viewer).findByRole("button", { name: "In words" }));
     expect(within(viewer).getByTestId("layer-attribution").textContent).toBe(
       "Written by OpenBuilds.ai from this build’s record, reviewed by the creator.",

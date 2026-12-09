@@ -73,14 +73,14 @@ describe("the workflow reader", () => {
       ],
       prompt: "Review this pull request for bugs.",
     });
-    expect(runsWhenLine(reading?.events ?? [])).toBe("Runs when a pull request is opened or a pull request gets new commits or someone comments on an issue or a pull request");
+    expect(runsWhenLine(reading?.events ?? [])).toBe("Only when a pull request is opened or a pull request gets new commits or someone comments on an issue or a pull request");
   });
 
   it("reads on: as one word, and as a one-line list", () => {
     expect(readWorkflow(`${head}on: workflow_dispatch\n${job}          prompt: Tidy the README\n`)).toEqual({ events: [{ name: "workflow_dispatch", types: [] }], prompt: "Tidy the README" });
     const listed = readWorkflow(`${head}on: [push, pull_request]\n${job}          model: x\n`);
     expect(listed).toEqual({ events: [{ name: "push", types: [] }, { name: "pull_request", types: [] }], prompt: null });
-    expect(runsWhenLine(listed?.events ?? [])).toBe("Runs when code is pushed or a pull request changes");
+    expect(runsWhenLine(listed?.events ?? [])).toBe("Only when code is pushed or a pull request changes");
   });
 
   it("declines what it is not sure of, and keeps the file", () => {

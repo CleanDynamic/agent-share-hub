@@ -13,7 +13,7 @@ import { text } from "./refinedStyles";
 import { textStep } from "@/lib/theme/type";
 export const PAIR_COPY = {
   notOffered: (tool: string, model: string) => `${model} not on ${tool}.`,
-  runsNoModel: (tool: string) => `${tool} doesn't run a model.`,
+  runsNoModel: (tool: string) => `${tool} doesn't use a model.`,
   hidesModel: (tool: string) => `${tool} doesn't show which model it used.`,
   change: "Change the model",
   remove: "Remove the model",

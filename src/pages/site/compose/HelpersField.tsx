@@ -204,7 +204,7 @@ export function HelpersField({ helpers, toolNames, decisions, phone, onChange, b
           {d.job === "classify" ? (
             <>
               <ChipsInput label="Labels" items={d.labels} input={d.labelInput} onInput={(labelInput) => set({ labelInput })} onItems={(labels) => set({ labels })} phone={phone} />
-              <Field id="helper-stop" label="Stop the run when" hint="Label rating, percent">
+              <Field id="helper-stop" label="Stop the agent when" hint="Label rating, percent">
                 <input id="helper-stop" type="text" inputMode="numeric" value={d.stopAt} placeholder="80" onChange={(e) => set({ stopAt: e.target.value })} style={typedField(phone, { width: 96, ...tnum })} />
               </Field>
             </>
@@ -216,7 +216,7 @@ export function HelpersField({ helpers, toolNames, decisions, phone, onChange, b
           ) : null}
           <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 24 }}>
             <Checkbox checked={d.did} onChange={(e) => set({ did: e.target.checked })} />
-            <span style={text(textStep.body, 400, t.text)}>On the run</span>
+            <span style={text(textStep.body, 400, t.text)}>While the agent works</span>
           </label>
           {d.did ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -231,7 +231,7 @@ export function HelpersField({ helpers, toolNames, decisions, phone, onChange, b
                 <Field id="did-stopped" label="Stopped on label"><input id="did-stopped" type="text" value={d.stoppedLabel} onChange={(e) => set({ stoppedLabel: e.target.value })} style={typedField(phone, { width: 140 })} /></Field>
                 <Field id="did-score" label="Rating, 0 to 1"><input id="did-score" type="text" inputMode="decimal" value={d.stoppedScore} onChange={(e) => set({ stoppedScore: e.target.value })} style={typedField(phone, { width: 96, ...tnum })} /></Field>
               </div>
-              <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={d.source} onChange={(source) => set({ source })} />
+              <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "Measured" }, { value: "maker", label: "Builder's figure" }]} value={d.source} onChange={(source) => set({ source })} />
             </div>
           ) : null}
           {error ? <span role="alert" style={text(textStep.meta, 400, t.text)}>{error}</span> : null}

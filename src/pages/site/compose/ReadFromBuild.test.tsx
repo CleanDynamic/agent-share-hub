@@ -31,7 +31,7 @@ describe("ReadFromBuild", () => {
 
   it("offers Dispute for oversight, skill, cost and what was built only, and Source only with a tile", () => {
     mount(base({ derived: { built: { values: ["web-app"], from: ["n1"] }, skill: { values: ["no-coding"], from: [] } } }));
-    for (const name of ["Human oversight", "Skill needed", "Cost to run", "What was built"]) expect(screen.getByRole("button", { name: `Dispute ${name}` })).toBeTruthy();
+    for (const name of ["Human oversight", "Skill needed", "Cost to use", "What was built"]) expect(screen.getByRole("button", { name: `Dispute ${name}` })).toBeTruthy();
     for (const name of ["Techniques", "Modality", "Role of AI", "Autonomy", "Tools and stack", "Build method"]) expect(screen.queryByRole("button", { name: `Dispute ${name}` })).toBeNull();
     expect(screen.getByRole("button", { name: "Source of What was built" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Source of Skill needed" })).toBeNull();
@@ -57,8 +57,8 @@ describe("ReadFromBuild", () => {
 
   it("confirms Free plans are enough with the reason Confirmed free, without typing it", () => {
     const props = mount(base({ derived: { cost: { values: ["cost-not-stated"], from: [] } } }));
-    fireEvent.click(screen.getByRole("button", { name: "Dispute Cost to run" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Corrected value for Cost to run" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Dispute Cost to use" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Corrected value for Cost to use" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Free plans are enough" }));
     fireEvent.click(screen.getByRole("button", { name: "Use this value" }));
     expect(props.onDispute).toHaveBeenCalledWith("cost", { values: ["free-plans-are-enough"], reason: CONFIRMED_FREE, at: "2026-10-22T10:00:00Z" });

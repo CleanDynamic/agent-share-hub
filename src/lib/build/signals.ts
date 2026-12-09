@@ -138,12 +138,12 @@ const REQUIREMENTS: Record<RequirementKey, Requirement> = {
     met: (build) => hasText(build.outcome),
   },
   instruction_or_artefact: {
-    copy: "add the prompt, configuration or artefact someone would run",
+    copy: "add the prompt, configuration or artefact someone would use",
     met: (_build, present) =>
       present.categories.has("instruction") || present.categories.has("artefact"),
   },
   evidence: {
-    copy: "add one piece of output, such as a result, a screenshot or an eval run",
+    copy: "add one piece of output, such as a result, a screenshot or an eval round",
     met: (_build, present) => present.categories.has("evidence"),
   },
   made_for: {
@@ -155,7 +155,7 @@ const REQUIREMENTS: Record<RequirementKey, Requirement> = {
     met: (build) => hasEntries(build.made_with),
   },
   cost: {
-    copy: "add what it costs to run",
+    copy: "add what it costs to use",
     met: (build) => isNumber(build.cost_setup) || isNumber(build.cost_monthly),
   },
   time_to_first_result: {
@@ -171,7 +171,7 @@ const REQUIREMENTS: Record<RequirementKey, Requirement> = {
     met: (build) => hasText(build.live_url) || hasText(build.repo_url),
   },
   comparison: {
-    copy: "add the comparison table or eval run the finding rests on",
+    copy: "add the comparison table or eval round the finding rests on",
     met: (_build, present) =>
       present.types.has("comparison_table") || present.types.has("eval_run"),
   },

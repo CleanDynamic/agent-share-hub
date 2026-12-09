@@ -15,7 +15,7 @@ import { moduleStyle, text } from "./refinedStyles";
 import { textStep } from "@/lib/theme/type";
 export const OUTSIDE_COPY = {
   title: "This agent reads content it doesn't control.",
-  line: (names: readonly string[]) => `It can use ${joinNames(names)}. Before you run it, check what it's allowed to change.`,
+  line: (names: readonly string[]) => `It can use ${joinNames(names)}. Before you use it, check what it's allowed to change.`,
 } as const;
 
 export function OutsideWarning({ names, style }: { names: readonly string[]; style?: CSSProperties }) {

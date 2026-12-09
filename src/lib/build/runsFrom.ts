@@ -147,5 +147,5 @@ export function eventWords(event: WorkflowEvent): string {
 
 /** "Runs when a pull request is opened or someone comments on an issue or a pull request". */
 export function runsWhenLine(events: readonly WorkflowEvent[]): string {
-  return `Runs when ${[...new Set(events.map(eventWords))].join(" or ")}`;
+  return `Only when ${[...new Set(events.map(eventWords))].join(" or ")}`;
 }

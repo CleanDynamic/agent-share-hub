@@ -15,9 +15,9 @@ import { text, tnum, typedField } from "./refinedStyles";
 import { BUTTON_PAD, BUTTON_PAD_SMALL_TEXT } from "./modalRecipes";
 
 import { textStep } from "@/lib/theme/type";
-export const COST_COPY = { build: "Build cost", run: "Running cost", save: "Save", clear: "Clear" } as const;
+export const COST_COPY = { build: "Build cost", run: "Ongoing cost", save: "Save", clear: "Clear" } as const;
 
-const PER_LABEL: Record<RunPer, string> = { call: "Each call", run: "Each run", hour: "Per hour", day: "Per day", item: "Each item" };
+const PER_LABEL: Record<RunPer, string> = { call: "Each call", run: "Each time", hour: "Per hour", day: "Per day", item: "Each item" };
 
 interface Draft {
   seconds: string;
@@ -119,7 +119,7 @@ export function CostFields({ kind, value, phone, onChange, volume, onVolume }: {
             </Field>
           ) : null}
           <Segmented<Currency> label="Currency" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "GBP", label: "£" }, { value: "USD", label: "$" }]} value={d.currency} onChange={(currency) => set({ currency })} />
-          <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={d.source} onChange={(source) => set({ source })} />
+          <Segmented<"run" | "maker"> label="Where the figures came from" size={phone ? 50 : 32} fontSize={textStep.meta} items={[{ value: "run", label: "Measured" }, { value: "maker", label: "Builder's figure" }]} value={d.source} onChange={(source) => set({ source })} />
           {error ? <span role="alert" style={text(textStep.meta, 400, t.text)}>{error}</span> : null}
           <div style={{ display: "flex", gap: 8 }}>
             <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="secondary" size={size} fontSize={textStep.meta} onClick={save}>{COST_COPY.save}</Button>

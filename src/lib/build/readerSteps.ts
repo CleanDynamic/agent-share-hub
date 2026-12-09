@@ -737,7 +737,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
         : null,
     runs: isContainer ? stepRunsLabel(step) : null,
     madeIn: isContainer && madeIn.length > 0 ? `made in ${stepList(madeIn, false)}` : null,
-    runsByItself: lastRun ? `runs by itself · last run ${lastRun}` : null,
+    runsByItself: lastRun ? `starts by itself · last used ${lastRun}` : null,
     outside: readsOutsideContent(step, context.tree),
     goesInto: loop,
     children: step.children.map((child) => readerStep(child, context, container)),
@@ -978,10 +978,10 @@ export function whatYouNeed(
       const n = agentsPerRun(entry.step);
       return {
         title: HOW_WORDS[how?.how ?? "once"],
-        detail: [when, `${n} ${n === 1 ? "agent" : "agents"} a run`].filter(Boolean).join(" · "),
+        detail: [when, `${n} ${n === 1 ? "agent" : "agents"} at a time`].filter(Boolean).join(" · "),
       };
     });
-  if (runs.length > 0) groups.push({ key: "runs", label: "How it runs", rows: runs });
+  if (runs.length > 0) groups.push({ key: "runs", label: "How it starts", rows: runs });
 
   /* CA-13 P14: the accounts, keys and installs a reader needs, each once: a TypeSafe or ScaleDown key, Deep Agents, LangSmith, an API
      key for an answer shape, and the install lines the maker gave. Keys are only named. */

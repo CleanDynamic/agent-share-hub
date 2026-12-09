@@ -232,13 +232,13 @@ export function stabilityLine(counts: StabilityCounts | null): string | null {
 }
 
 /** "41 of 60 runs (20 cases × 3)": passed of total, never "41 of 60" alone, when the check has cases and runs per case. */
-export const runsOfCasesLine = (passed: number, cases: number, runsPerCase: number): string => `${passed} of ${cases * runsPerCase} runs (${cases} cases × ${runsPerCase})`;
+export const runsOfCasesLine = (passed: number, cases: number, runsPerCase: number): string => `${passed} of ${cases * runsPerCase} rounds (${cases} cases × ${runsPerCase})`;
 
 /* ── run history ── */
 
 export const RUN_ID_MAX = 60;
 export const RUN_CHANGED_MAX = 100;
-export const RUN_HISTORY_HELP = "Change one thing per run, so you know which change did it.";
+export const RUN_HISTORY_HELP = "Change one thing per round, so you know which change did it.";
 
 export interface RunCompare {
   fixed: number;
@@ -274,14 +274,14 @@ export function runExtrasRefusal(runs: readonly (RunExtras & { total: number })[
   const seen = new Set<string>();
   for (const [at, run] of runs.entries()) {
     if (run.id) {
-      if (seen.has(run.id)) return `Two runs are called '${run.id}'.`;
+      if (seen.has(run.id)) return `Two rounds are called '${run.id}'.`;
       seen.add(run.id);
     }
-    if (run.id && run.id.length > RUN_ID_MAX) return `Run ID: ${RUN_ID_MAX} characters max`;
+    if (run.id && run.id.length > RUN_ID_MAX) return `Round ID: ${RUN_ID_MAX} characters max`;
     if ((run.changed ?? "").length > RUN_CHANGED_MAX) return `What changed: ${RUN_CHANGED_MAX} characters max`;
-    if (run.compare && !run.vs) return "A comparison needs the run it is compared with.";
-    if (run.vs && !runs.slice(at + 1).some((older) => older.id === run.vs)) return `'${run.id ?? "This run"}' is compared with '${run.vs}', which is not an earlier run.`;
-    if (context && context.runsPerCase && context.cases > 0 && run.total !== context.cases * context.runsPerCase) return `A run's total must be ${context.cases} cases × ${context.runsPerCase} runs per case = ${context.cases * context.runsPerCase}.`;
+    if (run.compare && !run.vs) return "A comparison needs the round it is compared with.";
+    if (run.vs && !runs.slice(at + 1).some((older) => older.id === run.vs)) return `'${run.id ?? "This round"}' is compared with '${run.vs}', which is not an earlier round.`;
+    if (context && context.runsPerCase && context.cases > 0 && run.total !== context.cases * context.runsPerCase) return `A round's total must be ${context.cases} cases × ${context.runsPerCase} rounds per case = ${context.cases * context.runsPerCase}.`;
   }
   return null;
 }
@@ -305,7 +305,7 @@ export function runHistoryLine(run: { id?: string; changed?: string; at: string;
 
 export const GATE_ON = ["pull_request", "merge", "schedule", "manual"] as const;
 export type GateOn = (typeof GATE_ON)[number];
-export const GATE_ON_LABEL: Record<GateOn, string> = { pull_request: "on every pull request", merge: "on every merge", schedule: "on a schedule", manual: "when run by hand" };
+export const GATE_ON_LABEL: Record<GateOn, string> = { pull_request: "on every pull request", merge: "on every merge", schedule: "on a schedule", manual: "when started by hand" };
 
 export const GATE_RULES = ["any_regression", "pass_to_fail", "pass_rate_below", "custom"] as const;
 export type GateRuleKind = (typeof GATE_RULES)[number];
@@ -375,17 +375,17 @@ export function gateOf(raw: unknown): Gate | null {
 }
 
 export function gateRefusal(raw: unknown): string | null {
-  if (!isRecord(raw)) return "CI gate: where it runs, when, and its rule.";
-  if (!clean(raw.runs_in)) return "CI gate: where it runs.";
-  if (clean(raw.runs_in).length > GATE_RUNS_IN_MAX) return `Runs in: ${GATE_RUNS_IN_MAX} characters max`;
-  if (!GATE_ON.includes(raw.on as GateOn)) return "CI gate: when it runs.";
+  if (!isRecord(raw)) return "CI gate: where it is checked, when, and its rule.";
+  if (!clean(raw.runs_in)) return "CI gate: where it is checked.";
+  if (clean(raw.runs_in).length > GATE_RUNS_IN_MAX) return `Where it is checked: ${GATE_RUNS_IN_MAX} characters max`;
+  if (!GATE_ON.includes(raw.on as GateOn)) return "CI gate: when it is checked.";
   if (clean(raw.paths).length > GATE_PATHS_MAX) return `Paths: ${GATE_PATHS_MAX} characters max`;
   const rule = isRecord(raw.rule) ? raw.rule : null;
   if (!rule || !GATE_RULES.includes(rule.kind as GateRuleKind)) return "CI gate: its rule.";
   if (rule.kind === "pass_rate_below" && share(rule.value) === null) return "Pass rate below: a value from 0 to 1.";
   if (rule.kind === "custom" && !clean(rule.text)) return "A custom rule needs its words.";
   if (clean(rule.text).length > GATE_CUSTOM_MAX) return `Custom rule: ${GATE_CUSTOM_MAX} characters max`;
-  if (whole(raw.runs, 1, RUNS_PER_CASE_MAX) === null) return `Runs: 1 to ${RUNS_PER_CASE_MAX}`;
+  if (whole(raw.runs, 1, RUNS_PER_CASE_MAX) === null) return `Rounds: 1 to ${RUNS_PER_CASE_MAX}`;
   const rejected = Array.isArray(raw.rejected) ? raw.rejected : [];
   if (rejected.length > GATE_REJECTED_MAX) return `Rules tried and dropped: ${GATE_REJECTED_MAX} max`;
   for (const entry of rejected) {
@@ -406,7 +406,7 @@ export function gateRuleClause(gate: Gate): string {
         : gate.rule.kind === "pass_rate_below"
           ? `fails when the pass rate is below ${gate.rule.value}`
           : (gate.rule.text ?? "");
-  return `${base}, over ${gate.runs} ${gate.runs === 1 ? "run" : "runs"}`;
+  return `${base}, over ${gate.runs} ${gate.runs === 1 ? "round" : "rounds"}`;
 }
 
 /** "CI gate: on every pull request in GitHub Actions · fails when ... over 3 runs · a missing result fails · about 8 minutes". */
@@ -522,7 +522,7 @@ registerCleaners("eval_run", {
   runs_per_case: (value) => {
     if (value === null || value === undefined || value === "") return null;
     const n = whole(value, 1, RUNS_PER_CASE_MAX);
-    if (n === null) throw new Error(`Runs per case: 1 to ${RUNS_PER_CASE_MAX}`);
+    if (n === null) throw new Error(`Rounds per case: 1 to ${RUNS_PER_CASE_MAX}`);
     return n;
   },
   gate: (value) => {

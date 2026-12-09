@@ -74,7 +74,7 @@ export const RUNS_CHOICES: readonly RunsChoice[] = [
 
 /** SV-27 P5: the help lines of How did it run?, and the channel picker's words. */
 export const RUNS_HELP = {
-  notRunsWhen: "Runs when decides which branch runs. How did it run? says what starts the agent.",
+  notRunsWhen: "Only when decides which branch goes ahead. When it starts says what starts the agent.",
   goals: "Until a goal was reached stops once it is reached. An ongoing goal keeps going.",
   channels: "Channels that start it",
   noChannel: "Add a channel first",

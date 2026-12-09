@@ -100,7 +100,7 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(typeLineOf(of("cd"))).toBe("Code · TypeScript · 4 lines");
     expect(footerFactsOf(of("cd"))).toEqual(["Generated with Claude Code"]);
     expect(typeLineOf(of("ck"))).toBe("Check");
-    expect(footerFactsOf(of("ck"))).toEqual(["1 test case", "Last run 12 Oct 2026"]);
+    expect(footerFactsOf(of("ck"))).toEqual(["1 test case", "Last used 12 Oct 2026"]);
     expect(typeLineOf(of("tl"))).toBe("Tool · MCP server");
     expect(footerFactsOf(of("tl"))).toEqual(["Read and write", "Free plan"]);
     expect(typeLineOf(of("tm"))).toBe("Multi-agent team · Parallel then merged");

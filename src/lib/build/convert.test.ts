@@ -256,7 +256,7 @@ describe("mapping one block", () => {
     const plan = mapBlock(
       block({
         block_type: "workflow",
-        text_content: "How it runs:\n1. Read the thread\n2. Classify it\n3. Draft a reply",
+        text_content: "How it starts:\n1. Read the thread\n2. Classify it\n3. Draft a reply",
       })
     );
     expect(plan.type).toBe("stack");

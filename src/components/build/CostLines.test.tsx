@@ -41,7 +41,7 @@ describe("cost lines (CA-13 P8)", () => {
   it("the strip keeps to build and to run on their own lines, and draws nothing for a build with no figure", () => {
     render(<CostStrip steps={steps} groups={[group({ ms: 600_000, showCost: true, cost: 2, currency: "GBP" })]} audience="reader" />);
     expect(screen.getByTestId("cost-total-build").textContent).toBe("To build: 10 min · 3,400 tokens · £2.01 · from 2 of 3 steps");
-    expect(screen.getByTestId("cost-total-run").textContent).toBe("To run: about £0.0001 a call · 120 ms");
+    expect(screen.getByTestId("cost-total-run").textContent).toBe("Cost to use: about £0.0001 a call · 120 ms");
     cleanup();
     const { container } = render(<CostStrip steps={[step("1", "prompt")]} groups={[]} audience="reader" />);
     expect(container.innerHTML).toBe("");

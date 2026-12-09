@@ -58,7 +58,7 @@ const withUnit = (value: number, unit: string): string => {
 };
 
 /** "Before 120 ms · after 58 ms · 20 runs". */
-export const measurementLine = (m: EvidenceMeasurement): string => `Before ${withUnit(m.before, m.unit)} · after ${withUnit(m.after, m.unit)} · ${m.runs.toLocaleString("en-GB")} ${m.runs === 1 ? "run" : "runs"}`;
+export const measurementLine = (m: EvidenceMeasurement): string => `Before ${withUnit(m.before, m.unit)} · after ${withUnit(m.after, m.unit)} · ${m.runs.toLocaleString("en-GB")} ${m.runs === 1 ? "time" : "times"} measured`;
 
 export interface EvidenceFacts {
   kind?: EvidenceKind;

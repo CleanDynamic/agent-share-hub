@@ -102,7 +102,7 @@ export const REPO_DIALOG_COPY = {
   keyFiles: "Key files",
   keyFilesLine: "README, CLAUDE.md, agent configuration, skills folder",
   keyFilesPlaceholder: "One path per line",
-  run: "Run instructions",
+  run: "How to use it",
   runLine: "Clone, dependencies, start command, environment variable names",
   runPlaceholder: "One per line. Key names only",
   runSecret: "Contains a key value. Key names only, like GITHUB_TOKEN",

@@ -389,9 +389,9 @@ export interface ExampleEntry {
 }
 
 export const EXAMPLE_COPY = {
-  label: "Example run",
-  head: (n: number) => `Example run · ${n} ${n === 1 ? "step" : "steps"}`,
-  note: "Entered by the builder, not recorded from a run.",
+  label: "Example transcript",
+  head: (n: number) => `Example transcript · ${n} ${n === 1 ? "step" : "steps"}`,
+  note: "Entered by the builder, not recorded from a session.",
   did: "What it did",
   didPlaceholder: "Found three sources",
   passedOn: "Passed on",
@@ -401,7 +401,7 @@ export const EXAMPLE_COPY = {
   remove: (n: number) => `Remove step ${n}`,
   up: (n: number) => `Move step ${n} up`,
   down: (n: number) => `Move step ${n} down`,
-  range: `An example run has ${EXAMPLE_RUN_MIN} to ${EXAMPLE_RUN_MAX} steps.`,
+  range: `An example transcript has ${EXAMPLE_RUN_MIN} to ${EXAMPLE_RUN_MAX} steps.`,
   needsDid: "Say what each agent did.",
 } as const;
 
@@ -505,7 +505,7 @@ export function teamFieldsRefusal(node: Pick<TeamNode, "id" | "type" | "parent_i
     const members = agentsOfTeam(tree, node.id).map((agent) => agent.id);
     const workspace = isRecord(patch.workspace) ? patch.workspace : null;
     if (workspace && str(workspace.merged_by) && str(workspace.merged_by) !== MAKER && !members.includes(str(workspace.merged_by))) return "Whoever merges is the builder or an agent in this team.";
-    if (Array.isArray(patch.example_run) && patch.example_run.some((entry) => !isRecord(entry) || !members.includes(str(entry.agent)))) return "Each step of the example run is one of this team's agents.";
+    if (Array.isArray(patch.example_run) && patch.example_run.some((entry) => !isRecord(entry) || !members.includes(str(entry.agent)))) return "Each step of the example transcript is one of this team's agents.";
   }
   if (tree && stepOrder && node.type === MANUAL && isRecord(patch.gate)) {
     const blocks = Array.isArray(patch.gate.blocks) ? patch.gate.blocks.map(str) : [];

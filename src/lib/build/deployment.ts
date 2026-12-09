@@ -21,7 +21,7 @@ export type DeploymentKind = DeploymentType | "front_end";
 
 /** The Add menu's Deployment group, in order (Part 7), each with its line. */
 export const DEPLOYMENT_ADD_ITEMS: readonly { kind: DeploymentKind; name: string; line: string }[] = [
-  { kind: "host", name: "Host", line: "Machine the agent runs on" },
+  { kind: "host", name: "Host", line: "Machine the agent works on" },
   { kind: "inference_server", name: "Inference server", line: "Serves a model over HTTP" },
   { kind: "knowledge_base", name: "Knowledge base", line: "Shared notes every agent reads" },
   { kind: "memory", name: "Memory", line: "Memory kept between conversations" },
@@ -569,7 +569,7 @@ export function agentChoicesOf(steps: readonly { id: string; kind: string; numbe
 /** SV-27 P7: "Runs on Mac Mini · 6 parts": the host, then how many deployment tiles. */
 export function deploymentSectionMeta(tiles: readonly DeploymentTile[]): string {
   const host = tiles.find((tile) => tile.kind === "host");
-  return [host ? `Runs on ${deploymentName(host)}` : null, `${tiles.length} ${tiles.length === 1 ? "part" : "parts"}`].filter(Boolean).join(" · ");
+  return [host ? `Works on ${deploymentName(host)}` : null, `${tiles.length} ${tiles.length === 1 ? "part" : "parts"}`].filter(Boolean).join(" · ");
 }
 
 /**
