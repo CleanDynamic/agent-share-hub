@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { lineUpOfFixture } from "@/pages/dev/ConnectedGrouped";
+import { lineUpOfFixture } from "@/dev/fixtures/lineUpFixture";
 
 import { LineUpTable } from "./LineUpSteps";
 
