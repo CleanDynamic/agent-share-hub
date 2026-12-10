@@ -12,7 +12,11 @@
    Under them the Optional section: a one-line caption for every type, a metric's unit and value before, an offline outcome's
    one photo. "Add" is the one primary and waits until the required fields are complete. A file over 25 MB, or of a kind the
    type does not take, is refused where it is chosen. Nothing here reads a file's content except a CSV's first line, for its
-   column count. */
+   column count.
+
+   SW-10: the link, or a file, is the main input: a file's type chooses the output type and a link typed into a result that is not
+   one makes it a Link, each marked "Worked out from the file" (or the link) until a type is picked. Then the output type and its
+   fields; the optional details are closed rows. */
 
 import { useId, useState } from "react";
 
@@ -36,12 +40,14 @@ import {
 } from "@/lib/build/graph";
 import { MEDIA_MAX_BYTES, mediaKindFor } from "@/lib/build/media";
 import { csvColumns } from "@/lib/build/tileExtras";
+import { resultKindOfFile } from "@/lib/build/workedOut";
 import { toolName } from "@/lib/tools/registry";
 
 import { ChoiceGrid } from "./ChoiceGrid";
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
-import { Alert, Block, BlockHead, Count, DropZone, FieldArea, FieldInput, FileButton, FileLine, Inline, MODAL_WIDTH, NARROW, Row, SegmentedField } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Alert, Block, BlockHead, Count, DropZone, FieldArea, FieldInput, FileButton, FileLine, Inline, MainInput, MODAL_WIDTH, NARROW, Row, SegmentedField, WorkedOut } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { ToolPicker } from "./ToolPicker";
 
 export const RESULT_DIALOG_COPY = {
@@ -57,6 +63,8 @@ export const RESULT_DIALOG_COPY = {
   urlPlaceholder: "example.com/page",
   choosePictures: "Select image or video",
   chooseFile: "Select a file",
+  /** SW-10: the main input's file button; the file's type chooses the output type. */
+  orFile: "Or select a file",
   chooseAudio: "Select audio file",
   chooseTable: "Select CSV file",
   choosePhoto: "Select photo",
@@ -173,6 +181,8 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
   const [photo, setPhoto] = useState<File | null>(null);
   const [caption, setCaption] = useState(current?.caption ?? "");
   const [wrong, setWrong] = useState<string | null>(null);
+  /** SW-10: where the output type was worked out from, until the builder picks one. */
+  const [worked, setWorked] = useState<string | null>(null);
   const uid = useId();
 
   const refuse = (file: File, kindWord: string, test: (file: File) => boolean): boolean => {
@@ -187,7 +197,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
     return false;
   };
 
-  const choose = (list: FileList | null) => {
+  const chooseAs = (kind: ResultKind, list: FileList | File[] | null) => {
     const given = Array.from(list ?? []);
     if (given.length === 0) return;
     const bad = given.some((file) =>
@@ -202,6 +212,30 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
     setFiles((now) => (kind === "pictures" ? [...now, ...given].slice(0, RESULT_MEDIA_MAX) : given.slice(0, 1)));
     if (kind === "table") void readHead(given[0]).then((head) => setColumns(csvColumns(head)));
   };
+  const choose = (list: FileList | null) => chooseAs(kind, list);
+
+  /** SW-10: a file chosen in the main input decides the output type, marked, until the builder picks one. */
+  const chooseAny = (list: FileList | null) => {
+    const given = Array.from(list ?? []);
+    if (given.length === 0) return;
+    const next = resultKindOfFile(given[0]);
+    if (next !== kind) {
+      setKind(next);
+      setFiles([]);
+      setColumns(null);
+    }
+    setWorked(WORKED_OUT_COPY.file);
+    chooseAs(next, next === "pictures" ? given : given.slice(0, 1));
+  };
+
+  /** SW-10: a link typed in the main input makes a result that is not a link one, marked, until the builder picks a type. */
+  const typeLink = (next: string) => {
+    setUrl(next);
+    if (next.trim() && kind !== "link" && kind !== "deployed") {
+      pick("link");
+      setWorked(WORKED_OUT_COPY.link);
+    }
+  };
 
   const choosePhoto = (list: FileList | null) => {
     const file = list?.[0];
@@ -213,6 +247,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
 
   const pick = (next: ResultKind | null) => {
     if (!next) return;
+    setWorked(null);
     setKind(next);
     setFiles([]);
     setColumns(null);
@@ -286,16 +321,25 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
   return (
     <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={missing} addLabel={edit ? MODAL_COPY.save : undefined}>
       {edit?.before ? edit.before({ kind, url, caption } as unknown as AddResultInput) : null}
-      <Block label={RESULT_DIALOG_COPY.outputType} noRule={!edit?.before}>
+      <MainInput>
+        <Block noRule={!edit?.before}>
+          <BlockHead label={RESULT_DIALOG_COPY.url} htmlFor={`${uid}-url`} />
+          <FieldInput phone={phone} id={`${uid}-url`} inputMode="url" mono value={url} placeholder={RESULT_DIALOG_COPY.urlPlaceholder} onChange={(event) => typeLink(event.target.value)} />
+          {edit ? null : (
+            <Inline>
+              <FileButton phone={phone} multiple onFiles={chooseAny} testId="result-any-file" inputLabel={RESULT_DIALOG_COPY.chooseFile}>
+                {RESULT_DIALOG_COPY.orFile}
+              </FileButton>
+            </Inline>
+          )}
+        </Block>
+      </MainInput>
+
+      <Block label={RESULT_DIALOG_COPY.outputType}>
         <BlockHead label={RESULT_DIALOG_COPY.outputType} count={RESULT_DIALOG_COPY.types(edit ? EDIT_RESULT_KINDS.length : RESULT_CHOICES.length)} />
         <ChoiceGrid bare label={RESULT_DIALOG_COPY.outputType} items={edit ? RESULT_CHOICES.filter((choice) => EDIT_RESULT_KINDS.includes(choice.value)) : RESULT_CHOICES} value={kind} onChange={pick} phone={phone} />
+        {worked ? <WorkedOut>{worked}</WorkedOut> : null}
       </Block>
-
-      {kind === "link" || kind === "deployed" ? (
-        <Row id={`${uid}-url`} label={RESULT_DIALOG_COPY.url} phone={phone}>
-          <FieldInput phone={phone} id={`${uid}-url`} inputMode="url" mono value={url} placeholder={RESULT_DIALOG_COPY.urlPlaceholder} onChange={(event) => setUrl(event.target.value)} />
-        </Row>
-      ) : null}
 
       {kind === "pictures" && !edit ? (
         <Block>
@@ -355,7 +399,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
         </Block>
       ) : null}
 
-      <OptionalSection>
+      <DetailRows>
         {kind === "metric" ? (
           <OptionalField name={RESULT_DIALOG_COPY.unit} summary={summaryOf(unit)} phone={phone}>
             <FieldInput phone={phone} aria-label={RESULT_DIALOG_COPY.unit} width={NARROW.value} maxLength={METRIC_UNIT_MAX} value={unit} placeholder={RESULT_DIALOG_COPY.unitPlaceholder} onChange={(event) => setUnit(event.target.value)} />
@@ -379,7 +423,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
         <OptionalField name={RESULT_DIALOG_COPY.caption} description={RESULT_DIALOG_COPY.captionLine} summary={summaryOf(caption)} phone={phone}>
           <FieldInput phone={phone} aria-label={RESULT_DIALOG_COPY.caption} maxLength={RESULT_CAPTION_MAX} value={caption} placeholder={RESULT_DIALOG_COPY.captionPlaceholder} onChange={(event) => setCaption(event.target.value)} />
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({ kind, baseModel: base, method, url, caption } as unknown as AddResultInput) : null}
     </ModalForm>
   );

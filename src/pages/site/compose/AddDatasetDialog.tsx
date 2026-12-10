@@ -5,7 +5,11 @@
    Fine-tuning, Evaluation, Retrieval, Testing), stored as `payload.use`.
 
    Optional, in this order: Format, Record count, Columns (one per line), Source, Sample records (at most 5, one per line),
-   Licence and, only when Use is Retrieval, Chunking (strategy, size, overlap and the embedding model). */
+   Licence and, only when Use is Retrieval, Chunking (strategy, size, overlap and the embedding model).
+
+   SW-10: Source is the main input, with "Select a file" beside it: the file is read here for its format and, a CSV or TSV, its row
+   count, each marked "Worked out from the file" until changed; it is never uploaded. Then Name and Description; Use and the rest
+   are closed rows. */
 
 import { useId, useState } from "react";
 
@@ -26,11 +30,13 @@ import {
   type DatasetUse,
 } from "@/lib/build/sourceTiles";
 import { linesOf } from "@/lib/build/tileExtras";
+import { datasetFileFacts } from "@/lib/build/workedOut";
 
 import { ChoiceGrid } from "./ChoiceGrid";
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
-import { Block, BlockHead, FieldArea, FieldInput, Hint, Inline, LabelText, MODAL_WIDTH, NARROW } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Block, BlockHead, FieldArea, FieldInput, FileButton, Hint, Inline, LabelText, MainInput, MODAL_WIDTH, NARROW } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 
 export const DATASET_DIALOG_COPY = {
   title: "Add a dataset",
@@ -53,6 +59,10 @@ export const DATASET_DIALOG_COPY = {
   sample: "Sample records",
   sampleLine: "5 max, one per line",
   samplePlaceholder: "e.g. 4821, Charged twice, billing",
+  /** SW-10: the main input's file, read in the browser for its facts. */
+  chooseFile: "Select a file",
+  fileLine: "Read here for its format and row count, not uploaded",
+  read: (name: string) => `Read ${name}, not uploaded`,
   licence: "Licence",
   licencePlaceholder: "e.g. CC BY 4.0",
   chunking: "Chunking",
@@ -112,8 +122,27 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
   const [size, setSize] = useState(current?.size ?? "");
   const [overlap, setOverlap] = useState(current?.overlap ?? "");
   const [embedding, setEmbedding] = useState(current?.embedding ?? "");
+  /** SW-10: the format and row count read from a chosen file, until the builder changes them; and the file's name. */
+  const [worked, setWorked] = useState({ format: false, records: false });
+  const [read, setRead] = useState<string | null>(null);
   const uid = useId();
   const retrieval = use === "retrieval";
+
+  /** SW-10: a file is read here, for its format and (a CSV or TSV) its rows. It is not uploaded or kept. A value typed by hand stays. */
+  const readFile = async (list: FileList | null) => {
+    const file = list?.[0];
+    if (!file) return;
+    const facts = await datasetFileFacts(file);
+    setRead(file.name);
+    if (facts.format && (!format.trim() || worked.format)) {
+      setFormat(facts.format.slice(0, DATASET_FORMAT_MAX));
+      setWorked((now) => ({ ...now, format: true }));
+    }
+    if (facts.records !== null && (!records || worked.records)) {
+      setRecords(String(facts.records));
+      setWorked((now) => ({ ...now, records: true }));
+    }
+  };
   const columnLines = linesOf(columns);
   const sampleLines = linesOf(sample);
   const tooMany = sampleLines.length > DATASET_SAMPLE_MAX ? `Sample records: ${DATASET_SAMPLE_MAX} max, one per line` : columnLines.length > DATASET_COLUMNS_MAX ? `Columns: ${DATASET_COLUMNS_MAX} max, one per line` : null;
@@ -141,8 +170,21 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
 
   return (
     <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={missing} blocked={Boolean(tooMany)} alert={tooMany} addLabel={edit ? MODAL_COPY.save : undefined}>
+      <MainInput>
+        <Block noRule>
+          <BlockHead label={DATASET_DIALOG_COPY.source} htmlFor={`${uid}-source`} />
+          <FieldInput phone={phone} id={`${uid}-source`} maxLength={DATASET_SOURCE_MAX} value={source} placeholder={DATASET_DIALOG_COPY.sourcePlaceholder} onChange={(event) => setSource(event.target.value)} />
+          <Inline>
+            <FileButton phone={phone} onFiles={(list) => void readFile(list)} testId="dataset-file" inputLabel={DATASET_DIALOG_COPY.chooseFile}>
+              {DATASET_DIALOG_COPY.chooseFile}
+            </FileButton>
+          </Inline>
+          <Hint>{read ? DATASET_DIALOG_COPY.read(read) : DATASET_DIALOG_COPY.fileLine}</Hint>
+        </Block>
+      </MainInput>
+
       {/* F33: the label above the field, as every other field here. */}
-      <Block noRule>
+      <Block>
         <BlockHead label={DATASET_DIALOG_COPY.name} htmlFor={`${uid}-name`} />
         <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={DATASET_DIALOG_COPY.namePlaceholder} onChange={(event) => setName(event.target.value)} />
       </Block>
@@ -152,29 +194,47 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
         <FieldArea phone={phone} id={`${uid}-description`} rows={3} maxLength={DATASET_DESCRIPTION_MAX} value={description} placeholder={DATASET_DIALOG_COPY.descriptionPlaceholder} onChange={(event) => setDescription(event.target.value)} />
       </Block>
 
-      <Block label={DATASET_DIALOG_COPY.use}>
-        <BlockHead label={DATASET_DIALOG_COPY.use} />
-        <ChoiceGrid<DatasetUse> bare label={DATASET_DIALOG_COPY.use} items={DATASET_USES.map((value) => ({ value, label: DATASET_USE_LABEL[value] }))} value={use} onChange={setUse} phone={phone} allowClear />
-      </Block>
-
-      <OptionalSection>
-        <OptionalField name={DATASET_DIALOG_COPY.format} summary={summaryOf(format)} phone={phone}>
-          <FieldInput phone={phone} width={NARROW.version} aria-label={DATASET_DIALOG_COPY.format} maxLength={DATASET_FORMAT_MAX} value={format} placeholder={DATASET_DIALOG_COPY.formatPlaceholder} onChange={(event) => setFormat(event.target.value)} />
+      <DetailRows>
+        <OptionalField name={DATASET_DIALOG_COPY.use} summary={use ? DATASET_USE_LABEL[use] : null} phone={phone}>
+          <ChoiceGrid<DatasetUse> bare label={DATASET_DIALOG_COPY.use} items={DATASET_USES.map((value) => ({ value, label: DATASET_USE_LABEL[value] }))} value={use} onChange={setUse} phone={phone} allowClear />
         </OptionalField>
 
-        <OptionalField name={DATASET_DIALOG_COPY.records} summary={summaryOf(records ? Number(records).toLocaleString("en-GB") : null)} phone={phone}>
+        <OptionalField name={DATASET_DIALOG_COPY.format} summary={summaryOf(format)} worked={worked.format ? WORKED_OUT_COPY.file : null} phone={phone}>
+          <FieldInput
+            phone={phone}
+            width={NARROW.version}
+            aria-label={DATASET_DIALOG_COPY.format}
+            maxLength={DATASET_FORMAT_MAX}
+            value={format}
+            placeholder={DATASET_DIALOG_COPY.formatPlaceholder}
+            onChange={(event) => {
+              setFormat(event.target.value);
+              setWorked((now) => ({ ...now, format: false }));
+            }}
+          />
+        </OptionalField>
+
+        <OptionalField name={DATASET_DIALOG_COPY.records} summary={summaryOf(records ? Number(records).toLocaleString("en-GB") : null)} worked={worked.records ? WORKED_OUT_COPY.file : null} phone={phone}>
           <Inline>
-            <FieldInput phone={phone} mono width={NARROW.value} aria-label={DATASET_DIALOG_COPY.records} inputMode="numeric" maxLength={12} value={records} onChange={(event) => setRecords(digits(event.target.value))} />
+            <FieldInput
+              phone={phone}
+              mono
+              width={NARROW.value}
+              aria-label={DATASET_DIALOG_COPY.records}
+              inputMode="numeric"
+              maxLength={12}
+              value={records}
+              onChange={(event) => {
+                setRecords(digits(event.target.value));
+                setWorked((now) => ({ ...now, records: false }));
+              }}
+            />
             <LabelText>{DATASET_DIALOG_COPY.recordsUnit}</LabelText>
           </Inline>
         </OptionalField>
 
         <OptionalField name={DATASET_DIALOG_COPY.columns} description={DATASET_DIALOG_COPY.columnsLine} summary={summaryOf(columnLines)} phone={phone}>
           <FieldArea phone={phone} rows={4} mono aria-label={DATASET_DIALOG_COPY.columns} value={columns} placeholder={DATASET_DIALOG_COPY.columnsPlaceholder} onChange={(event) => setColumns(event.target.value)} />
-        </OptionalField>
-
-        <OptionalField name={DATASET_DIALOG_COPY.source} summary={summaryOf(source)} phone={phone}>
-          <FieldInput phone={phone} aria-label={DATASET_DIALOG_COPY.source} maxLength={DATASET_SOURCE_MAX} value={source} placeholder={DATASET_DIALOG_COPY.sourcePlaceholder} onChange={(event) => setSource(event.target.value)} />
         </OptionalField>
 
         <OptionalField name={DATASET_DIALOG_COPY.sample} description={DATASET_DIALOG_COPY.sampleLine} summary={summaryOf(sampleLines)} phone={phone}>
@@ -205,7 +265,7 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
             <FieldInput phone={phone} id={`${uid}-embedding`} maxLength={DATASET_EMBEDDING_MAX} value={embedding} placeholder={DATASET_DIALOG_COPY.embeddingPlaceholder} onChange={(event) => setEmbedding(event.target.value)} />
           </OptionalField>
         ) : null}
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({ name, description, use }) : null}
     </ModalForm>
   );

@@ -12,7 +12,6 @@ import type { Step } from "@/lib/build/graph";
 import { DELIVERABLE_KINDS, DELIVERABLE_LABEL, DELIVERABLE_NAME_MAX, DESTINATION_MAX, JOB_COPY, jobLine, type DeliverableKind, type Job } from "@/lib/build/teamFields";
 import { t } from "@/lib/theme/tokens";
 import { FieldInput, Row } from "@/pages/site/compose/modalRecipes";
-import { OptionalField } from "@/pages/site/compose/OptionalSection";
 import { PickMenu } from "@/pages/site/compose/PickMenu";
 
 import { textStep } from "@/lib/theme/type";
@@ -28,7 +27,13 @@ export function agentOfPrompt(steps: readonly Step[], id: string): Step | null {
   return null;
 }
 
-export function JobFields({ step, agent, names, phone, onExtras }: { step: Step; agent: Step; names: Readonly<Record<string, string>>; phone: boolean; onExtras: (id: string, patch: Record<string, unknown>) => void }) {
+type JobProps = { step: Step; agent: Step; names: Readonly<Record<string, string>>; phone: boolean; onExtras: (id: string, patch: Record<string, unknown>) => void };
+
+/** SW-10: the job's one line, for the row that holds it. */
+export const jobSummary = (step: Step, names: Readonly<Record<string, string>>): string | null => jobLine(step.job ?? {}, (destination) => names[destination] ?? destination);
+
+/** SW-10: what the job's row holds; the prompt window draws the row around it (`DetailRows`). */
+export function JobBody({ step, agent, names, phone, onExtras }: JobProps) {
   const job: Job = step.job ?? {};
   const tools = (agent.toolRefs ?? []).map((id) => ({ value: id, label: names[id] ?? id }));
   const typedNow = Boolean(job.destination) && !tools.some((tool) => tool.value === job.destination);
@@ -36,9 +41,8 @@ export function JobFields({ step, agent, names, phone, onExtras }: { step: Step;
   const [typing, setTyping] = useState(typedNow);
   const [typed, setTyped] = useState(typedNow ? (job.destination ?? "") : "");
   const kind = job.deliverable?.kind;
-  const nameOf = (destination: string) => names[destination] ?? destination;
   return (
-    <OptionalField name={JOB_COPY.deliverable} summary={jobLine(job, nameOf)} phone={phone}>
+    <>
       <Row id={`job-kind-${step.id}`} label={JOB_COPY.kind} noRule phone={phone}>
         <PickMenu<DeliverableKind | typeof NONE>
           id={`job-kind-${step.id}`}
@@ -78,6 +82,6 @@ export function JobFields({ step, agent, names, phone, onExtras }: { step: Step;
         <Checkbox checked={job.needsApproval === true} onChange={(event) => onExtras(step.id, { needs_approval: event.target.checked || null })} />
         {JOB_COPY.approval}
       </label>
-    </OptionalField>
+    </>
   );
 }

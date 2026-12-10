@@ -9,7 +9,7 @@ import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { sessionOrderOf, sessionsMetaOf, type Making } from "@/lib/build/making";
 import type { NodeTree } from "@/lib/build/types";
 
-import { openOptional } from "@/pages/site/compose/optionalKit";
+import { openOptional, openRow } from "@/pages/site/compose/optionalKit";
 
 import { FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
 
@@ -57,7 +57,8 @@ describe("the prompt window reads its session (maker)", () => {
     expect(within(line()).getByTestId("session-settings-value").textContent).toBe("Claude Code · Sonnet 5.5 · High");
     expect(within(line()).getByRole("button", { name: /^Change/ })).toBeTruthy();
     expect(within(line()).queryByRole("button", { name: "Use the session's" })).toBeNull();
-    openOptional();
+    openRow("What the app added"); // SW-10: web search, memory and project files sit in this closed row
+
     const window = screen.getByTestId("full-prompt-window").textContent ?? "";
     expect(window).not.toContain("Model settings");
     expect(window).not.toContain("Sent from");

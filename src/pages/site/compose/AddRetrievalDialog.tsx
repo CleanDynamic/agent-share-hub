@@ -3,7 +3,10 @@
    Built from `modalRecipes` as the Dataset window is (rows, blocks, Optional on demand), 560 wide (a `BottomSheet` below 768). Its own
    chunk: the composer loads it when it first opens. Visible: What's indexed, Embedding model and Vector index. Optional: Items
    indexed, Query built from, Results returned (top-k), Recall@k (up to 6 figures, each from the run or the maker's), Also keyword
-   search. It never runs anything. */
+   search. It never runs anything.
+
+   SW-10: What's indexed is the main input; Embedding model, Vector index and the rest are closed rows, with "Add a detail" over
+   them. */
 
 import { useId, useState } from "react";
 
@@ -14,8 +17,9 @@ import { CORPUS_MAX, EMBEDDING_MODEL_MAX, INDEX_MAX, QUERY_MAX, RECALL_MAX, RETR
 import { toolFor } from "@/lib/tools/registry";
 
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
-import { FieldInput, Hint, Inline, LabelText, MODAL_WIDTH, NARROW, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { FieldInput, Hint, Inline, LabelText, MainInput, MODAL_WIDTH, NARROW, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, summaryOf } from "./OptionalSection";
 
 export const RETRIEVAL_DIALOG_COPY = {
   title: RETRIEVAL_COPY.title,
@@ -99,17 +103,19 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddRetrievalDialog
 
   return (
     <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={missing} alert={error} addLabel={edit ? MODAL_COPY.save : undefined}>
-      <Row id={`${uid}-corpus`} label={RETRIEVAL_COPY.corpus} noRule phone={phone}>
-        <FieldInput phone={phone} id={`${uid}-corpus`} value={corpus} maxLength={CORPUS_MAX} placeholder={RETRIEVAL_DIALOG_COPY.corpusPlaceholder} onChange={(event) => setCorpus(event.target.value)} />
-      </Row>
-      <Row id={`${uid}-embedding`} label={RETRIEVAL_COPY.embeddingModel} phone={phone}>
-        <FieldInput phone={phone} mono id={`${uid}-embedding`} value={embedding} maxLength={EMBEDDING_MODEL_MAX} placeholder={RETRIEVAL_DIALOG_COPY.embeddingPlaceholder} onChange={(event) => setEmbedding(event.target.value)} />
-      </Row>
-      <Row id={`${uid}-index`} label={RETRIEVAL_COPY.index} phone={phone}>
-        <FieldInput phone={phone} id={`${uid}-index`} value={index} maxLength={INDEX_MAX} placeholder={RETRIEVAL_DIALOG_COPY.indexPlaceholder} onChange={(event) => setIndex(event.target.value)} />
-      </Row>
+      <MainInput>
+        <Row id={`${uid}-corpus`} label={RETRIEVAL_COPY.corpus} noRule phone={phone}>
+          <FieldInput phone={phone} id={`${uid}-corpus`} value={corpus} maxLength={CORPUS_MAX} placeholder={RETRIEVAL_DIALOG_COPY.corpusPlaceholder} onChange={(event) => setCorpus(event.target.value)} />
+        </Row>
+      </MainInput>
 
-      <OptionalSection>
+      <DetailRows>
+        <OptionalField name={RETRIEVAL_COPY.embeddingModel} summary={summaryOf(embedding)} phone={phone}>
+          <FieldInput phone={phone} mono aria-label={RETRIEVAL_COPY.embeddingModel} value={embedding} maxLength={EMBEDDING_MODEL_MAX} placeholder={RETRIEVAL_DIALOG_COPY.embeddingPlaceholder} onChange={(event) => setEmbedding(event.target.value)} />
+        </OptionalField>
+        <OptionalField name={RETRIEVAL_COPY.index} summary={summaryOf(index)} phone={phone}>
+          <FieldInput phone={phone} aria-label={RETRIEVAL_COPY.index} value={index} maxLength={INDEX_MAX} placeholder={RETRIEVAL_DIALOG_COPY.indexPlaceholder} onChange={(event) => setIndex(event.target.value)} />
+        </OptionalField>
         <OptionalField name={RETRIEVAL_DIALOG_COPY.name} summary={summaryOf(name)} phone={phone}>
           <FieldInput phone={phone} aria-label={RETRIEVAL_DIALOG_COPY.name} maxLength={TITLE_MAX} value={name} placeholder={RETRIEVAL_DIALOG_COPY.namePlaceholder} onChange={(event) => setName(event.target.value)} />
         </OptionalField>
@@ -147,7 +153,7 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddRetrievalDialog
           <SegmentedField<"yes" | "no"> label={RETRIEVAL_COPY.hybrid} phone={phone} items={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} value={hybrid ? "yes" : "no"} onChange={(next) => setHybrid(next === "yes")} />
           <Hint>Vector search plus a keyword search over the same items</Hint>
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({}) : null}
     </ModalForm>
   );

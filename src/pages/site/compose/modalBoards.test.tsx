@@ -17,7 +17,7 @@ import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddRepoDialog } from "./AddRepoDialog";
 import { AddResultDialog } from "./AddResultDialog";
 import { AddToolDialog } from "./AddToolDialog";
-import { openOptional } from "./optionalKit";
+import { openOptional, openRow } from "./optionalKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: /min-width/.test(query), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -29,10 +29,11 @@ afterEach(() => {
 
 const mount = (element: ReactElement) => render(<MemoryRouter>{element}</MemoryRouter>);
 
-/** The Optional rows, each as [title, hint]. */
+/** The Optional rows, each as [title, hint]. SW-10: a closed row shows its hint once it is opened, so each is opened in turn. */
 const optionalRows = () => {
   openOptional();
-  return screen.getAllByTestId("optional-field").map((row) => [within(row).getByTestId("optional-title").textContent, within(row).queryByTestId("optional-line")?.textContent ?? ""]);
+  const titles = screen.getAllByTestId("optional-field").map((row) => within(row).getByTestId("optional-title").textContent ?? "");
+  return titles.map((title) => [title, within(openRow(title)).queryByTestId("optional-hint")?.textContent ?? ""]);
 };
 
 /** True when each word appears in the text after the one before it. */
@@ -89,13 +90,15 @@ describe("each modal as its board (CA-15b P2)", () => {
   it("Add code", () => {
     mount(<AddCodeDialog open onOpenChange={() => {}} onAdd={() => {}} seed={"const a = 1;\nconst b = 2;"} />);
     header("Add code", "Source code as used");
-    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Code", "2 lines", "Upload files", "Each file becomes its own step", "Language", "2 optional details"])).toEqual([]);
-    // The language field shows the language's name, guessed from the code until it is chosen.
-    expect(screen.getByRole("button", { name: "Language" }).textContent).toMatch(/^(TypeScript|JavaScript)$/);
+    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Code", "2 lines", "Upload files", "Each file becomes its own step", "3 optional details", "Language"])).toEqual([]);
     expect(optionalRows()).toEqual([
+      ["Language", ""],
       ["File path", ""],
       ["Generated with", "Tool and model"],
     ]);
+    // SW-10: the language row shows the language's name, worked out from the code until it is chosen.
+    openRow("Language");
+    expect(screen.getByRole("button", { name: "Language" }).textContent).toMatch(/^(TypeScript|JavaScript)$/);
     footer("Required fields complete");
   });
 
@@ -111,9 +114,12 @@ describe("each modal as its board (CA-15b P2)", () => {
     mount(<AddDecisionDialog open onOpenChange={() => {}} onAdd={() => {}} codeTiles={[]} stepChoices={[]} />);
     header("Add a decision", "Structured answer from a model");
     expect(
-      inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Model", "Model or service", "Version", "Invocation", "Direct", "Through an adapter", "Questions", "1 question", "Question 1", "Key", "Type", "Single choice", "Multiple choice", "Rating", "Ranking", "Yes or no", "Extraction", "Instructions", "Options", "Add an option", "Add a question", "13 optional details"]),
+      inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Questions", "1 question", "Question 1", "Key", "Type", "Single choice", "Multiple choice", "Rating", "Ranking", "Yes or no", "Extraction", "Instructions", "Options", "Add an option", "Add a question", "16 optional details", "Model or service"]),
     ).toEqual([]);
     expect(optionalRows()).toEqual([
+      ["Model or service", ""],
+      ["Invocation", ""],
+      ["Version", ""],
       ["Option descriptions", ""],
       ["Import request and response", "From JSON, curl or Python"],
       ["Calling code", "Code step that sends the request"],
@@ -144,27 +150,22 @@ describe("each modal as its board (CA-15b P2)", () => {
         "Created in this build",
         "Builder's existing repository",
         "Third-party repository",
-        "Description",
-        "0 / 500",
+        "7 optional details",
         "Third-party repository",
-        "Author",
-        "Usage",
-        "Installed as a dependency",
-        "Copied source code",
-        "Followed its documentation",
-        "Ran as a tool or MCP server",
-        "Provided as model context",
-        "Forked and modified",
-        "5 optional details",
       ]),
     ).toEqual([]);
     expect(optionalRows()).toEqual([
+      ["Description", ""],
+      ["Third-party repository", ""],
       ["Pinned version", "Branch, tag or commit"],
       ["Path", "Folder or file, if only part was used"],
       ["Modifications", "Changes from the original"],
       ["Key files", "README, CLAUDE.md, agent configuration, skills folder"],
       ["Run instructions", "Clone, dependencies, start command, environment variable names"],
     ]);
+    // SW-10: the third-party row holds the author and how it was used.
+    expect(inOrder(openRow("Third-party repository").textContent ?? "", ["Author", "Usage", "Installed as a dependency", "Copied source code", "Followed its documentation", "Ran as a tool or MCP server", "Provided as model context", "Forked and modified"])).toEqual([]);
+    expect(inOrder(openRow("Description").textContent ?? "", ["0 / 500"])).toEqual([]);
     footer("Required: Repository URL");
   });
 
@@ -181,9 +182,11 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["What the app added", ""],
       ["Variables", "Format: {company name}"],
     ]);
+    openRow("Model settings");
     expect(within(screen.getByRole("radiogroup", { name: "Reasoning effort" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Not given", "Low", "Medium", "High", "Extra high", "Max"]);
     // Synth 06: a text box in a modal is empty; its label names it.
     expect((screen.getByLabelText("Custom instructions or project knowledge that applied") as HTMLTextAreaElement).placeholder).toBe("");
+    openRow("Variables");
     expect(screen.getByText("No variables yet")).toBeTruthy();
   });
 });

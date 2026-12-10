@@ -21,19 +21,29 @@ export function fieldNames(): (string | null)[] {
   return drawnFields().map(titleOf);
 }
 
-/** The field with this label, opening its section if it is shut. */
+/** The field with this label, opening its section if it is shut (SW-10: in a list window, opening its row). */
 export function fieldNamed(name: string): HTMLElement {
   openOptional();
   const found = drawnFields().find((field) => titleOf(field) === name);
   if (!found) throw new Error(`No optional field named "${name}"; there are: ${drawnFields().map(titleOf).join(", ")}`);
-  return found;
+  return opened(found);
 }
+
+/** SW-10: a list window's closed row, opened (its fields are drawn only then); any other field as it is. */
+function opened(field: HTMLElement): HTMLElement {
+  const head = field.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]");
+  if (head && head.getAttribute("aria-expanded") !== "true") fireEvent.click(head, { detail: 1 });
+  return field;
+}
+
+/** SW-10: open a list window's closed row by its label, and return it. */
+export const openRow = (name: string): HTMLElement => fieldNamed(name);
 
 /** Synth 09: a field by its label, wherever it stands: an Optional field (opening its section) or a main row of the window. */
 export function placeNamed(name: string): HTMLElement {
   openOptional();
   const optional = drawnFields().find((field) => titleOf(field) === name);
-  if (optional) return optional;
+  if (optional) return opened(optional);
   const row = screen.queryAllByTestId("field-row").find((field) => field.querySelector("label, span")?.textContent === name);
   if (row) return row;
   const group = screen.queryAllByRole("group", { name })[0] ?? screen.queryAllByRole("radiogroup", { name })[0];

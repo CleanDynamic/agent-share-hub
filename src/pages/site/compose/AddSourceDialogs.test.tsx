@@ -50,10 +50,11 @@ describe("Add › System prompt", () => {
     expect(add().disabled).toBe(false);
   });
 
-  it("lists Model, Version and Variables closed in Optional, with placeholders that are the example alone", () => {
+  it("lists Applies to, Model, Version and Variables as closed rows, with placeholders that are the example alone", () => {
     open();
     expect(screen.queryByLabelText("Version")).toBeNull();
-    expect(rowNames()).toEqual(["Model", "Version", "Variables"]);
+    // SW-10: Applies to, visible until now, is a closed row with the rest; it holds All prompts, so it comes first.
+    expect(rowNames()).toEqual(["Applies to", "Model", "Version", "Variables"]);
     expect((screen.getByLabelText("Name") as HTMLInputElement).placeholder).not.toMatch(/^e\.g\./);
     expect((screen.getByLabelText("Text") as HTMLTextAreaElement).placeholder).not.toMatch(/^e\.g\./);
   });
@@ -71,11 +72,13 @@ describe("Add › System prompt", () => {
     const props = open();
     type("Name", "n");
     type("Text", "x");
+    openRow("Applies to");
     fireEvent.click(screen.getByRole("radio", { name: "This session" }));
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ scope: { kind: "session", key: "s1" } }));
     cleanup();
     open({ session: null });
+    openRow("Applies to");
     expect((screen.getByRole("radio", { name: "This session" }) as HTMLInputElement).disabled || screen.getByRole("radio", { name: "This session" }).getAttribute("aria-disabled") === "true").toBe(true);
     expect(screen.getByText(SYSTEM_PROMPT_DIALOG_COPY.noSession)).toBeTruthy();
   });
@@ -84,6 +87,7 @@ describe("Add › System prompt", () => {
     const props = open();
     type("Name", "n");
     type("Text", "x");
+    openRow("Applies to");
     fireEvent.click(screen.getByRole("radio", { name: "Selected prompts" }));
     expect(status()).toBe("Required: A prompt to apply to");
     expect(add().disabled).toBe(true);
@@ -95,6 +99,7 @@ describe("Add › System prompt", () => {
 
   it("offers no selection when the build has no prompts, and says so", () => {
     open({ prompts: [] });
+    openRow("Applies to");
     expect(screen.getByText(SYSTEM_PROMPT_DIALOG_COPY.noPrompts)).toBeTruthy();
   });
 
@@ -145,6 +150,7 @@ describe("Add › Dataset", () => {
 
   it("shows Use as five choices, none chosen, and a second press takes the choice off", () => {
     open();
+    openRow("Use");
     const use = screen.getAllByRole("button").filter((button) => ["Training", "Fine-tuning", "Evaluation", "Retrieval", "Testing"].includes(button.textContent ?? ""));
     expect(use.map((button) => button.textContent)).toEqual(["Training", "Fine-tuning", "Evaluation", "Retrieval", "Testing"]);
     expect(use.map((button) => button.getAttribute("aria-pressed"))).toEqual(Array(5).fill("false"));
@@ -156,15 +162,18 @@ describe("Add › Dataset", () => {
 
   it("lists its optional rows in order, and adds the Chunking row only for retrieval", () => {
     open();
-    expect(rowNames()).toEqual(["Format", "Record count", "Columns", "Source", "Sample records", "Licence"]);
+    // SW-10: Source is the main input now, and Use a closed row at the head of the rest.
+    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence"]);
+    openRow("Use");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
-    expect(rowNames()).toEqual(["Format", "Record count", "Columns", "Source", "Sample records", "Licence", "Chunking"]);
+    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence", "Chunking"]);
   });
 
   it("sends only what was given, with the record count as typed digits and columns one per line", () => {
     const props = open();
     type("Name", "Tickets");
     type("Description", "Support tickets");
+    openRow("Use");
     fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
     openRow("Record count");
     type("Record count", "1,2x00");
@@ -178,11 +187,13 @@ describe("Add › Dataset", () => {
     const props = open();
     type("Name", "Docs");
     type("Description", "Handbook");
+    openRow("Use");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
     openRow("Chunking");
     type("Chunk strategy", "By paragraph");
     type("Chunk size", "512");
     type("Embedding model", "text-embedding-3-small");
+    openRow("Use");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenCalledWith({ name: "Docs", description: "Handbook", use: null });
@@ -265,6 +276,7 @@ describe("Add › GitHub repository", () => {
     const props = open();
     type("Repository URL", "github.com/acme/shop");
     owner("Third-party repository");
+    openRow("Third-party repository");
     expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
     expect(screen.queryByText("Visibility")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Copied source code" }));
@@ -278,9 +290,11 @@ describe("Add › GitHub repository", () => {
     type("Repository URL", "github.com/me/mine");
     owner("Created in this build");
     expect(screen.getByText("Visibility")).toBeTruthy();
+    openRow("Deployed URL");
     expect(screen.getByLabelText("Deployed URL")).toBeTruthy();
-    expect(screen.queryByLabelText("Author")).toBeNull();
-    expect(rowNames()).toEqual(["Pinned version", "Path", "Key files", "Run instructions"]);
+    expect(screen.queryByText("Third-party repository", { selector: "[data-testid=optional-title]" })).toBeNull();
+    // SW-10: Description and the builder's own facts are closed rows now, before the ones that were Optional.
+    expect(rowNames()).toEqual(["Description", "Visibility", "Generated with", "Deployed URL", "Pinned version", "Path", "Key files", "Run instructions"]);
   });
 
   it("offers Modifications only for a third party's repository", () => {
@@ -327,7 +341,7 @@ describe("F31, F33 and F34 · Add a dataset's form conventions", () => {
     // Synth 06: a text box in a modal is empty, so Description has no example; the one-line fields keep theirs.
     expect((screen.getByLabelText("Description") as HTMLTextAreaElement).placeholder).toBe("");
     for (const name of ["Name", "Format", "Source", "Licence"]) {
-      if (["Format", "Source", "Licence"].includes(name)) openRow(name);
+      if (["Format", "Licence"].includes(name)) openRow(name);
       const field = screen.getByLabelText(name) as HTMLInputElement;
       expect(field.placeholder, name).toMatch(/^e\.g\. /);
       expect(field.className).toContain("placeholder:text-[color:var(--label)]");
@@ -349,6 +363,7 @@ describe("F31, F33 and F34 · Add a dataset's form conventions", () => {
 
   it("F34: each Use option is a toggle with aria-pressed, and the chosen one is filled, not a well", () => {
     renderDataset();
+    openRow("Use");
     const option = screen.getByRole("button", { name: "Evaluation" });
     expect(option.getAttribute("aria-pressed")).toBe("false");
     expect(option.style.boxShadow).toBe("");

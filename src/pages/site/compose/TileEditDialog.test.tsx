@@ -227,6 +227,7 @@ describe("Save writes through the same handlers with the same arguments", () => 
 
   it("a repository: its description is onExtras", () => {
     const { h } = open(tileView("repo", "full"));
+    openRow("Description");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: /^Description/ }), { target: { value: "A rich text editor" } });
     save();
     expect(callsOf(h)).toEqual([["onExtras", "rp1", { description: "A rich text editor" }]]);
@@ -334,7 +335,8 @@ describe("CA-18: the fields that were shown and locked are editable", () => {
 
   it("a code tile: the language can be changed and is written with Save", () => {
     const { h } = open(tileView("code", "full"));
-    fireEvent.keyDown(within(dialog()).getByRole("button", { name: /Language/ }), { key: "Enter" });
+    openRow("Language");
+    fireEvent.keyDown(within(dialog()).getByRole("button", { name: "Language" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Python" }));
     save();
     expect(callsOf(h)).toEqual([["onCodeSource", "c1", { language: "python" }]]);

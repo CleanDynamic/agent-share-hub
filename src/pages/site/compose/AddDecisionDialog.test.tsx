@@ -46,16 +46,19 @@ function fillChoice(option = "Option") {
 }
 
 describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
-  it("is the shared frame: a Model block, the Questions block, then thirteen optional fields, closed (SV-29 adds five)", () => {
+  it("is the shared frame (SW-10): the Questions block first, then sixteen closed rows led by the model's", () => {
     open();
     expect(screen.getByRole("dialog", { name: DECISION_DIALOG_COPY.title })).toBeTruthy();
     expect(screen.getByTestId("modal-subtitle").textContent).toBe("Structured answer from a model");
-    expect(screen.getByRole("heading", { name: "Model" })).toBeTruthy();
-    for (const name of ["Model or service", "Version", "Invocation", "Questions"]) expect(screen.getAllByText(name).length, name).toBeGreaterThan(0);
-    expect(within(screen.getByRole("radiogroup", { name: "Invocation" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Direct", "Through an adapter"]);
-    expect(screen.getByTestId("optional-count").textContent).toBe("13 optional details");
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("false");
-    expect(fieldNames()).toEqual([
+    expect(screen.queryByRole("heading", { name: "Model" })).toBeNull();
+    expect(screen.getAllByText("Questions").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("optional-count").textContent).toMatch(/^16 optional details/);
+    expect(screen.queryByTestId("optional-toggle")).toBeNull();
+    expect(screen.getByTestId("detail-search")).toBeTruthy();
+    expect(new Set(fieldNames())).toEqual(new Set([
+      "Model or service",
+      "Version",
+      "Invocation",
       "Option descriptions",
       "Import request and response",
       "Calling code",
@@ -69,7 +72,9 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
       "Installation command",
       "Examples",
       "Low-confidence handling",
-    ]);
+    ]));
+    openRow("Invocation");
+    expect(within(screen.getByRole("radiogroup", { name: "Invocation" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Direct", "Through an adapter"]);
     // The old words are gone.
     expect(document.body.textContent).not.toMatch(/Called directly|Called from|What it reads|How to install|Paste a logged|Read it\b|Pick a/);
   });
@@ -84,6 +89,7 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
 
   it("says what is required, in order, and Add waits", () => {
     open();
+    openRow("Model or service");
     fireEvent.click(screen.getByRole("button", { name: /(^|, )Model or service$/ }));
     fireEvent.click(screen.getByRole("option", { name: /Not sure|TypeSafe Jev/ }));
     expect(status()).toBe("Required: Key");
@@ -225,6 +231,7 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
     fireEvent.change(screen.getByLabelText("Import request and response"), { target: { value: `${JSON.stringify(request)}\n${JSON.stringify(response)}` } });
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(within(rowOf("Import request and response")).getByRole("status").textContent).toMatch(/Read 2 questions and an answer/);
+    openRow("Version");
     expect((screen.getByLabelText("Version") as HTMLInputElement).value).toBe("jev-1.13.0");
     expect(screen.getAllByRole("radio", { name: "Yes or no" }).length).toBeGreaterThan(0);
     fireEvent.click(add());
@@ -262,7 +269,7 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
     fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("'team' was answered with something that is not made of its options.");
     expect(props.onAdd).not.toHaveBeenCalled();
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(rowOf("Recorded answer").querySelector(":scope > button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
     fireEvent.change(screen.getByLabelText("Answer to team"), { target: { value: "billing, support" } });
     fireEvent.click(add());
     expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].answer.team).toEqual({ value: "billing, support" });

@@ -228,9 +228,11 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     const { props } = windowFor([...prompts(), node("sp", "system_prompt", { step: true, text: "Use {tone}", scope: "all" }, { title: "Voice" })], "sp");
     const text = screen.getByLabelText("Text") as HTMLTextAreaElement;
     expect(text.value).toBe("Use {tone}");
-    expect(screen.getByRole("group", { name: "Applies to" })).toBeTruthy();
-    expect(text.compareDocumentPosition(screen.getByTestId("optional-section")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rowNames()).toEqual(expect.arrayContaining(["Model", "Version", "Variables"]));
+    // SW-10: the text first, and Applies to a closed row with Model, Version and Variables.
+    expect(text.compareDocumentPosition(screen.getByTestId("detail-rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rowNames()).toEqual(expect.arrayContaining(["Applies to", "Model", "Version", "Variables"]));
+    openRow("Applies to");
+    expect(screen.getByRole("radiogroup", { name: "Applies to" })).toBeTruthy();
     fireEvent.change(text, { target: { value: "Use {tone} and {voice}" } });
     save();
     expect(props.onExtras).toHaveBeenCalledWith("sp", { text: "Use {tone} and {voice}" });
@@ -238,7 +240,8 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a system prompt's Applies to saves all, this session or the prompts ticked", () => {
     const { props } = windowFor([...prompts(), node("sp", "system_prompt", { step: true, text: "x", scope: "prompts:p1" }, { title: "Voice" })], "sp");
-    fireEvent.click(within(screen.getByRole("group", { name: "Applies to" })).getByRole("radio", { name: "All prompts" }));
+    openRow("Applies to");
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Applies to" })).getByRole("radio", { name: "All prompts" }));
     save();
     expect(props.onExtras).toHaveBeenLastCalledWith("sp", { scope: "all" });
   });
@@ -246,9 +249,11 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
   it("a dataset asks Description and Use first, then Format, Record count, Columns, Source, Sample records and Licence", () => {
     const { props } = windowFor([node("ds", "dataset", { step: true, description: "Tickets", use: "evaluation", format: "CSV" }, { title: "Tickets" })], "ds");
     expect((screen.getByLabelText(/^Description/) as HTMLTextAreaElement).value).toBe("Tickets");
-    expect(screen.getByRole("button", { name: "Evaluation" }).getAttribute("aria-pressed")).toBe("true");
-    expect(rowNames()).toEqual(["Format", "Record count", "Columns", "Source", "Sample records", "Licence"]);
+    // SW-10: Use and Format hold values, so they come first; Source is the main input.
+    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence"]);
     expect(within(row("Format")).getByDisplayValue("CSV")).toBeTruthy();
+    openRow("Use");
+    expect(screen.getByRole("button", { name: "Evaluation" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("ds", { use: "retrieval" });
@@ -270,16 +275,19 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(retrieved.textContent).toContain("Go");
     expect(retrieved.textContent).toContain("MIT · reuse permitted");
     expect(retrieved.textContent).toContain("Possibly unmaintained");
-    expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
     expect(screen.queryByText("Visibility")).toBeNull();
-    expect(rowNames()).toEqual(["Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    openRow("Third-party repository");
+    expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
   });
 
   it("a repository of your own asks Visibility, Generated with and the Deployed URL, not an author", () => {
     const { props } = windowFor([node("rp", "repo", { step: true, url: "github.com/me/mine", ownership: "owned" })], "rp");
     expect(screen.getByText("Visibility")).toBeTruthy();
+    openRow("Deployed URL");
     expect(screen.getByLabelText("Deployed URL")).toBeTruthy();
     expect(screen.queryByLabelText("Author")).toBeNull();
+    openRow("Visibility");
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("rp", { visibility: "private" });
@@ -287,6 +295,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a repository's usage ticks save the whole list", () => {
     const { props } = windowFor([node("rp", "repo", { step: true, url: "github.com/acme/shop", ownership: "third_party", usage: ["copied"] })], "rp");
+    openRow("Third-party repository");
     fireEvent.click(screen.getByRole("button", { name: "Followed its documentation" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("rp", { usage: ["copied", "docs"] });

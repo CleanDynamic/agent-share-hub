@@ -22,7 +22,11 @@ function open(over: Partial<AddCodeDialogProps> = {}) {
 
 const well = () => screen.getByLabelText("Code") as HTMLTextAreaElement;
 /** CA-03: the language is a menu showing the language's name; the value it saves is the enum, as before. */
-const language = () => screen.getByRole("button", { name: "Language" });
+/** SW-10: Language is a closed row; reaching it opens the row. */
+const language = () => {
+  openRow("Language");
+  return screen.getByRole("button", { name: "Language" });
+};
 const shown = () => language().textContent;
 const pickLanguage = (name: string) => {
   fireEvent.keyDown(language(), { key: "Enter" });
@@ -55,15 +59,16 @@ describe("Add › Code (CA-02 P7)", () => {
     expect(screen.getByTestId("modal-status").textContent).toBe("Required: Code");
   });
 
-  it("shows the code, Upload files and Language in that order, then File path and Generated with closed in Optional", () => {
+  it("shows the code and Upload files, then Language, File path and Generated with as closed rows", () => {
     open();
     const body = screen.getByTestId("modal-body");
-    const order = [screen.getByLabelText("Code"), screen.getByRole("button", { name: "Upload files" }), screen.getByRole("button", { name: "Language" }), screen.getByTestId("optional-section")];
+    // SW-10: the code is the main input; every other detail is one closed row.
+    const order = [screen.getByLabelText("Code"), screen.getByRole("button", { name: "Upload files" }), screen.getByTestId("detail-rows")];
     for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(body.contains(order[3])).toBe(true);
-    expect(screen.getByTestId("optional-count").textContent).toBe("2 optional details");
+    expect(body.contains(order[2])).toBe(true);
+    expect(screen.getByTestId("optional-count").textContent).toBe("3 optional details");
     expect(screen.queryByLabelText("File path")).toBeNull();
-    expect(fieldNames()).toEqual(["File path", "Generated with"]);
+    expect(fieldNames()).toEqual(["Language", "File path", "Generated with"]);
     expect(screen.getByText("Each file becomes its own step")).toBeTruthy();
     // Synth 06: "optional details" and a text box's "Title · optional" are the pack's words; the old labels are gone.
     expect(document.body.textContent).not.toMatch(/File name|Written with/);
@@ -104,7 +109,7 @@ describe("Add › Code (CA-02 P7)", () => {
     fireEvent.change(well(), { target: { value: "export const a = 1;\nexport const b = 2;\n" } });
     fireEvent.change(filename(), { target: { value: " app.ts " } });
     openRow("Generated with");
-    fireEvent.click(screen.getByRole("button", { name: /(^|, )Generated with$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Generated with$/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: "cursor" } });
     fireEvent.click(screen.getByRole("option", { name: "Cursor" }));
     fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
@@ -121,7 +126,7 @@ describe("Add › Code (CA-02 P7)", () => {
   it("names code tools only in Generated with", () => {
     open();
     openRow("Generated with");
-    fireEvent.click(screen.getByRole("button", { name: /(^|, )Generated with$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Generated with$/ }));
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
     const names = screen.getAllByRole("option").map((option) => option.textContent);
     expect(names).toContain("Claude Code");

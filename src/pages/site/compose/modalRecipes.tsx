@@ -454,6 +454,24 @@ export function Hint({ children, testId }: { children: ReactNode; testId?: strin
   );
 }
 
+/** SW-10: the window's main input. It takes focus when the window opens (`firstFocus`); it draws nothing of its own. */
+export function MainInput({ children }: { children: ReactNode }) {
+  return (
+    <div data-main-input="" style={{ display: "contents" }}>
+      {children}
+    </div>
+  );
+}
+
+/** SW-10: "Worked out from the file" after a value the window filled in, in `t.label`, until the builder saves or changes it. */
+export function WorkedOut({ children }: { children: ReactNode }) {
+  return (
+    <span data-testid="worked-out" style={HINT}>
+      {children}
+    </span>
+  );
+}
+
 /** A count on its own line, in the data face (the board's "No variables yet"). */
 export function Count({ children, testId, style }: { children: ReactNode; testId?: string; style?: CSSProperties }) {
   return (

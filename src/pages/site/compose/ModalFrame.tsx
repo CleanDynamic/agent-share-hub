@@ -25,7 +25,7 @@ import { BottomSheet } from "@/components/shell/BottomSheet";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { useWindowFocus } from "@/lib/focus/windowFocus";
+import { escapeClears, useWindowFocus } from "@/lib/focus/windowFocus";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -148,7 +148,7 @@ export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, width
       <Dialog.Portal>
         <Dialog.Overlay data-motion="scrim" style={scrimAt(LAYER.window)} />
         {/* F25: the top edge is pinned at 48, so opening a row grows the window downward and nothing above it moves; the body scrolls inside. */}
-        <Dialog.Content data-testid={testId} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} style={windowPlacement(width, LAYER.window)}>
+        <Dialog.Content data-testid={testId} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} onEscapeKeyDown={escapeClears} style={windowPlacement(width, LAYER.window)}>
           <div data-testid="modal-header" style={HEADER}>
             <div style={HEADER_TEXT}>
               {eyebrow ? (
