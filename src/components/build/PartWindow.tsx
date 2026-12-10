@@ -71,7 +71,6 @@ export const PART_WINDOW_COPY = {
   /** SW-08: as the Check progression asks it. */
   runs: "Passed and total",
   starts: "Trigger",
-  cases: "Test cases",
   tiles: "Its steps",
   setup: (n: number) => `Setup · ${n} ${n === 1 ? "item" : "items"}`,
   nothing: "Nothing written yet.",
