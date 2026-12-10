@@ -335,6 +335,8 @@ export interface FileTileFacts {
 
 /** CA-12 P10: where a manual step was done. */
 export type WhereKind = "app" | "terminal" | "phone" | "offline" | "site";
+/** SW-09: every place a manual step can have been done, in the window's order. */
+export const WHERE_KINDS: readonly WhereKind[] = ["app", "terminal", "phone", "offline", "site"];
 export interface ManualWhere {
   kind: WhereKind;
   /** The app's name, or the site's. */

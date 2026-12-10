@@ -17,6 +17,10 @@
 // all the function answers 503 naming the secrets it looked for, which is a
 // deployment fact a caller can act on — not a 500.
 //
+// SINCE SW-09 the resolution, the provider calls and extractJson live in
+// ../_shared/model/, which describe-step uses too. This file keeps the layers'
+// own prompts and checks, and reads the same names it always read.
+//
 // WHAT IS RECORDED. build_layers.model_used is written as `provider:model`,
 // e.g. `anthropic:claude-opus-5`, on every row. A layer whose provenance is
 // only "some model, once" is not reviewable, and NS-P23 is a review pass.
@@ -31,67 +35,28 @@
 
 import type { Layer, Step } from "./types.ts";
 import { SITE_NAME } from "../_shared/site.ts";
+import {
+  BUILD_LAYERS_NAMES,
+  BUILD_LAYERS_WHY,
+  callModel,
+  extractJson,
+  missingKeyMessage as sharedMissingKeyMessage,
+  ModelError,
+  resolveModel as sharedResolveModel,
+  type ResolvedModel,
+} from "../_shared/model/index.ts";
 
-export type Provider = "lovable" | "anthropic" | "openai";
+export { extractJson, ModelError };
+export type { Provider, ResolvedModel } from "../_shared/model/index.ts";
 
-export interface ResolvedModel {
-  provider: Provider;
-  model: string;
-  key: string;
-  /** What lands in build_layers.model_used. */
-  label: string;
-}
-
-/** A model call that failed in a way the caller should report, not swallow. */
-export class ModelError extends Error {
-  readonly status: number;
-  constructor(message: string, status = 502) {
-    super(message);
-    this.name = "ModelError";
-    this.status = status;
-  }
-}
-
-const DEFAULT_MODELS: Record<Provider, string> = {
-  // The gateway a Lovable project provisions for itself. Fast and cheap, which
-  // matters when a creator regenerates while editing.
-  lovable: "google/gemini-2.5-flash",
-  anthropic: "claude-opus-5",
-  openai: "gpt-4o-mini",
-};
-
-const KEY_NAMES: Record<Provider, string> = {
-  lovable: "LOVABLE_API_KEY",
-  anthropic: "ANTHROPIC_API_KEY",
-  openai: "OPENAI_API_KEY",
-};
-
-const ORDER: Provider[] = ["lovable", "anthropic", "openai"];
-
-/** Whichever provider this deployment actually has a key for, or null. */
-export function resolveModel(
-  env: (name: string) => string | undefined,
-): ResolvedModel | null {
-  const forced = env("BUILD_LAYERS_PROVIDER")?.trim().toLowerCase();
-  const candidates = ORDER.filter((p) => !forced || p === forced);
-
-  for (const provider of candidates) {
-    const key = env(KEY_NAMES[provider])?.trim();
-    if (!key) continue;
-    const model = env("BUILD_LAYERS_MODEL")?.trim() || DEFAULT_MODELS[provider];
-    return { provider, model, key, label: `${provider}:${model}` };
-  }
-  return null;
+/** Whichever provider this deployment actually has a key for, or null. Reads BUILD_LAYERS_PROVIDER and BUILD_LAYERS_MODEL. */
+export function resolveModel(env: (name: string) => string | undefined): ResolvedModel | null {
+  return sharedResolveModel(env, BUILD_LAYERS_NAMES);
 }
 
 /** The sentence a caller gets when no key is set anywhere. */
 export function missingKeyMessage(env: (name: string) => string | undefined): string {
-  const forced = env("BUILD_LAYERS_PROVIDER")?.trim().toLowerCase();
-  const looked = ORDER.filter((p) => !forced || p === forced).map((p) => KEY_NAMES[p]);
-  return `No language model key is configured for this deployment. Set one of ` +
-    `${looked.join(", ")} in Supabase Dashboard > Edge Functions > Secrets. ` +
-    `Explanation layers are generated from the record, so this function cannot ` +
-    `answer without one.`;
+  return sharedMissingKeyMessage(env, BUILD_LAYERS_NAMES, BUILD_LAYERS_WHY);
 }
 
 // --- prompts -----------------------------------------------------------------
@@ -155,188 +120,11 @@ function userPrompt(layer: Layer, description: string): string {
   return `${LAYER_PROMPTS[layer]}\n\nTHE RECORD\n\n${description}`;
 }
 
-// --- the call ----------------------------------------------------------------
-
-const REQUEST_TIMEOUT_MS = 90_000;
-const MAX_OUTPUT_TOKENS = 8_000;
-
-async function postJson(
-  url: string,
-  headers: Record<string, string>,
-  body: unknown,
-): Promise<Record<string, unknown>> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if ((error as Error).name === "AbortError") {
-      throw new ModelError("The model did not answer within 90 seconds.", 504);
-    }
-    throw new ModelError(`The model could not be reached: ${(error as Error).message}`);
-  } finally {
-    clearTimeout(timer);
-  }
-
-  const text = await response.text();
-  if (!response.ok) {
-    // Pass the provider's own status through where it is meaningful: a 401 is
-    // a wrong key and a 429 is a rate limit, and both are worth telling apart
-    // from "generation failed".
-    const status = response.status === 401 || response.status === 403
-      ? 502
-      : response.status === 429
-      ? 429
-      : 502;
-    throw new ModelError(
-      `The model returned ${response.status}: ${text.slice(0, 400)}`,
-      status,
-    );
-  }
-
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    throw new ModelError("The model returned a body that is not JSON.");
-  }
-}
-
-/** Anthropic Messages API. No sampling parameters — they are rejected there. */
-async function callAnthropic(
-  resolved: ResolvedModel,
-  layer: Layer,
-  description: string,
-): Promise<string> {
-  const data = await postJson(
-    "https://api.anthropic.com/v1/messages",
-    {
-      "x-api-key": resolved.key,
-      "anthropic-version": "2023-06-01",
-    },
-    {
-      model: resolved.model,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      system: SYSTEM_PROMPT,
-      output_config: { effort: "medium" },
-      messages: [{ role: "user", content: userPrompt(layer, description) }],
-    },
-  );
-
-  if (data.stop_reason === "refusal") {
-    const details = data.stop_details as { explanation?: string } | undefined;
-    throw new ModelError(
-      `The model declined to answer${details?.explanation ? `: ${details.explanation}` : "."}`,
-    );
-  }
-  if (data.stop_reason === "max_tokens") {
-    throw new ModelError(
-      "The model hit its output limit before finishing, so the layer would be truncated.",
-    );
-  }
-
-  const blocks = Array.isArray(data.content) ? data.content : [];
-  const text = blocks
-    .filter((b): b is { type: string; text: string } =>
-      !!b && typeof b === "object" && (b as { type?: string }).type === "text"
-    )
-    .map((b) => b.text)
-    .join("");
-
-  if (!text.trim()) throw new ModelError("The model returned no text.");
-  return text;
-}
-
-/** OpenAI chat completions, and the Lovable gateway, which speaks the same shape. */
-async function callChatCompletions(
-  resolved: ResolvedModel,
-  layer: Layer,
-  description: string,
-): Promise<string> {
-  const url = resolved.provider === "lovable"
-    ? "https://ai.gateway.lovable.dev/v1/chat/completions"
-    : "https://api.openai.com/v1/chat/completions";
-
-  const body: Record<string, unknown> = {
-    model: resolved.model,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userPrompt(layer, description) },
-    ],
-  };
-  // Only asked of OpenAI itself: the gateway fronts several model families and
-  // rejects the parameter for the ones that do not implement it.
-  if (resolved.provider === "openai") {
-    body.response_format = { type: "json_object" };
-  }
-
-  const data = await postJson(url, { Authorization: `Bearer ${resolved.key}` }, body);
-
-  const choices = Array.isArray(data.choices) ? data.choices : [];
-  const message = (choices[0] as { message?: { content?: unknown } } | undefined)?.message;
-  const content = message?.content;
-
-  const text = typeof content === "string"
-    ? content
-    : Array.isArray(content)
-    ? content
-      .map((part) =>
-        part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
-          ? (part as { text: string }).text
-          : ""
-      )
-      .join("")
-    : "";
-
-  if (!text.trim()) throw new ModelError("The model returned no text.");
-  return text;
-}
-
 // --- parsing and validation --------------------------------------------------
 
 const MAX_STEPS = 20;
 const MAX_TITLE_CHARS = 120;
 const MAX_BODY_CHARS = 1_200;
-
-/**
- * The JSON object inside whatever the model actually sent. A fenced block, a
- * sentence of preamble and a trailing apology are all survivable; anything
- * without a balanced object is not.
- */
-export function extractJson(raw: string): unknown {
-  const trimmed = raw.trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    // fall through
-  }
-
-  const unfenced = trimmed
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "")
-    .trim();
-  try {
-    return JSON.parse(unfenced);
-  } catch {
-    // fall through
-  }
-
-  const start = unfenced.indexOf("{");
-  const end = unfenced.lastIndexOf("}");
-  if (start !== -1 && end > start) {
-    try {
-      return JSON.parse(unfenced.slice(start, end + 1));
-    } catch {
-      // fall through
-    }
-  }
-  throw new ModelError("The model did not return usable JSON.");
-}
 
 function clip(value: string, max: number): string {
   const flat = value.replace(/\s+/g, " ").trim();
@@ -391,8 +179,6 @@ export async function generateLayer(
   description: string,
   refs: Map<string, string>,
 ): Promise<Step[]> {
-  const text = resolved.provider === "anthropic"
-    ? await callAnthropic(resolved, layer, description)
-    : await callChatCompletions(resolved, layer, description);
+  const text = await callModel(resolved, SYSTEM_PROMPT, userPrompt(layer, description));
   return normaliseSteps(extractJson(text), refs);
 }
