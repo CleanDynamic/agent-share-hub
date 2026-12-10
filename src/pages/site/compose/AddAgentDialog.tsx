@@ -421,13 +421,13 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     const on = foundOptions(found, "starts", AGENT_STARTS);
     if (on.length > 0) {
       setStarts(on.map((entry) => ({ on: entry })));
-      setFollowTeam(false);
+      setFollowTeam((now) => ({ ...now, starts: false }));
       ids.push("starts");
     }
     const how = foundOption(found, "finishes", AGENT_FINISHES);
     if (how) {
       setFinishes({ how });
-      setFollowTeam(false);
+      setFollowTeam((now) => ({ ...now, finishes: false }));
       ids.push("finishes");
     }
     const harnessSaid = foundText(found, "harness");
