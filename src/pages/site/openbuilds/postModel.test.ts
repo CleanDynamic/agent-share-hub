@@ -258,3 +258,24 @@ describe("Line up steps with setup and built pieces (SW-05a Part 3)", () => {
     expect(lineUp.sentence).toBeNull();
   });
 });
+
+describe("Line up steps and an agent's system prompt (SW-11a)", () => {
+  const replies = [entry("kit", 90, { attachments: [attachment("build", { buildId: "b-kit" })] }), entry("jo", 70, { attachments: [attachment("build", { buildId: "b-jo" })] })];
+  const thread = entry("p1", 200, { parentId: null, attachments: [attachment("build", { buildId: "b-post" })], replies });
+  const facts = new Map([
+    ["b-kit", { id: "b-kit", slug: "k", title: "k", status: "published", creatorId: "kit", parentBuildId: "b-post", sourceHandle: "sam" }],
+    ["b-jo", { id: "b-jo", slug: "j", title: "j", status: "published", creatorId: "jo", parentBuildId: "b-post", sourceHandle: "sam" }],
+  ]);
+  const agent = (buildId: string, system: string) => row(buildId, `${buildId}-a`, 1, "agent_config", "Router", "", { system_prompt: system });
+  const steps = new Map([["b-post", [agent("b-post", "Route by category.")]], ["b-kit", [agent("b-kit", "Route by category.")]], ["b-jo", [agent("b-jo", "Route by category, then by urgency.")]]]);
+
+  it("is its own column under the agent's step, headed System prompt, and marked changed when its words differ", () => {
+    const lineUp = lineUpOf(thread, "b-post", { steps, facts });
+    expect(lineUp.columns.map((column) => column.label)).toEqual(["Step 1", "Step 1.2"]);
+    const cells = (name: string) => lineUp.rows.find((entry) => entry.name === name)!.cells.map((cell) => (cell === null ? "-" : cell.changed ? "x" : "."));
+    expect(lineUp.rows[0].cells[1]?.title).toBe("System prompt");
+    expect(cells("@kit")).toEqual([".", "."]);
+    expect(cells("@jo")).toEqual([".", "x"]);
+    expect(lineUp.sentence).toBe("1 of 2 finished builds changed Step 1.");
+  });
+});

@@ -421,6 +421,9 @@ const sessionKeyOf = (row: Pick<LineStepRow, "session" | "setup">): string | nul
   return typeof key === "string" && key ? key : null;
 };
 
+/** SW-11a: an agent's system prompt, compared as its own row, "System prompt", paired by kind as every tile inside a step is. */
+const SYSTEM_PROMPT_WORD = "System prompt";
+
 const comparedOf = (rows: readonly LineStepRow[]): ComparedBuild => {
   const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source, row });
   const tileOf = (row: ReturnType<typeof like>): ComparedTile => {
@@ -440,7 +443,9 @@ const comparedOf = (rows: readonly LineStepRow[]): ComparedBuild => {
   const sessionOf = tops.map((row) => (last = indexOf(sessionKeyOf(row.row), last)));
   const steps = tops.map((row) => {
     const inside = rows.filter((one) => one.parent_id === row.id).map(like).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-    return { ...tileOf(row), open: row.is_gap, tiles: inside.map(tileOf) };
+    const system = row.row.system_prompt?.trim();
+    const own: ComparedTile[] = system ? [{ kind: SYSTEM_PROMPT_WORD, text: system, title: SYSTEM_PROMPT_WORD }] : [];
+    return { ...tileOf(row), open: row.is_gap, tiles: [...own, ...inside.map(tileOf)] };
   });
   const setup = new Map<number, ComparedTile[]>();
   const built = new Map<number, ComparedTile[]>();
