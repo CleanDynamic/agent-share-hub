@@ -585,7 +585,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
       <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
       {/* SW-01 P1, SW-06 P4: every filled fact as a section of label and value, in the Session progression's order: effort, where it
           worked, approvals, then setup, then what it worked until, and time, tokens and cost. A fact not recorded is left out. */}
-      {sections.filter((section) => !LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
+      {sections.filter((section) => !LATE.has(section.key) && section.key !== "note").map((section) => <SessionSection key={section.key} section={section} />)}
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
       {sections.filter((section) => LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
       {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
@@ -596,6 +596,8 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
           ))}
         </div>
       </Section>
+      {/* SW-11a: the builder's own note on the session is the window's last section. */}
+      {sections.filter((section) => section.key === "note").map((section) => <SessionSection key={section.key} section={section} />)}
     </>
   );
 }

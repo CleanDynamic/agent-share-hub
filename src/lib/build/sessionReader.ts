@@ -17,11 +17,12 @@ export const SESSION_READER_COPY = {
   access: "Access",
   goal: "Worked until",
   cost: "Time, tokens and cost",
+  note: "Note",
   minutes: (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
 } as const;
 
 export interface SessionReaderSection {
-  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost";
+  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost" | "note";
   label: string;
   value: string;
   /** SW-06a P2: the approvals' harness note, said under the value. */
@@ -49,5 +50,7 @@ export function sessionReaderSections({ tool, extras = {}, goal }: { tool: strin
     shown && extras.cost !== undefined ? FACTS_COPY.cost(extras.cost, extras.currency ?? "GBP") : null,
   ].filter((part): part is string => part !== null);
   if (cost.length > 0) out.push({ key: "cost", label: SESSION_READER_COPY.cost, value: cost.join(" · ") });
+  // SW-11a: the builder's own words about the session (Describe it's description), the window's last section.
+  if (extras.note?.trim()) out.push({ key: "note", label: SESSION_READER_COPY.note, value: extras.note.trim() });
   return out;
 }
