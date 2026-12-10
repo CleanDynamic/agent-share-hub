@@ -16,7 +16,8 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { PURPOSE_MAX, startLabel, finishLabel, type AgentBehaviour, type AgentFinish, type StartEntry } from "@/lib/build/agentBehaviour";
+import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX, startLabel, finishLabel, type AgentBehaviour, type AgentFinish, type StartEntry } from "@/lib/build/agentBehaviour";
+import { foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { TITLE_MAX } from "@/lib/build/graph";
 import { ANSWER_LINE_MAX, ON_FINISHES, ON_FINISH_LABEL, onFinishLabel, type OnFinish, type OnFinishHow } from "@/lib/build/stepAnswers";
 import { MAKER, MERGES, MERGE_LABEL, TEAM_INSTRUCTIONS_COPY, WORKSPACE_COPY, WORKSPACE_KINDS, WORKSPACE_LABEL, WORKSPACE_SHORT, takesMerge, type Merge, type Workspace, type WorkspaceKind } from "@/lib/build/teamFields";
@@ -78,6 +79,8 @@ export interface AddTeamInput {
   /** Null when left empty: the default title shows. */
   name: string | null;
   purpose?: string;
+  /** SW-09: the builder's description, saved as the team's note once it is added. */
+  note?: string;
   /** The team's own instructions (`system_prompt`). */
   instructions?: string;
   /** Adding: every agent, the lead first. A team that is there: the agents added in this window. */
@@ -150,6 +153,8 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
   const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
   const [onFinish, setOnFinish] = useState<OnFinish | null>(current?.onFinish ?? null);
+  /** SW-09: the builder's description, kept while the Agent progression is open over the team's. */
+  const [description, setDescription] = useState("");
   /** The Agent progression, open over the team's while an agent is added; the team's opens again on its first question. */
   const [adding, setAdding] = useState(false);
   const [back, setBack] = useState<string | null>(start ?? null);
@@ -183,6 +188,37 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     onFinish: finishSaid(),
   });
   const opened = useRef(JSON.stringify(input()));
+
+  /** SW-09: found answers into the controls; the questions they answered. A team's agents are never found: each is added. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const named = foundText(found, "name");
+    if (named) {
+      setName(named.slice(0, TITLE_MAX));
+      ids.push("agents");
+    }
+    const how = foundOption(found, "pattern", AGENT_PATTERNS);
+    if (how) {
+      setPattern(how);
+      ids.push("together");
+    }
+    const place = foundOption(found, "workspace", WORKSPACE_KINDS);
+    if (place) {
+      setWorkspace({ kind: place });
+      ids.push("where");
+    }
+    const on = foundOptions(found, "starts", AGENT_STARTS);
+    const ends = foundOption(found, "finishes", AGENT_FINISHES);
+    if (on.length > 0) setStarts(on.map((entry) => ({ on: entry })));
+    if (ends) setFinishes({ how: ends });
+    if (on.length > 0 || ends) ids.push("when");
+    const then = foundOption(found, "on_finish", ON_FINISHES);
+    if (then) {
+      setOnFinish({ how: then });
+      ids.push("finish");
+    }
+    return ids;
+  };
 
   const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, workspace, starts, finishes, atMost, onFinish });
   const restore = (held: Held) => {
@@ -412,12 +448,14 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
         if (!edit && !enough) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-team-dialog" : "add-team-dialog"}
+      describe={edit ? undefined : { kind: "team", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

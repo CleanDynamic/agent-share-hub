@@ -91,6 +91,7 @@ import {
   setRuns,
   setStepSession,
   setAgentNotes,
+  setNodeNote,
   setCheckRuns,
   setModelRun,
   setStepTitle,
@@ -249,6 +250,8 @@ export interface ComposePrompts {
   rename: (id: string, title: string) => void;
   /** CA-05 P9: how an agent tidies its notes and what it changes each round. */
   setAgentNotes: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
+  /** SW-09: a step's note, written once it is added (Describe it's description). */
+  setNote: (id: string, note: string) => Promise<void>;
   /** CA-05 P8: how a model was run; null takes it off. */
   setModelRun: (id: string, run: ModelRun | null) => void;
   /** CA-05 P7: the runs of a check. */
@@ -731,6 +734,7 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
+  const setNoteOf = (id: string, note: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, note));
   const setModelRunOf = (id: string, run: ModelRun | null) =>
     void writeStep(id, "Couldn't save the model run. Try again.", (node) => setModelRun(node, run));
   const setCheckRunsOf = (id: string, runs: readonly CheckRun[]) =>
@@ -1124,5 +1128,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection };
 }

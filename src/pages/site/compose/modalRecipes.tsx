@@ -222,6 +222,8 @@ export const PROGRESS_TRACK: CSSProperties = { flex: "1 1 auto", minWidth: 0, he
 export const progressFill = (share: number): CSSProperties => ({ width: `${Math.min(1, Math.max(0, share)) * 100}%`, height: "100%", background: t.text2 });
 /** The bar's row under the progression's head: the header's side padding on a computer, the sheet's own on a phone. */
 export const progressRow = (phone: boolean): CSSProperties => ({ display: "flex", flexShrink: 0, padding: phone ? `0 0 ${space[3]}px` : `0 ${MODAL_PAD}px ${space[3]}px` });
+/** SW-09: the one line right above a progression's footer (Describe it's privacy line), in the body's side padding. */
+export const describeNoteRow = (phone: boolean): CSSProperties => ({ display: "flex", flexShrink: 0, padding: phone ? `${space[2]}px 0` : `${space[2]}px ${MODAL_PAD}px` });
 /**
  * A body that keeps the height of the tallest screen it has shown, so the footer does not jump: on a computer that height is its
  * basis, and it still gives way to a window cut short by the screen (it scrolls); on a phone the sheet scrolls, so it is a floor.

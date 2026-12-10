@@ -19,6 +19,12 @@
      outside with answers not saved asks "Discard your answers?" in the footer, with Discard and Keep going; never a second
      window. With nothing to lose it closes.
 
+   - Describe it (SW-09): with `describe` given, the flag on (`describeItOn`) and a step being added (never `held`), an optional
+     first screen: one text box on the notepad layer, the privacy line, "Answer the questions instead" (question 1) and "Fill in
+     from this" (the primary, disabled while it waits). Then what was found, as review rows with "From your description", and the
+     required questions still to answer; Next goes through those only, then the review. A failure is one line under the text box
+     and the questions stay open as usual. The description itself is the caller's (`describe.text`), saved as the step's note.
+
    The model (which questions are asked, the next and previous screen, where it opens, the count and the review's rows) is
    `progressionModel.ts`. Which window saves what is the caller's: `onSave` runs its own save function, with its own keys. */
 
@@ -26,12 +32,18 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
+import { KEY_REMOVED_LINE } from "@/lib/build/decisionImport";
+import { DESCRIBE_IT_COPY, DESCRIBE_TEXT_MAX, describeItOn, preparedDescription, type DescribeCall, type DescribeKind, type Found } from "@/lib/build/describeIt";
+import { describeStepCall } from "@/lib/build/describeCall";
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 
 import {
+  Alert,
+  BlockHead,
   EYEBROW_LINE,
+  FieldArea,
   FOOT_NOTE,
   FOOT_SIDE,
   FOOT_SPLIT,
@@ -44,13 +56,16 @@ import {
   MODAL_WIDTH,
   ModalInset,
   PROGRESS_TRACK,
+  Block,
   REVIEW_ANSWER,
   REVIEW_LINE,
   REVIEW_NOTE,
   RecipeButton,
   Row,
+  StatusLine,
   TITLE,
   TextLink,
+  describeNoteRow,
   footAtSheetEnd,
   keptHeight,
   progressFill,
@@ -62,7 +77,8 @@ import {
   windowPlacement,
 } from "./modalRecipes";
 import { OptionalSection } from "./OptionalSection";
-import { PROGRESSION_COPY, REVIEW, canGoOn, nextScreen, positionOf, previousScreen, reviewRows, shareDone, startScreen, type ProgressionQuestion } from "./progressionModel";
+import { KEY_TEXT_LAYER } from "./tileRecipes";
+import { PROGRESSION_COPY, REVIEW, canGoOn, nextScreen, positionOf, previousScreen, reviewRows, shareDone, shownQuestions, startScreen, type ProgressionQuestion } from "./progressionModel";
 
 /** A question as the window draws it: the model's question, its controls, and its answer as the review says it. */
 export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
@@ -75,6 +91,22 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   /** For a required question: whether it holds an answer. Absent: it does when `answer` is not null. */
   answered?: boolean;
 }
+
+/** SW-09: what a progression gives Describe it. */
+export interface DescribeIt {
+  kind: DescribeKind;
+  /** The description as typed: the caller keeps it, and saves it as the step's note. */
+  text: string;
+  onText: (text: string) => void;
+  /** Put found answers into the window's own controls; returns the ids of the questions it answered. */
+  apply: (found: Found) => string[];
+  /** The call to make: `describe-step` unless a dev page or a test passes another. */
+  call?: DescribeCall;
+}
+
+/** The two screens Describe it adds before the questions. */
+export const DESCRIBE = "describe";
+export const FOUND = "found";
 
 export interface ProgressionWindowProps<A, S> {
   /** What the window is about, before the count: "Session 2". */
@@ -100,15 +132,28 @@ export interface ProgressionWindowProps<A, S> {
   /** Closes the window and writes nothing. */
   onClose: () => void;
   testId: string;
+  /** SW-09: Describe it, shown only when the flag is on and the step is being added. */
+  describe?: DescribeIt;
 }
 
 /** A control that takes Enter itself, or a text box of several lines: Enter there is not Next. */
 const OWN_ENTER = 'textarea, button, a[href], select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"]';
 
-export function ProgressionWindow<A, S>({ where, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId }: ProgressionWindowProps<A, S>) {
+export function ProgressionWindow<A, S>({ where, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe }: ProgressionWindowProps<A, S>) {
   const phone = useIsPhone();
   const keyboard = useKeyboardInset();
-  const [screen, setScreen] = useState(() => startScreen(questions, answers, held, start));
+  /** SW-09: Describe it is offered once, on a step being added, with the flag on. */
+  const [describing] = useState(() => Boolean(describe) && !held && describeItOn() && (!start || start === DESCRIBE));
+  const [screen, setScreen] = useState(() => (describing ? DESCRIBE : startScreen(questions, answers, held, start)));
+  /** The questions the description answered, and each one's answer then: changed by the builder, it is theirs. */
+  const [filled, setFilled] = useState<ReadonlyMap<string, string | null>>(new Map());
+  /** After what was found: the required questions still to answer, gone through in order, then the review. */
+  const [queue, setQueue] = useState<string[] | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [keyRemoved, setKeyRemoved] = useState(false);
+  /** The questions what was found lists, in the order they are asked. */
+  const [foundIds, setFoundIds] = useState<string[]>([]);
   /** The screen was opened from the review's Edit: Next goes back there. */
   const [fromReview, setFromReview] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -127,10 +172,15 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
 
   const question = screen === REVIEW ? undefined : questions.find((candidate) => candidate.id === screen);
   const { at, total } = positionOf(questions, answers, screen);
-  const last = screen !== REVIEW && nextScreen(questions, answers, screen) === REVIEW;
+  const onDescribe = screen === DESCRIBE || screen === FOUND;
+  const queued = queue && question ? queue.indexOf(question.id) : -1;
+  const last = screen !== REVIEW && !onDescribe && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(questions, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
-  const heading = question ? question.title : PROGRESSION_COPY.review;
-  const eyebrow = question ? PROGRESSION_COPY.counter(where, at, total) : `${where} · ${PROGRESSION_COPY.review}`;
+  const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : PROGRESSION_COPY.review;
+  const eyebrow = question ? PROGRESSION_COPY.counter(where, at, total) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(where) : `${where} · ${PROGRESSION_COPY.review}`;
+  /** What an answer came from: the caller's own word, else the description's while the answer is the one it gave. */
+  const sourceOf = (candidate: ProgressionScreen<A>): string | null =>
+    candidate.source ?? (filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : null);
 
   // Each screen: what it holds as it opens, focus on the question, and the live region says where the builder is.
   const first = useRef(true);
@@ -141,7 +191,7 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
       first.current = false;
       return;
     }
-    say(question ? PROGRESSION_COPY.live(at, total, question.title) : PROGRESSION_COPY.reviewLive);
+    say(question ? PROGRESSION_COPY.live(at, total, question.title) : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundLive : PROGRESSION_COPY.reviewLive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
@@ -163,28 +213,84 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
   const go = (to: string, edit = false) => {
     setConfirming(false);
     setFromReview(edit);
+    if (to === REVIEW || to === DESCRIBE) setQueue(null);
     setScreen(to);
+  };
+  /** After `screen`: the next queued question when going through what the description left, else the model's next screen. */
+  const after = (): string => {
+    if (queue && !fromReview && queued >= 0) return queue[queued + 1] ?? REVIEW;
+    return nextScreen(questions, answers, screen, fromReview);
   };
   const next = () => {
     leaveField();
     if (!canGoOn(question, answered)) return;
-    go(nextScreen(questions, answers, screen, fromReview));
+    go(after());
   };
   const back = () => {
     leaveField();
     const before = previousScreen(questions, answers, screen);
     if (fromReview) go(REVIEW);
+    else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : FOUND);
     else if (before) go(before);
+    else if (describing) go(DESCRIBE);
     else requestClose();
   };
   const skip = () => {
     leaveField();
     if (opened.current !== null) latest.current.restore(opened.current);
-    go(nextScreen(questions, answers, screen, fromReview));
+    go(after());
   };
   const requestClose = () => {
-    if (latest.current.isDirty()) setConfirming(true);
+    if (latest.current.isDirty() || (describing && (describe?.text.trim() ?? "") !== "")) setConfirming(true);
     else onClose();
+  };
+
+  /* SW-09: the description, sent. Keys come out first (`removeKeys`); what comes back is checked twice and put into the controls. */
+  const latestDescribe = useRef(describe);
+  latestDescribe.current = describe;
+  /** Set once found answers are in the controls: the screen the builder sees next is what was found. */
+  const pendingFound = useRef<string[] | null>(null);
+  const fill = async () => {
+    const given = latestDescribe.current;
+    if (!given || waiting) return;
+    const { text, removed } = preparedDescription(given.text);
+    setKeyRemoved(removed);
+    if (!text) return;
+    setProblem(null);
+    setWaiting(true);
+    const outcome = await (given.call ?? describeStepCall)(given.kind, text);
+    setWaiting(false);
+    if (!outcome.ok || !outcome.found) {
+      setProblem(outcome.line ?? DESCRIBE_IT_COPY.failed);
+      return;
+    }
+    const ids = latestDescribe.current?.apply(outcome.found) ?? [];
+    if (ids.length === 0) {
+      setProblem(DESCRIBE_IT_COPY.nothingFound);
+      return;
+    }
+    pendingFound.current = ids;
+    setFoundIds(ids);
+    go(FOUND);
+  };
+  // Once the controls hold the found answers, note each answer as the description gave it.
+  useEffect(() => {
+    const ids = pendingFound.current;
+    if (screen !== FOUND || !ids) return;
+    pendingFound.current = null;
+    setFilled(new Map(ids.map((id) => [id, questions.find((candidate) => candidate.id === id)?.answer ?? null])));
+  });
+  /** The required questions asked that hold no answer yet, in order. */
+  const stillToAnswer = shownQuestions(questions, answers).filter((candidate) => {
+    const full = questions.find((one) => one.id === candidate.id);
+    return Boolean(full?.required) && !(full?.answered ?? full?.answer !== null);
+  });
+  const fromFound = () => {
+    const ids = stillToAnswer.map((candidate) => candidate.id);
+    setConfirming(false);
+    setFromReview(false);
+    setQueue(ids.length > 0 ? ids : null);
+    setScreen(ids[0] ?? REVIEW);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -200,7 +306,10 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     questions,
     answers,
     (id) => questions.find((candidate) => candidate.id === id)?.answer ?? null,
-    (id) => questions.find((candidate) => candidate.id === id)?.source ?? null,
+    (id) => {
+      const candidate = questions.find((one) => one.id === id);
+      return candidate ? sourceOf(candidate) : null;
+    },
   );
 
   const head = (
@@ -251,6 +360,62 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     </div>
   );
 
+  /* SW-09: Describe it. One text box on the notepad layer; under it, what the window says about it. */
+  const describeScreen = describe ? (
+    <div data-testid="describe-it">
+      <Block label={DESCRIBE_IT_COPY.box} noRule>
+        <div style={{ ...KEY_TEXT_LAYER(phone), marginLeft: 0 }}>
+          <FieldArea
+            id={`${testId}-describe`}
+            phone={phone}
+            rows={phone ? 5 : 6}
+            aria-label={DESCRIBE_IT_COPY.box}
+            data-testid="describe-text"
+            value={describe.text}
+            maxLength={DESCRIBE_TEXT_MAX}
+            onChange={(event) => {
+              setProblem(null);
+              describe.onText(event.target.value);
+            }}
+          />
+        </div>
+        {problem ? <Alert>{problem}</Alert> : null}
+        {keyRemoved ? <StatusLine>{KEY_REMOVED_LINE}</StatusLine> : null}
+      </Block>
+    </div>
+  ) : null;
+
+  /** What was found: each answer as a review row with Edit, then the required questions still to answer. */
+  const foundScreen = (
+    <div data-testid="describe-found">
+      {questions
+        .filter((candidate) => foundIds.includes(candidate.id) && candidate.answer !== null)
+        .map((candidate, index) => (
+          <Row key={candidate.id} id={`found-${candidate.id}`} label={candidate.title} phone={phone} noRule={index === 0} testId="found-row">
+            <div style={REVIEW_LINE}>
+              <span style={REVIEW_ANSWER}>
+                {candidate.answer}
+                <span style={REVIEW_NOTE}>{` · ${PROGRESSION_COPY.fromDescription}`}</span>
+              </span>
+              <TextLink phone={phone} aria-label={PROGRESSION_COPY.editOne(candidate.title)} onClick={() => go(candidate.id, true)}>
+                {PROGRESSION_COPY.edit}
+              </TextLink>
+            </div>
+          </Row>
+        ))}
+      {stillToAnswer.length > 0 ? (
+        <Block label={DESCRIBE_IT_COPY.stillToAnswer} testId="describe-still">
+          <BlockHead label={DESCRIBE_IT_COPY.stillToAnswer} />
+          {stillToAnswer.map((candidate) => (
+            <span key={candidate.id} data-testid="still-row" style={REVIEW_ANSWER}>
+              {candidate.title}
+            </span>
+          ))}
+        </Block>
+      ) : null}
+    </div>
+  );
+
   const footer = (
     <div data-testid="modal-footer" style={footAtSheetEnd(phone)}>
       {confirming ? (
@@ -265,10 +430,32 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
             {PROGRESSION_COPY.keepGoing}
           </RecipeButton>
         </>
+      ) : screen === DESCRIBE ? (
+        <div style={FOOT_SPLIT}>
+          <RecipeButton variant="ghost" small phone={phone} data-testid="describe-instead" onClick={() => go(shownQuestions(questions, answers)[0]?.id ?? REVIEW)}>
+            {DESCRIBE_IT_COPY.instead}
+          </RecipeButton>
+          <div style={FOOT_SIDE}>
+            <RecipeButton variant="primary" small phone={phone} data-testid="describe-fill" disabled={waiting || !(describe?.text.trim() ?? "")} aria-busy={waiting || undefined} onClick={() => void fill()}>
+              {DESCRIBE_IT_COPY.fill}
+            </RecipeButton>
+          </div>
+        </div>
+      ) : screen === FOUND ? (
+        <div style={FOOT_SPLIT}>
+          <RecipeButton variant="ghost" small phone={phone} data-testid="progression-back" onClick={() => go(DESCRIBE)}>
+            {PROGRESSION_COPY.back}
+          </RecipeButton>
+          <div style={FOOT_SIDE}>
+            <RecipeButton variant="primary" small phone={phone} data-testid="progression-next" onClick={fromFound}>
+              {stillToAnswer.length > 0 ? PROGRESSION_COPY.next : PROGRESSION_COPY.review}
+            </RecipeButton>
+          </div>
+        </div>
       ) : (
         <div style={FOOT_SPLIT}>
           <RecipeButton variant="ghost" small phone={phone} data-testid="progression-back" onClick={back}>
-            {screen !== REVIEW && !fromReview && previousScreen(questions, answers, screen) === null ? PROGRESSION_COPY.cancel : PROGRESSION_COPY.back}
+            {screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(questions, answers, screen) === null ? PROGRESSION_COPY.cancel : PROGRESSION_COPY.back}
           </RecipeButton>
           <div style={FOOT_SIDE}>
             {question && !question.required ? (
@@ -298,9 +485,15 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
       {bar}
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div ref={body} data-testid="modal-body" data-screen={screen} style={keptHeight(phone, tallest)}>
-          {question ? <div key={question.id}>{question.render()}</div> : review}
+          {question ? <div key={question.id}>{question.render()}</div> : screen === DESCRIBE ? describeScreen : screen === FOUND ? foundScreen : review}
         </div>
       </ModalInset.Provider>
+      {/* SW-09: the privacy line sits right above the footer, so a phone's keyboard never hides it. */}
+      {screen === DESCRIBE ? (
+        <div data-testid="describe-privacy" style={describeNoteRow(phone)}>
+          <Hint>{DESCRIBE_IT_COPY.privacy}</Hint>
+        </div>
+      ) : null}
       {footer}
     </div>
   );

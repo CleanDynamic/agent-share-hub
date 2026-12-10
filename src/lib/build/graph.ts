@@ -1809,6 +1809,19 @@ const withPayload = (node: BuildNode, payload: Payload): BuildNodeInsert => ({
   payload: payload as Json,
 });
 
+/** SW-09: the longest note a step keeps: the longest description Describe it sends. */
+export const NODE_NOTE_MAX = 2000;
+
+/**
+ * SW-09: a step's note (`build_nodes.note`), the builder's own words: what Describe it was given when the step was added. Empty
+ * takes it off. The note is not checked for keys here: the scan before Post reads it as it reads every other text of the step.
+ */
+export async function setNodeNote(node: BuildNode, note: string | null): Promise<BuildNode> {
+  const said = (note ?? "").trim();
+  if (said.length > NODE_NOTE_MAX) throw refuse("setNodeNote", `Note: ${NODE_NOTE_MAX.toLocaleString("en-GB")} characters max`);
+  return upsertNode({ ...nodeRow(node), note: said || null });
+}
+
 /**
  * UX-08 P1: mark a step tile still open, with what is missing in the maker's words, or take the mark off (null). It is stored as the
  * disk stores a gap: `is_gap` and `payload.gap_problem`; the rest of the payload is written back as it was read.

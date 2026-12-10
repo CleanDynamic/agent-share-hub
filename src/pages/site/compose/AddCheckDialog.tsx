@@ -17,6 +17,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { describedModel, foundCount, foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { CHECK_FAIL_MAX, CHECK_TEXT_MAX, checkRefusal, type CheckCase, type CheckInput } from "@/lib/build/graph";
 import { comparisonPatchRefusal } from "@/lib/build/comparison";
 import { failureTypesOf } from "@/lib/build/evalHarness";
@@ -112,6 +113,8 @@ export type AddCheckInput = Omit<CheckInput, "testedStep" | "evidence" | "tests"
   evidence?: EvidencePayload | null;
   evidenceDraft?: EvidenceDraft;
   evidenceFile?: File | null;
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 };
 
 /** CA-18: what the form starts with on a check that is there. */
@@ -207,7 +210,38 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [fileWrong, setFileWrong] = useState<string | null>(null);
   const [extras, setExtras] = useState<Extras>(seed?.extras ?? {});
+  const [description, setDescription] = useState("");
   const uid = useId();
+
+  /** SW-09: found answers into the controls; the questions they answered. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const what = foundText(found, "tested");
+    const pass = foundText(found, "passing");
+    if (what) setTested(what.slice(0, CHECK_TEXT_MAX));
+    if (pass) setPassing(pass.slice(0, CHECK_TEXT_MAX));
+    if (what || pass) ids.push("tests");
+    const how = foundOption(found, "method", CHECK_METHODS);
+    if (how) {
+      setMethod(how);
+      ids.push("how");
+    }
+    const ok = foundCount(found, "passed");
+    const of = foundCount(found, "total");
+    const fails = foundText(found, "on_fail");
+    if (ok !== null && of !== null && ok <= of) {
+      setPassed(String(ok));
+      setTotal(String(of));
+    }
+    if (fails) setFailed(fails.slice(0, CHECK_FAIL_MAX));
+    if ((ok !== null && of !== null && ok <= of) || fails) ids.push("happened");
+    const tested = describedModel(null, foundText(found, "model_tested"));
+    if (tested) {
+      setModel(tested);
+      ids.push("model");
+    }
+    return ids;
+  };
 
   const given = keptCases(cases);
   const fromCases = given.length > 0;
@@ -439,12 +473,14 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
       onSave={() => {
         if (why) return;
         if (!edit && !(tested.trim() && passing.trim() && (fromCases || counted))) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-check-dialog" : "add-check-dialog"}
+      describe={edit ? undefined : { kind: "check", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

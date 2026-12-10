@@ -203,7 +203,14 @@ export function preparedDescription(text: string): { text: string; removed: bool
 }
 
 /** The answer of a call to `describe-step`: the found answers, or the one line to show under the text box. */
-export type DescribeOutcome = { ok: true; found: Found } | { ok: false; line: string };
+// Not a discriminated union: the app's tsconfig is not strict, and a union on `ok` does not narrow without it.
+export interface DescribeOutcome {
+  ok: boolean;
+  /** When `ok`: the answers found, checked. */
+  found?: Found;
+  /** When not `ok`: the line for under the text box. */
+  line?: string;
+}
 
 /** What a window calls: the kind and the prepared text in, the outcome out. `describeCall.ts` is the real one; a dev page passes a fake. */
 export type DescribeCall = (kind: DescribeKind, text: string) => Promise<DescribeOutcome>;
