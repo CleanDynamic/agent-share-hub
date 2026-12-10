@@ -47,7 +47,7 @@ describe("StepsList", () => {
     // No initial in a tile: the mark is the logo alone.
     expect(list.querySelector('[data-mark] span')).toBeNull();
     // Synth 08: the heading is the fact, alone, with the List and Map pills at its right.
-    expect(screen.getByRole("heading", { level: 2, name: "4 sessions · 5 prompts · 1 file · 3–6 Oct" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "4 sessions · 5 steps · 1 file · 3–6 Oct" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "How to look at the build" })).toBeTruthy();
   });
 

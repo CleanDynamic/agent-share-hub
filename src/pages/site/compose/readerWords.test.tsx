@@ -26,7 +26,7 @@ const node = (id: string, type: string, payload: Record<string, unknown>): NodeT
 
 describe("the part window's words", () => {
   it("uses the modals' terms", () => {
-    expect(PART_WINDOW_COPY).toMatchObject({ instructions: "System instructions", tools: "Available tools", tested: "Test description", passing: "Pass criteria", onFail: "Failure notes", starts: "Trigger", cases: "Test cases", calledFrom: "Calling code", reads: "Input", answer: "Recorded answer" });
+    expect(PART_WINDOW_COPY).toMatchObject({ instructions: "System instructions", tools: "Available tools", tested: "Test description", passing: "Pass criteria", onFail: "Failure notes", starts: "Trigger", calledFrom: "Calling code", reads: "Input", answer: "Recorded answer" });
   });
 
   it("names the helpers Supporting models", () => {

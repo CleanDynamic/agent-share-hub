@@ -294,7 +294,7 @@ describe("Add › GitHub repository", () => {
     expect(screen.getByLabelText("Deployed URL")).toBeTruthy();
     expect(screen.queryByText("Third-party repository", { selector: "[data-testid=optional-title]" })).toBeNull();
     // SW-10: Description and the builder's own facts are closed rows now, before the ones that were Optional.
-    expect(rowNames()).toEqual(["Description", "Visibility", "Generated with", "Deployed URL", "Pinned version", "Path", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Description", "Visibility", "Generated with", "Deployed URL", "Pinned version", "Path", "Key files", "How to use it"]);
   });
 
   it("offers Modifications only for a third party's repository", () => {

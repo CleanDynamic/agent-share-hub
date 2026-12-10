@@ -276,7 +276,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(retrieved.textContent).toContain("MIT · reuse permitted");
     expect(retrieved.textContent).toContain("Possibly unmaintained");
     expect(screen.queryByText("Visibility")).toBeNull();
-    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
     openRow("Third-party repository");
     expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
   });

@@ -138,7 +138,7 @@ describe("readerSteps · B1 the bakery", () => {
   });
 
   it("the heading counts what is there", () => {
-    expect(buildCounts(steps)).toBe("4 sessions · 5 prompts · 1 file · 3–6 Oct");
+    expect(buildCounts(steps)).toBe("4 sessions · 5 steps · 1 file · 3–6 Oct");
   });
 
   it("Copy for AI text, whole", () => {
@@ -285,7 +285,7 @@ describe("readerSteps · B3 the team", () => {
     expect(need[2].rows).toEqual([{ title: "On a schedule", detail: "Mondays 07:00 · 6 agents at a time" }]);
   });
   it("the heading", () => {
-    expect(buildCounts(steps)).toBe("1 session · 1 team · 4 agents · 2 prompts · 1 file · 29 Sep");
+    expect(buildCounts(steps)).toBe("1 session · 1 team · 4 agents · 3 steps · 1 file · 29 Sep");
   });
   it("Copy for AI writes each sub-step with its uses and its whole text", () => {
     const md = stepsMarkdown({ title: "Weekly research brief" }, steps);
@@ -308,7 +308,7 @@ describe("readerSteps · B4 and the edges", () => {
     expect(step.chat).toMatchObject({ kind: "new", typed: true, headline: "Session 1 · ChatGPT", detail: "model not recorded · typed in by the builder" });
     const need = whatYouNeed([step], tree, { sessions: [], excluded_models: [] });
     expect(need).toEqual([{ key: "tools", label: "Tools and models", rows: [{ title: "ChatGPT", detail: "model not recorded · step 1", kind: "harness", model: null, where: "Step 1" }] }]);
-    expect(buildCounts([step])).toBe("1 prompt");
+    expect(buildCounts([step])).toBe("1 step");
   });
 
   it("a manual step reads 'By hand in {tool}' with nothing to copy", () => {
