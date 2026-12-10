@@ -30,7 +30,10 @@ import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, behaviourPatch, hasBehaviourKeys, purposeOf, runsFromBehaviour, sameBehaviour } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels } from "@/lib/build/graph";
-import { outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
+import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
+import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
+import { patternOf } from "@/lib/build/tileExtras";
+import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
@@ -393,6 +396,38 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
       : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
+}
+
+/** SW-08 P1: what the Team progression starts with on a team that is there. */
+export function teamCurrent(view: V<"agent" | "team">): TeamCurrent {
+  const payload = payloadOf(view);
+  return {
+    name: view.name ?? "",
+    purpose: purposeOf(payload) ?? "",
+    instructions: teamInstructionsOf(payload),
+    pattern: patternOf(payload.pattern),
+    workspace: workspaceOf(payload),
+    behaviour: hasBehaviourKeys(payload) || payload.runs !== undefined ? agentBehaviourOf(payload) : null,
+    onFinish: onFinishOf(payload),
+  };
+}
+
+/** SW-08 P1: each answer of the Team progression that changed, through the extras writer; agents taken out and added last. */
+export function saveTeam(view: V<"agent" | "team">, input: AddTeamInput, h: H): void {
+  const id = view.id;
+  const was = teamCurrent(view);
+  if ((input.name ?? "") !== (view.name ?? "")) h.onRename(id, input.name ?? "");
+  const patch: Record<string, unknown> = {};
+  if ((input.instructions ?? "") !== was.instructions) patch.system_prompt = input.instructions || null;
+  if ((input.purpose ?? "") !== was.purpose) patch.purpose = input.purpose || null;
+  if ((input.pattern ?? null) !== was.pattern) patch.pattern = input.pattern ?? null;
+  if (!same(input.workspace ?? null, was.workspace)) patch.workspace = input.workspace ?? null;
+  if (!same(input.onFinish ?? null, was.onFinish)) patch.on_finish = input.onFinish ?? null;
+  const none = { starts: [], finishes: null, atOnce: null };
+  if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourPatch(input.behaviour ?? none));
+  if (Object.keys(patch).length > 0) h.onExtras?.(id, patch);
+  for (const agent of input.removed ?? []) h.onRemoveInside(agent);
+  for (const agent of input.agents) h.onAddTeamAgent?.(id, agent);
 }
 
 export function saveResult(view: V<"result">, input: AddResultInput, h: H): void {

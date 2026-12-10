@@ -2775,6 +2775,9 @@ function SandboxPageBody() {
       actions.removeTile(id);
       afterWrite();
     },
+    onAddTeamAgent: (teamId, input) => {
+      void prompts.addAgentOrTeam({ ...input, kind: "agent", parentId: teamId }).then((id) => id && afterWrite());
+    },
     onToggleSessionPrompt: (session, row, on) => {
       if (on) {
         const real = sessions.library.find((candidate) => candidate.id === session.key);

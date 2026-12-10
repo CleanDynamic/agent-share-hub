@@ -112,6 +112,8 @@ export interface AddTeamDialogProps {
   agents?: readonly TeamAgentRow[];
   edit?: EditMode<AddTeamInput>;
   inBuild?: readonly string[];
+  /** False: Add an agent is not offered (no writer for it). */
+  canAddAgents?: boolean;
   /** Adding: Single agent turns back to the Agent progression. */
   onAgent?: () => void;
   /** A dev page's screen to open on: a question's id or "review". */
@@ -134,7 +136,7 @@ interface Held {
 
 const NOT_SAID = "none";
 
-function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = [], edit, inBuild = [], onAgent, start }: Omit<AddTeamDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
+function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = [], edit, inBuild = [], onAgent, start, canAddAgents = true }: Omit<AddTeamDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const first = current?.behaviour ?? null;
   const [name, setName] = useState(current?.name ?? "");
@@ -259,11 +261,13 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
               </div>
             ) : null}
             <Hint>{TEAM_DIALOG_COPY.leadFirst}</Hint>
-            <span>
-              <TextLink phone={phone} onClick={() => setAdding(true)}>
-                {TEAM_DIALOG_COPY.addAgent}
-              </TextLink>
-            </span>
+            {canAddAgents ? (
+              <span>
+                <TextLink phone={phone} onClick={() => setAdding(true)}>
+                  {TEAM_DIALOG_COPY.addAgent}
+                </TextLink>
+              </span>
+            ) : null}
             {!enough && (edit || rows.length > 0) ? <Alert>{TEAM_DIALOG_COPY.twoOrMore}</Alert> : null}
           </Block>
         </>

@@ -176,14 +176,13 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("a team has its instructions and Orchestration pattern, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
     windowFor([node("tm", "team", { pattern: "lead" }, { children: [node("tm1", "agent_config", { system_prompt: "Lead", model: "Opus 5.5" }, { parent_id: "tm" })] })], "tm");
-    // SV-28 P1: a team's window also edits the team's own instructions; SW-07: it asks no tools or approvals of its own.
-    const questions = screen.getAllByTestId("review-row").map((entry) => entry.querySelector("label, span")?.textContent ?? entry.textContent ?? "");
+    // SW-08 P1: a team's window is the Team progression: no tools or approvals of its own; its instructions sit under the pattern.
+    const questions = screen.getAllByTestId("review-row").map((entry) => entry.textContent ?? "");
     expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
-    openQuestion("What is it called, and what is it for?");
+    expect(questions.join(" ")).toMatch(/How do they work together\?.*Lead with delegates/);
+    openQuestion("How do they work together?");
     expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
-    next();
-    openQuestion("What did it produce?");
-    expect(screen.getAllByText("Orchestration pattern").length).toBeGreaterThan(0);
+    expect((screen.getByRole("radio", { name: /Lead with delegates/ }) as HTMLInputElement).checked).toBe(true);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
     openQuestion("What did it produce?");

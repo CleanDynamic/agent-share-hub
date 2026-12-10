@@ -13,6 +13,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { asksHowRun } from "@/lib/build/modelRun";
 
 import { AddAgentDialog } from "./AddAgentDialog";
+import { AddTeamDialog } from "./AddTeamDialog";
 import { AddCheckDialog } from "./AddCheckDialog";
 import { AddCodeDialog } from "./AddCodeDialog";
 import { AddDatasetDialog } from "./AddDatasetDialog";
@@ -48,6 +49,8 @@ import {
   retrievalCurrent,
   saveAgent,
   saveCheck,
+  saveTeam,
+  teamCurrent,
   saveCode,
   saveDataset,
   saveManual,
@@ -276,6 +279,42 @@ function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps 
   );
 }
 
+/** SW-08 P1: a team's window is the Team progression; its agents are its first question, what only this window has is under More detail. */
+function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+  const phone = useIsPhone();
+  const { h, flush, discard } = useEditing(handlers, onClose, view);
+  return (
+    <AddTeamDialog
+      open
+      onOpenChange={discard}
+      nextNumber={Number.parseInt(view.number, 10) || 1}
+      inBuild={inBuild}
+      current={teamCurrent(view)}
+      agents={view.insideRows}
+      canAddAgents={Boolean(handlers.onAddTeamAgent)}
+      edit={{
+        title: editTitle(view),
+        onSave: (input) => {
+          saveTeam(view, input, h);
+          flush();
+        },
+        after: () => (
+          <>
+            <Block noRule>
+              <Suspense fallback={null}>
+                <AgentRuntimeSection id={view.id} tree={view.deploymentTree ?? []} kind="team" phone={phone} harness={null} builtInCode={false} tools={[]} inTeam={false} approvals={false} onExtras={h.onExtras} onOpenTile={h.onSelect} onAddDeployment={h.onAddDeployment} />
+              </Suspense>
+              <TeamWorkFields id={view.id} tree={view.deploymentTree ?? []} phone={phone} onExtras={h.onExtras} exampleOnly />
+            </Block>
+            {inputs(view, h, phone, false)}
+            <RuntimeBlocks view={view} phone={phone} handlers={h} />
+          </>
+        ),
+      }}
+    />
+  );
+}
+
 function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
@@ -469,8 +508,9 @@ export function TileEditDialog(props: TileEditDialogProps) {
     case "decision":
       return <DecisionEdit key={key} {...props} view={view} />;
     case "agent":
-    case "team":
       return <AgentEdit key={key} {...props} view={view} />;
+    case "team":
+      return <TeamEdit key={key} {...props} view={view} />;
     case "result":
       return <ResultEdit key={key} {...props} view={view} />;
     case "system_prompt":

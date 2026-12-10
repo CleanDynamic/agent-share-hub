@@ -11,6 +11,7 @@
 
    `DetailsHandlers` stays: the handlers are the ones the windows call (CA-18 P2), written here once and typed here. */
 
+import type { AddAgentInput } from "./AddAgentDialog";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
@@ -410,6 +411,8 @@ export interface DetailsHandlers {
   /** CA-02 P5: change what an agent ran in, its models or its tools. Absent: they are shown, not edited. */
   onAgentSetup?: (id: string, setup: { model: string; harness: string | null; builtInCode?: boolean; models?: AgentModel[]; tools: string[]; memory?: string }) => void;
   onRemoveInside: (id: string) => void;
+  /** SW-08 P1: an agent added in the Team progression, made inside its team on Save. Absent: Add an agent is not offered. */
+  onAddTeamAgent?: (teamId: string, input: AddAgentInput) => void;
   onToggleSessionPrompt: (view: SessionView, row: ChecklistRow, on: boolean) => void;
   /** CA-28 P1: read a session's prompts again after they did not load. Absent: the Session window says so without Retry. */
   onRetrySessionPrompts?: (sessionKey: string) => void;
