@@ -155,22 +155,35 @@ describe("the reply box", () => {
     it("opens the composer's tile with the step's words to edit, marked Suggestion", () => {
       draw({ suggest });
       fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
-      const tile = screen.getByTestId("reply-suggestion-editor");
+      const tile = screen.getByTestId("work-suggestion");
       expect(within(tile).getByTestId("piece-tile-kind")).toHaveTextContent("Prompt · Suggestion");
-      expect((within(tile).getByLabelText("Your edit of Step 4 · Prompt") as HTMLTextAreaElement).value).toBe("Score each CV from 1 to 5.");
+      expect((within(tile).getByLabelText("Text, Step 4 · Prompt") as HTMLTextAreaElement).value).toBe("Score each CV from 1 to 5.");
       expect(screen.getByRole("button", { name: "Drop the suggestion" })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("sends the edited copy as the reply's attachment, keeping the step as it was", async () => {
       draw({ suggest });
       fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
-      fireEvent.change(screen.getByLabelText("Your edit of Step 4 · Prompt"), { target: { value: "Score each CV from 1 to 10." } });
+      fireEvent.change(screen.getByLabelText("Text, Step 4 · Prompt"), { target: { value: "Score each CV from 1 to 10." } });
       fireEvent.click(screen.getByRole("button", { name: "Reply" }));
       await waitFor(() => expect(createReply).toHaveBeenCalled());
       const attachment = (createReply.mock.calls[0][0] as { attachments: { kind: string; buildId: string; nodeId: string; snapshot: Record<string, unknown> }[] }).attachments[0];
       expect(attachment).toMatchObject({ kind: "suggestion", buildId: "b-post", nodeId: "n4", snapshot: { payload: { text: "Score each CV from 1 to 10." }, was: { payload: { text: "Score each CV from 1 to 5." } } } });
       // Drawn in the thread at once, as a suggestion.
       expect((client.getQueryData(postPageKey("p1")) as PostThread).replies[0]?.attachments[0]).toMatchObject({ kind: "step", nodeId: "n4", snapshot: { suggestion: true } });
+    });
+
+    it("SW-11a: a grouped step's tiles can be taken out in a reply, as in a comment, and the reply posts the group with Removed", async () => {
+      const grouped = { ...suggest, snapshot: { ...suggest.snapshot, role: "instruction" as const, at: 1 as const, number: "4", children: [{ id: "t1", type: "dataset", title: "tickets.csv", payload: {}, role: "sent" as const, at: 2, number: "4.2" }] } };
+      draw({ suggest: grouped });
+      fireEvent.click(screen.getByRole("button", { name: "Suggest an edit to Step 4 · Prompt" }));
+      expect(screen.getByRole("button", { name: "Add a tile" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Take out" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+      await waitFor(() => expect(createReply).toHaveBeenCalled());
+      const attachment = (createReply.mock.calls[0][0] as { attachments: { snapshot: { children?: unknown[]; was: { children?: unknown[] } } }[] }).attachments[0];
+      expect(attachment.snapshot.was.children).toHaveLength(1);
+      expect(attachment.snapshot.children ?? []).toHaveLength(0);
     });
 
     it("does not send a suggestion that changes nothing", () => {

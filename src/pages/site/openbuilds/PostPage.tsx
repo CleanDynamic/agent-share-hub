@@ -45,6 +45,7 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
 import { ReactionRow } from "./ReactionRow";
+import { groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
@@ -357,7 +358,15 @@ export default function PostPage() {
       nodeId: node.id,
       badge: /^Step (\d+)/.exec(about.label)?.[1] ?? "·",
       place: about.label,
-      snapshot: { type: node.type, title: node.title, payload: { text: node.text, ...(node.model ? { model: node.model } : null), ...(node.tool ? { tool: node.tool } : null) }, source: { build_id: facts.id, build_title: facts.title, build_slug: facts.slug } },
+      buildSlug: facts.slug,
+      /* SW-11a: the step as a group, so a reply's suggestion can add a tile and take one out as a comment's can. */
+      snapshot: (() => {
+        const head = { type: node.type, title: node.title, payload: { text: node.text, ...(node.model ? { model: node.model } : null), ...(node.tool ? { tool: node.tool } : null) }, source: { build_id: facts.id, build_title: facts.title, build_slug: facts.slug } };
+        const number = /^Step (\d+)$/.exec(about.label)?.[1];
+        const inside = (data.work.nodes.get(about.buildId) ?? []).filter((candidate) => candidate.parent_id === node.id).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+        if (!number || inside.length === 0) return head;
+        return groupSnapshotOf(head, number, inside.map((tile, i) => ({ id: tile.id, type: tile.type, title: tile.title, note: null, payload: { ...(tile.text ? { text: tile.text } : null) }, number: `${number}.${i + 2}` })));
+      })(),
     };
   })();
 
