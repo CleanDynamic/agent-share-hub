@@ -34,7 +34,7 @@ function open(view: DetailsView, h = handlers()) {
 
 const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "result", "system_prompt", "dataset", "repo"] as const;
 /** SW-07, SW-08: the kinds whose window is a progression: they open on their review. */
-const PROGRESSIONS: readonly string[] = ["tool", "agent", "team", "manual"];
+const PROGRESSIONS: readonly string[] = ["tool", "agent", "team", "manual", "check"];
 
 describe("every kind opens in edit mode, filled in", () => {
   it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: Edit above its own line, Save as its primary", (kind) => {
@@ -170,9 +170,9 @@ describe("Save writes through the same handlers with the same arguments", () => 
 
   it("a check: its method is onExtras", () => {
     const { h } = open(tileView("check", "full"));
-    openRow("Test method");
+    openQuestion("How was it tested?");
     fireEvent.click(within(dialog()).getByRole("radio", { name: "Manual" }));
-    save();
+    saveProgression();
     expect(callsOf(h)).toEqual([["onExtras", "k1", { method: "manual" }]]);
   });
 
@@ -247,62 +247,72 @@ describe("Save writes through the same handlers with the same arguments", () => 
 describe("CA-18: the fields that were shown and locked are editable", () => {
   const field = (name: string) => within(dialog()).getByRole("textbox", { name }) as HTMLTextAreaElement | HTMLInputElement;
 
-  it("a check opens with its test description, pass criteria, failure notes and last run filled in, and none read only", () => {
+  // SW-08 P3: a check's window is the Check progression: it opens on its review; each field is on its question.
+  it("a check opens with its test description, pass criteria, failure notes and date filled in, and none read only", () => {
     open(tileView("check", "full"));
+    openQuestion("What did it test?");
     expect(field("Test description").value).toBe("Places a test order");
     expect(field("Pass criteria").value).toBe("The total shows £9.00");
-    openRow("Failure notes");
+    for (const name of ["Test description", "Pass criteria"]) expect(field(name).hasAttribute("readonly"), name).toBe(false);
+    next();
+    openQuestion("What happened?");
     expect((field("Failure notes") as HTMLTextAreaElement).value).toBe("The total showed 0.00");
-    openRow("Last run date");
-    expect(field("Last run date").value).toBe("2026-10-12");
-    for (const name of ["Test description", "Pass criteria", "Failure notes", "Last run date"]) expect(field(name).hasAttribute("readonly"), name).toBe(false);
+    expect(field("Date tested").value).toBe("2026-10-12");
+    for (const name of ["Failure notes", "Date tested"]) expect(field(name).hasAttribute("readonly"), name).toBe(false);
   });
 
   it("a check: Save writes each changed field through onCheckText, and only those", () => {
     const { h } = open(tileView("check", "full"));
+    openQuestion("What did it test?");
     fireEvent.change(field("Test description"), { target: { value: "Places a delivery order" } });
     fireEvent.change(field("Pass criteria"), { target: { value: "The total shows £12.00" } });
-    openRow("Failure notes");
+    next();
+    openQuestion("What happened?");
     fireEvent.change(field("Failure notes"), { target: { value: "Showed £0" } });
-    openRow("Last run date");
-    fireEvent.change(field("Last run date"), { target: { value: "2026-10-20" } });
-    save();
+    fireEvent.change(field("Date tested"), { target: { value: "2026-10-20" } });
+    saveProgression();
     expect(callsOf(h)).toEqual([["onCheckText", "k1", { tested: "Places a delivery order", passing: "The total shows £12.00", onFail: "Showed £0", runAt: "2026-10-20" }]]);
   });
 
   it("a check: one changed field writes one key", () => {
     const { h } = open(tileView("check", "full"));
+    openQuestion("What did it test?");
     fireEvent.change(field("Pass criteria"), { target: { value: "Shows £10.00" } });
-    save();
+    saveProgression();
     expect(callsOf(h)).toEqual([["onCheckText", "k1", { passing: "Shows £10.00" }]]);
   });
 
   it("a check: an emptied failure note is written as empty, so the key comes off", () => {
     const { h } = open(tileView("check", "full"));
-    openRow("Failure notes");
+    openQuestion("What happened?");
     fireEvent.change(field("Failure notes"), { target: { value: "" } });
-    save();
+    saveProgression();
     expect(callsOf(h)).toEqual([["onCheckText", "k1", { onFail: "" }]]);
   });
 
   it("a check: a blank test description or a date that is not a day is refused and nothing is written", () => {
     const { h } = open(tileView("check", "full"));
+    openQuestion("What did it test?");
     fireEvent.change(field("Test description"), { target: { value: "  " } });
-    save();
     expect(within(dialog()).getByRole("alert").textContent).toContain("Test description");
+    saveProgression();
     expect(callsOf(h)).toEqual([]);
+    openQuestion("What did it test?");
     fireEvent.change(field("Test description"), { target: { value: "Places a test order" } });
-    openRow("Last run date");
-    fireEvent.change(field("Last run date"), { target: { value: "2026-13-45" } });
-    save();
+    next();
+    openQuestion("What happened?");
+    fireEvent.change(field("Date tested"), { target: { value: "2026-13-45" } });
     expect(within(dialog()).getByRole("alert").textContent).toContain("Format: 2026-10-12");
+    saveProgression();
     expect(callsOf(h)).toEqual([]);
   });
 
-  it("a check: Cancel writes nothing", () => {
+  it("a check: Escape and Discard write nothing", () => {
     const { h, onClose } = open(tileView("check", "full"));
+    openQuestion("What did it test?");
     fireEvent.change(field("Test description"), { target: { value: "Changed" } });
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Discard" }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });

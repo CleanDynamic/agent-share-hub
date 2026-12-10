@@ -66,7 +66,8 @@ export const PART_WINDOW_COPY = {
   tested: "Test description",
   passing: "Pass criteria",
   onFail: "Failure notes",
-  runs: "Runs",
+  /** SW-08: as the Check progression asks it. */
+  runs: "Passed and total",
   starts: "Trigger",
   cases: "Test cases",
   tiles: "Its steps",

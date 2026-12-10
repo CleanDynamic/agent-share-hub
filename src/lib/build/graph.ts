@@ -2081,7 +2081,7 @@ export async function addAgent(
 export async function addTeam(
   buildId: string,
   tree: readonly NodeTree[],
-  { name, model, instructions, session, runs, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null } & AgentSetup,
+  { name, model, instructions, session, runs, leadName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; leadName?: string | null } & AgentSetup,
 ): Promise<{ team: BuildNode; agent: BuildNode }> {
   await requireLiveType("addTeam", TEAM_TYPE);
   const title = titleOrNull(name);
@@ -2089,7 +2089,10 @@ export async function addTeam(
   const keys = setupPayload("addTeam", model, setup);
   const start = runsPayload("addTeam", runs);
   const team = await placeTopNode(buildId, tree, { type: TEAM_TYPE, title, payload: { ...(session ? { session } : null), ...(start ? { runs: start } : null) } as Json });
-  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: null, payload: { system_prompt: instructions ?? "", ...keys } as Json });
+  // SW-08 P1: the lead keeps the name it was given in the Team progression; null shows its default title, as before.
+  const lead = titleOrNull(leadName);
+  if (lead && lead.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
+  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: lead, payload: { system_prompt: instructions ?? "", ...keys } as Json });
   return { team, agent };
 }
 

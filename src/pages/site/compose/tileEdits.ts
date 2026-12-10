@@ -7,7 +7,7 @@
 
 import type { AgentSetupValue } from "./AgentSetupFields";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
-import type { AddCheckInput, CheckSeed } from "./AddCheckDialog";
+import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
 import type { AddDatasetInput, DatasetCurrent } from "./AddDatasetDialog";
 import type { AddManualStepInput, ManualSeed } from "./AddManualStepDialog";
@@ -30,7 +30,7 @@ import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, behaviourPatch, hasBehaviourKeys, purposeOf, runsFromBehaviour, sameBehaviour } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels } from "@/lib/build/graph";
-import { outcomeOf, whoOf } from "@/lib/build/stepAnswers";
+import { outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
@@ -132,7 +132,7 @@ export function checkCurrent(view: V<"check">): CheckSeed {
   // The Optional rows' own values: the stored ones, so Save compares like with like.
   const rows = checkRows(payloadOf(view));
   const value = (name: string, key: string): string => rows.find((row) => row.name === name)?.values[key] ?? "";
-  const evidence = rows.find((row) => row.name === "Output");
+  const evidence = rows.find((row) => row.name === CHECK_DIALOG_COPY.evidence);
   return {
     tested: check.tested,
     passing: check.passing,
@@ -149,6 +149,8 @@ export function checkCurrent(view: V<"check">): CheckSeed {
     version: value("Model tested", "version"),
     evidence: evidenceDraftFromJson(evidence?.values.evidence),
     extras: extrasOf(payloadOf(view)),
+    // SW-08 P3: what it tested, as stored (`tests`, else the step whose output it uses).
+    tests: check.tests ? testsValue(check.tests) : null,
   };
 }
 
@@ -350,8 +352,10 @@ export function saveCheck(view: V<"check">, input: AddCheckInput, h: H): void {
     Reviewer: { reviewer: input.reviewer ?? "" },
     "Scoring method": { how: input.scoring?.how ?? "", target: input.scoring?.target ?? "" },
     "Model tested": { model: input.modelTested?.model ?? "", version: input.modelTested?.version ?? "" },
-    Evidence: { evidence: JSON.stringify(input.evidenceDraft ?? EMPTY_EVIDENCE) },
+    [CHECK_DIALOG_COPY.evidence]: { evidence: JSON.stringify(input.evidenceDraft ?? EMPTY_EVIDENCE) },
   });
+  // SW-08 P3: what it tested, only when the answer changed; its `uses` stays as it was (the Uses block edits that).
+  if ((input.tests ?? null) !== (before.tests ?? null)) h.onExtras?.(id, { tests: input.tests ?? null });
 }
 
 export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H): void {

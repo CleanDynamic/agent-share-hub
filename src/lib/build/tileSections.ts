@@ -278,7 +278,7 @@ const CODE: readonly SectionDef[] = [
 const CHECK: readonly SectionDef[] = [
   S("tested", "Test description", "What the check tests", (tile) => (tile.kind === "check" ? prose(tile.check.tested) : null), true),
   S("passing", "Pass criteria", "What counts as passing", (tile) => (tile.kind === "check" ? prose(tile.check.passing) : null)),
-  S("runs", "Runs", "", (tile) => {
+  S("runs", "Passed and total", "", (tile) => {
     if (tile.kind !== "check") return null;
     const runs = tile.check.runs ?? [];
     if (runs.length > 0) return { type: "list", items: runs.map((run, at) => ({ badge: String(at + 1), name: `${run.passed} of ${run.total} passed`, detail: run.at ?? null })), count: noun(runs.length, "run") };
@@ -290,7 +290,7 @@ const CHECK: readonly SectionDef[] = [
     return cases.length === 0 ? null : { type: "list", items: cases.map((entry, at) => ({ badge: String(at + 1), name: entry.input || `Case ${at + 1}`, detail: entry.expected || null, value: entry.passed === true ? "Passed" : entry.passed === false ? "Failed" : null })), count: noun(cases.length, "test case") };
   }),
   S("failed", "Failure notes", "What failed and what changed", (tile) => (tile.kind === "check" ? prose(tile.check.onFail ?? "") : null)),
-  S("lastRun", "Last run date", "", (tile) => (tile.kind === "check" ? one("Last run", tile.check.runAt) : null)),
+  S("lastRun", "Date tested", "", (tile) => (tile.kind === "check" ? one("Date tested", tile.check.runAt) : null)),
   S("method", "Test method", "Manual, automated, test suite, peer review, comparison", (tile) => {
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
@@ -307,7 +307,7 @@ const CHECK: readonly SectionDef[] = [
     const tested = checkExtrasOf(payloadOf(tile)).modelTested;
     return tested ? rows([["Model", tested.model ? modelLabel(tested.model) : null], ["Version", tested.version]]) : null;
   }),
-  S("evidence", "Output", "Log, screenshot or link", (tile) => {
+  S("evidence", "Where to see it", "Log, screenshot or link", (tile) => {
     const evidence = checkExtrasOf(payloadOf(tile)).evidence;
     if (!evidence) return rows([["Output", STATED_NO_ARTEFACT]]);
     return rows([["Kind", evidence.kind ? EVIDENCE_KIND_LABEL[evidence.kind] : null], ["File", evidence.mediaId ? (evidence.name ?? "A file") : null], ["Link", evidence.url], ["Measured", evidence.measurement ? `${evidence.measurement.metric} · ${measurementLine(evidence.measurement)}` : null], ["Output", evidence.text ? "Pasted output" : null]]);

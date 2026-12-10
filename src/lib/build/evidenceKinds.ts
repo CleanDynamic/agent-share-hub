@@ -10,7 +10,7 @@ export const EVIDENCE_KIND_LABEL: Record<EvidenceKind, string> = {
   recording: "End-to-end recording",
   video: "Demo video",
   measurement: "Before and after measurement",
-  test_output: "Test run output",
+  test_output: "Test output",
   link: "Link",
 };
 
@@ -48,7 +48,7 @@ export function measurementRefusal(raw: unknown): string | null {
   if (metric.length > MEASURE_METRIC_MAX) return `Metric: ${MEASURE_METRIC_MAX} characters max`;
   if (typeof raw.unit === "string" && raw.unit.trim().length > MEASURE_UNIT_MAX) return `Unit: ${MEASURE_UNIT_MAX} characters max`;
   if (!finite(raw.before) || !finite(raw.after)) return "Before and after are numbers.";
-  if (!Number.isInteger(raw.runs) || (raw.runs as number) < 1) return "Runs is a whole number from 1.";
+  if (!Number.isInteger(raw.runs) || (raw.runs as number) < 1) return "Times measured is a whole number from 1.";
   return null;
 }
 

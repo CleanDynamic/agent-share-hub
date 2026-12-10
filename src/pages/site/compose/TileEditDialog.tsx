@@ -232,6 +232,7 @@ function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<
       onOpenChange={discard}
       seed={checkCurrent(view)}
       evalChoices={view.evalChoices}
+      testsChoices={view.testsChoices}
       edit={{
         title: editTitle(view),
         before: () => <TitleRow id={view.id} title={view.title} defaultTitle={view.defaultTitle} phone={phone} handlers={h} />,

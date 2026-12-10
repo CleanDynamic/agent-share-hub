@@ -71,9 +71,9 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(team.map((r) => [r.name, r.summary])).toEqual([["Orchestration pattern", "Parallel then merged"]]);
   });
 
-  it("a check: Test method, Reviewer, Scoring method, Model tested, Output", () => {
+  it("a check: Test method, Reviewer, Scoring method, Model tested, Where to see it", () => {
     const rows = checkRows({ method: "review", reviewer: "client", scoring: { how: "metric", target: "95% correct" }, model_tested: { model: "Opus 5.5", version: "2026-09-30" }, evidence: { url: "https://example.com/results" } });
-    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]);
+    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Where to see it"]);
     expect(rows.map((r) => r.summary)).toEqual(["Peer review", "Client", "Metric against a target · 95% correct", "Opus 5.5 · 2026-09-30", "Link · https://example.com/results"]);
     expect(rows[2].toPatch({ how: "pass_fail", target: "ignored" })).toEqual({ scoring: { how: "pass_fail", target: "" } });
     expect(rows[2].toPatch({ how: "", target: "" })).toEqual({ scoring: null });
@@ -81,7 +81,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
 
   it("an output file is named, and reads as test output when it has no kind; an address reads as a link (SV-30 P8)", () => {
     const evidence = checkRows({ evidence: { media_id: "m1", name: "results.csv" } })[4];
-    expect(evidence.summary).toBe("Test run output · results.csv");
+    expect(evidence.summary).toBe("Test output · results.csv");
     expect(JSON.parse(evidence.values.evidence)).toMatchObject({ kind: "test_output", mediaId: "m1", name: "results.csv" });
     expect(evidence.toPatch(evidence.values)).toEqual({ evidence: { kind: "test_output", media_id: "m1", name: "results.csv" } });
     expect(JSON.parse(checkRows({ evidence: { url: "https://example.com/r" } })[4].values.evidence).kind).toBe("link");
@@ -125,10 +125,10 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
 describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => {
   const checkTree = () => [node("ck", "eval_run", { tested: "Places an order", passing: "Total shows £9", method: "automated", scoring: { how: "metric", target: "95%" } })];
 
-  it("draws its fields after the required ones, open because some hold a value, and shows what each holds", () => {
+  it("draws its fields on the question that asks for them, and shows what each holds (SW-08 P3)", () => {
     windowFor(checkTree(), "ck");
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("true");
-    expect(rowNames()).toEqual(expect.arrayContaining(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]));
+    expect(screen.getAllByTestId("review-row").map((entry) => entry.textContent).join(" ")).toMatch(/How was it tested\?.*Automated/);
+    openQuestion("How was it tested?");
     expect(within(row("Test method")).getByRole("radio", { name: "Automated" }).getAttribute("aria-checked")).toBe("true");
     expect(within(row("Scoring method")).getByRole("radio", { name: "Metric against a target" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByDisplayValue("95%")).toBeTruthy();
@@ -136,19 +136,19 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("saves a choice on Save, and only the keys it owns", () => {
     const { props } = windowFor(checkTree(), "ck");
-    openRow("Reviewer");
+    openQuestion("How was it tested?");
     fireEvent.click(within(row("Reviewer")).getByRole("radio", { name: "Client" }));
     expect(props.onExtras).not.toHaveBeenCalled();
-    save();
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ck", { reviewer: "client" });
     expect(props.onExtras).toHaveBeenCalledTimes(1);
   });
 
   it("a second press on the chosen one takes the key off", () => {
     const { props } = windowFor(checkTree(), "ck");
-    openRow("Test method");
+    openQuestion("How was it tested?");
     fireEvent.click(within(row("Test method")).getByRole("radio", { name: "Automated" }));
-    save();
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ck", { method: null });
   });
 
@@ -168,7 +168,7 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("a metric's Target shows only once Metric is the scoring method", () => {
     windowFor([node("ck", "eval_run", { tested: "t", passing: "p" })], "ck");
-    openRow("Scoring method");
+    openQuestion("How was it tested?");
     expect(screen.queryByRole("textbox", { name: "Target" })).toBeNull();
     fireEvent.click(within(row("Scoring method")).getByRole("radio", { name: "Metric against a target" }));
     expect(screen.getByRole("textbox", { name: "Target" })).toBeTruthy();

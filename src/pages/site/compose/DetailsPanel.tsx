@@ -305,6 +305,8 @@ export interface CheckView extends InputsView {
   check: CheckFacts;
   /** SV-29: the tiles a comparison row can name, and the kind of the tile under test (its metric defaults from it). */
   evalChoices?: { testedKind: TestedKind; tiles: readonly { id: string; label: string }[] };
+  /** SW-08 P3: what the check can say it tested. */
+  testsChoices?: readonly { value: string; label: string }[];
 }
 
 /** CA-13 P2: a decision, as the Details panel edits it: its whole form is a draft. */
