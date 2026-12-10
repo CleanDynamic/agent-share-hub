@@ -73,7 +73,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Reviewer", text: extras.reviewer ? CHECK_REVIEWER_LABEL[extras.reviewer] : "" });
     add({ label: "Scoring method", text: extras.scoring ? joined(SCORING_LABEL[extras.scoring.how], extras.scoring.how === "metric" ? extras.scoring.target : null) : "" });
     add({ label: "Model tested", text: extras.modelTested ? joined(extras.modelTested.model, extras.modelTested.version) : "" });
-    add({ label: "Output", text: evidenceText(extras.evidence) });
+    add({ label: "Where to see it", text: evidenceText(extras.evidence) });
   } else if (step.kind === "tool") {
     const extras = toolExtrasOf(raw);
     add({ label: "Permissions", text: extras.permissions ? TOOL_PERMISSION_LABEL[extras.permissions] : "" });

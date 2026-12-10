@@ -78,28 +78,12 @@ describe("each modal as its board (CA-15b P2)", () => {
     expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("Add a check", () => {
+  it("Add a check: the Check progression (SW-08 P3)", () => {
     mount(<AddCheckDialog open onOpenChange={() => {}} onAdd={() => {}} />);
-    header("Add a check", "Test of part of the build");
-    expect(inOrder(screen.getByTestId("modal-body").textContent ?? "", ["Test description", "0 / 280", "Pass criteria", "Runs", "passed out of", "14 optional details"])).toEqual([]);
-    expect(optionalRows()).toEqual([
-      ["Test cases", "Input, expected output, actual output"],
-      ["Failure notes", "What failed and what changed"],
-      ["Last run date", ""],
-      ["Test method", "Manual, automated, test suite, peer review, comparison"],
-      ["Reviewer", "Builder, user or client"],
-      ["Scoring method", "Pass or fail, metric vs target, rating, comparison of approaches"],
-      ["Model tested", ""],
-      ["Output", "Log, screenshot or link"],
-      /* SV-29 P3, P4. */
-      ["Test set", "How many items, and who labelled them"],
-      ["Metric", "What the comparison measures"],
-      ["Failure types", "Kinds of failure found by reading real outputs one by one, and how many cases showed each"],
-      ["Graders", "What scores one answer, and what each is shown"],
-      ["Runs per case", "1 to 10. Answers vary between runs"],
-      ["CI gate", "An automated check that fails a change by a stated rule"],
-    ]);
-    footer("Required: Test description, Pass criteria, Runs");
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a check · Question 1 of 5");
+    expect(screen.getByTestId("progression-title").textContent).toBe("What did it test?");
+    expect(inOrder(screen.getByTestId("add-check-dialog").textContent ?? "", ["Test description", "0 / 280", "Pass criteria"])).toEqual([]);
+    expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Add code", () => {

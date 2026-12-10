@@ -137,9 +137,14 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
   const mount = (v: CheckView) => {
     const onCheckRuns = vi.fn();
     render(<TileEditDialog view={v} onClose={vi.fn()} handlers={{ onCheckRuns, onRename: vi.fn(), onModel: vi.fn(), onAddUse: vi.fn(), onRemoveUse: vi.fn(), onRuns: vi.fn(), onRemoveInside: vi.fn(), onToggleSessionPrompt: vi.fn(), onDownload: vi.fn(), onFields: vi.fn(), onAddPicture: vi.fn(), onUseAsCover: vi.fn() }} />);
+    // SW-08 P3: the window opens on its review; the rounds are on "What happened?".
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Edit: What happened?" }));
     return onCheckRuns;
   };
-  const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  const save = () => {
+    fireEvent.click(screen.getByTestId("progression-next"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  };
 
   it("lists the runs newest first", () => {
     mount(view(RUNS));

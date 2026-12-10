@@ -52,6 +52,7 @@ import { isSetupPayload, SETUP_KIND_LABEL, setupItemsOf, setupOfNode } from "@/l
 import { runtimeViewOf } from "./runtimeView";
 import { draftFromFacts } from "@/lib/build/decisionDraft";
 import { evalChoicesOf } from "@/lib/build/comparison";
+import { testsChoicesOf } from "@/lib/build/placement";
 import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
 import { lineCount } from "./codeModel";
 import type { BuildFacts } from "@/lib/build/tileSections";
@@ -214,6 +215,8 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     defaultTitle: step.defaultTitle,
     check: step.check ?? { tested: step.text, passing: "", onFail: null, passed: null, total: null, runAt: null },
     evalChoices: evalChoicesOf(ctx.steps, step.uses.find((use) => use.kind === "output")?.node_id),
+    // SW-08 P3: what it can say it tested, with the build's numbers; never itself.
+    testsChoices: testsChoicesOf(ctx.tree, ctx.groups, ctx.steps).filter((choice) => choice.value !== step.id),
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
     options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),

@@ -13,10 +13,11 @@
  *   Result                                           the build's result
  */
 
-import { attachmentOwners, builtSteps, buildSteps, groupKey, sessionGroups, FILE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
+import { STEP_ANSWERS_COPY, testsLabel, type Tested } from "./stepAnswers";
 import type { NodeTree } from "./types";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 
@@ -221,3 +222,66 @@ export function sessionNumbersOf(tree: readonly NodeTree[], making: Making | nul
 
 /** The words for what a notification names (`stepNameOf`): "Step 4" for a number, else the piece's name as it is. */
 export const stepPhrase = (name: string): string => (/^\d/.test(name) ? `Step ${name}` : name);
+
+/* ── SW-08: what a check tested ── */
+
+/** A session's number among the groups drawn, by its key. */
+const numberIn = (groups: readonly SessionGroup[]) => (key: string): number | null => groups.find((group) => groupKey(group) === key)?.number ?? null;
+
+/** One choice of the Check progression's first question: the stored value (`tests`) and how it reads. */
+export interface TestsChoice {
+  value: string;
+  label: string;
+}
+
+/**
+ * SW-08 P3: what a check can say it tested: every piece of the build with its number ("Step 2 · Plan the router", "Step 3.1 · Lead"),
+ * what a session built ("Ticket router · Built in Session 2"), then each session ("Session 2 · Claude Code"). Never another check.
+ */
+export function testsChoicesOf(tree: readonly NodeTree[], groups: readonly SessionGroup[], steps: readonly Step[] = buildSteps(tree)): TestsChoice[] {
+  const numberOf = numberIn(groups);
+  const stepGroups = stepGroupsOf(steps, tree);
+  const label = (step: Step): string => {
+    const named = pieceLabel(tree, step.id, numberOf, stepGroups) ?? stepTitle(step);
+    return named.startsWith("Step ") ? `${named} · ${stepTitle(step)}` : named;
+  };
+  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...parts(step.sentWith ?? [])]);
+  const pieces = [...parts(steps), ...builtSteps(tree).map((entry) => entry.step)].filter((step) => step.kind !== "check");
+  const seen = new Set<string>();
+  const out: TestsChoice[] = [];
+  for (const step of pieces) {
+    if (seen.has(step.id)) continue;
+    seen.add(step.id);
+    out.push({ value: step.id, label: label(step) });
+  }
+  for (const group of groups) out.push({ value: `session:${groupKey(group)}`, label: [STEP_ANSWERS_COPY.session(group.number), group.tool].filter(Boolean).join(" · ") });
+  return out;
+}
+
+/** SW-08 P4: "Step 2", "Ticket router · Built in Session 2" or "Session 2", through `pieceLabel`. */
+export function testsLabelIn(tree: readonly NodeTree[], groups: readonly SessionGroup[], tested: Tested | null, steps: readonly Step[] = buildSteps(tree)): string | null {
+  const numberOf = numberIn(groups);
+  const stepGroups = stepGroupsOf(steps, tree);
+  return testsLabel(tested, (id) => pieceLabel(tree, id, numberOf, stepGroups), numberOf);
+}
+
+/**
+ * SW-08 P4: the same words where only the drawn steps are at hand (a step's window on the build page): a numbered piece is
+ * "Step 2", a piece a session built is "Ticket router · Built in Session 2", a session "Session 2".
+ */
+export function testsLabelOfSteps(tested: Tested | null, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
+  const numberOf = numberIn(groups);
+  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children), ...parts(step.sentWith ?? [])]);
+  const all = parts(steps);
+  return testsLabel(
+    tested,
+    (id) => {
+      const step = all.find((candidate) => candidate.id === id);
+      if (!step) return null;
+      if (step.number) return stepLabel(step.number);
+      const n = step.session ? numberOf(step.session) : null;
+      return n ? `${stepTitle(step)} · ${PLACEMENT_COPY.builtIn(n)}` : stepTitle(step);
+    },
+    numberOf,
+  );
+}

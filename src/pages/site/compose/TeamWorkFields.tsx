@@ -41,7 +41,8 @@ import { typedField } from "./refinedStyles";
 import { textStep } from "@/lib/theme/type";
 const NOT_SAID = "none";
 
-export function TeamWorkFields({ id, tree, phone, onExtras }: { id: string; tree: readonly NodeTree[]; phone: boolean; onExtras?: (id: string, patch: Record<string, unknown>) => void }) {
+/** SW-08 P1: `exampleOnly` leaves the workspace out: it is the Team progression's third question. */
+export function TeamWorkFields({ id, tree, phone, onExtras, exampleOnly = false }: { id: string; tree: readonly NodeTree[]; phone: boolean; onExtras?: (id: string, patch: Record<string, unknown>) => void; exampleOnly?: boolean }) {
   const flat = (nodes: readonly NodeTree[]): NodeTree[] => nodes.flatMap((node) => [node, ...flat(node.children ?? [])]);
   const payload = flat(tree).find((node) => node.id === id)?.payload;
   const agents = agentsOfTeam(tree, id).map((agent) => ({ id: agent.id, label: agentLabel(agent) }));
@@ -69,42 +70,44 @@ export function TeamWorkFields({ id, tree, phone, onExtras }: { id: string; tree
   const short = entries.length > 0 && (complete.length < EXAMPLE_RUN_MIN || complete.length !== entries.length);
   return (
     <>
-      <Field id={`${id}-workspace`} label={WORKSPACE_COPY.label} group>
-        <PickMenu<WorkspaceKind | typeof NOT_SAID>
-          label={WORKSPACE_COPY.label}
-          options={[...WORKSPACE_KINDS.map((kind) => ({ value: kind, label: WORKSPACE_LABEL[kind] })), { value: NOT_SAID, label: "Not said" }]}
-          value={workspace?.kind ?? NOT_SAID}
-          placeholder="Not said"
-          phone={phone}
-          onChange={(kind) => writeWorkspace(kind === NOT_SAID ? null : takesMerge(kind) ? { ...workspace, kind } : { kind })}
-        />
-        {workspace && takesMerge(workspace.kind) ? (
-          <>
-            <PickMenu<Merge | typeof NOT_SAID>
-              label={WORKSPACE_COPY.merge}
-              options={[...MERGES.map((merge) => ({ value: merge, label: MERGE_LABEL[merge] })), { value: NOT_SAID, label: "Not said" }]}
-              value={workspace.merge ?? NOT_SAID}
-              placeholder={WORKSPACE_COPY.merge}
-              phone={phone}
-              onChange={(merge) => {
-                const { merge: _was, ...rest } = workspace;
-                writeWorkspace(merge === NOT_SAID ? rest : { ...rest, merge });
-              }}
-            />
-            <PickMenu<string>
-              label={WORKSPACE_COPY.mergedBy}
-              options={[{ value: MAKER, label: WORKSPACE_COPY.maker }, ...agents.map((agent) => ({ value: agent.id, label: agent.label })), { value: NOT_SAID, label: "Not said" }]}
-              value={workspace.merged_by ?? NOT_SAID}
-              placeholder={WORKSPACE_COPY.pick}
-              phone={phone}
-              onChange={(by) => {
-                const { merged_by: _was, ...rest } = workspace;
-                writeWorkspace(by === NOT_SAID ? rest : { ...rest, merged_by: by });
-              }}
-            />
-          </>
-        ) : null}
-      </Field>
+      {exampleOnly ? null : (
+        <Field id={`${id}-workspace`} label={WORKSPACE_COPY.label} group>
+          <PickMenu<WorkspaceKind | typeof NOT_SAID>
+            label={WORKSPACE_COPY.label}
+            options={[...WORKSPACE_KINDS.map((kind) => ({ value: kind, label: WORKSPACE_LABEL[kind] })), { value: NOT_SAID, label: "Not said" }]}
+            value={workspace?.kind ?? NOT_SAID}
+            placeholder="Not said"
+            phone={phone}
+            onChange={(kind) => writeWorkspace(kind === NOT_SAID ? null : takesMerge(kind) ? { ...workspace, kind } : { kind })}
+          />
+          {workspace && takesMerge(workspace.kind) ? (
+            <>
+              <PickMenu<Merge | typeof NOT_SAID>
+                label={WORKSPACE_COPY.merge}
+                options={[...MERGES.map((merge) => ({ value: merge, label: MERGE_LABEL[merge] })), { value: NOT_SAID, label: "Not said" }]}
+                value={workspace.merge ?? NOT_SAID}
+                placeholder={WORKSPACE_COPY.merge}
+                phone={phone}
+                onChange={(merge) => {
+                  const { merge: _was, ...rest } = workspace;
+                  writeWorkspace(merge === NOT_SAID ? rest : { ...rest, merge });
+                }}
+              />
+              <PickMenu<string>
+                label={WORKSPACE_COPY.mergedBy}
+                options={[{ value: MAKER, label: WORKSPACE_COPY.maker }, ...agents.map((agent) => ({ value: agent.id, label: agent.label })), { value: NOT_SAID, label: "Not said" }]}
+                value={workspace.merged_by ?? NOT_SAID}
+                placeholder={WORKSPACE_COPY.pick}
+                phone={phone}
+                onChange={(by) => {
+                  const { merged_by: _was, ...rest } = workspace;
+                  writeWorkspace(by === NOT_SAID ? rest : { ...rest, merged_by: by });
+                }}
+              />
+            </>
+          ) : null}
+        </Field>
+      )}
 
       <Field id={`${id}-example`} label={EXAMPLE_COPY.label} hint={EXAMPLE_COPY.note} group>
         <ol data-testid="example-run-editor" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>

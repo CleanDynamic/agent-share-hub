@@ -23,7 +23,7 @@ describe("SV-30 P8: output kinds", () => {
     expect(evidenceText(read.evidence)).toBe("Latency · Before 120 ms · after 58 ms · 20 runs");
     expect(measurementLine(measured)).toBe("Before 120 ms · after 58 ms · 20 runs");
     expect(evidenceText(checkExtrasOf({ evidence: { kind: "video", media_id: "m1", name: "demo.mp4" } }).evidence)).toBe("Demo video · demo.mp4");
-    expect(evidenceText(checkExtrasOf({ evidence: { kind: "test_output", text: "42 passed" } }).evidence)).toBe("Test run output · Pasted output");
+    expect(evidenceText(checkExtrasOf({ evidence: { kind: "test_output", text: "42 passed" } }).evidence)).toBe("Test output · Pasted output");
   });
   it("reads output from before kinds as it was", () => {
     expect(evidenceText(checkExtrasOf({ evidence: { url: "https://example.com/results" } }).evidence)).toBe("https://example.com/results");
@@ -34,7 +34,7 @@ describe("SV-30 P8: output kinds", () => {
     expect(evidenceText(null)).toBe("Stated, no artefact");
   });
   it("refuses a measurement that is not whole and a kind that is not one", () => {
-    expect(() => cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: { ...measured, runs: 0 } } })).toThrow("Runs is a whole number from 1.");
+    expect(() => cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: { ...measured, runs: 0 } } })).toThrow("Times measured is a whole number from 1.");
     expect(() => cleanExtras("eval_run", { evidence: { kind: "measurement", measurement: { ...measured, metric: "" } } })).toThrow("Say what was measured.");
     expect(() => cleanExtras("eval_run", { evidence: { kind: "photo", url: "https://example.com" } })).toThrow("Output is a recording");
   });

@@ -57,6 +57,7 @@ import { modelRunOf, modelRunRefusal, type ModelRun } from "./modelRun";
 import { extrasOf, LONG_SESSION_WORDS, type RunFacts, type SessionExtras } from "./sessionFacts";
 import { numberSessions } from "./sessionNumbers";
 import { failureTypesOf } from "./evalHarness";
+import { testsOf, type Tested } from "./stepAnswers";
 import { runsOfCasesLine, evalHarnessOf, evalHarnessPatchRefusal, exampleCaseOf, runExtrasOf, runExtrasRefusal, stabilityCounts, STABILITIES, FLAKY_CAUSES, type EvalHarness, type FlakyCause, type RunExtras, type Stability, type StabilityCounts } from "./evalHarness";
 import { comparisonOf, comparisonPatchRefusal, hasComparison, type Comparison } from "./comparison";
 import { isRetrievalTile, retrievalOf, retrievalPayload, retrievalRefusal, RETRIEVAL_TYPE, type RetrievalFacts } from "./retrieval";
@@ -391,6 +392,8 @@ export interface CheckFacts {
   stability?: StabilityCounts;
   /** SV-29: this Check's measured results came from the build it was copied from: they are the original's, never the copier's. */
   fromOriginal?: true;
+  /** SW-08: what it tested (`tests`), else the step whose output it uses, as older checks said it. */
+  tests?: Tested;
 }
 
 /** CA-05 P7: one run of a check: the day and how many passed of how many. */
@@ -827,7 +830,17 @@ function checkFacts(payload: Payload, cases: readonly CheckCase[] = []): CheckFa
     ...checkExtrasOf(payload),
     ...(hasComparison(payload) ? { comparison: comparisonOf(payload) } : null),
     ...(payload.from_original === true ? { fromOriginal: true as const } : null),
+    ...(testedByCheck(payload) ? { tests: testedByCheck(payload) as Tested } : null),
   };
+}
+
+/** SW-08: what a check tested: its `tests`, else the step whose output it uses (what `testedStep` wrote before SW-08). */
+export function testedByCheck(payload: unknown): Tested | null {
+  const said = testsOf(payload);
+  if (said) return said;
+  const uses = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Payload).uses : null;
+  const output = Array.isArray(uses) ? uses.find((use) => use && typeof use === "object" && (use as Payload).kind === "output" && typeof (use as Payload).node_id === "string") : null;
+  return output ? { node: (output as Payload).node_id as string } : null;
 }
 
 const byPosition = <T extends Pick<BuildNode, "position">>(nodes: readonly T[]): T[] =>
@@ -2068,7 +2081,7 @@ export async function addAgent(
 export async function addTeam(
   buildId: string,
   tree: readonly NodeTree[],
-  { name, model, instructions, session, runs, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null } & AgentSetup,
+  { name, model, instructions, session, runs, leadName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; leadName?: string | null } & AgentSetup,
 ): Promise<{ team: BuildNode; agent: BuildNode }> {
   await requireLiveType("addTeam", TEAM_TYPE);
   const title = titleOrNull(name);
@@ -2076,7 +2089,10 @@ export async function addTeam(
   const keys = setupPayload("addTeam", model, setup);
   const start = runsPayload("addTeam", runs);
   const team = await placeTopNode(buildId, tree, { type: TEAM_TYPE, title, payload: { ...(session ? { session } : null), ...(start ? { runs: start } : null) } as Json });
-  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: null, payload: { system_prompt: instructions ?? "", ...keys } as Json });
+  // SW-08 P1: the lead keeps the name it was given in the Team progression; null shows its default title, as before.
+  const lead = titleOrNull(leadName);
+  if (lead && lead.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
+  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: lead, payload: { system_prompt: instructions ?? "", ...keys } as Json });
   return { team, agent };
 }
 
@@ -2554,6 +2570,8 @@ export interface CheckInput {
   runAt?: string | null;
   /** The step it tested: the check uses its output. */
   testedStep?: string | null;
+  /** SW-08: what it tested, as `tests` stores it: a piece's node id, or `session:<key>`. */
+  tests?: string | null;
   /** CA-04 P1: the session it was added to. */
   session?: string | null;
   /** CA-12 P12: individual cases. When there are any, `passed` and `total` are worked out from them. */
@@ -2800,6 +2818,7 @@ function checkPayload(operation: string, input: CheckInput, tree: readonly NodeT
       scoring: input.scoring ?? null,
       model_tested: input.modelTested ?? null,
       evidence: input.evidence ?? null,
+      tests: input.tests ?? null,
       ...Object.fromEntries(Object.entries(input.extras ?? {}).filter(([, value]) => value !== null && value !== undefined)),
     });
     const crossWhy = comparisonPatchRefusal({ scoring: input.scoring ? { how: input.scoring.how } : undefined }, input.extras ?? {}) ?? evalHarnessPatchRefusal({ cases: given }, input.extras ?? {});

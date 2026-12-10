@@ -1087,6 +1087,11 @@ const NEW_KEY_TEXT: Readonly<Record<string, (name: string) => string>> = {
   at_once: (name) => `Changed how many of ${name} at once`,
   purpose: (name) => `Changed what ${name} is for`,
   account: (name) => `Changed whose account ${name} used`,
+  // SW-08 P4.
+  on_finish: (name) => `Changed what happens when ${name} finishes`,
+  who: (name) => `Changed who did ${name}`,
+  outcome: (name) => `Changed what came of ${name}`,
+  tests: (name) => `Changed what ${name} tested`,
 };
 
 /** "2" for "2.3". */
