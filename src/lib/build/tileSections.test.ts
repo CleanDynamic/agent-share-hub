@@ -124,3 +124,14 @@ describe("what is not set", () => {
     expect(file.notSet).not.toContain("In the build");
   });
 });
+
+describe("SW-11a: the session's note, read by readers", () => {
+  it("is the last section of the session window, headed Note, and absent when there is none", () => {
+    expect(labelsOf("session").at(-1)).toBe("Note");
+    const full = tileView("session", "full");
+    const withNote = readSections({ ...full, extras: { ...(full.kind === "session" ? full.extras : {}), note: "Planning the router; the dataset came from support." } } as never, buildFacts).sections;
+    expect(withNote.at(-1)).toMatchObject({ label: "Note", value: { type: "prose" } });
+    const without = readSections({ ...full, extras: { ...(full.kind === "session" ? full.extras : {}), note: undefined } } as never, buildFacts).sections;
+    expect(without.some((section) => section.label === "Note")).toBe(false);
+  });
+});
