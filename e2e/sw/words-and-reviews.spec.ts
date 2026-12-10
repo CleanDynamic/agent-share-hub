@@ -10,7 +10,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const SANDBOX = "/dev/kit/pages/sandbox?build=ca28";
-const EVERYWHERE = "/dev/kit/pages/connected?shot=everywhere&build=grouped";
+const EVERYWHERE = "/dev/kit/pages/connected?shot=everywhere&build=grouped&attach=closed";
 
 const title = (page: Page) => page.getByTestId("progression-title");
 

@@ -68,7 +68,7 @@ export function tileView(kind: TileKind, fill: Fill = "full"): DetailsView {
         uses: io.uses,
         options: [],
         goesInto: io.goesInto,
-        payload: full ? { method: "automated", reviewer: "you", scoring: { how: "metric", target: "95% correct" }, model_tested: { model: "sonnet-5-5", version: "2026-09-30" }, evidence: { url: "https://example.com/run" } } : {},
+        payload: full ? { method: "automated", reviewer: "you", scoring: { how: "metric", target: "95% correct" }, model_tested: { model: "sonnet-5-5", version: "2026-09-30" }, evidence: { url: "https://example.com/results" } } : {},
       };
     case "decision":
       return { kind: "decision", id: "d1", number: "7", title: null, defaultTitle: "Decision 7", draft: { ...emptyDraft(), name: "Route", questions: [{ ...emptyDraft().questions[0], id: "team", instructions: "Which team?" }], calledFrom: full ? ["c1"] : [] }, codeTiles: [{ id: "c1", label: "route.ts", source: "" }], stepChoices: [{ id: "p2", label: "2 · Write the menu" }] };

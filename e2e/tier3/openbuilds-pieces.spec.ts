@@ -39,9 +39,9 @@ test("a reply suggests an edit to the step it is about, and is drawn marked agai
   await page.getByRole("menuitem", { name: "Reply on this step" }).click();
   const box = page.getByTestId("reply-box");
   await box.getByRole("button", { name: "Suggest an edit to Step 1 · Prompt" }).click();
-  const editor = box.getByTestId("reply-suggestion-editor");
-  await expect(editor.getByTestId("piece-tile-kind")).toHaveText("Prompt · Suggestion");
-  await editor.getByLabel("Your edit of Step 1 · Prompt").fill("Read the CV and its cover letter.");
+  // SW-11a: the reply's suggestion is drawn by the comment box's own editor (`WorkBox`), not a box of its own.
+  await expect(box.getByTestId("piece-tile-kind")).toHaveText("Prompt · Suggestion");
+  await box.getByRole("textbox", { name: "Text, Step 1 · Prompt" }).fill("Read the CV and its cover letter.");
   await box.getByRole("button", { name: "Reply", exact: true }).click();
 
   await expect.poll(() => world.created.rpc.length).toBeGreaterThan(0);
