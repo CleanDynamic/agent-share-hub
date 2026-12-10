@@ -192,16 +192,6 @@ export interface ComposeOptions {
 }
 
 /**
- * Only what the composer's route needs to choose a screen: the build's id and the build it was made from. A rebuild opens
- * the legacy composer, and the check does not need the whole record, the tree or the registry to say so (SV-03 P3).
- */
-export async function getBuildParent(id: string): Promise<{ id: string; parent_build_id: string | null } | null> {
-  const { data, error } = await supabase.from("builds").select("id, parent_build_id").eq("id", id).maybeSingle();
-  if (error) throw buildLayerError("getBuildParent", error);
-  return (data as { id: string; parent_build_id: string | null } | null) ?? null;
-}
-
-/**
  * The composed build record, addressed by slug. Same shape as getBuild, plus
  * the maker's name and avatar for the page's credit line (RC-P17b), embedded on the same
  * request rather than asked for separately.

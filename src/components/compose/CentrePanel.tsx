@@ -20,6 +20,7 @@
 // application and a creator who only ever edits the anatomy should not pay for
 // a read they never look at.
 
+import { removedLine, stepName } from "./rebuildRemoved";
 import { useMemo, useState } from "react";
 import { GitBranch, ListOrdered } from "lucide-react";
 import type { ComposeBuild } from "@/hooks/useComposeBuild";
@@ -48,7 +49,6 @@ const TABS: { view: CentreView; label: string; Icon: typeof GitBranch }[] = [
   { view: "sequence", label: "Sequence", Icon: ListOrdered },
 ];
 
-const stepName = (step: NodeRef) => step.title?.trim() || `Untitled ${step.type_label.toLowerCase()}`;
 
 /** " · Restore": copies the step back from the source, at its old place. */
 function RestoreButton({ step, onRestore }: { step: NodeRef; onRestore: (sourceNodeId: string) => void }) {
@@ -66,13 +66,6 @@ function RestoreButton({ step, onRestore }: { step: NodeRef; onRestore: (sourceN
       </button>
     </>
   );
-}
-
-/** "1 step removed: Draft the reply", "3 steps removed: Draft the reply, and 2 more". */
-function removedLine(removed: readonly NodeRef[]): string {
-  const name = stepName;
-  const more = removed.length - 1;
-  return `${removed.length} ${removed.length === 1 ? "step" : "steps"} removed: ${name(removed[0])}${more > 0 ? `, and ${more} more` : ""}`;
 }
 
 interface CentrePanelProps {

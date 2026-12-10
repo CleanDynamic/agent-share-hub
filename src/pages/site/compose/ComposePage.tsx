@@ -21,6 +21,8 @@
    `useComposeSessions` (Your sessions and Made with). Publish writes whatever
    they still hold first. This file makes no Supabase call. */
 
+import { useRebuildDiff } from "@/hooks/useRebuildDiff";
+import { storedOf } from "@/lib/build";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -77,6 +79,8 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   search.current = location.search;
   const queryClient = useQueryClient();
   const compose = useComposeBuild(buildId);
+  /* SW-11a: a rebuild draft opens in this composer: its marks (CS-09) and the change set it posts with. */
+  const rebuild = useRebuildDiff(compose);
   const { build } = compose;
 
   /* ── what is typed ── */
@@ -317,7 +321,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     // CA-25: the checklist names what is missing before Publish gets here; this only keeps an unfinished build from going live.
     if (needed.length > 0) return;
     try {
-      const row = await compose.publish();
+      const row = rebuild.isRebuild ? await compose.publish(null, rebuild.changes ? storedOf(rebuild.changes) : undefined) : await compose.publish();
       try {
         await refreshMakingStats(row.id);
       } catch (cause) {
@@ -424,7 +428,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
 
   /** G22: every typed edit still in its debounce, written now (the write guard holds it while the session is refused). */
   const flushTyped = () => Promise.all([prompts.flush(), details.flush()]).then(() => undefined);
-  return { viewProps, missing, build, tree: nodes.tree, compose, ensureBuild, firstSession, buildId, nodes, sessions, prompts, rehydrate, stillOpenSpaces, flushTyped };
+  return { viewProps, missing, build, tree: nodes.tree, compose, rebuild, ensureBuild, firstSession, buildId, nodes, sessions, prompts, rehydrate, stillOpenSpaces, flushTyped };
 }
 
 export function ComposePage() {

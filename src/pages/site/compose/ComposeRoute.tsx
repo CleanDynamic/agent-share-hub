@@ -1,27 +1,15 @@
 /* UI-P47 — which composer a /compose address opens.
 
-   THE NEW COMPOSER is for ordinary drafts, inside the site frame. THE LEGACY
-   SCREEN (`Compose`, passed in as `legacy` and rendered exactly as before, with
-   its own chrome) keeps every flow the new one does not handle: a rebuild (the
-   draft has a `parent_build_id`) and anything arriving with a `from` parameter
-   (`?from=rebuild`, conversions, Build File intake), and a draft arriving from
-   the intake step with its proposal in router state.
+   THE NEW COMPOSER is for every draft, inside the site frame, a rebuild included (SW-11a: it draws CS-09's marks and posts
+   with the change set). THE LEGACY SCREEN (`Compose`, passed in as `legacy` and rendered exactly as before, with its own
+   chrome) keeps what the new one does not handle: anything arriving with a `from` parameter (conversions, Build File intake),
+   and a draft arriving from the intake step with its proposal in router state.
 
-   THE CHOICE IS MADE ONCE PER VISIT. /compose/new becomes /compose/{id} when the
-   first change makes the draft; this component stays mounted across that, and
-   must not go back and check the build it has just made (which would unmount the
-   page under the creator's cursor). A rebuild is only ever opened by an address,
-   never reached from /compose/new, so a visit that began on the new composer
-   stays on it.
-
-   THE CHECK IS LIGHT (SV-03 P3): `getBuildParent` reads the build's id and its
-   parent and nothing else. The composer's record is not what the route waits for,
-   so the composer's code (`preloadComposer`) and its first-screen reads
-   (`startComposerReads`, on the keys the page's hooks use) start the moment the
-   route matches, at the same time as the check, and the page finds them ready.
+   THE COMPOSER'S CODE AND ITS FIRST-SCREEN READS start the moment the route matches (`preloadComposer`, `startComposerReads`, on the keys the
+   page's hooks use), and the page finds them ready.
 
    ITS IMPORTS STAY NARROW. App.tsx imports this file eagerly, so it names the
-   modules it needs (`getBuildParent` from builds.ts, the preloader) rather than
+   modules it needs (`getBuild` from builds.ts, the preloader) rather than
    `useComposeBuild` or the `@/lib/build` barrel, either of which put the whole
    build layer into every visitor's first download. The reads themselves are in
    composerOpen.ts, imported when they are started.
@@ -30,9 +18,9 @@
 
    ONE FRAME (SV-04 P4). The route sits inside Layout, so the header, footer and dock are the site's own and stay put from
    Drafts to a draft; the frame reads `wide` and "Skip to build" from the route table. Nothing here blanks the window:
-   while the session is unknown and while the rebuild check runs, the composer's skeleton stands in the page area, and the
-   page's code suspends to the frame's one boundary, whose placeholder is that same skeleton. A rebuild swaps to the legacy
-   workspace, which hides the frame's chrome (`useHideFrameChrome`) and draws its own, exactly as before. */
+   while the session is unknown, the composer's skeleton stands in the page area, and the
+   page's code suspends to the frame's one boundary, whose placeholder is that same skeleton. The legacy
+   workspace hides the frame's chrome (`useHideFrameChrome`) and draws its own, exactly as before. */
 
 import { lazy, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,7 +31,7 @@ import { useHideFrameChrome } from "@/components/shell/frameChrome";
 import { useAuth } from "@/contexts/AuthContext";
 import { composeBuildQueryKey } from "@/hooks/composeBuildQueryKey";
 import { fetchNodeTypes } from "@/hooks/useNodeType";
-import { getBuild, getBuildParent } from "@/lib/build/builds";
+import { getBuild } from "@/lib/build/builds";
 import { SANDBOX_COMPOSER_ENABLED } from "@/lib/build/flags";
 
 import { ComposeSkeleton } from "./ComposeSkeleton";
@@ -90,9 +78,6 @@ function useAnsweredOnce(key: string, answered: boolean): boolean {
   return seen.current === key;
 }
 
-/** The route's own check, under its own key: it is not the composer's record any more. */
-const composeParentKey = (buildId: string | undefined) => ["build", "getBuildParent", buildId] as const;
-
 export function ComposeRoute({ legacy }: { legacy: ReactNode }) {
   const { buildId } = useParams<{ buildId: string }>();
   const location = useLocation();
@@ -134,16 +119,6 @@ export function ComposeRoute({ legacy }: { legacy: ReactNode }) {
     void preloadComposer();
   }, []);
 
-  const check = useQuery({
-    queryKey: composeParentKey(buildId),
-    queryFn: () => getBuildParent(buildId as string),
-    enabled: reads,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    // D3: one retry, never after the time limit cut the read, never for a refused session (lib/query/client.ts).
-    retry: retryRead,
-  });
-
   /* THE PAGE MOUNTS WHEN ITS RECORD IS IN. The composer is a heavy first render; mounted while the record is still being read it
      holds the main thread, and the reads that follow the record's header (nodes, tray, events) wait behind it. So the route
      stands the skeleton in its place until the record has arrived (the page's own query is this one: same key, same function). */
@@ -166,9 +141,8 @@ export function ComposeRoute({ legacy }: { legacy: ReactNode }) {
      hold the page: Sources says so itself. */
   const libraryAnswered = useAnsweredOnce("library", libraryIn);
   const waitingForLibrary = isLoggedIn && !hasFrom && !libraryAnswered;
-  const checking = Boolean(buildId) && !startedNew && check.isPending && check.fetchStatus !== "idle";
-  const rebuild = Boolean(buildId) && !startedNew && Boolean(check.data?.parent_build_id);
-  const showLegacy = !loading && member && (hasFrom || rebuild);
+  /* SW-11a: a rebuild draft opens in the current composer, with CS-09's marks; only `from` and an intake arrival open the legacy one. */
+  const showLegacy = !loading && member && hasFrom;
   useHideFrameChrome(showLegacy);
 
   if (loading) return <ComposeSkeleton />;
@@ -176,7 +150,6 @@ export function ComposeRoute({ legacy }: { legacy: ReactNode }) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`} replace />;
   }
   if (showLegacy) return <>{legacy}</>;
-  if (checking) return <ComposeSkeleton />;
 
   /* No RouteBoundary: it is keyed by pathname, and the first change replaces /compose/new with /compose/{id}, which would
      remount the page under the creator's cursor. */
