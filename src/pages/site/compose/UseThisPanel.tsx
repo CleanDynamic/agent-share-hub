@@ -8,7 +8,7 @@
 
 import { PieceView } from "@/components/build/PieceView";
 import { RecipeButton } from "./modalRecipes";
-import { MarkPill } from "@/components/compose/TreeNode";
+import { MarkPill } from "@/components/compose/rebuildMark";
 import type { GroupTileSnap } from "@/lib/build/groupSnapshot";
 import { USE_THIS_COPY, choicesOf, creditDay, isTaken, type Choice, type Takes, type TileVersion, type Versions } from "@/lib/build/useThis";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";

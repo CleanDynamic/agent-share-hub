@@ -24,7 +24,7 @@ import { groupedTree } from "@/dev/fixtures/grouped";
 import { GROUP_NODES_MAX_BYTES } from "@/lib/build/groupSnapshot";
 import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import type { Build, NodeTree } from "@/lib/build/types";
-import { attachRowLabel } from "@/pages/site/openbuilds/AttachPicker";
+import { attachRowLabel } from "@/lib/openbuilds";
 
 import type { AttachableWork } from "./attachable";
 import { labelAttachable, stepsThenTiles } from "./attachLabels";

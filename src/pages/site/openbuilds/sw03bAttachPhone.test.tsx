@@ -23,7 +23,8 @@ vi.mock("@/components/ui/popover", async (importOriginal) => {
 
 import type { LabelledWork } from "@/lib/openbuilds";
 
-import { ATTACH_COLLISION_PADDING, AttachPicker, attachableKey } from "./AttachPicker";
+import { attachableKey } from "@/lib/openbuilds";
+import { ATTACH_COLLISION_PADDING, AttachPicker } from "./AttachPicker";
 
 let width = 1280;
 beforeEach(() => {

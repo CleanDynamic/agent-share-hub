@@ -7,13 +7,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { PieceCountsProvider, usePieceCountsLine, usePieceGroupCountsLine } from "@/components/social/pieceCounts";
+import { PieceCountsProvider, usePieceCountsLine } from "@/components/social/pieceCounts";
 import { groupedTree } from "@/dev/fixtures/grouped";
 import { buildSteps, type Step } from "@/lib/build/graph";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
 import type { PostThread } from "@/lib/openbuilds/types";
 import { emptyCounts, sumCounts, type PieceCounts } from "@/lib/social";
-import { groupCountIds } from "@/pages/site/compose/BuildList";
+import { groupCountIds } from "@/lib/build/stepGroups";
 
 import { groupIdsOf, repliesByGroup, repliesByStep, threadItems, tileLabelsOf, type ThreadContext } from "./postModel";
 
@@ -23,7 +23,7 @@ const OUTPUTS = { g1: [{ id: "g5", number: "1.5", name: "routing-plan.md" }] };
 const counts = (node: PieceCounts["node"]): PieceCounts => ({ ...emptyCounts(), node });
 
 function Foot({ id, ids }: { id: string; ids: string[] }) {
-  const group = usePieceGroupCountsLine(ids);
+  const group = usePieceCountsLine("node", ids);
   const own = usePieceCountsLine("node", id);
   return (
     <p>

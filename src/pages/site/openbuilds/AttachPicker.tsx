@@ -15,10 +15,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Segmented } from "@/components/brand/Segmented";
 import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PostControl } from "@/components/post/postControls";
-import { groupAttachable, labelAttachable, listAttachableWork, postKey, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
+import { attachableKey, attachRowLabel, groupAttachable, labelAttachable, listAttachableWork, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
 import { stepsThenTiles } from "@/lib/openbuilds/attachLabels";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -36,14 +35,6 @@ const SIZES: readonly { value: WorkSize; label: string }[] = [
 
 /** SW-03b P1: the popover keeps this far inside the window, as the site's other popovers do. */
 export const ATTACH_COLLISION_PADDING = 16;
-
-export const attachableKey = (userId: string, size: WorkSize, query: string) => postKey("listAttachableWork", userId, size, query);
-
-/**
- * SW-03a P4: a row's name. A step's tiles follow it, indented, as the comment's output picker lists them (`outputChoiceLabel`):
- * picking the step attaches the whole group, picking a tile attaches that tile ("Part of Step 2").
- */
-export const attachRowLabel = (work: LabelledWork): string => outputChoiceLabel({ name: work.label, badge: work.number ?? "", title: null });
 
 const rowBox: CSSProperties = { boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", height: 32, padding: "0 8px", border: 0, borderRadius: 6, fontFamily: FIGTREE, fontSize: 13, textAlign: "left" };
 

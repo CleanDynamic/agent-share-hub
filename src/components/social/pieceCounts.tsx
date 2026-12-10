@@ -13,14 +13,13 @@ export function PieceCountsProvider({ counts, children }: { counts: PieceCounts 
   return <Context.Provider value={counts ?? null}>{children}</Context.Provider>;
 }
 
-/** "3 comments · 1 suggestion" for a step (by its node id), a session or a part (by its key); null at zero or with no counts. */
-export function usePieceCountsLine(kind: keyof PieceCounts, id: string | null | undefined): string | null {
+/**
+ * "3 comments · 1 suggestion" for a step (by its node id), a session or a part (by its key); null at zero or with no counts.
+ * SW-03a P5: given a list of node ids (a step's whole group: its own and its tiles'), one line for them added together.
+ */
+export function usePieceCountsLine(kind: keyof PieceCounts, id: string | readonly string[] | null | undefined): string | null {
   const counts = useContext(Context);
-  return counts && id ? countsLine(counts[kind][id]) : null;
-}
-
-/** SW-03a P5: one line for a step's whole group: its own count and its tiles' added together. Null at zero or with no counts. */
-export function usePieceGroupCountsLine(ids: readonly string[]): string | null {
-  const counts = useContext(Context);
-  return counts && ids.length > 0 ? countsLine(sumCounts(counts.node, ids)) : null;
+  if (!counts || !id) return null;
+  if (typeof id === "string") return countsLine(counts[kind][id]);
+  return id.length > 0 ? countsLine(sumCounts(counts[kind], id)) : null;
 }

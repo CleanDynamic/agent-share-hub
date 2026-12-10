@@ -13,7 +13,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { groupedBuild } from "@/dev/fixtures/grouped";
 import { ComposerList } from "@/pages/dev/ConnectedGrouped";
-import { rebuildDraft } from "@/pages/dev/ConnectedGroupedFollowUp";
+import { rebuildDraft } from "@/dev/fixtures/rebuildDraft";
 
 function show(withMarks: boolean) {
   const draft = rebuildDraft();

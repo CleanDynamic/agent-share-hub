@@ -35,10 +35,10 @@ import { prefersReducedMotion } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t, tokenAlpha } from "@/lib/theme/tokens";
 import { body, data as dataType, eyebrow } from "@/lib/theme/type";
-import { MarkPill, REBUILD_TREATMENT, treatmentWords } from "./rebuildMark";
+import { MarkPill } from "./rebuildMark";
+import { REBUILD_TREATMENT, treatmentWords } from "./rebuildTreatment";
 
 /* SW-03b P2: the mark lives in `rebuildMark.tsx`, so the composer's List draws it without loading this tree. */
-export { MarkPill, REBUILD_TREATMENT, treatmentWords } from "./rebuildMark";
 import { CategoryChip } from "@/components/brand/CategoryChip";
 import { gapEdge } from "@/components/brand/GapMarker";
 import { descendantIds, insideDropId, type NodeDrag } from "./useNodeDrag";

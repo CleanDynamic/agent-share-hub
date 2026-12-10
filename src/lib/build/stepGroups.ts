@@ -217,3 +217,10 @@ export function nestedNumberOf(rows: readonly { id: string; parent_id: string | 
   const parent = String(at + 1);
   return { number: `${parent}.${siblings.findIndex((candidate) => candidate.id === id) + 2}`, parent };
 }
+
+/** SW-03a P5: the ids a step's foot counts: the step and, for an instruction, every tile of its group. A tile inside a step, itself. */
+export function groupCountIds(step: Step, outputs?: Readonly<Record<string, readonly GroupOutput[]>>): string[] {
+  if (step.inside) return [step.id];
+  const sent = (list: readonly Step[]): string[] => list.flatMap((tile) => [tile.id, ...sent(tile.sentWith ?? [])]);
+  return [step.id, ...sent(step.sentWith ?? []), ...(step.attachments ?? []).map((attachment) => attachment.id), ...(outputs?.[step.id] ?? []).map((output) => output.id)];
+}

@@ -5,13 +5,13 @@
 //   * Another person's is credited: "@kit · Resume screener".
 
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { nestedNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { nestedNumberOf, outputChoiceLabel, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
 
 import type { AttachableWork } from "./attachable";
-import { db, postLayerError, unique } from "./types";
+import { db, postKey, postLayerError, unique, type WorkSize } from "./types";
 
 export interface LabelledWork extends AttachableWork {
   /** The row's name, at the left. */
@@ -157,3 +157,12 @@ export function groupAttachable<T extends AttachableWork>(works: readonly T[]): 
     return rows.length ? [{ title: group.title, rows }] : [];
   });
 }
+
+/** SW-03b P1: the cache key of the attach picker's list for a user, a size and a query. */
+export const attachableKey = (userId: string, size: WorkSize, query: string) => postKey("listAttachableWork", userId, size, query);
+
+/**
+ * SW-03a P4: a row's name. A step's tiles follow it, indented, as the comment's output picker lists them (`outputChoiceLabel`):
+ * picking the step attaches the whole group, picking a tile attaches that tile ("Part of Step 2").
+ */
+export const attachRowLabel = (work: LabelledWork): string => outputChoiceLabel({ name: work.label, badge: work.number ?? "", title: null });

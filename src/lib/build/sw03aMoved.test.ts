@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { treatmentWords } from "@/components/compose/TreeNode";
+import { treatmentWords } from "@/components/compose/rebuildTreatment";
 import { groupedTree } from "@/dev/fixtures/grouped";
 
 import { rebuildMarks } from "./rebuild";
