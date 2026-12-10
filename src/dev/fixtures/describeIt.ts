@@ -12,7 +12,7 @@ const wait = () => new Promise((done) => window.setTimeout(done, WAIT_MS));
 /** A current Claude model, by name, so the answer reads as one the harness offers. */
 const claude = MODEL_VERSIONS.find((version) => version.lab === "Anthropic" && version.status === "current")?.name ?? "Claude";
 
-/** What the dev page types into the box when it opens on Describe it with `&text=1`. */
+/** A description the tests and the SW-09 pictures type into the box. */
 export const DESCRIBE_SAMPLE = `Claude Code in a git worktree on my machine, asked before risky edits, ${claude} on high, to move the checkout to Stripe.`;
 
 export const fakeDescribe = (how: "found" | "fail"): DescribeCall =>

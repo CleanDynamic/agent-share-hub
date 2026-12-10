@@ -1,5 +1,6 @@
 // SW-09 Parts 2, 3 and 5: Describe it, the optional first screen of a progression.
 
+import type { ReactElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,7 +82,7 @@ describe("SW-09: the flag", () => {
 describe("SW-09: the Describe it screen", () => {
   it("opens first on every progression when a step is added", () => {
     on();
-    const windows: [JSX.Element, string][] = [
+    const windows: [ReactElement, string][] = [
       [<AddToolDialog key="tool" open onOpenChange={noop} onAdd={noop} />, "Add a tool · Describe it"],
       [<AddManualStepDialog key="manual" open onOpenChange={noop} after={null} available onAdd={noop} />, "· Describe it"],
       [<AddCheckDialog key="check" open onOpenChange={noop} onAdd={noop} />, "· Describe it"],
@@ -152,7 +153,7 @@ describe("SW-09: the Describe it screen", () => {
     expect(questionTitle()).toBe("Which harness?");
   });
 
-  it("takes keys out before sending, and says so", async () => {
+  it("takes keys out before sending, and out of the box that is saved as the note, and says so", async () => {
     on();
     call.next = { ok: true, found: { service: "GitHub" } };
     render(<AddToolDialog open onOpenChange={noop} onAdd={noop} />);
@@ -162,6 +163,7 @@ describe("SW-09: the Describe it screen", () => {
     expect(call.sent[0].text).not.toContain(key);
     fireEvent.click(screen.getByTestId("progression-back"));
     expect(screen.getByText(KEY_REMOVED_LINE)).toBeTruthy();
+    expect((screen.getByTestId("describe-text") as HTMLTextAreaElement).value).not.toContain(key);
   });
 });
 

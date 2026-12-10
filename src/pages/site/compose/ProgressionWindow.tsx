@@ -43,7 +43,6 @@ import {
   Alert,
   BlockHead,
   EYEBROW_LINE,
-  FieldArea,
   FOOT_NOTE,
   FOOT_SIDE,
   FOOT_SPLIT,
@@ -65,6 +64,7 @@ import {
   StatusLine,
   TITLE,
   TextLink,
+  areaStyle,
   describeNoteRow,
   footAtSheetEnd,
   keptHeight,
@@ -255,6 +255,8 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     if (!given || waiting) return;
     const { text, removed } = preparedDescription(given.text);
     setKeyRemoved(removed);
+    // The box is saved as the step's note: a key taken out of what is sent comes out of the box too.
+    if (removed) given.onText(text);
     if (!text) return;
     setProblem(null);
     setWaiting(true);
@@ -365,9 +367,8 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     <div data-testid="describe-it">
       <Block label={DESCRIBE_IT_COPY.box} noRule>
         <div style={{ ...KEY_TEXT_LAYER(phone), marginLeft: 0 }}>
-          <FieldArea
+          <textarea
             id={`${testId}-describe`}
-            phone={phone}
             rows={phone ? 5 : 6}
             aria-label={DESCRIBE_IT_COPY.box}
             data-testid="describe-text"
@@ -377,6 +378,7 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
               setProblem(null);
               describe.onText(event.target.value);
             }}
+            style={areaStyle(phone, phone ? 5 : 6, { resize: "none" })}
           />
         </div>
         {problem ? <Alert>{problem}</Alert> : null}
@@ -416,6 +418,13 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     </div>
   );
 
+  /* SW-09: the privacy line, right above the buttons: inside the sticky footer on a phone, so its keyboard never hides it. */
+  const privacy = (
+    <div data-testid="describe-privacy" style={describeNoteRow(phone)}>
+      <Hint>{DESCRIBE_IT_COPY.privacy}</Hint>
+    </div>
+  );
+
   const footer = (
     <div data-testid="modal-footer" style={footAtSheetEnd(phone)}>
       {confirming ? (
@@ -431,16 +440,19 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
           </RecipeButton>
         </>
       ) : screen === DESCRIBE ? (
-        <div style={FOOT_SPLIT}>
-          <RecipeButton variant="ghost" small phone={phone} data-testid="describe-instead" onClick={() => go(shownQuestions(questions, answers)[0]?.id ?? REVIEW)}>
-            {DESCRIBE_IT_COPY.instead}
-          </RecipeButton>
-          <div style={FOOT_SIDE}>
-            <RecipeButton variant="primary" small phone={phone} data-testid="describe-fill" disabled={waiting || !(describe?.text.trim() ?? "")} aria-busy={waiting || undefined} onClick={() => void fill()}>
-              {DESCRIBE_IT_COPY.fill}
+        <>
+          {phone ? privacy : null}
+          <div style={FOOT_SPLIT}>
+            <RecipeButton variant="ghost" small phone={phone} data-testid="describe-instead" onClick={() => go(shownQuestions(questions, answers)[0]?.id ?? REVIEW)}>
+              {DESCRIBE_IT_COPY.instead}
             </RecipeButton>
+            <div style={FOOT_SIDE}>
+              <RecipeButton variant="primary" small phone={phone} data-testid="describe-fill" disabled={waiting || !(describe?.text.trim() ?? "")} aria-busy={waiting || undefined} onClick={() => void fill()}>
+                {DESCRIBE_IT_COPY.fill}
+              </RecipeButton>
+            </div>
           </div>
-        </div>
+        </>
       ) : screen === FOUND ? (
         <div style={FOOT_SPLIT}>
           <RecipeButton variant="ghost" small phone={phone} data-testid="progression-back" onClick={() => go(DESCRIBE)}>
@@ -488,12 +500,7 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
           {question ? <div key={question.id}>{question.render()}</div> : screen === DESCRIBE ? describeScreen : screen === FOUND ? foundScreen : review}
         </div>
       </ModalInset.Provider>
-      {/* SW-09: the privacy line sits right above the footer, so a phone's keyboard never hides it. */}
-      {screen === DESCRIBE ? (
-        <div data-testid="describe-privacy" style={describeNoteRow(phone)}>
-          <Hint>{DESCRIBE_IT_COPY.privacy}</Hint>
-        </div>
-      ) : null}
+      {screen === DESCRIBE && !phone ? privacy : null}
       {footer}
     </div>
   );
