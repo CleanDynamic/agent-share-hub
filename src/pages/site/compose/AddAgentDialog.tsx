@@ -52,7 +52,8 @@ import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
 import { startingModel } from "@/lib/tools/modelRules";
-import { toolName } from "@/lib/tools/registry";
+import { toolFor, toolName } from "@/lib/tools/registry";
+import { describedModel, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 
 import { AGENT_SETUP_COPY, savedModels, setupReady, useAgentSetupFields, type AgentSetupValue } from "./AgentSetupFields";
 import { ChoiceGrid } from "./ChoiceGrid";
@@ -180,6 +181,8 @@ export interface AddAgentInput {
   approval?: ApprovalMode | null;
   /** SW-07 P2: the Channel tiles that start it, for an event or all the time (edit only). */
   channels?: string[];
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 }
 
 /** CA-02 P4: what "Add as an agent" opens the dialog with. */
@@ -392,6 +395,48 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const [trace, setTrace] = useState(current?.trace ?? "");
   const [transcript, setTranscript] = useState(current?.transcript ?? "");
   const [pattern, setPattern] = useState<AgentPattern | null>(current?.pattern ?? null);
+  const [description, setDescription] = useState("");
+
+  /** SW-09: found answers into the controls; the questions they answered. A model the harness does not offer is dropped. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const named = foundText(found, "name");
+    const forWhat = foundText(found, "purpose");
+    if (named) setName(named.slice(0, TITLE_MAX));
+    if (forWhat) setPurpose(forWhat.slice(0, PURPOSE_MAX));
+    if (named || forWhat) ids.push("name");
+    const on = foundOptions(found, "starts", AGENT_STARTS);
+    if (on.length > 0) {
+      setStarts(on.map((entry) => ({ on: entry })));
+      setFollowTeam(false);
+      ids.push("starts");
+    }
+    const how = foundOption(found, "finishes", AGENT_FINISHES);
+    if (how) {
+      setFinishes({ how });
+      setFollowTeam(false);
+      ids.push("finishes");
+    }
+    const harnessSaid = foundText(found, "harness");
+    const harness = harnessSaid ? (toolFor(harnessSaid)?.id ?? harnessSaid) : setup.harness;
+    const model = describedModel(harness, foundText(found, "model"));
+    if (harnessSaid || model) {
+      setSetup((now) => ({ ...now, ...(harnessSaid ? { harness, builtInCode: undefined } : null), ...(model ? { models: [{ model, role: now.models[0]?.role ?? "main" }, ...now.models.slice(1)] } : null) }));
+      ids.push("uses");
+    }
+    const mode = foundOption(found, "approval", APPROVAL_MODES);
+    if (mode) {
+      setApproval(mode);
+      setFollowSession(false);
+      ids.push("approvals");
+    }
+    const made = foundText(found, "output");
+    if (made) {
+      setOutput(made.slice(0, OUTPUT_MAX));
+      ids.push("produced");
+    }
+    return ids;
+  };
 
   /** A team has no model, instructions of an agent, tools or notes of its own. */
   const isTeam = kind === "team" && Boolean(edit);
@@ -727,12 +772,15 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
         if (!(ready || isTeam) || why) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-agent-dialog" : "add-agent-dialog"}
+      // SW-09: an agent being added on its own; one added inside the Team progression is the team's (its note is the team's).
+      describe={edit || kindFixed ? undefined : { kind: "agent", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

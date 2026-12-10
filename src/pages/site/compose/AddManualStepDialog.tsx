@@ -7,6 +7,8 @@
    3. What was done? Numbered lines, up to `MANUAL_LINES_MAX`, on the notepad layer. Enter adds the next line. Required.
    4. What came of it? One picture, then As planned or Needed changes, with one optional line on what changed (`outcome`).
 
+   SW-09: added (never edited), with Describe it on, the window first offers a description that fills these answers.
+
    A manual step is never detected or suggested (CONCEPT §4): this window is the only way one is made, and it is never grouped
    (README Decision 3). Opened on a step that is there (`edit`), it opens on the review, and its title and what only that window
    has are under More detail. An Approval step (SV-28 P4) keeps its own window (`ApprovalForm`). */
@@ -14,8 +16,9 @@
 import { useId, useRef, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { MANUAL_LINES_MAX, MANUAL_TEXT_MAX, MANUAL_TOOL_MAX, type ManualWhere, type WhereKind } from "@/lib/build/graph";
-import { toolName } from "@/lib/tools/registry";
+import { foundLines, foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
+import { MANUAL_LINES_MAX, MANUAL_TEXT_MAX, MANUAL_TOOL_MAX, WHERE_KINDS, type ManualWhere, type WhereKind } from "@/lib/build/graph";
+import { toolFor, toolName } from "@/lib/tools/registry";
 import { MEDIA_MAX_BYTES, mediaKindFor } from "@/lib/build/media";
 import { ANSWER_LINE_MAX, OUTCOMES, OUTCOME_LABEL, WHO_BY, WHO_LABEL, WHO_NAME_MAX, outcomeLabel, whoLabel, type Outcome, type OutcomeHow, type Who, type WhoBy } from "@/lib/build/stepAnswers";
 
@@ -80,6 +83,8 @@ export interface AddManualStepInput {
   who?: Who;
   /** SW-08 P2: what came of it; absent when not said. */
   outcome?: Outcome;
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 }
 
 /** CA-18: what the form starts with on a step that is there. */
@@ -139,7 +144,42 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
   const [outcome, setOutcome] = useState<OutcomeHow | null>(seed?.outcome?.how ?? null);
   const [changed, setChanged] = useState(seed?.outcome?.detail ?? "");
   const lineRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [description, setDescription] = useState("");
   const uid = useId();
+
+  /** SW-09: found answers into the controls; the questions they answered. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const by = foundOption(found, "who", WHO_BY);
+    if (by) {
+      setWhoBy(by);
+      const name = foundText(found, "who_name");
+      if (by === "other" && name) setWhoName(name.slice(0, WHO_NAME_MAX));
+      ids.push("who");
+    }
+    const place = foundOption(found, "where", WHERE_KINDS);
+    if (place) {
+      setKind(place);
+      const app = foundText(found, "app");
+      const url = foundText(found, "url");
+      if (place === "app" && app) setPicked(toolFor(app)?.id ?? app.slice(0, MANUAL_TOOL_MAX));
+      if (place === "site" && url) setSite(url);
+      ids.push("where");
+    }
+    const said = foundLines(found, "lines").slice(0, MANUAL_LINES_MAX).map((line) => line.slice(0, MANUAL_TEXT_MAX));
+    if (said.length > 0) {
+      setLines(said);
+      ids.push("what");
+    }
+    const how = foundOption(found, "outcome", OUTCOMES);
+    if (how) {
+      setOutcome(how);
+      const detail = foundText(found, "outcome_detail");
+      if (how === "changed" && detail) setChanged(detail.slice(0, ANSWER_LINE_MAX));
+      ids.push("came");
+    }
+    return ids;
+  };
 
   const appName = picked ? (toolName(picked) ?? picked.trim()) : "";
   const done = lines.map((line) => line.trim()).filter(Boolean);
@@ -337,12 +377,14 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
       isDirty={() => Boolean(file) || JSON.stringify({ ...input(), file: null }) !== opened.current}
       onSave={() => {
         if (!available || !placeOk || done.length === 0 || done.length > MANUAL_LINES_MAX) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-manual-dialog" : "add-manual-dialog"}
+      describe={edit ? undefined : { kind: "manual", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

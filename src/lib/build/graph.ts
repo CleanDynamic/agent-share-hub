@@ -335,6 +335,8 @@ export interface FileTileFacts {
 
 /** CA-12 P10: where a manual step was done. */
 export type WhereKind = "app" | "terminal" | "phone" | "offline" | "site";
+/** SW-09: every place a manual step can have been done, in the window's order. */
+export const WHERE_KINDS: readonly WhereKind[] = ["app", "terminal", "phone", "offline", "site"];
 export interface ManualWhere {
   kind: WhereKind;
   /** The app's name, or the site's. */
@@ -1806,6 +1808,19 @@ const withPayload = (node: BuildNode, payload: Payload): BuildNodeInsert => ({
   ...nodeRow(node),
   payload: payload as Json,
 });
+
+/** SW-09: the longest note a step keeps: the longest description Describe it sends. */
+export const NODE_NOTE_MAX = 2000;
+
+/**
+ * SW-09: a step's note (`build_nodes.note`), the builder's own words: what Describe it was given when the step was added. Empty
+ * takes it off. The note is not checked for keys here: the scan before Post reads it as it reads every other text of the step.
+ */
+export async function setNodeNote(node: BuildNode, note: string | null): Promise<BuildNode> {
+  const said = (note ?? "").trim();
+  if (said.length > NODE_NOTE_MAX) throw refuse("setNodeNote", `Note: ${NODE_NOTE_MAX.toLocaleString("en-GB")} characters max`);
+  return upsertNode({ ...nodeRow(node), note: said || null });
+}
 
 /**
  * UX-08 P1: mark a step tile still open, with what is missing in the maker's words, or take the mark off (null). It is stored as the

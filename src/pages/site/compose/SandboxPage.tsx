@@ -1560,7 +1560,7 @@ function SandboxPageBody() {
     [prompts, afterWrite],
   );
   const onAddAgentOrTeam = useCallback(
-    async (input: AddAgentInput) => {
+    async ({ note, ...input }: AddAgentInput) => {
       savingSeed.current = true;
       const session = await sessionToWrite();
       const id = await prompts.addAgentOrTeam({ ...input, session }).finally(() => {
@@ -1568,6 +1568,8 @@ function SandboxPageBody() {
       });
       settleSeed(Boolean(id));
       if (!id) return;
+      // SW-09: the description the builder gave, as the step's note.
+      if (note) await prompts.setNote(id, note);
       select(id);
       afterWrite();
     },
@@ -1576,7 +1578,7 @@ function SandboxPageBody() {
 
   /** SW-08 P1: a team, made with every agent the Team progression added; then it is selected, as an agent is. */
   const onAddTeam = useCallback(
-    async (input: AddTeamInput) => {
+    async ({ note, ...input }: AddTeamInput) => {
       savingSeed.current = true;
       const session = await sessionToWrite();
       const id = await prompts.addTeamOf({ ...input, session }).finally(() => {
@@ -1584,6 +1586,7 @@ function SandboxPageBody() {
       });
       settleSeed(Boolean(id));
       if (!id) return;
+      if (note) await prompts.setNote(id, note);
       select(id);
       afterWrite();
     },
@@ -1635,9 +1638,10 @@ function SandboxPageBody() {
   }, [steps, selectedId]);
 
   const onAddManual = useCallback(
-    async (input: AddManualStepInput) => {
+    async ({ note, ...input }: AddManualStepInput) => {
       const id = await prompts.addManual({ ...input, afterId: afterStep?.id ?? null, session: await sessionToWrite() });
       if (!id) return;
+      if (note) await prompts.setNote(id, note);
       select(id);
       afterWrite();
     },
@@ -1645,7 +1649,7 @@ function SandboxPageBody() {
   );
 
   const onAddCheck = useCallback(
-    async ({ evidenceFile, evidenceDraft, ...input }: AddCheckInput) => {
+    async ({ evidenceFile, evidenceDraft, note, ...input }: AddCheckInput) => {
       try {
         // CA-15 P5: evidence is a URL, or one file stored through the same media path as every other file.
         let evidence = input.evidence ?? null;
@@ -1660,6 +1664,7 @@ function SandboxPageBody() {
         const testedStep = input.tests ? (steps.some((step) => step.id === input.tests) ? input.tests : null) : testedStepOf(steps, afterStep?.id ?? null);
         const id = await prompts.addCheckStep({ ...input, ...(evidence ? { evidence } : null), testedStep, session: await sessionToWrite() });
         if (!id) return;
+        if (note) await prompts.setNote(id, note);
         select(id);
         afterWrite();
       } catch (cause) {
@@ -2014,9 +2019,10 @@ function SandboxPageBody() {
 
   /** CA-12 P7: Add › Tool places a Tool tile at the end of the current session and selects it. */
   const onAddTool = useCallback(
-    async (input: AddToolInput) => {
+    async ({ note, ...input }: AddToolInput) => {
       const session = await sessionToWrite();
       const id = await prompts.addToolTile({ ...input, session });
+      if (id && note) await prompts.setNote(id, note);
       if (id) {
         select(id);
         setRinged((current) => ({ id, n: (current?.n ?? 0) + 1 }));

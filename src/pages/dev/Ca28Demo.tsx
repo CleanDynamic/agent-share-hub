@@ -11,6 +11,8 @@
    `edit-check` open on their review.
    SW-06a: `&fresh=1` is a new build's session (nothing said but its harness); `&approvals=<mode>` chooses its approvals.
    SW-06b: `&access=1` fills its access.
+   SW-09: `window=session&describe=1` is a session being added, with Describe it first (when the site is built with
+   VITE_DESCRIBE_IT=on) and a fake function that finds answers; `&describe=fail` answers as a deployment with no key.
    Nothing is written anywhere. */
 
 import { useSearchParams } from "react-router-dom";
@@ -18,6 +20,7 @@ import { useSearchParams } from "react-router-dom";
 import { APPROVAL_MODES, type ApprovalMode } from "@/lib/build/agentFields";
 
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
+import { fakeDescribe } from "@/dev/fixtures/describeIt";
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
 import { tileView } from "@/dev/fixtures/detailsKinds";
 import { AddAgentDialog } from "@/pages/site/compose/AddAgentDialog";
@@ -54,6 +57,8 @@ const STEP_CHOICES = [
 /** The session the dev page opens: the full fixture, or (SW-06a) a new build's, with the approvals asked for. */
 function sessionView(params: URLSearchParams): SessionView {
   const full = tileView("session", "full") as SessionView;
+  // SW-09: a session being added holds nothing yet, not even its harness.
+  if (params.get("describe")) return { ...full, model: "", extras: undefined, goal: undefined, setup: undefined, editable: { tool: null, date: "2026-10-08" } };
   const fresh = params.get("fresh") === "1";
   const base: SessionView = fresh ? { ...full, model: "", extras: undefined, goal: undefined, setup: undefined } : full;
   const mode = params.get("approvals") as ApprovalMode | null;
@@ -83,7 +88,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
       {which === "system-prompt" ? <AddSystemPromptDialog {...common} prompts={STEP_CHOICES} session="s1" onAdd={noop} /> : null}
       {which === "tool" ? <AddToolDialog {...common} onAdd={noop} start={params.get("question")} /> : null}
       {which === "prompt" ? <FullPromptWindow steps={list.steps} names={list.names} openId="p3" mode="maker" onTitle={noop} onChanges={noop} onNavigate={noop} onClose={noop} onExtras={noop} /> : null}
-      {which === "session" ? <SessionDialog view={sessionView(params)} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} /> : null}
+      {which === "session" ? <SessionDialog view={sessionView(params)} handlers={handlers} inBuild={[]} onClose={noop} start={params.get("question")} describeCall={params.get("describe") ? fakeDescribe(params.get("describe") === "fail" ? "fail" : "found") : undefined} /> : null}
       {edit ? <TileEditDialog view={edit} handlers={handlers} inBuild={[]} onClose={noop} /> : null}
     </div>
   );

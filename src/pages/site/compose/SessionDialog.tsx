@@ -13,6 +13,9 @@
    nothing, and Skip puts its screen back as it opened. "Add to setup" opens the file picker at once, as it always did: it adds
    files, it is not a draft.
 
+   SW-09: a session being added (it holds nothing yet), with Describe it on, first offers a description that fills these
+   answers; the description is kept as the session's note (`note` in its extras).
+
    Built from `modalRecipes` (lookRules holds this file to it); the fields that are not the recipes' own (the cost fields, the
    command it started with, the menu of sessions it ran beside) are the ones Details had, drawn as they always were. */
 
@@ -31,7 +34,10 @@ import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME
 import { FACTS_COPY, modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
 import { approvalLabel, approvalNote } from "@/lib/build/harnessMap";
-import { modelLabel } from "@/lib/models/registry";
+import { modelLabel, normaliseModel } from "@/lib/models/registry";
+import { describedModel, foundOption, foundText, preparedDescription, type DescribeCall, type Found } from "@/lib/build/describeIt";
+import { ENVIRONMENTS, ISOLATIONS } from "@/lib/build/sessionAccess";
+import { SESSION_EFFORTS } from "@/lib/build/tileExtras";
 import { toolFor } from "@/lib/tools/registry";
 
 import { ChoiceRows } from "./ChoiceRows";
@@ -273,6 +279,8 @@ export interface SessionDialogProps {
   onClose: () => void;
   /** A dev page's screen to open on: a question's id ("where") or "review". */
   start?: string | null;
+  /** SW-09: the call Describe it makes; a dev page passes a fake. Default: `describe-step`. */
+  describeCall?: DescribeCall;
 }
 
 /** SW-06 P2: what a screen holds when it opens, put back by Skip. */
@@ -293,7 +301,7 @@ interface Held {
 /** A harness as the review says it: its name in the tools list, or as it was typed. */
 const harnessName = (tool: string | null): string | null => (tool ? (toolFor(tool)?.name ?? tool) : null);
 
-function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogProps, "view"> & { view: SessionView }) {
+function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<SessionDialogProps, "view"> & { view: SessionView }) {
   const phone = useIsPhone();
   const [buffer] = useState(() => new WriteBuffer());
   const h = useMemo(() => bufferedHandlers(handlers, buffer), [handlers, buffer]);
@@ -314,6 +322,8 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
   const editableMeta = Boolean(view.editable && h.onSessionMeta);
   /** It came from an import: what the import gave says so on the review. */
   const imported = !view.editable;
+  /** SW-09: the builder's description, kept as the session's note on Save. */
+  const [description, setDescription] = useState("");
 
   const saveExtras = (next: SessionExtras) => {
     setExtras(next);
@@ -341,6 +351,9 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
     if (buffer.size > 0) buffer.flush();
   });
   const submit = () => {
+    // SW-09: the description is the session's note, written with the rest of Save.
+    const note = preparedDescription(description).text;
+    if (note && h.onSessionExtras) h.onSessionExtras(key, { ...extras, note });
     // CA-20 P5: Save is one step of the build's history, however many writes it makes.
     if (history && buffer.size > 0) {
       const writes = buffer.drain();
@@ -611,6 +624,41 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
   /** It already holds answers, or came from an import: it opens on the review. */
   const held = imported || Boolean(view.editable?.tool) || Object.keys(view.extras ?? {}).length > 0 || Boolean(view.goal) || setup.length > 0;
 
+  /** SW-09: found answers into the controls, written on Save as the builder's own; the questions they answered. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const harnessSaid = foundText(found, "harness");
+    const harness = harnessSaid && editableMeta ? (toolFor(harnessSaid)?.id ?? harnessSaid) : tool;
+    if (harnessSaid && editableMeta) {
+      setTool(harness);
+      h.onSessionMeta?.(key, { tool: harness });
+      ids.push("harness");
+    }
+    const said = describedModel(harness, foundText(found, "model"));
+    const model = said ? (normaliseModel(said)?.name ?? said) : null;
+    if (model && h.onSessionMeta) {
+      setChosenModel(model);
+      setModelPicked(true);
+      h.onSessionMeta(key, { model });
+    }
+    const effort = foundOption(found, "effort", SESSION_EFFORTS);
+    const environment = foundOption(found, "environment", ENVIRONMENTS);
+    const isolation = foundOption(found, "isolation", ISOLATIONS);
+    const approval = foundOption(found, "approval_mode", APPROVAL_MODES);
+    if (h.onSessionExtras && (effort || environment || isolation || approval)) {
+      saveExtras({ ...extras, ...(effort ? { effort } : null), ...(environment ? { environment } : null), ...(isolation ? { isolation } : null), ...(approval ? { approval_mode: approval } : null) });
+      if (environment || isolation) ids.push("where");
+      if (approval) ids.push("approvals");
+    }
+    if ((model && h.onSessionMeta) || (effort && h.onSessionExtras)) ids.push("model");
+    const goalSaid = foundText(found, "goal");
+    if (goalSaid && h.onSessionGoal) {
+      saveGoal({ condition: goalSaid.slice(0, GOAL_CONDITION_MAX) });
+      ids.push("goal");
+    }
+    return ids;
+  };
+
   /* Everything else the window holds, folded under More detail on the review, saved with the same keys. */
   const more = (
     <>
@@ -757,6 +805,7 @@ function Form({ view, handlers, inBuild, start, onClose }: Omit<SessionDialogPro
       onSave={submit}
       onClose={close}
       testId="edit-session-dialog"
+      describe={h.onSessionMeta || h.onSessionExtras ? { kind: "session", text: description, onText: setDescription, apply: applyFound, call: describeCall } : undefined}
     />
   );
 }
