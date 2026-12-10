@@ -22,6 +22,8 @@ import { IconButton } from "@/components/brand/IconButton";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { REF_COPY } from "@/components/post/RefLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { testsLabelOfSteps } from "@/lib/build/placement";
+import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { groupKey, groupKind, stepLabel, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
@@ -240,6 +242,12 @@ async function copyText(words: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** SW-08 P3: a check's place line, "Tests Step 2", read through `pieceLabel`'s rules so it follows the renumbering. */
+function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
+  const label = step.kind === "check" && step.check?.tests ? testsLabelOfSteps(step.check.tests, steps, groups) : null;
+  return label ? STEP_ANSWERS_COPY.testsLine(label) : null;
 }
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
@@ -678,7 +686,7 @@ export function PartWindow(props: PartWindowProps) {
 
   const eyebrow = step
     ? // SW-02 (README Decision 10): "Step 3.2 · Dataset · Part of Step 3".
-      [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null].filter(Boolean).join(" · ")
+      [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null, testsLine(step, props.steps, props.groups)].filter(Boolean).join(" · ")
     : group
       ? `Session ${group.number}`
       : (setupItem?.place ?? "");

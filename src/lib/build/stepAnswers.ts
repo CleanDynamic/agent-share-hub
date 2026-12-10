@@ -33,6 +33,10 @@ export const STEP_ANSWERS_COPY = {
   /** The place line's words: "Tests Step 2". */
   testsLine: (label: string) => `Tests ${label}`,
   session: (n: number) => `Session ${n}`,
+  /** The export's line for a check that tested a session. */
+  aSession: "A session of this build",
+  /** The export's label for `made_by`: the session step that made a piece. */
+  builtIn: "Built in",
 } as const;
 
 /* ── on_finish ── */
@@ -99,7 +103,9 @@ export const outcomeLabel = (value: Outcome): string => withDetail(OUTCOME_LABEL
 
 /* ── tests ── */
 
-const SESSION = "session:";
+/** The prefix of a session's stored value: a session is a key, not a node. */
+export const SESSION_TESTED = "session:";
+const SESSION = SESSION_TESTED;
 /** What a check tested, as stored: a piece, or a session. */
 export type Tested = { node: string } | { session: string };
 
