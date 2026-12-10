@@ -179,7 +179,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
       ["Started by an event", ""],
-      ["What the app added", ""],
+      ["Web search, memory and project files", ""],
       ["Variables", "Format: {company name}"],
     ]);
     openRow("Model settings");

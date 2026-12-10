@@ -158,7 +158,7 @@ export const FULL_PROMPT_COPY = {
   replyCount: (n: number) => `${n.toLocaleString("en-GB")} / ${REPLY_MAX.toLocaleString("en-GB")}`,
   markVariable: "Mark selection as a variable",
   noVariables: "No {variables} written in this prompt yet.",
-  context: "What the app added",
+  context: "Web search, memory and project files",
 } as const;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

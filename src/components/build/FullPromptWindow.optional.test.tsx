@@ -58,7 +58,7 @@ describe("the prompt window's Optional section (maker)", () => {
     expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
     expect(screen.queryByTestId("optional-toggle")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Reasoning effort" })).toBeNull();
-    expect(fieldNames()).toEqual(["Model settings", "Started by an event", "What the app added", "Variables"]);
+    expect(fieldNames()).toEqual(["Model settings", "Started by an event", "Web search, memory and project files", "Variables"]);
     expect(["Model settings", "Variables"].map((name) => openRow(name).textContent?.includes(name))).toEqual([true, true]);
     cleanup();
     open({});

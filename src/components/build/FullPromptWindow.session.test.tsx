@@ -57,7 +57,7 @@ describe("the prompt window reads its session (maker)", () => {
     expect(within(line()).getByTestId("session-settings-value").textContent).toBe("Claude Code · Sonnet 5.5 · High");
     expect(within(line()).getByRole("button", { name: /^Change/ })).toBeTruthy();
     expect(within(line()).queryByRole("button", { name: "Use the session's" })).toBeNull();
-    openRow("What the app added"); // SW-10: web search, memory and project files sit in this closed row
+    openRow("Web search, memory and project files"); // SW-10: web search, memory and project files sit in this closed row
 
     const window = screen.getByTestId("full-prompt-window").textContent ?? "";
     expect(window).not.toContain("Model settings");
