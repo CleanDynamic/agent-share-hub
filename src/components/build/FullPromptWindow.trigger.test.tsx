@@ -9,7 +9,7 @@ import { STEP_KIND_COPY, instructionWord } from "@/lib/build/stepKind";
 import { cleanExtras } from "@/lib/build/tileExtras";
 import type { NodeTree } from "@/lib/build/types";
 
-import { fieldNamed, openOptional } from "@/pages/site/compose/optionalKit";
+import { fieldNamed, openRow } from "@/pages/site/compose/optionalKit";
 
 import { FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
 
@@ -47,7 +47,7 @@ const stored = (payload: Record<string, unknown>, patch: Record<string, unknown>
 describe("writing a trigger (SW-05a Part 5)", () => {
   it("setting the event makes the step a Trigger titled by the event, with the prompt text optional", () => {
     const props = open({ text: "" });
-    openOptional();
+    openRow(STEP_KIND_COPY.startedBy);
     expect(fieldNamed(STEP_KIND_COPY.startedBy)).toBeTruthy();
     const field = screen.getByRole("textbox", { name: STEP_KIND_COPY.whatStarted });
     fireEvent.change(field, { target: { value: "  New ticket in Zendesk " } });
@@ -62,6 +62,7 @@ describe("writing a trigger (SW-05a Part 5)", () => {
 
   it("clearing the field removes payload.trigger, and the step reads Prompt again", () => {
     const props = open({ text: "Route it", trigger: { event: "New ticket" } });
+    openRow(STEP_KIND_COPY.startedBy);
     const field = screen.getByRole("textbox", { name: STEP_KIND_COPY.whatStarted }) as HTMLInputElement;
     expect(field.value).toBe("New ticket");
     fireEvent.change(field, { target: { value: "" } });
@@ -77,7 +78,7 @@ describe("writing a trigger (SW-05a Part 5)", () => {
     expect(step.trigger).toBeUndefined();
     expect(instructionWord(step)).toBe("Prompt");
     const props = open({ text: "Write a welcome email." });
-    openOptional();
+    openRow(STEP_KIND_COPY.startedBy);
     fireEvent.blur(screen.getByRole("textbox", { name: STEP_KIND_COPY.whatStarted }));
     expect(props.onExtras).not.toHaveBeenCalled();
   });

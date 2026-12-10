@@ -64,14 +64,16 @@ import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
-import { OptionalField, OptionalSection, summaryOf } from "@/pages/site/compose/OptionalSection";
+import { DetailRows } from "@/pages/site/compose/OptionalRows";
+import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
 import { Block, BlockHead, Count, FOOT_NOTE, FieldArea, FieldInput, HEADER, HEADER_ICONS, HEADER_TEXT, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SUBTITLE, SegmentedField, areaStyle, bodyStyle, footerStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editKit";
 
-import { JobFields, agentOfPrompt } from "./JobFields";
+import { JOB_COPY } from "@/lib/build/teamFields";
+import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
 import { FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
 import { PromptName } from "./tileBodies";
@@ -452,8 +454,12 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   // SV-28 P3: a prompt inside an agent is a job: what it delivers, where, and whether a person approves it first.
   const agent = agentOfPrompt(props.steps, step.id);
   return (
-    <OptionalSection>
-      {agent && onExtras ? <JobFields step={step} agent={agent} names={props.names ?? {}} phone={phone} onExtras={onExtras} /> : null}
+    <DetailRows>
+      {agent && onExtras ? (
+        <OptionalField name={JOB_COPY.deliverable} summary={jobSummary(step, props.names ?? {})} phone={phone}>
+          <JobBody step={step} agent={agent} names={props.names ?? {}} phone={phone} onExtras={onExtras} />
+        </OptionalField>
+      ) : null}
       {inSession ? (
         <OptionalField name={FULL_PROMPT_COPY.instructions} summary={summaryOf(settings.instructions)} phone={phone}>
           <FieldArea
@@ -542,7 +548,7 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
           </RecipeButton>
         </Inline>
       </OptionalField>
-    </OptionalSection>
+    </DetailRows>
   );
 }
 
@@ -624,6 +630,14 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const sessionLine = maker && step.kind === "prompt" && Boolean(settings?.session) && Boolean(props.onExtras);
   /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
   const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
+  /** SW-10: Sent with it and Part of. A builder reads them under the words; a reader where CS-04 put them, under the response. */
+  const sentWithBlock =
+    step.sentWith?.length || (step.inside && step.number.includes(".")) ? (
+      <Block>
+        <SentWithSection step={step} onGo={props.onGo} />
+        <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
+      </Block>
+    ) : null;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
 
   return (
@@ -678,19 +692,6 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} where={sessionName ?? (step.kind === "prompt" ? "Prompt" : name)} /> : null}
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
-          {attachable ? (
-            <AttachedSection
-              attachments={step.attachments ?? []}
-              at={step.attachmentsAt ?? "before"}
-              phone={phone}
-              onAttach={(files) => props.onAttach?.(step.id, files)}
-              onOrder={(order) => props.onOrderAttachments?.(step.id, order)}
-              onRemove={(fileId) => props.onRemoveAttachment?.(step.id, fileId)}
-              onExtras={(fileId, patch) => props.onAttachmentExtras?.(fileId, patch)}
-              onAt={(at) => props.onExtras?.(step.id, { attachments_at: at === "after" ? "after" : null })}
-              onEditPicture={props.onEditPicture}
-            />
-          ) : null}
           {mode === "reader" && step.attachments?.length && step.attachmentsAt !== "after" ? (
             <Block noRule>
               <ReaderAttachmentStrip attachments={step.attachments} phone={phone} />
@@ -723,6 +724,20 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
+          {attachable ? (
+            <AttachedSection
+              attachments={step.attachments ?? []}
+              at={step.attachmentsAt ?? "before"}
+              phone={phone}
+              onAttach={(files) => props.onAttach?.(step.id, files)}
+              onOrder={(order) => props.onOrderAttachments?.(step.id, order)}
+              onRemove={(fileId) => props.onRemoveAttachment?.(step.id, fileId)}
+              onExtras={(fileId, patch) => props.onAttachmentExtras?.(fileId, patch)}
+              onAt={(at) => props.onExtras?.(step.id, { attachments_at: at === "after" ? "after" : null })}
+              onEditPicture={props.onEditPicture}
+            />
+          ) : null}
+          {mode === "reader" ? null : sentWithBlock}
           {sessionLine && settings ? (
             <SessionSettingsLine
               key={`session-line-${step.id}`}
@@ -736,12 +751,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
-          {step.sentWith?.length || (step.inside && step.number.includes(".")) ? (
-            <Block>
-              <SentWithSection step={step} onGo={props.onGo} />
-              <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
-            </Block>
-          ) : null}
+          {mode === "reader" ? sentWithBlock : null}
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {

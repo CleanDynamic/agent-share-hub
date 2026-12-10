@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
-import { fieldNamed, openOptional } from "@/pages/site/compose/optionalKit";
+import { fieldNamed, fieldNames, openRow } from "@/pages/site/compose/optionalKit";
 
 import { FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
 
@@ -53,31 +53,32 @@ function select(word: string) {
 }
 
 describe("the prompt window's Optional section (maker)", () => {
-  it("has Model settings and Variables; closed until something in it is held, and the prompt's variables hold something", () => {
+  it("has Model settings and Variables as closed rows (SW-10); a row that holds something comes first", () => {
     open({ text: "Write a welcome email." });
     expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("optional-toggle")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Reasoning effort" })).toBeNull();
-    openOptional();
-    expect(["Model settings", "Variables"].map((name) => fieldNamed(name).textContent?.includes(name))).toEqual([true, true]);
+    expect(fieldNames()).toEqual(["Model settings", "Started by an event", "What the app added", "Variables"]);
+    expect(["Model settings", "Variables"].map((name) => openRow(name).textContent?.includes(name))).toEqual([true, true]);
     cleanup();
     open({});
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    expect(fieldNames()[0]).toBe("Variables");
   });
 
   it("saves the reasoning effort in payload.settings, leaving payload.model alone", () => {
     const props = open({ model: "Fable 5.1" });
-    openOptional();
+    openRow("Model settings");
     const group = screen.getByRole("radiogroup", { name: "Reasoning effort" });
     fireEvent.click(within(group).getByRole("radio", { name: "Low" }));
     expect(props.onExtras).toHaveBeenCalledWith("p1", { settings: { model: "", effort: "low", instructions: "" } });
   });
 
   it("falls back to payload.model while settings.model is empty, and prefers settings.model when it is given", () => {
-    // The model alone makes the field count as filled, which opens the section; with no model and no variable it stays shut.
+    // The model alone makes the row count as filled, which puts it first; with no model and no variable nothing is filled.
     open({ text: "Write a welcome email.", model: "Fable 5.1", settings: { model: "", effort: "default", instructions: "" } });
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
+    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    expect(fieldNames()[0]).toBe("Model settings");
     cleanup();
     open({ text: "Write a welcome email." });
     expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
@@ -89,7 +90,7 @@ describe("the prompt window's Optional section (maker)", () => {
 
   it("saves the custom instructions when the box is left", () => {
     const props = open({});
-    openOptional();
+    openRow("Model settings");
     const box = screen.getByLabelText("Custom instructions or project knowledge that applied");
     fireEvent.change(box, { target: { value: "  Always British spelling  " } });
     fireEvent.blur(box);
@@ -98,8 +99,8 @@ describe("the prompt window's Optional section (maker)", () => {
 
   it("lists the variables written in the prompt, and saves a description for one", () => {
     const props = open({});
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
-    openOptional();
+    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    openRow("Variables");
     const field = screen.getByLabelText("{customer}");
     fireEvent.change(field, { target: { value: " The customer's first name " } });
     fireEvent.blur(field);
@@ -113,7 +114,7 @@ describe("the prompt window's Optional section (maker)", () => {
 
   it("wraps the selected text in braces with Mark selection as a variable", () => {
     const props = open({ text: "Write a welcome email for Ada at the bakery." });
-    openOptional();
+    openRow("Variables");
     const mark = screen.getByRole("button", { name: "Mark selection as a variable" }) as HTMLButtonElement;
     expect(mark.disabled).toBe(true);
     select("Ada");

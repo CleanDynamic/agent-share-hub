@@ -8,6 +8,7 @@ import { sandboxGroups, sandboxListProps } from "@/dev/fixtures/sandbox";
 import { tileView } from "@/dev/fixtures/detailsKinds";
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 
+import { openRow } from "@/pages/site/compose/optionalKit";
 import { FullPromptWindow } from "./FullPromptWindow";
 
 beforeEach(() => {
@@ -77,14 +78,15 @@ describe("F30, F36 and F37 · one Model, one way of saving, the same sections", 
     open("maker", { goesInto: [] });
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("group", { name: "Model" })).toHaveLength(1);
-    expect(within(dialog).getAllByRole("button", { name: /^Model( |$)/ })).toHaveLength(1);
+    // SW-10: the closed row "Model settings" is a button of its own, and is not the model.
+    expect(within(dialog).getAllByRole("button", { name: /^Model( (?!settings)|$)/ })).toHaveLength(1);
     expect(within(screen.getByTestId("edit-goes-into")).getByTestId("edit-goes-into-empty").textContent).toBe("Not used by any step yet");
     const order = (root: HTMLElement) => ["edit-uses", "edit-makes", "edit-goes-into"].map((id) => within(root).getByTestId(id)).map((el) => el.compareDocumentPosition(within(root).getByRole("group", { name: "Model" })) & Node.DOCUMENT_POSITION_PRECEDING ? "after" : "before");
     expect(order(dialog)).toEqual(["after", "after", "after"]);
     // Model settings no longer draws the model: effort and instructions only.
-    fireEvent.click(within(dialog).getByTestId("optional-toggle")); // Synth 06: the toggle reads "2 optional details"
+    openRow("Model settings"); // SW-10: a closed row, opened
     expect(within(dialog).getByText("Model settings")).toBeTruthy();
-    expect(within(dialog).getAllByRole("button", { name: /^Model( |$)/ })).toHaveLength(1);
+    expect(within(dialog).getAllByRole("button", { name: /^Model( (?!settings)|$)/ })).toHaveLength(1);
   });
 
   it("F37, SW-01 P2: a prompt in a session reads the session's on one line, From Session 2; no session at all says so", () => {
