@@ -112,8 +112,8 @@ What changed from the plan, and why.
   when adding; a team that is there with one agent says so on question 1 and can still be saved.
 - `addTeam` takes the lead's name (`leadName`); it was always made untitled.
 - The Agent progression's start and finish controls are `StartsField` and `FinishesField` (with `finishToSave`), shared by both.
-- Check: a refusal that only says an answer is required is not drawn as an alert (Next waits instead); refusals of what was
-  typed still are.
+- Check, adding: a refusal that only says an answer is required is not drawn as an alert (Next waits instead); refusals of
+  what was typed, and a saved answer cleared in the edit window, still are.
 - Export: `made_by` reads "Built in: 2. Title (Step 2)"; a check that tested a session reads "Tests: A session of this build",
   since the export carries sessions by number, not by key.
 - The rebuild's comparison names a change to each new key alone ("Changed what came of Approval").
