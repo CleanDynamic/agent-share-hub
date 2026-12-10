@@ -97,3 +97,23 @@ The registry itself is not changed: registering `tests` there is a migration, an
 - Part 5: phone at 390 in both themes -> verified by: pictures.
 - Part 6: Playwright (keyboard only), dev page `?window=check`, `manual`, `team`, `edit-team`, `edit-manual`, `edit-check`,
   pictures in `design/audits/sw/sw-08/`; `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## After
+
+What changed from the plan, and why.
+
+- Team, merged by: it sits on question 3 with how the work is merged (a team that is there only, since a new team's agents have
+  no ids yet), not under More detail. The example transcript stays under More detail (`TeamWorkFields` with `exampleOnly`).
+- Team, merged: shown for one shared folder as well as git worktrees, as `takesMerge` has it, so a stored `merge` on a shared
+  folder can still be changed.
+- Team, at once: not asked on question 4 (the prompt names starts and finishes); a stored `at_once` is kept as it was.
+- Team, adding agents: the Agent progression opens in place of the team's and the team's opens again on its first question.
+  A team that is there writes agents added and taken out on Save (`onAddTeamAgent`, `onRemoveInside`). Two or more is required
+  when adding; a team that is there with one agent says so on question 1 and can still be saved.
+- `addTeam` takes the lead's name (`leadName`); it was always made untitled.
+- The Agent progression's start and finish controls are `StartsField` and `FinishesField` (with `finishToSave`), shared by both.
+- Check: a refusal that only says an answer is required is not drawn as an alert (Next waits instead); refusals of what was
+  typed still are.
+- Export: `made_by` reads "Built in: 2. Title (Step 2)"; a check that tested a session reads "Tests: A session of this build",
+  since the export carries sessions by number, not by key.
+- The rebuild's comparison names a change to each new key alone ("Changed what came of Approval").

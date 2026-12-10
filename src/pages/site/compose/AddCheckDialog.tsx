@@ -275,10 +275,12 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
     <FieldInput phone={phone} mono width={NARROW.count} inputMode="numeric" aria-label={label} maxLength={5} value={value} readOnly={fromCases} onChange={(event) => set(event.target.value.replace(/[^0-9]/g, ""))} />
   );
   /** What it refuses, said under the screen's fields until it is put right. */
+  /** A refusal of what was typed; an answer not given yet is Next waiting, never an alert before anything is typed. */
+  const shownWhy = why && !/: required$/.test(why) ? why : null;
   const refused = (node: ReactNode): ReactNode => (
     <>
       {node}
-      {why ? <Alert>{why}</Alert> : null}
+      {shownWhy ? <Alert>{shownWhy}</Alert> : null}
     </>
   );
 

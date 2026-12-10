@@ -231,7 +231,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       title: TEAM_DIALOG_COPY.questions.agents,
       required: !edit,
       answered: enough,
-      answer: [name.trim() || (edit ? defaultName : null), rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null].filter(Boolean).join(" · ") || null,
+      answer: [name.trim() || (edit ? defaultName : null), rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null].filter(Boolean).join(": ") || null,
       render: () => (
         <>
           {edit ? null : (
