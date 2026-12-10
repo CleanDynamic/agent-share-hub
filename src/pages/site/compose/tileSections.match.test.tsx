@@ -48,7 +48,7 @@ const detailsLabels = (): string[] => screen.getAllByTestId("details-section").m
 const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it cost", "At the same time as": "Ran alongside" };
 
 /** SW-07: the kinds whose window is a progression are held by their review, below. */
-const PROGRESSION_KINDS: readonly TileKind[] = ["tool", "agent", "team"];
+const PROGRESSION_KINDS: readonly TileKind[] = ["tool", "agent", "team", "manual"];
 const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", ...PROGRESSION_KINDS].includes(kind));
 
 /** SW-07: Details' section, and the question of a progression that asks it. */
@@ -60,6 +60,10 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Required plan": "What does it need?",
   "Setup steps": "What does it need?",
   Alternatives: "What does it need?",
+  // SW-08 P2: the Manual step progression.
+  Where: "Where?",
+  "What was done": "What was done?",
+  Picture: "What came of it?",
   // SW-07 P2: the Agent progression.
   "System instructions": "What is it called, and what is it for?",
   "Team instructions": "What is it called, and what is it for?",

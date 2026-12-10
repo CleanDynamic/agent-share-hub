@@ -206,10 +206,14 @@ describe("Save in a tile's window", () => {
     // UX-02 P5: its footer's Open link, where a double click used to be.
     fireEvent.click(within((document.querySelector('[data-testid="step-card"][data-kind="manual"]') as HTMLElement)).getByRole("button", { name: "Open manual step" }));
     const dialog = await screen.findByRole("dialog");
+    // SW-08 P2: the window is the Manual step progression, on its review: the title is under More detail, the lines a question.
+    fireEvent.click(within(dialog).getByRole("button", { name: /More detail/ }));
     const title = within(dialog).getByLabelText("Title");
     fireEvent.change(title, { target: { value: "Hero layout" } });
     fireEvent.blur(title);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit: What was done?" }));
     fireEvent.change(within(dialog).getByLabelText("Line 1"), { target: { value: "Laid out the hero and the footer" } });
+    fireEvent.click(within(dialog).getByTestId("progression-next"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(nodeRow(MANUAL)?.title).toBe("Hero layout"), { timeout: 15_000 });
     await waitFor(() => expect((nodeRow(MANUAL)?.payload as { text?: string }).text).toBe("Laid out the hero and the footer"), { timeout: 15_000 });

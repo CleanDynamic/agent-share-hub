@@ -316,7 +316,7 @@ export interface ComposePrompts {
   /** UI-P69: an agent's instructions (its system prompt). */
   setInstructions: (agentId: string, text: string) => void;
   /** UI-P70: add a manual step, with its picture if given, straight after step `afterId` (the end when null). Resolves its id, or null if it failed. */
-  addManual: (input: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object }) => Promise<string | null>;
+  addManual: (input: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) => Promise<string | null>;
   /** UI-P70: change a manual step's tool, its line or its picture (`media_id: null` takes it off). */
   setManual: (id: string, fields: { tool?: string; text?: string; media_id?: string | null; where?: ManualWhere | null; lines?: readonly string[] }) => void;
   /** UI-P70: store a picture and put it on a manual step, in place of any it had. */
@@ -939,13 +939,16 @@ export function useComposePrompts({
   const setInstructionsOf = (agentId: string, text: string) =>
     void writeStep(agentId, "Couldn't save the instructions. Try again.", (node) => setInstructions(node, text));
 
-  const addManual = ({ tool, text, where, lines, file, afterId, session, gate }: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object }) =>
+  const addManual = ({ tool, text, where, lines, file, afterId, session, gate, who, outcome }: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) =>
     attempt("Couldn't add the manual step. Try again.", async () => {
       const build = await latest.current.ensureBuild();
       let mediaId: string | undefined;
       if (file) mediaId = (await uploadMedia({ buildId: build, file })).id;
       // `addManualStep` places it last; then it moves straight after the selected step.
-      const created = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate });
+      const placed = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate });
+      // SW-08 P2: who did it and what came of it, written beside the keys it was made with, only when said.
+      const answers = { ...(who ? { who } : null), ...(outcome ? { outcome } : null) };
+      const created = Object.keys(answers).length > 0 ? await setExtras(placed, answers) : placed;
       nodes.record(created.id, created);
       if (where?.kind === "app" && where.name) noteTool(build, where.name);
       else if (tool) noteTool(build, tool);

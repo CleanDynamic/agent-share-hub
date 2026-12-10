@@ -7,8 +7,8 @@ import { tileView } from "@/dev/fixtures/detailsKinds";
 
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { TileEditDialog, opensEditDialog } from "./TileEditDialog";
-import { placeNamed } from "./optionalKit";
-import { openQuestion, saveProgression } from "./progressionKit";
+import { openOptional, placeNamed } from "./optionalKit";
+import { next, openQuestion, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -33,8 +33,8 @@ function open(view: DetailsView, h = handlers()) {
 }
 
 const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "result", "system_prompt", "dataset", "repo"] as const;
-/** SW-07: the kinds whose window is a progression: they open on their review. */
-const PROGRESSIONS: readonly string[] = ["tool", "agent", "team"];
+/** SW-07, SW-08: the kinds whose window is a progression: they open on their review. */
+const PROGRESSIONS: readonly string[] = ["tool", "agent", "team", "manual"];
 
 describe("every kind opens in edit mode, filled in", () => {
   it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: Edit above its own line, Save as its primary", (kind) => {
@@ -118,8 +118,8 @@ describe("Save writes through the same handlers with the same arguments", () => 
   });
 
   it("Cancel and Escape write nothing, and close", () => {
-    const { h, onClose } = open(tileView("manual", "full"));
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: "Line 2" }), { target: { value: "changed" } });
+    const { h, onClose } = open(tileView("code", "full"));
+    fireEvent.change(within(dialog()).getByRole("textbox", { name: /code/i }), { target: { value: "changed" } });
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
@@ -139,10 +139,16 @@ describe("Save writes through the same handlers with the same arguments", () => 
   it("a manual step: its title, its lines, its picture and its inputs", () => {
     const view = tileView("manual", "full");
     const { h } = open(view);
+    // SW-08 P2: its title and inputs are under More detail on the review; its lines and picture are questions 3 and 4.
+    openOptional();
     fireEvent.blur(within(dialog()).getByRole("textbox", { name: "Title" }), { target: { value: "Export the logo" } });
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: "Line 2" }), { target: { value: "Exported the mark" } });
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Remove the picture" }));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Remove menu.pdf" }));
+    openQuestion("What was done?");
+    fireEvent.change(within(dialog()).getByRole("textbox", { name: "Line 2" }), { target: { value: "Exported the mark" } });
+    next();
+    openQuestion("What came of it?");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Remove the picture" }));
+    next();
     save();
     expect(callsOf(h)).toEqual(
       expect.arrayContaining([

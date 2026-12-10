@@ -30,6 +30,7 @@ import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, behaviourPatch, hasBehaviourKeys, purposeOf, runsFromBehaviour, sameBehaviour } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels } from "@/lib/build/graph";
+import { outcomeOf, whoOf } from "@/lib/build/stepAnswers";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
@@ -107,6 +108,9 @@ export function manualCurrent(view: V<"manual">): ManualSeed {
     where: view.where ?? (view.tool ? { kind: "app", name: view.tool, url: null } : null),
     lines: view.text.split(/\r?\n/).filter((line) => line.trim()),
     picture: view.picture?.name ?? null,
+    // SW-08 P2: who did it and what came of it, read defensively.
+    who: whoOf(payloadOf(view)),
+    outcome: outcomeOf(payloadOf(view)),
   };
 }
 
@@ -306,6 +310,9 @@ export function saveManual(view: V<"manual">, input: AddManualStepInput, h: H): 
   if (text_ !== view.text) h.onManual?.(id, { text: text_ });
   if (input.file) h.onManualPicture?.(id, input.file);
   else if (input.pictureRemoved) h.onManual?.(id, { media_id: null });
+  // SW-08 P2: each new key only when it changed; a key taken off goes off.
+  const answers = { ...(!same(input.who ?? null, before.who ?? null) ? { who: input.who ?? null } : null), ...(!same(input.outcome ?? null, before.outcome ?? null) ? { outcome: input.outcome ?? null } : null) };
+  if (Object.keys(answers).length > 0) h.onExtras?.(id, answers);
 }
 
 export function saveCode(view: V<"code">, input: AddCodeInput, h: H): void {
