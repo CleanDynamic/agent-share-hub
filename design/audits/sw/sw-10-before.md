@@ -62,3 +62,15 @@ A field that was visible but not required becomes a closed row: the prompt asks 
 - Part 4: phone at 390, both themes -> verified by: pictures.
 - Part 5: dev page `?window=<key>` and `edit-<kind>` for all eight, pictures at 1440 and 390 in both themes into
   `design/audits/sw/sw-10/`; `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## What changed from the plan while doing it
+
+- The composer's Details read sections in the window's order (CA-18, `tileSections.match.test.tsx`), so `tileSections.ts` moved
+  with the windows: the Decision's questions first, the Result's link before its type, the Shared instructions' text before its
+  name, the Dataset's source first. No test of the match changed.
+- Author and Usage stay one row, "Third-party repository", as Details draws them; Applies to always says what it applies to
+  ("All prompts" when nothing is picked), and Invocation says Direct or Through an adapter once a model is chosen, so a filled
+  row in the window is a filled section in Details.
+- In the prompt window the edits ("Changes made") stay just before the closed rows, where Details has them.
+- A row's description line ("One line", "Format: {company name}") now shows inside the row when it is opened, not on the closed
+  row, which reads only its label, its value and the chevron.
