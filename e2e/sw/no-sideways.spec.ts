@@ -12,7 +12,7 @@ const SHOTS: [string, string][] = [
   ["grouped list", `${KIT}/connected?shot=list&build=grouped`],
   ["grouped build page", `${KIT}/connected?shot=page&build=grouped`],
   ["everywhere", `${KIT}/connected?shot=everywhere&build=grouped`],
-  ["composer (sandbox build)", `${KIT}/sandbox?build=ca28`],
+  ["composer (sandbox build)", `${KIT}/sandbox?build=ca28&fluid=1`],
   ["comments, quote", `${KIT}/connected?shot=comments&box=quote&build=grouped`],
   ["comments, suggestion", `${KIT}/connected?shot=comments&box=suggest&build=grouped`],
   ["everywhere step 1", `${KIT}/connected?shot=everywhere&build=grouped&step=1`],
