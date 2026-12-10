@@ -11,6 +11,7 @@ import type { NodeTree } from "@/lib/build/types";
 
 import { MessageMetaLine, ReaderAttachmentStrip, TileAttachmentStrip } from "./AttachmentStrip";
 import { FullPromptWindow } from "./FullPromptWindow";
+import { openRow } from "@/pages/site/compose/optionalKit";
 import { metaLine } from "@/lib/build/attachments";
 
 beforeEach(() => {
@@ -98,8 +99,7 @@ describe("the window's Attached section", () => {
         <FullPromptWindow steps={steps(1)} openId="p1" mode="maker" onTitle={vi.fn()} onExtras={vi.fn()} onClose={vi.fn()} />
       </MemoryRouter>,
     );
-    const toggle = screen.queryByTestId("optional-toggle");
-    if (toggle && toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+    openRow("Model settings");
     const efforts = screen.getByRole("radiogroup", { name: "Reasoning effort" });
     expect(within(efforts).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Not given", "Low", "Medium", "High", "Extra high", "Max"]);
   });

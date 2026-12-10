@@ -7,6 +7,9 @@
 //
 // PURE. No React, no I/O. `read` takes the view the Details panel is given (`DetailsView`, type only) and a `BuildFacts`
 // for naming other tiles. Nothing here writes anything.
+//
+// SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
+// Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
@@ -317,14 +320,14 @@ const CHECK: readonly SectionDef[] = [
 ];
 
 const DECISION: readonly SectionDef[] = [
-  S("provider", "Model or service", "The model or service the application asks", (tile) => (tile.kind === "decision" ? one("Model or service", tile.draft.provider ? (toolName(tile.draft.provider) ?? tile.draft.provider) : null) : null), true),
-  S("version", "Version", "The version of the model or service", (tile) => (tile.kind === "decision" ? one("Version", tile.draft.model) : null)),
-  S("invocation", "Invocation", "Direct, or through an adapter", (tile) => (tile.kind === "decision" && tile.draft.provider ? one("Invocation", tile.draft.via === "adapter" ? "Through an adapter" : "Direct") : null)),
   S("questions", "Questions", "What the decision asks, and how it is answered", (tile) => {
     if (tile.kind !== "decision") return null;
     const questions = tile.draft.questions.filter((question) => question.id.trim());
     return questions.length === 0 ? null : { type: "list", items: questions.map((question, at) => ({ badge: String(at + 1), name: question.id, detail: QUESTION_TYPE_LABEL[question.type] ?? question.type })), count: noun(questions.length, "question") };
   }, true),
+  S("provider", "Model or service", "The model or service the application asks", (tile) => (tile.kind === "decision" ? one("Model or service", tile.draft.provider ? (toolName(tile.draft.provider) ?? tile.draft.provider) : null) : null), true),
+  S("version", "Version", "The version of the model or service", (tile) => (tile.kind === "decision" ? one("Version", tile.draft.model) : null)),
+  S("invocation", "Invocation", "Direct, or through an adapter", (tile) => (tile.kind === "decision" && tile.draft.provider ? one("Invocation", tile.draft.via === "adapter" ? "Through an adapter" : "Direct") : null)),
   S("callingCode", "Calling code", "Code step that sends the request", (tile) => {
     if (tile.kind !== "decision") return null;
     return chips(tile.draft.calledFrom.map((id) => tile.codeTiles.find((code) => code.id === id)?.label ?? id), "");
@@ -426,12 +429,12 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
 
 const RESULT: readonly SectionDef[] = [
   S("summary", "Summary", "What the result is", (tile) => (tile.kind === "result" ? prose(tile.summary) : null)),
+  S("url", "URL", "Where to see it", (tile) => (tile.kind === "result" ? one("URL", tile.url) : null)),
   S("outputType", "Output type", "A link, a picture, a file or a trained model", (tile) => {
     if (tile.kind !== "result") return null;
     const label = { link: "Link", picture: "Image or video", file: "File", "trained-model": "Model" } as const;
     return one("Output type", label[tile.what ?? (tile.pictures.length > 0 ? "picture" : "link")]);
   }, true),
-  S("url", "URL", "Where to see it", (tile) => (tile.kind === "result" ? one("URL", tile.url) : null)),
   S("baseModel", "Base model", "The model it was trained from", (tile) => (tile.kind === "result" && tile.trained ? one("Base model", tile.trained.baseModel ? modelLabel(tile.trained.baseModel) : null) : null)),
   S("method", "Training method", "How the model was trained", (tile) => (tile.kind === "result" && tile.trained ? one("Training method", tile.trained.method) : null)),
   S("caption", "Caption", "One line", (tile) => one("Caption", str(payloadOf(tile).caption))),
@@ -444,8 +447,8 @@ const RESULT: readonly SectionDef[] = [
 ];
 
 const SYSTEM_PROMPT: readonly SectionDef[] = [
-  S("name", "Name", "What this system prompt is called", (tile) => (tile.kind === "system_prompt" ? one("Name", tile.title ?? tile.defaultTitle) : null), true),
   S("text", "Text", "The instructions", (tile) => (tile.kind === "system_prompt" ? prose(systemPromptOf(tile.payload).text, wordsCount(systemPromptOf(tile.payload).text.split(/\s+/).filter(Boolean).length), { copy: true }) : null), true),
+  S("name", "Name", "What this system prompt is called", (tile) => (tile.kind === "system_prompt" ? one("Name", tile.title ?? tile.defaultTitle) : null), true),
   S("appliesTo", "Applies to", "All prompts, this session or selected prompts", (tile) => {
     if (tile.kind !== "system_prompt") return null;
     const scope = scopeOf(tile.payload.scope);
@@ -492,6 +495,7 @@ const RETRIEVAL: readonly SectionDef[] = [
 ];
 
 const DATASET: readonly SectionDef[] = [
+  S("source", "Source", "Where the data came from", (tile) => (tile.kind === "dataset" ? one("Source", datasetOf(tile.payload).source) : null)),
   S("name", "Name", "What this dataset is called", (tile) => (tile.kind === "dataset" ? one("Name", tile.title ?? tile.defaultTitle) : null), true),
   S("description", "Description", "What it holds", (tile) => (tile.kind === "dataset" ? prose(datasetOf(tile.payload).description) : null), true),
   S("use", "Use", "Training, evaluation or retrieval", (tile) => {
@@ -506,7 +510,6 @@ const DATASET: readonly SectionDef[] = [
     return count === null ? null : one("Record count", count.toLocaleString("en-GB"));
   }),
   S("columns", "Columns", "One per line", (tile) => (tile.kind === "dataset" ? chips(datasetOf(tile.payload).columns, noun(datasetOf(tile.payload).columns.length, "column")) : null)),
-  S("source", "Source", "Where the data came from", (tile) => (tile.kind === "dataset" ? one("Source", datasetOf(tile.payload).source) : null)),
   S("sample", "Sample records", "5 max, one per line", (tile) => (tile.kind === "dataset" ? numbered(datasetOf(tile.payload).sample, "record") : null)),
   S("licence", "Licence", "", (tile) => (tile.kind === "dataset" ? one("Licence", datasetOf(tile.payload).licence) : null)),
   S("chunking", "Chunking", "Split method and embedding model", (tile) => {

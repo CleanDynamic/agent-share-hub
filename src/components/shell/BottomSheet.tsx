@@ -19,7 +19,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 
-import { useWindowFocus } from "@/lib/focus/windowFocus";
+import { escapeClears, useWindowFocus } from "@/lib/focus/windowFocus";
 import { IconButton } from "@/components/brand/IconButton";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -89,6 +89,7 @@ function WideBottomSheet({ open, onOpenChange, title, hideTitle = false, childre
           aria-describedby={undefined}
           onOpenAutoFocus={focus.onOpenAutoFocus}
           onCloseAutoFocus={focus.onCloseAutoFocus}
+          onEscapeKeyDown={escapeClears}
           style={{
             position: "fixed",
             left: 0,

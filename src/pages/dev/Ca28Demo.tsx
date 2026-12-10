@@ -13,6 +13,9 @@
    SW-06b: `&access=1` fills its access.
    SW-09: `window=session&describe=1` is a session being added, with Describe it first (when the site is built with
    VITE_DESCRIBE_IT=on) and a fake function that finds answers; `&describe=fail` answers as a deployment with no key.
+   SW-10: `window=retrieval` is the retrieval window, and `window=repo` looks a repository up with a fake that answers as GitHub
+   would (with a description and a default branch), so what is worked out from the link shows. `edit-<kind>` opens the list
+   windows' saved tiles too: code, system_prompt, dataset, retrieval, repo, result, decision, prompt.
    Nothing is written anywhere. */
 
 import { useSearchParams } from "react-router-dom";
@@ -32,6 +35,7 @@ import { AddManualStepDialog } from "@/pages/site/compose/AddManualStepDialog";
 import { AddTeamDialog } from "@/pages/site/compose/AddTeamDialog";
 import { AddRepoDialog } from "@/pages/site/compose/AddRepoDialog";
 import { AddResultDialog } from "@/pages/site/compose/AddResultDialog";
+import { AddRetrievalDialog } from "@/pages/site/compose/AddRetrievalDialog";
 import { AddSystemPromptDialog } from "@/pages/site/compose/AddSystemPromptDialog";
 import { AddToolDialog } from "@/pages/site/compose/AddToolDialog";
 import type { DetailsHandlers, SessionView } from "@/pages/site/compose/DetailsPanel";
@@ -49,6 +53,8 @@ const TESTS_CHOICES = [
   { value: "a2", label: "Step 2 · Ticket router" },
   { value: "session:s1", label: "Session 1 · Claude Code" },
 ];
+/** SW-10: what GitHub answers for a repository, so the window shows what it worked out from the link. */
+const fakeRepo = async () => ({ stars: 128, defaultBranch: "main", language: "TypeScript", licenceSpdx: "MIT", licenceName: "MIT License", pushedAt: "2026-11-02T00:00:00Z", fetchedAt: "2026-12-01T09:00:00Z", description: "A small storefront for a local bakery" });
 const STEP_CHOICES = [
   { id: "p1", label: "Prompt 1" },
   { id: "p2", label: "Prompt 2" },
@@ -83,7 +89,8 @@ export default function Ca28Demo(_props: DesignPageProps) {
       {which === "dataset" ? <AddDatasetDialog {...common} onAdd={noop} /> : null}
       {which === "decision" ? <AddDecisionDialog {...common} codeTiles={CODE_TILES} stepChoices={STEP_CHOICES} onAdd={noop} /> : null}
       {which === "manual" ? <AddManualStepDialog {...common} after={null} available onAdd={noop} start={params.get("question")} /> : null}
-      {which === "repo" ? <AddRepoDialog {...common} onAdd={noop} fetchRepo={async () => null} /> : null}
+      {which === "repo" ? <AddRepoDialog {...common} onAdd={noop} fetchRepo={fakeRepo} /> : null}
+      {which === "retrieval" ? <AddRetrievalDialog {...common} onAdd={noop} /> : null}
       {which === "result" ? <AddResultDialog {...common} onAdd={noop} /> : null}
       {which === "system-prompt" ? <AddSystemPromptDialog {...common} prompts={STEP_CHOICES} session="s1" onAdd={noop} /> : null}
       {which === "tool" ? <AddToolDialog {...common} onAdd={noop} start={params.get("question")} /> : null}
