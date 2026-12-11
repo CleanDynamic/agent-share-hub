@@ -1,11 +1,10 @@
 import { test, type Page } from "@playwright/test";
-import { installFakeDb } from "../a11y/fakeDb";
-import { signIn } from "../pagestate/network";
-import { servePictures } from "./storage";
-import { ME, N, build, buildSessions, media, nodeTypes, nodes } from "./build";
+import { installFakeDb } from "../../../../e2e/a11y/fakeDb";
+import { signIn } from "../../../../e2e/pagestate/network";
+import { servePictures } from "../../../../e2e/build-page/storage";
+import { ME, N, build, buildSessions, media, posted, nodeTypes, nodes } from "../../../../e2e/build-page/build";
 
 const OUT = "design/audits/bp/fixture-shots";
-const posted = { ...build, status: "published", published_at: "2026-12-02T10:00:00Z" };
 async function toList(page: Page) {
   await page.getByText("8 sessions ·", { exact: false }).first().evaluate((el) => el.scrollIntoView({ block: "start" }));
   await page.evaluate(() => window.scrollBy(0, -100));
