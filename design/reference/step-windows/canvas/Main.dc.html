@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step windows audit summary</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.c{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.c th,.c td{border-top:1px solid #2A302C;padding:10px 12px 10px 0;text-align:left;vertical-align:top}
+</style>
+</helmet>
+<div style="width:1200px;box-sizing:border-box;padding:56px;background:#0B0D0C;color:#E6E9E6;font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="margin:0;font:400 13px/20px 'Geist Mono',monospace;color:#8E968F">Step window audit · main at ac112e5 · 11 Dec 2026</p>
+<h1 style="margin:0;font:500 40px/48px Geist,system-ui,sans-serif">40 windows, none pass</h1>
+<p style="margin:0;font:400 16px/26px Geist,system-ui,sans-serif;color:#B4BAB5;max-width:900px">Every window was opened from the repo’s own dev kit (the pages the SW series uses for its pictures), in Dusk, at 1440 × 900 and 1180 × 820. The audit’s census and gap scripts ran on each one in the browser, so sizes are CSS pixels, not readings from screenshots. Each window has its own board below, with its findings beside it.</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+<div style="background:#141815;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:4px"><span style="font:500 32px/40px Geist,system-ui,sans-serif;color:#F0997B;font-variant-numeric:tabular-nums">10</span><span style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">critical, in 10 windows</span></div>
+<div style="background:#141815;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:4px"><span style="font:500 32px/40px Geist,system-ui,sans-serif;color:#EF9F27;font-variant-numeric:tabular-nums">150</span><span style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">major, in all 40</span></div>
+<div style="background:#141815;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:4px"><span style="font:500 32px/40px Geist,system-ui,sans-serif;color:#85B7EB;font-variant-numeric:tabular-nums">164</span><span style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">minor</span></div>
+<div style="background:#141815;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:4px"><span style="font:500 32px/40px Geist,system-ui,sans-serif;color:#5DCAA5;font-variant-numeric:tabular-nums">11</span><span style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">checks that now hold</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif">Six problems in nearly every window</h2>
+<table class="c">
+<thead><tr><th scope="col" style="width:12%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">Check</th><th scope="col" style="width:58%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">What the scripts found</th><th scope="col" style="width:14%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">Windows</th><th scope="col" style="width:16%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">Severity</th></tr></thead>
+<tbody>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-21</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Control heights of 24, 28, 32, 40, 51, 56 and 64 px in one window, where the standard allows 24, 32 and 48</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">35 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#EF9F27">Major</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-02</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Builder windows title the step at 15 / 500, the same style as their section headings; only reader windows use 20 / 500</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">35 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#EF9F27">Major</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-17</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">More than six text styles; the decision and prompt windows reach 15 to 18</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">34 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#EF9F27">Major</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-25</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Pill-shaped fields and buttons: radius 16 to 20 on 32 and 40 px controls, where radius.ts gives controls 6</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">40 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#85B7EB">Minor</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-22</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">At 1180 wide, most controls are under 44 × 44; 391 of 455 across all windows</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">40 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#85B7EB">Minor</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">A-19</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Button labels at weight 600 (Cancel, Save, Back, Next, Done), where only 400 and 500 are allowed</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums">40 of 40</td><td style="font:400 13px/20px 'Geist Mono',monospace;color:#85B7EB">Minor</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif">The six promises, today</h2>
+<table class="c">
+<thead><tr><th scope="col" style="width:8%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">ID</th><th scope="col" style="width:30%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">Promise</th><th scope="col" style="width:14%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">24 Nov</th><th scope="col" style="width:48%;font:500 12px/16px 'Geist Mono',monospace;color:#8E968F">Today</th></tr></thead>
+<tbody>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C1</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">The List stays light; detail is one click away</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Pass</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Not re-checked: this audit opened windows directly, not from tiles</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C2</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">Each kind asks its own questions, in one shell</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Fail</td><td style="font:400 14px/20px Geist,system-ui,sans-serif"><span style="color:#EF9F27">Fail.</span> Five header grammars, four footers, and two widths: builder 440, reader 760</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C3</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">One question at a time; Skip saves “Not recorded”</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Fail</td><td style="font:400 14px/20px Geist,system-ui,sans-serif"><span style="color:#EF9F27">Partly.</span> Six kinds now ask one question a screen and end on a review with Edit and “Not recorded”. Only the manual step offers Skip on its first question, the agent’s first screen holds four things, and the eight list windows are still forms</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C4</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">The reader can see what wasn’t recorded</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Fail</td><td style="font:400 14px/20px Geist,system-ui,sans-serif"><span style="color:#EF9F27">Fail.</span> No reader window opens with a rebuild-gaps line. The check window does say “Nothing written yet.”</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C5</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">A reader can trust, copy, quote and rebuild</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Fail</td><td style="font:400 14px/20px Geist,system-ui,sans-serif"><span style="color:#F0997B">Fail.</span> “Output of n” still labels inputs in 8 windows, and the prompt’s “Response” is a summary</td></tr>
+<tr><td style="font:400 13px/20px 'Geist Mono',monospace;color:#B4BAB5">C6</td><td style="font:400 14px/20px Geist,system-ui,sans-serif">One main input; optional details closed</td><td style="font:400 14px/20px Geist,system-ui,sans-serif;color:#B4BAB5">Fail</td><td style="font:400 14px/20px Geist,system-ui,sans-serif"><span style="color:#5DCAA5">Holds</span> in the eight list windows: main input first, every optional detail behind one closed row. The count line doesn’t name what it holds</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:12px;background:#141815">
+<h2 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif;color:#5DCAA5">Five windows redrawn beside today’s</h2>
+<p style="margin:0;font:400 15px/24px Geist,system-ui,sans-serif;color:#B4BAB5">The dataset window (adding, editing, reader) and the prompt window (editing, reader) each show a proposed version next to today’s, with what it fixes listed above the findings.</p>
+<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font:400 14px/22px Geist,system-ui,sans-serif;color:#E6E9E6">
+<li>Inputs and outputs carry from the tile: the tabs on its top edge are the window’s Inputs, the tab on its bottom edge is its Outputs, in the same colours and order. “Output of n”, Uses, Used by, Makes and Attached go.</li>
+<li>Body order: inputs, content, outputs, facts, more details.</li>
+<li>Text boxes grow with their text and never scroll inside; the window grows up to the screen height less 48 px, then only the body scrolls.</li>
+<li>The dataset window is source-led: a link, an earlier step, a file read in the browser, or recorded without sharing. One question asks what the data is and what this step used it for. Structure is read from the file; sample rows stay private until published. Version, preparation, access, terms and gaps show their value or their state.</li>
+<li>One shell for builder and reader: 448 wide, “1 · Prompt” eyebrow, 32 px controls at radius 6, saved status on the left and one action on the right.</li>
+</ul>
+</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif">Decisions applied</h2>
+<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font:400 14px/22px Geist,system-ui,sans-serif;color:#B4BAB5">
+<li>D1, adjusted: title 20 / 500, section 17 / 500, body 15 / 400, meta 13. The repo’s type scale has only 13, 15, 17, 20 and 31, so 16 and 14 would add sizes it doesn’t have</li>
+<li>D2: radius from radius.ts, controls 6, windows 12</li>
+<li>D4: previous and next follow List order</li>
+<li>D5: one save model, autosave with status</li>
+<li>D6: Inputs and Outputs; one word per kind</li>
+</ul>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif">Not covered</h2>
+<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font:400 14px/22px Geist,system-ui,sans-serif;color:#B4BAB5">
+<li>Reader windows for tool, agent, team, manual step, retrieval, decision, shared instructions, result and file: the dev kit’s fixture has none as a step it can open</li>
+<li>Exhibition theme, 820 and 390 widths, maximal content, and loading, saving and error states</li>
+<li>Visible gaps for grouping (A-10) and alignment (A-11): box gaps only</li>
+</ul>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

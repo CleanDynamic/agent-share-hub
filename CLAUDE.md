@@ -31,3 +31,7 @@ The prompts **BP-00 to BP-08** are in `design/prompts/bp-series/`: `README.md` h
 ## MV series (Map visualiser)
 
 The prompts **MV-00 to MV-09** are in `design/prompts/mv-series/`: `README.md` holds the order, the rules, the decisions and the vocabulary, `source/` holds the working reference version, and each prompt is `MV-nn-<name>.md`. They run only after BP-08 has merged, and take their look from the CS series. When asked to run "MV-01", "mv 1" or similar, open the file with that number and follow it. The pictures it compares against are in `design/reference/map-visualiser/`.
+
+## WD series (Step window design)
+
+The prompts **WD-00 to WD-10** are in `design/prompts/wd-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `WD-nn-<name>.md`. They run only after MV-09 has merged, and take their look from the tokens and their tabs from the MV series. The audit, today's 40 windows, the proposed dataset and prompt windows, the dataset tile and the audit canvas's boards are in `design/reference/step-windows/`. When asked to run "WD-01", "wd 1" or similar, open the file with that number and follow it.

@@ -1,0 +1,2098 @@
+{
+ "reader-check": [
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-17",
+   "7 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Done",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-04",
+   "760 px wide for one focus (448)",
+   "Z1"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Comment on this step, Done, Suggest an edit (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 4 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "A-31",
+   "An empty field reads \u201cNothing written yet.\u201d rather than vanishing",
+   "V1"
+  ]
+ ],
+ "reader-code": [
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-17",
+   "11 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Done",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-04",
+   "760 px wide for one focus (448)",
+   "Z1"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "Language shows the stored value \u201cother\u201d",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cPart of Step 2\u201d appears twice",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "4 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. Comment on this step, Copy code, Done (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 5 of 6 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "reader-dataset": [
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-17",
+   "10 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Done",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-04",
+   "760 px wide for one focus (448)",
+   "Z1"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Comment on this step, Done, Suggest an edit (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 5 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Note",
+   "A-24",
+   "Columns are one line of names; the fixture has no sample rows to test B-01",
+   "Z6"
+  ]
+ ],
+ "reader-prompt": [
+  [
+   "Critical",
+   "A-32",
+   "\u201cResponse\u201d holds a two-sentence summary, with no link to the full output",
+   "W8"
+  ],
+  [
+   "Major",
+   "A-08",
+   "An empty band about 100 px tall sits under the meta line, before Prompt",
+   "S8"
+  ],
+  [
+   "Major",
+   "A-32",
+   "The prompt sits in a bordered box with the focus ring, so read-only text looks like a field",
+   "Z5"
+  ],
+  [
+   "Major",
+   "A-05",
+   "\u201c1 of 1 in Session 1\u201d counts prompts in the session, not steps in the List",
+   "A3"
+  ],
+  [
+   "Major",
+   "A-03",
+   "\u201cNov 2026\u201d sits alone on the meta line\u2019s second line",
+   "P2"
+  ],
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line opens the view",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "16 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 48, 72 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Close window",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "4 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. Close, Comment on Step 1, Copy prompt (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "Keyboard hints in the footer, shown on touch screens too",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 7 of 10 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "reader-repo": [
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-17",
+   "10 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Done",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-04",
+   "760 px wide for one focus (448)",
+   "Z1"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Comment on this step, Done, Suggest an edit (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 5 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "reader-session": [
+  [
+   "Major",
+   "A-31",
+   "No rebuild-gaps line; facts not recorded are simply missing",
+   "V2"
+  ],
+  [
+   "Major",
+   "A-17",
+   "10 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Done",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-04",
+   "760 px wide for one focus (448)",
+   "Z1"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cSession 2\u201d is the eyebrow and starts the meta line again",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Comment on this session, Done, Rebuild from here (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 6 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-agent": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "8 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 10 of 10 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-check": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "7 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-code": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "17 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses, Used by, Makes (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cMakes \u00b7 0 files\u201d and \u201cNo other steps yet.\u201d sit in the window with nothing to act on",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 3 optional details \u00b7 3 filled, Cancel, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "1 of 21 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 8 of 12 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-dataset": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-01",
+   "\u201cDataset 2\u201d in the header counts datasets, not steps",
+   "W1"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "17 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses, Used by (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201c7 optional details \u00b7 7 filled\u201d doesn\u2019t name what it holds",
+   "W5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "10 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 7 optional details \u00b7 7 filled, Cancel, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 12 of 20 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "A-07",
+   "Source is the main input and seven details sit behind closed rows (was B-12)",
+   "H5"
+  ]
+ ],
+ "builder-edit-decision": [
+  [
+   "Major",
+   "A-27",
+   "The chosen answer type, \u201cSingle choice\u201d, is filled like a committing button",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "17 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201c16 optional details \u00b7 2 filled\u201d doesn\u2019t name what it holds",
+   "W5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "15 pill-shaped controls (radius 16, 18, 20, 999; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 16 optional details \u00b7 3 filled, Add a question, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "2 of 36 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 32 of 36 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-manual": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "6 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 8 of 8 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-prompt": [
+  [
+   "Critical",
+   "A-28",
+   "Close is the only footer action and it is filled; nothing says whether edits are saved",
+   "A1, A2"
+  ],
+  [
+   "Major",
+   "A-01",
+   "The header holds \u201cStep 1\u201d and an editable title field; other kinds say \u201cEdit \u00b7 Dataset 2 \u00b7 \u2026\u201d",
+   "H1, W1"
+  ],
+  [
+   "Major",
+   "A-05",
+   "\u201c1 of 1 in Session 1\u201d counts prompts, not steps",
+   "A3"
+  ],
+  [
+   "Major",
+   "A-08",
+   "The response box is fixed at 118 px inside the scrolling body",
+   "Z5"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "18 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 48, 54 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Close window",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "The prompt is counted in words (35 words), the response in characters (119 / 4,000)",
+   "W6"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "5 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 4 optional details, Close, Copy prompt (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "Keyboard hints in the footer, shown on touch screens too",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 13 of 17 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "A-13",
+   "\u201cSent with it\u201d lists inputs as \u201c1.2 \u00b7 tickets.csv \u00b7 Dataset\u201d: Attached and Uses are gone here",
+   "W3"
+  ]
+ ],
+ "builder-edit-repo": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-01",
+   "\u201cGitHub repository 8\u201d counts repositories, not steps",
+   "W1"
+  ],
+  [
+   "Major",
+   "A-27",
+   "The chosen ownership, \u201cThird-party repository\u201d, is a filled white button",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "17 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses, Used by (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-02",
+   "The repository URL is clipped at its start: \u201c//github.com/owner/name\u201d",
+   "T4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "10 pill-shaped controls (radius 16, 18, 20, 999; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 7 optional details \u00b7 7 filled, Cancel, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "1 of 31 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 11 of 18 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-result": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "14 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "10 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 1 optional detail \u00b7 1 filled, Add a picture, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "1 of 14 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 11 of 12 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-retrieval": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "15 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses, Used by (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 8 optional details \u00b7 8 filled, Cancel, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 8 of 16 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-session": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "9 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 11 of 11 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-system_prompt": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "16 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses, Used by (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 4 optional details \u00b7 4 filled, Cancel, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 14 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-team": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-edit-tool": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-agent-first": [
+  [
+   "Major",
+   "C3",
+   "Question 1 holds four things: single or team, name, purpose and system instructions",
+   "C3, H5"
+  ],
+  [
+   "Major",
+   "C3",
+   "No Skip on this question",
+   "C3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40, 56 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-29",
+   "Focus draws a box round the heading",
+   "A4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "5 pill-shaped controls (radius 16, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Cancel, Next (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 7 of 10 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-agent-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "7 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "8 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Back, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit",
+   "C3"
+  ]
+ ],
+ "builder-new-check-first": [
+  [
+   "Major",
+   "C3",
+   "No Skip on this question",
+   "C3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-29",
+   "Focus draws a box round the heading",
+   "A4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "5 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Cancel, Next (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 2 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 8 of 10 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-check-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit",
+   "C3"
+  ]
+ ],
+ "builder-new-code": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "13 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 3 optional details, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 7 of 8 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-dataset": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "12 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201c6 optional details\u201d doesn\u2019t name what it holds",
+   "W5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "6 pill-shaped controls (radius 16, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 6 optional details, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 14 of 15 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "A-07",
+   "Source is the main input; six details sit behind closed rows",
+   "H5"
+  ]
+ ],
+ "builder-new-decision": [
+  [
+   "Major",
+   "A-27",
+   "\u201cSingle choice\u201d is filled like a committing button",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-07",
+   "34 stacked blocks and 15 text styles in one window",
+   "H5, T1"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "15 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "15 pill-shaped controls (radius 16, 18, 20, 999; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 16 optional details \u00b7 2 filled, Add, Add a question (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "2 of 34 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 33 of 36 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-manual-first": [
+  [
+   "Major",
+   "A-21",
+   "\u201cThe builder\u201d and \u201cSomeone else\u201d have no visible radio marks, so they don\u2019t read as choices",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Cancel, Next, Skip (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "1 of 6 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 4 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Skip is here and saves \u201cNot recorded\u201d",
+   "C3"
+  ]
+ ],
+ "builder-new-manual-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "6 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Back, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 7 of 7 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit",
+   "C3"
+  ]
+ ],
+ "builder-new-prompt": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-28",
+   "Close is filled and there is no Save",
+   "A1, A2"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "14 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Major",
+   "A-27",
+   "Filled button that commits nothing: Close window",
+   "A2"
+  ],
+  [
+   "Major",
+   "A-16",
+   "Separate headings for one idea: Uses (Inputs and Outputs)",
+   "W3, W4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 4 optional details \u00b7 1 filled, Close, Copy prompt (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "Keyboard hints in the footer, shown on touch screens too",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 10 of 11 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-repo": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "11 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-14",
+   "\u201cRepository URL\u201d is a label to the left of its field",
+   "P5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "6 pill-shaped controls (radius 16, 20, 999; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 5 optional details, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-09",
+   "1 of 14 box gaps off the scale",
+   "S9"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 12 of 12 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-result": [
+  [
+   "Critical",
+   "A-13",
+   "An input is labelled \u201cOutput of n\u201d instead of \u201cn \u00b7 Kind \u00b7 title\u201d",
+   "W3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "13 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-21",
+   "Twelve output types are 32 px pills in a wrapping cloud",
+   "Z2, Z7"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "16 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 4 labels, e.g. 1 optional detail, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 18 of 18 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-retrieval": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "4 pill-shaped controls (radius 16, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 8 optional details, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 13 of 13 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-session-first": [
+  [
+   "Major",
+   "C3",
+   "No Skip on this question, though the promise is that the builder can skip",
+   "C3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-29",
+   "Focus on the question draws a white box round the heading, like a text field",
+   "A4"
+  ],
+  [
+   "Minor",
+   "A-14",
+   "\u201cHarness\u201d is a label to the left of its select",
+   "P5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Cancel, Next (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 4 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-session-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "9 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 11 of 11 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit; unanswered ones say \u201cNot recorded\u201d",
+   "C3, V1"
+  ]
+ ],
+ "builder-new-system-prompt": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "12 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32, 40, 51 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "4 pill-shaped controls (radius 16, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. 4 optional details \u00b7 1 filled, Add, Cancel (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-15",
+   "\u201cTitle \u00b7 optional\u201d appears 1 times with no stated use",
+   "W7"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 11 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-team-first": [
+  [
+   "Major",
+   "C3",
+   "No Skip on this question",
+   "C3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500, the same style as the section headings",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "8 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40, 56 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-12",
+   "\u201cIts agents\u201d puts its count, 0, at the far right",
+   "P3"
+  ],
+  [
+   "Minor",
+   "A-29",
+   "Focus draws a box round the heading",
+   "A4"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "4 pill-shaped controls (radius 16, 18, 20; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Cancel, Next (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 5 of 7 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-team-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-17",
+   "7 text styles (six at most)",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32, 40 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 3 labels, e.g. Back, More detail, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 9 of 9 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit",
+   "C3"
+  ]
+ ],
+ "builder-new-tool-first": [
+  [
+   "Major",
+   "C3",
+   "No Skip on this question",
+   "C3"
+  ],
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-29",
+   "Focus draws a box round the heading",
+   "A4"
+  ],
+  [
+   "Minor",
+   "A-14",
+   "\u201cApp\u201d is a label to the left of its select",
+   "P5"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "3 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-27",
+   "Next is filled though it commits nothing until Save",
+   "A2"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Cancel, Next (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 4 of 4 controls under 44 \u00d7 44",
+   "Z3"
+  ]
+ ],
+ "builder-new-tool-review": [
+  [
+   "Major",
+   "A-02",
+   "The title is 15 / 500",
+   "T1"
+  ],
+  [
+   "Major",
+   "A-21",
+   "Control heights 24, 28, 32 px (24, 32 and 48 only)",
+   "Z2"
+  ],
+  [
+   "Minor",
+   "A-25",
+   "7 pill-shaped controls (radius 16, 18; radius.ts gives controls 6)",
+   "Z7"
+  ],
+  [
+   "Minor",
+   "A-19",
+   "Weight 600 on 2 labels, e.g. Back, Save (400 and 500 only)",
+   "T3"
+  ],
+  [
+   "Minor",
+   "A-22",
+   "At 1180: 8 of 8 controls under 44 \u00d7 44",
+   "Z3"
+  ],
+  [
+   "Fixed",
+   "C3",
+   "Each answer has Edit",
+   "C3"
+  ]
+ ]
+}

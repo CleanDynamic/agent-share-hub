@@ -320,7 +320,8 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
         <p data-testid="progression-eyebrow" style={EYEBROW_LINE}>
           {eyebrow}
         </p>
-        <Dialog.Title ref={title} tabIndex={-1} data-testid="progression-title" style={TITLE}>
+        {/* Focus lands on the question for screen readers; the title is not a control, so it draws no outline (as PartWindow's heading). */}
+        <Dialog.Title ref={title} tabIndex={-1} data-testid="progression-title" style={{ ...TITLE, outline: "none" }}>
           {heading}
         </Dialog.Title>
         {question?.help ? <Hint testId="progression-help">{question.help}</Hint> : null}
