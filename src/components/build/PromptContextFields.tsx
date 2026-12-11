@@ -1,4 +1,4 @@
-/* "What the app added": what the maker can state about a message but not paste. Where it was sent from (an app, an API call, a
+/* "Web search, memory and project files" (was "What the app added" in maker mode; readers still read it as "What the app added"): what the maker can state about a message but not paste. Where it was sent from (an app, an API call, a
    harness by name, or another app by name), whether web search, memory and project files were on, how many earlier messages the
    chat had, and the connectors used (8 at most). The tile shows none of it; the reader's meta line and the copies say it.
 

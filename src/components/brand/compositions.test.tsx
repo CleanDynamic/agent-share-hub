@@ -74,7 +74,7 @@ describe("PartViewer", () => {
     render(viewer({ onTabChange, onModeChange, onCopy }));
     fireEvent.click(screen.getByRole("tab", { name: "Watch it get built" }));
     expect(onTabChange).toHaveBeenCalledWith("built");
-    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
     expect(onModeChange).toHaveBeenCalledWith("run");
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(onCopy).toHaveBeenCalledTimes(1);

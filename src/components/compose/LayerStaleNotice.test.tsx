@@ -173,7 +173,7 @@ describe("the staleness line", () => {
 
     await waitFor(() => expect(notice()).not.toBeNull());
     expect(notice()).toHaveTextContent(/The record changed since/i);
-    expect(notice()).toHaveTextContent(/Run it and Understand it/);
+    expect(notice()).toHaveTextContent(/Use it and Understand it/);
 
     // What pressing costs, before it is pressed.
     expect(notice()).toHaveTextContent(/replaces what is on your build page now/i);
@@ -197,7 +197,7 @@ describe("the staleness line", () => {
 
     renderCompose();
     await waitFor(() => expect(notice()).not.toBeNull());
-    expect(notice()).toHaveTextContent(/since Run it was written/i);
+    expect(notice()).toHaveTextContent(/since Use it was written/i);
 
     generateLayers.mockResolvedValue(regenerated(["run"]));
     fireEvent.click(screen.getByRole("button", { name: /Rewrite it/ }));

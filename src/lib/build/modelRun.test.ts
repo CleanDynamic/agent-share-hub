@@ -101,7 +101,7 @@ describe("SV-27 P4: the served model", () => {
   });
 
   it("has the new words", () => {
-    expect(RUN_COPY.how).toBe("How it was run");
+    expect(RUN_COPY.how).toBe("How the model was set up");
     expect(RUN_COPY.precision).toBe("Precision");
     expect(RUN_COPY.full).toBe("Full precision");
     expect(RUN_COPY.otherHint).toBe("Quant type, for example Q4_K_M");

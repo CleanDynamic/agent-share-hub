@@ -307,7 +307,7 @@ const oneSitting: NodeTree[] = [
     },
     6,
   ),
-  node("o-x4", "code", { source: "npm test", language: "bash", setup: { session: S2, kind: "rule" }, rule: { when: "After a tool runs" } }, 7),
+  node("o-x4", "code", { source: "npm test", language: "bash", setup: { session: S2, kind: "rule" }, rule: { when: "After a tool is called" } }, 7),
   node("o-team", "team", { session: S2 }, 8, {
     title: "Order page team",
     children: [
@@ -428,7 +428,7 @@ const everything: NodeTree[] = [
     { service: "github", setup: { session: E2, kind: "server", loaded: "start" }, server: { type: "http", url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: "${Authorization}" } }, connection: "mcp", runs_at: "web", tools_used: { create_pull_request: 2 } },
     5,
   ),
-  node("e-x4", "code", { source: "npm test", language: "bash", setup: { session: E2, kind: "rule", loaded: "start" }, rule: { when: "After a tool runs" } }, 6),
+  node("e-x4", "code", { source: "npm test", language: "bash", setup: { session: E2, kind: "rule", loaded: "start" }, rule: { when: "After a tool is called" } }, 6),
   node(
     "e-a1",
     "agent_config",

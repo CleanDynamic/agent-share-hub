@@ -104,7 +104,7 @@ describe("SandboxView frame", () => {
   it("lists the twelve Add items in order, then From Library (SV-18), with no session in them (CA-12 P4, CA-15 P9); the three new tiles are live only once their node type is", () => {
     expect(ADD_ITEMS.map((item) => item.name)).toEqual(["Prompt", "Agent", "Decision", "Retrieval", "System prompt", "File", "Dataset", "Tool", "GitHub repository", "Manual step", "Approval", "Code", "Check", "Result", "From Library"]);
     expect(ADD_ITEMS.filter((item) => item.ready).map((item) => item.key)).toEqual(["prompt", "agent", "decision", "file", "tool", "manual", "approval", "code", "check", "result", "library"]);
-    expect(ADD_ITEMS.find((item) => item.key === "code")?.line).toBe("Source code written or run");
+    expect(ADD_ITEMS.find((item) => item.key === "code")?.line).toBe("Source code written or used");
     expect(ADD_ITEMS.find((item) => item.key === "check")).toEqual({ key: "check", name: "Check", line: "Test of part of the build", ready: true });
   });
 

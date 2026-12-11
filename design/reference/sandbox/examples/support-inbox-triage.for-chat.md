@@ -36,7 +36,7 @@ This file was copied from OpenBuilds with "Copy for chat". It holds the build an
 | 8 | Tool | Gmail | |
 | 9 | Result | Support inbox | made by 7 |
 
-### What can run at the same time
+### What can happen at the same time
 
 These pairs have no link between them, so a two-way arrow is allowed: 1 and 4, 1 and 5, 2 and 4, 2 and 5, 7 and 8, S1 and S2.
 
@@ -54,7 +54,7 @@ The map is one filled rectangle on a 12-column grid. You describe it top to bott
 8. Optional box settings: `Stack`, `Across` or `Grid`; `notes left` or `notes right`; `indent N` (up to 3 levels); `fill` and `border` from the palette below; `collapsed`.
 9. Optional lines under a box: `Title:`, `Explanation:`, `Note N:` (a note beside tile N).
 10. `Frame: Part A` on the line under a `## Row` heading draws a frame around that row.
-11. `## Two-way` lists pairs as `1 <-> 4`. Use only pairs from "What can run at the same time".
+11. `## Two-way` lists pairs as `1 <-> 4`. Use only pairs from "What can happen at the same time".
 12. Do not write lines between tiles. They come from the build.
 13. A row can be text only: `- Text · cols 12` with the text on the next line.
 

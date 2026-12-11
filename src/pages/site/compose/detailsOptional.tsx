@@ -429,7 +429,7 @@ export function codeRows(payload: Raw): ExtraRow[] {
       summary: summaryOf(partOfOf(payload) ? PART_OF_LABEL[partOfOf(payload) as PartOf] : null, runsWhereOf(payload)),
       fields: [
         { key: "part_of", label: "Part of", kind: "choice", items: PART_OF.map((value) => ({ value, label: PART_OF_LABEL[value] })) },
-        { key: "runs_where", label: "Where it runs", kind: "line", max: RUNS_WHERE_MAX, placeholder: "e.g. Terminal 2, in the harness folder" },
+        { key: "runs_where", label: "Where it worked", kind: "line", max: RUNS_WHERE_MAX, placeholder: "e.g. Terminal 2, in the harness folder" },
       ],
       values: { part_of: partOfOf(payload) ?? "", runs_where: runsWhereOf(payload) ?? "" },
       toPatch: (v) => ({ part_of: v.part_of || null, runs_where: v.runs_where ?? "" }),

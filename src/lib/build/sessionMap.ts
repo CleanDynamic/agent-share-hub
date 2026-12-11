@@ -59,7 +59,7 @@ export type MapDirection = "horizontal" | "vertical";
 /* ── which tiles use something from which ── */
 
 /** What one tile does with another. */
-export type TileVerb = "uses" | "reads" | "calls" | "tests" | "runs after" | "is defined in";
+export type TileVerb = "uses" | "reads" | "calls" | "tests" | "starts after" | "is defined in";
 
 export interface TileLink {
   /** The tile that uses something. */
@@ -121,7 +121,7 @@ export function tileLinksOf(steps: readonly Step[], files: readonly MapPieceLike
       const code = byId.get(id);
       if (code) add(code, step.id, "calls");
     }
-    if (step.runsWhen && byId.get(step.runsWhen.decision)) add(step, step.runsWhen.decision, "runs after");
+    if (step.runsWhen && byId.get(step.runsWhen.decision)) add(step, step.runsWhen.decision, "starts after");
     for (const id of step.definedIn ?? []) add(step, id, "is defined in");
   }
   return out;

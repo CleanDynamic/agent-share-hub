@@ -107,7 +107,7 @@ describe("the List's Deployment section", () => {
   const tiles = deploymentTilesOf(tree);
 
   it("is unnumbered, in order, with its meta line", () => {
-    expect(deploymentSectionMeta(tiles)).toBe("Runs on Mac Mini · 3 parts");
+    expect(deploymentSectionMeta(tiles)).toBe("Works on Mac Mini · 3 parts");
     render(<DeploymentSection tiles={tiles} steps={[{ id: "a1", kind: "agent", number: "1", title: "Assistant", defaultTitle: "Agent 1" }]} sessionNumber={() => 3} selectedId={null} phone={false} onOpen={vi.fn()} />);
     const section = screen.getByRole("region", { name: "Deployment" });
     expect(within(section).getAllByTestId("deployment-row").map((row) => row.getAttribute("data-tile-id"))).toEqual(["h1", "k1", "c1"]);

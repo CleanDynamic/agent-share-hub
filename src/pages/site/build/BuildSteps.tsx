@@ -44,6 +44,7 @@ import { flashOutline } from "@/components/post/RefLinks";
 import { borderFor } from "@/lib/theme/partColour";
 import { groupKey, groupKind, resultHoldsWord, shownGroups, type SessionGroup } from "@/lib/build/graph";
 import { parseRefTo, refTo } from "@/lib/build/thread";
+import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { Step } from "@/lib/build/graph";
 import { sessionHeadline, shortDate } from "@/lib/build/readerSteps";
 import type { NeedGroup, NeedRow, ReaderFile, ReaderStep } from "@/lib/build/readerSteps";
@@ -132,7 +133,7 @@ export function headNote(steps: readonly ReaderStep[]): string {
   if (at < 0) return "copy each step into the chat it names";
   const word = steps[at].step.kind === "team" ? "team" : "agent";
   const before = steps.slice(0, at).map((entry) => entry.step.number);
-  return before.length > 0 ? `${stepList(before)} set it up · the ${word} then runs by itself` : `the ${word} runs by itself`;
+  return before.length > 0 ? `${stepList(before)} set it up · the ${word} then works by itself` : `the ${word} works by itself`;
 }
 
 export interface StepsListProps {
@@ -663,6 +664,43 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked?.n]);
 
+  /* SW-03a P6 (README Decision 12): `#node-<id>` of a tile inside a step. Under 1024 the group is scrolled to (`useStepsList`) and
+     the tile's window opens (the phone sheet under 768), its footer reading "Back to Step 2", which opens the step's window. At 1024
+     and up Details stands beside the List, so the tile is selected and Details shows it. */
+  const [backToStep, setBackToStep] = useState<string | null>(null);
+  const tileFocusKey = view.focus && !view.focus.head && !view.focus.open ? `${view.focus.id}:${view.focus.n}` : null;
+  useEffect(() => {
+    const at = view.focus;
+    if (!tileFocusKey || !at) return;
+    const group = groupOfTile(steps, at.id);
+    if (!group) return;
+    if (detailsShown) {
+      select(at.id);
+      return;
+    }
+    shown.current = at.id;
+    setBackToStep(group);
+    if (windowPrompts(raw).some((step) => step.id === at.id)) setOpen(at.id);
+    else setPart(refTo({ kind: "node", id: at.id }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tileFocusKey]);
+  const groupNumber = backToStep ? flat.get(backToStep)?.step.number : undefined;
+  const backToGroup =
+    backToStep && groupNumber
+      ? {
+          label: STEP_GROUP_COPY.backTo(groupNumber),
+          onBack: () => {
+            const group = backToStep;
+            setBackToStep(null);
+            setOpen(null);
+            setPart(null);
+            shown.current = group;
+            if (windowPrompts(raw).some((step) => step.id === group)) setOpen(group);
+            else setPart(refTo({ kind: "node", id: group }));
+          },
+        }
+      : null;
+
   /** Back to the post was pressed: the post takes focus as the window lets it go. */
   const backTo = view.onBackToPost;
   const openKey = view.focus?.open ? `${view.focus.open}:${view.focus.n}` : null;
@@ -906,7 +944,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         onClose={() => {
           setOpen(null);
           setFromPost(false);
+          setBackToStep(null);
         }}
+        backTo={open && backToStep && open !== backToStep ? backToGroup : null}
         onNavigate={setOpen}
         onGo={goPart}
         fromPost={fromPost}
@@ -920,9 +960,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         open={part}
         fromPost={fromPost}
         onBackToPost={back}
+        backTo={part && backToStep && parseRefTo(part)?.id !== backToStep ? backToGroup : null}
         onClose={() => {
           setPart(null);
           setFromPost(false);
+          setBackToStep(null);
         }}
         onGo={goPart}
         setupItems={view.setupItems}

@@ -305,7 +305,7 @@ describe("BF-01 empty values", () => {
       expect(cell.textContent).toBe("0");
       expect(within(cell).queryByTestId("empty-value")).toBeNull();
     }
-    expect(cellIn("Cost to run").textContent).toBe("Not measured");
+    expect(cellIn("Cost to use").textContent).toBe("Not measured");
   });
 
   it("no cell in the table is blank", () => {
@@ -481,7 +481,7 @@ describe("the grouped chooser", () => {
   // The names are today's: BF-10 Part 1 (one set of names) stopped at A5, so Confirmed, Open and Tools keep theirs.
   it("Identity holds Build (locked) and Posted; Use holds Rebuilds and Likes; Classification holds Model among its facets; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
     openChooser();
-    expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to run"]);
+    expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to use"]);
     expect((within(screen.getByRole("group", { name: "Shown, in order" })).getByRole("checkbox", { name: "Build" }) as HTMLInputElement).disabled).toBe(true);
     expect(namesIn("Identity")).toEqual(["Posted"]);
     expect(namesIn("Rebuilds and likes")).toEqual(["Likes"]);

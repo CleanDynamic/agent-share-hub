@@ -199,7 +199,7 @@ describe("Facets shown", () => {
     const onFacets = vi.fn();
     draw((p) => ({ ...p, facets: ["cost"] as Facet[], onFacets }));
     open();
-    const last = screen.getByRole("checkbox", { name: "Cost to run" }) as HTMLInputElement;
+    const last = screen.getByRole("checkbox", { name: "Cost to use" }) as HTMLInputElement;
     expect(last.disabled).toBe(true);
     fireEvent.click(last);
     expect(onFacets).not.toHaveBeenCalled();

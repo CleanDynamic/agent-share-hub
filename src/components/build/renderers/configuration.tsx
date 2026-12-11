@@ -54,7 +54,7 @@ export const CONFIGURATION_COPY = {
   tools: "Available tools",
   limits: "Limits",
   output: "Output and destination",
-  sample: "Sample run",
+  sample: "Sample transcript",
   none: "·",
 } as const;
 
@@ -179,7 +179,7 @@ export function AgentConfigRenderer(props: NodeProps) {
 
         {typeof passing === "number" && typeof total === "number" ? (
           <Caption>
-            {`Tests ${formatNumber(passing)}/${formatNumber(total)}${runAt ? `, run ${runAt}` : ""}`}
+            {`Tests ${formatNumber(passing)}/${formatNumber(total)}${runAt ? `, on ${runAt}` : ""}`}
           </Caption>
         ) : null}
 

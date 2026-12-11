@@ -56,6 +56,8 @@ SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its in
 | Setup | What was in place for a whole session | context |
 | Built in this session | Agents, teams and other pieces a session made | children |
 | Trigger | The event that started a step with no words, such as a new ticket | run |
+| Describe it | The optional first screen of a window that asks one question per screen; the builder's own words fill the answers it finds | AI fill |
+| progression | A window that asks one question per screen. A word for code and prompts only, never on screen | wizard (on screen) |
 
 SW-05: the instruction is a Prompt for every harness, and a step started by an event with no words is a Trigger, its event as its title (`STEP_KIND_COPY` in `src/lib/build/stepKind.ts`). Setup sits on the session's head; what a session built sits below its steps, unnumbered, "Made by Step 3" (`placementOf` in `src/lib/build/placement.ts`). A piece without a number is named by its title and where it sits: "Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup" (`pieceLabel`).
 

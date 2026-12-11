@@ -9,13 +9,16 @@
    the replier's own: each of those rows is `aria-disabled`, its name in `--text-disabled`, with `Mention instead` at its right,
    which puts the maker's @handle in the box. `open` and `size` start the picker open at a size (the Wall's Reply with a build). */
 
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { Segmented } from "@/components/brand/Segmented";
+import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PostControl } from "@/components/post/postControls";
-import { groupAttachable, labelAttachable, listAttachableWork, postKey, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
+import { attachableKey, attachRowLabel, groupAttachable, labelAttachable, listAttachableWork, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
+import { stepsThenTiles } from "@/lib/openbuilds/attachLabels";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { hoverFill } from "@/lib/theme/refinedControl";
@@ -30,7 +33,8 @@ const SIZES: readonly { value: WorkSize; label: string }[] = [
   { value: "step", label: "Step" },
 ];
 
-export const attachableKey = (userId: string, size: WorkSize, query: string) => postKey("listAttachableWork", userId, size, query);
+/** SW-03b P1: the popover keeps this far inside the window, as the site's other popovers do. */
+export const ATTACH_COLLISION_PADDING = 16;
 
 const rowBox: CSSProperties = { boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", height: 32, padding: "0 8px", border: 0, borderRadius: 6, fontFamily: FIGTREE, fontSize: 13, textAlign: "left" };
 
@@ -39,7 +43,7 @@ function MentionRow({ work, onMention }: { work: LabelledWork; onMention: (handl
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <div aria-disabled="true" style={{ ...rowBox, color: t.textDisabled, cursor: "default" }}>
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: t.textDisabled }}>{work.label}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: t.textDisabled }}>{attachRowLabel(work)}</span>
       {work.handle ? (
         <button
           type="button"
@@ -55,16 +59,18 @@ function MentionRow({ work, onMention }: { work: LabelledWork; onMention: (handl
   );
 }
 
-function Row({ work, onPick }: { work: LabelledWork; onPick: (work: LabelledWork) => void }) {
+function Row({ work, onPick, phone }: { work: LabelledWork; onPick: (work: LabelledWork) => void; phone: boolean }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <button
       type="button"
+      data-testid="attach-row"
+      data-part-of={work.partOf ?? undefined}
       onClick={() => onPick(work)}
       {...handlers}
-      style={{ ...rowBox, background: state.hovered ? hoverFill() : "none", color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
+      style={{ ...rowBox, ...(phone ? { height: 44, fontSize: 15 } : null), background: state.hovered ? hoverFill() : "none", color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
     >
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{work.label}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachRowLabel(work)}</span>
       {work.context ? <span style={{ flexShrink: 0, maxWidth: "45%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: t.label }}>{work.context}</span> : null}
     </button>
   );
@@ -91,14 +97,20 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
     enabled: open,
     placeholderData: keepPreviousData,
   });
-  const groups = groupAttachable(work.data ?? []);
+  /* SW-03a P4: each step, then its tiles under it. */
+  const groups = groupAttachable(work.data ?? []).map((group) => (size === "step" ? { ...group, rows: stepsThenTiles(group.rows) } : group));
+  const phone = useIsPhone();
+  /* SW-03b P1: the sheet closes onto the button that opened it, even after a tap that did not focus it (Safari's). */
+  const opener = useRef<HTMLButtonElement>(null);
+  const backToOpener = (event: Event) => {
+    const active = document.activeElement;
+    const moved = active && active !== document.body && !active.closest('[role="dialog"]');
+    if (moved || !opener.current?.isConnected) return;
+    event.preventDefault();
+    opener.current.focus();
+  };
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <PostControl aria-haspopup="dialog">Attach work</PostControl>
-      </PopoverTrigger>
-      <PopoverContent align="start" style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
+  const content = (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <Segmented label="Size of work" items={SIZES} value={size} onChange={(value) => setSize(value as WorkSize)} size={28} fontSize={13} fullWidth />
           <input
@@ -108,7 +120,8 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
             onChange={(event) => setQuery(event.target.value)}
             style={{ boxSizing: "border-box", width: "100%", height: 32, padding: "0 10px", borderRadius: 6, border: `1px solid ${t.controlBorder}`, background: t.well, color: t.text, fontFamily: FIGTREE, fontSize: 15 }}
           />
-          <div style={{ maxHeight: 320, overflowY: "auto" }}>
+          {/* SW-03b P1: on a phone the sheet's body is the one scroller; the popover keeps its own. */}
+          <div data-testid="attach-list" style={phone ? undefined : { maxHeight: 320, overflowY: "auto" }}>
             {work.isError ? (
               /* G30: the shared failed state, with Try again. */
               <div style={{ padding: 8 }}>
@@ -138,6 +151,7 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
                       <Row
                         key={[row.size, row.buildId, row.nodeId, row.partKey, row.sessionKey].join("|")}
                         work={row}
+                        phone={phone}
                         onPick={(picked) => {
                           setOpen(false);
                           onPick(picked);
@@ -150,6 +164,29 @@ export function AttachPicker({ userId, onPick, reply, open: startOpen = false, s
             )}
           </div>
         </div>
+  );
+
+  /* SW-03a P4: on a phone the picker is the site's phone menu (the bottom sheet), with the same rows and the same indent. */
+  if (phone) {
+    return (
+      <>
+        <PostControl ref={opener} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+          Attach work
+        </PostControl>
+        <PhoneBottomSheet open={open} onOpenChange={setOpen} title="Attach work" height="half" dirty={false} onCloseAutoFocus={backToOpener}>
+          <div style={{ padding: "0 12px 12px" }}>{content}</div>
+        </PhoneBottomSheet>
+      </>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <PostControl aria-haspopup="dialog">Attach work</PostControl>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={ATTACH_COLLISION_PADDING} style={{ width: 360, maxWidth: "calc(100vw - 32px)", padding: 12, zIndex: 80 }} aria-label="Attach work">
+        {content}
       </PopoverContent>
     </Popover>
   );

@@ -38,7 +38,7 @@ describe("helpers (CA-13 P6)", () => {
 
   it("says what helpers saved only when before and after are in tokens", () => {
     const tokens: Helper[] = [{ provider: "scaledown", job: "compress", did: { before: 400_000, after: 90_000, unit: "tokens", source: "maker" } }];
-    expect(helperSavingsLine(tokens)).toBe("Helpers cut about 310k tokens a run");
+    expect(helperSavingsLine(tokens)).toBe("Helpers cut about 310k tokens each time");
     expect(helperSavingsLine(helpersOf(raw))).toBeNull();
   });
 

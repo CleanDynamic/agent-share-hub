@@ -98,10 +98,10 @@ describe("pickerRows for a step (CA-02)", () => {
     expect(ids(pickerRows({ ...prompt, inBuild: ["Hermes Agent", "Claude"] })).slice(0, 1)).toEqual(["claude"]);
   });
 
-  it("still shows a named tool that runs prompts by itself, last, unavailable but pickable, with where it goes", () => {
+  it("still shows a named tool that answers prompts by itself, last, unavailable but pickable, with where it goes", () => {
     const rows = pickerRows({ ...prompt, query: "hermes" });
     expect(rows[0]).toEqual({ kind: "tool", tool: TOOLS.find((t) => t.id === "hermes-agent"), unavailable: true, pickable: true, line: TOOL_PICKER_COPY.runsItself("Hermes Agent") });
-    expect(TOOL_PICKER_COPY.runsItself("Hermes Agent")).toBe("Hermes Agent runs prompts by itself. Add it as an agent.");
+    expect(TOOL_PICKER_COPY.runsItself("Hermes Agent")).toBe("Hermes Agent answers prompts by itself. Add it as an agent.");
     const mixed = pickerRows({ ...prompt, query: "ma", expanded: true });
     const manus = mixed.findIndex((r) => r.kind === "tool" && r.tool.id === "manus");
     const gamma = mixed.findIndex((r) => r.kind === "tool" && r.tool.id === "gamma");

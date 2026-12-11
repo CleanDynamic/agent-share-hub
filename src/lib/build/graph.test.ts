@@ -946,9 +946,9 @@ describe("a check is a step (CA-03 P5)", () => {
     await expect(addCheck(BUILD, [], { ...base, tested: "x".repeat(281) })).rejects.toThrow("Test description: 280 characters max");
     await expect(addCheck(BUILD, [], { ...base, passing: "x".repeat(281) })).rejects.toThrow("Pass criteria: 280 characters max");
     await expect(addCheck(BUILD, [], { ...base, onFail: "x".repeat(601) })).rejects.toThrow("Failure notes: 600 characters max");
-    await expect(addCheck(BUILD, [], { ...base, passed: 1.5 })).rejects.toThrow("Runs: whole numbers, 0 to 10,000");
-    await expect(addCheck(BUILD, [], { ...base, total: 10_001 })).rejects.toThrow("Runs: whole numbers, 0 to 10,000");
-    await expect(addCheck(BUILD, [], { ...base, passed: -1 })).rejects.toThrow("Runs: whole numbers, 0 to 10,000");
+    await expect(addCheck(BUILD, [], { ...base, passed: 1.5 })).rejects.toThrow("Rounds: whole numbers, 0 to 10,000");
+    await expect(addCheck(BUILD, [], { ...base, total: 10_001 })).rejects.toThrow("Rounds: whole numbers, 0 to 10,000");
+    await expect(addCheck(BUILD, [], { ...base, passed: -1 })).rejects.toThrow("Rounds: whole numbers, 0 to 10,000");
     await expect(addCheck(BUILD, [], { ...base, runAt: "2026-02-30" })).rejects.toThrow("Format: 2026-10-12");
     await expect(addCheck(BUILD, [work], { ...base, testedStep: "gone" })).rejects.toThrow("That is not a step of this build.");
     expect(upsertNode).not.toHaveBeenCalled();
@@ -987,8 +987,8 @@ describe("a check is a step (CA-03 P5)", () => {
   });
 
   it("says its status: every run passed or not, and since when", () => {
-    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Passed 14 of 14 runs · since 12 Oct" });
-    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Passed 13 of 14 runs" });
+    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Passed 14 of 14 rounds · since 12 Oct" });
+    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Passed 13 of 14 rounds" });
     expect(checkStatus({ passed: null, total: 14, runAt: null })).toBeNull();
   });
 

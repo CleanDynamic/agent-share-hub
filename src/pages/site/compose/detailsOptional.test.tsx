@@ -110,7 +110,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(datasetRows({ description: "d", format: "CSV", record_count: 1200, columns: ["a", "b"] }).map((r) => [r.name, r.summary]).slice(0, 3)).toEqual([["Format", "CSV"], ["Record count", "1,200"], ["Columns", "a, b"]]);
     expect(datasetRows({ description: "d", use: "retrieval", chunk_strategy: "By paragraph", chunk_size: 512 }).map((r) => r.name)).toContain("Chunking");
     expect(datasetRows({ description: "d", use: "training" }).map((r) => r.name)).not.toContain("Chunking");
-    expect(repoRows({ url: "github.com/acme/shop", ownership: "third_party", pin: { kind: "tag", value: "v1" } }).map((r) => r.name)).toEqual(["Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(repoRows({ url: "github.com/acme/shop", ownership: "third_party", pin: { kind: "tag", value: "v1" } }).map((r) => r.name)).toEqual(["Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
     expect(repoRows({ url: "github.com/me/mine", ownership: "owned" }).map((r) => r.name)).not.toContain("Modifications");
     expect(repoRows({ url: "not a url" })).toEqual([]);
   });
@@ -276,7 +276,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(retrieved.textContent).toContain("MIT · reuse permitted");
     expect(retrieved.textContent).toContain("Possibly unmaintained");
     expect(screen.queryByText("Visibility")).toBeNull();
-    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
     openRow("Third-party repository");
     expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
   });
@@ -303,7 +303,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a repository's run instructions say to name keys, never paste values", () => {
     windowFor([node("rp", "repo", { step: true, url: "github.com/acme/shop", ownership: "owned" })], "rp");
-    openRow("Run instructions");
+    openRow("How to use it");
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
   });
 

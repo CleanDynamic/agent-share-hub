@@ -18,7 +18,7 @@ describe("SV-30 P9: what code belongs to", () => {
     for (const part of ["app", "eval_harness", "ci", "setup"]) expect(cleanExtras("code", { part_of: part })).toEqual({ part_of: part });
     expect(cleanExtras("code", { part_of: "other" })).toEqual({ part_of: null });
     expect(cleanExtras("code", { runs_where: " Terminal 2, in the harness folder " })).toEqual({ runs_where: "Terminal 2, in the harness folder" });
-    expect(() => cleanExtras("code", { runs_where: "x".repeat(41) })).toThrow("Where it runs: 40 characters max");
+    expect(() => cleanExtras("code", { runs_where: "x".repeat(41) })).toThrow("Where it worked: 40 characters max");
   });
   it("says it as one line, and reads unset as before", () => {
     expect(partLine({ partOf: "eval_harness", runsWhere: "Terminal 2, in the harness folder" })).toBe("Eval harness · Terminal 2, in the harness folder");
@@ -44,7 +44,7 @@ describe("SV-30 P9: what code belongs to", () => {
     ];
     const text = setupPromptOf("pipeline", { tree }).text;
     expect(text).toContain("Add this to the eval harness, not the app (run-evals.sh):");
-    expect(text).toContain("It runs in: Terminal 2, in the harness folder.");
+    expect(text).toContain("It works in: Terminal 2, in the harness folder.");
     expect(text).toContain("Add this to the app (start.sh):");
     expect(copyTogether(buildSteps([code("a", 1, { part_of: "app" })])[0])).toContain("npm run evals");
   });

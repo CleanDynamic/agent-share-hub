@@ -26,7 +26,7 @@ import { WorkTile } from "@/components/social/CommentWork";
 import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tilesOf } from "@/components/post/postCardModel";
 import { LineUpTable } from "@/pages/site/openbuilds/LineUpSteps";
-import { lineUpOf } from "@/pages/site/openbuilds/postModel";
+import { lineUpOfFixture, payloadOf, rowsOf } from "@/dev/fixtures/lineUpFixture";
 import { tileView } from "@/dev/fixtures/detailsKinds";
 import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree, groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
 import { changeSet, serialiseChangeSet } from "@/lib/build/rebuild";
@@ -62,6 +62,7 @@ import { BuildSelectionContext, useBuildSelection } from "@/pages/site/compose/u
 import { savedItemRow } from "@/pages/site/library/libraryModel";
 
 import { person, row } from "./ConnectedComments";
+import { FollowUpPlaces, TileLinkShot } from "./ConnectedGroupedFollowUp";
 
 const none = () => undefined;
 const no = async () => false;
@@ -95,7 +96,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-function ComposerList({ steps, groups, making, phone, selectedId, tree }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[] }) {
+export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"] }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -113,6 +114,7 @@ function ComposerList({ steps, groups, making, phone, selectedId, tree }: { step
     built: tree ? Object.fromEntries(builtBySession(tree, steps)) : undefined,
     setupEntries: tree ? Object.fromEntries(setupEntriesOf(tree)) : undefined,
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
+    rebuildMarks,
     onSelect: none,
     onRename: none,
     onMove: none,
@@ -237,9 +239,9 @@ export function LiveGroupsShot({ phone }: { phone: boolean }) {
 }
 
 /** A dev label over each place, so a picture says what it shows. */
-function Place({ name, children }: { name: string; children: ReactNode }) {
+export function Place({ name, children, wide = false }: { name: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section data-testid="grouped-place" data-place={name} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+    <section data-testid="grouped-place" data-place={name} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
       <h2 style={{ margin: 0, fontSize: 13, fontWeight: 500, color: t.text2 }}>{name}</h2>
       {children}
     </section>
@@ -264,32 +266,6 @@ export function GroupsShot({ phone }: { phone: boolean }) {
 
 /** SW-03: the top-level nodes each shown step's build page List draws: the step, what it was sent with and what it made. */
 const STEP_TREE_IDS: Readonly<Record<string, readonly string[]>> = { g1: ["g1", "g4", "g5"], g8: ["g6", "g7", "g8"] };
-
-/** Every node of a tree, flat. */
-const flatTree = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) => [node, ...flatTree(node.children ?? [])]);
-const payloadOf = (node: NodeTree) => (node.payload ?? {}) as Record<string, unknown>;
-
-/** SW-03: the rows a feed card and Line up steps read, from a tree (`CardNode`, `LineStepRow`). */
-function rowsOf(tree: readonly NodeTree[], buildId: string) {
-  return flatTree(tree).map((node) => {
-    const payload = payloadOf(node);
-    return { id: node.id, build_id: buildId, parent_id: node.parent_id, type: node.type, title: node.title, position: node.position, is_gap: false, tested: payload.tested ?? null, setup: payload.setup ?? null, step: payload.step ?? null, text: typeof payload.text === "string" ? payload.text : null, source: typeof payload.source === "string" ? payload.source : null, session: typeof payload.session === "string" ? payload.session : null, made_by: typeof payload.made_by === "string" ? payload.made_by : null, usage: payload.usage ?? null, own_step: payload.own_step ?? null };
-  });
-}
-
-/** SW-03: Line up steps over two replies: one rebuilt from the grouped build, one made before SW-02 (every step a group of one). */
-function lineUpOfFixture() {
-  const reply = (id: string, buildId: string) => ({ id, authorId: id, author: { name: id, handle: id, avatarUrl: null }, attachments: [{ kind: "build", buildId }], replies: [], pinnedBy: null, pinnedAt: null, createdAt: "2026-12-01T00:00:00Z" });
-  const thread = { ...reply("maya", "post"), replies: [reply("kit", "kit"), reply("jo", "jo")] };
-  const edited = groupedTree.map((node) => (node.id === "g8" ? { ...node, children: node.children.map((child) => ({ ...child, payload: { ...payloadOf(child), source: "KeyError: 'refunds'" } as NodeTree["payload"] })) } : node));
-  const facts = new Map(["kit", "jo"].map((id) => [id, { id, slug: id, title: id, status: "published", creatorId: id, parentBuildId: "post", sourceHandle: "maya" }]));
-  const steps = new Map([
-    ["post", rowsOf(groupedTree, "post")],
-    ["kit", rowsOf(edited, "kit")],
-    ["jo", rowsOf(groupedLooseTree(), "jo")],
-  ]);
-  return lineUpOf(thread as never, "post", { steps, facts } as never);
-}
 
 /**
  * SW-03: a step (Step 2 by default, `&step=1` for Step 1) in every place inventory table 5 lists. The List draws the whole group;
@@ -320,6 +296,9 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
   const saved: LibrarySavedItem = { id: "e2", kind: "step", buildId: GROUPED_BUILD.id, ref: one.id, snapshot: { ...snapshot, source: { buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, buildSlug: GROUPED_BUILD.slug, makerId: null, number: Number(one.number) } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 3_600_000).toISOString() };
   const strip = useMemo(() => tilesOf(rowsOf(tree, GROUPED_BUILD.id) as never, null).tiles, [tree]);
   const lineUp = useMemo(lineUpOfFixture, []);
+  /* SW-03a: `&link=g3` is Step 1.3's address on the build page, at the window's width. */
+  const link = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("link") : null;
+  if (link) return <TileLinkShot phone={phone} tree={tree} making={making} id={link} />;
   return (
     <div data-testid="grouped-everywhere" style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "repeat(auto-fit, minmax(380px, 1fr))", gap: 32, alignItems: "start" }}>
       <Place name="Composer, List">
@@ -357,6 +336,8 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
           <LineUpTable lineUp={lineUp} />
         </Place>
       )}
+      {/* SW-03a: the six pieces SW-03 left over. */}
+      <FollowUpPlaces phone={phone} tree={tree} making={making} />
     </div>
   );
 }

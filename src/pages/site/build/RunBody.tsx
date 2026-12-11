@@ -294,7 +294,7 @@ export function RunBody({
 
   if (way === "words" && words) {
     return (
-      <section data-testid="build-run" aria-label="Run it yourself" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <section data-testid="build-run" aria-label="Use it yourself" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {head}
         <LayerSteps layer={words} phone={phone} onOpenPart={onOpenPart} />
         {region}
@@ -304,15 +304,15 @@ export function RunBody({
 
   if (steps.length === 0 && prerequisites.length === 0) {
     return (
-      <section data-testid="build-run" aria-label="Run it yourself" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <section data-testid="build-run" aria-label="Use it yourself" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {head}
-        <p style={{ margin: 0, color: t.text2 }}>Nothing in this build is runnable yet: none of its parts is one a reader copies and runs.</p>
+        <p style={{ margin: 0, color: t.text2 }}>Nothing in this build is ready to use yet: none of its parts is one a reader copies and uses.</p>
       </section>
     );
   }
 
   return (
-    <section data-testid="build-run" aria-label="Run it yourself" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <section data-testid="build-run" aria-label="Use it yourself" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {head}
 
       {prerequisites.length > 0 ? (

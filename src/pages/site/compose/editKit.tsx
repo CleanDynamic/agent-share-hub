@@ -237,7 +237,7 @@ export function RuntimeBlocks({ view, phone, handlers }: { view: DetailsView; ph
         </Block>
       ) : null}
       {runtime.runsWhen && handlers.onRunsWhen && view.kind !== "prompt" ? (
-        <Block label="Runs when" testId="edit-runs-when">
+        <Block label="Only when" testId="edit-runs-when">
           <RunsWhenField key={`${id}:when:${runtime.runsWhen.currentLabel ?? ""}`} view={runtime.runsWhen} phone={phone} onChange={(next) => handlers.onRunsWhen?.(id, next)} />
         </Block>
       ) : null}
@@ -461,7 +461,7 @@ export function PromptEdits({ view, handlers, phone, session, hideModel = false 
       </Block>
       )}
       {view.modelRun && handlers.onModelRun ? (
-        <Block label="How it was run" testId="edit-model-run">
+        <Block label="How the model was set up" testId="edit-model-run">
           <ModelRunFields id={view.id} run={view.modelRun.run} hosts={view.modelRun.hosts} phone={phone} onChange={(run) => handlers.onModelRun?.(view.id, run)} />
         </Block>
       ) : null}

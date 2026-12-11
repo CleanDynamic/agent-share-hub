@@ -203,7 +203,7 @@ export function settingsRowsOf(step: Step): { label: string; value: string }[] {
     case "code":
       add("Language", step.language);
       add("File", step.filename);
-      add("Runs", step.runsWhere);
+      add("Where it worked", step.runsWhere);
       break;
     case "check":
       add("Method", step.check?.method ? CHECK_METHOD_LABEL[step.check.method] : null);
@@ -211,7 +211,7 @@ export function settingsRowsOf(step: Step): { label: string; value: string }[] {
       break;
     case "tool":
       add("Connection", step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null);
-      add("Runs", step.app?.runsAt === "local" ? "On this computer" : step.app?.runsAt === "web" ? "On the web" : null);
+      add("Where it worked", step.app?.runsAt === "local" ? "On this computer" : step.app?.runsAt === "web" ? "On the web" : null);
       break;
     case "manual":
       add("Where", step.where?.name);

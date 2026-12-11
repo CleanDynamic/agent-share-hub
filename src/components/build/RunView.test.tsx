@@ -1,4 +1,4 @@
-// Acceptance cover for the Run it yourself tab (NS-P06).
+// Acceptance cover for the Use it yourself tab (NS-P06).
 //
 // The fixture is the seeded build's shape: copyable and non-copyable nodes
 // mixed through three levels, prerequisites nested rather than convenient,

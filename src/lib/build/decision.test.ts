@@ -85,13 +85,13 @@ describe("copy as a request", () => {
   });
 });
 
-describe("Runs when", () => {
+describe("Only when", () => {
   it("reads and words a choice, a rating and a yes or no", () => {
     const choice = runsWhenOf({ decision: "d", question: "team", is: ["billing", "support"] })!;
-    expect(runsWhenLabel(choice, team)).toBe("Runs when team is billing or support");
+    expect(runsWhenLabel(choice, team)).toBe("Only when team is billing or support");
     expect(branchHead(choice, team)).toBe("If team is billing or support");
-    expect(runsWhenLabel(runsWhenOf({ decision: "d", question: "tone", is: { atLeast: 1 } })!, tone)).toBe("Runs when tone is Annoyed or more");
-    expect(runsWhenLabel(runsWhenOf({ decision: "d", question: "escalation", is: { yes: true } })!, esc)).toBe("Runs when escalation is yes");
+    expect(runsWhenLabel(runsWhenOf({ decision: "d", question: "tone", is: { atLeast: 1 } })!, tone)).toBe("Only when tone is Annoyed or more");
+    expect(runsWhenLabel(runsWhenOf({ decision: "d", question: "escalation", is: { yes: true } })!, esc)).toBe("Only when escalation is yes");
     expect(runsWhenOf({ decision: "d" })).toBeNull();
     expect(runsWhenOf({ decision: "d", question: "q", is: [] })).toBeNull();
   });

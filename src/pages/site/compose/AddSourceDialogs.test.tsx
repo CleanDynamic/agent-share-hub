@@ -294,7 +294,7 @@ describe("Add › GitHub repository", () => {
     expect(screen.getByLabelText("Deployed URL")).toBeTruthy();
     expect(screen.queryByText("Third-party repository", { selector: "[data-testid=optional-title]" })).toBeNull();
     // SW-10: Description and the builder's own facts are closed rows now, before the ones that were Optional.
-    expect(rowNames()).toEqual(["Description", "Visibility", "Generated with", "Deployed URL", "Pinned version", "Path", "Key files", "Run instructions"]);
+    expect(rowNames()).toEqual(["Description", "Visibility", "Generated with", "Deployed URL", "Pinned version", "Path", "Key files", "How to use it"]);
   });
 
   it("offers Modifications only for a third party's repository", () => {
@@ -308,14 +308,14 @@ describe("Add › GitHub repository", () => {
     const props = open();
     type("Repository URL", "github.com/acme/shop");
     owner("Builder's existing repository");
-    openRow("Run instructions");
+    openRow("How to use it");
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
-    type("Run instructions", "npm ci\nAPI_KEY=abcdefghijklmnopqrstuvwxyz");
+    type("How to use it", "npm ci\nAPI_KEY=abcdefghijklmnopqrstuvwxyz");
     fireEvent.click(add());
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe(REPO_DIALOG_COPY.runSecret);
     expect(screen.getByRole("alert").textContent).not.toContain("abcdefghijklmnopqrstuvwxyz");
-    type("Run instructions", "npm ci\nexport API_KEY=$API_KEY");
+    type("How to use it", "npm ci\nexport API_KEY=$API_KEY");
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ run: ["npm ci", "export API_KEY=$API_KEY"] }));
   });

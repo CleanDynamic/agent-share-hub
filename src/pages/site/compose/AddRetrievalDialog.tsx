@@ -136,7 +136,7 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddRetrievalDialog
                 <FieldInput phone={phone} mono width={NARROW.date} aria-label={`${RETRIEVAL_DIALOG_COPY.recallK} of figure ${at + 1}`} inputMode="numeric" maxLength={4} value={row.k} placeholder="30" onChange={(event) => setRow(at, { k: digits(event.target.value) })} />
                 <FieldInput phone={phone} mono width={NARROW.date} aria-label={`${RETRIEVAL_DIALOG_COPY.recallValue} of figure ${at + 1}`} inputMode="decimal" maxLength={5} value={row.percent} placeholder="99.2" onChange={(event) => setRow(at, { percent: decimal(event.target.value) })} />
                 <LabelText>%</LabelText>
-                <SegmentedField<"run" | "maker"> label={`Where figure ${at + 1} came from`} phone={phone} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={row.source === "run" ? "run" : "maker"} onChange={(source) => setRow(at, { source })} />
+                <SegmentedField<"run" | "maker"> label={`Where figure ${at + 1} came from`} phone={phone} items={[{ value: "run", label: "Measured" }, { value: "maker", label: "Builder's figure" }]} value={row.source === "run" ? "run" : "maker"} onChange={(source) => setRow(at, { source })} />
                 <TextLink phone={phone} aria-label={`Remove figure ${at + 1}`} onClick={() => setRecall(recall.filter((_, i) => i !== at))}>
                   Remove
                 </TextLink>

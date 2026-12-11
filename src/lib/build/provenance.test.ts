@@ -4,7 +4,7 @@
 // cases differ in exactly the way that matters — a new build states the whole
 // record, an existing draft that had nothing gets the honest "mixed", and an
 // existing draft that had something keeps every key it had. The silence,
-// because this write runs after the creator's conversation is already safely in
+// because this write starts after the creator's conversation is already safely in
 // their draft, so a failure here must never surface as a failed claim, and must
 // never put anything in a log but a code and an id.
 

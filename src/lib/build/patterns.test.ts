@@ -39,7 +39,7 @@ describe("buildPatterns (CA-13 P10)", () => {
   });
 
   it("words them for the facts line", () => {
-    expect(patternsLine(["router", "long-running"])).toBe("Uses a router · Long-running agent");
+    expect(patternsLine(["router", "long-running"])).toBe("Uses a router · Agent that keeps going");
     expect(patternsLine([])).toBe("");
   });
 });

@@ -44,6 +44,8 @@ export interface WallBuildFacts {
 
 /** A top-level step, with the words Line up steps compares. */
 export interface LineStepRow {
+  /** SW-11a: an agent's system prompt, compared as its own row "System prompt". */
+  system_prompt?: string | null;
   id: string;
   build_id: string;
   parent_id: string | null;
@@ -121,7 +123,7 @@ const REACTION_ROWS = 2000;
 
 const FACT_COLUMNS = "id, slug, title, status, creator_id, parent_build_id, source_handle_at_fork";
 const LINE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, source:payload->>source, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
+  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, system_prompt:payload->>system_prompt, source:payload->>source, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
 
 /** The published builds the post and its replies attach by reference (a copy from a draft carries its own snapshot). */
 export function attachedBuildIds(posts: readonly Post[]): string[] {

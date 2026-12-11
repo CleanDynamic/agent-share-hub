@@ -161,7 +161,7 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Path", "Folder or file, if only part was used"],
       ["Modifications", "Changes from the original"],
       ["Key files", "README, CLAUDE.md, agent configuration, skills folder"],
-      ["Run instructions", "Clone, dependencies, start command, environment variable names"],
+      ["How to use it", "Clone, dependencies, start command, environment variable names"],
     ]);
     // SW-10: the third-party row holds the author and how it was used.
     expect(inOrder(openRow("Third-party repository").textContent ?? "", ["Author", "Usage", "Installed as a dependency", "Copied source code", "Followed its documentation", "Ran as a tool or MCP server", "Provided as model context", "Forked and modified"])).toEqual([]);
@@ -179,7 +179,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
       ["Started by an event", ""],
-      ["What the app added", ""],
+      ["Web search, memory and project files", ""],
       ["Variables", "Format: {company name}"],
     ]);
     openRow("Model settings");

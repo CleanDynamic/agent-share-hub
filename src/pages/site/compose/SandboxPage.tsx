@@ -23,6 +23,8 @@
 
    Mounted by `ComposeRoute` only while SANDBOX_COMPOSER_ENABLED is on. */
 
+import { QUIET_LINE } from "./tileRecipes";
+import { removedLine } from "@/components/compose/rebuildRemoved";
 import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { createPortal, flushSync } from "react-dom";
@@ -314,7 +316,7 @@ function SandboxPageBody() {
   const announce = useAnnounce();
   /* CA-10 (CA-09 F10): the session library polls only while Sources is on screen (on a phone, while its sheet is open). */
   const [sourcesAnchor, sourcesOnScreen] = useOnScreen<HTMLDivElement>();
-  const { viewProps, missing, build, tree, ensureBuild, firstSession, nodes, sessions, prompts, compose, buildId, rehydrate, stillOpenSpaces, flushTyped } = useComposePage({ sessionsActive: sourcesOnScreen });
+  const { viewProps, missing, build, tree, ensureBuild, firstSession, nodes, sessions, prompts, compose, rebuild, buildId, rehydrate, stillOpenSpaces, flushTyped } = useComposePage({ sessionsActive: sourcesOnScreen });
   usePageReady("composer", !buildId || Boolean(build));
   const navigate = useNavigate();
   /* CA-20: the build's one history: every change the maker makes is a step of it, CA-19's colour and link steps too. */
@@ -450,7 +452,7 @@ function SandboxPageBody() {
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
   }, [tree, made, order, arriving]);
   /* CS-08: `?use=<comment id>` opens the suggestion beside the builder's step, at the top of the Build column. */
-  const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, current: nodes.current });
+  const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, takeGroup: prompts.takeGroupSuggestion, current: nodes.current });
   const strips =
     sessionEnded || offline || twoTabs.changedElsewhere || useThis ? (
       <Strips>
@@ -3197,6 +3199,7 @@ function SandboxPageBody() {
         list={
           <>
           <BuildList
+            rebuildMarks={rebuild.nodes ?? undefined}
             phone={phone}
             steps={steps}
             costGroups={groups}
@@ -3311,6 +3314,12 @@ function SandboxPageBody() {
               />
               </Suspense>
               ) : null}
+          {/* SW-11a, CS-09: the steps this rebuild no longer has have no tile; one line names them. */}
+          {rebuild.removed.length > 0 ? (
+            <p data-testid="rebuild-removed" style={{ ...QUIET_LINE, margin: "8px 0 0" }}>
+              {removedLine(rebuild.removed)}
+            </p>
+          ) : null}
           </>
         }
         sources={

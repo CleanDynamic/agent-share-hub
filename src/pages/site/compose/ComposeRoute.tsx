@@ -1,5 +1,8 @@
 /* UI-P47 — which composer a /compose address opens.
 
+   SW-11a: a rebuild still opens the legacy screen. Its Post step has the rebuild's note, the gate that says nothing changed and the
+   reply to the comment it answers; the current composer's Post step has none of the three yet (see the SW-11a report).
+
    THE NEW COMPOSER is for ordinary drafts, inside the site frame. THE LEGACY
    SCREEN (`Compose`, passed in as `legacy` and rendered exactly as before, with
    its own chrome) keeps every flow the new one does not handle: a rebuild (the

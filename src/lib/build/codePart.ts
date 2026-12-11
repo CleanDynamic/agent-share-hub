@@ -32,5 +32,5 @@ export const PART_INSTRUCTION: Record<PartOf, string> = {
   app: "Add this to the app",
   eval_harness: "Add this to the eval harness, not the app",
   ci: "Add this to the CI configuration, not the app",
-  setup: "Run this as a setup script, not as part of the app",
+  setup: "Use this as a setup script, not as part of the app",
 };

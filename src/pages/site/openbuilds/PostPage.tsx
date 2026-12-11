@@ -45,6 +45,7 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
 import { ReactionRow } from "./ReactionRow";
+import { groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
@@ -59,6 +60,9 @@ import {
   postSearch,
   readPostAddress,
   repliesByStep,
+  repliesByGroup,
+  groupIdsOf,
+  tileLabelsOf,
   replyDraftTitle,
   lineUpOf,
   lineUpOffered,
@@ -300,7 +304,9 @@ export default function PostPage() {
   /* ── the view's props ── */
 
   const postBuild = shown ? postBuildOf(shown, data.work) : { buildId: null, steps: [] };
-  const stepLabels = new Map(postBuild.steps.map((step) => [step.id, step.label]));
+  const buildNodes = postBuild.buildId ? (data.work.nodes.get(postBuild.buildId) ?? []) : [];
+  /* SW-03a P5: a tile inside a step is labelled by its place in the group ("Step 2.4 · Dataset"). */
+  const stepLabels = new Map([...postBuild.steps.map((step): [string, string] => [step.id, step.label]), ...tileLabelsOf(buildNodes)]);
   const handles = new Map((crowd?.moderators ?? []).map((person) => [person.id, person.handle]));
   const moderator = crowd?.role === "moderator";
   const context: ThreadContext = {
@@ -314,8 +320,9 @@ export default function PostPage() {
     canHide: viewerId !== null && moderator,
     viewerId,
   };
-  const byStep = shown ? repliesByStep(shown) : new Map<string, number>();
-  let items = shown ? threadItems(shown, context, address.step) : [];
+  /* SW-03a P5: a step's count is the sum over its group, from the counts already made; a tile's is its own. */
+  const byStep = repliesByGroup(shown ? repliesByStep(shown) : new Map<string, number>(), buildNodes);
+  let items = shown ? threadItems(shown, context, address.step, address.step ? groupIdsOf(buildNodes, address.step) : []) : [];
   let filter: { label: string; onShowAll: () => void } | null = address.step ? { label: `Replies on ${stepLabels.get(address.step) ?? "this step"}`, onShowAll: () => move({ step: null }) } : null;
   if (address.reply && branch.data) {
     const root = withoutHidden(branch.data);
@@ -351,7 +358,15 @@ export default function PostPage() {
       nodeId: node.id,
       badge: /^Step (\d+)/.exec(about.label)?.[1] ?? "·",
       place: about.label,
-      snapshot: { type: node.type, title: node.title, payload: { text: node.text, ...(node.model ? { model: node.model } : null), ...(node.tool ? { tool: node.tool } : null) }, source: { build_id: facts.id, build_title: facts.title, build_slug: facts.slug } },
+      buildSlug: facts.slug,
+      /* SW-11a: the step as a group, so a reply's suggestion can add a tile and take one out as a comment's can. */
+      snapshot: (() => {
+        const head = { type: node.type, title: node.title, payload: { text: node.text, ...(node.model ? { model: node.model } : null), ...(node.tool ? { tool: node.tool } : null) }, source: { build_id: facts.id, build_title: facts.title, build_slug: facts.slug } };
+        const number = /^Step (\d+)$/.exec(about.label)?.[1];
+        const inside = (data.work.nodes.get(about.buildId) ?? []).filter((candidate) => candidate.parent_id === node.id).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+        if (!number || inside.length === 0) return head;
+        return groupSnapshotOf(head, number, inside.map((tile, i) => ({ id: tile.id, type: tile.type, title: tile.title, note: null, payload: { ...(tile.text ? { text: tile.text } : null) }, number: `${number}.${i + 2}` })));
+      })(),
     };
   })();
 

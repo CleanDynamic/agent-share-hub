@@ -5,7 +5,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import { countsLine, type PieceCounts } from "@/lib/social";
+import { countsLine, sumCounts, type PieceCounts } from "@/lib/social";
 
 const Context = createContext<PieceCounts | null>(null);
 
@@ -13,8 +13,13 @@ export function PieceCountsProvider({ counts, children }: { counts: PieceCounts 
   return <Context.Provider value={counts ?? null}>{children}</Context.Provider>;
 }
 
-/** "3 comments · 1 suggestion" for a step (by its node id), a session or a part (by its key); null at zero or with no counts. */
-export function usePieceCountsLine(kind: keyof PieceCounts, id: string | null | undefined): string | null {
+/**
+ * "3 comments · 1 suggestion" for a step (by its node id), a session or a part (by its key); null at zero or with no counts.
+ * SW-03a P5: given a list of node ids (a step's whole group: its own and its tiles'), one line for them added together.
+ */
+export function usePieceCountsLine(kind: keyof PieceCounts, id: string | readonly string[] | null | undefined): string | null {
   const counts = useContext(Context);
-  return counts && id ? countsLine(counts[kind][id]) : null;
+  if (!counts || !id) return null;
+  if (typeof id === "string") return countsLine(counts[kind][id]);
+  return id.length > 0 ? countsLine(sumCounts(counts[kind], id)) : null;
 }

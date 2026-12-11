@@ -473,7 +473,7 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
             />
           ))}
           {Object.keys(draft.answer).length > 0 ? (
-            <SegmentedField<"run" | "maker"> label="Where the answer came from" phone={phone} items={[{ value: "run", label: "From the run" }, { value: "maker", label: "Builder's figure" }]} value={draft.source} onChange={(source) => set({ source })} />
+            <SegmentedField<"run" | "maker"> label="Where the answer came from" phone={phone} items={[{ value: "run", label: "Measured" }, { value: "maker", label: "Builder's figure" }]} value={draft.source} onChange={(source) => set({ source })} />
           ) : null}
         </OptionalField>
 

@@ -44,8 +44,8 @@ describe("the card", () => {
     const card = cardOf(build(classified()), DEFAULT_FACETS, href, NOW);
     expect(row(card, "Field").source).toBe("stated");
     expect(row(card, "Data handled").source).toBe("stated");
-    expect(row(card, "Cost to run").source).toBe("corrected");
-    expect(row(card, "Cost to run").values.map((value) => value.label)).toEqual(["Needs a paid plan"]);
+    expect(row(card, "Cost to use").source).toBe("corrected");
+    expect(row(card, "Cost to use").values.map((value) => value.label)).toEqual(["Needs a paid plan"]);
   });
 
   it("links a listed value to the Table with its facet key, and leaves the maker's own words as text", () => {
@@ -65,7 +65,7 @@ describe("the card", () => {
     c.declared.data = [{ id: "health-data" }];
     const card = cardOf(build(c), ["cost", "field"], href, NOW);
     expect(card.subtitle).toBe("@maya · Workflow · Regulated area");
-    expect(card.rows.map((entry) => entry.name)).toEqual(["Field", "Cost to run"]);
+    expect(card.rows.map((entry) => entry.name)).toEqual(["Field", "Cost to use"]);
   });
 
   it("gives an unclassified build empty rows with no source and says nothing is faked", () => {

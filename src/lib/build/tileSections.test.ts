@@ -61,7 +61,7 @@ describe("the list", () => {
     expect(hint("tool", "Permissions")).toBe(TOOL_DIALOG_COPY.permissionsLine);
     expect(hint("check", "Where to see it")).toBe(CHECK_DIALOG_COPY.evidenceLine);
     expect(hint("dataset", "Sample records")).toBe(DATASET_DIALOG_COPY.sampleLine);
-    expect(hint("repo", "Run instructions")).toBe(REPO_DIALOG_COPY.runLine);
+    expect(hint("repo", "How to use it")).toBe(REPO_DIALOG_COPY.runLine);
     expect(hint("prompt", "Variables")).toBe(FULL_PROMPT_COPY.variablesLine);
     expect(hint("agent", "Limits")).toBe(AGENT_DIALOG_COPY.limitsLine);
   });
@@ -122,5 +122,16 @@ describe("what is not set", () => {
     const file = readSections(tileView("file", "empty"), buildFacts);
     expect(file.notSet).not.toContain("Type");
     expect(file.notSet).not.toContain("In the build");
+  });
+});
+
+describe("SW-11a: the session's note, read by readers", () => {
+  it("is the last section of the session window, headed Note, and absent when there is none", () => {
+    expect(labelsOf("session").at(-1)).toBe("Note");
+    const full = tileView("session", "full");
+    const withNote = readSections({ ...full, extras: { ...(full.kind === "session" ? full.extras : {}), note: "Planning the router; the dataset came from support." } } as never, buildFacts).sections;
+    expect(withNote.at(-1)).toMatchObject({ label: "Note", value: { type: "prose" } });
+    const without = readSections({ ...full, extras: { ...(full.kind === "session" ? full.extras : {}), note: undefined } } as never, buildFacts).sections;
+    expect(without.some((section) => section.label === "Note")).toBe(false);
   });
 });

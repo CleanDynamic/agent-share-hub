@@ -32,7 +32,7 @@ const showAgents = async (page: Page) => {
   await page.waitForTimeout(300);
 };
 const openExample = async (page: Page) => {
-  await page.getByRole("button", { name: /^Example run/ }).first().click();
+  await page.getByRole("button", { name: /^Example transcript/ }).first().click();
   await page.waitForTimeout(300);
 };
 const openRows = async (page: Page, names: readonly string[]) => {

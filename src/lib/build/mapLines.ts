@@ -23,9 +23,9 @@ export const MAP_LINES_COPY = {
   notHidden: "That line isn't hidden.",
   noneHidden: "No lines are hidden.",
   noGutter: "That gutter isn't on the map.",
-  sameGutter: "The line already runs there.",
-  noRoute: "The line can't run through that gutter.",
-  notMoved: "The line runs where the map routes it.",
+  sameGutter: "The line already goes there.",
+  noRoute: "The line can't go through that gutter.",
+  notMoved: "The line goes where the map routes it.",
 };
 
 /* ── Part 1: which lines exist ── */

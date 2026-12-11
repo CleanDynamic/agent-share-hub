@@ -88,7 +88,7 @@ export const isVendorHosted = (harness: string | null | undefined): boolean => t
 
 const PERMISSION_WORDS: Record<string, string> = { read: "read only", write: "read and write", delegated: "acting as you" };
 const APPROVAL_WORDS: Record<ApprovalMode, string> = { full: "Let it act without asking", risky: "Ask before risky actions", every: "Ask before every action", reviewer: "Have an AI reviewer check each action, and ask a person when it is unsure" };
-const SANDBOX_WORDS: Record<Sandbox, string> = { none: "Run commands directly on the host, with no sandbox", container: "Run commands in a container", vm: "Run commands in a virtual machine", vendor: "Run it in the vendor's cloud" };
+const SANDBOX_WORDS: Record<Sandbox, string> = { none: "Work directly on the host, with no sandbox", container: "Work in a container", vm: "Work in a virtual machine", vendor: "Work in the vendor's cloud" };
 const PATTERN_WORDS: Record<string, string> = {
   sequential: "that work one after another",
   lead: "led by the first, who hands work to the others",
@@ -521,7 +521,7 @@ function codePartSections(steps: readonly Step[]): string[] {
   const visit = (list: readonly Step[]) => {
     for (const step of list) {
       if (step.kind === "code" && step.partOf && step.text.trim()) {
-        const where = step.runsWhere ? ` It runs in: ${step.runsWhere}.` : "";
+        const where = step.runsWhere ? ` It works in: ${step.runsWhere}.` : "";
         out.push(`${PART_INSTRUCTION[step.partOf]}${step.filename ? ` (${step.filename})` : ""}:${where}\n\n${fence(step.text)}`);
       }
       visit(step.children ?? []);

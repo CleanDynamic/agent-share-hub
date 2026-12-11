@@ -63,7 +63,7 @@ export const FACET_LABEL: Record<Facet, string> = {
   oversight: "Human oversight",
   age: "Age suitability",
   skill: "Skill needed",
-  cost: "Cost to run",
+  cost: "Cost to use",
 };
 
 export const slugOf = (label: string): string =>

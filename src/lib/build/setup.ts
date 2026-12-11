@@ -39,8 +39,8 @@ export const SETUP_KIND_LABEL: Record<SetupKind, string> = {
 /** A hook's event in plain words; any other event reads as its name as written. */
 export const HOOK_EVENTS: Record<string, string> = {
   SessionStart: "When the session starts",
-  PreToolUse: "Before a tool runs",
-  PostToolUse: "After a tool runs",
+  PreToolUse: "Before a tool is called",
+  PostToolUse: "After a tool is called",
   Stop: "When it stops",
   PreCompact: "Before the chat is summarised",
 };

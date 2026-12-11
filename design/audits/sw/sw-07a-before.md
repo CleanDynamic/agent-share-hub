@@ -1,8 +1,10 @@
 # SW-07a before: Tool and Agent answers, the last "run" words and the groups test
 
-Part 0 only. **Stopped until PR #582 ("SW-07 tool and agent") merges and SW-06b finishes**, as the prompt's Order says. On
+Part 0, answered by Miles (below). It was **stopped until PR #582 ("SW-07 tool and agent") merges and SW-06b finishes**, as the prompt's Order says. On
 2026-12-09 PR #582 is open (not merged) and SW-06b's last commit on main is "SW-06b Part 0: audit, measurements and settled plan,
-stopped until PR #581 merges". Parts 1 to 4 start from main once both are in.
+stopped until PR #581 merges". PR #582 merged (fe328d7) and SW-06b finished as PR #583 (open), so Parts 1 to 4 run from
+main. #583 also changes `sessionAccess.ts`'s `ACCESS_LABEL` ("run the app" to "Run the app"); this PR changes that one label to
+"Start the app", and whichever PR merges second takes the other's casing.
 
 Branch: this environment only pushes `claude/keen-maxwell-vddblb`, which is PR #582's head. As SW-06a's Part 0 did (31c3d63, on
 the branch of the PR it waited for), this plan file is committed there; it changes no code. Parts 1 to 4 go on a new branch from
@@ -50,7 +52,6 @@ identifiers, stored keys and values (`source: "run"`, `runs_where`, `RunPer`, `C
 | `lib/build/teamFields.ts` | example copy `label`, `head`, `note`, `range` | Example run · n steps; not recorded from a run; An example run has… | Example transcript · n steps; not recorded from a session; An example transcript has… |
 | `lib/build/buildSummary.ts` | `schedule`, `event` | runs on a schedule; runs when something happens | starts on a schedule; starts when something happens |
 | `lib/classify/derive.ts` | the trigger question | An agent runs on a schedule or an event, but nothing shows it ran | An agent starts on a schedule or an event, but nothing shows it worked |
-| `lib/build/setupPrompt.ts` | `runsLine` | Run it again until …; Run it on a schedule | Keep it going until …; Start it on a schedule |
 | `lib/build/tileLines.ts`, `lib/build/tileSections.ts`, `AddCheckDialog.tsx` | `lastRun`, `AddCheckDialog` `lastRun` | Last run …; Last run date | Last used …; Last used date |
 
 ### B. Not in the table: nearest plain word from CONNECTIVITY.md (each listed in the report)
@@ -62,7 +63,7 @@ identifiers, stored keys and values (`source: "run"`, `runs_where`, `RunPer`, `C
 | `decision.ts` refusals | … runs when something was decided; can only run when … | … goes ahead only when something was decided; can only go ahead when … |
 | `readerSteps.ts` | `runsByItself`, group label, team detail | runs by itself · last run X; How it runs; n agents a run | starts by itself · last used X; How it starts; n agents at a time |
 | `BuildSteps.tsx` | built-piece line | the agent then runs by itself | the agent then works by itself |
-| `tileSections.ts`, `modelRun.ts` `RUN_COPY.how`, `partFields.ts` `modelRun` | How it was run; How the model was run; Where the model ran, and its size | How the model was set up; Where the model worked, and its size |
+| `tileSections.ts`, `modelRun.ts` `RUN_COPY.how`, `partFields.ts` `modelRun` | How it was run; How the model was run; Where the model ran, and its size | How the model was set up; Where the model was hosted, and its size |
 | `agentFields.ts` | harness help; `SANDBOX_LABEL.none` | A harness runs an agent for you; None, runs on the host | A harness hosts an agent for you; None, works on the host |
 | `setup.ts` | hook events | Before a tool runs; After a tool runs | Before a tool is called; After a tool is called (CONNECTIVITY: a tool is something a model called) |
 | `AgentSetupFields.tsx` | `memoryLine` | Stored between runs | Kept between sessions (#582's word) |
@@ -70,11 +71,11 @@ identifiers, stored keys and values (`source: "run"`, `runs_where`, `RunPer`, `C
 | `toolPickerModel.ts` | `runsItself` | X runs prompts by itself | X answers prompts by itself |
 | `PairNote.tsx` | `runsNoModel` | X doesn't run a model | X doesn't use a model |
 | `OutsideWarning.tsx` | `line` | Before you run it | Before you use it |
-| `PartWindow.tsx`, `HelpersField.tsx`, `helpers.ts`, `agentCode.ts` | helper stop and saving | Stops the run at; Stop the run when; On the run; tokens a run | Stops the session at; Stop the session when; In the session; tokens a session |
-| `sessionFacts.ts` | `cached` | Later runs cost less | Later sessions cost less |
-| `tileSections.ts`, `CostFields.tsx` `COST_COPY.run` and per labels, `cost.ts`, `compare.ts`, `SandboxCard.tsx`, `signals.ts`, `BuildsTableView.tsx`, `classify/taxonomy.ts`, `CompletenessPanel.tsx` | running cost | Running cost; Time, tokens and cost of each run; Each run; To run; Running cost per month; Cost to run; what it costs to run | Cost to use; Time, tokens and cost of each use; Each use; To use; Cost to use per month; Cost to use; what it costs to use |
+| `PartWindow.tsx`, `HelpersField.tsx`, `helpers.ts`, `agentCode.ts` | helper stop and saving | Stops the run at; Stop the run when; On the run; tokens a run | Stops the agent at; Stop the agent when; While the agent works; tokens each time |
+| `sessionFacts.ts` | `cached` | Later runs cost less | Later prompts cost less (prompt caching) |
+| `tileSections.ts`, `CostFields.tsx` `COST_COPY.run` and per labels, `cost.ts`, `compare.ts`, `SandboxCard.tsx`, `signals.ts`, `BuildsTableView.tsx`, `classify/taxonomy.ts`, `CompletenessPanel.tsx` | running cost | Running cost; Time, tokens and cost of each run; Each run; To run; Running cost per month; Cost to run; what it costs to run | Ongoing cost; Time, tokens and cost of each use; Each time; Cost to use; Ongoing cost per month; Cost to use; what it costs to use |
 | `certainty.ts`, `decision.ts`, `pipelineFields.ts` `SOURCE_WORD`, `SessionDialog.tsx`, `SessionExtrasFields.tsx`, `deploymentCost.ts`, `EvalHarnessFields.tsx`, `DecisionFields.tsx`, `AddRetrievalDialog.tsx`, `CostFields.tsx`, `HelpersField.tsx` | a figure's source | From the run | Measured |
-| `tileSections.ts`, `AddRepoDialog.tsx` `run`, `readerFacts.ts`, `sourceTiles.ts` | repository | Run instructions | How to start it |
+| `tileSections.ts`, `AddRepoDialog.tsx` `run`, `readerFacts.ts`, `sourceTiles.ts` | repository | Run instructions | How to use it |
 | `codePart.ts`, `SandboxView.tsx`, `tileSections.ts`, `sessionAccess.ts` | code and decisions | Run this as a setup script; Source code written or run; runs in the app; run the app | Use this as a setup script; Source code written or used; works in the app; start the app |
 | `evidenceKinds.ts`, `EvidenceControl.tsx` | measurement | Test run output; Runs measured; Runs is a whole number | Test output; Times measured; Times measured is a whole number |
 | Check and eval: `AddCheckDialog.tsx` `runs`, `SessionExtrasFields.tsx` `RUNS_FIELD_COPY`, `CheckCasesField.tsx`, `EvalHarnessFields.tsx`, `evalHarness.ts`, `comparison.ts`, `graph.ts` check lines and refusals, `tileSections.ts`, `PartWindow.tsx`, `partFields.ts` `perRun` and `runsPerCase`, `pipelineSetup.ts` | a check's repeats | Runs; Add a run; run n; Cases in each run; Runs of each case; Across runs; Runs per case; Runs per arm; Each run in a fresh context; Run ID; Baseline run; Passed 3 of 4 runs; Newest run; Change one thing per run | Rounds; Add a round; round n; Cases in each round; Rounds of each case; Across rounds; Rounds per case; Rounds per arm; Each round in a fresh context; Round ID; Baseline round; Passed 3 of 4 rounds; Newest round; Change one thing per round ("round", as the Agent progression's "at most 3 rounds") |
@@ -84,13 +85,20 @@ identifiers, stored keys and values (`source: "run"`, `runs_where`, `RunPer`, `C
 | `patterns.ts`, `compare.ts` | pattern | Long-running agent; used a long-running agent | Agent that keeps going; used an agent that keeps going |
 | `useComposePrompts.ts` | save errors | Couldn't save the model run; the runs; change the run method | Couldn't save how the model was set up; the rounds; change when it starts |
 | `graph.ts` | refusal | … can be used before it runs | … can be used before it starts |
-| `setupPrompt.ts`, `harnessMap.ts`, `pipelineSetup.ts`, `runtimeFolder.ts`, `agentCode.ts` | setup text a reader copies to their harness | Run it …; Run commands in a container; Also run a keyword search; Run each case N times; # Run it; Runs in: | Start it …; Work in a container; Also do a keyword search; Try each case N times; # Start it; Works in: |
+| `setupPrompt.ts`, `harnessMap.ts`, `pipelineSetup.ts`, `runtimeFolder.ts`, `agentCode.ts` | descriptive lines in the setup text | Run commands in a container (and in a virtual machine); Also run a keyword search; Runs in: | Work in a container (and in a virtual machine); Also do a keyword search; Works in: |
 | `portable.ts`, `mapFile.ts` | export and map file text | Running at; What can run at the same time | Live at; What can happen at the same time |
 | `mapLines.ts`, `MapLineTools.tsx`, `making.ts` | a drawn line, the map | The line already runs there; can't run through; runs where the map routes it; no other gutter to run through; The map runs horizontally | goes, in each (not about a piece, reworded so the scan holds without exceptions) |
 | `components/build/renderers/configuration.tsx` | legacy renderer | Sample run; Tests x/y, run DATE | Sample transcript; Tests x/y, on DATE (if still drawn; else listed as dead code) |
 | `pages/site/build/buildModel.ts`, `layers.ts`, `RunBody.tsx`, `PartViewer.tsx` | reader tabs and layers | Run it yourself; Run it; runnable; Run | Checked in Part 2: if drawn, "Use it yourself", "Use it"; if not, dead code |
 
 ### C. Left as they are (not what an agent, tool, session or step does)
+
+- Commands a reader types in their own terminal or harness keep "Run", the right verb for an instruction to a person (Miles,
+  answering Part 0). The scan lists each by its exact string, not by file, so a new "run" in those files still fails:
+  `setupPrompt.ts` `runsLine` ("Run it on a schedule", "Run it again until …", "Run it all the time as a background service",
+  "Run it when …", "Run N at the same time", "Run it from a script", "Run it …" of where it ran), `runtimeFolder.ts` "# Run it",
+  `pipelineSetup.ts` "Run each case N times …", `agentCode.ts` "# Stop the run when …" and "# Fill in when to stop the run."
+  (code comments a reader pastes), `harnessMap.ts` sandbox commands, and `ConnectorGuide.tsx` "Run this in your terminal:".
 
 - Who runs the site and the spaces: legal pages, `ContactPage.tsx`, `openBuildsSeo.ts`, `OpenBuildsFeedParts.tsx` (CONNECTIVITY's
   own Space row says "made and run by its members").
@@ -125,3 +133,11 @@ No fixture or page change; the spec takes the numbers the page draws and the rep
 
 On PR #582's head the same four fail the same way, after a first failure that #582 fixed in its last commit ("Cannot access
 'WHEN_DETAIL_MAX' before initialization").
+
+## Miles's answers to Part 0 (table B)
+
+Table B as written, with: Running cost is "Ongoing cost" ("Ongoing cost per month", "Each time"; "To run" and "Cost to run" are
+"Cost to use"; "what it costs to use"; "Time, tokens and cost of each use" stays). The helper's stop and saving stop the agent:
+"Stops the agent at", "Stop the agent when", "While the agent works", "tokens each time". `cached` is "Later prompts cost less".
+"Where the model was hosted, and its size". The repository's "How to use it". Commands a reader types keep "Run" and are
+exceptions in C by exact string; only the setup text's descriptive lines are reworded.

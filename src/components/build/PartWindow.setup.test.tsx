@@ -49,7 +49,7 @@ describe("a setup item's window (SW-05a Part 4)", () => {
     ["i1", "Instructions", "CLAUDE.md", ["Kind", "Read", "Where it sat", "Contents"]],
     ["k1", "Skill", "review-kit", ["Kind", "Read", "Description"]],
     ["v1", "MCP server", "Linear", ["Kind", "Read", "Connection", "Address"]],
-    ["h1", "Hook", "npm test", ["Kind", "Read", "When it runs", "Command"]],
+    ["h1", "Hook", "npm test", ["Kind", "Read", "When it starts", "Command"]],
   ])("%s, a %s, opens its own window with its sections and Session 2 setup in its place line", (id, kind, name, labels) => {
     open(id, { audience: "maker", onEditSetup: vi.fn() });
     const window = screen.getByTestId("part-window");

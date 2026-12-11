@@ -108,7 +108,7 @@ describe("everything at once, on the build page", () => {
       // P2
       "Long session, about 150,000 words. Smaller models may not read it all at once.",
       "Cost about £3.40 and 1.2 million tokens",
-      "Later runs cost less, because the start is reused.",
+      "Later prompts cost less, because the start is reused.",
       "Ran in the background",
       // P5
       "At the same time as Session 3 · own copy: fix-totals",
@@ -181,7 +181,7 @@ describe("everything at once, in the composer", () => {
     expect(within(screen.getByRole("region", { name: "Passed and total" })).getAllByRole("listitem")).toHaveLength(3);
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-a1"))));
-    expect(screen.getByRole("region", { name: "How it was run" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "How the model was set up" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Memory" }).textContent).toContain("How it tidies");
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-r1"))));

@@ -71,7 +71,6 @@ export const PART_WINDOW_COPY = {
   /** SW-08: as the Check progression asks it. */
   runs: "Passed and total",
   starts: "Trigger",
-  cases: "Test cases",
   tiles: "Its steps",
   setup: (n: number) => `Setup · ${n} ${n === 1 ? "item" : "items"}`,
   nothing: "Nothing written yet.",
@@ -93,6 +92,8 @@ export interface PartWindowProps {
   /** Opened from a link in the post: the footer offers Back to the post. */
   fromPost?: boolean;
   onBackToPost?: () => void;
+  /** SW-03a P6: a tile's window opened from its address: the footer offers "Back to Step 2", which opens the step's window. */
+  backTo?: { label: string; onBack: () => void } | null;
   onClose: () => void;
   /** A row in a team's or a session's window: go to that part. */
   onGo: (to: string) => void;
@@ -447,7 +448,7 @@ function HelperBody({ helper, decisionName }: { helper: Helper; decisionName: (i
     helper.tools?.length ? `Results of ${helper.tools.join(", ")}` : null,
     helper.fields?.length ? `Pulls out ${helper.fields.join(", ")}` : null,
     helper.labels?.length ? `Labels ${helper.labels.join(", ")}` : null,
-    helper.stopAt !== undefined ? `Stops the run at ${Math.round(helper.stopAt * 100) / 100}` : null,
+    helper.stopAt !== undefined ? `Stops the agent at ${Math.round(helper.stopAt * 100) / 100}` : null,
   ].filter((fact): fact is string => Boolean(fact));
   const ba = beforeAfterLine(did);
   return (
@@ -584,7 +585,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
       <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
       {/* SW-01 P1, SW-06 P4: every filled fact as a section of label and value, in the Session progression's order: effort, where it
           worked, approvals, then setup, then what it worked until, and time, tokens and cost. A fact not recorded is left out. */}
-      {sections.filter((section) => !LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
+      {sections.filter((section) => !LATE.has(section.key) && section.key !== "note").map((section) => <SessionSection key={section.key} section={section} />)}
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
       {sections.filter((section) => LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
       {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
@@ -595,6 +596,8 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
           ))}
         </div>
       </Section>
+      {/* SW-11a: the builder's own note on the session is the window's last section. */}
+      {sections.filter((section) => section.key === "note").map((section) => <SessionSection key={section.key} section={section} />)}
     </>
   );
 }
@@ -658,6 +661,17 @@ function SetupItemBody({ item }: { item: SetupItemView }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** SW-03a P6: "Back to Step 2", at the left of a tile's window's footer, where Back to the post would be. */
+export function BackToNote({ label, onBack, phone }: { label: string; onBack: () => void; phone: boolean }) {
+  return (
+    <span data-testid="back-to-step" style={{ ...text(textStep.meta, 400, t.label), display: "inline-flex", alignItems: "center" }}>
+      <TextButton target={phone} underline style={text(textStep.meta, 500, t.text2)} onClick={onBack}>
+        {label}
+      </TextButton>
+    </span>
   );
 }
 
@@ -768,7 +782,7 @@ export function PartWindow(props: PartWindowProps) {
               ...(phone ? { position: "sticky", bottom: 0, background: t.window, paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null),
             }}
           >
-            {props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+            {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
             {setupItem && setupItem.sessionNumber ? (
               <RecipeButton variant="ghost" phone={phone} data-testid="setup-window-back" onClick={() => props.onGo(`session:${setupItem.session}`)}>
                 {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}

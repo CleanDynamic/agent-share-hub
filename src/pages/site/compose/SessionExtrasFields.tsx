@@ -62,7 +62,7 @@ export const EXTRAS_COPY = {
   modelIdHint: "claude-opus-4-5-20251101",
   effort: "Reasoning effort",
   makersFigure: "Builder's figure",
-  fromRun: "From the run",
+  fromRun: "Measured",
 } as const;
 
 export function ExtrasInput({ label, value, placeholder, max, phone, inputMode, onCommit }: { label: string; value: string; placeholder?: string; max: number; phone: boolean; inputMode?: "decimal" | "numeric"; onCommit: (value: string) => void }) {
@@ -323,16 +323,16 @@ export function TogetherControl({ extras, others, phone, onTogether }: { extras:
 /* ── CA-05 P7: the runs of a check ── */
 
 export const RUNS_FIELD_COPY = {
-  title: "Runs",
+  title: "Rounds",
   optional: "Optional",
-  add: "Add a run",
+  add: "Add a round",
   date: "Date",
   passed: "Passed",
   total: "Out of",
   of: "of",
-  remove: (n: number) => `Remove run ${n}`,
+  remove: (n: number) => `Remove round ${n}`,
   more: (n: number) => `Newest ${n} · 20 max`,
-  bad: "Each run: date as 2026-10-12, whole numbers, passed no more than total",
+  bad: "Each round: date as 2026-10-12, whole numbers, passed no more than total",
 } as const;
 
 /** One run as the three wells hold it, and (SV-29 P4, under More) its name, what changed, its baseline, the comparison and its cost. */
@@ -413,14 +413,14 @@ export function CheckRunsField({ id, runs, phone, onChange }: { id: string; runs
         {drafts.map((row, index) => (
           <div key={index} data-testid="check-run" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minWidth: 0 }}>
             <div style={{ width: 112, flexShrink: 0 }}>
-              <ExtrasInput label={`${RUNS_FIELD_COPY.date} of run ${index + 1}`} value={row.at} placeholder="e.g. 2026-10-12" max={10} phone={phone} onCommit={(at) => { const next = drafts.map((d, i) => (i === index ? { ...d, at } : d)); setDrafts(next); commit(next); }} />
+              <ExtrasInput label={`${RUNS_FIELD_COPY.date} of round ${index + 1}`} value={row.at} placeholder="e.g. 2026-10-12" max={10} phone={phone} onCommit={(at) => { const next = drafts.map((d, i) => (i === index ? { ...d, at } : d)); setDrafts(next); commit(next); }} />
             </div>
             <div style={{ width: 56, flexShrink: 0 }}>
-              <ExtrasInput label={`${RUNS_FIELD_COPY.passed} in run ${index + 1}`} value={row.passed} max={5} phone={phone} inputMode="numeric" onCommit={(passed) => { const next = drafts.map((d, i) => (i === index ? { ...d, passed } : d)); setDrafts(next); commit(next); }} />
+              <ExtrasInput label={`${RUNS_FIELD_COPY.passed} in round ${index + 1}`} value={row.passed} max={5} phone={phone} inputMode="numeric" onCommit={(passed) => { const next = drafts.map((d, i) => (i === index ? { ...d, passed } : d)); setDrafts(next); commit(next); }} />
             </div>
             <span style={text(textStep.meta, 400, t.text2)}>{RUNS_FIELD_COPY.of}</span>
             <div style={{ width: 56, flexShrink: 0 }}>
-              <ExtrasInput label={`${RUNS_FIELD_COPY.total} in run ${index + 1}`} value={row.total} max={5} phone={phone} inputMode="numeric" onCommit={(total) => { const next = drafts.map((d, i) => (i === index ? { ...d, total } : d)); setDrafts(next); commit(next); }} />
+              <ExtrasInput label={`${RUNS_FIELD_COPY.total} in round ${index + 1}`} value={row.total} max={5} phone={phone} inputMode="numeric" onCommit={(total) => { const next = drafts.map((d, i) => (i === index ? { ...d, total } : d)); setDrafts(next); commit(next); }} />
             </div>
             <TextButton target={phone} style={text(textStep.meta, 500, t.text2)} onClick={() => edit(index, { more: !row.more })}>
               {row.more ? "Fewer" : "More"}
@@ -439,24 +439,24 @@ export function CheckRunsField({ id, runs, phone, onChange }: { id: string; runs
             />
             {row.more ? (
               <div data-testid="check-run-more" style={{ flexBasis: "100%", display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-                <ExtrasInput label={`Run ID of run ${index + 1}`} value={row.id ?? ""} placeholder="e.g. main-prompt-v3" max={RUN_ID_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, id: value } : d)); setDrafts(next); commit(next); }} />
-                <ExtrasInput label={`What run ${index + 1} changed`} value={row.changed ?? ""} placeholder="e.g. Answer only from the docs" max={RUN_CHANGED_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, changed: value } : d)); setDrafts(next); commit(next); }} />
-                <ExtrasInput label={`Baseline run of run ${index + 1}`} value={row.vs ?? ""} placeholder="e.g. main-prompt-v2" max={RUN_ID_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, vs: value } : d)); setDrafts(next); commit(next); }} />
+                <ExtrasInput label={`Round ID of round ${index + 1}`} value={row.id ?? ""} placeholder="e.g. main-prompt-v3" max={RUN_ID_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, id: value } : d)); setDrafts(next); commit(next); }} />
+                <ExtrasInput label={`What round ${index + 1} changed`} value={row.changed ?? ""} placeholder="e.g. Answer only from the docs" max={RUN_CHANGED_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, changed: value } : d)); setDrafts(next); commit(next); }} />
+                <ExtrasInput label={`Baseline round of round ${index + 1}`} value={row.vs ?? ""} placeholder="e.g. main-prompt-v2" max={RUN_ID_MAX} phone={phone} onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, vs: value } : d)); setDrafts(next); commit(next); }} />
                 {row.vs?.trim() ? (
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {(["fixed", "regressions", "nowFlaky", "stillFailing"] as const).map((key) => (
                       <div key={key} style={{ width: 96 }}>
-                        <ExtrasInput label={`${{ fixed: "Fixed", regressions: "Regressions", nowFlaky: "Now flaky", stillFailing: "Still failing" }[key]} in run ${index + 1}`} value={row[key] ?? ""} placeholder={{ fixed: "Fixed", regressions: "Regress.", nowFlaky: "Flaky", stillFailing: "Failing" }[key]} max={4} phone={phone} inputMode="numeric" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, [key]: value } : d)); setDrafts(next); commit(next); }} />
+                        <ExtrasInput label={`${{ fixed: "Fixed", regressions: "Regressions", nowFlaky: "Now flaky", stillFailing: "Still failing" }[key]} in round ${index + 1}`} value={row[key] ?? ""} placeholder={{ fixed: "Fixed", regressions: "Regress.", nowFlaky: "Flaky", stillFailing: "Failing" }[key]} max={4} phone={phone} inputMode="numeric" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, [key]: value } : d)); setDrafts(next); commit(next); }} />
                       </div>
                     ))}
                   </div>
                 ) : null}
                 <div style={{ display: "flex", gap: 8 }}>
                   <div style={{ width: 120 }}>
-                    <ExtrasInput label={`Cost of run ${index + 1}, dollars`} value={row.cost ?? ""} placeholder="1.40" max={8} phone={phone} inputMode="decimal" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, cost: value } : d)); setDrafts(next); commit(next); }} />
+                    <ExtrasInput label={`Cost of round ${index + 1}, dollars`} value={row.cost ?? ""} placeholder="1.40" max={8} phone={phone} inputMode="decimal" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, cost: value } : d)); setDrafts(next); commit(next); }} />
                   </div>
                   <div style={{ width: 96 }}>
-                    <ExtrasInput label={`Minutes of run ${index + 1}`} value={row.minutes ?? ""} placeholder="8" max={6} phone={phone} inputMode="decimal" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, minutes: value } : d)); setDrafts(next); commit(next); }} />
+                    <ExtrasInput label={`Minutes of round ${index + 1}`} value={row.minutes ?? ""} placeholder="8" max={6} phone={phone} inputMode="decimal" onCommit={(value) => { const next = drafts.map((d, i) => (i === index ? { ...d, minutes: value } : d)); setDrafts(next); commit(next); }} />
                   </div>
                 </div>
               </div>

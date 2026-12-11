@@ -404,7 +404,7 @@ registerCleaners("repo", {
     return lines.length > 0 ? lines : null;
   },
   run: (value) => {
-    const lines = linesValue(value, REPO_RUN_MAX, REPO_RUN_LINE_MAX, "Run instructions");
+    const lines = linesValue(value, REPO_RUN_MAX, REPO_RUN_LINE_MAX, "How to use it");
     if (lines.some(looksLikeSecret)) throw new Error("Contains a key value. Key names only, like GITHUB_TOKEN");
     return lines.length > 0 ? lines : null;
   },

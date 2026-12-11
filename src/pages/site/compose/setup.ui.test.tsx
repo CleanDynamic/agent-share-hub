@@ -40,7 +40,7 @@ function tree(): NodeTree[] {
     node("x1", "document", { title: "CLAUDE.md", media_id: "m1", setup: { session: "typed-b", kind: "instructions" } }, 3),
     node("x2", "document", { title: "SKILL.md", setup: { session: "typed-b", kind: "skill" }, skill: { name: "order-forms", description: "Order forms that add up." }, not_shared: true }, 4),
     node("x3", "integration", { service: "github", setup: { session: "typed-b", kind: "server" }, server: { url: "https://api.example.com/mcp", headers: { Authorization: "${Authorization}" } }, connection: "mcp", runs_at: "web" }, 5),
-    node("x4", "code", { source: "npm test", language: "bash", setup: { session: "typed-b", kind: "rule" }, rule: { when: "After a tool runs" } }, 6),
+    node("x4", "code", { source: "npm test", language: "bash", setup: { session: "typed-b", kind: "rule" }, rule: { when: "After a tool is called" } }, 6),
   ];
 }
 
@@ -111,7 +111,7 @@ describe("Session window › Setup", () => {
     const { base } = ctx();
     expect(resolveView({ ...base, selectedId: "x1" })).toMatchObject({ kind: "file", name: "CLAUDE.md", sentWithLine: "Setup · Instructions" });
     expect(resolveView({ ...base, selectedId: "x3" })).toMatchObject({ kind: "tool", service: "github" });
-    expect(resolveView({ ...base, selectedId: "x4" })).toMatchObject({ kind: "code", source: "npm test", sentWithLine: "Setup · Hook · After a tool runs" });
+    expect(resolveView({ ...base, selectedId: "x4" })).toMatchObject({ kind: "code", source: "npm test", sentWithLine: "Setup · Hook · After a tool is called" });
   });
 
   it("is not a step, a file of the build or a tool a step can use", () => {
@@ -156,14 +156,14 @@ describe("the build page", () => {
     expect(screen.queryByTestId("session-setup")).toBeNull();
     fireEvent.click(buttons[0]);
     const rows = within(screen.getByTestId("session-setup")).getAllByTestId("setup-row");
-    expect(rows.map((row) => row.textContent)).toEqual(["InstructionsCLAUDE.md", "MCP servergithub", "HookAfter a tool runs: npm test", "Skill · not sharedorder-formsOrder forms that add up."]);
+    expect(rows.map((row) => row.textContent)).toEqual(["InstructionsCLAUDE.md", "MCP servergithub", "HookAfter a tool is called: npm test", "Skill · not sharedorder-formsOrder forms that add up."]);
     expect(within(screen.getByTestId("session-setup")).getAllByTestId("setup-loaded").map((group) => group.getAttribute("aria-label"))).toEqual(["At the start", "Only when needed"]);
     expect(screen.getByTestId("session-setup").style.marginLeft).toBe("28px");
   });
 
   it("starts the session in Copy for AI with its setup, and says the setup's secrets as placeholders only", () => {
     const md = stepsMarkdown({ title: "T" }, view().steps);
-    expect(md).toContain("Before you start, put CLAUDE.md in your project folder.\nSkills: order-forms.\nMCP servers: github.\nHooks: After a tool runs: npm test.");
+    expect(md).toContain("Before you start, put CLAUDE.md in your project folder.\nSkills: order-forms.\nMCP servers: github.\nHooks: After a tool is called: npm test.");
     expect(md.indexOf("Skills: order-forms.")).toBeGreaterThan(md.indexOf("New chat in Claude Code"));
   });
 });

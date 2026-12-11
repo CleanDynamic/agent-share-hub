@@ -35,6 +35,10 @@ import { prefersReducedMotion } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t, tokenAlpha } from "@/lib/theme/tokens";
 import { body, data as dataType, eyebrow } from "@/lib/theme/type";
+import { MarkPill } from "./rebuildMark";
+import { REBUILD_TREATMENT, treatmentWords } from "./rebuildTreatment";
+
+/* SW-03b P2: the mark lives in `rebuildMark.tsx`, so the composer's List draws it without loading this tree. */
 import { CategoryChip } from "@/components/brand/CategoryChip";
 import { gapEdge } from "@/components/brand/GapMarker";
 import { descendantIds, insideDropId, type NodeDrag } from "./useNodeDrag";
@@ -61,67 +65,15 @@ function rowTransition(): string | undefined {
     : "transform 200ms cubic-bezier(.2,.6,.35,1), opacity 200ms cubic-bezier(.2,.6,.35,1)";
 }
 
-/**
- * What a rebuild's tree says about each row, as an accent and a small label.
- *
- * INHERITED IS THE QUIET ONE, and that is the whole design. A rebuild opens
- * holding somebody else's work; the creator's own contribution is what they
- * need to see. So the material they arrived with recedes to a grey barely above
- * the background, and only what they have touched carries colour — orange for a
- * part they changed, teal for a part they added, matching what those two
- * colours already mean everywhere else in the application.
- *
- * Inherited has no pill: a label on every unchanged row is noise on the
- * majority of the tree, and its silence is already the answer.
- */
-const REBUILD_TREATMENT: Record<
-  "inherited" | NodeTreatment["kind"],
-  { accent: string; pill: string | null; colour: string }
-> = {
-  inherited: { accent: t.line, pill: null, colour: t.text2 },
-  changed: { accent: t.action, pill: "changed", colour: t.action },
-  added: { accent: t.evidence, pill: "new", colour: t.evidence },
-  // CS-09: a step that moved reads as a place, a pair that rests on place alone says it is not sure (`t.lit`).
-  moved: { accent: t.line, pill: "moved", colour: t.text2 },
-  unsure: { accent: t.lit, pill: "not sure", colour: t.lit },
-};
-
 /** The 10px marker a touched row carries. Inline, like everything on this
  *  route: a class would not survive the build. */
 function TreatmentPill({ treatment }: { treatment: NodeTreatment | null }) {
   if (!treatment) return null;
-  const { pill, colour } = REBUILD_TREATMENT[treatment.kind];
+  const { pill } = REBUILD_TREATMENT[treatment.kind];
   if (!pill) return null;
-  const words =
-    treatment.kind === "moved"
-      ? `Moved from Step ${treatment.from}`
-      : treatment.kind === "unsure"
-        ? "Not sure it is the same step"
-        : pill;
-
-  return (
-    <span
-      data-testid="rebuild-node-pill"
-      style={{
-        ...dataType,
-        flexShrink: 0,
-        fontSize: 10,
-        padding: "1px 4px",
-        /* --r-chip. Nothing is a pill: the capsule rule was removed with the
-           rest of the shape language, and 100px on a badge is off-brand now. */
-        borderRadius: r.chip,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: colour,
-        background: "transparent",
-        color: colour,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {treatment.kind === "moved" ? words : pill}
-    </span>
-  );
+  return <MarkPill kind={treatment.kind} words={treatmentWords(treatment)} />;
 }
+
 
 function Chevron({ open }: { open: boolean }) {
   return (

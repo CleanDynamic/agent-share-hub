@@ -90,7 +90,7 @@ describe("Add › Agent › Multi-agent team: the Team progression (SW-08 P1)", 
       ["agent", "Writer"],
     ]);
     // An agent added from the team follows the team's answers: it says nothing of its own.
-    expect(input.agents.every((agent) => agent.behaviour === undefined)).toBe(true);
+    expect(input.agents.every((agent) => !agent.behaviour || (agent.behaviour.starts.length === 0 && !agent.behaviour.finishes && agent.behaviour.atOnce === null))).toBe(true);
     expect(input.pattern).toBe("lead");
     expect(input.workspace).toEqual({ kind: "git_worktrees", merge: "batched" });
     expect(input.behaviour).toEqual({ starts: [{ on: "schedule", detail: "Fridays 09:00" }], finishes: { how: "once" }, atOnce: null });

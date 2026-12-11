@@ -187,7 +187,7 @@ describe("runtime facts (CA-13 P5 to P8)", () => {
     await expect(setRuntimeFields(prompt, { outputShape: { how: "json-schema" } })).rejects.toThrow(/needs its schema/);
   });
 
-  it("keeps what it took to make apart from what it costs to run, on a runtime step", async () => {
+  it("keeps what it took to make apart from what it costs to use, on a runtime step", async () => {
     await setRuntimeFields(asNode(agent), { buildCost: { ms: 1000, source: "maker" }, runCost: { per: "hour", cost: 7, currency: "GBP", source: "maker" } });
     expect(written()).toMatchObject({ build_cost: { ms: 1000 }, run_cost: { per: "hour", cost: 7 } });
   });

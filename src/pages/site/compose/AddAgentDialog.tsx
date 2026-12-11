@@ -37,7 +37,11 @@ import {
   finishLabel,
   finishTakesAtMost,
   startLabel,
+  ALL_OWNED,
+  NONE_OWNED,
+  mergeBehaviour,
   type AgentBehaviour,
+  type BehaviourOwned,
   type AgentFinish,
   type AgentFinishHow,
   type AgentStart,
@@ -103,6 +107,9 @@ export const AGENT_DIALOG_COPY = {
   fromSession: (n: number, label: string) => `From Session ${n}: ${label}`,
   fromTeam: (team: string) => `From ${team}`,
   change: "Change for this agent",
+  /** SW-07a P1. */
+  useTeam: "Use the team's answer",
+  fromTheTeam: (answer: string) => `From the team: ${answer}`,
   changedHere: "Changed for this agent",
   limits: "Limits",
   limitsLine: "Steps, budget, time, prohibited actions",
@@ -177,6 +184,8 @@ export interface AddAgentInput {
   purpose?: string;
   /** SW-07 P2: when it starts and finishes, and how many at once; null when not recorded or it follows its team. */
   behaviour?: AgentBehaviour | null;
+  /** SW-07a P1: for an agent inside a team, which of the three answers it made its own; `behaviour` then holds all three. */
+  owned?: BehaviourOwned;
   /** SW-07 P2: its own approvals; null when it follows its session or nothing was said. */
   approval?: ApprovalMode | null;
   /** SW-07 P2: the Channel tiles that start it, for an event or all the time (edit only). */
@@ -207,6 +216,8 @@ export interface AgentCurrent {
   purpose?: string;
   /** Its own behaviour, read through `agentBehaviourOf`; null when it says nothing of its own (it follows its team). */
   behaviour?: AgentBehaviour | null;
+  /** SW-07a P1: inside a team, which answers are its own (`ownedOf`); the others follow the team. */
+  owned?: BehaviourOwned;
   /** Its own approvals (`approval_mode`), or null. */
   approval?: ApprovalMode | null;
   /** The Channel tiles that start it. */
@@ -278,7 +289,7 @@ interface Held {
   atOnce: number | null;
   atMost: string;
   count: string;
-  followTeam: boolean;
+  followTeam: BehaviourOwned;
   approval: ApprovalMode | null;
   followSession: boolean;
   channels: string[];
@@ -369,7 +380,9 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const team = inherited?.team ?? null;
   const session = inherited?.session ?? null;
   const ownBehaviour = current?.behaviour ?? null;
-  const first = ownBehaviour ?? team?.behaviour ?? null;
+  /** SW-07a P1: which answers it made its own; each other answer follows the team until its own Change. */
+  const owned = current?.owned ?? (ownBehaviour ? ALL_OWNED : NONE_OWNED);
+  const first = team ? mergeBehaviour(ownBehaviour ?? { starts: [], finishes: null, atOnce: null }, team.behaviour, owned) : ownBehaviour;
   /** An old agent that ran several at once when asked keeps its count asked about. */
   const hadAtOnce = (first?.atOnce ?? null) !== null;
 
@@ -383,8 +396,8 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const [atOnce, setAtOnce] = useState<number | null>(first?.atOnce ?? null);
   const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
   const [count, setCount] = useState(first?.atOnce ? String(first.atOnce) : String(RUNS_COUNT_MIN));
-  /** It follows its team's answers until Change. */
-  const [followTeam, setFollowTeam] = useState(Boolean(team) && !ownBehaviour);
+  /** It follows each of its team's answers until that answer's Change. */
+  const [followTeam, setFollowTeam] = useState<BehaviourOwned>(team ? { starts: !owned.starts, finishes: !owned.finishes, atOnce: !owned.atOnce } : NONE_OWNED);
   const [approval, setApproval] = useState<ApprovalMode | null>(current?.approval ?? null);
   /** It follows its session's approvals until Change. */
   const [followSession, setFollowSession] = useState(Boolean(session) && !current?.approval);
@@ -408,13 +421,13 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     const on = foundOptions(found, "starts", AGENT_STARTS);
     if (on.length > 0) {
       setStarts(on.map((entry) => ({ on: entry })));
-      setFollowTeam(false);
+      setFollowTeam((now) => ({ ...now, starts: false }));
       ids.push("starts");
     }
     const how = foundOption(found, "finishes", AGENT_FINISHES);
     if (how) {
       setFinishes({ how });
-      setFollowTeam(false);
+      setFollowTeam((now) => ({ ...now, finishes: false }));
       ids.push("finishes");
     }
     const harnessSaid = foundText(found, "harness");
@@ -448,11 +461,10 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const defaultName = `${kind === "team" ? "Team" : "Agent"} ${nextNumber}`;
 
   const behaviour = (): AgentBehaviour | null => {
-    if (followTeam) return null;
     const cleaned = finishToSave(finishes, atMost);
     const kept = starts.map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
     const several = asksAtOnce(kept) || hadAtOnce ? atOnce : null;
-    if (kept.length === 0 && !cleaned && several === null) return null;
+    if (!team && kept.length === 0 && !cleaned && several === null) return null;
     return { starts: kept, finishes: cleaned, atOnce: several };
   };
   const nearestRuns = (said: AgentBehaviour | null): Runs | undefined => {
@@ -483,6 +495,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       ...(kind === "team" && pattern ? { pattern } : null),
       ...(purpose.trim() ? { purpose: purpose.trim() } : null),
       ...(said ? { behaviour: said } : null),
+      ...(team ? { owned: { starts: !followTeam.starts, finishes: !followTeam.finishes, atOnce: !followTeam.atOnce } } : null),
       ...(!followSession && approval ? { approval } : null),
       ...(edit && channels.length > 0 ? { channels } : null),
     };
@@ -513,23 +526,49 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     setPattern(held.pattern);
   };
 
-  /** "From Team 3 · On a schedule" with Change, while it follows the team. */
-  const followingTeam = (answer: string | null): ReactNode =>
-    team && followTeam ? (
+  /** SW-07a P1: back to the team's answer for one of the three, leaving the other two as they are. */
+  const followTeamFor = (key: keyof BehaviourOwned) => {
+    if (!team) return;
+    const said = team.behaviour;
+    if (key === "starts") setStarts(said.starts);
+    if (key === "finishes") {
+      setFinishes(said.finishes);
+      setAtMost(said.finishes?.at_most !== undefined ? String(said.finishes.at_most) : "");
+    }
+    if (key === "atOnce") {
+      setAtOnce(said.atOnce);
+      setCount(said.atOnce ? String(said.atOnce) : String(RUNS_COUNT_MIN));
+    }
+    setFollowTeam((now) => ({ ...now, [key]: true }));
+  };
+  /** "From Team 3 · On a schedule" with Change, while this answer follows the team. */
+  const followingTeam = (key: keyof BehaviourOwned, answer: string | null): ReactNode =>
+    team && followTeam[key] ? (
       <Block noRule testId="agent-from-team">
         <span style={BODY_TEXT}>{[AGENT_DIALOG_COPY.fromTeam(team.label), answer].filter(Boolean).join(" · ")}</span>
         <span>
-          <TextLink phone={phone} onClick={() => setFollowTeam(false)}>
+          <TextLink phone={phone} onClick={() => setFollowTeam((now) => ({ ...now, [key]: false }))}>
             {AGENT_DIALOG_COPY.change}
           </TextLink>
         </span>
       </Block>
     ) : null;
+  /** "Use the team's answer", under an answer made its own. */
+  const backToTeam = (key: keyof BehaviourOwned): ReactNode =>
+    team && !followTeam[key] ? (
+      <span data-testid="agent-use-team">
+        <TextLink phone={phone} onClick={() => followTeamFor(key)}>
+          {AGENT_DIALOG_COPY.useTeam}
+        </TextLink>
+      </span>
+    ) : null;
 
   const startsAnswer = starts.length > 0 ? starts.map(startLabel).join(", ") : null;
   const finishesAnswer = finishes ? finishLabel({ ...finishes, ...(finishTakesAtMost(finishes.how) && whole(atMost, AT_MOST_MIN, AT_MOST_MAX) !== null ? { at_most: whole(atMost, AT_MOST_MIN, AT_MOST_MAX) as number } : null) }) : null;
   const atOnceAnswer = atOnce !== null ? atOnceLabel(atOnce) : AGENT_DIALOG_COPY.oneAtOnce;
-  const fromTeam = team && followTeam ? AGENT_DIALOG_COPY.fromTeam(team.label) : null;
+  /** SW-07a P1: the review says "From the team: Once" for an answer it follows, its own answer with "Changed for this agent" else. */
+  const reviewOf = (key: keyof BehaviourOwned, answer: string | null) =>
+    team && followTeam[key] ? { answer: answer ? AGENT_DIALOG_COPY.fromTheTeam(answer) : null, source: null } : { answer, source: team ? AGENT_DIALOG_COPY.changedHere : null };
   const sessionLabel = session ? approvalLabel(session.mode, setup.harness) : null;
   const channelOptions = inherited?.channels ?? [];
   const takesChannels = Boolean(edit) && starts.some((entry) => entry.on === "event" || entry.on === "background");
@@ -582,10 +621,9 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     {
       id: "starts",
       title: AGENT_DIALOG_COPY.questions.starts,
-      answer: startsAnswer,
-      source: fromTeam,
+      ...reviewOf("starts", startsAnswer),
       render: () =>
-        followingTeam(startsAnswer) ?? (
+        followingTeam("starts", startsAnswer) ?? (
           <Block noRule testId="agent-starts">
             <StartsField starts={starts} onChange={setStarts} phone={phone} />
             {takesChannels && channelOptions.length > 0 ? (
@@ -601,19 +639,20 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
                 ))}
               </div>
             ) : null}
+            {backToTeam("starts")}
           </Block>
         ),
     },
     {
       id: "finishes",
       title: AGENT_DIALOG_COPY.questions.finishes,
-      answer: finishesAnswer,
-      source: fromTeam,
+      ...reviewOf("finishes", finishesAnswer),
       render: () =>
-        followingTeam(finishesAnswer) ?? (
+        followingTeam("finishes", finishesAnswer) ?? (
           <Block noRule testId="agent-finishes">
             <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
             {finishes?.how === "condition" ? edit?.slots?.changes : null}
+            {backToTeam("finishes")}
           </Block>
         ),
     },
@@ -621,10 +660,9 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       id: "atOnce",
       title: AGENT_DIALOG_COPY.questions.atOnce,
       shownWhen: (answers) => asksAtOnce(answers.starts) || hadAtOnce,
-      answer: atOnceAnswer,
-      source: fromTeam,
+      ...reviewOf("atOnce", atOnceAnswer),
       render: () =>
-        followingTeam(atOnceAnswer) ?? (
+        followingTeam("atOnce", atOnceAnswer) ?? (
           <Block noRule testId="agent-at-once">
             <ChoiceRows<"one" | "several">
               label={AGENT_DIALOG_COPY.atOnce}
@@ -656,6 +694,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
                 />
               </Inline>
             ) : null}
+            {backToTeam("atOnce")}
           </Block>
         ),
     },

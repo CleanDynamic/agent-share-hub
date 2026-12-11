@@ -210,12 +210,12 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(screen.getByTestId("model-cleared").textContent).toBe("");
   });
 
-  it("draws no model menu for a tool that runs prompts by itself, and saves no prompt", () => {
+  it("draws no model menu for a tool that answers prompts by itself, and saves no prompt", () => {
     const props = list();
     pickTool("hermes", /^Hermes Agent/);
     expect(screen.queryByRole("button", { name: /^model/ })).toBeNull();
-    // Hermes Agent runs prompts by itself: no model menu, the line and the button instead.
-    expect(screen.getByText("Hermes Agent runs prompts by itself. Add it as an agent.")).toBeTruthy();
+    // Hermes Agent answers prompts by itself: no model menu, the line and the button instead.
+    expect(screen.getByText("Hermes Agent answers prompts by itself. Add it as an agent.")).toBeTruthy();
     expect((screen.getByTestId("composer-add") as HTMLButtonElement).disabled).toBe(true);
     expect(props.onAddPrompt).not.toHaveBeenCalled();
   });
@@ -743,14 +743,14 @@ describe("a check in the List (CA-03 P5)", () => {
     expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
     expect(within(card).getByTestId("check-criteria").textContent).toBe("Pass criteria: The total shows £9.00");
     const status = within(card).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 14 of 14 runs · since 12 Oct");
+    expect(status.textContent).toBe("Passed 14 of 14 rounds · since 12 Oct");
     expect(dotOf(checkStep(14, 14, "2026-10-12"))).toBe("evidence");
   });
 
   it("marks a failing run with a --cat-breakage dot, and leaves out since without a last run", () => {
     list(withCheck(checkStep(13, 14, null)));
     const status = within(screen.getByRole("group", { name: /^Step 9:/ })).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 13 of 14 runs");
+    expect(status.textContent).toBe("Passed 13 of 14 rounds");
     expect(dotOf(checkStep(13, 14, null))).toBe("cat-breakage");
   });
 });
@@ -776,7 +776,7 @@ describe("an agent that reads content it doesn't control (CA-03 P7)", () => {
     list(shapeListProps("agent"));
     const card = screen.getByRole("group", { name: /^Step 1:/ });
     const warning = within(card).getByTestId("outside-warning");
-    expect(warning.textContent).toBe("This agent reads content it doesn't control.It can use Hermes Agent and Gmail. Before you run it, check what it's allowed to change.");
+    expect(warning.textContent).toBe("This agent reads content it doesn't control.It can use Hermes Agent and Gmail. Before you use it, check what it's allowed to change.");
     expect(warning.querySelector("svg")).toBeNull();
     expect(
       /data-testid="outside-warning"[^>]*><span aria-hidden="true" style="[^"]*background:var\(--cat-breakage\)/.test(

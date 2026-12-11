@@ -10,6 +10,7 @@
 import { cardAttachment, splitBody, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
+import { nestedNumberOf } from "@/lib/build/stepGroups";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
 import type { LineStepRow, PostPageExtras, WallBuildFacts } from "@/lib/openbuilds/postPage";
@@ -93,6 +94,32 @@ export function stepsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "pos
     const kind = kindWord(node);
     return { id: node.id, number: index + 1, kind, title: node.title?.trim() || kind, label: `Step ${index + 1} · ${kind}` };
   });
+}
+
+/**
+ * SW-03a P5: the tiles inside the build's steps, labelled by their place in the group ("Step 2.4 · Dataset"), so a reply on one
+ * reads "On Step 2.4" and the Thread narrowed to it "Replies on Step 2.4".
+ */
+export function tileLabelsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">[]): Map<string, string> {
+  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const out = new Map<string, string>();
+  for (const node of nodes) {
+    const inner = node.parent_id ? nestedNumberOf(nodes, tops, node.id) : null;
+    if (inner) out.set(node.id, `Step ${inner.number} · ${kindWord(nodeLike(node))}`);
+  }
+  return out;
+}
+
+/**
+ * SW-03a P5: the ids a step's group holds: the step, the tiles nested in it, and the files it made. A tile inside a step is a group
+ * of one here: a reply on it is on that tile alone.
+ */
+export function groupIdsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "made_by">[], id: string): string[] {
+  const node = nodes.find((candidate) => candidate.id === id);
+  if (!node || node.parent_id !== null) return [id];
+  const inside = (parent: string): string[] => nodes.filter((candidate) => candidate.parent_id === parent).flatMap((child) => [child.id, ...inside(child.id)]);
+  const made = nodes.filter((candidate) => candidate.parent_id === null && candidate.made_by === id).map((file) => file.id);
+  return [id, ...inside(id), ...made];
 }
 
 /** The build the post is about or attaches: its id and its steps. */
@@ -202,12 +229,13 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
 }
 
 /** The Thread: every first-level reply in order, or, filtered to a step, each reply about it once (under a matching parent if it has one). */
-export function threadItems(thread: PostThread, context: ThreadContext, step: string | null): ReplyItem[] {
+export function threadItems(thread: PostThread, context: ThreadContext, step: string | null, within: readonly string[] = step ? [step] : []): ReplyItem[] {
   if (!step) return threadOrder(thread.replies).map((reply) => replyItem(reply, 0, context));
   const out: ReplyItem[] = [];
   const walk = (replies: readonly PostThread[]) => {
     for (const reply of threadOrder(replies)) {
-      if (reply.aboutNodeId === step) out.push(replyItem(reply, 0, context));
+      // SW-03a P5: Show replies on a step shows the replies on any tile of its group (`within`, from `groupIdsOf`).
+      if (reply.aboutNodeId && within.includes(reply.aboutNodeId)) out.push(replyItem(reply, 0, context));
       else walk(reply.replies);
     }
   };
@@ -220,6 +248,20 @@ export function repliesByStep(thread: PostThread): Map<string, number> {
   const counts = new Map<string, number>();
   for (const reply of allReplies(thread)) if (reply.aboutNodeId) counts.set(reply.aboutNodeId, (counts.get(reply.aboutNodeId) ?? 0) + 1);
   return counts;
+}
+
+/**
+ * SW-03a P5: a step's reply count is the sum over its group, from the counts `repliesByStep` already made (nothing is read again);
+ * a tile inside a step keeps its own. Nothing at zero.
+ */
+export function repliesByGroup(byStep: ReadonlyMap<string, number>, nodes: readonly Pick<CardNode, "id" | "parent_id" | "made_by">[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const node of nodes) {
+    const sum = groupIdsOf(nodes, node.id).reduce((total, id) => total + (byStep.get(id) ?? 0), 0);
+    if (sum > 0) out.set(node.id, sum);
+  }
+  for (const [id, n] of byStep) if (!out.has(id) && n > 0) out.set(id, n);
+  return out;
 }
 
 /** The replies that hold a build, in the Thread's order (pinned first). */
@@ -379,6 +421,9 @@ const sessionKeyOf = (row: Pick<LineStepRow, "session" | "setup">): string | nul
   return typeof key === "string" && key ? key : null;
 };
 
+/** SW-11a: an agent's system prompt, compared as its own row, "System prompt", paired by kind as every tile inside a step is. */
+const SYSTEM_PROMPT_WORD = "System prompt";
+
 const comparedOf = (rows: readonly LineStepRow[]): ComparedBuild => {
   const like = (row: LineStepRow) => ({ ...nodeLike(row), is_gap: row.is_gap, text: row.text, source: row.source, row });
   const tileOf = (row: ReturnType<typeof like>): ComparedTile => {
@@ -398,7 +443,9 @@ const comparedOf = (rows: readonly LineStepRow[]): ComparedBuild => {
   const sessionOf = tops.map((row) => (last = indexOf(sessionKeyOf(row.row), last)));
   const steps = tops.map((row) => {
     const inside = rows.filter((one) => one.parent_id === row.id).map(like).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-    return { ...tileOf(row), open: row.is_gap, tiles: inside.map(tileOf) };
+    const system = row.row.system_prompt?.trim();
+    const own: ComparedTile[] = system ? [{ kind: SYSTEM_PROMPT_WORD, text: system, title: SYSTEM_PROMPT_WORD }] : [];
+    return { ...tileOf(row), open: row.is_gap, tiles: [...own, ...inside.map(tileOf)] };
   });
   const setup = new Map<number, ComparedTile[]>();
   const built = new Map<number, ComparedTile[]>();

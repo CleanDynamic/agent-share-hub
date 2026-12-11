@@ -18,8 +18,8 @@ import type { RunsHow, Step } from "./graph";
 const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 const RUNS_WORDS: Partial<Record<RunsHow, string>> = {
-  schedule: "runs on a schedule",
-  event: "runs when something happens",
+  schedule: "starts on a schedule",
+  event: "starts when something happens",
   until: "repeats until a condition is met",
 };
 
