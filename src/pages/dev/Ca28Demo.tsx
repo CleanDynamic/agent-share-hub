@@ -10,6 +10,8 @@
    finish; manual: who, where, what, came; check: tests, how, happened, where, model). `edit-team`, `edit-manual` and
    `edit-check` open on their review.
    SW-06a: `&fresh=1` is a new build's session (nothing said but its harness); `&approvals=<mode>` chooses its approvals.
+   SW-07a: `window=team-agent` is Agent 3.1 inside Team 3 in the edit window, with only when it starts made its own: its finish
+   and how many at once follow the team.
    SW-06b: `&access=1` fills its access.
    SW-09: `window=session&describe=1` is a session being added, with Describe it first (when the site is built with
    VITE_DESCRIBE_IT=on) and a fake function that finds answers; `&describe=fail` answers as a deployment with no key.
