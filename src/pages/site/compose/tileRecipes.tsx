@@ -75,6 +75,20 @@ export const TILE_EYEBROW: CSSProperties = { ...type(textStep.meta, 400, t.label
 /** The title: 15/600. */
 export const TILE_TITLE: CSSProperties = { ...type(textStep.body, 600, t.text, 20), margin: 0, ...ellipsis };
 
+/** BP-04 (BP README Decision 4): Show all at a step's foot on the build page, inside the tile's own padding: 28 tall and lined up with
+    the key text's words on desktop, full width and 36 tall on a phone. The tile's foot grows by its height and the gap above it. */
+export const SHOW_ALL = { desktop: 28, phone: 36 } as const;
+export const showAllStyle = (phone: boolean): CSSProperties => ({
+  alignSelf: phone ? "stretch" : "flex-start",
+  /* As the artefact draws it: the label starts at the key text's edge, the button's own padding hanging to its left. */
+  marginLeft: phone ? 0 : TILE_INDENT - space[3],
+  marginTop: space[1],
+  height: phone ? SHOW_ALL.phone : SHOW_ALL.desktop,
+  minHeight: phone ? SHOW_ALL.phone : SHOW_ALL.desktop,
+  padding: `0 ${space[3]}px`,
+  fontSize: textStep.meta,
+});
+
 /* ── Synth 09: titled text boxes on a tile ── */
 
 /** The rows under a tile's title, 4 apart. */
