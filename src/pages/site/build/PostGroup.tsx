@@ -10,8 +10,8 @@
    with the title block; "1 of n posts · Show more" is not drawn here.
 
    FOLD. The body's one grid row goes from 0fr to 1fr over `FOLD`, in the standard easing; under reduced motion it changes at once. The
-   head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. A viewer's choice is kept per build on this
-   device (`localStorage`, every read and write in a try/catch) and the group opens by default; on a phone it is folded by default. */
+   head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. BP-01: the group opens by default at every width,
+   and a fold lasts for this visit only: nothing is stored. */
 
 import { useCallback, useState, type CSSProperties } from "react";
 
@@ -39,27 +39,6 @@ export const POST_GROUP_COPY = {
   expand: "Expand post",
   collapse: "Collapse post",
 } as const;
-
-/** One entry per build, so two builds on one device keep their own choice. */
-export const postFoldKey = (buildId: string): string => `bg-post-fold:${buildId}`;
-
-/** The fold a viewer kept for this build: "folded" or "open", else null (nothing kept, or storage missing or refusing). */
-export function readPostFold(buildId: string): "folded" | "open" | null {
-  try {
-    const raw = window.localStorage.getItem(postFoldKey(buildId));
-    return raw === "folded" || raw === "open" ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-function writePostFold(buildId: string, value: "folded" | "open"): void {
-  try {
-    window.localStorage.setItem(postFoldKey(buildId), value);
-  } catch {
-    /* The choice lasts until the page is closed. */
-  }
-}
 
 const inlineText = (content: readonly ThreadInline[] | undefined): string =>
   (content ?? []).map((node) => (node.type === "text" ? node.text : " ")).join("").replace(/\s+/g, " ").trim();
@@ -90,18 +69,16 @@ const GROUP: CSSProperties = { ...PART_GROUP, gap: 0, paddingTop: PART_PAD, padd
 export interface PostGroupProps {
   thread: BuildThreadView;
   phone: boolean;
+  /** The dev shots draw the group folded (`?post=fold`). The page itself never passes it: the post opens with the page. */
+  startFolded?: boolean;
 }
 
-export function PostGroup({ thread, phone }: PostGroupProps) {
+export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps) {
   const buildId = thread.build.id;
-  const [folded, setFolded] = useState(() => (readPostFold(buildId) ?? (phone ? "folded" : "open")) === "folded");
+  /* BP-01: the post opens with the page at every width; a fold lasts for this visit and nothing is stored. */
+  const [folded, setFolded] = useState(startFolded);
   const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const toggle = useCallback(() => {
-    setFolded((was) => {
-      writePostFold(buildId, was ? "open" : "folded");
-      return !was;
-    });
-  }, [buildId]);
+  const toggle = useCallback(() => setFolded((was) => !was), []);
 
   if (thread.posts.length === 0) return null;
   const bodyId = `post-group-body-${buildId}`;

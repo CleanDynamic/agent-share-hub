@@ -1246,7 +1246,10 @@ function BuildPageBody() {
           onDownload: () => downloadPortable(record),
           ...(setupItems.length > 0 || hasRuntime || setupRepos.length > 0 ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making, setupRepos) } : null),
           onRebuild: () => navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)),
-          lineageTo: `/b2/${build.slug}/lineage`,
+          // BP-01: Save and Share are pills of the head, doing what the engagement row's do.
+          ...(build.status !== "draft" ? { saveShare: { build: { id: build.id, slug: build.slug, title: build.title }, saved: engagementFor(engagement, build.id).saved } } : null),
+          // BP-01: Lineage only when there is a family: the build is a rebuild, or has at least one rebuild.
+          ...(build.parent_build_id || (rebuilds.data?.length ?? 0) > 0 ? { lineageTo: `/b2/${build.slug}/lineage` } : null),
           // CA-13 P9: a rebuild whose source is still here can be set beside it.
           ...(source.data?.build.slug ? { compareTo: `/b2/${build.slug}/compare/${source.data.build.slug}` } : null),
         }}

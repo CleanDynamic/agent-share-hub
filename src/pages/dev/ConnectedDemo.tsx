@@ -61,7 +61,7 @@ import { contextRepoSteps, type Step } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
-import { PostGroup, postFoldKey } from "@/pages/site/build/PostGroup";
+import { PostGroup } from "@/pages/site/build/PostGroup";
 import { space } from "@/lib/theme/space";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 import { ReaderDetails } from "@/pages/site/build/ReaderDetails";
@@ -376,15 +376,6 @@ function MenusShot({ view, phone, open, builder }: { view: BuildStepsView; phone
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
 function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string }) {
   const side = !phone && tier !== "stacked";
-  /* The viewer's kept choice is read once, as the group mounts: the shot sets it first (`?post=fold`), else clears it for the default. */
-  useMemo(() => {
-    try {
-      if (fold) window.localStorage.setItem(postFoldKey(thread.build.id), "folded");
-      else window.localStorage.removeItem(postFoldKey(thread.build.id));
-    } catch {
-      /* A dev page: the default stands. */
-    }
-  }, [fold, thread.build.id]);
   return (
     <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? "16px 14px" : "24px", boxSizing: "border-box" }}>
       <ReaderSelectionProvider>
@@ -395,7 +386,7 @@ function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildS
               <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>{line}</p>
             </header>
             <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
-              <PostGroup thread={thread} phone={phone} />
+              <PostGroup thread={thread} phone={phone} startFolded={fold} />
               <StepsList view={view} phone={phone} announce={none} />
             </div>
           </div>

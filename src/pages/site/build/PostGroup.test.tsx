@@ -9,7 +9,7 @@ import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread, type Post } from "@/lib/build/thread";
 
 import type { BuildThreadView } from "./buildModel";
-import { PostGroup, postFoldKey, postTitleOf } from "./PostGroup";
+import { PostGroup, postTitleOf } from "./PostGroup";
 
 const word = (text: string) => ({ type: "text" as const, text });
 const posts: Post[] = [
@@ -66,41 +66,25 @@ describe("the post group", () => {
     expect(head.getAttribute("type")).toBe("button");
   });
 
-  it("keeps the viewer's choice per build", () => {
-    const { unmount } = render(<PostGroup thread={view()} phone={false} />);
-    fireEvent.click(screen.getByTestId("post-group-head"));
-    expect(window.localStorage.getItem(postFoldKey("b1"))).toBe("folded");
-    unmount();
-    render(<PostGroup thread={view()} phone={false} />);
-    expect(screen.getByTestId("post-group-head").getAttribute("aria-expanded")).toBe("false");
-    cleanup();
-    render(<PostGroup thread={view({ build: { id: "b2", slug: "s", title: "T", rebuild_count: 0 } })} phone={false} />);
-    expect(screen.getByTestId("post-group-head").getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("still folds when storage refuses", () => {
-    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    render(<PostGroup thread={view()} phone={false} />);
-    const head = screen.getByTestId("post-group-head");
-    expect(head.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(head);
-    expect(head.getAttribute("aria-expanded")).toBe("false");
-    get.mockRestore();
+  it("opens with the page at every width, and keeps nothing in storage", () => {
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    const get = vi.spyOn(Storage.prototype, "getItem");
+    for (const phone of [false, true]) {
+      const { unmount } = render(<PostGroup thread={view()} phone={phone} />);
+      const head = screen.getByTestId("post-group-head");
+      expect(head.getAttribute("aria-expanded")).toBe("true");
+      fireEvent.click(head);
+      expect(head.getAttribute("aria-expanded")).toBe("false");
+      unmount();
+      // A fold lasts for this visit: the next one opens again.
+      render(<PostGroup thread={view()} phone={phone} />);
+      expect(screen.getByTestId("post-group-head").getAttribute("aria-expanded")).toBe("true");
+      cleanup();
+    }
+    expect(set).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
     set.mockRestore();
-  });
-
-  it("is folded by default on a phone, and a kept choice wins", () => {
-    const { unmount } = render(<PostGroup thread={view()} phone />);
-    expect(screen.getByTestId("post-group-head").getAttribute("aria-expanded")).toBe("false");
-    unmount();
-    window.localStorage.setItem(postFoldKey("b1"), "open");
-    render(<PostGroup thread={view()} phone />);
-    expect(screen.getByTestId("post-group-head").getAttribute("aria-expanded")).toBe("true");
+    get.mockRestore();
   });
 
   it("draws nothing for a build with no posts", () => {

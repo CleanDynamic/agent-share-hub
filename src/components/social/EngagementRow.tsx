@@ -57,6 +57,7 @@ import { LIBRARY_SAVED_KEY, requestAddToCollection } from "@/components/library/
 import { copyToClipboard } from "@/lib/deepLink";
 import { isPermissionError } from "@/lib/errors/permission";
 import { SocialError, likeBuild, saveBuild, unlikeBuild, unsaveBuild, type EngagementCounts } from "@/lib/social";
+import { useSaveAndShare } from "./useSaveAndShare";
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
@@ -147,7 +148,7 @@ export interface EngagementRowProps {
 /** One build's share of its list's engagement: what a card or header passes on. */
 export type RowEngagement = Pick<EngagementRowProps, "counts" | "liked" | "saved">;
 
-type Pending = { liked?: boolean; saved?: boolean; likes?: number };
+type Pending = { liked?: boolean; likes?: number };
 
 export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, compact = false, style, phoneFeed = false, x }: EngagementRowProps) {
   const { isLoggedIn } = useAuth();
@@ -162,27 +163,13 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
    * row falls back to what it was).
    */
   const [optimistic, setOptimistic] = useState<Pending | null>(null);
-  const [busy, setBusy] = useState<{ like?: boolean; save?: boolean }>({});
+  const [busy, setBusy] = useState<{ like?: boolean }>({});
+  const { saved: shownSaved, toggleSave, share, signIn, refused } = useSaveAndShare(build, saved);
   const likes = counts?.likes ?? null;
-  useEffect(() => setOptimistic(null), [liked, saved, likes]);
+  useEffect(() => setOptimistic(null), [liked, likes]);
 
   const shownLiked = optimistic?.liked ?? liked;
-  const shownSaved = optimistic?.saved ?? saved;
   const shownLikes = likes === null ? null : Math.max(0, likes + (optimistic?.likes ?? 0));
-
-  const signIn = () => {
-    const here = `${location.pathname}${location.search}${location.hash}`;
-    navigate(`/login?redirect=${encodeURIComponent(here)}`);
-  };
-
-  /** A refused write: back to sign-in on a 401, otherwise say so. */
-  const refused = (error: unknown) => {
-    if (error instanceof SocialError && error.status === 401) {
-      signIn();
-      return;
-    }
-    toast(isPermissionError(error) ? "You don't have access to this." : "Something went wrong.");
-  };
 
   const toggleLike = async () => {
     if (!isLoggedIn) return signIn();
@@ -201,30 +188,6 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
     }
   };
 
-  const toggleSave = async () => {
-    if (!isLoggedIn) return signIn();
-    if (busy.save) return;
-    const next = !shownSaved;
-    setBusy((current) => ({ ...current, save: true }));
-    setOptimistic((current) => ({ ...current, saved: next }));
-    try {
-      await (next ? saveBuild(build.id) : unsaveBuild(build.id));
-      updateEngagement(queryClient, build.id, { saved: next });
-      void queryClient.invalidateQueries({ queryKey: [LIBRARY_SAVED_KEY] });
-      // RC-P18: one text action, the next step a saver is most likely to take.
-      if (next) {
-        toast("Saved.", {
-          action: { label: "Add to a collection", onClick: () => requestAddToCollection(build.id) },
-        });
-      }
-    } catch (error) {
-      setOptimistic(null);
-      refused(error);
-    } finally {
-      setBusy((current) => ({ ...current, save: false }));
-    }
-  };
-
   const comment = () => {
     if (!isLoggedIn) return signIn();
     if (variant === "card") {
@@ -232,21 +195,6 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
       return;
     }
     focusComments();
-  };
-
-  const share = async () => {
-    const url = siteUrl(`/b2/${build.slug}`);
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: build.title, url });
-        return;
-      } catch (error) {
-        // The reader closed the share sheet: nothing to say.
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-    const copied = await copyToClipboard(url);
-    toast(copied ? "Link copied" : "The link could not be copied.");
   };
 
   const like: ActionSpec = {

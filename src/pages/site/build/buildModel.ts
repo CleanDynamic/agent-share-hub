@@ -171,7 +171,10 @@ export interface BuildActionsView {
   /** SV-28 P8: with a harness, the setup in that harness's layout ("Rebuild in"). */
   onDownloadSetup?: (harness?: string) => void;
   onRebuild: () => void;
-  lineageTo: string;
+  /** BP-01: Save and Share, the pills' own, through `useSaveAndShare`. Absent where the page has no saved build to act on (a draft). */
+  saveShare?: { build: { id: string; slug: string; title: string }; saved: boolean };
+  /** BP-01: the family page. Absent when the build is not a rebuild and has none: there is no family, so no Lineage. */
+  lineageTo?: string;
   /** CA-13 P9: "Compare with the original", for a rebuild whose source is still here. Absent: no such link. */
   compareTo?: string;
 }
@@ -937,7 +940,10 @@ export interface RebuildsBodyView {
   /** The cards are still being read. */
   loading: boolean;
   /** The family tree: `/b2/:slug/lineage`. */
-  lineageTo: string;
+  /** BP-01: Save and Share, the pills' own, through `useSaveAndShare`. Absent where the page has no saved build to act on (a draft). */
+  saveShare?: { build: { id: string; slug: string; title: string }; saved: boolean };
+  /** BP-01: the family page. Absent when the build is not a rebuild and has none: there is no family, so no Lineage. */
+  lineageTo?: string;
   /** CA-13 P9: "Compare with …" for each rebuild of this build. Absent or empty: none. */
   compareLinks?: readonly { to: string; label: string }[];
 }

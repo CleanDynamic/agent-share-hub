@@ -235,11 +235,11 @@ describe("BuildPage (site frame)", () => {
     expect(tab("Watch it get built").getAttribute("aria-selected")).toBe("true");
   });
 
-  it("copies the build for AI as markdown, and copies a part", async () => {
+  it("copies the build as markdown, and copies a part", async () => {
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Copy for AI" }));
+      fireEvent.click(screen.getByTestId("build-copy-for-ai"));
     });
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0][0]).toContain("# Inbox triage agent");
