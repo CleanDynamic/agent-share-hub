@@ -6,8 +6,9 @@
    `site_frame` flag.
 
    EVERYTHING THE OLD FIRST SCREEN DID IS HERE, in its new places:
-     copying          Copy for AI → toPortable() → toMarkdown() → clipboard
-     downloading      Download → the portable file, as PortableExport writes it
+     copying          Copy → toPortable() → buildWords(): the build's own words (BP-02)
+     downloading      Download → buildFile() as <slug>.md, a file for an AI; or the
+                      portable file to import, as PortableExport writes it (BP-02)
      rebuilding       Rebuild → /rebuild/:slug (which calls startRebuild()), or
                       sign in first and come back to it
      every tab        BuildTabs' six keys in the part viewer (UI-P30): the
@@ -86,8 +87,10 @@ import {
   type WhereNext,
 } from "@/lib/build";
 import { BUILD_PAGE_STEPS_ENABLED } from "@/lib/build/flags";
-import { toMarkdown, toPortable } from "@/lib/build/portable";
-import { stepsMarkdown, type ReaderMedia, type ReaderSetupItem } from "@/lib/build/readerSteps";
+import { toPortable } from "@/lib/build/portable";
+import { buildFile, buildWords } from "@/lib/build/buildWords";
+import type { Post } from "@/lib/build/thread";
+import { type ReaderMedia, type ReaderSetupItem } from "@/lib/build/readerSteps";
 import { repositoriesFile, setupFolderFor } from "@/lib/build/setupFolder";
 import { harnessEntry } from "@/lib/build/harnessMap";
 import { runtimeFolder } from "@/lib/build/runtimeFolder";
@@ -186,19 +189,28 @@ function coverAlt(build: Build, media: BuildMedia | null, nodes: Map<string, Bui
   return caption || (node?.title ?? "").trim() || (build.title ?? "").trim() || "Build cover";
 }
 
-/** The portable file, written the way PortableExport writes it. */
-function downloadPortable(record: BuildRecord) {
-  const json = `${JSON.stringify(toPortable(record), null, 2)}\n`;
-  const blob = new Blob([json], { type: "application/json" });
+/** One text file to the reader's downloads, through an anchor and an object URL. */
+function saveText(text: string, name: string, type: string) {
+  const blob = new Blob([text], { type });
   const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
   const anchor = document.createElement("a");
-  anchor.href = objectUrl ?? `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
-  anchor.download = `${record.build.slug}.openbuilds.json`;
+  anchor.href = objectUrl ?? `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
+  anchor.download = name;
   anchor.rel = "noopener";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
   if (objectUrl) URL.revokeObjectURL(objectUrl);
+}
+
+/** BP-02: the build for an AI, `<slug>.md`: what this file is, the post, then the whole build. */
+function downloadBuildFile(record: BuildRecord, posts: readonly Post[]) {
+  saveText(buildFile(toPortable(record), posts), `${record.build.slug}.md`, "text/markdown");
+}
+
+/** The portable file, written the way PortableExport writes it: what the import page reads (`parseBuildFile`). */
+function downloadPortable(record: BuildRecord) {
+  saveText(`${JSON.stringify(toPortable(record), null, 2)}\n`, `${record.build.slug}.openbuilds.json`, "application/json");
 }
 
 /** CA-04 P4: every session's setup, as the folder its tool expects, in one ZIP. A file that cannot be fetched is left out and said. */
@@ -1237,13 +1249,10 @@ function BuildPageBody() {
           modelsUsed: build.models_used ?? [],
         }}
         actions={{
-          onCopyForAI: () =>
-            copyText(
-              reader
-                ? stepsMarkdown({ title: build.title, outcome: build.outcome, live_url: build.live_url }, reader.steps, reader.results)
-                : toMarkdown(toPortable(record)),
-            ),
-          onDownload: () => downloadPortable(record),
+          // BP-02: Copy is the build's own words; Download is the Markdown file for an AI, or the file to import.
+          onCopyForAI: () => copyText(buildWords(toPortable(record), threadPosts)),
+          onDownload: () => downloadBuildFile(record, threadPosts),
+          onDownloadImport: () => downloadPortable(record),
           ...(setupItems.length > 0 || hasRuntime || setupRepos.length > 0 ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making, setupRepos) } : null),
           onRebuild: () => navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)),
           // BP-01: Save and Share are pills of the head, doing what the engagement row's do.

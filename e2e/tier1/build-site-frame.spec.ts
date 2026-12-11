@@ -84,7 +84,7 @@ test.describe("the first screen, with the sample build", () => {
   test("offers the four actions, with Lineage as a link to the family", async ({ page }) => {
     await openSample(page);
     const dock = page.getByRole("group", { name: "Take this build" });
-    for (const name of ["Copy for AI", "Download", "Rebuild"]) await expect(dock.getByRole("button", { name })).toBeVisible();
+    for (const name of ["Copy", "Download", "Rebuild"]) await expect(dock.getByRole("button", { name, exact: true })).toBeVisible();
     await expect(dock.getByRole("link", { name: "Lineage" })).toHaveAttribute("href", "/b2/invoice-triage-agent/lineage");
     if (!isPhone(page)) await expect(page.getByTestId("build-hero").getByRole("group", { name: "Take this build" })).toBeVisible();
   });

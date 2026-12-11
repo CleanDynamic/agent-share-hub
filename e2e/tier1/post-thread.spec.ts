@@ -189,10 +189,10 @@ test("the thread's controls are named, reachable by keyboard, and 44px on a phon
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const gallery = await controlsOf(page, ["[data-feed-post]"]);
 
-  // The build page, by keyboard: Tab to Copy for AI.
+  // The build page, by keyboard: Tab to Copy.
   await page.goto(`/b2/${backend.build()?.slug}`);
   await expect(page.getByTestId("build-hero")).toBeVisible();
-  const copy = page.getByRole("button", { name: "Copy for AI" });
+  const copy = page.getByTestId("build-copy-for-ai");
   for (let presses = 0; presses < 80 && !(await copy.evaluate((el) => el === document.activeElement)); presses += 1) {
     await page.keyboard.press("Tab");
   }

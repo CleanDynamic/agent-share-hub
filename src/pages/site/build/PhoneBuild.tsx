@@ -8,7 +8,7 @@
                   19 Nov" 15 Text 3), the summary line (13 Text 2, one line, said in full in its `title`), and a rebuild's
                   credit line ("Rebuilt from <source in Geist Serif> by @maker" 13 Text 3)
      actions      Rebuild, a full-width main `BigButton`; under it one row on Card (radius 10, 48 tall) split in three by the
-                  Panel shade: Copy for AI, Download (the Download sheet once the build has a setup), Lineage; "Compare with
+                  Panel shade: Copy, Download (the Download sheet, BP-02), Lineage; "Compare with
                   the original" as an underlined 13 link under it
      the post     the feed's post, with the thread's own "1 of 3 posts · Show more"
      sections     `PhonePills` "Sections of this build", only the ones with something to show; with Steps alone, no row
@@ -171,8 +171,8 @@ function RowCell({ label, onClick, to, testId, haspopup }: { label: string; onCl
   );
 }
 
-/** The Download sheet: the build, the setup as a folder, then "Rebuild in" and one row per harness. Each does what the desktop menu does. */
-function DownloadSheet({ open, onOpenChange, onBuild, onSetup }: { open: boolean; onOpenChange: (open: boolean) => void; onBuild: () => void; onSetup: (harness?: string) => void }) {
+/** The Download sheet: the build for an AI (.md) first, the build file to import, then, with a setup, the setup as a folder, "Rebuild in" and one row per harness. Each does what the desktop menu does. */
+function DownloadSheet({ open, onOpenChange, onBuild, onImport, onSetup }: { open: boolean; onOpenChange: (open: boolean) => void; onBuild: () => void; onImport: () => void; onSetup?: (harness?: string) => void }) {
   const choose = (run: () => void) => () => {
     onOpenChange(false);
     run();
@@ -181,12 +181,17 @@ function DownloadSheet({ open, onOpenChange, onBuild, onSetup }: { open: boolean
     <PhoneBottomSheet open={open} onOpenChange={onOpenChange} title="Download" data-testid="build-download-sheet">
       <div role="group" aria-label="Download" style={{ display: "flex", flexDirection: "column", paddingBottom: 8 }}>
         <PhoneRow title={DOWNLOAD_COPY.build} lead={{ kind: "icon", icon: "download" }} onSelect={choose(onBuild)} />
-        <PhoneRow title={DOWNLOAD_COPY.setup} lead={{ kind: "icon", icon: "sources" }} onSelect={choose(() => onSetup())} />
-        <p style={{ ...type(13, 400, t.label, "16px"), margin: 0, padding: `12px ${PHONE_MARGIN}px 4px` }}>{DOWNLOAD_COPY.rebuildIn}</p>
-        {/* Claude Code is the folder's own layout, as the desktop menu's "The setup, as a folder". */}
-        {mappedHarnesses().map((entry) => (
-          <PhoneRow key={entry.harness} title={entry.name} line="Harness" onSelect={choose(() => (entry.harness === "claude-code" ? onSetup() : onSetup(entry.harness)))} />
-        ))}
+        <PhoneRow title={DOWNLOAD_COPY.import} lead={{ kind: "icon", icon: "download" }} onSelect={choose(onImport)} />
+        {onSetup ? (
+          <>
+            <PhoneRow title={DOWNLOAD_COPY.setup} lead={{ kind: "icon", icon: "sources" }} onSelect={choose(() => onSetup())} />
+            <p style={{ ...type(13, 400, t.label, "16px"), margin: 0, padding: `12px ${PHONE_MARGIN}px 4px` }}>{DOWNLOAD_COPY.rebuildIn}</p>
+            {/* Claude Code is the folder's own layout, as the desktop menu's "The setup, as a folder". */}
+            {mappedHarnesses().map((entry) => (
+              <PhoneRow key={entry.harness} title={entry.name} line="Harness" onSelect={choose(() => (entry.harness === "claude-code" ? onSetup() : onSetup(entry.harness)))} />
+            ))}
+          </>
+        ) : null}
       </div>
     </PhoneBottomSheet>
   );
@@ -212,7 +217,6 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
       announce(DONE.copied);
     }
   };
-  const setup = actions.onDownloadSetup;
   return (
     <div data-testid="build-action-dock" role="group" aria-label="Take this build" style={{ display: "flex", flexDirection: "column", gap: 8, padding: `12px ${PHONE_MARGIN}px 0` }}>
       <BigButton main full data-testid="build-rebuild" onClick={actions.onRebuild}>
@@ -221,11 +225,7 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
       {/* One row on Card, the Panel shade showing between its parts: a shade, never a line. The columns are counted from the cells shown. */}
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${2 + (actions.saveShare ? 2 : 0) + (actions.lineageTo ? 1 : 0)}, minmax(0, 1fr))`, gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
         <RowCell label="Copy" testId="build-copy-for-ai" onClick={() => void copy()} />
-        {setup ? (
-          <RowCell label="Download" testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
-        ) : (
-          <RowCell label="Download" testId="build-download" onClick={actions.onDownload} />
-        )}
+        <RowCell label="Download" testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
         {actions.saveShare ? <PhoneSaveShare saveShare={actions.saveShare} /> : null}
         {actions.lineageTo ? <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} /> : null}
       </div>
@@ -238,7 +238,7 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
           Compare with the original
         </Link>
       ) : null}
-      {setup ? <DownloadSheet open={downloading} onOpenChange={setDownloading} onBuild={actions.onDownload} onSetup={setup} /> : null}
+      <DownloadSheet open={downloading} onOpenChange={setDownloading} onBuild={actions.onDownload} onImport={actions.onDownloadImport} onSetup={actions.onDownloadSetup} />
     </div>
   );
 }

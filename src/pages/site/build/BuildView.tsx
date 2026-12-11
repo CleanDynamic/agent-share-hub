@@ -524,15 +524,17 @@ function dockItemStyle(_first: boolean, phone: boolean, height: number, state: {
 }
 
 export const DOWNLOAD_COPY = {
-  build: "The build",
+  /** BP-02: the Markdown file for an AI, first; the file the import page reads, second. */
+  build: "The build, for an AI (.md)",
+  import: "The build file, to import",
   setup: "The setup, as a folder",
   /** SV-28 P8: the same folder in another harness's layout. */
   rebuildIn: "Rebuild in",
   setupFor: (name: string) => `The setup for ${name}`,
 } as const;
 
-/** CA-04 P4: Download as a menu once the build has a session setup: the build as before, or the setup as a folder. */
-function DownloadMenu({ phone, height, onBuild, onSetup }: { phone: boolean; height: number; onBuild: () => void; onSetup: (harness?: string) => void }) {
+/** Download, always a menu (BP-02): the build for an AI, the build file to import, then, once the build has a session setup (CA-04 P4), the setup as a folder and "Rebuild in". */
+function DownloadMenu({ phone, height, onBuild, onImport, onSetup }: { phone: boolean; height: number; onBuild: () => void; onImport: () => void; onSetup?: (harness?: string) => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <Menu.Root>
@@ -546,17 +548,24 @@ function DownloadMenu({ phone, height, onBuild, onSetup }: { phone: boolean; hei
           <Menu.Item onSelect={onBuild} style={menuItem(true, phone)}>
             {DOWNLOAD_COPY.build}
           </Menu.Item>
-          <Menu.Item onSelect={() => onSetup()} style={menuItem(true, phone)}>
-            {DOWNLOAD_COPY.setup}
+          <Menu.Item onSelect={onImport} style={menuItem(true, phone)}>
+            {DOWNLOAD_COPY.import}
           </Menu.Item>
-          <Menu.Label style={{ ...menuItem(false, phone), cursor: "default" }}>{DOWNLOAD_COPY.rebuildIn}</Menu.Label>
-          {mappedHarnesses()
-            .filter((entry) => entry.harness !== "claude-code")
-            .map((entry) => (
-              <Menu.Item key={entry.harness} onSelect={() => onSetup(entry.harness)} style={menuItem(true, phone)}>
-                {DOWNLOAD_COPY.setupFor(entry.name)}
+          {onSetup ? (
+            <>
+              <Menu.Item onSelect={() => onSetup()} style={menuItem(true, phone)}>
+                {DOWNLOAD_COPY.setup}
               </Menu.Item>
-            ))}
+              <Menu.Label style={{ ...menuItem(false, phone), cursor: "default" }}>{DOWNLOAD_COPY.rebuildIn}</Menu.Label>
+              {mappedHarnesses()
+                .filter((entry) => entry.harness !== "claude-code")
+                .map((entry) => (
+                  <Menu.Item key={entry.harness} onSelect={() => onSetup(entry.harness)} style={menuItem(true, phone)}>
+                    {DOWNLOAD_COPY.setupFor(entry.name)}
+                  </Menu.Item>
+                ))}
+            </>
+          ) : null}
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
@@ -605,11 +614,7 @@ function ActionDock({
     >
       <DockItem label="Rebuild" first phone={phone} height={height} onClick={actions.onRebuild} testId="build-rebuild" primary />
       <DockItem label="Copy" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
-      {actions.onDownloadSetup ? (
-        <DownloadMenu phone={phone} height={height} onBuild={actions.onDownload} onSetup={actions.onDownloadSetup} />
-      ) : (
-        <DockItem label="Download" first={false} phone={phone} height={height} onClick={actions.onDownload} testId="build-download" />
-      )}
+      <DownloadMenu phone={phone} height={height} onBuild={actions.onDownload} onImport={actions.onDownloadImport} onSetup={actions.onDownloadSetup} />
       {actions.saveShare ? <SaveShareItems saveShare={actions.saveShare} phone={phone} height={height} /> : null}
       {actions.lineageTo ? <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" /> : null}
       {actions.compareTo ? <DockItem label="Compare with the original" first={false} phone={phone} height={height} to={actions.compareTo} testId="build-compare" /> : null}
