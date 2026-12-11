@@ -51,10 +51,12 @@ export const tileStyle = (selected = false, phone = false): CSSProperties => ({
 });
 
 /** BP-03 (BP README Decision 3): a session on the build page is one row, a step tall: the tile's ground, padded as a phone
-    tile, at least 80 tall (76 on a phone), its harness mark 44 (40) and centred, then three lines. */
+    tile on the left, at least 80 tall (76 on a phone), its harness mark 44 (40) and centred, then three lines. */
 export const SESSION_ROW_MARK = { desktop: 44, phone: 40 } as const;
 export const sessionRowStyle = (phone: boolean): CSSProperties => ({
   ...tileStyle(false, true),
+  /* The chevron's 44 hit area reaches to within 6 (8) of the edge, as the artefact draws it; the lines then keep their room. */
+  padding: phone ? `${space[3]}px 6px ${space[3]}px 14px` : `${space[3]}px ${space[2]}px ${space[3]}px ${space[4]}px`,
   flexDirection: "row",
   alignItems: "center",
   gap: phone ? space[3] : space[4],
