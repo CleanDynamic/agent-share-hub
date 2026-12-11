@@ -1,0 +1,376 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-11T12:06:39Z"
+ },
+ "title": "Step windows: audit of today's main",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 2300,
+   "title": "Summary"
+  },
+  "Log.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 1600,
+   "h": 2700,
+   "title": "Findings log"
+  },
+  "W-reader-check.dc.html": {
+   "x": 0,
+   "y": 3400,
+   "w": 1300,
+   "h": 549,
+   "title": "Check \u00b7 reader"
+  },
+  "W-reader-code.dc.html": {
+   "x": 1380,
+   "y": 3400,
+   "w": 1300,
+   "h": 582,
+   "title": "Code \u00b7 reader"
+  },
+  "W-reader-dataset.dc.html": {
+   "x": 2760,
+   "y": 3400,
+   "w": 1836,
+   "h": 1539,
+   "title": "Dataset \u00b7 reader"
+  },
+  "W-reader-prompt.dc.html": {
+   "x": 0,
+   "y": 5059,
+   "w": 1516,
+   "h": 1517,
+   "title": "Prompt \u00b7 reader"
+  },
+  "W-reader-repo.dc.html": {
+   "x": 1596,
+   "y": 5059,
+   "w": 1300,
+   "h": 486,
+   "title": "Repository \u00b7 reader"
+  },
+  "W-reader-session.dc.html": {
+   "x": 2976,
+   "y": 5059,
+   "w": 1300,
+   "h": 590,
+   "title": "Session \u00b7 reader"
+  },
+  "W-builder-edit-agent.dc.html": {
+   "x": 0,
+   "y": 6996,
+   "w": 980,
+   "h": 629,
+   "title": "Agent \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-check.dc.html": {
+   "x": 1060,
+   "y": 6996,
+   "w": 980,
+   "h": 598,
+   "title": "Check \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-code.dc.html": {
+   "x": 2120,
+   "y": 6996,
+   "w": 980,
+   "h": 924,
+   "title": "Code \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-dataset.dc.html": {
+   "x": 3180,
+   "y": 6996,
+   "w": 1516,
+   "h": 1886,
+   "title": "Dataset \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-decision.dc.html": {
+   "x": 0,
+   "y": 9002,
+   "w": 980,
+   "h": 924,
+   "title": "Decision \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-manual.dc.html": {
+   "x": 1060,
+   "y": 9002,
+   "w": 980,
+   "h": 516,
+   "title": "Manual step \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-prompt.dc.html": {
+   "x": 2120,
+   "y": 9002,
+   "w": 1516,
+   "h": 1746,
+   "title": "Prompt \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-repo.dc.html": {
+   "x": 3716,
+   "y": 9002,
+   "w": 980,
+   "h": 924,
+   "title": "Repository \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-result.dc.html": {
+   "x": 0,
+   "y": 10868,
+   "w": 980,
+   "h": 823,
+   "title": "Result \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-retrieval.dc.html": {
+   "x": 1060,
+   "y": 10868,
+   "w": 980,
+   "h": 924,
+   "title": "Retrieval \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-session.dc.html": {
+   "x": 2120,
+   "y": 10868,
+   "w": 980,
+   "h": 660,
+   "title": "Session \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-system_prompt.dc.html": {
+   "x": 3180,
+   "y": 10868,
+   "w": 980,
+   "h": 924,
+   "title": "Shared instructions \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-team.dc.html": {
+   "x": 0,
+   "y": 11912,
+   "w": 980,
+   "h": 564,
+   "title": "Team \u00b7 builder, editing a saved step"
+  },
+  "W-builder-edit-tool.dc.html": {
+   "x": 1060,
+   "y": 11912,
+   "w": 980,
+   "h": 564,
+   "title": "Tool \u00b7 builder, editing a saved step"
+  },
+  "W-builder-new-agent-first.dc.html": {
+   "x": 0,
+   "y": 12896,
+   "w": 980,
+   "h": 694,
+   "title": "Agent \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-agent-review.dc.html": {
+   "x": 1060,
+   "y": 12896,
+   "w": 980,
+   "h": 568,
+   "title": "Agent \u00b7 builder, adding: review"
+  },
+  "W-builder-new-check-first.dc.html": {
+   "x": 2120,
+   "y": 12896,
+   "w": 980,
+   "h": 690,
+   "title": "Check \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-check-review.dc.html": {
+   "x": 3180,
+   "y": 12896,
+   "w": 980,
+   "h": 564,
+   "title": "Check \u00b7 builder, adding: review"
+  },
+  "W-builder-new-code.dc.html": {
+   "x": 0,
+   "y": 13710,
+   "w": 980,
+   "h": 871,
+   "title": "Code \u00b7 builder, adding"
+  },
+  "W-builder-new-dataset.dc.html": {
+   "x": 1060,
+   "y": 13710,
+   "w": 1516,
+   "h": 1331,
+   "title": "Dataset \u00b7 builder, adding"
+  },
+  "W-builder-new-decision.dc.html": {
+   "x": 2656,
+   "y": 13710,
+   "w": 980,
+   "h": 924,
+   "title": "Decision \u00b7 builder, adding"
+  },
+  "W-builder-new-manual-first.dc.html": {
+   "x": 3716,
+   "y": 13710,
+   "w": 980,
+   "h": 593,
+   "title": "Manual step \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-manual-review.dc.html": {
+   "x": 0,
+   "y": 15161,
+   "w": 980,
+   "h": 472,
+   "title": "Manual step \u00b7 builder, adding: review"
+  },
+  "W-builder-new-prompt.dc.html": {
+   "x": 1060,
+   "y": 15161,
+   "w": 980,
+   "h": 771,
+   "title": "Prompt \u00b7 builder, adding"
+  },
+  "W-builder-new-repo.dc.html": {
+   "x": 2120,
+   "y": 15161,
+   "w": 980,
+   "h": 848,
+   "title": "Repository \u00b7 builder, adding"
+  },
+  "W-builder-new-result.dc.html": {
+   "x": 3180,
+   "y": 15161,
+   "w": 980,
+   "h": 757,
+   "title": "Result \u00b7 builder, adding"
+  },
+  "W-builder-new-retrieval.dc.html": {
+   "x": 0,
+   "y": 16129,
+   "w": 980,
+   "h": 805,
+   "title": "Retrieval \u00b7 builder, adding"
+  },
+  "W-builder-new-session-first.dc.html": {
+   "x": 1060,
+   "y": 16129,
+   "w": 980,
+   "h": 612,
+   "title": "Session \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-session-review.dc.html": {
+   "x": 2120,
+   "y": 16129,
+   "w": 980,
+   "h": 660,
+   "title": "Session \u00b7 builder, adding: review"
+  },
+  "W-builder-new-system-prompt.dc.html": {
+   "x": 3180,
+   "y": 16129,
+   "w": 980,
+   "h": 900,
+   "title": "Shared instructions \u00b7 builder, adding"
+  },
+  "W-builder-new-team-first.dc.html": {
+   "x": 0,
+   "y": 17149,
+   "w": 980,
+   "h": 656,
+   "title": "Team \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-team-review.dc.html": {
+   "x": 1060,
+   "y": 17149,
+   "w": 980,
+   "h": 564,
+   "title": "Team \u00b7 builder, adding: review"
+  },
+  "W-builder-new-tool-first.dc.html": {
+   "x": 2120,
+   "y": 17149,
+   "w": 980,
+   "h": 574,
+   "title": "Tool \u00b7 builder, adding: first question"
+  },
+  "W-builder-new-tool-review.dc.html": {
+   "x": 3180,
+   "y": 17149,
+   "w": 980,
+   "h": 520,
+   "title": "Tool \u00b7 builder, adding: review"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Log.dc.html",
+  "W-reader-check.dc.html",
+  "W-reader-code.dc.html",
+  "W-reader-dataset.dc.html",
+  "W-reader-prompt.dc.html",
+  "W-reader-repo.dc.html",
+  "W-reader-session.dc.html",
+  "W-builder-edit-agent.dc.html",
+  "W-builder-edit-check.dc.html",
+  "W-builder-edit-code.dc.html",
+  "W-builder-edit-dataset.dc.html",
+  "W-builder-edit-decision.dc.html",
+  "W-builder-edit-manual.dc.html",
+  "W-builder-edit-prompt.dc.html",
+  "W-builder-edit-repo.dc.html",
+  "W-builder-edit-result.dc.html",
+  "W-builder-edit-retrieval.dc.html",
+  "W-builder-edit-session.dc.html",
+  "W-builder-edit-system_prompt.dc.html",
+  "W-builder-edit-team.dc.html",
+  "W-builder-edit-tool.dc.html",
+  "W-builder-new-agent-first.dc.html",
+  "W-builder-new-agent-review.dc.html",
+  "W-builder-new-check-first.dc.html",
+  "W-builder-new-check-review.dc.html",
+  "W-builder-new-code.dc.html",
+  "W-builder-new-dataset.dc.html",
+  "W-builder-new-decision.dc.html",
+  "W-builder-new-manual-first.dc.html",
+  "W-builder-new-manual-review.dc.html",
+  "W-builder-new-prompt.dc.html",
+  "W-builder-new-repo.dc.html",
+  "W-builder-new-result.dc.html",
+  "W-builder-new-retrieval.dc.html",
+  "W-builder-new-session-first.dc.html",
+  "W-builder-new-session-review.dc.html",
+  "W-builder-new-system-prompt.dc.html",
+  "W-builder-new-team-first.dc.html",
+  "W-builder-new-team-review.dc.html",
+  "W-builder-new-tool-first.dc.html",
+  "W-builder-new-tool-review.dc.html"
+ ],
+ "notes": {
+  "g0": {
+   "x": 0,
+   "y": 3140,
+   "text": "Reader windows: 6 captured",
+   "kind": "title1",
+   "maxW": 3000
+  },
+  "g1": {
+   "x": 0,
+   "y": 6736,
+   "text": "Builder, editing a saved step: 14 captured",
+   "kind": "title1",
+   "maxW": 3000
+  },
+  "g2": {
+   "x": 0,
+   "y": 12636,
+   "text": "Builder, adding a step: 20 captured",
+   "kind": "title1",
+   "maxW": 3000
+  }
+ },
+ "designSystems": []
+}
