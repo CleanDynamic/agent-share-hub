@@ -1,23 +1,11 @@
 import { test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
-import { installFakeDb } from "../a11y/fakeDb";
-import { signIn } from "../pagestate/network";
-import { servePictures } from "./storage";
-import { ME, N, build, buildSessions, media, nodeTypes, nodes } from "./build";
+import { installFakeDb } from "../../../../e2e/a11y/fakeDb";
+import { signIn } from "../../../../e2e/pagestate/network";
+import { servePictures } from "../../../../e2e/build-page/storage";
+import { AMARA, COMMENTS, PRIYA, STEP9, TOM, ME, N, build, buildSessions, media, nodeTypes, nodes, posted } from "../../../../e2e/build-page/build";
 
 const OUT = "design/audits/bp/fixture-shots";
-const posted = { ...build, status: "published", published_at: "2026-12-02T10:00:00Z" };
-const PRIYA = { id: "30000000-0000-4000-8000-000000000001", username: "priya", display_name: "Priya Shah", avatar_url: null };
-const TOM = { id: "30000000-0000-4000-8000-000000000002", username: "tom", display_name: "Tom Okafor", avatar_url: null };
-const AMARA = { id: ME, username: "amara", display_name: "Amara Bennett", avatar_url: null };
-const blank = { work_kind: null, session_key: null, part_key: null, snapshot: null, media_path: null, media_kind: null, used_at: null, used_by: null, deleted_at: null, is_hidden: false, edited_at: null };
-const STEP9 = "In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the £2.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.";
-const COMMENTS = [
-  { ...blank, id: "40000000-0000-4000-8000-000000000001", build_id: build.id, node_id: null, parent_id: null, author_id: PRIYA.id, author: PRIYA, body: "We run a similar desk in Edinburgh. The pension change from April 2027 was the part our planners kept getting wrong by hand, so the before and after toggle is exactly what we need.", created_at: "2026-12-03T09:12:00Z" },
-  { ...blank, id: "40000000-0000-4000-8000-000000000002", build_id: build.id, node_id: null, parent_id: "40000000-0000-4000-8000-000000000001", author_id: ME, author: AMARA, body: "Thanks. The toggle reads the date of death, so the same estate shows both bills side by side. Scottish estates work the same way for IHT.", created_at: "2026-12-03T10:40:00Z" },
-  { ...blank, id: "40000000-0000-4000-8000-000000000003", build_id: build.id, node_id: N[9], parent_id: null, author_id: TOM.id, author: TOM, work_kind: "suggestion", snapshot: { payload: { text: `${STEP9} Add a check that the taper never takes the residence band below zero.` }, was: { payload: { text: STEP9 } } }, body: "Estates just over £2m hit an edge case in our tests. One extra line in the prompt caught it.", created_at: "2026-12-04T14:05:00Z" },
-];
-
 async function open(page: Page) {
   page.on("pageerror", (e) => console.log("PAGEERROR", e.message.slice(0, 200)));
   await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: nodes, build_sessions: buildSessions, build_media: media, build_comments: COMMENTS });

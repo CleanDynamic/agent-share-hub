@@ -84,6 +84,7 @@ import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, LiveGro
 import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/dev/fixtures/grouped";
 import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
+import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
 const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
@@ -110,6 +111,7 @@ const GROUPED_RESULTS: ListResult[] = groupedTree
 /** SW-00: what changes with `&build=grouped`. */
 const BUILDS = {
   bakery: { names: CONNECTED_NAMES, results: RESULTS, media: CONNECTED_MEDIA_BY_ID, src: CONNECTED_SRC, step: "b4", session: 3, build: { id: "connected-bakery", slug: "bakery-homepage", title: "Bakery homepage" }, line: "A homepage for Crumb, built in four sessions · @maya" },
+  iht: { names: IHT_NAMES, results: IHT_RESULTS, media: ihtBuild.media, src: IHT_PICTURES, step: "30000000-0000-4000-8000-000000000009", session: 3, build: ihtBuild.ref, line: ihtBuild.line },
   grouped: { names: GROUPED_NAMES, results: GROUPED_RESULTS, media: new Map(), src: new Map(), step: "g1", session: 1, build: GROUPED_BUILD, line: "A ticket router, built in three sessions · @maya" },
 } as const;
 
@@ -153,10 +155,12 @@ function ConnectedShots(_: DesignPageProps) {
   const phone = useIsPhone();
 
   const grouped = params.get("build") === "grouped";
-  const kit = grouped ? BUILDS.grouped : BUILDS.bakery;
+  /* BP-00: \`&build=iht\`, the inheritance tax desk calculator the BP series films. */
+  const iht = params.get("build") === "iht";
+  const kit = iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery;
   // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
   const extra = params.get("extra") === "sw05a";
-  const build = useMemo(() => (grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [grouped, extra]);
+  const build = useMemo(() => (iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [iht, grouped, extra]);
   const { steps, groups, making, post } = build;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);

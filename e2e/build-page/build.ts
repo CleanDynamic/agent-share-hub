@@ -1,7 +1,8 @@
-// Scratch, never committed: the example build for the video. Hypothetical data only.
-import { MEMBER } from "../pagestate/network";
-
-export const ME = MEMBER.id;
+// BP-00: the example build (an inheritance tax desk calculator) every BP prompt draws and films. Hypothetical data only.
+// Held in the shapes SW-02 to SW-05 store: the two datasets are tiles sent with Step 2 and the repository is sent with Step 3, so each is nested
+// inside its prompt (`parent_id`); a file a step made names it (`made_by`).
+/** The signed-in member the e2e network helper uses (`MEMBER.id` in e2e/pagestate/network.ts; the fixture test keeps the two together). */
+export const ME = "00000000-0000-4000-8000-00000000beef";
 export const BUILD = "10000000-0000-4000-8000-0000000000aa";
 const T = "2026-11-24T09:00:00Z";
 const K = (n: number) => `typed-20000000-0000-4000-8000-00000000000${n}`;
@@ -11,8 +12,8 @@ let pos = 0;
 const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const N = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i + 1, id(i + 1)])) as Record<number, string>;
 const node = (n: number, type: string, session: string, title: string | null, payload: Record<string, unknown>) => ({
-  id: N[n], build_id: BUILD, parent_id: null, position: pos++, type, title, note: null,
-  payload: { ...payload, session }, source_ref: null, event_id: null, is_gap: false, created_at: T,
+  id: N[n], build_id: BUILD, parent_id: null as string | null, position: pos++, type, title, note: null,
+  payload: { ...payload, session } as Record<string, unknown>, source_ref: null, event_id: null, is_gap: false, created_at: T,
 });
 const out = (n: number) => ({ kind: "output", node_id: N[n] });
 
@@ -83,7 +84,7 @@ export const nodes = [
   node(3, "document", S.rules, null, { step: true, title: "iht-rules-2026-27.md", size: 18_400, made_by: N[2], summary: "The 14 rules as a table, with sources" }),
   node(4, "dataset", S.data, "Client estates (hypothetical)", { step: true, description: "240 made-up client estates in the shape the desk's planning sheet uses. No real client is in it.", use: "testing", format: "CSV", rows: 240, source: "Synthetic, written for this build", licence: "Internal", columns: ["client_ref", "age", "marital_status", "residence_gbp", "to_descendants", "investments_gbp", "pension_dc_gbp", "aim_bpr_gbp", "farmland_apr_gbp", "charity_pct", "transferred_nrb_pct", "transferred_rnrb_pct"], sample: ["C-0147,78,widowed,2850000,yes,4100000,1650000,600000,0,10,100,100", "C-0212,64,married,1900000,yes,2250000,980000,0,3200000,0,0,0", "C-0389,83,single,1150000,no,760000,0,0,0,25,0,0", "C-0455,71,widowed,780000,yes,240000,310000,0,0,0,100,100"] }),
   node(5, "dataset", S.data, "Gift ledger (hypothetical)", { step: true, description: "Lifetime gifts for the same 240 estates, seven years back.", use: "testing", format: "CSV", rows: 612, source: "Synthetic, written for this build", columns: ["client_ref", "date", "recipient", "amount_gbp", "type"], sample: ["C-0147,2019-03-14,daughter,250000,PET", "C-0147,2023-12-01,grandson,3000,annual_exemption", "C-0212,2019-06-30,discretionary trust,400000,CLT"] }),
-  node(6, "prompt", S.data, "Check both datasets against the rules", { model: "Opus 5.5", uses: [out(3), out(4), out(5)], text: "Here are two CSVs: client estates and their gift ledger, both made up for testing. Using the rules table, check every row: a residence passed to descendants needs a residence value; a transferred band can't exceed 100%; a gift older than seven years can be dropped; a CLT into a trust needs its own flag. Give me the rows you changed and why, then the cleaned files.", reply: "238 estates kept, 2 dropped (residence missing). 41 gifts older than seven years removed. 6 CLTs flagged for the trust rules.", attachments: [{ id: "a1", name: "client-estates.csv", kind: "spreadsheet" }, { id: "a2", name: "gift-ledger.csv", kind: "spreadsheet" }] }),
+  node(6, "prompt", S.data, "Check both datasets against the rules", { model: "Opus 5.5", uses: [out(3)], text: "Here are two CSVs: client estates and their gift ledger, both made up for testing. Using the rules table, check every row: a residence passed to descendants needs a residence value; a transferred band can't exceed 100%; a gift older than seven years can be dropped; a CLT into a trust needs its own flag. Give me the rows you changed and why, then the cleaned files.", reply: "238 estates kept, 2 dropped (residence missing). 41 gifts older than seven years removed. 6 CLTs flagged for the trust rules.", attachments: [{ id: "a1", name: "client-estates.csv", kind: "spreadsheet" }, { id: "a2", name: "gift-ledger.csv", kind: "spreadsheet" }] }),
   node(7, "document", S.data, null, { step: true, title: "estates-clean.csv", size: 41_200, rows: 238, made_by: N[6], summary: "238 estates, checked" }),
 
   /* Part 2 · Engine */
@@ -114,6 +115,16 @@ export const nodes = [
   node(25, "manual_step", S.rollout, "Second-line review with the tax team", { text: "Book thirty minutes with the tax specialist\nWalk through the 40 worked cases\nSign off the letter wording\nRecord the sign-off in the desk log", tool: "Microsoft Teams" }),
   node(26, "result", S.rollout, null, { summary: "The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.", kind: "deployed" }),
 ];
+
+/* Sent with a prompt: nested inside it, as SW-02 stores them. */
+const nest = (child: number, parent: number, at: number) => {
+  const row = nodes[child - 1];
+  row.parent_id = N[parent];
+  row.position = at;
+};
+nest(4, 6, 1);
+nest(5, 6, 2);
+nest(8, 9, 1);
 
 export const making = {
   sessions: [],
@@ -182,3 +193,19 @@ export const postDoc = {
 };
 (build as Record<string, unknown>).post_doc = postDoc;
 (build as Record<string, unknown>).cover_media_id = media[0].id;
+
+/* The three comments under the build, and the people who wrote them. */
+export const PRIYA = { id: "30000000-0000-4000-8000-000000000001", username: "priya", display_name: "Priya Shah", avatar_url: null };
+export const TOM = { id: "30000000-0000-4000-8000-000000000002", username: "tom", display_name: "Tom Okafor", avatar_url: null };
+export const AMARA = { id: ME, username: "amara", display_name: "Amara Bennett", avatar_url: null };
+const blank = { work_kind: null, session_key: null, part_key: null, snapshot: null, media_path: null, media_kind: null, used_at: null, used_by: null, deleted_at: null, is_hidden: false, edited_at: null };
+export const STEP9 = "In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the £2.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.";
+export const COMMENTS = [
+  { ...blank, id: "40000000-0000-4000-8000-000000000001", build_id: build.id, node_id: null, parent_id: null, author_id: PRIYA.id, author: PRIYA, body: "We run a similar desk in Edinburgh. The pension change from April 2027 was the part our planners kept getting wrong by hand, so the before and after toggle is exactly what we need.", created_at: "2026-12-03T09:12:00Z" },
+  { ...blank, id: "40000000-0000-4000-8000-000000000002", build_id: build.id, node_id: null, parent_id: "40000000-0000-4000-8000-000000000001", author_id: ME, author: AMARA, body: "Thanks. The toggle reads the date of death, so the same estate shows both bills side by side. Scottish estates work the same way for IHT.", created_at: "2026-12-03T10:40:00Z" },
+  { ...blank, id: "40000000-0000-4000-8000-000000000003", build_id: build.id, node_id: N[9], parent_id: null, author_id: TOM.id, author: TOM, work_kind: "suggestion", snapshot: { payload: { text: `${STEP9} Add a check that the taper never takes the residence band below zero.` }, was: { payload: { text: STEP9 } } }, body: "Estates just over £2m hit an edge case in our tests. One extra line in the prompt caught it.", created_at: "2026-12-04T14:05:00Z" },
+];
+
+
+/** The build as a reader finds it: published. */
+export const posted = { ...build, status: "published", published_at: "2026-12-02T10:00:00Z" };
