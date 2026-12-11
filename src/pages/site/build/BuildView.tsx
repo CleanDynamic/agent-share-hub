@@ -36,7 +36,9 @@ import {
   useMinWidth,
   useWidthTier,
 } from "@/components/shell/useMinWidth";
-import { EngagementRow } from "@/components/social/EngagementRow";
+import { useSaveAndShare } from "@/components/social/useSaveAndShare";
+import { CRUMB_BAND, CRUMB_GAP, PANEL_PAD } from "@/components/shell/chromeSize";
+import { TitleFold } from "./TitleFold";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
@@ -561,7 +563,18 @@ function DownloadMenu({ phone, height, onBuild, onSetup }: { phone: boolean; hei
   );
 }
 
-/** Copy for AI, Download, Rebuild, Lineage: one control-recipe group on the hero, or the row under it on a phone. */
+/** BP-01: Save and Share, two pills of the action group; both go through the hook the engagement row uses. */
+function SaveShareItems({ saveShare, phone, height }: { saveShare: NonNullable<BuildActionsView["saveShare"]>; phone: boolean; height: number }) {
+  const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
+  return (
+    <>
+      <DockItem label={saved ? "Saved" : "Save"} first={false} phone={phone} height={height} onClick={() => void (busy ? undefined : toggleSave())} testId="build-save" />
+      <DockItem label="Share" first={false} phone={phone} height={height} onClick={() => void share()} testId="build-share" />
+    </>
+  );
+}
+
+/** Rebuild, Copy, Download, Save, Share, Lineage, Compare: one control-recipe group on the hero, or the row under it on a phone. */
 function ActionDock({
   actions,
   phone,
@@ -591,13 +604,14 @@ function ActionDock({
       style={{ ...frame, boxSizing: "border-box" }}
     >
       <DockItem label="Rebuild" first phone={phone} height={height} onClick={actions.onRebuild} testId="build-rebuild" primary />
-      <DockItem label="Copy for AI" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
+      <DockItem label="Copy" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
       {actions.onDownloadSetup ? (
         <DownloadMenu phone={phone} height={height} onBuild={actions.onDownload} onSetup={actions.onDownloadSetup} />
       ) : (
         <DockItem label="Download" first={false} phone={phone} height={height} onClick={actions.onDownload} testId="build-download" />
       )}
-      <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" />
+      {actions.saveShare ? <SaveShareItems saveShare={actions.saveShare} phone={phone} height={height} /> : null}
+      {actions.lineageTo ? <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" /> : null}
       {actions.compareTo ? <DockItem label="Compare with the original" first={false} phone={phone} height={height} to={actions.compareTo} testId="build-compare" /> : null}
     </div>
   );
@@ -687,7 +701,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
     <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: phone ? "column" : "row", flexWrap: phone ? "nowrap" : "wrap", alignItems: phone ? "stretch" : "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px", minWidth: 0 }}>
-          <h1 style={{ ...WORK_TITLE, overflowWrap: "anywhere" }}>{hero.title}</h1>
+          <TitleFold title={hero.title} titleStyle={WORK_TITLE} phone={phone}>
           <SummaryLine summary={hero.summary} />
           {hero.outcome ? <p style={{ ...text(15, 400, t.text2), margin: 0, maxWidth: 680, lineHeight: "20px" }}>{hero.outcome}</p> : null}
           {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
@@ -709,6 +723,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
               ) : null}
             </div>
           ) : null}
+          </TitleFold>
         </div>
         <ActionDock actions={actions} phone={phone} announce={announce} inline />
       </div>
@@ -722,7 +737,7 @@ const ellipsis: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", 
 
 /**
  * A build that has a thread opens with the title block (figure, meta, one byline, one action group) and the thread's
- * engagement row. CS-03: the post is a group of the List, drawn by `PostGroup` between this and The build.
+ * nothing under it (BP-01: no Like or Comment). CS-03: the post is a group of the List, drawn by `PostGroup` between this and The build.
  */
 function ThreadHero({
   hero,
@@ -737,23 +752,10 @@ function ThreadHero({
   phone: boolean;
   announce: (text: string) => void;
 }) {
-  const engagement = (
-    <EngagementRow
-      build={thread.build}
-      counts={thread.engagement.counts}
-      liked={thread.engagement.liked}
-      saved={thread.engagement.saved}
-      variant="page"
-      compact
-    />
-  );
-
   return (
     <section data-testid="build-hero" data-hero="thread" aria-label="The build" style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
       <TitleBlock hero={hero} thread={thread} actions={actions} phone={phone} announce={announce} />
-
-      {/* CS-03: the engagement row stays with the title block; the post itself is the group below it (`PostGroup`). */}
-      <div data-testid="build-engagement" style={{ minWidth: 0 }}>{engagement}</div>
+      {/* BP-01: no Like or Comment here: the comments are the section at the foot of the page. The post is the group below (`PostGroup`). */}
     </section>
   );
 }
@@ -822,6 +824,8 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
 /* ── desktop ── */
 
 /** Synth 08: a panel on the page shade: 12 radius, 20 of padding. */
+/** BP-01: the frame draws the breadcrumb over the top of both columns (`PANEL_PAD` down, `CRUMB_BAND` tall), so each column starts a gap under it. */
+const UNDER_CRUMB: CSSProperties = { paddingTop: PANEL_PAD + CRUMB_BAND + CRUMB_GAP };
 const PANEL: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS, minWidth: 0, boxSizing: "border-box", padding: 20 };
 
 /** The side panel's parts, in order: What you need and Before you send it (or the details),. */
@@ -851,7 +855,7 @@ function DesktopBuild(props: BuildViewProps) {
     <div data-testid="build-view" data-viewport="desktop" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, lineHeight: "normal" }}>
       <ReaderSelectionProvider>
       <div data-testid="build-main-row" style={panelColumns("two", { between: !wideSide })}>
-        <div data-testid="build-wide-column" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 40 }}>
+        <div data-testid="build-wide-column" style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 40 }}>
           {/* CS-03: with a post, the title block, the post group and The build are 24 apart, as two part groups are. */}
           {post && steps ? (
             <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
@@ -869,7 +873,7 @@ function DesktopBuild(props: BuildViewProps) {
           {props.classification}
           {props.discussed}
         </div>
-        <aside data-testid="build-side-column" aria-label="What you need" style={{ ...PANEL, display: "flex", flexDirection: "column", gap: 32 }}>
+        <aside data-testid="build-side-column" aria-label="What you need" style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32 }}>
           <SideParts proof={proof} steps={steps} details={tier !== "stacked"} />
         </aside>
       </div>

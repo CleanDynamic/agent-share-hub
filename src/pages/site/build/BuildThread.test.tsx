@@ -58,6 +58,8 @@ function props(over: { thread?: BuildThreadView | null; rebuilt?: boolean; viewp
   };
 }
 
+const SAVE_SHARE = { build: { id: "b1", slug: "inbox-triage", title: "Inbox triage agent" }, saved: false };
+
 function mount(p: BuildViewProps) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
   return render(
@@ -123,11 +125,11 @@ describe("the build page with a thread", () => {
     expect(screen.queryByTestId("build-contributors")).toBeNull();
   });
 
-  it("has Rebuild as the main button, then Copy for AI, Download, Lineage and, on a rebuild, Compare with the original", () => {
+  it("has Rebuild as the main button, then Copy, Download, Save, Share, Lineage and, on a rebuild, Compare with the original", () => {
     const p = props({ rebuilt: true });
-    mount({ ...p, actions: { ...p.actions, compareTo: "/compare/inbox-triage" } });
+    mount({ ...p, actions: { ...p.actions, saveShare: SAVE_SHARE, compareTo: "/compare/inbox-triage" } });
     const group = screen.getByRole("group", { name: "Take this build" });
-    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Rebuild", "Copy for AI", "Download"]);
+    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Rebuild", "Copy", "Download", "Save", "Share"]);
     expect(within(group).getAllByRole("link").map((link) => link.textContent)).toEqual(["Lineage", "Compare with the original"]);
     expect(group.querySelectorAll('button[data-testid="build-copy-for-ai"]')).toHaveLength(1);
     expect(within(group).queryByRole("button", { name: "More actions" })).toBeNull();
@@ -135,12 +137,12 @@ describe("the build page with a thread", () => {
     expect(screen.getByTestId("build-compare").getAttribute("href")).toBe("/compare/inbox-triage");
   });
 
-  it("keeps Copy for AI, Rebuild and Follow by name, and Follow calls through", () => {
+  it("keeps Copy, Rebuild and Follow by name, and Follow calls through", () => {
     const onToggle = vi.fn();
     const p = props({ thread: threadView({ follow: { following: false, busy: false, onToggle } }) });
     mount(p);
     const dock = screen.getByRole("group", { name: "Take this build" });
-    expect(within(dock).getByRole("button", { name: "Copy for AI" })).toBeTruthy();
+    expect(within(dock).getByRole("button", { name: "Copy" })).toBeTruthy();
     expect(within(dock).getByRole("button", { name: "Rebuild" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Follow" }));
@@ -159,15 +161,15 @@ describe("the build page with a thread", () => {
     expect(screen.getByTestId("build-author-row")).toBeTruthy();
   });
 
-  it("puts the actions and the engagement row with the title block, and no Rebuild in the row", () => {
+  it("puts the actions with the title block, and has no Like or Comment on the page (BP-01)", () => {
     mount(props());
     expect(within(screen.getByTestId("build-title-block")).getByRole("heading", { level: 1 })).toBeTruthy();
     expect(within(screen.getByTestId("build-title-block")).getByRole("group", { name: "Take this build" })).toBeTruthy();
     const hero = screen.getByTestId("build-hero");
-    const engagement = within(hero).getByTestId("engagement-row");
-    expect(engagement.querySelector('[data-engagement-action="rebuild"]')).toBeNull();
+    expect(screen.queryByTestId("engagement-row")).toBeNull();
+    expect(screen.queryByTestId("build-engagement")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(like|unlike|comment)$/i })).toBeNull();
     expect(hero.querySelector('a[href="/rebuild/inbox-triage"]')).toBeNull();
-    expect(screen.getByTestId("build-thread").contains(engagement)).toBe(false);
   });
 
   it("orders the title block, the post group, then The build, 24 apart", () => {

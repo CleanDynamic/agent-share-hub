@@ -43,6 +43,9 @@ export const PANEL_PAD = 16;
 /** The band at the top of a single-column panel that the breadcrumb sits in (desktop). */
 export const CRUMB_BAND = 24;
 
+/** BP-01: the space between the breadcrumb's band and the first line under it, on a page whose columns start at the panel's top edge. */
+export const CRUMB_GAP = 12;
+
 /** A panel's radius. */
 export const PANEL_RADIUS = 12;
 

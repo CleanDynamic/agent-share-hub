@@ -28,7 +28,8 @@ import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PostGroup } from "./PostGroup";
-import { EngagementRow } from "@/components/social/EngagementRow";
+import { useSaveAndShare } from "@/components/social/useSaveAndShare";
+import { TitleFold } from "./TitleFold";
 import { creditLine } from "@/lib/build/contributors";
 import { mappedHarnesses } from "@/lib/build/harnessMap";
 import type { NeedGroup, NeedRow, ReaderStep } from "@/lib/build/readerSteps";
@@ -92,7 +93,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
   const meta = [handle ? `@${handle}` : null, published ? `posted ${published}` : null, withLine || null].filter(Boolean).join(" · ");
   return (
     <div data-testid="build-phone-head" style={{ display: "flex", flexDirection: "column", gap: 4, padding: `4px ${PHONE_MARGIN}px 0`, minWidth: 0 }}>
-      <h1 style={{ margin: 0, fontFamily: SENTIENT, fontSize: 26, fontWeight: 400, lineHeight: "30px", letterSpacing: "-0.02em", color: t.text, overflowWrap: "anywhere" }}>{hero.title}</h1>
+      <TitleFold title={hero.title} phone titleStyle={{ margin: 0, fontFamily: SENTIENT, fontSize: 26, fontWeight: 400, lineHeight: "30px", letterSpacing: "-0.02em", color: t.text }}>
       {name || meta ? (
         <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, minWidth: 0, whiteSpace: "nowrap" }}>
           {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
@@ -129,6 +130,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
         </p>
       ) : null}
       <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
+      </TitleFold>
     </div>
   );
 }
@@ -190,6 +192,17 @@ function DownloadSheet({ open, onOpenChange, onBuild, onSetup }: { open: boolean
   );
 }
 
+/** BP-01: Save and Share, two cells of the row, through the hook the engagement row uses. */
+function PhoneSaveShare({ saveShare }: { saveShare: NonNullable<BuildActionsView["saveShare"]> }) {
+  const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
+  return (
+    <>
+      <RowCell label={saved ? "Saved" : "Save"} testId="build-save" onClick={() => void (busy ? undefined : toggleSave())} />
+      <RowCell label="Share" testId="build-share" onClick={() => void share()} />
+    </>
+  );
+}
+
 function PhoneActions({ actions, announce }: { actions: BuildActionsView; announce: (text: string) => void }) {
   const [, confirmCopied] = useConfirmed();
   const [downloading, setDownloading] = useState(false);
@@ -205,15 +218,16 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
       <BigButton main full data-testid="build-rebuild" onClick={actions.onRebuild}>
         Rebuild
       </BigButton>
-      {/* One row on Card, the Panel shade showing between its three parts: a shade, never a line. */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
-        <RowCell label="Copy for AI" testId="build-copy-for-ai" onClick={() => void copy()} />
+      {/* One row on Card, the Panel shade showing between its parts: a shade, never a line. The columns are counted from the cells shown. */}
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${2 + (actions.saveShare ? 2 : 0) + (actions.lineageTo ? 1 : 0)}, minmax(0, 1fr))`, gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
+        <RowCell label="Copy" testId="build-copy-for-ai" onClick={() => void copy()} />
         {setup ? (
           <RowCell label="Download" testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
         ) : (
           <RowCell label="Download" testId="build-download" onClick={actions.onDownload} />
         )}
-        <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} />
+        {actions.saveShare ? <PhoneSaveShare saveShare={actions.saveShare} /> : null}
+        {actions.lineageTo ? <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} /> : null}
       </div>
       {actions.compareTo ? (
         <Link
@@ -232,18 +246,12 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
 /* ── the post ── */
 
 function PhonePost({ thread }: { thread: BuildThreadView }) {
-  const engagement = <EngagementRow build={thread.build} counts={thread.engagement.counts} liked={thread.engagement.liked} saved={thread.engagement.saved} variant="page" compact />;
-  return (
-    <>
-      {/* CS-03: the engagement row stays with the title block; the post is a full-width group, folded by default. */}
-      <div data-testid="build-engagement" style={{ ...side, paddingTop: 8, minWidth: 0 }}>{engagement}</div>
-      {thread.posts.length > 0 ? (
-        <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
-          <PostGroup thread={thread} phone />
-        </div>
-      ) : null}
-    </>
-  );
+  /* BP-01: no icon row: Save and Share are in the action row, and the comments are at the foot of the page. */
+  return thread.posts.length > 0 ? (
+    <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
+      <PostGroup thread={thread} phone />
+    </div>
+  ) : null;
 }
 
 /* ── What you need ── */

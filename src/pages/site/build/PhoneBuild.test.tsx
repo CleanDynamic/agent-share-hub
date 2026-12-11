@@ -43,12 +43,12 @@ afterEach(() => {
 });
 
 describe("the build page on a phone (prompt 22)", () => {
-  it("heads with the title as the h1, then Rebuild, then Copy for AI, Download and Lineage in one row", () => {
+  it("heads with the title as the h1, then Rebuild, then Copy, Download and Lineage in one row", () => {
     mount(stepsProps());
     expect(screen.getByRole("heading", { level: 1, name: "Bakery homepage" })).toBeTruthy();
     const dock = screen.getByRole("group", { name: "Take this build" });
     const controls = within(dock).getAllByRole("button").map((button) => button.textContent);
-    expect(controls.slice(0, 3)).toEqual(["Rebuild", "Copy for AI", "Download"]);
+    expect(controls.slice(0, 3)).toEqual(["Rebuild", "Copy", "Download"]);
     expect(within(dock).getByRole("link", { name: "Lineage" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/reproduc|confirmed|stale|plaque/i);
   });

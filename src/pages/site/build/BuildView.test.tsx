@@ -82,11 +82,11 @@ describe("BuildView on a desktop", () => {
     mount({ ...props, actions: { ...props.actions, onCopyForAI, onDownload, onRebuild } });
     const dock = screen.getByRole("group", { name: "Take this build" });
     expect(dock.querySelector("svg")).toBeNull();
-    expect(within(dock).getAllByRole("button").map((button) => button.textContent)).toEqual(["Rebuild", "Copy for AI", "Download"]);
+    expect(within(dock).getAllByRole("button").map((button) => button.textContent)).toEqual(["Rebuild", "Copy", "Download"]);
     expect(within(dock).getByRole("button", { name: "Rebuild" }).style.borderRadius).toBe("16px");
     expect(within(dock).getByRole("link", { name: "Lineage" }).getAttribute("href")).toBe(props.actions.lineageTo);
     await act(async () => {
-      fireEvent.click(within(dock).getByRole("button", { name: "Copy for AI" }));
+      fireEvent.click(within(dock).getByRole("button", { name: "Copy" }));
     });
     fireEvent.click(within(dock).getByRole("button", { name: "Download" }));
     fireEvent.click(within(dock).getByRole("button", { name: "Rebuild" }));
