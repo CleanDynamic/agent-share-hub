@@ -1010,7 +1010,9 @@ function SandboxPageBody() {
         const id = await ensureBuild();
         if (source.kind === "import") {
           // SV-05 P4: the progress row follows the tiles as each batch is written. Stop is not offered: a session is never half-added.
-          await addSessionToBuild(source.importId, { kind: "existing", buildId: id, workstream }, (progress) => setArriving((current) => (current && current.key === key ? { ...current, progress } : current)));
+          await addSessionToBuild(source.importId, { kind: "existing", buildId: id, workstream }, ({ done, total, groups }) =>
+            setArriving((current) => (current && current.key === key ? { ...current, progress: { done, total }, ...(groups ? { written: groups.map((group) => group.text), writtenFiles: groups.map((group) => group.files) } : null) } : current)),
+          );
         } else if (source.kind === "copy") await addSessionCopy(id, source.copy, workstream);
         else {
           const keys = orderKeys(groups).filter((entry) => !isLegacySession(entry));
@@ -2798,6 +2800,17 @@ function SandboxPageBody() {
     agentPrompt: asStep(ADDED.promptToAgent, onAddAgentPrompt),
     agentTo: asStep(ADDED.agentToTeam, onAddAgentTo),
     nest: asStep((id: string) => `Moved ${whatIs(id)}`, onNest),
+    /* SW-04a: a file the reader could not place, sent with a step (one move and the flag cleared, one Undo) or left as its own. */
+    sendUnplaced: (fileId: string, promptId: string, number: string) =>
+      track(`Sent ${whatIs(fileId)} with Step ${number}`, async () => {
+        if (await prompts.nest(fileId, promptId, Number.POSITIVE_INFINITY)) await prompts.settleFile(fileId);
+        afterWrite();
+      }),
+    leaveUnplaced: (fileId: string) =>
+      track(`Left ${whatIs(fileId)} as its own step`, async () => {
+        await prompts.settleFile(fileId);
+        afterWrite();
+      }),
     move: (id: string, direction: -1 | 1) => moveOne(id, direction),
     session: (importId: string, workstream?: string) => track(`Added Session ${nextSessionNumber()}`, async () => onAddSession(importId, workstream), { notice: true }),
     startSession: asStep(ADDED.session, onStartSession),
@@ -3142,6 +3155,8 @@ function SandboxPageBody() {
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}
             onNest={stepOf.nest}
+            onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
+            onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
             onSetupPrompt={onSetupPrompt}
             onStillOpen={onStillOpen}
             canNest={canNest}
@@ -3358,7 +3373,7 @@ function SandboxPageBody() {
         onText={prompts.setTextOf}
         onAttach={(id, files) => void attach(id, files)}
         onOrderAttachments={prompts.orderAttachments}
-        onRemoveAttachment={(_id, fileId) => prompts.removeAttachment(fileId)}
+        onRemoveAttachment={(id, fileId) => prompts.removeAttachment(fileId, id)}
         onAttachmentExtras={prompts.setExtras}
         onEditPicture={(attachment) => setEditingPicture(attachment)}
         onNavigate={openPrompt}

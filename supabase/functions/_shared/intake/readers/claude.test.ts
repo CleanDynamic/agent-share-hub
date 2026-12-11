@@ -31,6 +31,7 @@ import {
 } from "./claude.ts";
 import { INTAKE_READERS, intakeRegistry } from "./index.ts";
 import { intakeFile } from "../reader.ts";
+import { sha256Text } from "../content-hash.ts";
 
 const SESSION = "11111111-2222-4333-8444-555555555555";
 
@@ -486,8 +487,8 @@ Deno.test("SW-04: a message with two attachments carries them as items sent with
     assistant("Read"),
   ]));
   assertEquals(events[0].payload.items, [
-    { role: "sent", name: "a.md", text: "first", mime: "text/markdown", size: 12 },
-    { role: "sent", name: "b.csv", text: "x,y", mime: "text/csv", size: 20 },
+    { role: "sent", name: "a.md", text: "first", mime: "text/markdown", size: 12, hash: sha256Text("first") },
+    { role: "sent", name: "b.csv", text: "x,y", mime: "text/csv", size: 20, hash: sha256Text("x,y") },
   ]);
   // The text keeps its markers, word for word as before.
   assertStringIncludes(events[0].payload.text, "[attachment: a.md]\nfirst");
@@ -496,7 +497,7 @@ Deno.test("SW-04: a message with two attachments carries them as items sent with
 
 Deno.test("SW-04: a message with an image carries it by name, never its bytes or its id", () => {
   const { events } = read(exportOf([human("Look", { files: [{ file_name: "shot.png", file_uuid: "f-1" }] })]));
-  assertEquals(events[0].payload.items, [{ role: "sent", name: "shot.png", text: null, mime: null, size: null }]);
+  assertEquals(events[0].payload.items, [{ role: "sent", name: "shot.png", text: null, mime: null, size: null, hash: null }]);
   assert(!JSON.stringify(events).includes("f-1"), "the file's id leaked");
 });
 
@@ -521,4 +522,18 @@ Deno.test("SW-04: a file with no human turn before it is loose, on the turn it w
 Deno.test("SW-04: the fixture's first turn carries its attachment and both files as items", () => {
   const items = read(ONE).events[0].payload.items ?? [];
   assertEquals(items.map((item) => [item.role, item.name]), [["sent", "scaler-notes.md"], ["sent", "wrong-thirds.png"], ["sent", "unnamed file"]]);
+});
+
+Deno.test("SW-04a: an attachment is hashed by its content, so a name alone never matches", () => {
+  const { events } = read(exportOf([
+    human("One", { attachments: [{ file_name: "notes.md", extracted_content: "the notes" }] }),
+    assistant("Ok"),
+    human("Again", { attachments: [{ file_name: "renamed.md", extracted_content: "the notes" }] }),
+    assistant("Ok"),
+    human("Same name", { attachments: [{ file_name: "notes.md", extracted_content: "other notes" }] }),
+  ]));
+  const [first, again, other] = [events[0], events[2], events[4]].map((event) => event.payload.items?.[0].hash);
+  assertEquals(first, sha256Text("the notes"));
+  assertEquals(again, first);
+  assert(other !== first, "the same name with other content is another file");
 });

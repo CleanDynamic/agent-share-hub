@@ -54,6 +54,14 @@ import {
 } from "@/lib/theme/type";
 import { workspaceCard } from "@/components/shell/WorkspaceBar";
 import { feedback } from "@/lib/theme/motion";
+import { PieceView } from "@/components/build/PieceView";
+import { looseFilesOf, PREVIEW_SESSION, proposalPreview, type LooseChoice, type LooseChoices } from "@/lib/build/proposalGroups";
+import { readerViewOf } from "@/pages/site/build/readerView";
+import { COLLAPSE_OVER } from "@/lib/build/buildSessions";
+import { proposalPlacesFiles } from "@/lib/build/importItems";
+import { UnplacedFiles } from "@/pages/site/compose/UnplacedFiles";
+
+const NO_CHOICES: LooseChoices = new Map();
 
 /** Long enough to recognise the item, short enough to stay on one line. */
 const SUMMARY_LIMIT = 96;
@@ -624,6 +632,45 @@ interface IntakeProposalProps {
   /** For the import flow's own tests. Omitted on the transcript path. */
   testId?: string;
   confirmTestId?: string;
+  /**
+   * SW-04a: what the builder chose for each file the reader could not place, by `looseFilesOf` key: sent with a step (its
+   * event's ordinal) or left as its own. Absent: the steps are drawn, and the loose files offer nothing.
+   */
+  looseChoices?: LooseChoices;
+  onLooseChoice?: (key: string, choice: LooseChoice) => void;
+}
+
+/**
+ * SW-04a: the prompts as the groups they land as, drawn by the List's own tile with SW-02's numbers, then the files the reader
+ * could not place under "Not sent with a step".
+ */
+function StepsSection({ proposal, choices, onChoice, phone }: { proposal: TranscriptProposal; choices: LooseChoices; onChoice?: (key: string, choice: LooseChoice) => void; phone: boolean }) {
+  const preview = useMemo(() => proposalPreview(proposal, choices), [proposal, choices]);
+  const view = useMemo(() => readerViewOf({ making: preview.making as never }, preview.tree, new Map()), [preview]);
+  const loose = useMemo(() => looseFilesOf(proposal).filter((file) => !choices.has(file.key)), [proposal, choices]);
+  // Only a reader that places files has groups to show; a plain transcript keeps its count alone (twenty turns are not twenty rows).
+  if (preview.steps.size === 0 || !view || !proposalPlacesFiles(proposal.events)) return null;
+  const targets = [...preview.steps.values()];
+  const eventOf = new Map([...preview.steps.entries()].map(([ordinal, step]) => [step.id, ordinal] as const));
+  return (
+    <section data-testid="intake-steps" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <SectionHeading>The steps</SectionHeading>
+      <PieceView piece={{ kind: "session", key: PREVIEW_SESSION }} build={{ id: "", slug: "", title: null }} reader={view} phone={phone} noLink startFolded={preview.steps.size > COLLAPSE_OVER} testId="intake-steps-list" />
+      {onChoice ? (
+        <UnplacedFiles
+          files={loose.map((file) => ({ id: file.key, name: file.item.name, size: file.item.size }))}
+          targets={targets}
+          suggested={(key) => preview.steps.get(loose.find((file) => file.key === key)?.ordinal ?? -1)?.id ?? null}
+          phone={phone}
+          onSend={(key, stepId) => {
+            const ordinal = eventOf.get(stepId);
+            if (ordinal !== undefined) onChoice(key, ordinal);
+          }}
+          onLeave={(key) => onChoice(key, "own")}
+        />
+      ) : null}
+    </section>
+  );
 }
 
 export function IntakeProposal({
@@ -639,6 +686,8 @@ export function IntakeProposal({
   secrets,
   testId,
   confirmTestId,
+  looseChoices,
+  onLooseChoice,
 }: IntakeProposalProps) {
   const { events, nodes, summary, warnings } = proposal;
 
@@ -764,6 +813,7 @@ export function IntakeProposal({
         </section>
       ) : null}
 
+      <StepsSection proposal={proposal} choices={looseChoices ?? NO_CHOICES} onChoice={onLooseChoice} phone={phone} />
       <EventSection events={events} selection={selection} onChange={onChange} />
       <NodeSection nodes={nodes} selection={selection} onChange={onChange} />
 

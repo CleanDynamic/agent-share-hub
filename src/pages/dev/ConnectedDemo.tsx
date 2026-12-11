@@ -73,12 +73,14 @@ import type { DesignPageProps } from "./KitPages";
 import { CommentsShot } from "./ConnectedComments";
 import { PiecesShot } from "./ConnectedPieces";
 import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
+import { ImportsShot } from "./ConnectedImports";
+import { PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { EverywhereShot, GroupedCommentsShot, GroupsShot, GROUPED_BUILD, LiveGroupsShot, WindowsShot } from "./ConnectedGrouped";
 import { GROUPED_NAMES, groupedBuild, groupedTree } from "@/dev/fixtures/grouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -204,6 +206,16 @@ function ConnectedShots(_: DesignPageProps) {
 
   if (shot === "groups") return page(<GroupsShot phone={phone} />);
   if (shot === "groups-live") return page(<LiveGroupsShot phone={phone} />);
+  /* The review stands in /compose/start's own margins: its pinned button reaches them on a phone. */
+  if (shot === "imports" && params.get("import") === "review")
+    return (
+      <div data-testid="connected-shot" data-shot={shot} style={{ background: t.bg, minHeight: "100vh", padding: phone ? `16px ${PHONE_MARGIN}px 0` : "32px 24px", boxSizing: "border-box" }}>
+        <div id="shot" style={{ width: phone ? "100%" : 720, maxWidth: "100%", margin: "0 auto" }}>
+          <ImportsShot phone={phone} state="review" />
+        </div>
+      </div>
+    );
+  if (shot === "imports") return page(<ImportsShot phone={phone} state={params.get("import")} />);
   if (shot === "everywhere") return page(<EverywhereShot phone={phone} />);
   if (shot === "windows") return <WindowsShot which={params.get("window")} />;
 

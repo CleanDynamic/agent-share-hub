@@ -97,6 +97,7 @@ import {
   type WaitingImport,
 } from "@/lib/build/imports";
 import { IntakeProposal } from "@/components/compose/IntakeProposal";
+import { withLooseChoices, type LooseChoices } from "@/lib/build/proposalGroups";
 import { WaitingImports, importToolName } from "@/components/compose/WaitingImports";
 import {
   ImportDestination,
@@ -390,6 +391,8 @@ export default function ComposeNew() {
   const [text, setText] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [selection, setSelection] = useState<IntakeSelectionState | null>(null);
+  /** SW-04a: where the builder sent each file the reader could not place; started afresh with each proposal. */
+  const [looseChoices, setLooseChoices] = useState<LooseChoices>(() => new Map());
   const [error, setError] = useState<string | null>(null);
   const [isWriting, setWriting] = useState(false);
   const [isDragging, setDragging] = useState(false);
@@ -519,6 +522,7 @@ export default function ComposeNew() {
             : await requestProposal(buildId, rawText, sourceLabel);
         busyRef.current = false;
         setSelection(keepEverything(proposal));
+        setLooseChoices(new Map());
         setStage({ name: "review", proposal, origin: { kind: "parsed", buildId, repoUrl: null } });
       } catch (cause) {
         // The draft is already real. Hand it over with the reason attached.
@@ -586,6 +590,7 @@ export default function ComposeNew() {
         const proposal = await requestRepoProposal(buildId, trimmed, label);
         busyRef.current = false;
         setSelection(keepEverything(proposal));
+        setLooseChoices(new Map());
         setStage({
           name: "review",
           proposal,
@@ -665,7 +670,7 @@ export default function ComposeNew() {
         const { destination } = stage.origin;
         const claimed = await claimImport(
           stage.origin.importId,
-          stage.proposal,
+          withLooseChoices(stage.proposal, looseChoices),
           selection,
           destination.kind === "existing"
             ? { kind: "existing", buildId: destination.buildId }
@@ -676,7 +681,7 @@ export default function ComposeNew() {
         if (destination.kind === "existing") joined = destination.title;
       } else {
         buildId = stage.origin.buildId;
-        counts = await materialiseProposal(buildId, stage.proposal, selection);
+        counts = await materialiseProposal(buildId, withLooseChoices(stage.proposal, looseChoices), selection);
 
         // The repo path only. builds.repo_url and the proposal's made_with are
         // header facts materialiseProposal deliberately knows nothing about, and
@@ -711,7 +716,7 @@ export default function ComposeNew() {
       setWriting(false);
       setError(messageOf(cause, "Couldn't save that. Nothing was lost. Try again."));
     }
-  }, [goToWorkspace, selection, stage]);
+  }, [goToWorkspace, selection, stage, looseChoices]);
 
   const skipProposal = useCallback(() => {
     if (stage.name !== "review") return;
@@ -780,6 +785,7 @@ export default function ComposeNew() {
     (choice: ImportDestinationChoice) => {
       if (stage.name !== "destination") return;
       setSelection(keepEverything(stage.proposal));
+      setLooseChoices(new Map());
       setError(null);
       setStage({
         name: "review",
@@ -952,6 +958,8 @@ export default function ComposeNew() {
           proposal={stage.proposal}
           selection={selection}
           onChange={setSelection}
+          looseChoices={looseChoices}
+          onLooseChoice={(key, choice) => setLooseChoices((before) => new Map(before).set(key, choice))}
           onConfirm={confirm}
           onSkip={skipProposal}
           isWriting={isWriting}

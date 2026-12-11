@@ -243,6 +243,7 @@ import {
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
 import { MenuRow } from "./MenuRow";
+import { UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
@@ -417,6 +418,9 @@ export interface BuildListProps {
    * `index` among the top-level steps. Resolves true once written. Absent: no handles, no drops, no buttons.
    */
   onNest?: (id: string, parentId: string | null, index: number) => Promise<boolean>;
+  /** SW-04a: a file the reader could not place, sent with a step (`number` names it) or left as its own. Absent: such files are drawn as any step. */
+  onSendUnplaced?: (fileId: string, stepId: string, number: string) => void;
+  onLeaveUnplaced?: (fileId: string) => void;
   /** UX-08 P1: mark a step tile still open with what is missing, or (null) take the mark off. Absent: the menu offers neither. */
   onStillOpen?: (id: string, problem: string | null) => void;
   /** SV-28 P7: an agent's or a team's setup prompt, copied or shown. */
@@ -747,7 +751,8 @@ function NestButtons({ step, phone }: { step: Step; phone: boolean }) {
   const nest = useContext(ListNestContext);
   const { ref, shown } = useTileHover(phone);
   const available = useNestAvailable(step);
-  if (!nest || !available) return null;
+  /* SW-04a: a file the reader could not place is sent with a step from "Not sent with a step", which says it once. */
+  if (!nest || !available || step.unplaced) return null;
   const above = step.inside ? null : nest.above(step.id);
   const own = Boolean(step.inside);
   const Icon = own ? SplitIcon : JoinIcon;
@@ -2944,6 +2949,36 @@ export function BuildList(raw: BuildListProps) {
   const moveModel: MoveModel = moveModelOf({ steps, heads: props.dividers, empties: props.emptySessions, parts: parts?.parts.map((part) => ({ key: part.view.key, sessions: part.sessions })) });
   /* CA-21 P7: the part a session on its way joins: the one it was added to, else the last. */
   const arrivingPart = parts ? (parts.parts.find((part) => part.view.key === base.arriving?.part)?.view.key ?? parts.parts[parts.parts.length - 1].view.key) : null;
+  /* SW-04a: a session's files the reader could not place stand at its end, under "Not sent with a step", until each is sent with a step or left as its own. */
+  const settling = !props.reader && Boolean(props.onSendUnplaced && props.onLeaveUnplaced);
+  const unplacedIn = (run: Run) => {
+    const loose = settling && run.head ? run.steps.filter((step) => step.unplaced) : [];
+    return { kept: loose.length ? run.steps.filter((step) => !step.unplaced) : run.steps, loose };
+  };
+  const drawUnplaced = (run: Run) => {
+    const { kept, loose } = unplacedIn(run);
+    if (loose.length === 0) return null;
+    const targets = kept.filter((step) => step.kind !== "file" && (props.canNest?.(loose[0].id, step.id) ?? true)).map((step) => ({ id: step.id, number: step.number, title: stepTitle(step) }));
+    const before = (fileId: string) => {
+      const at = run.steps.findIndex((step) => step.id === fileId);
+      const earlier = run.steps.slice(0, at).reverse().find((step) => targets.some((target) => target.id === step.id));
+      return earlier?.id ?? null;
+    };
+    return (
+      <UnplacedFiles
+        files={loose.map((step) => ({ id: step.id, name: step.filename ?? stepTitle(step), size: step.fileFacts?.size ?? null }))}
+        targets={targets}
+        suggested={before}
+        phone={props.phone}
+        draw={(fileId) => {
+          const step = loose.find((candidate) => candidate.id === fileId);
+          return step ? placed(step) : null;
+        }}
+        onSend={(fileId, stepId, number) => props.onSendUnplaced?.(fileId, stepId, number)}
+        onLeave={(fileId) => props.onLeaveUnplaced?.(fileId)}
+      />
+    );
+  };
   const drawRun = (run: Run, at: number, inPart: ListPart | null = null) => {
         const key = run.head?.key ?? null;
         const closed = key !== null && Boolean(props.onToggleCollapsed) && Boolean(props.collapsed?.has(key));
@@ -2992,7 +3027,8 @@ export function BuildList(raw: BuildListProps) {
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />
                     <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} />
-                    {drawBranches(run.steps, (step) => step, steps, placed)}
+                    {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
+                    {drawUnplaced(run)}
                     {/* SV-07 P6: an empty session looks one way, "No tiles yet" and "+ Add tile"; the dashed place shows only while a tile is dragged. */}
                     {run.steps.length === 0 && !promptHere ? sorting.held && sorting.held.type !== "session" && sorting.held.type !== "part" ? <EmptyPlace words="Drop a step here" /> : <p style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{SESSION_HEAD_COPY.noTiles}</p> : null}
                     {promptHere ? (

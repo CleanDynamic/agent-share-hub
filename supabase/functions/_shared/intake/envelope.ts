@@ -52,6 +52,13 @@ export interface ProposedItem {
   text: string | null;
   mime: string | null;
   size: number | null;
+  /**
+   * SW-04a: SHA-256 of the content the export carried (`content-hash.ts`), as
+   * lowercase hex, taken before any text is cut; null when it carried none.
+   * Our own hash, never an id the export gives. Two items of one build with the
+   * same hash are the same file sent again; a name alone never matches.
+   */
+  hash: string | null;
 }
 
 /** Maps to a build_events row. `ordinal` is renumbered against the build on write. */
