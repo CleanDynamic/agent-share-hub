@@ -22,7 +22,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { attachableKey } from "./AttachPicker";
+import { attachableKey } from "@/lib/openbuilds";
 
 /** The bar's own height, published for the page so the last reply is never hidden behind it. */
 export const REPLY_BAR_VAR = "--reply-bar-h";

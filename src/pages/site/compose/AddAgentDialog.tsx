@@ -461,8 +461,6 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const defaultName = `${kind === "team" ? "Team" : "Agent"} ${nextNumber}`;
 
   const behaviour = (): AgentBehaviour | null => {
-    // An agent inside a team that owns none of the three answers says nothing of its own (SW-08).
-    if (team && followTeam.starts && followTeam.finishes && followTeam.atOnce) return null;
     const cleaned = finishToSave(finishes, atMost);
     const kept = starts.map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
     const several = asksAtOnce(kept) || hadAtOnce ? atOnce : null;

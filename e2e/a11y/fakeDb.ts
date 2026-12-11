@@ -44,6 +44,13 @@ function matches(row: Row, params: URLSearchParams): boolean {
       if (!list.includes(text ?? "")) return false;
     }
     if (op === "not" && value.startsWith("is.null") && text === null) return false;
+    // SW-11a: `cs` (array contains), the Builds model filter's `models_used=cs.{...}`. Not PostgREST's full grammar: a flat list of names.
+    // `ov` (overlaps), the same filter's `.overlaps("models_used", spellings)`: any one of them.
+    if (op === "cs" || op === "ov") {
+      const wanted = value.replace(/^\{|\}$/g, "").split(",").map(unquote).filter(Boolean);
+      const has = (name: string) => Array.isArray(cell) && (cell as unknown[]).includes(name);
+      if (op === "cs" ? !wanted.every(has) : !wanted.some(has)) return false;
+    }
   }
   return true;
 }
@@ -74,11 +81,22 @@ function withEmbeds(db: FakeDb, table: string, rows: Row[], select: string | nul
 const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
   route.fulfill({ status, contentType: "application/json", headers: { ...CORS, ...headers }, body: body === undefined ? "" : JSON.stringify(body) }).catch(() => undefined);
 
-/** `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed). Any other function answers as before. */
-export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown> } = {}): Promise<FakeDb> {
+/** `functions`: what an edge function answers, by name. `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed). Any other function answers as before. */
+export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown>; functions?: Record<string, (body: Row) => unknown> } = {}): Promise<FakeDb> {
   const db: FakeDb = { tables: new Map(Object.entries(seed).map(([table, rows]) => [table, rows.map((row) => ({ ...row }))])), writes: [] };
   // Auth, functions, storage and the realtime socket as prompt 10's "empty" answers; the REST API below, on top.
   await installCondition(page, "empty");
+  // SW-11a: an edge function answers what its handler returns for the body sent (parse-transcript, for the flows that add a session
+  // from an export). Any function without a handler answers as before, empty. The fake runs no function code of its own.
+  for (const [name, handler] of Object.entries(options.functions ?? {})) {
+    await page.route(new RegExp(`/functions/v1/${name}(\\?|$)`), async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 200, headers: CORS }).catch(() => undefined);
+      let body: Row = {};
+      try { body = JSON.parse(request.postData() || "{}") as Row; } catch { body = {}; }
+      return json(route, 200, handler(body));
+    });
+  }
   // Storage: an upload is taken (answered as the storage API does) and kept by its path; nothing is stored anywhere.
   await page.route(/\/storage\/v1\/object\//, async (route) => {
     const request = route.request();

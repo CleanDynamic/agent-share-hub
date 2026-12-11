@@ -1028,9 +1028,19 @@ const modelName = (raw: string): string => modelLabel(raw) || raw;
 
 /* ── the heading ── */
 
+/** SW-11a: the words of the build page's count line. */
+export const BUILD_COUNT_COPY = {
+  session: ["session", "sessions"],
+  team: ["team", "teams"],
+  agent: ["agent", "agents"],
+  /** README Decision 15: a check, a trigger or a manual step is a step too. */
+  step: ["step", "steps"],
+  file: ["file", "files"],
+} as const;
+
 /**
- * "4 sessions · 1 team · 4 agents · 6 prompts · 1 file · 3–6 Oct": zeros left
- * out, "1 prompt" for one. Prompts count each agent's own prompts too.
+ * "4 sessions · 1 team · 4 agents · 6 steps · 1 file · 3–6 Oct": zeros left
+ * out, "1 step" for one. Steps are the top-level steps, never the tiles inside them.
  */
 export function buildCounts(steps: readonly ReaderStep[]): string {
   const flat: ReaderStep[] = [];
@@ -1046,17 +1056,17 @@ export function buildCounts(steps: readonly ReaderStep[]): string {
   const sessions = chats.filter((entry) => !entry.chat.typed).length;
   const teams = flat.filter((entry) => entry.step.kind === "team").length;
   const agents = flat.filter((entry) => entry.step.kind === "agent").length;
-  const prompts = flat.filter((entry) => entry.step.kind === "prompt").length;
+  const stepCount = steps.length;
   const files = new Set(flat.flatMap((entry) => entry.attach.map((file) => file.id))).size;
   const span = dateRange(chats.map((entry) => entry.chat.startedAt));
 
   const part = (n: number, one: string, many: string) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
   return [
-    part(sessions, "session", "sessions"),
-    part(teams, "team", "teams"),
-    part(agents, "agent", "agents"),
-    part(prompts, "prompt", "prompts"),
-    part(files, "file", "files"),
+    part(sessions, ...BUILD_COUNT_COPY.session),
+    part(teams, ...BUILD_COUNT_COPY.team),
+    part(agents, ...BUILD_COUNT_COPY.agent),
+    part(stepCount, ...BUILD_COUNT_COPY.step),
+    part(files, ...BUILD_COUNT_COPY.file),
     span,
   ]
     .filter(Boolean)

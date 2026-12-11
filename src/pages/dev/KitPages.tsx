@@ -12,6 +12,8 @@
 
    DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. */
 
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { useSearchParams } from "react-router-dom";
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
 import { useParams } from "react-router-dom";
 import { SiteFrameView } from "@/components/shell/SiteFrame";
@@ -133,7 +135,14 @@ const FLUID_PAGES = new Set(["connected"]);
 export default function KitPages() {
   const { page = "" } = useParams();
   const theme = useDesignTheme();
-  const viewport = useDesignViewport();
+  const [params] = useSearchParams();
+  const phoneWindow = useIsPhone();
+  /* SW-11a: a page drawn at the window's own width takes its frame from that width as the site does: under 768 the phone frame.
+     Drawn in the desktop frame at 390, its header ran 337 wider than the window and the page scrolled sideways. An explicit
+     `?viewport=` still wins. */
+  const fluid = FLUID_PAGES.has(page) || (page === "sandbox" && params.has("window")) || params.has("fluid");
+  const asked = useDesignViewport();
+  const viewport: DesignViewport = !params.has("viewport") && fluid && phoneWindow ? "mobile" : asked;
   const state = useDesignState();
   const View = Object.prototype.hasOwnProperty.call(VIEWS, page) ? VIEWS[page] : undefined;
 
@@ -156,7 +165,7 @@ export default function KitPages() {
       data-design-state={state}
       /* `?fluid=1` (dev only): the page at the window's own width, for checking a layout's breakpoints. The connected page always is:
          it picks its tier from the window's width (1440, 1180, 900, 390), so a fixed 1440 frame made it overflow below 1440 (SW-02). */
-      style={{ width: FLUID_PAGES.has(page) || (page === "sandbox" && new URLSearchParams(window.location.search).has("window")) || new URLSearchParams(window.location.search).has("fluid") ? "100%" : WIDTH[viewport] }}
+      style={{ width: fluid ? "100%" : WIDTH[viewport] }}
     >
       <Suspense fallback={null}>
         {UNFRAMED.has(page) || isBare(page, window.location.search) ? (

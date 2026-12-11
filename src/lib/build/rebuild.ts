@@ -699,9 +699,10 @@ export type StepMark =
   | { kind: "unchanged" }
   | { kind: "changed" }
   | { kind: "added" }
-  | { kind: "moved"; from: number }
-  /** Paired by place alone. `sourceTitle` is the source step it was paired with. */
-  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null };
+  /** SW-03a P3: `fromStep` is the group number it had in the source ("3.2") when it moved from one step's group to another. */
+  | { kind: "moved"; from: number; fromStep?: string }
+  /** Paired by place alone. `sourceTitle` is the source step it was paired with; `fromStep` its group number there, when it moved. */
+  | { kind: "unsure"; sourceNodeId: string; sourceTitle: string | null; fromStep?: string };
 
 export interface RebuildMarks {
   /** Draft node id -> its mark. Every draft node has one. */
@@ -737,14 +738,20 @@ export function rebuildMarks(source: BuildRecord, draft: BuildRecord): RebuildMa
     longestRun(byDraft.map((pair) => sourceRank.get(pair.draft.id) ?? 0)).map((index) => byDraft[index].draft.id)
   );
 
+  // SW-03a P3: a tile that went from one step's group to another is Moved, with the number it had in the source ("From Step 3.2").
+  const fromStep = new Map((changes.places?.moved ?? []).map((move) => [move.node_id, move.from]));
+
   const marks = new Map<string, StepMark>();
   for (const node of matching.addedNodes) marks.set(node.id, { kind: "added" });
   byDraft.forEach((pair) => {
     const id = pair.draft.id;
+    const from = fromStep.get(id);
     if (!pair.sure) {
-      marks.set(id, { kind: "unsure", sourceNodeId: pair.source.id, sourceTitle: trimToNull(pair.source.title) });
+      marks.set(id, { kind: "unsure", sourceNodeId: pair.source.id, sourceTitle: trimToNull(pair.source.title), ...(from ? { fromStep: from } : null) });
     } else if (changed.has(id)) {
       marks.set(id, { kind: "changed" });
+    } else if (from) {
+      marks.set(id, { kind: "moved", from: (sourceOrder.get(pair.source.id) ?? 0) + 1, fromStep: from });
     } else if (!stayed.has(id)) {
       marks.set(id, { kind: "moved", from: (sourceOrder.get(pair.source.id) ?? 0) + 1 });
     } else {

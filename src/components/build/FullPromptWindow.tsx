@@ -74,7 +74,7 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 
 import { JOB_COPY } from "@/lib/build/teamFields";
 import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
-import { FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
+import { BackToNote, FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
 import { PromptName } from "./tileBodies";
 import { space, size } from "@/lib/theme/space";
@@ -112,6 +112,8 @@ export interface FullPromptWindowProps {
   /** CA-06 P3: opened from a link in the post; the footer offers Back to the post. */
   fromPost?: boolean;
   onBackToPost?: () => void;
+  /** SW-03a P6: a tile's window opened from its address: the footer offers "Back to Step 2". */
+  backTo?: { label: string; onBack: () => void } | null;
   /** CA-06 P3: called as the window closes, instead of putting focus back where it was. */
   onCloseAutoFocus?: (event: Event) => void;
   /** CA-18, maker mode: the prompt as Details reads it, and what changes it: Model, How it was run, Uses and Makes. Absent: those are not drawn. */
@@ -158,7 +160,7 @@ export const FULL_PROMPT_COPY = {
   replyCount: (n: number) => `${n.toLocaleString("en-GB")} / ${REPLY_MAX.toLocaleString("en-GB")}`,
   markVariable: "Mark selection as a variable",
   noVariables: "No {variables} written in this prompt yet.",
-  context: "What the app added",
+  context: "Web search, memory and project files",
 } as const;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -805,7 +807,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         </div>
       </ModalInset.Provider>
       <div data-testid="modal-footer" style={{ ...footerStyle(phone), ...(phone ? { paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null) }}>
-        {props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+        {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
         <span style={FOOT_NOTE}>{phone ? null : FULL_PROMPT_COPY.hint}</span>
         <span role="status" data-testid="prompt-saved" style={FOOT_NOTE_WORD}>
           {saved ? FULL_PROMPT_COPY.saved : null}

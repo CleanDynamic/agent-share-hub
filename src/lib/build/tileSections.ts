@@ -588,6 +588,8 @@ const SESSION: readonly SectionDef[] = [
     const shared = tile.checklist.filter((row) => row.stepId !== null);
     return shared.length === 0 ? null : { type: "list", items: shared.map((row) => ({ id: row.stepId ?? undefined, badge: String(row.ordinal + 1), name: row.label })), count: tile.total === null ? String(tile.inBuild) : `${tile.inBuild} of ${tile.total}` };
   }),
+  /* SW-11a: the builder's own words about the session, the last section. A posted build is shared work and the Post step says anyone can read it. */
+  S("note", "Note", "The builder's own words about the session", (tile) => (tile.kind === "session" ? prose(tile.extras?.note ?? "", null) : null)),
 ];
 
 const BY_KIND: Record<TileKind, readonly SectionDef[]> = {

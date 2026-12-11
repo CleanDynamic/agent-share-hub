@@ -29,11 +29,20 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { suggestionChangesPiece, suggestionSnapshotOf } from "@/lib/openbuilds/pieceState";
 import type { PieceSnapshot } from "@/lib/social/work";
 
 import { AttachPicker } from "./AttachPicker";
-import { SUGGEST_COPY, SuggestionEditor } from "./SuggestionEditor";
+import { suggestionIsChange, suggestionSnapshot, WorkBox, type WorkDraft } from "@/components/social/CommentWork";
+import type { PieceDirectory, PieceView } from "@/components/social/pieces";
+
+/** CS-10: the reply's suggestion words; SW-11a: the editor itself is the comment box's `WorkBox`. */
+export const SUGGEST_COPY = {
+  open: (place: string) => `Suggest an edit to ${place}`,
+  close: "Drop the suggestion",
+  noChange: "Change the step's words first.",
+} as const;
+
+type SuggestionDraft = Extract<WorkDraft, { kind: "suggestion" }>;
 import { makeReplyDraft, replyTileInput, type ReplyStepTile } from "@/lib/openbuilds/replyDraft";
 
 import { EMPTY_REPLY, replyHasContent, sendReply, type ReplyDraft } from "./sendReply";
@@ -75,7 +84,10 @@ export interface SuggestTarget {
   nodeId: string;
   badge: string;
   place: string;
+  /** The step as it is now. SW-11a: for a grouped step it carries its tiles (`children`), so a reply can add one and take one out. */
   snapshot: PieceSnapshot;
+  /** The build's address, for "Rebuild from here" when a change would reach another step. */
+  buildSlug?: string | null;
 }
 
 const textLine = (size: 13 | 15, color: string): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0 });
@@ -103,7 +115,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
   // Part 3: the step tile being made, or null. It is the reply's one attachment while it is open.
   const [tile, setTile] = useState<ReplyStepTile | null>(null);
   // CS-10: the words of a suggested edit being written, or null while none is. It is the reply's one attachment while it is open.
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useState<SuggestionDraft | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const field = useInteractive<HTMLTextAreaElement>();
@@ -154,14 +166,14 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
 
   const send = async () => {
     const made = tile && tile.text.trim() ? tile : null;
-    const edited = suggest && edit !== null ? { title: suggest.snapshot.title, payload: { ...suggest.snapshot.payload, text: edit } } : null;
-    if (suggest && edited && !suggestionChangesPiece(suggest.snapshot, edited)) return setNotice(SUGGEST_COPY.noChange);
+    const edited = suggest && edit !== null ? edit : null;
+    if (suggest && edited && !suggestionIsChange(suggest.snapshot, edited)) return setNotice(SUGGEST_COPY.noChange);
     // A step tile stands for the reply's one attachment until its draft is made; a suggestion is one whole.
     const sent: ReplyDraft = {
       ...draft,
       about,
       ...(made ? { attachment: { input: { kind: "step", buildId: "pending", nodeId: "pending" } } } : null),
-      ...(suggest && edited ? { attachment: { input: { kind: "suggestion", buildId: suggest.buildId, nodeId: suggest.nodeId, snapshot: suggestionSnapshotOf(suggest.snapshot, edited) } } } : null),
+      ...(suggest && edited ? { attachment: { input: { kind: "suggestion", buildId: suggest.buildId, nodeId: suggest.nodeId, snapshot: suggestionSnapshot(suggest.snapshot, edited) as unknown as Record<string, unknown> } } } : null),
     };
     if (!replyHasContent(sent)) return setNotice(EMPTY_REPLY_SEND);
     setDraft(EMPTY_REPLY);
@@ -183,7 +195,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
       // The content comes back as it was, with the words under the box.
       setDraft((current) => (replyHasContent(current) ? current : { ...sent, attachment: made ? null : sent.attachment, about: null }));
       if (made) setTile(made);
-      if (edited) setEdit(edited.payload.text ?? "");
+      if (edited) setEdit(edited);
       setNotice(refused);
       return;
     }
@@ -203,14 +215,28 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
         : { kind: "picture", key: "reply-picture", path: input.mediaPath, mediaKind: input.mediaKind, src: preview }
       : cardAttachment({ id: "reply", stillOpen: false, aboutNodeId: null }, attachmentOf(input, 0), work, new Map());
   const name = profile?.display_name?.trim() || profile?.username || "You";
+  /* SW-11a: the comment box's own editor draws the suggestion: the words, and a grouped step's tiles to add or take out. */
+  const view: PieceView | null = suggest
+    ? { key: { kind: "step", id: suggest.nodeId }, size: "step", name: suggest.place, badge: suggest.badge, title: suggest.snapshot.title, snapshot: suggest.snapshot, ref: { id: suggest.nodeId, name: suggest.place } }
+    : null;
+  const directory: PieceDirectory | null = view ? { get: (key) => (key.kind === "step" && key.id === suggest?.nodeId ? view : null), steps: [view] } : null;
   const suggestionEditor =
-    suggest && edit !== null ? <SuggestionEditor live={suggest.snapshot} badge={suggest.badge} place={suggest.place} text={edit} onText={(text) => (setNotice(null), setEdit(text))} id={`reply-suggest-${parentId}`} phone={bar} /> : null;
+    suggest && edit !== null ? (
+      <WorkBox
+        draft={edit}
+        directory={directory}
+        build={{ id: suggest.buildId, slug: suggest.buildSlug ?? "" }}
+        onChange={(next) => (setNotice(null), setEdit(next && next.kind === "suggestion" ? next : null))}
+        phone={bar}
+      />
+    ) : null;
   const toggleSuggestion = () => {
     if (!suggest) return;
     if (edit !== null) return setEdit(null);
     setTile(null);
     change({ attachment: null });
-    setEdit(suggest.snapshot.payload.text ?? "");
+    const { text = "", model, tool } = suggest.snapshot.payload;
+    setEdit({ kind: "suggestion", piece: { kind: "step", id: suggest.nodeId }, text, model: model ?? "", tool: tool ?? "" });
   };
 
   if (bar) {
