@@ -16,6 +16,7 @@ import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { openOptional } from "./optionalKit";
 import { openQuestion, saveProgression } from "./progressionKit";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -54,6 +55,7 @@ const renderPage = (sessionsMeta: Record<string, unknown>) => {
       <StepsList view={view} phone={false} announce={() => undefined} />
     </MemoryRouter>,
   );
+  openSessions();
 };
 
 describe("Session window › What it cost, Show readers and How did you work?", () => {

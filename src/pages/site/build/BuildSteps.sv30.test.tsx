@@ -11,6 +11,7 @@ import type { Making } from "@/lib/build/making";
 import { readerSteps } from "@/lib/build/readerSteps";
 
 import { StepsList } from "./BuildSteps";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -27,6 +28,7 @@ function page() {
       <StepsList view={view} phone={false} announce={() => undefined} />
     </MemoryRouter>,
   );
+  openSessions();
 }
 
 describe("SV-30: the SDLC session on the build page", () => {

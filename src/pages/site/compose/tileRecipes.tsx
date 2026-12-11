@@ -50,6 +50,24 @@ export const tileStyle = (selected = false, phone = false): CSSProperties => ({
   ...(selected ? { boxShadow: SELECT_RING } : null),
 });
 
+/** BP-03 (BP README Decision 3): a session on the build page is one row, a step tall: the tile's ground, padded as a phone
+    tile on the left, at least 80 tall (76 on a phone), its harness mark 44 (40) and centred, then three lines. */
+export const SESSION_ROW_MARK = { desktop: 44, phone: 40 } as const;
+export const sessionRowStyle = (phone: boolean): CSSProperties => ({
+  ...tileStyle(false, true),
+  /* The chevron's 44 hit area reaches to within 6 (8) of the edge, as the artefact draws it; the lines then keep their room. */
+  padding: phone ? `${space[3]}px 6px ${space[3]}px 14px` : `${space[3]}px ${space[2]}px ${space[3]}px ${space[4]}px`,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: phone ? space[3] : space[4],
+  minHeight: phone ? 76 : 80,
+  cursor: "pointer",
+});
+/** Its three lines: the name, the title, then one line of facts; the last two cut with an ellipsis. */
+export const SESSION_ROW_LINES: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, flex: "1 1 auto", minWidth: 0 };
+export const SESSION_ROW_TITLE: CSSProperties = { ...type(textStep.body, 400, t.text, 20), ...ellipsis, maxWidth: "100%" };
+export const SESSION_ROW_FACTS: CSSProperties = { ...type(textStep.meta, 400, t.text2, 17), fontVariantNumeric: "tabular-nums", ...ellipsis, maxWidth: "100%" };
+
 export const TILE_HEAD: CSSProperties = { display: "flex", alignItems: "flex-start", gap: space[2], minWidth: 0 };
 export const TILE_TEXT: CSSProperties = { display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 };
 /** The kind: 13, Text 3. */
@@ -181,20 +199,21 @@ export const FOOT_LINK: CSSProperties = { ...type(textStep.meta, 500, t.text2), 
 /** CS-07 (the recipe CS-01 Part 1 specifies; CS-01 itself has not run on this branch's main): the notepad layer, the surface a step's
     key text sits on. `t.notepad` with the `t.notepadEdge` ring, radius `r.card`, padded 10 12 (8 10 on a phone), its left edge in line
     with the number badge. Nowhere else draws its own. */
-export const KEY_TEXT_LAYER = (phone = false): CSSProperties => ({
+export const KEY_TEXT_LAYER = (phone = false, flush = false): CSSProperties => ({
   background: t.notepad,
   boxShadow: `inset 0 0 0 1px ${t.notepadEdge}`,
   borderRadius: r.card,
   padding: phone ? "8px 10px" : "10px 12px",
-  marginLeft: TILE_INDENT,
+  /* BP-03 Part 3: on a phone the build page's key text starts at the tile's own padding (`flush`); the composer keeps the indent. */
+  marginLeft: phone && flush ? 0 : TILE_INDENT,
   boxSizing: "border-box",
   minWidth: 0,
 });
 
 /** The key text's layer around whatever draws the text. */
-export function KeyText({ children, phone = false, testId = "key-text" }: { children: ReactNode; phone?: boolean; testId?: string }) {
+export function KeyText({ children, phone = false, flush = false, testId = "key-text" }: { children: ReactNode; phone?: boolean; flush?: boolean; testId?: string }) {
   return (
-    <div data-testid={testId} style={KEY_TEXT_LAYER(phone)}>
+    <div data-testid={testId} style={KEY_TEXT_LAYER(phone, flush)}>
       {children}
     </div>
   );

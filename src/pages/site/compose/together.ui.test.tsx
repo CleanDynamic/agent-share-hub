@@ -16,6 +16,7 @@ import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { openOptional } from "./optionalKit";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -98,6 +99,7 @@ describe("the line under the head", () => {
         <StepsList view={view} phone={false} announce={() => undefined} />
       </MemoryRouter>,
     );
+    openSessions();
     expect(screen.getAllByTestId("together-line")[0].textContent).toBe("At the same time as Session 3 · own copy: fix-totals");
   });
 

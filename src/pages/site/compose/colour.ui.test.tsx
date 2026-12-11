@@ -15,6 +15,7 @@ import { BuildList, partName } from "./BuildList";
 import { DetailsPanel } from "./DetailsPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { sourceSessions } from "./sourcesModel";
+import { openSessions } from "@/test/openSessions";
 
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
@@ -109,6 +110,7 @@ it("Details puts an 8px dot before its line, and has no colour button (CA-18: th
 it("the build page draws the same tiles and session line, and no colour button", () => {
   const { title: _t, outcome: _o, ...view } = buildStepsFixture("links");
   const { container } = render(createElement(StepsList, { view, phone: false, announce: () => undefined }));
+  openSessions();
   // CS-02: the composer's tile: the builder's colour is its edge, and a coloured session's outline is its colour.
   const card = Array.from(container.querySelectorAll<HTMLElement>('[data-testid="step-card"]')).find((entry) => /^\D+ 2:/.test(entry.getAttribute("aria-label") ?? "")) as HTMLElement;
   expect(card.style.cssText.toLowerCase()).toMatch(new RegExp(`${LINKS_COLOURS.prompt.toLowerCase()}|${rgb(LINKS_COLOURS.prompt).replace(/[()]/g, "\\$&")}`));

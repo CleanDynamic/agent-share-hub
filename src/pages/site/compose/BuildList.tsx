@@ -1781,7 +1781,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       ) : null}
       {showText ? (
       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
-      <KeyText phone={phone} testId="key-text">
+      <KeyText phone={phone} flush={props.reader} testId="key-text">
       <p
         ref={textRef}
         style={
@@ -2038,7 +2038,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       ) : (
         <>
         {instructions ? (
-          <KeyText phone={phone}>
+          <KeyText phone={phone} flush={props.reader}>
             <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
               {instructions}
             </span>
@@ -2215,7 +2215,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={() => <KeyText phone={props.phone}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
+      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
       link={
         steps > MANUAL_LEAN_LINES || step.mediaId ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -2251,7 +2251,7 @@ function RetrievalCard({ step, index, last, props }: { step: Step; index: number
 
 /** CA-15 P9: a system prompt as a tile: its text in two lines, with its variables as chips; what it applies to is in its type line. */
 function SystemPromptCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone}><SystemPromptTileBody step={step} /></KeyText>} />;
+  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone} flush={props.reader}><SystemPromptTileBody step={step} /></KeyText>} />;
 }
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
@@ -2416,7 +2416,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
       {showText && criteria ? (
-        <KeyText phone={phone}>
+        <KeyText phone={phone} flush={props.reader}>
           <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>
             <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
             {criteria}
@@ -2731,7 +2731,7 @@ const labelOf = (tiles: ReadonlyMap<string, Step>, id: string): string => {
 const SESSION_GAP = space[2];
 const PART_GAP = space[2];
 
-function SessionRun({ head, phone: _phone, first: _first, lit = false, found = false, part: partKey = "", hidden = false, children }: { head: SourceSession | null; phone: boolean; first: boolean; lit?: boolean; found?: boolean; part?: string; hidden?: boolean; children: ReactNode }) {
+function SessionRun({ head, phone: _phone, first: _first, lit = false, found = false, part: partKey = "", hidden = false, tight = false, children }: { head: SourceSession | null; phone: boolean; first: boolean; lit?: boolean; found?: boolean; part?: string; hidden?: boolean; tight?: boolean; children: ReactNode }) {
   const part = usePartRef(head && !head.key.startsWith("typed-legacy-") ? refTo({ kind: "session", id: head.key }) : null);
   // CA-06 P4: a coloured session has a thin line round its head and its tiles, and room inside it only then.
   const colour = head?.colour;
@@ -2742,7 +2742,7 @@ function SessionRun({ head, phone: _phone, first: _first, lit = false, found = f
       {...(head ? { "data-skel-kind": "session", "data-skel-id": head.key, "data-skel-container": partKey, [SLIDE_ATTR]: `session:${head.key}` } : null)}
       data-lit={lit || undefined}
       data-session-colour={colour}
-      style={{ display: "flex", flexDirection: "column", gap: SESSION_GAP, minWidth: 0, ...(colour ? { ...outlineFor(colour), padding: space[3] } : null), ...(lit ? ring(true) : null), ...(found ? FOUND_RING : null), ...(hidden ? { visibility: "hidden" } : null) }}
+      style={{ display: "flex", flexDirection: "column", gap: SESSION_GAP, minWidth: 0, ...(colour ? { ...outlineFor(colour), padding: space[3] } : null), ...(lit ? ring(true) : null), ...(found ? FOUND_RING : null), ...(hidden ? { visibility: "hidden" } : null), ...(tight ? { marginTop: -space[3] } : null) }}
     >
       {children}
     </div>
@@ -3063,8 +3063,11 @@ export function BuildList(raw: BuildListProps) {
         const promptHere = !props.reader && headed && (props.promptIn === key || emptyDraft);
         if (incomingHead && key === incomingHead.key) return <IncomingSlot key={run.key} kind="session" id={key} container={inPart?.view.key ?? ""} height={fromSources?.size.h ?? 0} />;
         const sameStageAs = parts && inPart && key && here > 0 && parts.withAbove?.has(key) ? `Session ${numberByKey.get(inPart.sessions[here - 1]) ?? ""}`.trim() : undefined;
+        /* BP-03: on the build page a folded session is one row, and folded rows stand 20 apart (the run's gap less 12), as steps do. */
+        const above = inPart ? (here > 0 ? inPart.sessions[here - 1] : null) : (runs[at - 1]?.head?.key ?? null);
+        const tight = Boolean(props.reader && shut && above && props.collapsed?.has(above));
         return (
-          <SessionRun key={run.key} head={run.head} phone={props.phone} first={at === 0 || inPart !== null} lit={Boolean(key && props.ringedSession?.key === key)} found={Boolean(key && props.find?.view.current === key)} part={inPart?.view.key} hidden={Boolean(key && sorting.hidden === key)}>
+          <SessionRun key={run.key} head={run.head} phone={props.phone} first={at === 0 || inPart !== null} lit={Boolean(key && props.ringedSession?.key === key)} found={Boolean(key && props.find?.view.current === key)} part={inPart?.view.key} hidden={Boolean(key && sorting.hidden === key)} tight={tight}>
             {run.head ? (
               <SessionHead
                 session={run.head}
@@ -3092,7 +3095,7 @@ export function BuildList(raw: BuildListProps) {
               />
             ) : null}
             {run.head ? (
-              <SessionTiles id={tilesId} sessionKey={run.head.key} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : RUN) : undefined}>
+              <SessionTiles id={tilesId} sessionKey={run.head.key} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : props.reader && shut ? { ...RUN, display: "none" } : RUN) : undefined}>
                 {shut ? null : (
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />
@@ -3160,7 +3163,7 @@ export function BuildList(raw: BuildListProps) {
           onColour={parts?.onColour ? (anchor) => parts.onColour?.(view.key, anchor, part.title, view.colour ?? null) : undefined}
         />
         <MentionedLine to={refTo({ kind: "workstream", id: view.key })} phone={props.phone} />
-        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : props.piece ? { ...WORKSTREAM_BODY, gap: space[3] } : WORKSTREAM_BODY}>
+        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={{ ...(view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : props.piece ? { ...WORKSTREAM_BODY, gap: space[3] } : WORKSTREAM_BODY), /* BP-03 Part 3: on a phone the build page's sessions sit 8 in from the part's frame, in line with the post group. */ ...(props.phone && props.reader ? { padding: `0 ${space[2]}px ${space[2]}px` } : null) }}>
           {view.collapsed && !folding.parts.has(view.key) ? null : mine.length > 0 || (arrival.block && arrivingPart === view.key) ? (
             <>
               {mine.map((run) => drawRun(run, runs.indexOf(run), part))}

@@ -17,6 +17,7 @@ import { listPartsOf } from "../compose/partsModel";
 import { stepTabs } from "./buildModel";
 import { BuildView, type BuildViewProps } from "./BuildView";
 import { READER_DETAILS_COPY } from "./ReaderDetails";
+import { openSessions } from "@/test/openSessions";
 
 const none = () => undefined;
 const no = async () => false;
@@ -154,12 +155,14 @@ describe("the build page at each width (CS-02 Part 5)", () => {
     const base = buildFixture(viewport);
     return { ...base, hero: { ...base.hero, title, outcome }, viewer: { ...base.viewer, tabs: stepTabs(false), tab: "anatomy" }, steps };
   }
-  const mount = (viewport: "desktop" | "mobile" = "desktop") =>
+  const mount = (viewport: "desktop" | "mobile" = "desktop") => {
     render(
       <MemoryRouter initialEntries={["/b2/bakery-homepage"]}>
         <BuildView {...props(viewport)} />
       </MemoryRouter>,
     );
+    openSessions();
+  };
   const first = () => screen.getAllByTestId("step-card")[0];
 
   for (const px of [1440, 1280, 1180, 1024]) {
@@ -219,6 +222,7 @@ describe("a titled box row opens the notepad (CS-02 Part 3)", () => {
         <StepsList view={view} phone={false} announce={none} />
       </MemoryRouter>,
     );
+    openSessions();
     fireEvent.click(screen.getByTestId("tile-box-row"));
     const dialog = screen.getByRole("dialog");
     expect((within(dialog).getByTestId("notepad-title") as HTMLInputElement).value).toBe("What it built");

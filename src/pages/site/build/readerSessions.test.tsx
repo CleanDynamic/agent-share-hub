@@ -3,6 +3,7 @@
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { openSessions } from "@/test/openSessions";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
@@ -71,28 +72,29 @@ describe("a reader's session head", () => {
 });
 
 describe("folding", () => {
-  it("starts folded for the sessions the builder left folded, with the steps counted before the date and nothing under the head", () => {
+  // BP-03 (README Decision 2): every session starts folded on the build page, whatever the builder left open; the rest of a
+  // folded session's head is in `bp03.sessions.test.tsx`.
+  it("starts every session folded, with the steps counted before the date and nothing under the head", () => {
     mount(view(KEYS.slice(0, 2), { sessions_collapsed: ["typed-b"] }));
     const heads = screen.getAllByTestId("session-head");
-    expect(within(heads[1]).getByRole("button", { name: "Expand Session 2" }).getAttribute("aria-expanded")).toBe("false");
+    for (const head of heads) expect(within(head).getByRole("button", { name: /^Expand Session/ }).getAttribute("aria-expanded")).toBe("false");
     expect(within(heads[1]).getByTestId("session-count").textContent).toBe("2 steps");
     expect(within(heads[1]).getByText(/13 Oct/)).toBeTruthy();
-    const folded = document.querySelector('[data-session-key="typed-b"]') as HTMLElement;
-    expect(within(folded).queryAllByTestId("step-card")).toHaveLength(0);
-    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
+    expect(screen.queryAllByTestId("step-card")).toHaveLength(0);
   });
 
   it("lets a reader fold and open any session, for this visit", () => {
     mount(view(KEYS.slice(0, 2)));
+    fireEvent.click(screen.getByRole("button", { name: "Expand Session 1" }));
+    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Collapse Session 1" }));
     expect(screen.getByRole("button", { name: "Expand Session 1" })).toBeTruthy();
     expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).queryAllByTestId("step-card")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Expand Session 1" }));
-    expect(within(document.querySelector('[data-session-key="typed-a"]') as HTMLElement).getAllByTestId("step-card")).toHaveLength(2);
   });
 
   it("draws each session with its steps as the composer's tiles, with none of the builder's controls (CS-02)", () => {
     mount(view(KEYS.slice(0, 2)));
+    openSessions();
     expect(screen.queryAllByTestId("session-line")).toHaveLength(0);
     const sessions = Array.from(document.querySelectorAll<HTMLElement>("[data-session-key]"));
     expect(sessions).toHaveLength(2);
@@ -129,6 +131,7 @@ describe("a prompt's name on the build page", () => {
     const groups = sessionGroups(buildSteps(tree), [], {}, making.sessions_meta as never, ["typed-a"]);
     const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
     mount({ ...rest, steps, groups, counts: buildCounts(steps) });
+    openSessions();
     const [first, second] = screen.getAllByTestId("step-card");
     expect(first.getAttribute("aria-label")).toMatch(/^Step 1:/);
     expect(first.querySelector("h3")?.getAttribute("data-default-title")).toBe("true");
@@ -160,6 +163,7 @@ describe("a session with no tile yet", () => {
     const groups = sessionGroups(buildSteps(tree), [], {}, emptyMeta as never, ["typed-c", "typed-a"]);
     const { title: _t, outcome: _o, ...rest } = buildStepsFixture("list");
     mount({ ...rest, steps, groups, counts: buildCounts(steps) });
+    openSessions();
     expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Cursor", "Session 2 · Claude"]);
     const empty = document.querySelector('[data-session-key="typed-c"]') as HTMLElement;
     expect(within(empty).getByText("No steps yet.")).toBeTruthy();

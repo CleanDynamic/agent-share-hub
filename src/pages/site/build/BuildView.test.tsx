@@ -15,6 +15,7 @@ import BuildStepsDemo from "@/pages/dev/BuildStepsDemo";
 import type { BuildViewProps } from "./BuildView";
 import { stepTabs } from "./buildModel";
 import { BuildView, BuildViewSkeleton } from "./BuildView";
+import { openSessions } from "@/test/openSessions";
 
 const REFINED = "/dev/kit/pages/build-steps";
 
@@ -53,6 +54,7 @@ describe("BuildView on a desktop", () => {
         <BuildStepsDemo viewport="desktop" />
       </MemoryRouter>,
     );
+    openSessions();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: "Bakery homepage" })).toBeTruthy();
     expect(screen.getByTestId("build-hero")).toBeTruthy();
@@ -188,6 +190,7 @@ describe("a check on the build page (CA-03 P5)", () => {
   };
   it("draws it as a step: the test description, pass criteria, failure notes and its status", () => {
     mount(withSteps([check]));
+    openSessions();
     const card = screen.getAllByTestId("step-card").find((entry) => entry.getAttribute("data-kind") === "check")!;
     // CS-02: the composer's tile: the kind line, then the status. The description, criteria and notes are read in the step's window (CS-04).
     expect(card.getAttribute("aria-label")).toMatch(/^Step \d+:/);

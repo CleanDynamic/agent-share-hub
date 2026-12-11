@@ -16,6 +16,7 @@ import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { openQuestion, saveProgression } from "./progressionKit";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -98,6 +99,7 @@ describe("the line under the session head", () => {
         <StepsList view={view} phone={false} announce={() => undefined} />
       </MemoryRouter>,
     );
+    openSessions();
     expect(screen.getByTestId("goal-line").textContent).toBe("Worked until the order form passes its tests · at most 40 turns · reached in 12");
   });
 });

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
 
 import { StepsList } from "./BuildSteps";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -25,6 +26,7 @@ function page(which: "pipeline-product-categories" | "pipeline-support-bot-evals
       <StepsList view={view} phone={false} announce={() => undefined} />
     </MemoryRouter>,
   );
+  openSessions();
   return view;
 }
 

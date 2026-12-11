@@ -12,6 +12,7 @@ import type { NodeTree } from "@/lib/build/types";
 
 import { MISSING, type BuildStepsView } from "./buildModel";
 import { NeedPanel, StepsList } from "./BuildSteps";
+import { openSessions } from "@/test/openSessions";
 
 const REFINED = "/dev/kit/pages/build-steps";
 
@@ -28,6 +29,7 @@ function mountList(steps: BuildStepsView, announce = vi.fn(), phone = false) {
       <StepsList view={steps} phone={phone} announce={announce} />
     </MemoryRouter>,
   );
+  openSessions();
   return announce;
 }
 

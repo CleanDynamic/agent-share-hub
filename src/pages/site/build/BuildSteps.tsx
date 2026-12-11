@@ -29,6 +29,8 @@ import { CodePartLine } from "../compose/CodePartLine";
 import { SessionJump, jumpTo, useCurrentSession } from "@/components/build/SessionJump";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { Segmented } from "@/components/brand/Segmented";
+import { FilterChip } from "@/components/brand/FilterChip";
+import { PHONE_MARGIN, PHONE_PILL } from "@/components/shell/chromeSize";
 import { Row } from "@/components/brand/Row";
 import { Link } from "react-router-dom";
 import { MISSING } from "./buildModel";
@@ -188,12 +190,19 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   useEffect(() => {
     // CS-06: a session or a part is opened and its head focused by `StepsList`, not rung here.
     if (!view.focus || view.focus.head) return;
-    if (document.getElementById(stepDomId(view.focus.id))) go(view.focus.id);
-    else {
-      // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
-      const group = groupOfTile(steps, view.focus.id);
-      if (group) go(group);
-    }
+    const id = view.focus.id;
+    // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
+    const group = groupOfTile(steps, id);
+    // BP-03: the step may stand in a session that starts folded; `StepsList` opens it, so look for the card until it is drawn.
+    let frame = 0;
+    let tries = 0;
+    const land = () => {
+      if (document.getElementById(stepDomId(id))) go(id);
+      else if (group && document.getElementById(stepDomId(group))) go(group);
+      else if (++tries < 30) frame = window.requestAnimationFrame(land);
+    };
+    land();
+    return () => window.cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
 
@@ -577,6 +586,9 @@ const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((
 const none = () => undefined;
 const no = async () => false;
 
+/** BP-03 Part 4 (BP README Decision 5): the toggle beside List and Map. */
+export const EXPAND_ALL_COPY = { expand: "Expand all", collapse: "Collapse all" } as const;
+
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   const { steps } = view;
   const local = useStepsList(view, phone);
@@ -592,13 +604,39 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const selectedId = shared ? shared.selectedId : ownSelected;
   const select = (id: string | null) => (shared ? shared.select(id) : setOwnSelected(id));
 
-  /* CA-14 P3: the sessions the maker left folded start folded; a reader can fold or open any of them, for this visit only. */
+  /* BP-03 (README Decision 2): every session starts folded, whatever the builder left open for the composer; a reader can fold
+     or open any of them, for this visit only. */
   const sessions = sessionsOf(steps, view.groups);
-  const [foldedKeys, setFolded] = useState<ReadonlySet<string>>(() => new Set(sessions.filter((session) => session.collapsed).map((session) => session.key)));
+  const [foldedKeys, setFolded] = useState<ReadonlySet<string>>(() => new Set(sessions.map((session) => session.key)));
+  const unfold = (key: string | undefined) => {
+    if (key) setFolded((before) => (before.has(key) ? new Set([...before].filter((entry) => entry !== key)) : before));
+  };
+  /** The session that holds a step, a tile inside one, or a piece a session built. */
+  const sessionHolding = (id: string) => sessions.find((session) => session.stepIds.includes(id))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
   const [foldedParts, setFoldedParts] = useState<ReadonlySet<string>>(() => new Set((partsModel?.list ?? []).filter((part) => part.view.collapsed).map((part) => part.view.key)));
+  /* BP-03 Part 4: Expand all opens every part and every session (and, with BP-04, every step in full); it then reads Collapse
+     all, which folds every session. It is pressed while every session is open. */
+  const allOpen = sessions.length > 0 && sessions.every((session) => !foldedKeys.has(session.key));
+  const toggleAll = () => {
+    if (allOpen) setFolded(new Set(sessions.map((session) => session.key)));
+    else {
+      setFolded(new Set());
+      setFoldedParts(new Set());
+    }
+  };
+  const expandAll =
+    sessions.length > 0 ? (
+      <FilterChip
+        data-testid="expand-all"
+        label={allOpen ? EXPAND_ALL_COPY.collapse : EXPAND_ALL_COPY.expand}
+        on={allOpen}
+        onClick={toggleAll}
+        style={{ background: t.module, color: t.text, fontWeight: 500, ...(phone ? { height: PHONE_PILL, minHeight: PHONE_PILL, fontSize: 14, marginRight: PHONE_MARGIN } : null) }}
+      />
+    ) : null;
   /* CA-14 P6: a build with three sessions or more has the session list for its readers; it costs them nothing, so it is always on. */
   const jumpItems = sessions.map((session) => ({ key: session.key, number: session.number, label: session.label, ...(partsModel ? { group: partsModel.titles.get(partsModel.partOf.get(session.key) ?? partsModel.list[0].view.key) } : null) }));
   const headOf = (key: string) => document.querySelector<HTMLElement>(`[data-session-key="${key}"] [data-testid="session-head"]`);
@@ -617,11 +655,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* A tile a link, an address or a window names is never left inside a folded session. */
   const targetId = open ?? ringed ?? (part ? (parseRefTo(part)?.kind === "node" ? (parseRefTo(part)?.id ?? null) : null) : null);
   useEffect(() => {
-    if (!targetId) return;
-    const key = sessions.find((session) => session.stepIds.includes(targetId))?.key;
-    if (key) setFolded((before) => (before.has(key) ? new Set([...before].filter((entry) => entry !== key)) : before));
+    if (targetId) unfold(sessionHolding(targetId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
+  /* BP-03: `#node-<id>` names a step whose session starts folded: the session opens so the card can be rung. */
+  const addressed = view.focus && !view.focus.head ? `${view.focus.id}:${view.focus.n}` : null;
+  useEffect(() => {
+    if (view.focus && !view.focus.head) unfold(sessionHolding(view.focus.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addressed]);
 
   /* CS-06: `#session-<key>` and `#part-<key>`: the session (and the part holding it) opens, its head comes to the middle and takes focus. */
   const headKey = view.focus?.head ? `${view.focus.head}:${view.focus.key ?? view.focus.id}:${view.focus.n}` : null;
@@ -630,7 +672,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (!at?.head) return;
     const key = at.head === "session" ? (at.key ?? "") : at.id;
     const partKey = at.head === "session" ? partsModel?.partOf.get(key) : key;
-    if (at.head === "session") setFolded((before) => (before.has(key) ? new Set([...before].filter((entry) => entry !== key)) : before));
+    if (at.head === "session") unfold(key);
     if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
     // A folded part or session draws its head a frame or two after it opens: look for it until it is there.
     let frame = 0;
@@ -882,36 +924,50 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         <h2 data-testid="steps-meta" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
           {view.counts || "The build"}
         </h2>
-        {view.mapAvailable && phone ? (
-          <div style={{ flexBasis: "100%", margin: "-8px -16px -4px" }}>
-            <PhonePills<"list" | "map">
-              label="How to look at the build"
-              pills={[
-                { value: "list", label: "List" },
-                { value: "map", label: "Map" },
-              ]}
-              value={lens}
-              onChange={setLens}
-            />
+        {phone && (view.mapAvailable || (!map && expandAll)) ? (
+          /* BP-03 Part 4: on a phone Expand all stands at the right of the pill row, in line with the Rebuild pill's edge. */
+          <div style={{ flexBasis: `calc(100% + ${2 * PHONE_MARGIN}px)`, margin: `-8px -${PHONE_MARGIN}px -4px`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+            {view.mapAvailable ? (
+              <div style={{ minWidth: 0 }}>
+                <PhonePills<"list" | "map">
+                  label="How to look at the build"
+                  pills={[
+                    { value: "list", label: "List" },
+                    { value: "map", label: "Map" },
+                  ]}
+                  value={lens}
+                  onChange={setLens}
+                />
+              </div>
+            ) : (
+              <span />
+            )}
+            {map ? null : expandAll}
           </div>
         ) : null}
-        {view.mapAvailable && !phone ? (
-          <Segmented<"list" | "map">
-            label="How to look at the build"
-            items={[
-              { value: "list", label: "List" },
-              { value: "map", label: "Map" },
-            ]}
-            value={lens}
-            onChange={setLens}
-            size={28}
-            fontSize={13}
-          />
+        {!phone && (view.mapAvailable || (!map && expandAll)) ? (
+          /* BP-03 Part 4: on a computer Expand all stands before the List and Map control, at its height. */
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {map ? null : expandAll}
+            {view.mapAvailable ? (
+              <Segmented<"list" | "map">
+                label="How to look at the build"
+                items={[
+                  { value: "list", label: "List" },
+                  { value: "map", label: "Map" },
+                ]}
+                value={lens}
+                onChange={setLens}
+                size={28}
+                fontSize={13}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
       {map ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
       <CostStrip steps={steps.map((entry) => entry.step)} groups={view.groups ?? []} audience="reader" />
-      {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => jumpTo(headOf(key))} /> : null}
+      {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} /> : null}
       {map ? (
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
           <ReaderMap view={view} announce={announce} onRead={openStep} phone={phone} selected={selectedOnMap(view.focus)} />

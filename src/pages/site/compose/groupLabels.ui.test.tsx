@@ -23,6 +23,7 @@ import { sessionMapFor } from "@/lib/build/sessionMap";
 import { DetailsPanel } from "./DetailsPanel";
 import { GroupLabelsProvider } from "./groupLabels";
 import { SessionMapPanel } from "./SessionMapPanel";
+import { openSessions } from "@/test/openSessions";
 
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
@@ -131,6 +132,7 @@ describe("on the build page", () => {
         </GroupLabelsProvider>
       </ThemeProvider>,
     );
+    openSessions();
     // CS-02: a tile is found by its number in its name ("Step 4: ...").
     const card = (n: string) => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="step-card"]')).find((entry) => new RegExp(`^\\D+ ${n}:`).test(entry.getAttribute("aria-label") ?? "")) as HTMLElement;
     const code = card("4");

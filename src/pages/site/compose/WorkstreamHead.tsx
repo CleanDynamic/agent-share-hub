@@ -32,7 +32,7 @@ import { MENU_COPY, moveReason } from "@/lib/build/componentMenus";
 import { RemoveRow, useReason } from "./removePieces";
 import { WORKSTREAM_STARTS } from "./workstreamRecipes";
 import { useCrossfade } from "./buildMotion";
-import { size } from "@/lib/theme/space";
+import { size, space } from "@/lib/theme/space";
 import { iconButtonSide } from "./modalRecipes";
 import { EMPTY } from "@/lib/copy/copy";
 
@@ -247,6 +247,8 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
   const head = useRef<HTMLDivElement | null>(null);
   const registered = usePartRef(refTo({ kind: "workstream", id: part.key }));
   const maker = Boolean(ops);
+  /* BP-03 Part 3: on a phone the build page's part head is a plain label, "Part 1 ·" in the label colour, not a second box. */
+  const plainPhone = phone && !maker && props.readerMenu !== undefined;
   const handleShown = phone || hovered || focused || drag.held;
   const setRefs = bothRefs<HTMLDivElement>((element) => {
     head.current = element;
@@ -297,7 +299,7 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
           display: "flex",
           flexWrap: phone ? "nowrap" : "nowrap",
           /* Prompt 23: a full-width row on Panel, radius 12, 8 under it. */
-          ...(phone ? { background: t.surface, borderRadius: 12, padding: "0 0 0 8px", marginBottom: 8, cursor: "pointer" } : null),
+          ...(plainPhone ? { padding: `0 0 0 ${space[1]}px`, cursor: "pointer" } : phone ? { background: t.surface, borderRadius: 12, padding: "0 0 0 8px", marginBottom: 8, cursor: "pointer" } : null),
           alignItems: "center",
           columnGap: phone ? 4 : 8,
           rowGap: 4,
@@ -313,9 +315,9 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
             <DragHandle label={`Move ${part.label}`} nest={drag} testId="workstream-drag-handle" />
           </span>
         ) : null}
-        <span data-testid="workstream-label" style={{ ...text(textStep.body, 500, part.nameColour), whiteSpace: "nowrap", ...NO_SHRINK, ...(phone ? { fontFamily: DM_MONO, fontSize: 13, fontWeight: 400, color: t.label } : null) }}>
+        <span data-testid="workstream-label" style={{ ...text(textStep.body, 500, part.nameColour), whiteSpace: "nowrap", ...NO_SHRINK, ...(plainPhone ? { fontWeight: 400, color: t.label } : phone ? { fontFamily: DM_MONO, fontSize: 13, fontWeight: 400, color: t.label } : null) }}>
           {part.label}
-          {(part.name || maker) && !phone ? " ·" : ""}
+          {(part.name || maker) && (!phone || plainPhone) ? " ·" : ""}
         </span>
         {maker ? (
           <NameField part={part} phone={phone} onSave={(name) => ops?.onName(part.key, name)} />

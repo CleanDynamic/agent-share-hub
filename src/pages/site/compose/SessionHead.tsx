@@ -33,8 +33,10 @@ import { TextButton } from "./composeControls";
 import { DragHandle, useNestSession, useNestSessionDrag } from "./listNest";
 import { ImportingTag } from "./ImportingPieces";
 import { ToolMark } from "./refinedPieces";
+import { ModelMark } from "@/components/brand/ModelMark";
+import { markFor } from "@/lib/models/marks";
 import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
-import { SESSION_META, SESSION_NAME, textLinkBox } from "./tileRecipes";
+import { SESSION_META, SESSION_NAME, SESSION_ROW_FACTS, SESSION_ROW_LINES, SESSION_ROW_MARK, SESSION_ROW_TITLE, sessionRowStyle, textLinkBox } from "./tileRecipes";
 import { NO_APP, type SourceSession } from "./sourcesModel";
 import { OPEN_REQUEST_COPY } from "./openRequestCopy";
 import { OpenRequestWindow as OpenRequestDialog } from "./composerWindows";
@@ -370,6 +372,91 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         ) : null}
     </>
   );
+
+  /* BP-03 (BP README Decision 3): on the build page a session is one row, folded or open: the harness's mark large, three lines
+     (the name, which opens the session's window, then its harness; the title; the model, date, count and conversation), then
+     Setup, the builder, the piece menu and the chevron. A click on the row's own space folds or opens it. On a phone the piece
+     menu waits while the row is folded, so the lines have room. */
+  if (onOpenWindow) {
+    const open = !collapsed;
+    const model = session.date && session.detail.endsWith(session.date) ? session.detail.slice(0, -session.date.length).replace(/ · $/, "") : session.detail;
+    const facts: { id: string; words: string }[] = [
+      { id: "session-model", words: model },
+      { id: "session-date", words: session.date ?? "" },
+      { id: "session-count", words: SESSION_HEAD_COPY.count(tiles) },
+      { id: "session-conversation", words: conversation ?? "" },
+      { id: "session-keys-removed", words: keysRemoved ?? "" },
+      { id: "session-open-request", words: session.open ? SESSION_HEAD_COPY.requested : "" },
+      { id: "session-imported", words: session.imported ? SESSION_HEAD_COPY.imported(session.imported.have, session.imported.of) : "" },
+    ].filter((fact) => fact.words);
+    const mark = phone ? SESSION_ROW_MARK.phone : SESSION_ROW_MARK.desktop;
+    return (
+      <div
+        ref={head}
+        role="group"
+        aria-label={headName(session)}
+        data-testid="session-head"
+        data-reader-row=""
+        tabIndex={-1}
+        data-collapsed={collapsed ? "true" : undefined}
+        onFocus={itemRing.bind.onFocus}
+        onBlur={itemRing.bind.onBlur}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("button, a, input, [role=menuitem]")) return;
+          onToggle();
+        }}
+        onKeyDown={(event) => {
+          // The row takes focus when an address lands on it: Enter or Space there folds or opens it, as a click does.
+          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          onToggle();
+        }}
+        style={{ ...sessionRowStyle(phone), position: "relative", outline: "none", ...itemRing.ring, userSelect: "none" }}
+      >
+        <span aria-hidden="true" data-testid="session-mark" style={{ width: mark, height: mark, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.label }}>
+          {session.tool !== NO_APP && markFor({ tool: session.tool }) ? <ModelMark tool={session.tool} size={mark} /> : <Glyph name="layers" size={size.icon} />}
+        </span>
+        <span style={SESSION_ROW_LINES}>
+          {named}
+          {session.title ? (
+            <span data-testid="session-title-text" {...fullText(session.title)} style={SESSION_ROW_TITLE}>
+              <FindHit text={session.title} />
+            </span>
+          ) : null}
+          {facts.length > 0 ? (
+            <span data-testid="session-facts" style={SESSION_ROW_FACTS}>
+              {facts.map((fact, at) => (
+                <span key={fact.id}>
+                  {at > 0 ? " · " : null}
+                  <span data-testid={fact.id} {...(fact.id === "session-count" ? { ref: countRef } : null)}>{fact.words}</span>
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </span>
+        {session.setupCount && onOpenSetup && !setupEntries?.length ? (
+          <TextButton target={phone} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2), flexShrink: 0 }} aria-label={`Setup of session ${session.number}: ${session.setupCount}`} onClick={() => onOpenSetup(session.key)}>
+            {`Setup ${session.setupCount}`}
+          </TextButton>
+        ) : null}
+        {readerExtra}
+        <MemberLabel to={refTo({ kind: "session", id: session.key })} />
+        {phone && collapsed ? null : readerMenu}
+        <IconButton
+          style={{ ...iconButtonSide(phone), transform: open ? "rotate(180deg)" : "none", transition: prefersReducedMotion() ? "none" : `transform ${FAST}ms ${STANDARD}` }}
+          icon={ChevronRight}
+          glyph="chevd"
+          boxed={false}
+          size={30}
+          data-hit=""
+          label={`${open ? "Collapse" : "Expand"} Session ${session.number}`}
+          aria-expanded={open}
+          aria-controls={controls}
+          onClick={onToggle}
+        />
+      </div>
+    );
+  }
 
   return (
     <>
