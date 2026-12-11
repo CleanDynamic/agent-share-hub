@@ -16,17 +16,17 @@ export const ISOLATION_LABEL: Record<Isolation, string> = { worktree: "Git workt
 export const ACCESS_SYSTEMS = ["code", "tests", "run_app", "prod_logs", "metrics", "deploy", "release", "feature_flags", "issues", "email_users", "database"] as const;
 export type AccessSystem = (typeof ACCESS_SYSTEMS)[number];
 export const ACCESS_LABEL: Record<AccessSystem, string> = {
-  code: "code",
-  tests: "tests",
-  run_app: "start the app",
-  prod_logs: "production logs",
-  metrics: "metrics",
-  deploy: "deploy",
-  release: "release",
-  feature_flags: "feature flags",
-  issues: "issues",
-  email_users: "email users",
-  database: "database",
+  code: "Code",
+  tests: "Tests",
+  run_app: "Start the app",
+  prod_logs: "Production logs",
+  metrics: "Metrics",
+  deploy: "Deploy",
+  release: "Release",
+  feature_flags: "Feature flags",
+  issues: "Issues",
+  email_users: "Email users",
+  database: "Database",
 };
 export const ACCESS_SCOPES = ["read", "write"] as const;
 export type AccessScope = (typeof ACCESS_SCOPES)[number];

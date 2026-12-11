@@ -42,6 +42,15 @@ export const OPTIONAL_COPY = {
   fields: (n: number) => `${n} ${n === 1 ? "field" : "fields"}`,
   /** "6 fields · 2 filled". */
   filled: (n: number, filled: number) => `${n} ${n === 1 ? "field" : "fields"} · ${filled} filled`,
+  /** SW-10: a list window's rows heading, "6 optional details · 2 filled"; with none filled, the count alone. */
+  detailsFilled: (n: number, filled: number) => `${n} optional ${n === 1 ? "detail" : "details"}${filled > 0 ? ` · ${filled} filled` : ""}`,
+} as const;
+
+/** SW-10: the mark after a value the window worked out, until the builder saves or changes it. */
+export const WORKED_OUT_COPY = {
+  file: "Worked out from the file",
+  text: "Worked out from the text",
+  link: "Worked out from the link",
 } as const;
 
 /** What a field holds, as one line: the value cut to one line by CSS; a list reads as its items joined. Null when it holds nothing. */
@@ -72,6 +81,8 @@ export interface OptionalFieldProps {
   phone?: boolean;
   /** A count 6 after the label ("Multi-agent only"). */
   titleCount?: string;
+  /** SW-10: in a list window's closed row, words after its value in `t.label` ("Worked out from the file"). */
+  worked?: string | null;
   children: ReactNode;
 }
 

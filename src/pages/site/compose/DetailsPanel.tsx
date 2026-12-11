@@ -11,6 +11,7 @@
 
    `DetailsHandlers` stays: the handlers are the ones the windows call (CA-18 P2), written here once and typed here. */
 
+import type { AddAgentInput } from "./AddAgentDialog";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
@@ -305,6 +306,8 @@ export interface CheckView extends InputsView {
   check: CheckFacts;
   /** SV-29: the tiles a comparison row can name, and the kind of the tile under test (its metric defaults from it). */
   evalChoices?: { testedKind: TestedKind; tiles: readonly { id: string; label: string }[] };
+  /** SW-08 P3: what the check can say it tested. */
+  testsChoices?: readonly { value: string; label: string }[];
 }
 
 /** CA-13 P2: a decision, as the Details panel edits it: its whole form is a draft. */
@@ -408,6 +411,8 @@ export interface DetailsHandlers {
   /** CA-02 P5: change what an agent ran in, its models or its tools. Absent: they are shown, not edited. */
   onAgentSetup?: (id: string, setup: { model: string; harness: string | null; builtInCode?: boolean; models?: AgentModel[]; tools: string[]; memory?: string }) => void;
   onRemoveInside: (id: string) => void;
+  /** SW-08 P1: an agent added in the Team progression, made inside its team on Save. Absent: Add an agent is not offered. */
+  onAddTeamAgent?: (teamId: string, input: AddAgentInput) => void;
   onToggleSessionPrompt: (view: SessionView, row: ChecklistRow, on: boolean) => void;
   /** CA-28 P1: read a session's prompts again after they did not load. Absent: the Session window says so without Retry. */
   onRetrySessionPrompts?: (sessionKey: string) => void;

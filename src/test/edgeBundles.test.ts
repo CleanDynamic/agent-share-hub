@@ -37,7 +37,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const FUNCTIONS = "supabase/functions";
-const SCANNED = ["mcp", "_shared"] as const;
+// SW-09: describe-step and generate-build-layers both import _shared/model/, so they are held to the same rule.
+const SCANNED = ["mcp", "_shared", "describe-step", "generate-build-layers"] as const;
 
 const REMOTE = /^(npm|jsr|https|node):/;
 const COMPUTED = "<computed>";
@@ -92,7 +93,7 @@ function problemWith(
   exists: (file: string) => boolean
 ): string | null {
   const home = ref.file.split("/")[0];
-  const allowed = home === "_shared" ? ["_shared"] : ["mcp", "_shared"];
+  const allowed = home === "_shared" ? ["_shared"] : [home, "_shared"];
   const { specifier } = ref;
 
   if (specifier === COMPUTED) return "computes its specifier, which neither the bundler nor this test can follow";
@@ -106,7 +107,7 @@ function problemWith(
     if (!allowed.includes(folder)) {
       return home === "_shared"
         ? `reaches into ${folder}/, which is not bundled with the functions that use _shared/`
-        : `reaches into ${folder}/, which is not bundled with mcp`;
+        : `reaches into ${folder}/, which is not bundled with ${home}`;
     }
     return exists(target) ? null : `names ${target}, which does not exist`;
   }
@@ -167,6 +168,10 @@ describe("edge bundles: mcp/ and _shared/ import only what Lovable bundles with 
     expect(edges).toContain("_shared/intake/readers/lovable.ts -> ../parsers/lovable.ts");
     expect(edges).toContain("_shared/intake/readers/transcript.ts -> ../parsers/transcript.ts");
     expect(edges).toContain("mcp/index.ts -> @modelcontextprotocol/server");
+    // SW-09: the shared model call, from both functions that use it.
+    expect(scannedFiles).toContain("describe-step/core.ts");
+    expect(edges).toContain("describe-step/core.ts -> ../_shared/model/index.ts");
+    expect(edges).toContain("generate-build-layers/model.ts -> ../_shared/model/index.ts");
   });
 
   describe("the rule itself, on sources written to break it", () => {

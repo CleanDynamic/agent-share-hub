@@ -36,6 +36,7 @@ import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel } from "./
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { EFFORT_LABEL } from "./tileExtras";
+import { SESSION_TESTED, STEP_ANSWERS_COPY, onFinishLabel, onFinishOf, outcomeLabel, outcomeOf, whoLabel, whoOf } from "./stepAnswers";
 import type {
   Build,
   BuildEvent,
@@ -127,7 +128,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Keys that hold a node reference even when the registry does not say so. */
 function isNodeRefKey(key: string): boolean {
-  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id");
+  // SW-08 P4: what a check tests and the session step that made a piece are node references too.
+  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by";
 }
 
 /** Keys that hold a media reference even when the registry does not say so. */
@@ -470,6 +472,20 @@ function isPresent(value: unknown): boolean {
  * the document wants to know what is at that address, so the markdown prints
  * the path and the title of the node it points at.
  */
+/** SW-08 P4: each node's title and the number the page shows it by, by path. */
+interface Places {
+  titleByPath: Map<string, string>;
+  stepByPath: Map<string, string>;
+}
+
+/** "2. Places an order (Step 2)": the path, the title, and the page's number where it has one. */
+function placeOf(path: string, places: Places | undefined): string | null {
+  const title = places?.titleByPath.get(path);
+  if (!title) return null;
+  const step = places?.stepByPath.get(path);
+  return `${path}. ${inline(title)}${step ? ` (${step})` : ""}`;
+}
+
 function refLabel(key: string, value: unknown, titleByPath: Map<string, string>): string | null {
   if (!isNodeRefKey(key) || typeof value !== "string") return null;
   const title = titleByPath.get(value);
@@ -480,8 +496,27 @@ function refLabel(key: string, value: unknown, titleByPath: Map<string, string>)
  * SW-07 P4: the keys the Tool and Agent progressions write, each under its label and read through its mapping, so a
  * stored `delegated` reads "Read and write" with "The builder's own account". Null for any other key.
  */
-function labelledLine(node: PortableNode, key: string, value: unknown): string[] | null {
+function labelledLine(node: PortableNode, key: string, value: unknown, places?: Places): string[] | null {
   const payload = node.payload;
+  // SW-08 P4: the Team, Manual step and Check progressions' keys, each under its label.
+  if (key === "tests" || key === "made_by") {
+    const label = key === "tests" ? STEP_ANSWERS_COPY.tests : STEP_ANSWERS_COPY.builtIn;
+    if (typeof value === "string" && value.startsWith(SESSION_TESTED)) return [`- ${label}: ${STEP_ANSWERS_COPY.aSession}`];
+    const place = typeof value === "string" ? placeOf(value, places) : null;
+    return place ? [`- ${label}: ${place}`] : [];
+  }
+  if (node.type === "team" && key === "on_finish") {
+    const said = onFinishOf(payload);
+    return said ? [`- ${STEP_ANSWERS_COPY.onFinish}: ${inline(onFinishLabel(said))}`] : [];
+  }
+  if (node.type === "manual_step" && key === "who") {
+    const said = whoOf(payload);
+    return said ? [`- ${STEP_ANSWERS_COPY.who}: ${inline(whoLabel(said))}`] : [];
+  }
+  if (node.type === "manual_step" && key === "outcome") {
+    const said = outcomeOf(payload);
+    return said ? [`- ${STEP_ANSWERS_COPY.outcome}: ${inline(outcomeLabel(said))}`] : [];
+  }
   if (node.type === "integration") {
     if (key === "permissions" || key === "account") {
       // Both answers are written once, at the first of the two keys.
@@ -513,7 +548,7 @@ function labelledLine(node: PortableNode, key: string, value: unknown): string[]
   return null;
 }
 
-function payloadLines(node: PortableNode, titleByPath: Map<string, string>): string[] {
+function payloadLines(node: PortableNode, titleByPath: Map<string, string>, stepByPath: Map<string, string> = new Map()): string[] {
   const lines: string[] = [];
   const payload = node.payload;
   const language = typeof payload.language === "string" ? payload.language : "";
@@ -523,7 +558,7 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>): str
     // Folded into the fence info string on the block it describes.
     if (key === "language") continue;
 
-    const labelled = labelledLine(node, key, value);
+    const labelled = labelledLine(node, key, value, { titleByPath, stepByPath });
     if (labelled) {
       lines.push(...labelled);
       continue;
@@ -620,6 +655,7 @@ export function toMarkdown(portable: PortableBuild): string {
 
   const flat = flattenNodes(portable.nodes);
   const titleByPath = new Map(flat.map((node) => [node.path, node.title]));
+  const stepByPath = new Map(flat.flatMap((node) => (node.step ? [[node.path, node.step] as const] : [])));
   const prerequisites = flat.filter((node) => node.type === "prerequisite");
   const steps = flat.filter((node) => node.type !== "prerequisite");
 
@@ -664,7 +700,7 @@ export function toMarkdown(portable: PortableBuild): string {
       if (node.ran_with && (node.ran_with.model || node.ran_with.effort)) {
         lines.push(`- Ran with: ${[node.ran_with.model, node.ran_with.effort ? `${node.ran_with.effort} effort` : null].filter(Boolean).join(" · ")}`, "");
       }
-      const payload = payloadLines(node, titleByPath);
+      const payload = payloadLines(node, titleByPath, stepByPath);
       if (payload.length > 0) lines.push(...payload, "");
     }
   }

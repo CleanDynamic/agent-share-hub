@@ -91,6 +91,7 @@ import {
   setRuns,
   setStepSession,
   setAgentNotes,
+  setNodeNote,
   setCheckRuns,
   setModelRun,
   setStepTitle,
@@ -128,6 +129,8 @@ import type { RunsWhen } from "@/lib/build/decision";
 import type { Helper } from "@/lib/build/helpers";
 import type { AgentPattern } from "@/lib/build/tileExtras";
 import { behaviourPatch, type AgentBehaviour } from "@/lib/build/agentBehaviour";
+import type { OnFinish } from "@/lib/build/stepAnswers";
+import type { Workspace } from "@/lib/build/teamFields";
 import type { ApprovalMode } from "@/lib/build/agentFields";
 import type { ModelRun } from "@/lib/build/modelRun";
 import { rowOf, type ComposeNodes } from "./useComposeNodes";
@@ -208,6 +211,21 @@ export interface AgentInput extends AgentSetupInput {
   purpose?: string;
   behaviour?: AgentBehaviour | null;
   approval?: ApprovalMode | null;
+  /** SW-08 P1: an agent added inside this team. */
+  parentId?: string | null;
+}
+
+/** SW-08 P1: a team, with every agent in it (the lead first) and the team's own answers. */
+export interface TeamInput {
+  name: string | null;
+  purpose?: string;
+  instructions?: string;
+  agents: readonly AgentInput[];
+  pattern?: AgentPattern | null;
+  workspace?: Workspace | null;
+  behaviour?: AgentBehaviour | null;
+  onFinish?: OnFinish | null;
+  session?: string | null;
 }
 
 export interface ComposePrompts {
@@ -232,6 +250,8 @@ export interface ComposePrompts {
   rename: (id: string, title: string) => void;
   /** CA-05 P9: how an agent tidies its notes and what it changes each round. */
   setAgentNotes: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
+  /** SW-09: a step's note, written once it is added (Describe it's description). */
+  setNote: (id: string, note: string) => Promise<void>;
   /** CA-05 P8: how a model was run; null takes it off. */
   setModelRun: (id: string, run: ModelRun | null) => void;
   /** CA-05 P7: the runs of a check. */
@@ -299,6 +319,7 @@ export interface ComposePrompts {
   addRepoTile: (input: RepoInput) => Promise<string | null>;
   /** UI-P69: add an agent, or a team holding one agent; resolves the new step's id (null if it failed). */
   addAgentOrTeam: (input: AgentInput) => Promise<string | null>;
+  addTeamOf: (input: TeamInput) => Promise<string | null>;
   /** CA-02 P5: change what an agent ran in, its models or the tools it can use. */
   setAgent: (id: string, setup: AgentSetupInput) => void;
   /** CA-13 P2: Add › Decision. Resolves the new tile's id, or null if it failed. */
@@ -316,7 +337,7 @@ export interface ComposePrompts {
   /** UI-P69: an agent's instructions (its system prompt). */
   setInstructions: (agentId: string, text: string) => void;
   /** UI-P70: add a manual step, with its picture if given, straight after step `afterId` (the end when null). Resolves its id, or null if it failed. */
-  addManual: (input: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object }) => Promise<string | null>;
+  addManual: (input: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) => Promise<string | null>;
   /** UI-P70: change a manual step's tool, its line or its picture (`media_id: null` takes it off). */
   setManual: (id: string, fields: { tool?: string; text?: string; media_id?: string | null; where?: ManualWhere | null; lines?: readonly string[] }) => void;
   /** UI-P70: store a picture and put it on a manual step, in place of any it had. */
@@ -713,6 +734,7 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
+  const setNoteOf = (id: string, note: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, note));
   const setModelRunOf = (id: string, run: ModelRun | null) =>
     void writeStep(id, "Couldn't save how the model was set up. Try again.", (node) => setModelRun(node, run));
   const setCheckRunsOf = (id: string, runs: readonly CheckRun[]) =>
@@ -856,44 +878,78 @@ export function useComposePrompts({
     return refs;
   };
 
-  const addAgentOrTeam = ({ kind, name, model, instructions, harness, builtInCode, models, tools, memory, runs, session, helpers, limits, output, sample, traceUrl, pattern, purpose, behaviour, approval }: AgentInput) =>
-    attempt(`Couldn't add the ${kind}. Try again.`, async () => {
+  /** The setup keys an agent is made with: only the keys given, so an agent made without them is written exactly as before. */
+  const agentSetupOf = ({ instructions, harness, builtInCode, models, memory, runs }: AgentInput, toolRefs: readonly string[], session: string | null | undefined) => ({
+    ...(instructions ? { instructions } : null),
+    ...(harness ? { harness } : builtInCode ? { builtInCode: true } : null),
+    ...(models && models.length > 1 ? { models } : null),
+    ...(toolRefs.length ? { toolRefs: [...toolRefs] } : null),
+    ...(memory?.trim() ? { memory } : null),
+    ...(runs ? { runs } : null),
+    ...(session ? { session } : null),
+  });
+  /** SW-07 P2: what the step is for, and when it starts and finishes. */
+  const saidOf = ({ purpose, behaviour }: Pick<AgentInput, "purpose" | "behaviour">) => ({
+    ...(purpose?.trim() ? { purpose: purpose.trim() } : null),
+    ...(behaviour ? Object.fromEntries(Object.entries(behaviourPatch(behaviour)).filter(([, value]) => value !== null)) : null),
+  });
+  /** CA-13 P6, CA-15 P7: what an agent says beyond its setup, written to the agent itself (the one that leads a team, too). */
+  const dressAgent = async (agent: BuildNode, input: AgentInput, own: boolean): Promise<BuildNode> => {
+    const { helpers, traceUrl, limits, output, sample, approval } = input;
+    let made = agent;
+    if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
+    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(own ? saidOf(input) : null) };
+    return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
+  };
+
+  const addAgentOrTeam = (input: AgentInput) =>
+    attempt(`Couldn't add the ${input.kind}. Try again.`, async () => {
+      const { kind, name, model, harness, tools, session, pattern, parentId } = input;
       const build = await latest.current.ensureBuild();
       const toolRefs = await toolRefsFor(build, tools ?? []);
-      // Only the keys given: an agent made without them is written exactly as before.
-      const setup = {
-        ...(instructions ? { instructions } : null),
-        ...(harness ? { harness } : builtInCode ? { builtInCode: true } : null),
-        ...(models && models.length > 1 ? { models } : null),
-        ...(toolRefs.length ? { toolRefs } : null),
-        ...(memory?.trim() ? { memory } : null),
-        ...(runs ? { runs } : null),
-        ...(session ? { session } : null),
-      };
-      /** SW-07 P2: what the step is for, and when it starts and finishes: on the agent, or on the team it is. */
-      const said = {
-        ...(purpose?.trim() ? { purpose: purpose.trim() } : null),
-        ...(behaviour ? Object.fromEntries(Object.entries(behaviourPatch(behaviour)).filter(([, value]) => value !== null)) : null),
-      };
-      /** CA-13 P6, CA-15 P7: what the agent says beyond its setup, written to the agent itself (the one that leads a team). */
-      const dressed = async (agent: BuildNode): Promise<BuildNode> => {
-        let made = agent;
-        if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-        const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(kind === "agent" ? said : null) };
-        return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
-      };
+      const setup = agentSetupOf(input, toolRefs, session);
       if (kind === "agent") {
-        const created = await dressed(await addAgent(build, nodes.current(), { name, model, ...setup }));
+        // SW-08 P1: an agent added from the Team progression goes inside its team.
+        const created = await dressAgent(await addAgent(build, nodes.current(), { name, model, ...(parentId ? { parentId } : null), ...setup }), input, true);
         nodes.record(created.id, created);
         noteTool(build, harness);
         return created.id;
       }
       const { team, agent } = await addTeam(build, nodes.current(), { name, model, ...setup });
-      await dressed(agent);
-      const teamExtras = { ...(pattern ? { pattern } : null), ...said };
+      await dressAgent(agent, input, false);
+      const teamExtras = { ...(pattern ? { pattern } : null), ...saidOf(input) };
       const made = Object.keys(teamExtras).length > 0 ? await setExtras(team, teamExtras) : team;
       noteTool(build, harness);
       nodes.record(made.id, made);
+      return made.id;
+    }, null);
+
+  /** SW-08 P1: Add › Agent › Multi-agent team: the team, its lead first, then each agent inside it, then the team's own answers. */
+  const addTeamOf = ({ name, purpose, instructions, agents, pattern, workspace, behaviour, onFinish, session }: TeamInput) =>
+    attempt("Couldn't add the team. Try again.", async () => {
+      const [lead, ...others] = agents;
+      if (!lead) return null;
+      const build = await latest.current.ensureBuild();
+      const leadRefs = await toolRefsFor(build, lead.tools ?? []);
+      const { team, agent } = await addTeam(build, nodes.current(), { name, model: lead.model, leadName: lead.name, ...agentSetupOf(lead, leadRefs, session) });
+      const teamExtras = {
+        ...(pattern ? { pattern } : null),
+        ...(instructions?.trim() ? { system_prompt: instructions.trim() } : null),
+        ...(workspace ? { workspace } : null),
+        ...(onFinish ? { on_finish: onFinish } : null),
+        ...saidOf({ purpose, behaviour }),
+      };
+      const made = Object.keys(teamExtras).length > 0 ? await setExtras(team, teamExtras) : team;
+      nodes.record(made.id, made);
+      const ledBy = await dressAgent(agent, lead, true);
+      nodes.record(ledBy.id, ledBy);
+      noteTool(build, lead.harness);
+      for (const other of others) {
+        const refs = await toolRefsFor(build, other.tools ?? []);
+        const placed = await dressAgent(await addAgent(build, nodes.current(), { name: other.name, model: other.model, parentId: made.id, ...agentSetupOf(other, refs, null) }), other, true);
+        nodes.record(placed.id, placed);
+        noteTool(build, other.harness);
+      }
       return made.id;
     }, null);
 
@@ -939,13 +995,16 @@ export function useComposePrompts({
   const setInstructionsOf = (agentId: string, text: string) =>
     void writeStep(agentId, "Couldn't save the instructions. Try again.", (node) => setInstructions(node, text));
 
-  const addManual = ({ tool, text, where, lines, file, afterId, session, gate }: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object }) =>
+  const addManual = ({ tool, text, where, lines, file, afterId, session, gate, who, outcome }: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) =>
     attempt("Couldn't add the manual step. Try again.", async () => {
       const build = await latest.current.ensureBuild();
       let mediaId: string | undefined;
       if (file) mediaId = (await uploadMedia({ buildId: build, file })).id;
       // `addManualStep` places it last; then it moves straight after the selected step.
-      const created = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate });
+      const placed = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate });
+      // SW-08 P2: who did it and what came of it, written beside the keys it was made with, only when said.
+      const answers = { ...(who ? { who } : null), ...(outcome ? { outcome } : null) };
+      const created = Object.keys(answers).length > 0 ? await setExtras(placed, answers) : placed;
       nodes.record(created.id, created);
       if (where?.kind === "app" && where.name) noteTool(build, where.name);
       else if (tool) noteTool(build, tool);
@@ -1069,5 +1128,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection };
 }

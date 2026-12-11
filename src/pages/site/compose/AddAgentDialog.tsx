@@ -56,7 +56,8 @@ import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
 import { startingModel } from "@/lib/tools/modelRules";
-import { toolName } from "@/lib/tools/registry";
+import { toolFor, toolName } from "@/lib/tools/registry";
+import { describedModel, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 
 import { AGENT_SETUP_COPY, savedModels, setupReady, useAgentSetupFields, type AgentSetupValue } from "./AgentSetupFields";
 import { ChoiceGrid } from "./ChoiceGrid";
@@ -189,6 +190,8 @@ export interface AddAgentInput {
   approval?: ApprovalMode | null;
   /** SW-07 P2: the Channel tiles that start it, for an event or all the time (edit only). */
   channels?: string[];
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 }
 
 /** CA-02 P4: what "Add as an agent" opens the dialog with. */
@@ -251,6 +254,10 @@ export interface AddAgentDialogProps {
   inherited?: AgentInherited | null;
   /** A dev page's screen to open on: a question's id or "review". */
   start?: string | null;
+  /** SW-08 P1: an agent added from the Team progression: no Type to choose. */
+  kindFixed?: boolean;
+  /** SW-08 P1: Multi-agent team opens the Team progression in place of this one. */
+  onTeam?: () => void;
 }
 
 /** The model a new agent starts on. */
@@ -299,7 +306,76 @@ const whole = (value: string, min: number, max: number): number | null => {
   return value.trim() && Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : null;
 };
 
-function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
+/** SW-08 P1: the starts, as checkboxes with each one's line; the Agent progression's and the Team progression's. */
+export function StartsField({ starts, onChange, phone }: { starts: StartEntry[]; onChange: (next: StartEntry[]) => void; phone: boolean }) {
+  const toggle = (on: AgentStart, checked: boolean) => {
+    const next = checked ? [...starts.filter((entry) => entry.on !== on), { on }] : starts.filter((entry) => entry.on !== on);
+    onChange(AGENT_STARTS.flatMap((key) => next.filter((entry) => entry.on === key)));
+  };
+  const detail = (on: AgentStart, text: string) => onChange(starts.map((entry) => (entry.on === on ? { ...entry, detail: text } : entry)));
+  return (
+    <div role="group" aria-label={AGENT_DIALOG_COPY.starts} style={PANEL_LIST}>
+      {AGENT_STARTS.map((on) => {
+        const entry = starts.find((candidate) => candidate.on === on);
+        const lineOf = START_LINE[on];
+        return (
+          <div key={on} style={PANEL_LIST}>
+            <label style={BODY_TEXT}>
+              <Inline>
+                <Checkbox checked={Boolean(entry)} onChange={(event) => toggle(on, event.target.checked)} />
+                {STARTS_LABEL[on]}
+              </Inline>
+            </label>
+            {entry && lineOf ? <FieldInput phone={phone} aria-label={lineOf.label} value={entry.detail ?? ""} maxLength={START_DETAIL_MAX[on]} placeholder={lineOf.placeholder} onChange={(event) => detail(on, event.target.value)} /> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** SW-08 P1: how it finishes, its line and At most so many rounds; the Agent progression's and the Team progression's. */
+export function FinishesField({ name, finishes, onChange, atMost, onAtMost, phone }: { name: string; finishes: AgentFinish | null; onChange: (next: AgentFinish | null) => void; atMost: string; onAtMost: (next: string) => void; phone: boolean }) {
+  return (
+    <>
+      <ChoiceRows<AgentFinishHow>
+        label={AGENT_DIALOG_COPY.finishes}
+        name={name}
+        phone={phone}
+        value={finishes?.how ?? ("" as AgentFinishHow)}
+        onChange={(how) => onChange({ how, ...(finishes?.how === how && finishes.detail ? { detail: finishes.detail } : null) })}
+        rows={AGENT_FINISHES.map((how) => ({ value: how, label: FINISHES_LABEL[how] }))}
+      />
+      {finishes?.how === "condition" || finishes?.how === "ongoing" ? (
+        <FieldInput
+          phone={phone}
+          aria-label={finishes.how === "condition" ? AGENT_DIALOG_COPY.condition : AGENT_DIALOG_COPY.ongoing}
+          value={finishes.detail ?? ""}
+          maxLength={FINISH_DETAIL_MAX[finishes.how]}
+          placeholder={finishes.how === "condition" ? AGENT_DIALOG_COPY.conditionPlaceholder : AGENT_DIALOG_COPY.ongoingPlaceholder}
+          onChange={(event) => onChange({ ...finishes, detail: event.target.value })}
+        />
+      ) : null}
+      {finishTakesAtMost(finishes?.how) ? (
+        <Inline>
+          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.atMost}</span>
+          <FieldInput phone={phone} width={NARROW.count} inputMode="numeric" aria-label={AGENT_DIALOG_COPY.atMost} value={atMost} maxLength={2} onChange={(event) => onAtMost(event.target.value.replace(/[^0-9]/g, ""))} />
+          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.rounds}</span>
+        </Inline>
+      ) : null}
+    </>
+  );
+}
+
+/** The finish as it is saved: At most only where it takes one, and nothing empty. */
+export function finishToSave(finishes: AgentFinish | null, atMost: string): AgentFinish | null {
+  if (!finishes) return null;
+  const n = whole(atMost, AT_MOST_MIN, AT_MOST_MAX);
+  const finish = { ...finishes, ...(finishTakesAtMost(finishes.how) && n !== null ? { at_most: n } : { at_most: undefined }) };
+  return Object.fromEntries(Object.entries(finish).filter(([, value]) => value !== undefined && value !== "")) as unknown as AgentFinish;
+}
+
+function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, kindFixed, onTeam }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const team = inherited?.team ?? null;
   const session = inherited?.session ?? null;
@@ -332,6 +408,48 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const [trace, setTrace] = useState(current?.trace ?? "");
   const [transcript, setTranscript] = useState(current?.transcript ?? "");
   const [pattern, setPattern] = useState<AgentPattern | null>(current?.pattern ?? null);
+  const [description, setDescription] = useState("");
+
+  /** SW-09: found answers into the controls; the questions they answered. A model the harness does not offer is dropped. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const named = foundText(found, "name");
+    const forWhat = foundText(found, "purpose");
+    if (named) setName(named.slice(0, TITLE_MAX));
+    if (forWhat) setPurpose(forWhat.slice(0, PURPOSE_MAX));
+    if (named || forWhat) ids.push("name");
+    const on = foundOptions(found, "starts", AGENT_STARTS);
+    if (on.length > 0) {
+      setStarts(on.map((entry) => ({ on: entry })));
+      setFollowTeam((now) => ({ ...now, starts: false }));
+      ids.push("starts");
+    }
+    const how = foundOption(found, "finishes", AGENT_FINISHES);
+    if (how) {
+      setFinishes({ how });
+      setFollowTeam((now) => ({ ...now, finishes: false }));
+      ids.push("finishes");
+    }
+    const harnessSaid = foundText(found, "harness");
+    const harness = harnessSaid ? (toolFor(harnessSaid)?.id ?? harnessSaid) : setup.harness;
+    const model = describedModel(harness, foundText(found, "model"));
+    if (harnessSaid || model) {
+      setSetup((now) => ({ ...now, ...(harnessSaid ? { harness, builtInCode: undefined } : null), ...(model ? { models: [{ model, role: now.models[0]?.role ?? "main" }, ...now.models.slice(1)] } : null) }));
+      ids.push("uses");
+    }
+    const mode = foundOption(found, "approval", APPROVAL_MODES);
+    if (mode) {
+      setApproval(mode);
+      setFollowSession(false);
+      ids.push("approvals");
+    }
+    const made = foundText(found, "output");
+    if (made) {
+      setOutput(made.slice(0, OUTPUT_MAX));
+      ids.push("produced");
+    }
+    return ids;
+  };
 
   /** A team has no model, instructions of an agent, tools or notes of its own. */
   const isTeam = kind === "team" && Boolean(edit);
@@ -343,8 +461,9 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const defaultName = `${kind === "team" ? "Team" : "Agent"} ${nextNumber}`;
 
   const behaviour = (): AgentBehaviour | null => {
-    const finish = finishes ? { ...finishes, ...(finishTakesAtMost(finishes.how) && whole(atMost, AT_MOST_MIN, AT_MOST_MAX) !== null ? { at_most: whole(atMost, AT_MOST_MIN, AT_MOST_MAX) as number } : { at_most: undefined }) } : null;
-    const cleaned = finish ? (Object.fromEntries(Object.entries(finish).filter(([, value]) => value !== undefined && value !== "")) as unknown as AgentFinish) : null;
+    // An agent inside a team that owns none of the three answers says nothing of its own (SW-08).
+    if (team && followTeam.starts && followTeam.finishes && followTeam.atOnce) return null;
+    const cleaned = finishToSave(finishes, atMost);
     const kept = starts.map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
     const several = asksAtOnce(kept) || hadAtOnce ? atOnce : null;
     if (!team && kept.length === 0 && !cleaned && several === null) return null;
@@ -446,13 +565,6 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       </span>
     ) : null;
 
-  const toggleStart = (on: AgentStart, checked: boolean) =>
-    setStarts((now) => {
-      const next = checked ? [...now.filter((entry) => entry.on !== on), { on }] : now.filter((entry) => entry.on !== on);
-      return AGENT_STARTS.flatMap((key) => next.filter((entry) => entry.on === key));
-    });
-  const setStartDetail = (on: AgentStart, detail: string) => setStarts((now) => now.map((entry) => (entry.on === on ? { ...entry, detail } : entry)));
-
   const startsAnswer = starts.length > 0 ? starts.map(startLabel).join(", ") : null;
   const finishesAnswer = finishes ? finishLabel({ ...finishes, ...(finishTakesAtMost(finishes.how) && whole(atMost, AT_MOST_MIN, AT_MOST_MAX) !== null ? { at_most: whole(atMost, AT_MOST_MIN, AT_MOST_MAX) as number } : null) }) : null;
   const atOnceAnswer = atOnce !== null ? atOnceLabel(atOnce) : AGENT_DIALOG_COPY.oneAtOnce;
@@ -481,13 +593,13 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       answer: [name.trim() || (edit ? defaultName : null), purpose.trim() || null].filter(Boolean).join(" · ") || null,
       render: () => (
         <>
-          {edit ? null : (
+          {edit || kindFixed ? null : (
             <Block noRule>
               <ChoiceCards<"agent" | "team">
                 label="Type"
                 phone={phone}
                 value={kind}
-                onChange={setKind}
+                onChange={(next) => (next === "team" && onTeam ? onTeam() : setKind(next))}
                 items={[
                   { value: "agent", label: AGENT_DIALOG_COPY.one },
                   { value: "team", label: AGENT_DIALOG_COPY.team, disabled: !teamsAvailable, line: teamsAvailable ? undefined : AGENT_DIALOG_COPY.teamsMissing },
@@ -495,7 +607,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
               />
             </Block>
           )}
-          <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule={Boolean(edit)}>
+          <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule={Boolean(edit) || kindFixed}>
             <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={defaultName} onChange={(event) => setName(event.target.value)} />
           </Row>
           <Row id={`${uid}-purpose`} label={AGENT_DIALOG_COPY.purpose} phone={phone}>
@@ -515,25 +627,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       render: () =>
         followingTeam("starts", startsAnswer) ?? (
           <Block noRule testId="agent-starts">
-            <div role="group" aria-label={AGENT_DIALOG_COPY.starts} style={PANEL_LIST}>
-              {AGENT_STARTS.map((on) => {
-                const entry = starts.find((candidate) => candidate.on === on);
-                const lineOf = START_LINE[on];
-                return (
-                  <div key={on} style={PANEL_LIST}>
-                    <label style={BODY_TEXT}>
-                      <Inline>
-                        <Checkbox checked={Boolean(entry)} onChange={(event) => toggleStart(on, event.target.checked)} />
-                        {STARTS_LABEL[on]}
-                      </Inline>
-                    </label>
-                    {entry && lineOf ? (
-                      <FieldInput phone={phone} aria-label={lineOf.label} value={entry.detail ?? ""} maxLength={START_DETAIL_MAX[on]} placeholder={lineOf.placeholder} onChange={(event) => setStartDetail(on, event.target.value)} />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
+            <StartsField starts={starts} onChange={setStarts} phone={phone} />
             {takesChannels && channelOptions.length > 0 ? (
               <div role="group" aria-label={AGENT_DIALOG_COPY.channels} style={PANEL_LIST}>
                 <Hint>{AGENT_DIALOG_COPY.channels}</Hint>
@@ -558,31 +652,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       render: () =>
         followingTeam("finishes", finishesAnswer) ?? (
           <Block noRule testId="agent-finishes">
-            <ChoiceRows<AgentFinishHow>
-              label={AGENT_DIALOG_COPY.finishes}
-              name={`${uid}-finishes`}
-              phone={phone}
-              value={finishes?.how ?? ("" as AgentFinishHow)}
-              onChange={(how) => setFinishes((now) => ({ how, ...(now?.how === how && now.detail ? { detail: now.detail } : null) }))}
-              rows={AGENT_FINISHES.map((how) => ({ value: how, label: FINISHES_LABEL[how] }))}
-            />
-            {finishes?.how === "condition" || finishes?.how === "ongoing" ? (
-              <FieldInput
-                phone={phone}
-                aria-label={finishes.how === "condition" ? AGENT_DIALOG_COPY.condition : AGENT_DIALOG_COPY.ongoing}
-                value={finishes.detail ?? ""}
-                maxLength={FINISH_DETAIL_MAX[finishes.how]}
-                placeholder={finishes.how === "condition" ? AGENT_DIALOG_COPY.conditionPlaceholder : AGENT_DIALOG_COPY.ongoingPlaceholder}
-                onChange={(event) => setFinishes((now) => (now ? { ...now, detail: event.target.value } : now))}
-              />
-            ) : null}
-            {finishTakesAtMost(finishes?.how) ? (
-              <Inline>
-                <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.atMost}</span>
-                <FieldInput phone={phone} width={NARROW.count} inputMode="numeric" aria-label={AGENT_DIALOG_COPY.atMost} value={atMost} maxLength={2} onChange={(event) => setAtMost(event.target.value.replace(/[^0-9]/g, ""))} />
-                <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.rounds}</span>
-              </Inline>
-            ) : null}
+            <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
             {finishes?.how === "condition" ? edit?.slots?.changes : null}
             {backToTeam("finishes")}
           </Block>
@@ -743,12 +813,15 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
         if (!(ready || isTeam) || why) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-agent-dialog" : "add-agent-dialog"}
+      // SW-09: an agent being added on its own; one added inside the Team progression is the team's (its note is the team's).
+      describe={edit || kindFixed ? undefined : { kind: "agent", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

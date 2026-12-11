@@ -4,15 +4,16 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { fieldNamed } from "./optionalKit";
+import { next } from "./progressionKit";
 import { AccessControl, EnvironmentControl, OutputsControl } from "./SessionExtrasFields";
 
 describe("SV-30 P4: environment and access in the Session window", () => {
   it("proposes a system from the setup unticked, and writes only what the builder ticks", () => {
     const onChange = vi.fn();
     render(<AccessControl id="s" extras={{}} proposed={["code"]} phone={false} onChange={onChange} />);
-    const write = screen.getByRole("checkbox", { name: "code: write" }) as HTMLInputElement;
+    const write = screen.getByRole("checkbox", { name: "Code: write" }) as HTMLInputElement;
     expect(write.checked).toBe(false);
-    expect(screen.getByRole("checkbox", { name: "code: read" })).toHaveProperty("checked", false);
+    expect(screen.getByRole("checkbox", { name: "Code: read" })).toHaveProperty("checked", false);
     expect(screen.getByText(/in this session's setup/)).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(write);
@@ -21,7 +22,7 @@ describe("SV-30 P4: environment and access in the Session window", () => {
   it("takes a system back off, and removes the key when none is left", () => {
     const onChange = vi.fn();
     render(<AccessControl id="s" extras={{ access: [{ system: "tests", scope: "read" }] }} phone={false} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "tests: read" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tests: read" }));
     expect(onChange).toHaveBeenCalledWith({ access: undefined });
   });
   it("saves the environment, isolation and installing", () => {
@@ -65,12 +66,17 @@ describe("SV-30 P8: the one output control", () => {
     render(<AddCheckDialog open onOpenChange={() => undefined} onAdd={onAdd} />);
     fireEvent.change(screen.getByLabelText("Test description"), { target: { value: "Boots" } });
     fireEvent.change(screen.getByLabelText("Pass criteria"), { target: { value: "Under 60 ms" } });
+    next();
+    next();
+    // SW-08 P3: passed and total on "What happened?", the output control on "Where can it be seen?".
     fireEvent.change(screen.getByLabelText("Passed"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "20" } });
-    fieldNamed("Output");
+    next();
     fireEvent.click(screen.getByRole("button", { name: "Before and after measurement" }));
     for (const [label, value] of [["What was measured", "Boot time"], ["Unit", "ms"], ["Before", "120"], ["After", "58"], ["Times measured", "20"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    next();
+    next();
+    fireEvent.click(screen.getByTestId("progression-save"));
     expect(onAdd.mock.calls[0][0].evidence).toEqual({ kind: "measurement", measurement: { metric: "Boot time", unit: "ms", before: 120, after: 58, runs: 20 } });
   });
 });
@@ -82,16 +88,21 @@ describe("SV-30 P8: a comparison row's output", () => {
     render(<AddCheckDialog open onOpenChange={() => undefined} onAdd={onAdd} />);
     fireEvent.change(screen.getByLabelText("Test description"), { target: { value: "Which is faster" } });
     fireEvent.change(screen.getByLabelText("Pass criteria"), { target: { value: "One wins" } });
+    next();
+    // SW-08 P3: the scoring method is on "How was it tested?"; the approaches stay under More detail.
+    fireEvent.click(screen.getByRole("radio", { name: "Comparison of approaches" }));
+    next();
     fireEvent.change(screen.getByLabelText("Passed"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "1" } });
-    fieldNamed("Scoring method");
-    fireEvent.click(screen.getByRole("radio", { name: "Comparison of approaches" }));
+    next();
+    next();
+    next();
     fieldNamed("Approaches");
     fireEvent.change(screen.getByLabelText("Label of row 1"), { target: { value: "Old boot" } });
     fireEvent.change(screen.getByLabelText("Label of row 2"), { target: { value: "New boot" } });
     fireEvent.click(within(screen.getByRole("group", { name: "Row 2: Kind of output" })).getByRole("button", { name: "Test output" }));
     fireEvent.change(screen.getByLabelText("Row 2: Pasted output"), { target: { value: "58 ms over 20 runs" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByTestId("progression-save"));
     const rows = onAdd.mock.calls[0][0].extras.rows as { label: string; evidence?: unknown }[];
     expect(rows.find((row) => row.label === "New boot")?.evidence).toEqual({ kind: "test_output", text: "58 ms over 20 runs" });
     expect(rows.find((row) => row.label === "Old boot")?.evidence).toBeUndefined();

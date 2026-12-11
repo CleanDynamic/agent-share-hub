@@ -12,6 +12,9 @@
 
    Optional section: File path (120 characters), Generated with (a tool for code and its model, by the Typed here rules).
 
+   SW-10: the code is the main input and takes focus; Language, File path and Generated with are closed rows (`DetailRows`), and
+   the language says "Worked out from the text" while it follows the text.
+
    NOTHING HERE RUNS CODE. Only code and file paths are in the data face. */
 
 import { useId, useState } from "react";
@@ -25,8 +28,9 @@ import { toolName } from "@/lib/tools/registry";
 import { CODE_COPY, codeLanguageFor, isCodeLanguage, lineCount, readCodeFile } from "./codeModel";
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
 import { ModelPicker } from "./ModelPicker";
-import { Alert, Block, BlockHead, FieldInput, FileButton, FileLine, Hint, Inline, MODAL_WIDTH, Row } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Alert, Block, BlockHead, FieldInput, FileButton, FileLine, Hint, Inline, MainInput, MODAL_WIDTH } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { PickMenu } from "./PickMenu";
 import { ToolPicker } from "./ToolPicker";
 
@@ -112,6 +116,8 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit }: Pic
   const uid = useId();
 
   const language = chosen ?? codeLanguageFor(source, filename);
+  /** SW-10: the language follows the text (or the file path's ending) until one is chosen. */
+  const worked = chosen === null && source.trim() ? (codeLanguageFor(source, null) === language ? WORKED_OUT_COPY.text : WORKED_OUT_COPY.file) : null;
   const typed = source.trim().length > 0;
   const tooLong = source.length > CODE_MAX;
   const ready = (typed || files.length > 0) && !tooLong && filename.length <= CODE_FILENAME_MAX;
@@ -137,6 +143,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit }: Pic
   return (
     <ModalForm phone={phone} missing={missing} blocked={tooLong || filename.length > CODE_FILENAME_MAX} onSubmit={submit} onCancel={onCancel} addLabel={edit ? MODAL_COPY.save : undefined}>
       {edit?.before ? edit.before({ steps: [{ source, language, filename: filename.trim() || null }], tool, model }) : null}
+      <MainInput>
       <Block noRule>
         <BlockHead label={CODE_DIALOG_COPY.code} htmlFor={`${uid}-code`} count={typed ? CODE_DIALOG_COPY.lines(lineCount(source)) : null} />
         <CodeEditorField id={`${uid}-code`} testId={edit ? "edit-code" : "code-well"} value={source} onChange={setSource} />
@@ -160,22 +167,22 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit }: Pic
         ) : null}
         {refused.length > 0 ? <Alert>{refused.join(" ")}</Alert> : null}
       </Block>
+      </MainInput>
 
-      <Row id={`${uid}-language`} label={CODE_DIALOG_COPY.language} phone={phone}>
-        <PickMenu
-          id={`${uid}-language`}
-          label={CODE_DIALOG_COPY.language}
-          options={CODE_LANGUAGES.map((value) => ({ value, label: CODE_DIALOG_COPY.languages[value] }))}
-          value={language}
-          onChange={(next) => {
-            if (isCodeLanguage(next)) setChosen(next);
-          }}
-          phone={phone}
-          field
-        />
-      </Row>
-
-      <OptionalSection>
+      <DetailRows>
+        <OptionalField name={CODE_DIALOG_COPY.language} summary={chosen || typed ? CODE_DIALOG_COPY.languages[language] : null} worked={worked} phone={phone}>
+          <PickMenu
+            id={`${uid}-language`}
+            label={CODE_DIALOG_COPY.language}
+            options={CODE_LANGUAGES.map((value) => ({ value, label: CODE_DIALOG_COPY.languages[value] }))}
+            value={language}
+            onChange={(next) => {
+              if (isCodeLanguage(next)) setChosen(next);
+            }}
+            phone={phone}
+            field
+          />
+        </OptionalField>
         <OptionalField name={CODE_DIALOG_COPY.filename} summary={summaryOf(filename)} phone={phone}>
           <FieldInput phone={phone} mono aria-label={CODE_DIALOG_COPY.filename} value={filename} maxLength={CODE_FILENAME_MAX} placeholder={CODE_DIALOG_COPY.filenamePlaceholder} autoComplete="off" onChange={(event) => setFilename(event.target.value)} />
         </OptionalField>
@@ -197,7 +204,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit }: Pic
           />
           <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} field />
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({ steps: [{ source, language, filename: filename.trim() || null }], tool, model }) : null}
     </ModalForm>
   );

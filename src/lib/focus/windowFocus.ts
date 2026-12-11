@@ -62,16 +62,28 @@ export function returnFocus(opener: Opener, leaving?: Element | null): void {
   target?.focus();
 }
 
-/** The first field of a window, or its primary action, or nothing (the browser's own first stop then stands). */
+const FIELDS = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], [role="combobox"], [role="textbox"]';
+const fieldIn = (root: HTMLElement): HTMLElement | null =>
+  [...root.querySelectorAll<HTMLElement>(FIELDS)].find((el) => !el.hasAttribute("disabled") && !el.closest("[hidden]") && el.getAttribute("tabindex") !== "-1") ?? null;
+
+/** The first field of a window (SW-10: of its main input, `data-main-input`, when it has one), or its primary action, or nothing. */
 export function firstFocus(content: HTMLElement): HTMLElement | null {
-  const field = [...content.querySelectorAll<HTMLElement>('input:not([type="hidden"]), textarea, select, [contenteditable="true"], [role="combobox"], [role="textbox"]')].find(
-    (el) => !el.hasAttribute("disabled") && !el.closest("[hidden]") && el.getAttribute("tabindex") !== "-1",
-  );
+  const main = content.querySelector<HTMLElement>("[data-main-input]");
+  const field = (main ? fieldIn(main) : null) ?? fieldIn(content);
   if (field) return field;
   const primary = content.querySelector<HTMLElement>('[data-variant="primary"]:not([disabled])') ?? content.querySelector<HTMLElement>('button[type="submit"]:not([disabled])');
   if (primary) return primary;
   // No field and no primary action (a menu-like list, a question with two plain answers): the first control that is not Close.
   return [...content.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]')].find((el) => el.getAttribute("aria-label") !== "Close") ?? null;
+}
+
+/**
+ * SW-10: a Radix window's `onEscapeKeyDown`. Escape in a field marked `data-escape-clears` that holds text clears the field (its own
+ * handler does) and leaves the window open; anywhere else it closes the window as before.
+ */
+export function escapeClears(event: KeyboardEvent): void {
+  const active = document.activeElement;
+  if (active instanceof HTMLInputElement && active.hasAttribute("data-escape-clears") && active.value) event.preventDefault();
 }
 
 export interface WindowFocus {

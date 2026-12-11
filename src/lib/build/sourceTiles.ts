@@ -185,6 +185,8 @@ export interface RepoFetched {
   licenceName: string | null;
   pushedAt: string | null;
   fetchedAt: string;
+  /** SW-10: GitHub's description, to fill an empty Description in the window. Never stored with the rest. */
+  description?: string | null;
 }
 
 export interface RepoFacts {
@@ -283,6 +285,7 @@ export function fetchRepoFacts(owner: string, name: string, fetcher: typeof fetc
         licenceName: licence ? clean(licence.name, 80) || null : null,
         pushedAt: clean(body.pushed_at, 40) || null,
         fetchedAt: new Date().toISOString(),
+        description: clean(body.description, REPO_DESCRIPTION_MAX) || null,
       };
     } catch {
       return null;

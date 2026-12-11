@@ -59,7 +59,7 @@ describe("the list", () => {
   it("keeps the modals' hints for the Optional rows, and none where a window has none", () => {
     const hint = (kind: TileKind, label: string) => sectionsOf(kind).find((section) => section.label === label)?.hint;
     expect(hint("tool", "Permissions")).toBe(TOOL_DIALOG_COPY.permissionsLine);
-    expect(hint("check", "Output")).toBe(CHECK_DIALOG_COPY.evidenceLine);
+    expect(hint("check", "Where to see it")).toBe(CHECK_DIALOG_COPY.evidenceLine);
     expect(hint("dataset", "Sample records")).toBe(DATASET_DIALOG_COPY.sampleLine);
     expect(hint("repo", "How to use it")).toBe(REPO_DIALOG_COPY.runLine);
     expect(hint("prompt", "Variables")).toBe(FULL_PROMPT_COPY.variablesLine);

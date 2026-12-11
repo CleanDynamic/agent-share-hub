@@ -12,16 +12,19 @@
       the stored value is never rewritten unless the builder changes the answer.
    5. What does it need? Required plan, setup steps (key names only) and alternatives, each optional.
 
+   SW-09: added (never edited), with Describe it on, the window first offers a description that fills these answers.
+
    Opened on a tool that is there (`edit`), it opens on the review, and what only that window has (tools used, used by, how it
    runs) is under More detail. No secret value is ever asked for, shown or stored. */
 
 import { useId, useRef, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { CONNECTION_LABEL, TOOL_CONNECTIONS, TOOL_SCOPES_MAX, type ToolConnection, type ToolRunsAt } from "@/lib/build/graph";
+import { foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
+import { CONNECTION_LABEL, TOOL_CONNECTIONS, TOOL_RUNS_AT, TOOL_SCOPES_MAX, type ToolConnection, type ToolRunsAt } from "@/lib/build/graph";
 import { TOOL_ALTERNATIVES_MAX, TOOL_PLAN_MAX, TOOL_SETUP_LINE_MAX, TOOL_SETUP_MAX, linesOf, type ToolPermission } from "@/lib/build/tileExtras";
 import { TOOL_ACCESSES, TOOL_ACCESS_LABEL, TOOL_ACCOUNTS, TOOL_ACCOUNT_LABEL, accessOfPermission, type ToolAccess, type ToolAccount } from "@/lib/build/toolAccess";
-import { toolName } from "@/lib/tools/registry";
+import { toolFor, toolName } from "@/lib/tools/registry";
 
 import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
@@ -101,6 +104,8 @@ export interface AddToolInput {
   runsAt?: ToolRunsAt | null;
   /** SW-07: whose account it used (`account`); null when not said. */
   account?: ToolAccount | null;
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 }
 
 export interface AddToolDialogProps {
@@ -144,7 +149,42 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const [alternatives, setAlternatives] = useState<string[]>(seed?.alternatives ?? []);
   const shownAt = TOOL_CONNECTIONS.indexOf(connection as ToolConnection);
   const [all, setAll] = useState(shownAt >= CONNECTIONS_SHOWN);
+  const [description, setDescription] = useState("");
   const uid = useId();
+
+  /** SW-09: found answers into the controls; the questions they answered. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const named = foundText(found, "service");
+    if (named) {
+      setPicked(toolFor(named)?.id ?? named);
+      ids.push("app");
+    }
+    const how = foundOption(found, "connection", TOOL_CONNECTIONS);
+    if (how) {
+      setConnection(how);
+      if (TOOL_CONNECTIONS.indexOf(how) >= CONNECTIONS_SHOWN) setAll(true);
+      const at = foundOption(found, "runs_at", TOOL_RUNS_AT);
+      if (how === "mcp" && at) setRunsAt(at);
+      ids.push("connection");
+    }
+    const scopes = foundText(found, "scopes");
+    const can = foundOption(found, "permissions", TOOL_ACCESSES);
+    if (scopes) setDid(scopes.slice(0, TOOL_SCOPES_MAX));
+    if (can) setAccess(can);
+    if (scopes || can) ids.push("did");
+    const whose = foundOption(found, "account", TOOL_ACCOUNTS);
+    if (whose) {
+      setAccount(whose);
+      ids.push("account");
+    }
+    const needs = foundText(found, "plan");
+    if (needs) {
+      setPlan(needs.slice(0, TOOL_PLAN_MAX));
+      ids.push("needs");
+    }
+    return ids;
+  };
 
   const service = picked ? (toolName(picked) ?? picked.trim()) : "";
   const steps = linesOf(setup);
@@ -313,12 +353,14 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
         if (!service) return;
+        const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
-        else onAdd?.(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}
       testId={edit ? "edit-tool-dialog" : "add-tool-dialog"}
+      describe={edit ? undefined : { kind: "tool", text: description, onText: setDescription, apply: applyFound }}
     />
   );
 }

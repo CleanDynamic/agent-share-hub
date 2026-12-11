@@ -178,7 +178,7 @@ describe("everything at once, in the composer", () => {
   it("reads the check's runs, the agent's way it ran and its notes, and the result as a trained model", () => {
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-chk"))));
-    expect(within(screen.getByRole("region", { name: "Rounds" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(screen.getByRole("region", { name: "Passed and total" })).getAllByRole("listitem")).toHaveLength(3);
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-a1"))));
     expect(screen.getByRole("region", { name: "How the model was set up" })).toBeTruthy();

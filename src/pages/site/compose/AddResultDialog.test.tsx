@@ -6,7 +6,7 @@ import { ResultTileBody } from "@/components/build/tileBodies";
 import { resultFactsOf, resultHolds, resultHoldsWord, resultLinkOf, resultRefusal, resultSummaryOf, resultTypeLabel } from "@/lib/build/graph";
 
 import { AddResultDialog, RESULT_CHOICES, RESULT_DIALOG_COPY } from "./AddResultDialog";
-import { fieldNames, openOptional } from "./optionalKit";
+import { fieldNamed, fieldNames } from "./optionalKit";
 
 let phone = false;
 beforeEach(() => {
@@ -153,7 +153,9 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
     expect(status()).toBe("Required: Label");
     type_("Label", "Orders per week");
     expect(fieldNames()).toEqual(["Unit", "Value before", "Caption"]);
+    fieldNamed("Unit");
     type_("Unit", "orders");
+    fieldNamed("Value before");
     type_("Value before", "31");
     fireEvent.click(add());
     expect(onAdd).toHaveBeenCalledWith({ kind: "metric", value: "42", label: "Orders per week", unit: "orders", before: "31", caption: "" });
@@ -164,7 +166,7 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
     type("Offline outcome");
     expect(status()).toBe("Required: Description");
     type_("Description", "Delivered the loaves by hand");
-    openOptional();
+    fieldNamed("Photo");
     const photo = new File(["x"], "stall.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByTestId("result-photo"), { target: { files: [photo] } });
     fireEvent.click(add());
@@ -173,9 +175,10 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
 
   it("every type has a one-line caption in Optional, closed to begin with, and hands it back trimmed", () => {
     const onAdd = open();
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("false");
+    // SW-10: Caption is a closed row; nothing in it is drawn until it is opened.
+    expect(screen.queryByLabelText("Caption")).toBeNull();
     type_("URL", "plumandrye.example");
-    openOptional();
+    fieldNamed("Caption");
     type_("Caption", "  The launch page  ");
     fireEvent.click(add());
     expect(onAdd).toHaveBeenCalledWith({ kind: "link", url: "plumandrye.example", caption: "The launch page" });

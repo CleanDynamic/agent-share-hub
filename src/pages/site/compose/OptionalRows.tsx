@@ -16,13 +16,17 @@
    description ("Not set") and, beside it, its first suggestion as a dashed chip, "Suggested: <label>"; Accept (and, once accepted,
    Undo) is a text button laid over a fixed space between the count and the chevron, so nothing shifts. */
 
-import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { DROP, DROP_FALL } from "@/lib/build/buildMotion";
 import { useInteractive } from "@/lib/theme/interactive";
+import { BASE, move } from "@/lib/theme/motion";
 
-import { ELLIPSIS, ModalInset, OPTIONAL, useModalInset } from "./modalRecipes";
-import { OPTIONAL_COPY } from "./OptionalSection";
+import { dropIn, motionOn } from "./buildMotion";
+import { ELLIPSIS, FieldInput, Hint, ModalInset, OPTIONAL, useModalInset } from "./modalRecipes";
+import { OPTIONAL_COPY, type OptionalFieldProps } from "./OptionalSection";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 
@@ -54,11 +58,15 @@ export interface OptionalRowProps {
   /** F28: the section holds which row is open; given, the row's own state is not used. `forceOpen` still opens it. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** SW-10: words after the line in `t.label`, "Worked out from the file", while the value is one the window worked out. */
+  mark?: string | null;
+  /** SW-10: the field falls in when the row opens, with `OptionalSection`'s drop; nothing moves under reduced motion. */
+  drop?: boolean;
   children: ReactNode;
 }
 
 /** One closed-by-default row. */
-export function OptionalRow({ name, description, summary, forceOpen = false, phone = false, count, titleCount, filledText = false, accept, undo, open: openProp, onOpenChange, children }: OptionalRowProps) {
+export function OptionalRow({ name, description, summary, forceOpen = false, phone = false, count, titleCount, filledText = false, accept, undo, open: openProp, onOpenChange, mark, drop = false, children }: OptionalRowProps) {
   const [ownOpen, setOwnOpen] = useState(false);
   const controlled = openProp !== undefined;
   const open = controlled ? openProp || forceOpen : ownOpen;
@@ -78,6 +86,7 @@ export function OptionalRow({ name, description, summary, forceOpen = false, pho
   }, [forceOpen]);
 
   useEffect(() => {
+    if (open && drop && motionOn() && region.current) dropIn([region.current], { delay: 0, ms: DROP, from: DROP_FALL });
     if (!open || !byKey.current) return;
     byKey.current = false;
     region.current?.querySelector<HTMLElement>("input, textarea, select, button, [tabindex]:not([tabindex='-1'])")?.focus();
@@ -124,6 +133,11 @@ export function OptionalRow({ name, description, summary, forceOpen = false, pho
             <span data-testid="optional-line" style={{ ...OPTIONAL.hint, ...ELLIPSIS, ...(offer ? { flexShrink: 0 } : null), ...(filledText && filled ? OPTIONAL.filledLine : null) }}>
               {line}
             </span>
+            {mark ? (
+              <span data-testid="worked-out" style={{ ...OPTIONAL.hint, ...ELLIPSIS, flexShrink: 0 }}>
+                {mark}
+              </span>
+            ) : null}
             {offer ? (
               <span data-testid="optional-suggested-chip" style={OPTIONAL.suggestedChip}>
                 {`Suggested: ${offer.text}`}
@@ -141,13 +155,14 @@ export function OptionalRow({ name, description, summary, forceOpen = false, pho
           </span>
         ) : null}
         {action ? <span aria-hidden="true" style={{ width: ACTION_ROOM, flexShrink: 0 }} /> : null}
-        <span aria-hidden="true" style={OPTIONAL.chevron(open)}>
+        <span aria-hidden="true" style={{ ...OPTIONAL.chevron(open), ...(drop ? { transition: move(BASE) } : null) }}>
           <Glyph name="chevd" size={size.icon} />
         </span>
       </button>
       {action ? <AcceptButton action={action} right={inset + CHEVRON_ROOM} phone={phone} /> : null}
       {open ? (
-        <div ref={region} id={`${uid}-region`} role="region" aria-labelledby={`${uid}-head`} style={OPTIONAL.body(inset)}>
+        /* SW-10: a list window's row is no landmark of its own (its button controls it); a field inside keeps its own label. */
+        <div ref={region} id={`${uid}-region`} role={drop ? undefined : "region"} aria-labelledby={drop ? undefined : `${uid}-head`} style={OPTIONAL.body(inset)}>
           {children}
         </div>
       ) : null}
@@ -221,6 +236,115 @@ export function OptionalRows({ children, hint, bleed = 0 }: OptionalRowsProps) {
           </span>
         </div>
         {rows}
+      </section>
+    </ModalInset.Provider>
+  );
+}
+
+/** SW-10: the search box's words, and what it says when no row matches. */
+export const DETAIL_ROWS_COPY = {
+  search: "Add a detail",
+  none: (typed: string) => `No detail called ${typed}`,
+} as const;
+
+/** SW-10: over this many optional details, a search box filters the rows by label. */
+export const DETAIL_SEARCH_FROM = 6;
+
+export interface DetailRowsProps {
+  /** `OptionalField`s, as `OptionalSection` takes them; a `null` or `false` child is not a field and is not counted. */
+  children: ReactNode;
+  /** As `OptionalSection`'s: the body's side padding to run the rules across. */
+  bleed?: number;
+}
+
+/**
+ * SW-10: a list window's optional details, each one closed row: its label, its value cut to one line (`summary`) or nothing, and a
+ * chevron. Rows holding a value when the window opens come first, then the rest in the order given; the order then holds while the
+ * window is open, so a row being filled in never moves. One row is open at a time. Over `DETAIL_SEARCH_FROM` rows, "Add a detail"
+ * filters them by label as the builder types; Escape clears it. A field an error points into (`forceOpen`) opens, and the search is
+ * cleared so it shows. The heading counts them: "6 optional details · 2 filled".
+ */
+export function DetailRows({ children, bleed = 0 }: DetailRowsProps) {
+  const context = useModalInset();
+  const phone = useIsPhone();
+  const uid = useId();
+  const fields = Children.toArray(children).filter((child): child is ReactElement<OptionalFieldProps> => isValidElement(child));
+  const filledIn = (field: ReactElement<OptionalFieldProps>) => Boolean(field.props.summary && field.props.summary.trim());
+  /** The rows that held a value when the window opened, by name. */
+  const [first] = useState(() => new Set(fields.filter(filledIn).map((field) => field.props.name)));
+  const [open, setOpen] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const forced = fields.find((field) => field.props.forceOpen)?.props.name ?? null;
+
+  useEffect(() => {
+    if (!forced) return;
+    setQuery("");
+    setOpen(forced);
+  }, [forced]);
+
+  if (fields.length === 0) return null;
+  const inset = bleed || context;
+  const filled = fields.filter(filledIn).length;
+  const ordered = [...fields.filter((field) => first.has(field.props.name)), ...fields.filter((field) => !first.has(field.props.name))];
+  const searching = fields.length > DETAIL_SEARCH_FROM;
+  const typed = query.trim().toLowerCase();
+  const shown = typed ? ordered.filter((field) => field.props.name.toLowerCase().includes(typed)) : ordered;
+  const headId = `${uid}-head`;
+
+  return (
+    <ModalInset.Provider value={inset}>
+      <section aria-labelledby={headId} data-testid="detail-rows" style={OPTIONAL.sectionAt(bleed)}>
+        <div style={OPTIONAL.header(inset)}>
+          <h3 id={headId} data-testid="optional-count" style={OPTIONAL.heading}>
+            {OPTIONAL_COPY.detailsFilled(fields.length, filled)}
+          </h3>
+        </div>
+        {searching ? (
+          <div style={{ padding: `0 ${inset}px ${space[2]}px` }}>
+            <FieldInput
+              phone={phone}
+              type="search"
+              data-testid="detail-search"
+              data-escape-clears=""
+              aria-label={DETAIL_ROWS_COPY.search}
+              placeholder={DETAIL_ROWS_COPY.search}
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !query) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setQuery("");
+              }}
+            />
+          </div>
+        ) : null}
+        {shown.map((field) => {
+          const { name, description, summary, titleCount, worked, children: body } = field.props;
+          return (
+            <OptionalRow
+              key={field.key ?? name}
+              name={name}
+              summary={summary}
+              filledText
+              titleCount={titleCount}
+              mark={worked}
+              phone={phone}
+              drop
+              open={open === name}
+              onOpenChange={(next) => setOpen(next ? name : null)}
+            >
+              {description ? <Hint testId="optional-hint">{description}</Hint> : null}
+              {body}
+            </OptionalRow>
+          );
+        })}
+        {typed && shown.length === 0 ? (
+          <p role="status" style={{ ...OPTIONAL.hint, margin: 0, padding: `${space[2]}px ${inset}px` }}>
+            {DETAIL_ROWS_COPY.none(query.trim())}
+          </p>
+        ) : null}
       </section>
     </ModalInset.Provider>
   );

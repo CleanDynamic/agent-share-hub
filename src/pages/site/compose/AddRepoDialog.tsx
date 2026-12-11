@@ -16,10 +16,15 @@
    A third-party repository adds its Author (filled from the URL's owner, editable) and how it was Used. The maker's own
    repository adds Visibility, Generated with and a Deployed URL. Optional: Pinned version, Path, Modifications (third-party
    only), Key files and Run instructions. Run instructions name keys, never their values: a line that looks as if it holds one is
-   refused before anything is stored. */
+   refused before anything is stored.
+
+   SW-10: the address is the main input, with what GitHub said under it ("Worked out from the link", with the default branch), then
+   Ownership. Every other detail is a closed row: Description (GitHub's, marked, when it was empty), one row for a third-party
+   repository (Author and Usage), Visibility, Generated with and Deployed URL for the builder's own, then the rest. */
 
 import { useEffect, useId, useState } from "react";
 
+import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import type { RepoInput } from "@/lib/build/graph";
 import {
@@ -50,9 +55,11 @@ import {
 import { linesOf } from "@/lib/build/tileExtras";
 
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
-import { Block, BlockHead, FactList, FactRow, FieldArea, FieldInput, GroupHeading, Hint, MODAL_WIDTH, OptionGrid, Panel, Row, SegmentedField, StatusLine } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, MainInput, MODAL_WIDTH, OptionGrid, Panel, Row, SegmentedField, StatusLine, WorkedOut } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { ToolPicker } from "./ToolPicker";
+import { toolName } from "@/lib/tools/registry";
 
 export const REPO_DIALOG_COPY = {
   title: "Add a GitHub repository",
@@ -69,6 +76,7 @@ export const REPO_DIALOG_COPY = {
   language: "Primary language",
   licence: "Licence",
   lastCommit: "Last commit",
+  defaultBranch: "Default branch",
   unmaintained: "Possibly unmaintained",
   unreachable: "GitHub unreachable. Fields stay editable.",
   thirdParty: "Third-party repository",
@@ -159,6 +167,11 @@ function Retrieved({ facts, owner, name, status }: { facts: RepoFetched | null; 
         <FactRow label={REPO_DIALOG_COPY.licence} testId="repo-licence">
           {licence.reuse ? `${licence.text} · ${licence.reuse}` : licence.text}
         </FactRow>
+        {facts.defaultBranch ? (
+          <FactRow label={REPO_DIALOG_COPY.defaultBranch} testId="repo-branch">
+            {facts.defaultBranch}
+          </FactRow>
+        ) : null}
         {facts.pushedAt ? (
           <FactRow label={REPO_DIALOG_COPY.lastCommit} testId="repo-pushed">
             {`${repoDay(facts.pushedAt)}${isPossiblyUnmaintained(facts.pushedAt) ? ` · ${REPO_DIALOG_COPY.unmaintained}` : ""}`}
@@ -168,6 +181,9 @@ function Retrieved({ facts, owner, name, status }: { facts: RepoFetched | null; 
     </Panel>
   );
 }
+
+/** What is kept of GitHub's answer: all but the description, which only filled the field. */
+const storedFacts = ({ description: _description, ...facts }: RepoFetched): RepoFetched => facts;
 
 /** Whether the lookup for this address is already held. */
 const here0 = (retrieved: RetrievedState, key: string | null): boolean => retrieved !== null && retrieved.key === key;
@@ -192,6 +208,8 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
     return seeded && current?.fetched ? { key: `${seeded.owner}/${seeded.name}`.toLowerCase(), facts: current.fetched } : null;
   });
   const [tried, setTried] = useState(false);
+  /** SW-10: the description is GitHub's until the builder changes it. */
+  const [describedBy, setDescribedBy] = useState(false);
   const uid = useId();
 
   const parsed = parseRepoUrl(url);
@@ -212,6 +230,16 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  /* SW-10: an empty Description takes GitHub's, marked, until the builder types; a later address replaces only GitHub's. */
+  const said = retrieved && retrieved.key === key ? (retrieved.facts?.description ?? null) : null;
+  useEffect(() => {
+    if (!said || (description.trim() && !describedBy)) return;
+    setDescription(said);
+    setDescribedBy(true);
+    // Only a new answer from GitHub fills it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [said]);
+
   const third = ownership === "third_party";
   const own = ownership === "created" || ownership === "owned";
   const shownAuthor = author ?? parsed?.owner ?? "";
@@ -229,7 +257,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
       url: parsed.url,
       ownership,
       ...(description.trim() ? { description: description.trim() } : null),
-      ...(here?.facts ? { fetched: here.facts } : null),
+      ...(here?.facts ? { fetched: storedFacts(here.facts) } : null),
       ...(third ? { author: shownAuthor.trim(), ...(usage.length ? { usage } : null), ...(modifications.trim() ? { modifications: modifications.trim() } : null) } : null),
       ...(own ? { ...(visibility ? { visibility } : null), ...(generated ? { generatedWith: generated } : null), ...(deployed.trim() ? { deployedUrl: deployed.trim() } : null) } : null),
       ...(pinKind && pinValue.trim() ? { pin: { kind: pinKind, value: pinValue.trim() } } : null),
@@ -242,13 +270,15 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
   return (
     <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={missing} addLabel={edit ? MODAL_COPY.save : undefined} alert={tried && runSecret ? REPO_DIALOG_COPY.runSecret : null}>
       {edit?.before ? edit.before({ url } as AddRepoInput) : null}
-      <Row id={`${uid}-url`} label={REPO_DIALOG_COPY.url} phone={phone}>
-        <FieldInput phone={phone} mono id={`${uid}-url`} inputMode="url" autoComplete="off" value={url} placeholder={REPO_DIALOG_COPY.urlPlaceholder} onChange={(event) => setUrl(event.target.value)} />
-      </Row>
+      <MainInput>
+        <Row id={`${uid}-url`} label={REPO_DIALOG_COPY.url} noRule={!edit?.before} phone={phone}>
+          <FieldInput phone={phone} mono id={`${uid}-url`} inputMode="url" autoComplete="off" value={url} placeholder={REPO_DIALOG_COPY.urlPlaceholder} onChange={(event) => setUrl(event.target.value)} />
+        </Row>
+      </MainInput>
 
       <Block>
         {parsed ? <Retrieved facts={here?.facts ?? null} owner={parsed.owner} name={parsed.name} status={here ? "done" : "loading"} /> : null}
-        <Hint>{REPO_DIALOG_COPY.retrievedNote}</Hint>
+        {here?.facts ? <WorkedOut>{WORKED_OUT_COPY.link}</WorkedOut> : <Hint>{REPO_DIALOG_COPY.retrievedNote}</Hint>}
       </Block>
 
       <Block label={REPO_DIALOG_COPY.ownership}>
@@ -256,18 +286,30 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
         <SegmentedField<RepoOwnership> label={REPO_DIALOG_COPY.ownership} phone={phone} items={REPO_OWNERSHIPS.map((value) => ({ value, label: REPO_OWNERSHIP_LABEL[value] }))} value={ownership} onChange={setOwnership} />
       </Block>
 
-      <Block>
-        <BlockHead label={REPO_DIALOG_COPY.description} htmlFor={`${uid}-description`} count={`${description.length} / ${REPO_DESCRIPTION_MAX}`} />
-        <FieldArea phone={phone} id={`${uid}-description`} rows={3} maxLength={REPO_DESCRIPTION_MAX} value={description} placeholder={REPO_DIALOG_COPY.descriptionPlaceholder} onChange={(event) => setDescription(event.target.value)} />
-      </Block>
-
-      {third ? (
-        <>
-          <GroupHeading>{REPO_DIALOG_COPY.thirdParty}</GroupHeading>
-          <Row id={`${uid}-author`} label={REPO_DIALOG_COPY.author} noRule phone={phone}>
+      <DetailRows>
+        <OptionalField name={REPO_DIALOG_COPY.description} summary={summaryOf(description)} worked={describedBy && description.trim() ? WORKED_OUT_COPY.link : null} phone={phone}>
+          {/* Labelled by its id, as before, so it stays a plain text box with no title of its own. */}
+          <label htmlFor={`${uid}-description`} style={VISUALLY_HIDDEN}>
+            {REPO_DIALOG_COPY.description}
+          </label>
+          <FieldArea
+            phone={phone}
+            rows={3}
+            id={`${uid}-description`}
+            maxLength={REPO_DESCRIPTION_MAX}
+            value={description}
+            placeholder={REPO_DIALOG_COPY.descriptionPlaceholder}
+            onChange={(event) => {
+              setDescription(event.target.value);
+              setDescribedBy(false);
+            }}
+          />
+          <Count>{`${description.length} / ${REPO_DESCRIPTION_MAX}`}</Count>
+        </OptionalField>
+        {third ? (
+          <OptionalField name={REPO_DIALOG_COPY.thirdParty} summary={summaryOf(shownAuthor, usage.map((value) => REPO_USAGE_LABEL[value]))} phone={phone}>
+            <BlockHead label={REPO_DIALOG_COPY.author} htmlFor={`${uid}-author`} />
             <FieldInput phone={phone} id={`${uid}-author`} maxLength={REPO_AUTHOR_MAX} value={shownAuthor} onChange={(event) => setAuthor(event.target.value)} />
-          </Row>
-          <Block>
             <BlockHead label={REPO_DIALOG_COPY.usage} />
             <OptionGrid<RepoUsage>
               label={REPO_DIALOG_COPY.usage}
@@ -277,13 +319,10 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
               chosen={usage}
               onPick={(value) => setUsage((now) => (now.includes(value) ? now.filter((one) => one !== value) : [...now, value]))}
             />
-          </Block>
-        </>
-      ) : null}
-
-      {own ? (
-        <>
-          <Row id={`${uid}-visibility`} label={REPO_DIALOG_COPY.visibility} group phone={phone}>
+          </OptionalField>
+        ) : null}
+        {own ? (
+          <OptionalField name={REPO_DIALOG_COPY.visibility} summary={visibility ? (visibility === "public" ? REPO_DIALOG_COPY.public : REPO_DIALOG_COPY.private) : null} phone={phone}>
             <SegmentedField<RepoVisibility>
               label={REPO_DIALOG_COPY.visibility}
               phone={phone}
@@ -291,17 +330,18 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
               value={visibility}
               onChange={(next) => setVisibility((current) => (current === next ? null : next))}
             />
-          </Row>
-          <Row id={`${uid}-generated`} label={REPO_DIALOG_COPY.generatedWith} group phone={phone}>
+          </OptionalField>
+        ) : null}
+        {own ? (
+          <OptionalField name={REPO_DIALOG_COPY.generatedWith} summary={summaryOf(generated ? (toolName(generated) ?? generated) : null)} phone={phone}>
             <ToolPicker label={REPO_DIALOG_COPY.generatedWith} value={generated} onChange={setGenerated} inBuild={inBuild} allowNone unpicked={generated === null} phone={phone} step="code" placeholder={REPO_DIALOG_COPY.selectTool} field />
-          </Row>
-          <Row id={`${uid}-deployed`} label={REPO_DIALOG_COPY.deployed} phone={phone}>
-            <FieldInput phone={phone} mono id={`${uid}-deployed`} inputMode="url" value={deployed} placeholder={REPO_DIALOG_COPY.deployedPlaceholder} onChange={(event) => setDeployed(event.target.value)} />
-          </Row>
-        </>
-      ) : null}
-
-      <OptionalSection>
+          </OptionalField>
+        ) : null}
+        {own ? (
+          <OptionalField name={REPO_DIALOG_COPY.deployed} summary={summaryOf(deployed)} phone={phone}>
+            <FieldInput phone={phone} mono aria-label={REPO_DIALOG_COPY.deployed} inputMode="url" value={deployed} placeholder={REPO_DIALOG_COPY.deployedPlaceholder} onChange={(event) => setDeployed(event.target.value)} />
+          </OptionalField>
+        ) : null}
         <OptionalField name={REPO_DIALOG_COPY.pinned} description={REPO_DIALOG_COPY.pinnedLine} summary={pinKind && pinValue.trim() ? `${REPO_PIN_LABEL[pinKind]} ${pinValue.trim()}` : null} phone={phone}>
           <SegmentedField<RepoPinKind> label={REPO_DIALOG_COPY.pinned} phone={phone} items={REPO_PIN_KINDS.map((value) => ({ value, label: REPO_PIN_LABEL[value] }))} value={pinKind} onChange={(next) => setPinKind((current) => (current === next ? null : next))} />
           {pinKind ? <FieldInput phone={phone} mono aria-label={REPO_DIALOG_COPY.pinValue} maxLength={REPO_PIN_VALUE_MAX} value={pinValue} placeholder={REPO_DIALOG_COPY.pinPlaceholder} onChange={(event) => setPinValue(event.target.value)} /> : null}
@@ -325,7 +365,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
           <FieldArea phone={phone} rows={3} mono aria-label={REPO_DIALOG_COPY.run} value={run} placeholder={REPO_DIALOG_COPY.runPlaceholder} onChange={(event) => setRun(event.target.value)} />
           <Hint>{RUN_HINT}</Hint>
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({ url } as AddRepoInput) : null}
     </ModalForm>
   );

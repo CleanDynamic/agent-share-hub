@@ -34,7 +34,7 @@ describe("SV-30: the SDLC session on the build page", () => {
     page();
     expect(screen.getByTestId("facts-line").textContent).toBe("Claude Opus 4.5 (claude-opus-4-5-20251101) · Reasoning effort: high · Cloud sandbox · Isolation: git worktree · Could install packages · Ran in the background");
     expect(screen.getAllByTestId("session-detail-line").map((node) => node.textContent)).toEqual([
-      "Access: code (write) · tests (write) · start the app (write) · production logs (read) · deploy (write) · feature flags (write) · issues (write)",
+      "Access: Code (write) · Tests (write) · Start the app (write) · Production logs (read) · Deploy (write) · Feature flags (write) · Issues (write)",
       "Produced: 3 commits · 1 pull request",
       "Length: 3,714 messages · 2 compactions",
       "Human review: high-blast-radius files only (vm/boot.ts, db/migrations/0042_boot_cache.sql)",

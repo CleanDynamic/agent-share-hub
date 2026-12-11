@@ -66,6 +66,8 @@ export interface SessionExtras {
   review?: SessionReview;
   /** SV-30: the outputs (and the review) came with a copy of the original: they are the original's evidence, not this build's. */
   from_original?: boolean;
+  /** SW-09: the builder's own words about the session (Describe it's description), as a step's note is a node's `note`. */
+  note?: string;
 }
 
 export const RUN_KEYS = ["messages", "compactions"] as const;
@@ -95,13 +97,15 @@ export const COST_MAX = 100_000;
 export const TOKENS_MAX = 1_000_000_000_000;
 export const STARTED_WITH_MAX = 2000;
 export const OWN_COPY_MAX = 80;
+/** SW-09: the longest session note, the longest description Describe it sends. */
+export const SESSION_NOTE_MAX = 2000;
 export const PARALLEL_MAX = 20;
 /** SV-30 P1: the longest model ID. */
 export const MODEL_ID_MAX = 80;
 /** A session over this many words is "long". */
 export const LONG_SESSION_WORDS = 100_000;
 
-const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original"] as const;
+const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -135,6 +139,7 @@ export function extrasOf(entry: unknown): SessionExtras {
     if (keys.length > 0) out.parallelWith = keys;
   }
   if (typeof entry.ownCopy === "string" && entry.ownCopy.trim()) out.ownCopy = entry.ownCopy.trim().slice(0, OWN_COPY_MAX);
+  if (typeof entry.note === "string" && entry.note.trim()) out.note = entry.note.trim().slice(0, SESSION_NOTE_MAX);
   const modelId = typeof entry.model_id === "string" ? entry.model_id.trim() : "";
   if (modelId) out.model_id = modelId.slice(0, MODEL_ID_MAX);
   if (EFFORTS.includes(entry.effort as Effort)) out.effort = entry.effort as Effort;
@@ -201,6 +206,7 @@ export function extrasRefusal(extras: SessionExtras): string | null {
   if (extras.cost !== undefined && (!Number.isFinite(extras.cost) || extras.cost < 0 || extras.cost > COST_MAX)) return `What it cost is a number from 0 to ${COST_MAX.toLocaleString("en-GB")}.`;
   if (extras.startedWith !== undefined && extras.startedWith.length > STARTED_WITH_MAX) return `Command: ${STARTED_WITH_MAX} characters max`;
   if (extras.ownCopy !== undefined && extras.ownCopy.length > OWN_COPY_MAX) return `Name: ${OWN_COPY_MAX} characters max`;
+  if (extras.note !== undefined && extras.note.length > SESSION_NOTE_MAX) return `Note: ${SESSION_NOTE_MAX.toLocaleString("en-GB")} characters max`;
   if (extras.model_id !== undefined && extras.model_id.trim().length > MODEL_ID_MAX) return `Model ID: ${MODEL_ID_MAX} characters max`;
   if (extras.effort !== undefined && !EFFORTS.includes(extras.effort)) return "Reasoning effort is default, low or high.";
   if (extras.environment !== undefined && !ENVIRONMENTS.includes(extras.environment)) return "Where it ran is the builder's machine, a remote environment or a cloud sandbox.";

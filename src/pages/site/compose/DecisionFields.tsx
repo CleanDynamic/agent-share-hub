@@ -12,7 +12,10 @@
       Code tile), Calling code, Input, Recorded answer, Installation command, Examples (input and expected output pairs) and
       Low-confidence handling (a confidence threshold from 0 to 1, or Escalate to a person).
 
-   It never runs anything and never keeps a key. */
+   It never runs anything and never keeps a key.
+
+   SW-10: the questions are the main input and come first; Model or service, Version and Invocation become closed rows at the head
+   of the others, with "Add a detail" over them. An error opens the one row it points into. */
 
 import { useId, useState, type DragEvent, type KeyboardEvent } from "react";
 
@@ -34,7 +37,6 @@ import {
   FieldArea,
   FieldInput,
   GRIP,
-  GroupHeading,
   Hint,
   IconSquare,
   Inline,
@@ -45,8 +47,8 @@ import {
   PANEL_LIST,
   PANEL_TITLE,
   QuestionRow,
+  MainInput,
   RecipeButton,
-  Row,
   SegmentedField,
   Spread,
   StatusLine,
@@ -54,15 +56,16 @@ import {
   optionKeyRowStyle, optionDescribeRowStyle,
   LabelText,
 } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, summaryOf } from "./OptionalSection";
 import { PickMenu } from "./PickMenu";
 import { ToolPicker } from "./ToolPicker";
+import { toolName } from "@/lib/tools/registry";
 import { size } from "@/lib/theme/space";
 
 const NONE = "__none__";
 
 export const DECISION_COPY = {
-  model: "Model",
   provider: "Model or service",
   selectProvider: "Select a model or service",
   version: "Version",
@@ -344,18 +347,8 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
 
   return (
     <>
-      <GroupHeading>{DECISION_COPY.model}</GroupHeading>
-      <Row id={`${uid}-prov`} label={DECISION_COPY.provider} group noRule phone={phone}>
-        <ToolPicker label={DECISION_COPY.provider} value={draft.provider || null} onChange={(next) => set({ provider: next ?? "" })} inBuild={inBuild} phone={phone} step="agent" runtime placeholder={DECISION_COPY.selectProvider} field />
-      </Row>
-      <Row id={`${uid}-version`} label={DECISION_COPY.version} phone={phone}>
-        <FieldInput phone={phone} mono width={NARROW.version} id={`${uid}-version`} value={draft.model} maxLength={80} placeholder={DECISION_COPY.versionPlaceholder} onChange={(e) => set({ model: e.target.value })} />
-      </Row>
-      <Row id={`${uid}-via`} label={DECISION_COPY.invocation} group phone={phone}>
-        <SegmentedField<"api" | "adapter"> label={DECISION_COPY.invocation} phone={phone} items={[{ value: "api", label: DECISION_COPY.direct }, { value: "adapter", label: DECISION_COPY.adapter }]} value={draft.via} onChange={(via) => set({ via })} />
-      </Row>
-
-      <Block label={DECISION_COPY.questions}>
+      <MainInput>
+      <Block label={DECISION_COPY.questions} noRule>
         <BlockHead label={DECISION_COPY.questions} heading count={DECISION_COPY.questionsCount(draft.questions.length)} />
         {draft.questions.map((q, index) => (
           <QuestionEditor
@@ -375,8 +368,18 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
           </RecipeButton>
         </Inline>
       </Block>
+      </MainInput>
 
-      <OptionalSection>
+      <DetailRows>
+        <OptionalField name={DECISION_COPY.provider} summary={summaryOf(draft.provider ? (toolName(draft.provider) ?? draft.provider) : null)} phone={phone}>
+          <ToolPicker label={DECISION_COPY.provider} value={draft.provider || null} onChange={(next) => set({ provider: next ?? "" })} inBuild={inBuild} phone={phone} step="agent" runtime placeholder={DECISION_COPY.selectProvider} field />
+        </OptionalField>
+        <OptionalField name={DECISION_COPY.version} summary={summaryOf(draft.model)} phone={phone}>
+          <FieldInput phone={phone} mono width={NARROW.version} aria-label={DECISION_COPY.version} value={draft.model} maxLength={80} placeholder={DECISION_COPY.versionPlaceholder} onChange={(e) => set({ model: e.target.value })} />
+        </OptionalField>
+        <OptionalField name={DECISION_COPY.invocation} summary={draft.provider ? (draft.via === "adapter" ? DECISION_COPY.adapter : DECISION_COPY.direct) : null} phone={phone}>
+          <SegmentedField<"api" | "adapter"> label={DECISION_COPY.invocation} phone={phone} items={[{ value: "api", label: DECISION_COPY.direct }, { value: "adapter", label: DECISION_COPY.adapter }]} value={draft.via} onChange={(via) => set({ via })} />
+        </OptionalField>
         <OptionalField name={DECISION_COPY.optionDescriptions} summary={summaryOf(described)} phone={phone}>
           {optioned.length === 0 ? <Hint>{DECISION_COPY.noOptionsYet}</Hint> : null}
           {optioned.map(({ q, at }) => (
@@ -572,7 +575,7 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
             </>
           ) : null}
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
     </>
   );
 }

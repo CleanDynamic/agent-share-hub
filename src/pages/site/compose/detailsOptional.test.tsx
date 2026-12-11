@@ -71,9 +71,9 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(team.map((r) => [r.name, r.summary])).toEqual([["Orchestration pattern", "Parallel then merged"]]);
   });
 
-  it("a check: Test method, Reviewer, Scoring method, Model tested, Output", () => {
+  it("a check: Test method, Reviewer, Scoring method, Model tested, Where to see it", () => {
     const rows = checkRows({ method: "review", reviewer: "client", scoring: { how: "metric", target: "95% correct" }, model_tested: { model: "Opus 5.5", version: "2026-09-30" }, evidence: { url: "https://example.com/results" } });
-    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]);
+    expect(rows.map((r) => r.name)).toEqual(["Test method", "Reviewer", "Scoring method", "Model tested", "Where to see it"]);
     expect(rows.map((r) => r.summary)).toEqual(["Peer review", "Client", "Metric against a target · 95% correct", "Opus 5.5 · 2026-09-30", "Link · https://example.com/results"]);
     expect(rows[2].toPatch({ how: "pass_fail", target: "ignored" })).toEqual({ scoring: { how: "pass_fail", target: "" } });
     expect(rows[2].toPatch({ how: "", target: "" })).toEqual({ scoring: null });
@@ -125,10 +125,10 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
 describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => {
   const checkTree = () => [node("ck", "eval_run", { tested: "Places an order", passing: "Total shows £9", method: "automated", scoring: { how: "metric", target: "95%" } })];
 
-  it("draws its fields after the required ones, open because some hold a value, and shows what each holds", () => {
+  it("draws its fields on the question that asks for them, and shows what each holds (SW-08 P3)", () => {
     windowFor(checkTree(), "ck");
-    expect(screen.getByTestId("optional-toggle").getAttribute("aria-expanded")).toBe("true");
-    expect(rowNames()).toEqual(expect.arrayContaining(["Test method", "Reviewer", "Scoring method", "Model tested", "Output"]));
+    expect(screen.getAllByTestId("review-row").map((entry) => entry.textContent).join(" ")).toMatch(/How was it tested\?.*Automated/);
+    openQuestion("How was it tested?");
     expect(within(row("Test method")).getByRole("radio", { name: "Automated" }).getAttribute("aria-checked")).toBe("true");
     expect(within(row("Scoring method")).getByRole("radio", { name: "Metric against a target" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByDisplayValue("95%")).toBeTruthy();
@@ -136,19 +136,19 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("saves a choice on Save, and only the keys it owns", () => {
     const { props } = windowFor(checkTree(), "ck");
-    openRow("Reviewer");
+    openQuestion("How was it tested?");
     fireEvent.click(within(row("Reviewer")).getByRole("radio", { name: "Client" }));
     expect(props.onExtras).not.toHaveBeenCalled();
-    save();
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ck", { reviewer: "client" });
     expect(props.onExtras).toHaveBeenCalledTimes(1);
   });
 
   it("a second press on the chosen one takes the key off", () => {
     const { props } = windowFor(checkTree(), "ck");
-    openRow("Test method");
+    openQuestion("How was it tested?");
     fireEvent.click(within(row("Test method")).getByRole("radio", { name: "Automated" }));
-    save();
+    saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ck", { method: null });
   });
 
@@ -168,7 +168,7 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("a metric's Target shows only once Metric is the scoring method", () => {
     windowFor([node("ck", "eval_run", { tested: "t", passing: "p" })], "ck");
-    openRow("Scoring method");
+    openQuestion("How was it tested?");
     expect(screen.queryByRole("textbox", { name: "Target" })).toBeNull();
     fireEvent.click(within(row("Scoring method")).getByRole("radio", { name: "Metric against a target" }));
     expect(screen.getByRole("textbox", { name: "Target" })).toBeTruthy();
@@ -176,14 +176,13 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
 
   it("a team has its instructions and Orchestration pattern, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
     windowFor([node("tm", "team", { pattern: "lead" }, { children: [node("tm1", "agent_config", { system_prompt: "Lead", model: "Opus 5.5" }, { parent_id: "tm" })] })], "tm");
-    // SV-28 P1: a team's window also edits the team's own instructions; SW-07: it asks no tools or approvals of its own.
-    const questions = screen.getAllByTestId("review-row").map((entry) => entry.querySelector("label, span")?.textContent ?? entry.textContent ?? "");
+    // SW-08 P1: a team's window is the Team progression: no tools or approvals of its own; its instructions sit under the pattern.
+    const questions = screen.getAllByTestId("review-row").map((entry) => entry.textContent ?? "");
     expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
-    openQuestion("What is it called, and what is it for?");
+    expect(questions.join(" ")).toMatch(/How do they work together\?.*Lead with delegates/);
+    openQuestion("How do they work together?");
     expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
-    next();
-    openQuestion("What did it produce?");
-    expect(screen.getAllByText("Orchestration pattern").length).toBeGreaterThan(0);
+    expect((screen.getByRole("radio", { name: /Lead with delegates/ }) as HTMLInputElement).checked).toBe(true);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
     openQuestion("What did it produce?");
@@ -229,9 +228,11 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     const { props } = windowFor([...prompts(), node("sp", "system_prompt", { step: true, text: "Use {tone}", scope: "all" }, { title: "Voice" })], "sp");
     const text = screen.getByLabelText("Text") as HTMLTextAreaElement;
     expect(text.value).toBe("Use {tone}");
-    expect(screen.getByRole("group", { name: "Applies to" })).toBeTruthy();
-    expect(text.compareDocumentPosition(screen.getByTestId("optional-section")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rowNames()).toEqual(expect.arrayContaining(["Model", "Version", "Variables"]));
+    // SW-10: the text first, and Applies to a closed row with Model, Version and Variables.
+    expect(text.compareDocumentPosition(screen.getByTestId("detail-rows")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rowNames()).toEqual(expect.arrayContaining(["Applies to", "Model", "Version", "Variables"]));
+    openRow("Applies to");
+    expect(screen.getByRole("radiogroup", { name: "Applies to" })).toBeTruthy();
     fireEvent.change(text, { target: { value: "Use {tone} and {voice}" } });
     save();
     expect(props.onExtras).toHaveBeenCalledWith("sp", { text: "Use {tone} and {voice}" });
@@ -239,7 +240,8 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a system prompt's Applies to saves all, this session or the prompts ticked", () => {
     const { props } = windowFor([...prompts(), node("sp", "system_prompt", { step: true, text: "x", scope: "prompts:p1" }, { title: "Voice" })], "sp");
-    fireEvent.click(within(screen.getByRole("group", { name: "Applies to" })).getByRole("radio", { name: "All prompts" }));
+    openRow("Applies to");
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Applies to" })).getByRole("radio", { name: "All prompts" }));
     save();
     expect(props.onExtras).toHaveBeenLastCalledWith("sp", { scope: "all" });
   });
@@ -247,9 +249,11 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
   it("a dataset asks Description and Use first, then Format, Record count, Columns, Source, Sample records and Licence", () => {
     const { props } = windowFor([node("ds", "dataset", { step: true, description: "Tickets", use: "evaluation", format: "CSV" }, { title: "Tickets" })], "ds");
     expect((screen.getByLabelText(/^Description/) as HTMLTextAreaElement).value).toBe("Tickets");
-    expect(screen.getByRole("button", { name: "Evaluation" }).getAttribute("aria-pressed")).toBe("true");
-    expect(rowNames()).toEqual(["Format", "Record count", "Columns", "Source", "Sample records", "Licence"]);
+    // SW-10: Use and Format hold values, so they come first; Source is the main input.
+    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence"]);
     expect(within(row("Format")).getByDisplayValue("CSV")).toBeTruthy();
+    openRow("Use");
+    expect(screen.getByRole("button", { name: "Evaluation" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("ds", { use: "retrieval" });
@@ -271,16 +275,19 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(retrieved.textContent).toContain("Go");
     expect(retrieved.textContent).toContain("MIT · reuse permitted");
     expect(retrieved.textContent).toContain("Possibly unmaintained");
-    expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
     expect(screen.queryByText("Visibility")).toBeNull();
-    expect(rowNames()).toEqual(["Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
+    expect(rowNames()).toEqual(["Third-party repository", "Description", "Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
+    openRow("Third-party repository");
+    expect((screen.getByLabelText("Author") as HTMLInputElement).value).toBe("acme");
   });
 
   it("a repository of your own asks Visibility, Generated with and the Deployed URL, not an author", () => {
     const { props } = windowFor([node("rp", "repo", { step: true, url: "github.com/me/mine", ownership: "owned" })], "rp");
     expect(screen.getByText("Visibility")).toBeTruthy();
+    openRow("Deployed URL");
     expect(screen.getByLabelText("Deployed URL")).toBeTruthy();
     expect(screen.queryByLabelText("Author")).toBeNull();
+    openRow("Visibility");
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("rp", { visibility: "private" });
@@ -288,6 +295,7 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
 
   it("a repository's usage ticks save the whole list", () => {
     const { props } = windowFor([node("rp", "repo", { step: true, url: "github.com/acme/shop", ownership: "third_party", usage: ["copied"] })], "rp");
+    openRow("Third-party repository");
     fireEvent.click(screen.getByRole("button", { name: "Followed its documentation" }));
     save();
     expect(props.onExtras).toHaveBeenCalledWith("rp", { usage: ["copied", "docs"] });

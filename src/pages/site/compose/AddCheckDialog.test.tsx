@@ -1,10 +1,11 @@
-// CA-03 P5, CA-15 P5: Add › Check: the required fields in order, the Runs panel, the Optional section and the refusals in plain words.
+// CA-03 P5, CA-15 P5, SW-08 P3: Add › Check, the Check progression: five questions, then the review; no rate or percentage.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AddCheckDialog, CHECK_DIALOG_COPY } from "./AddCheckDialog";
-import { fieldNames, fieldNamed } from "./optionalKit";
+import { AddCheckDialog, CHECK_DIALOG_COPY, type AddCheckDialogProps } from "./AddCheckDialog";
+import { openOptional } from "./optionalKit";
+import { next, openQuestion, questionTitle } from "./progressionKit";
 
 let phone = false;
 beforeEach(() => {
@@ -13,128 +14,155 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function open() {
-  const onAdd = vi.fn();
-  const onOpenChange = vi.fn();
-  render(<AddCheckDialog open onOpenChange={onOpenChange} onAdd={onAdd} />);
-  return { onAdd, onOpenChange };
+const CHOICES = [
+  { value: "p1", label: "Step 1 · Plan the router" },
+  { value: "p2", label: "Step 2 · Build the router" },
+  { value: "session:s2", label: "Session 2 · Claude Code" },
+];
+
+function open(over: Partial<AddCheckDialogProps> = {}) {
+  const props: AddCheckDialogProps = { open: true, onOpenChange: vi.fn(), onAdd: vi.fn(), ...over };
+  render(<AddCheckDialog {...props} />);
+  return props;
 }
 
-const type = (label: string, value: string) => fireEvent.change(screen.getAllByLabelText(label).at(-1) as HTMLElement, { target: { value } });
-const add = () => screen.getByRole("button", { name: CHECK_DIALOG_COPY.add }) as HTMLButtonElement;
-const row = (name: string) => fieldNamed(name);
-const openRow = (name: string) => void fieldNamed(name);
-const status = () => screen.getByTestId("modal-status").textContent;
+const type = (label: string, value: string) => fireEvent.change(screen.getAllByLabelText(label).filter((el) => /^(INPUT|TEXTAREA)$/.test(el.tagName)).at(-1) as HTMLElement, { target: { value } });
+const nextButton = () => screen.getByTestId("progression-next") as HTMLButtonElement;
+const save = () => fireEvent.click(screen.getByTestId("progression-save"));
 
+/** Question 1 and question 3 answered, then on to the review. */
 function fill() {
   type("Test description", " Places a test order ");
   type("Pass criteria", "The total shows £9.00");
+  next();
+  next();
   type("Passed", "14");
   type("Total", "14");
+  next();
+  next();
+  next();
 }
 
-describe("Add › Check", () => {
-  it("asks the test description, the pass criteria and the runs, then keeps fourteen optional fields closed (SV-29 adds Test set, Metric, Failure types, Graders, Rounds per case and CI gate)", () => {
+describe("Add › Check, the Check progression (SW-08 P3)", () => {
+  it("asks five questions, one a screen", () => {
     open();
-    const dialog = screen.getByRole("dialog", { name: "Add a check" });
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Test of part of the build");
-    // Synth 06: each text box carries its own "Title · optional" label; the questions come in this order.
-    expect([...dialog.querySelectorAll("label")].map((label) => label.textContent).filter((text) => text !== "Title · optional").slice(0, 2)).toEqual(["Test description", "Pass criteria"]);
-    expect((screen.getByLabelText("Test description") as HTMLTextAreaElement).rows).toBe(2);
-    expect((screen.getByLabelText("Pass criteria") as HTMLTextAreaElement).rows).toBe(2);
-    expect(within(dialog).getByText("passed out of")).toBeTruthy();
-    expect(screen.getByTestId("optional-count").textContent).toBe("14 optional details");
-    expect(fieldNames()).toEqual([
-      "Test cases",
-      "Failure notes",
-      "Last used date",
-      "Test method",
-      "Reviewer",
-      "Scoring method",
-      "Model tested",
-      "Output",
-      "Test set",
-      "Metric",
-      "Failure types",
-      "Graders",
-      "Rounds per case",
-      "CI gate",
-    ]);
-    // Add is the one primary.
-    expect(dialog.querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
-    expect(document.body.textContent).not.toMatch(/What it tested|What counts as passing|When it failed|passed of\b/);
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a check · Question 1 of 5");
+    const titles = [questionTitle()];
+    type("Test description", "Places a test order");
+    type("Pass criteria", "The total shows £9.00");
+    for (let i = 0; i < 4; i += 1) {
+      next();
+      if (questionTitle() === "What happened?") {
+        type("Passed", "3");
+        type("Total", "4");
+      }
+      titles.push(questionTitle());
+    }
+    expect(titles).toEqual(["What did it test?", "How was it tested?", "What happened?", "Where can it be seen?", "Which model and version?"]);
+    next();
+    expect(screen.getAllByTestId("review-row")).toHaveLength(5);
   });
 
-  it("says the first missing thing, in order, and Add waits", () => {
+  it("the test description and pass criteria, then passed and total (or test cases), are required: Next waits", () => {
     open();
-    expect(status()).toBe("Required: Test description, Pass criteria, Rounds");
+    expect(nextButton().disabled).toBe(true);
     type("Test description", "Places a test order");
-    expect(status()).toBe("Required: Pass criteria, Rounds");
+    expect(nextButton().disabled).toBe(true);
     type("Pass criteria", "The total shows £9.00");
-    expect(status()).toBe("Required: Rounds");
-    expect(add().disabled).toBe(true);
+    expect(nextButton().disabled).toBe(false);
+    next();
+    next();
+    expect(questionTitle()).toBe("What happened?");
+    expect(nextButton().disabled).toBe(true);
     type("Passed", "14");
     type("Total", "14");
-    expect(status()).toBe("Required fields complete");
-    expect(add().disabled).toBe(false);
+    expect(nextButton().disabled).toBe(false);
   });
 
-  it("draws Runs as a panel with the pass rate in mono and a 6px bar filled to it", () => {
-    open();
-    const panel = screen.getByTestId("check-runs").children[1] as HTMLElement;
-    expect(getComputedStyle(panel).borderRadius).toBe("var(--r-panel)");
-        expect(screen.getByTestId("check-rate").textContent).toBe("");
-    type("Passed", "3");
-    type("Total", "4");
-    expect(screen.getByTestId("check-rate").textContent).toBe("75% pass rate");
-    expect(screen.getByTestId("check-bar").style.height).toBe("6px");
-    expect(screen.getByTestId("check-bar-fill").style.width).toBe("75%");
+  it("draws passed and total side by side as '38 of 40', with no rate, percentage or bar in either place", () => {
+    open({ start: "happened" });
+    type("Passed", "38");
+    type("Total", "40");
+    const block = screen.getByTestId("check-runs");
+    expect(within(block).getByText("of")).toBeTruthy();
+    expect(screen.queryByTestId("check-rate")).toBeNull();
+    expect(screen.queryByTestId("check-bar")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/%|pass rate/i);
+
+    next();
+    next();
+    next();
+    expect(screen.getAllByTestId("review-row")[2].textContent).toContain("38 of 40");
+    expect(document.body.textContent).not.toMatch(/\d%|pass rate/i);
   });
 
-  it("hands the three required answers over trimmed, with nothing else when nothing else was given", () => {
-    const { onAdd, onOpenChange } = open();
+  it("asks what it tested from the build's pieces and sessions, and opens on the step a new check tests", () => {
+    const props = open({ testsChoices: CHOICES, testsFirst: "p2" });
+    expect(screen.getByRole("button", { name: /What it tested/ }).textContent).toContain("Step 2 · Build the router");
     fill();
-    openRow("Last used date");
-    type("Last used date", "2026-10-12");
-    fireEvent.click(add());
-    expect(onAdd).toHaveBeenCalledWith({ tested: "Places a test order", passing: "The total shows £9.00", onFail: null, passed: 14, total: 14, runAt: "2026-10-12" });
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getAllByTestId("review-row")[0].textContent).toContain("Step 2 · Build the router");
+    save();
+    expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ tests: "p2" }));
   });
 
-  it("test cases stand in for the runs, which are then worked out from them", () => {
-    const { onAdd } = open();
+  it("hands over today's payload for today's answers, trimmed, with nothing new when nothing new was said", () => {
+    const props = open();
+    type("Test description", " Places a test order ");
+    type("Pass criteria", "The total shows £9.00");
+    next();
+    next();
+    type("Passed", "14");
+    type("Total", "14");
+    type("Date tested", "2026-10-12");
+    next();
+    next();
+    next();
+    save();
+    expect(props.onAdd).toHaveBeenCalledWith({ tested: "Places a test order", passing: "The total shows £9.00", onFail: null, passed: 14, total: 14, runAt: "2026-10-12" });
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("test cases stand in for passed and total, which are then worked out from them", () => {
+    const props = open();
     type("Test description", "Places a test order");
     type("Pass criteria", "The total shows £9.00");
-    openRow("Test cases");
+    next();
+    next();
     fireEvent.click(screen.getByRole("button", { name: "Add a test case" }));
     fireEvent.change(screen.getByLabelText("In of case 1"), { target: { value: "2 loaves" } });
     fireEvent.change(screen.getByLabelText("Expected of case 1"), { target: { value: "£9.00" } });
-    expect(status()).toBe("Required fields complete");
     expect((screen.getByLabelText("Passed") as HTMLInputElement).value).toBe("1");
     expect((screen.getByLabelText("Total") as HTMLInputElement).value).toBe("1");
-    expect(within(row("Test cases")).queryByText("Test cases")).toBeTruthy();
-    fireEvent.click(add());
-    expect(onAdd.mock.calls[0][0].cases).toEqual([{ input: "2 loaves", expected: "£9.00", actual: "", passed: true }]);
+    expect(screen.getByText(CHECK_DIALOG_COPY.fromCases)).toBeTruthy();
+    next();
+    next();
+    next();
+    save();
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].cases).toEqual([{ input: "2 loaves", expected: "£9.00", actual: "", passed: true }]);
   });
 
-  it("keeps failure notes, method, reviewer, scoring, model tested and output for the writer", () => {
-    const { onAdd } = open();
-    fill();
-    openRow("Failure notes");
-    type("Failure notes", " It showed £8.99. ");
-    openRow("Test method");
+  it("keeps failure notes, method, reviewer, scoring, model tested and where to see it for the writer", () => {
+    const props = open();
+    type("Test description", "Places a test order");
+    type("Pass criteria", "The total shows £9.00");
+    next();
     fireEvent.click(screen.getByRole("radio", { name: "Peer review" }));
-    openRow("Reviewer");
     fireEvent.click(screen.getByRole("radio", { name: "Client" }));
-    openRow("Scoring method");
+    expect(screen.queryByLabelText("Target")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Metric against a target" }));
     type("Target", "95% correct");
-    openRow("Model tested");
-    type("Version", "2026-09-30");
-    openRow("Output");
+    next();
+    type("Passed", "14");
+    type("Total", "14");
+    type("Failure notes", " It showed £8.99. ");
+    next();
+    expect(screen.getByText(CHECK_DIALOG_COPY.evidenceLine)).toBeTruthy();
     type("Output URL", "example.com/results");
-    fireEvent.click(add());
-    expect(onAdd).toHaveBeenCalledWith({
+    next();
+    type("Version", "2026-09-30");
+    next();
+    save();
+    expect(props.onAdd).toHaveBeenCalledWith({
       tested: "Places a test order",
       passing: "The total shows £9.00",
       onFail: "It showed £8.99.",
@@ -150,63 +178,80 @@ describe("Add › Check", () => {
     });
   });
 
-  it("scoring shows a target only for 'Metric against a target'", () => {
-    open();
-    openRow("Scoring method");
-    expect(screen.queryByLabelText("Target")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Rating" }));
-    expect(screen.queryByLabelText("Target")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Metric against a target" }));
-    expect(screen.getByLabelText("Target")).toBeTruthy();
+  it("never shows the word evidence, nor run, on any screen", () => {
+    open({ testsChoices: CHOICES });
+    const seen: string[] = [];
+    type("Test description", "x");
+    type("Pass criteria", "y");
+    for (let i = 0; i < 5; i += 1) {
+      seen.push(screen.getByRole("dialog").textContent ?? "");
+      if (questionTitle() === "What happened?") {
+        type("Passed", "1");
+        type("Total", "1");
+      }
+      next();
+    }
+    seen.push(screen.getByRole("dialog").textContent ?? "");
+    for (const text of seen) expect(text).not.toMatch(/\bevidence\b|\bruns?\b/i);
   });
 
-  it("takes one output file, or a URL, not both", () => {
-    const { onAdd } = open();
+  it("takes one file, or a URL, not both; refuses a file that holds keys, by name", () => {
+    const props = open();
     fill();
-    openRow("Output");
+    openQuestion("Where can it be seen?");
+    fireEvent.change(screen.getByTestId("check-evidence-file"), { target: { files: [new File(["x"], ".env", { type: "" })] } });
+    expect(screen.getByRole("alert").textContent).toContain("can hold keys or passwords");
     const file = new File(["x"], "results.csv", { type: "text/csv" });
     fireEvent.change(screen.getByTestId("check-evidence-file"), { target: { files: [file] } });
     expect((screen.getByLabelText("Output URL") as HTMLInputElement).disabled).toBe(true);
-    fireEvent.click(add());
-    expect(onAdd.mock.calls[0][0].evidenceFile).toBe(file);
-    expect(onAdd.mock.calls[0][0].evidence).toBeUndefined();
-  });
-
-  it("refuses an output file that holds keys, by name", () => {
-    open();
-    openRow("Output");
-    fireEvent.change(screen.getByTestId("check-evidence-file"), { target: { files: [new File(["x"], ".env", { type: "" })] } });
-    expect(screen.getByRole("alert").textContent).toContain("can hold keys or passwords");
+    next();
+    save();
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].evidenceFile).toBe(file);
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].evidence).toBeUndefined();
   });
 
   it("says why it refuses, in plain words, and adds nothing", () => {
-    const { onAdd } = open();
+    const props = open();
     fill();
+    openQuestion("What happened?");
     type("Passed", "15");
-    fireEvent.click(add());
     expect(screen.getByRole("alert").textContent).toBe("Passed: no more than total");
     type("Passed", "14");
-    openRow("Last used date");
-    type("Last used date", "2026-13-01");
-    fireEvent.click(add());
+    type("Date tested", "2026-13-01");
     expect(screen.getByRole("alert").textContent).toBe("Format: 2026-10-12");
-    type("Last used date", "");
-    openRow("Output");
-    type("Output URL", "not a url");
-    fireEvent.click(add());
-    expect(screen.getByRole("alert").textContent).toBe("Format: example.com/results");
-    expect(onAdd).not.toHaveBeenCalled();
+    next();
+    save();
+    expect(props.onAdd).not.toHaveBeenCalled();
   });
 
   it("takes only digits in the counts", () => {
-    open();
+    open({ start: "happened" });
     type("Passed", "1a4");
     expect((screen.getByLabelText("Passed") as HTMLInputElement).value).toBe("14");
   });
 
-  it("is a bottom sheet on a phone", () => {
+  it("keeps the comparison and eval harness fields under More detail on the review", () => {
+    open({ start: "review" });
+    openOptional();
+    expect(screen.getByText("Test set")).toBeTruthy();
+    expect(screen.getByText("CI gate")).toBeTruthy();
+  });
+
+  it("an old check opens on its review with every answer filled", () => {
+    open({
+      edit: { title: "Check 6", onSave: vi.fn() },
+      testsChoices: CHOICES,
+      seed: { tested: "Places a test order", passing: "£9.00", failed: "", passed: 38, total: 40, runAt: "2026-10-12", cases: [], method: "manual", reviewer: null, scoring: null, target: "", model: "", version: "", evidence: { kind: "", url: "", mediaId: null, name: null } as never, tests: "p1" },
+    });
+    expect(questionTitle()).toBe("Review");
+    const rows = screen.getAllByTestId("review-row").map((row) => row.textContent);
+    expect(rows[0]).toContain("Step 1 · Plan the router · Places a test order");
+    expect(rows[2]).toContain("38 of 40 · 2026-10-12");
+  });
+
+  it("is the step sheet on a phone", () => {
     phone = true;
     open();
-    expect(screen.getByTestId("bottom-sheet")).toBeTruthy();
+    expect(screen.getByTestId("add-check-dialog").getAttribute("data-motion")).toBe("sheet");
   });
 });

@@ -8,7 +8,10 @@
    - Applies to: All prompts, This session, or Selected prompts. Selected prompts shows a checklist of the build's prompts. It
      is stored in `scope` as `all`, `session:<key>` or `prompts:<id,id>`.
 
-   Optional: Model, Version, and Variables (each `{name}` found in the text, with a line about it, as in the prompt window). */
+   Optional: Model, Version, and Variables (each `{name}` found in the text, with a line about it, as in the prompt window).
+
+   SW-10: the text is the main input and comes first, then Name; Applies to, Model, Version and Variables are closed rows, and
+   Variables says "Worked out from the text". */
 
 import { useId, useState } from "react";
 
@@ -19,8 +22,9 @@ import { VARIABLE_DESCRIPTION_MAX, variablesFor } from "@/lib/build/tileExtras";
 
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
 import { ModelPicker } from "./ModelPicker";
-import { Block, BlockHead, FieldArea, FieldInput, Hint, MODAL_WIDTH, NARROW, OptionGrid, Row, SegmentedField } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Block, BlockHead, FieldArea, FieldInput, Hint, MainInput, MODAL_WIDTH, NARROW, OptionGrid, Row, SegmentedField } from "./modalRecipes";
+import { DetailRows } from "./OptionalRows";
+import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 
 export const SYSTEM_PROMPT_DIALOG_COPY = {
   title: "Add a system prompt",
@@ -105,51 +109,51 @@ function Form({ onAdd, onCancel, phone, prompts, session, current, edit }: Pick<
 
   return (
     <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={missing} addLabel={edit ? MODAL_COPY.save : undefined}>
-      <Row id={`${uid}-name`} label={SYSTEM_PROMPT_DIALOG_COPY.name} noRule phone={phone}>
+      <MainInput>
+        <Block noRule>
+          <BlockHead label={SYSTEM_PROMPT_DIALOG_COPY.text} htmlFor={`${uid}-text`} count={`${body.length.toLocaleString("en-GB")} / ${SYSTEM_PROMPT_TEXT_MAX.toLocaleString("en-GB")}`} />
+          <FieldArea phone={phone} tapOpens id={`${uid}-text`} rows={8} maxLength={SYSTEM_PROMPT_TEXT_MAX} value={body} placeholder={SYSTEM_PROMPT_DIALOG_COPY.textPlaceholder} onChange={(event) => setBody(event.target.value)} />
+        </Block>
+      </MainInput>
+
+      <Row id={`${uid}-name`} label={SYSTEM_PROMPT_DIALOG_COPY.name} phone={phone}>
         <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={SYSTEM_PROMPT_DIALOG_COPY.namePlaceholder} onChange={(event) => setName(event.target.value)} />
       </Row>
 
-      <Block>
-        <BlockHead label={SYSTEM_PROMPT_DIALOG_COPY.text} htmlFor={`${uid}-text`} count={`${body.length.toLocaleString("en-GB")} / ${SYSTEM_PROMPT_TEXT_MAX.toLocaleString("en-GB")}`} />
-        <FieldArea phone={phone} tapOpens id={`${uid}-text`} rows={8} maxLength={SYSTEM_PROMPT_TEXT_MAX} value={body} placeholder={SYSTEM_PROMPT_DIALOG_COPY.textPlaceholder} onChange={(event) => setBody(event.target.value)} />
-      </Block>
-
-      <Block label={SYSTEM_PROMPT_DIALOG_COPY.appliesTo}>
-        <BlockHead label={SYSTEM_PROMPT_DIALOG_COPY.appliesTo} />
-        <SegmentedField<Applies>
-          label={SYSTEM_PROMPT_DIALOG_COPY.appliesTo}
-          phone={phone}
-          items={[
-            { value: "all", label: SYSTEM_PROMPT_DIALOG_COPY.all },
-            { value: "session", label: SYSTEM_PROMPT_DIALOG_COPY.session, disabled: session === null },
-            { value: "prompts", label: SYSTEM_PROMPT_DIALOG_COPY.selected, disabled: prompts.length === 0 },
-          ]}
-          value={applies}
-          onChange={setApplies}
-        />
-        {session === null ? <Hint>{SYSTEM_PROMPT_DIALOG_COPY.noSession}</Hint> : null}
-        {prompts.length === 0 ? <Hint>{SYSTEM_PROMPT_DIALOG_COPY.noPrompts}</Hint> : null}
-        {applies === "prompts" ? (
-          <OptionGrid
-            label={SYSTEM_PROMPT_DIALOG_COPY.selected}
+      <DetailRows>
+        <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.appliesTo} summary={applies === "all" ? SYSTEM_PROMPT_DIALOG_COPY.all : applies === "session" ? SYSTEM_PROMPT_DIALOG_COPY.session : summaryOf(prompts.filter((prompt) => picked.includes(prompt.id)).map((prompt) => prompt.label)) ?? SYSTEM_PROMPT_DIALOG_COPY.selected} phone={phone}>
+          <SegmentedField<Applies>
+            label={SYSTEM_PROMPT_DIALOG_COPY.appliesTo}
             phone={phone}
-            multiple
-            columns={2}
-            items={prompts.map((prompt) => ({ value: prompt.id, label: prompt.label }))}
-            chosen={picked}
-            onPick={(id) => setPicked((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]))}
+            items={[
+              { value: "all", label: SYSTEM_PROMPT_DIALOG_COPY.all },
+              { value: "session", label: SYSTEM_PROMPT_DIALOG_COPY.session, disabled: session === null },
+              { value: "prompts", label: SYSTEM_PROMPT_DIALOG_COPY.selected, disabled: prompts.length === 0 },
+            ]}
+            value={applies}
+            onChange={setApplies}
           />
-        ) : null}
-      </Block>
-
-      <OptionalSection>
+          {session === null ? <Hint>{SYSTEM_PROMPT_DIALOG_COPY.noSession}</Hint> : null}
+          {prompts.length === 0 ? <Hint>{SYSTEM_PROMPT_DIALOG_COPY.noPrompts}</Hint> : null}
+          {applies === "prompts" ? (
+            <OptionGrid
+              label={SYSTEM_PROMPT_DIALOG_COPY.selected}
+              phone={phone}
+              multiple
+              columns={2}
+              items={prompts.map((prompt) => ({ value: prompt.id, label: prompt.label }))}
+              chosen={picked}
+              onPick={(id) => setPicked((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]))}
+            />
+          ) : null}
+        </OptionalField>
         <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.model} summary={summaryOf(model)} phone={phone}>
           <ModelPicker tool={null} anyWithoutTool value={model} onChange={setModel} phone={phone} field />
         </OptionalField>
         <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.version} description={SYSTEM_PROMPT_DIALOG_COPY.versionLine} summary={summaryOf(version)} phone={phone}>
           <FieldInput phone={phone} mono width={NARROW.version} aria-label={SYSTEM_PROMPT_DIALOG_COPY.version} maxLength={SYSTEM_PROMPT_VERSION_MAX} value={version} placeholder={SYSTEM_PROMPT_DIALOG_COPY.versionPlaceholder} onChange={(event) => setVersion(event.target.value)} />
         </OptionalField>
-        <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.variables} description={SYSTEM_PROMPT_DIALOG_COPY.variablesLine} summary={summaryOf(variables.map((variable) => `{${variable.name}}`))} phone={phone}>
+        <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.variables} description={SYSTEM_PROMPT_DIALOG_COPY.variablesLine} summary={summaryOf(variables.map((variable) => `{${variable.name}}`))} worked={variables.length > 0 ? WORKED_OUT_COPY.text : null} phone={phone}>
           {variables.length === 0 ? <Hint>{SYSTEM_PROMPT_DIALOG_COPY.noVariables}</Hint> : null}
           {variables.map((variable) => (
             <Row key={variable.name} id={`${uid}-var-${variable.name}`} label={`{${variable.name}}`} noRule phone={phone}>
@@ -164,7 +168,7 @@ function Form({ onAdd, onCancel, phone, prompts, session, current, edit }: Pick<
             </Row>
           ))}
         </OptionalField>
-      </OptionalSection>
+      </DetailRows>
       {edit?.after ? edit.after({ name, text: body, scope: { kind: "all" } }) : null}
     </ModalForm>
   );

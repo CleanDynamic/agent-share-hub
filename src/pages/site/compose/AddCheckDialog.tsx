@@ -1,27 +1,28 @@
-/* CA-03 P5, CA-15 P5, CA-15b P2: Add › "Check": a test that verifies this part of the build.
+/* CA-03 P5, CA-15 P5, CA-15b P2, SW-08 P3: Add › "Check": a test of part of the build.
 
-   Built from `modalRecipes` as the board "Add a check" draws it, 560 wide (a `BottomSheet` below 768). Required, in this
-   order, each a block:
+   Since SW-08 it is the Check progression (`ProgressionWindow`): one question per screen, then the review.
 
-   - Test description: a text area, 2 rows, 1 to 280 characters, its count at the right ("42 / 280").
-   - Pass criteria: a text area, 2 rows, 1 to 280.
-   - Runs ("Or add test cases below"): a panel with "80% pass rate" at the left and two 56-wide number fields, "{passed}
-     passed out of {total}", whole numbers from 0 to 10,000, then a 6px bar filled to the rate in `--evidence`. With test
-     cases given, the numbers are worked out from them and Runs need not be typed (today's rule, kept).
+   1. What did it test? The step, session or part of this build it tested, picked from the build's pieces with their numbers
+      (`tests`); then the test description and the pass criteria, both required.
+   2. How was it tested? Test method, reviewer, scoring method and target.
+   3. What happened? Passed and total ("38 of 40"), or worked out from the test cases (`CheckCasesField`). No rate or percentage
+      is ever drawn: readers see every filled detail, and CONNECTIVITY.md keeps scores off the page. Then failure notes and the date.
+   4. Where can it be seen? A log, a screenshot or a link (the stored `evidence`; the word never shows).
+   5. Which model and version? Optional.
 
-   Optional, in this order: Test cases, Failure notes, Last run date (typed as 2026-10-12, no browser date picker), Test method,
-   Reviewer, Scoring method, Model tested, Evidence (a URL or one file).
+   A field it refuses says why in plain words ("Passed can't be more than the total."), with the words `addCheck` refuses with.
+   Opened on a check that is there (`edit`), it opens on the review; its title, its rounds, the comparison and eval harness fields
+   and what it uses are under More detail. A check stays a step of its own (README Decision 3). */
 
-   A field it refuses says why in plain words ("Passed can't be more than the total."), with the same words `addCheck` refuses
-   with. A check is evidence the maker gives: it never touches the lamp, the plaque or a reproduction. */
-
-import { useId, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { describedModel, foundCount, foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { CHECK_FAIL_MAX, CHECK_TEXT_MAX, checkRefusal, type CheckCase, type CheckInput } from "@/lib/build/graph";
 import { comparisonPatchRefusal } from "@/lib/build/comparison";
 import { failureTypesOf } from "@/lib/build/evalHarness";
 import { MEDIA_MAX_BYTES, fileKindFor } from "@/lib/build/media";
+import type { TestsChoice } from "@/lib/build/placement";
 import {
   CHECK_METHODS,
   CHECK_METHOD_LABEL,
@@ -32,20 +33,21 @@ import {
   SCORING_LABEL,
   SCORING_TARGET_MAX,
   cleanExtras,
-  cleanUrl,
   type CheckMethod,
   type CheckReviewer,
   type ScoringHow,
 } from "@/lib/build/tileExtras";
+import { modelLabel } from "@/lib/models/registry";
 
 import { CheckCasesField, keptCases } from "./CheckCasesField";
 import { comparisonFields, harnessFields, type EvalChoices, type Extras } from "./EvalHarnessFields";
-import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
+import type { EditMode } from "./ModalFrame";
 import { EMPTY_EVIDENCE, EVIDENCE_KIND_LABEL, evidenceDraftRefusal, evidenceFromDraft, measurementLine, type EvidenceDraft, type EvidencePayload } from "@/lib/build/evidenceKinds";
 import { EvidenceControl } from "./EvidenceControl";
 import { ModelPicker } from "./ModelPicker";
-import { Alert, Block, BlockHead, Count, FieldArea, FieldInput, FileButton, FileLine, Hint, Inline, LabelText, MODAL_WIDTH, NARROW, Panel, PanelBody, RateBar, SegmentedField, Spread } from "./modalRecipes";
-import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
+import { Alert, Block, BlockHead, FieldArea, FieldInput, FileButton, FileLine, Hint, Inline, LabelText, NARROW, Row, SegmentedField } from "./modalRecipes";
+import { PickMenu } from "./PickMenu";
+import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 import { screenError } from "@/lib/auth/authMessages";
 
 export const CHECK_DIALOG_COPY = {
@@ -55,17 +57,17 @@ export const CHECK_DIALOG_COPY = {
   testedPlaceholder: "Places a test order for 2 sourdough loaves",
   passing: "Pass criteria",
   passingPlaceholder: "The total shows £9.00",
-  runs: "Rounds",
-  rateLine: (percent: number) => `${percent}% pass rate`,
+  /** SW-08: "Runs" took CS-15's out word. */
+  runs: "Passed and total",
   passed: "Passed",
   total: "Total",
-  passedOf: "passed out of",
-  passRate: "Pass rate",
+  passedOf: "of",
   fromCases: "From test cases",
   failed: "Failure notes",
   failedLine: "What failed and what changed",
   failedPlaceholder: "The total showed 0.00 until the basket was refreshed",
-  lastRun: "Last used date",
+  /** SW-08: "Last run date" took CS-15's out word. */
+  lastRun: "Date tested",
   lastRunPlaceholder: "2026-10-12",
   casesLine: "Input, expected output, actual output",
   method: "Test method",
@@ -79,7 +81,8 @@ export const CHECK_DIALOG_COPY = {
   modelTested: "Model tested",
   version: "Version",
   versionPlaceholder: "2026-09-30",
-  evidence: "Output",
+  /** SW-08: where it can be seen; the stored key is `evidence`, a word that never shows. */
+  evidence: "Where to see it",
   evidenceLine: "Log, screenshot or link",
   evidenceUrl: "Output URL",
   evidenceFile: "Upload a file",
@@ -87,13 +90,31 @@ export const CHECK_DIALOG_COPY = {
   remove: "Remove",
   add: "Add",
   cancel: "Cancel",
+  /** SW-08 P3: the Check progression's questions, in their order. */
+  questions: {
+    tests: "What did it test?",
+    how: "How was it tested?",
+    happened: "What happened?",
+    where: "Where can it be seen?",
+    model: "Which model and version?",
+  },
+  tests: "What it tested",
+  selectTests: "Select a step, session or part",
+  casesHead: "Test cases",
+  passedAnswer: (passed: number, total: number) => `${passed} of ${total}`,
+  casesAnswer: (n: number) => `${n} ${n === 1 ? "test case" : "test cases"}`,
+  moreDetail: "More detail",
 } as const;
 
-export type AddCheckInput = Omit<CheckInput, "testedStep" | "evidence"> & {
+export type AddCheckInput = Omit<CheckInput, "testedStep" | "evidence" | "tests"> & {
+  /** SW-08 P3: what it tested, as `tests` stores it; absent when not said. */
+  tests?: string;
   /** CA-15 P5, SV-30 P8: evidence is a kind and a link, a measurement or pasted output, or one file the page stores. `evidence` is what a draft stores; `evidenceDraft` is the draft itself, for the Details row. */
   evidence?: EvidencePayload | null;
   evidenceDraft?: EvidenceDraft;
   evidenceFile?: File | null;
+  /** SW-09: the builder's description, saved as the step's note once it is added. */
+  note?: string;
 };
 
 /** CA-18: what the form starts with on a check that is there. */
@@ -115,6 +136,8 @@ export interface CheckSeed {
   evidence: EvidenceDraft;
   /** SV-29: the comparison's and the eval harness's payload keys, as stored. */
   extras?: Extras;
+  /** SW-08 P3: what it tested (`tests`, else the step whose output it uses), as stored; null when it says nothing. */
+  tests?: string | null;
 }
 
 export interface AddCheckDialogProps {
@@ -125,6 +148,12 @@ export interface AddCheckDialogProps {
   edit?: EditMode<AddCheckInput>;
   /** SV-29: the tiles a comparison row can name, and the kind of the tile under test. */
   evalChoices?: EvalChoices;
+  /** SW-08 P3: what it can say it tested: the build's pieces with their numbers, and its sessions. */
+  testsChoices?: readonly TestsChoice[];
+  /** SW-08 P3: what a new check starts on: the selected step, else the last one (`testedStepOf`). */
+  testsFirst?: string | null;
+  /** A dev page's screen to open on: a question's id or "review". */
+  start?: string | null;
 }
 
 /** Why the comparison's and the eval harness's keys cannot be saved, in the writer's own words; null when they can. */
@@ -142,7 +171,28 @@ function extrasRefusal(extras: Extras, scoring: ScoringHow | null): string | nul
 /** A count as typed: digits only, and empty reads as nothing yet. */
 const countOf = (raw: string): number => (raw.trim() === "" ? Number.NaN : Number(raw));
 
-function Form({ onAdd, onCancel, phone, seed, edit, evalChoices }: Pick<AddCheckDialogProps, "onAdd" | "seed" | "edit" | "evalChoices"> & { onCancel: () => void; phone: boolean }) {
+/** What a screen holds when it opens, put back by Skip. */
+interface Held {
+  tests: string | null;
+  tested: string;
+  passing: string;
+  failed: string;
+  passed: string;
+  total: string;
+  runAt: string;
+  cases: CheckCase[];
+  method: CheckMethod | null;
+  reviewer: CheckReviewer | null;
+  scoring: ScoringHow | null;
+  target: string;
+  model: string | null;
+  version: string;
+  evidence: EvidenceDraft;
+  evidenceFile: File | null;
+}
+
+function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [], testsFirst = null, start }: Pick<AddCheckDialogProps, "onAdd" | "seed" | "edit" | "evalChoices" | "testsChoices" | "testsFirst" | "start"> & { onClose: () => void; phone: boolean }) {
+  const [tests, setTests] = useState<string | null>(edit ? (seed?.tests ?? null) : (seed?.tests ?? testsFirst));
   const [tested, setTested] = useState(seed?.tested ?? "");
   const [passing, setPassing] = useState(seed?.passing ?? "");
   const [failed, setFailed] = useState(seed?.failed ?? "");
@@ -159,32 +209,69 @@ function Form({ onAdd, onCancel, phone, seed, edit, evalChoices }: Pick<AddCheck
   const [evidence, setEvidence] = useState<EvidenceDraft>(seed?.evidence ?? EMPTY_EVIDENCE);
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [fileWrong, setFileWrong] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
   const [extras, setExtras] = useState<Extras>(seed?.extras ?? {});
+  const [description, setDescription] = useState("");
   const uid = useId();
+
+  /** SW-09: found answers into the controls; the questions they answered. */
+  const applyFound = (found: Found): string[] => {
+    const ids: string[] = [];
+    const what = foundText(found, "tested");
+    const pass = foundText(found, "passing");
+    if (what) setTested(what.slice(0, CHECK_TEXT_MAX));
+    if (pass) setPassing(pass.slice(0, CHECK_TEXT_MAX));
+    if (what || pass) ids.push("tests");
+    const how = foundOption(found, "method", CHECK_METHODS);
+    if (how) {
+      setMethod(how);
+      ids.push("how");
+    }
+    const ok = foundCount(found, "passed");
+    const of = foundCount(found, "total");
+    const fails = foundText(found, "on_fail");
+    if (ok !== null && of !== null && ok <= of) {
+      setPassed(String(ok));
+      setTotal(String(of));
+    }
+    if (fails) setFailed(fails.slice(0, CHECK_FAIL_MAX));
+    if ((ok !== null && of !== null && ok <= of) || fails) ids.push("happened");
+    const tested = describedModel(null, foundText(found, "model_tested"));
+    if (tested) {
+      setModel(tested);
+      ids.push("model");
+    }
+    return ids;
+  };
 
   const given = keptCases(cases);
   const fromCases = given.length > 0;
   const casesCount = given.filter((c) => c.passed).length;
   const shownPassed = fromCases ? String(casesCount) : passed;
   const shownTotal = fromCases ? String(given.length) : total;
-  const input = { tested, passing, onFail: failed, passed: countOf(passed), total: countOf(total), runAt, ...(fromCases ? { cases: given } : null) };
+  const counts = { tested, passing, onFail: failed, passed: countOf(passed), total: countOf(total), runAt, ...(fromCases ? { cases: given } : null) };
   // A check that is there keeps its counts as they are, so only its text and date are held to the Add rules.
-  const why = (edit ? checkRefusal({ ...input, passed: 0, total: 0, cases: undefined }) : checkRefusal(input)) ?? evidenceDraftRefusal(evidence) ?? extrasRefusal(extras, scoring);
-  const missing = missingLabels([
-    [tested.trim().length > 0, "Test description"],
-    [passing.trim().length > 0, "Pass criteria"],
-    [fromCases || (passed.trim() !== "" && total.trim() !== ""), "Rounds"],
-  ]);
+  const why = (edit ? checkRefusal({ ...counts, passed: 0, total: 0, cases: undefined }) : checkRefusal(counts)) ?? evidenceDraftRefusal(evidence) ?? extrasRefusal(extras, scoring);
 
-  const rate = (() => {
-    const p = Number(shownPassed);
-    const n = Number(shownTotal);
-    return shownPassed !== "" && shownTotal !== "" && n > 0 && p <= n ? p / n : null;
-  })();
-  const small = (value: string, set: (next: string) => void, label: string) => (
-    <FieldInput phone={phone} mono width={NARROW.count} inputMode="numeric" aria-label={label} maxLength={5} value={value} readOnly={fromCases} onChange={(event) => set(event.target.value.replace(/[^0-9]/g, ""))} />
-  );
+  const input = (): AddCheckInput => {
+    const onFail = failed.trim() || null;
+    return {
+      ...counts,
+      tested: tested.trim(),
+      passing: passing.trim(),
+      onFail,
+      runAt: runAt.trim() || null,
+      ...(method ? { method } : null),
+      ...(reviewer ? { reviewer } : null),
+      ...(scoring ? { scoring: { how: scoring, ...(scoring === "metric" && target.trim() ? { target: target.trim() } : null) } } : null),
+      ...(model?.trim() || version.trim() ? { modelTested: { model: (model ?? "").trim(), version: version.trim() } } : null),
+      ...(edit || evidenceFromDraft(evidence) || evidenceFile ? { evidenceDraft: evidence } : null),
+      ...(evidenceFile ? { evidenceFile } : null),
+      ...(!evidenceFile && evidenceFromDraft(evidence) ? { evidence: evidenceFromDraft(evidence) } : null),
+      ...(Object.keys(extras).length > 0 ? { extras } : null),
+      ...(tests ? { tests } : null),
+    };
+  };
+  const opened = useRef(JSON.stringify({ ...input(), evidenceFile: null }));
 
   const chooseEvidence = (list: FileList | null) => {
     const file = list?.[0];
@@ -198,123 +285,211 @@ function Form({ onAdd, onCancel, phone, seed, edit, evalChoices }: Pick<AddCheck
     }
   };
 
-  const submit = () => {
-    setTried(true);
-    if (why) return;
-    const onFail = failed.trim() || null;
-    (edit ? edit.onSave : (onAdd ?? (() => undefined)))({
-      ...input,
-      tested: tested.trim(),
-      passing: passing.trim(),
-      onFail,
-      runAt: runAt.trim() || null,
-      ...(method ? { method } : null),
-      ...(reviewer ? { reviewer } : null),
-      ...(scoring ? { scoring: { how: scoring, ...(scoring === "metric" && target.trim() ? { target: target.trim() } : null) } } : null),
-      ...(model?.trim() || version.trim() ? { modelTested: { model: (model ?? "").trim(), version: version.trim() } } : null),
-      ...(edit || evidenceFromDraft(evidence) || evidenceFile ? { evidenceDraft: evidence } : null),
-      ...(evidenceFile ? { evidenceFile } : null),
-      ...(!evidenceFile && evidenceFromDraft(evidence) ? { evidence: evidenceFromDraft(evidence) } : null),
-      ...(Object.keys(extras).length > 0 ? { extras } : null),
-    });
+  const snapshot = (): Held => ({ tests, tested, passing, failed, passed, total, runAt, cases, method, reviewer, scoring, target, model, version, evidence, evidenceFile });
+  const restore = (held: Held) => {
+    setTests(held.tests);
+    setTested(held.tested);
+    setPassing(held.passing);
+    setFailed(held.failed);
+    setPassed(held.passed);
+    setTotal(held.total);
+    setRunAt(held.runAt);
+    setCases(held.cases);
+    setMethod(held.method);
+    setReviewer(held.reviewer);
+    setScoring(held.scoring);
+    setTarget(held.target);
+    setModel(held.model);
+    setVersion(held.version);
+    setEvidence(held.evidence);
+    setEvidenceFile(held.evidenceFile);
   };
 
-  return (
-    <ModalForm phone={phone} onSubmit={submit} onCancel={onCancel} missing={edit ? null : missing} addLabel={edit ? MODAL_COPY.save : undefined} alert={tried && why ? why : null}>
-      {edit?.before ? edit.before(input as never) : null}
-      <Block noRule>
-        <BlockHead label={CHECK_DIALOG_COPY.tested} htmlFor={`${uid}-tested`} count={`${tested.length} / ${CHECK_TEXT_MAX}`} />
-        <FieldArea phone={phone} id={`${uid}-tested`} rows={2} maxLength={CHECK_TEXT_MAX} value={tested} placeholder={CHECK_DIALOG_COPY.testedPlaceholder} onChange={(event) => setTested(event.target.value)} />
-      </Block>
+  const small = (value: string, set: (next: string) => void, label: string) => (
+    <FieldInput phone={phone} mono width={NARROW.count} inputMode="numeric" aria-label={label} maxLength={5} value={value} readOnly={fromCases} onChange={(event) => set(event.target.value.replace(/[^0-9]/g, ""))} />
+  );
+  /** What it refuses, said under the screen's fields until it is put right. */
+  /** Adding, an answer not given yet is Next waiting, never an alert before anything is typed; a saved answer cleared still says why. */
+  const shownWhy = why && (edit || !/: required$/.test(why)) ? why : null;
+  const refused = (node: ReactNode): ReactNode => (
+    <>
+      {node}
+      {shownWhy ? <Alert>{shownWhy}</Alert> : null}
+    </>
+  );
 
-      <Block>
-        <BlockHead label={CHECK_DIALOG_COPY.passing} htmlFor={`${uid}-passing`} />
-        <FieldArea phone={phone} id={`${uid}-passing`} rows={2} maxLength={CHECK_TEXT_MAX} value={passing} placeholder={CHECK_DIALOG_COPY.passingPlaceholder} onChange={(event) => setPassing(event.target.value)} />
-      </Block>
+  const testsLabel = tests ? (testsChoices.find((choice) => choice.value === tests)?.label ?? null) : null;
+  const evidenceAnswer = [
+    evidence.kind ? EVIDENCE_KIND_LABEL[evidence.kind] : null,
+    evidenceFile?.name ?? (evidence.mediaId ? evidence.name : null),
+    evidenceFile || evidence.mediaId ? null : evidence.kind === "measurement" ? evidenceFromDraft(evidence)?.measurement && measurementLine(evidenceFromDraft(evidence)?.measurement as NonNullable<EvidencePayload["measurement"]>) : evidence.url.trim() || null,
+  ].filter(Boolean).join(" · ");
+  const counted = shownPassed !== "" && shownTotal !== "";
+  const happenedAnswer = [counted ? CHECK_DIALOG_COPY.passedAnswer(Number(shownPassed), Number(shownTotal)) : null, fromCases ? CHECK_DIALOG_COPY.casesAnswer(given.length) : null, failed.trim() || null, runAt.trim() || null].filter(Boolean).join(" · ");
 
-      <Block label={CHECK_DIALOG_COPY.runs} testId="check-runs">
-        <BlockHead label={CHECK_DIALOG_COPY.runs} />
-        {edit?.slots?.runs ?? (
-        <Panel padding="12px 14px">
-          <PanelBody>
-            <Spread>
-              <Count testId="check-rate">{rate === null ? "" : CHECK_DIALOG_COPY.rateLine(Math.round(rate * 100))}</Count>
+  const questions: ProgressionScreen<null>[] = [
+    {
+      id: "tests",
+      title: CHECK_DIALOG_COPY.questions.tests,
+      required: !edit,
+      answered: tested.trim().length > 0 && passing.trim().length > 0,
+      answer: [testsLabel, tested.trim() || null].filter(Boolean).join(" · ") || null,
+      render: () =>
+        refused(
+          <>
+            {testsChoices.length > 0 ? (
+              <Row id={`${uid}-tests`} label={CHECK_DIALOG_COPY.tests} group phone={phone} noRule>
+                <PickMenu<string> id={`${uid}-tests`} label={CHECK_DIALOG_COPY.tests} options={testsChoices.map((choice) => ({ value: choice.value, label: choice.label }))} value={tests} onChange={setTests} phone={phone} placeholder={CHECK_DIALOG_COPY.selectTests} field />
+              </Row>
+            ) : null}
+            <Block noRule={testsChoices.length === 0}>
+              <BlockHead label={CHECK_DIALOG_COPY.tested} htmlFor={`${uid}-tested`} count={`${tested.length} / ${CHECK_TEXT_MAX}`} />
+              <FieldArea phone={phone} id={`${uid}-tested`} rows={2} maxLength={CHECK_TEXT_MAX} value={tested} placeholder={CHECK_DIALOG_COPY.testedPlaceholder} onChange={(event) => setTested(event.target.value)} />
+            </Block>
+            <Block>
+              <BlockHead label={CHECK_DIALOG_COPY.passing} htmlFor={`${uid}-passing`} />
+              <FieldArea phone={phone} id={`${uid}-passing`} rows={2} maxLength={CHECK_TEXT_MAX} value={passing} placeholder={CHECK_DIALOG_COPY.passingPlaceholder} onChange={(event) => setPassing(event.target.value)} />
+            </Block>
+          </>,
+        ),
+    },
+    {
+      id: "how",
+      title: CHECK_DIALOG_COPY.questions.how,
+      answer: [method ? CHECK_METHOD_LABEL[method] : null, reviewer ? CHECK_REVIEWER_LABEL[reviewer] : null, scoring ? SCORING_LABEL[scoring] : null, scoring === "metric" ? target.trim() || null : null].filter(Boolean).join(" · ") || null,
+      render: () => (
+        <>
+          <Row id={`${uid}-method`} label={CHECK_DIALOG_COPY.method} group phone={phone} noRule>
+            <SegmentedField<CheckMethod> label={CHECK_DIALOG_COPY.method} phone={phone} items={CHECK_METHODS.map((value) => ({ value, label: CHECK_METHOD_LABEL[value] }))} value={method} onChange={(next) => setMethod((current) => (current === next ? null : next))} />
+          </Row>
+          <Row id={`${uid}-reviewer`} label={CHECK_DIALOG_COPY.reviewer} group phone={phone} top>
+            <SegmentedField<CheckReviewer> label={CHECK_DIALOG_COPY.reviewer} phone={phone} items={CHECK_REVIEWERS.map((value) => ({ value, label: CHECK_REVIEWER_LABEL[value] }))} value={reviewer} onChange={(next) => setReviewer((current) => (current === next ? null : next))} />
+          </Row>
+          <Row id={`${uid}-scoring`} label={CHECK_DIALOG_COPY.scoring} group phone={phone} top>
+            <SegmentedField<ScoringHow> label={CHECK_DIALOG_COPY.scoring} phone={phone} items={SCORING_HOWS.map((value) => ({ value, label: SCORING_LABEL[value] }))} value={scoring} onChange={(next) => setScoring((current) => (current === next ? null : next))} />
+          </Row>
+          {scoring === "metric" ? (
+            <Row id={`${uid}-target`} label={CHECK_DIALOG_COPY.target} phone={phone}>
+              <FieldInput id={`${uid}-target`} phone={phone} maxLength={SCORING_TARGET_MAX} value={target} placeholder={CHECK_DIALOG_COPY.targetPlaceholder} onChange={(event) => setTarget(event.target.value)} />
+            </Row>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: "happened",
+      title: CHECK_DIALOG_COPY.questions.happened,
+      required: !edit,
+      answered: fromCases || counted,
+      answer: happenedAnswer || null,
+      render: () =>
+        refused(
+          <>
+            <Block label={CHECK_DIALOG_COPY.runs} noRule testId="check-runs">
+              <BlockHead label={CHECK_DIALOG_COPY.runs} />
+              {edit?.slots?.runs ?? (
+                <Inline>
+                  {small(shownPassed, setPassed, CHECK_DIALOG_COPY.passed)}
+                  <LabelText>{CHECK_DIALOG_COPY.passedOf}</LabelText>
+                  {small(shownTotal, setTotal, CHECK_DIALOG_COPY.total)}
+                </Inline>
+              )}
+              {fromCases ? <Hint>{CHECK_DIALOG_COPY.fromCases}</Hint> : null}
+            </Block>
+            <Block label={CHECK_DIALOG_COPY.casesHead} testId="check-cases">
+              <BlockHead label={CHECK_DIALOG_COPY.casesHead} />
+              <Hint>{CHECK_DIALOG_COPY.casesLine}</Hint>
+              <CheckCasesField id={uid} cases={cases} phone={phone} onChange={setCases} bare failureTypes={failureTypesOf(extras.failure_types).map((type) => type.name)} />
+            </Block>
+            <Block label={CHECK_DIALOG_COPY.failed}>
+              <BlockHead label={CHECK_DIALOG_COPY.failed} htmlFor={`${uid}-failed`} />
+              <FieldArea phone={phone} id={`${uid}-failed`} rows={2} maxLength={CHECK_FAIL_MAX} value={failed} placeholder={CHECK_DIALOG_COPY.failedPlaceholder} onChange={(event) => setFailed(event.target.value)} />
+            </Block>
+            <Row id={`${uid}-date`} label={CHECK_DIALOG_COPY.lastRun} phone={phone}>
+              <FieldInput id={`${uid}-date`} phone={phone} mono width={NARROW.date} inputMode="numeric" maxLength={10} value={runAt} placeholder={CHECK_DIALOG_COPY.lastRunPlaceholder} onChange={(event) => setRunAt(event.target.value.replace(/[^0-9-]/g, ""))} />
+            </Row>
+          </>,
+        ),
+    },
+    {
+      id: "where",
+      title: CHECK_DIALOG_COPY.questions.where,
+      help: CHECK_DIALOG_COPY.evidenceLine,
+      answer: evidenceAnswer || null,
+      render: () =>
+        refused(
+          <Block label={CHECK_DIALOG_COPY.evidence} noRule testId="check-evidence">
+            <EvidenceControl draft={evidence} onChange={(next) => setEvidence(next)} phone={phone} fileChosen={Boolean(evidenceFile)} />
+            {edit ? null : (
               <Inline>
-                {small(shownPassed, setPassed, CHECK_DIALOG_COPY.passed)}
-                <LabelText>{CHECK_DIALOG_COPY.passedOf}</LabelText>
-                {small(shownTotal, setTotal, CHECK_DIALOG_COPY.total)}
+                <FileButton phone={phone} onFiles={chooseEvidence} testId="check-evidence-file" inputLabel={CHECK_DIALOG_COPY.evidenceFile} disabled={evidence.url.trim().length > 0 || evidence.kind === "measurement"}>
+                  {CHECK_DIALOG_COPY.evidenceFile}
+                </FileButton>
               </Inline>
-            </Spread>
-            <RateBar rate={rate ?? 0} />
-            {fromCases ? <Hint>{CHECK_DIALOG_COPY.fromCases}</Hint> : null}
-          </PanelBody>
-        </Panel>
-        )}
-      </Block>
+            )}
+            {evidenceFile ? <FileLine name={evidenceFile.name} removeLabel={`${CHECK_DIALOG_COPY.remove} ${evidenceFile.name}`} onRemove={() => setEvidenceFile(null)} phone={phone} /> : null}
+            {fileWrong ? <Alert>{fileWrong}</Alert> : null}
+          </Block>,
+        ),
+    },
+    {
+      id: "model",
+      title: CHECK_DIALOG_COPY.questions.model,
+      answer: [model ? modelLabel(model) || model : null, version.trim() || null].filter(Boolean).join(" · ") || null,
+      render: () => (
+        <>
+          <Block label={CHECK_DIALOG_COPY.modelTested} noRule>
+            <BlockHead label={CHECK_DIALOG_COPY.modelTested} />
+            <ModelPicker tool={null} anyWithoutTool value={model} onChange={setModel} phone={phone} field />
+          </Block>
+          <Row id={`${uid}-version`} label={CHECK_DIALOG_COPY.version} phone={phone}>
+            <FieldInput id={`${uid}-version`} phone={phone} maxLength={MODEL_VERSION_MAX} value={version} placeholder={CHECK_DIALOG_COPY.versionPlaceholder} onChange={(event) => setVersion(event.target.value)} />
+          </Row>
+        </>
+      ),
+    },
+  ];
 
-      <OptionalSection>
-        <OptionalField name="Test cases" description={CHECK_DIALOG_COPY.casesLine} summary={fromCases ? `${given.length} ${given.length === 1 ? "test case" : "test cases"}, ${casesCount} passed` : null} phone={phone}>
-          <CheckCasesField id={uid} cases={cases} phone={phone} onChange={setCases} bare failureTypes={failureTypesOf(extras.failure_types).map((type) => type.name)} />
-        </OptionalField>
+  const choices = evalChoices ?? { testedKind: "other" as const, tiles: [] };
+  const more = [
+    ...(edit?.before ? [<Block key="before" noRule>{edit.before(input() as never)}</Block>] : []),
+    ...comparisonFields({ extras, onChange: setExtras, phone, comparing: scoring === "ab", choices }),
+    ...harnessFields({ extras, onChange: setExtras, phone, comparing: scoring === "ab", choices }),
+    ...(edit?.after ? [<Block key="after">{edit.after(input() as never)}</Block>] : []),
+  ];
 
-        <OptionalField name={CHECK_DIALOG_COPY.failed} description={CHECK_DIALOG_COPY.failedLine} summary={summaryOf(failed)} phone={phone}>
-          <FieldArea phone={phone} rows={2} aria-label={CHECK_DIALOG_COPY.failed} maxLength={CHECK_FAIL_MAX} value={failed} placeholder={CHECK_DIALOG_COPY.failedPlaceholder} onChange={(event) => setFailed(event.target.value)} />
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.lastRun} summary={summaryOf(runAt)} phone={phone}>
-          <FieldInput phone={phone} mono width={NARROW.date} aria-label={CHECK_DIALOG_COPY.lastRun} inputMode="numeric" maxLength={10} value={runAt} placeholder={CHECK_DIALOG_COPY.lastRunPlaceholder} onChange={(event) => setRunAt(event.target.value.replace(/[^0-9-]/g, ""))} />
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.method} description={CHECK_DIALOG_COPY.methodLine} summary={method ? CHECK_METHOD_LABEL[method] : null} phone={phone}>
-          <SegmentedField<CheckMethod> label={CHECK_DIALOG_COPY.method} phone={phone} items={CHECK_METHODS.map((value) => ({ value, label: CHECK_METHOD_LABEL[value] }))} value={method} onChange={(next) => setMethod((current) => (current === next ? null : next))} />
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.reviewer} description={CHECK_DIALOG_COPY.reviewerLine} summary={reviewer ? CHECK_REVIEWER_LABEL[reviewer] : null} phone={phone}>
-          <SegmentedField<CheckReviewer> label={CHECK_DIALOG_COPY.reviewer} phone={phone} items={CHECK_REVIEWERS.map((value) => ({ value, label: CHECK_REVIEWER_LABEL[value] }))} value={reviewer} onChange={(next) => setReviewer((current) => (current === next ? null : next))} />
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.scoring} description={CHECK_DIALOG_COPY.scoringLine} summary={summaryOf(scoring ? SCORING_LABEL[scoring] : null, scoring === "metric" ? target : null)} phone={phone}>
-          <SegmentedField<ScoringHow> label={CHECK_DIALOG_COPY.scoring} phone={phone} items={SCORING_HOWS.map((value) => ({ value, label: SCORING_LABEL[value] }))} value={scoring} onChange={(next) => setScoring((current) => (current === next ? null : next))} />
-          {scoring === "metric" ? <FieldInput phone={phone} aria-label={CHECK_DIALOG_COPY.target} maxLength={SCORING_TARGET_MAX} value={target} placeholder={CHECK_DIALOG_COPY.targetPlaceholder} onChange={(event) => setTarget(event.target.value)} /> : null}
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.modelTested} summary={summaryOf(model, version)} phone={phone}>
-          <ModelPicker tool={null} anyWithoutTool value={model} onChange={setModel} phone={phone} field />
-          <FieldInput phone={phone} aria-label={CHECK_DIALOG_COPY.version} maxLength={MODEL_VERSION_MAX} value={version} placeholder={CHECK_DIALOG_COPY.versionPlaceholder} onChange={(event) => setVersion(event.target.value)} />
-        </OptionalField>
-
-        <OptionalField name={CHECK_DIALOG_COPY.evidence} description={CHECK_DIALOG_COPY.evidenceLine} summary={summaryOf(evidence.kind ? EVIDENCE_KIND_LABEL[evidence.kind] : null, evidenceFile?.name ?? (evidence.mediaId ? evidence.name : null), evidenceFile || evidence.mediaId ? null : evidence.kind === "measurement" ? evidenceFromDraft(evidence)?.measurement && measurementLine(evidenceFromDraft(evidence)?.measurement as NonNullable<EvidencePayload["measurement"]>) : evidence.url)} phone={phone}>
-          <EvidenceControl draft={evidence} onChange={(next) => setEvidence(next)} phone={phone} fileChosen={Boolean(evidenceFile)} />
-          {edit ? null : (
-            <Inline>
-              <FileButton phone={phone} onFiles={chooseEvidence} testId="check-evidence-file" inputLabel={CHECK_DIALOG_COPY.evidenceFile} disabled={evidence.url.trim().length > 0 || evidence.kind === "measurement"}>
-                {CHECK_DIALOG_COPY.evidenceFile}
-              </FileButton>
-            </Inline>
-          )}
-          {evidenceFile ? <FileLine name={evidenceFile.name} removeLabel={`${CHECK_DIALOG_COPY.remove} ${evidenceFile.name}`} onRemove={() => setEvidenceFile(null)} phone={phone} /> : null}
-          {fileWrong ? <Alert>{fileWrong}</Alert> : null}
-        </OptionalField>
-        {comparisonFields({ extras, onChange: setExtras, phone, comparing: scoring === "ab", choices: evalChoices ?? { testedKind: "other", tiles: [] } })}
-        {harnessFields({ extras, onChange: setExtras, phone, comparing: scoring === "ab", choices: evalChoices ?? { testedKind: "other", tiles: [] } })}
-      </OptionalSection>
-      {edit?.after ? edit.after(input as never) : null}
-    </ModalForm>
+  return (
+    <ProgressionWindow<null, Held>
+      where={edit ? edit.title : CHECK_DIALOG_COPY.title}
+      questions={questions}
+      answers={null}
+      held={Boolean(edit)}
+      start={start}
+      more={more}
+      moreLabel={CHECK_DIALOG_COPY.moreDetail}
+      snapshot={snapshot}
+      restore={restore}
+      isDirty={() => Boolean(evidenceFile) || JSON.stringify({ ...input(), evidenceFile: null }) !== opened.current}
+      onSave={() => {
+        if (why) return;
+        if (!edit && !(tested.trim() && passing.trim() && (fromCases || counted))) return;
+        const note = preparedDescription(description).text;
+        if (edit) edit.onSave(input());
+        else onAdd?.({ ...input(), ...(note ? { note } : null) });
+        onClose();
+      }}
+      onClose={onClose}
+      testId={edit ? "edit-check-dialog" : "add-check-dialog"}
+      describe={edit ? undefined : { kind: "check", text: description, onText: setDescription, apply: applyFound }}
+    />
   );
 }
 
-export function AddCheckDialog({ open, onOpenChange, onAdd, seed, edit, evalChoices }: AddCheckDialogProps) {
+export function AddCheckDialog({ open, onOpenChange, onAdd, seed, edit, evalChoices, testsChoices, testsFirst, start }: AddCheckDialogProps) {
   const phone = useIsPhone();
-  const close = () => onOpenChange(false);
-  const add = (input: AddCheckInput) => {
-    onAdd?.(input);
-    close();
-  };
-  return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : CHECK_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={CHECK_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId={edit ? "edit-check-dialog" : "add-check-dialog"}>
-      <Form seed={seed} evalChoices={evalChoices} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} onAdd={add} onCancel={close} phone={phone} />
-    </ModalShell>
-  );
+  // Each opening starts clean: the form mounts only while open.
+  if (!open) return null;
+  return <Form seed={seed} evalChoices={evalChoices} testsChoices={testsChoices} testsFirst={testsFirst} start={start} edit={edit} onAdd={onAdd} onClose={() => onOpenChange(false)} phone={phone} />;
 }
 
 export default AddCheckDialog;

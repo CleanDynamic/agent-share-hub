@@ -29,6 +29,8 @@ export interface RateStore {
 export const RATE_RULES: Record<string, RateRule> = {
   "import-github-readme": { limit: 20, windowSeconds: 3600 },
   "generate-ai-pdf": { limit: 30, windowSeconds: 3600 },
+  // SW-09: per signed-in builder, not per address (withinLimitFor).
+  "describe-step": { limit: 20, windowSeconds: 3600 },
 };
 
 /** What a handler is given to check the limit: null to go on, or the answer to send. */
@@ -67,4 +69,17 @@ export async function limitByIp(req: Request, fn: string, rule: RateRule, store:
   const res = fail(req, 429, "Too many requests. Try again later.");
   res.headers.set("Retry-After", String(rule.windowSeconds));
   return res;
+}
+
+/**
+ * SW-09: a limit per signed-in member, counted by the same store under a hash of their id (`key`), never the id itself. True
+ * while within it. If the store cannot answer, the call goes through and the failure is logged, as `limitByIp` does.
+ */
+export async function withinLimitFor(fn: string, key: string, rule: RateRule, store: RateStore): Promise<boolean> {
+  try {
+    return await store.hit(await bucketFor(fn, key), rule.limit, rule.windowSeconds);
+  } catch (err) {
+    console.error(`${fn}: the rate limit could not be checked:`, (err as Error)?.message ?? "unknown error");
+    return true;
+  }
 }

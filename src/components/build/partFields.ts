@@ -51,7 +51,8 @@ export const PART_FIELD_COPY = {
   reviewer: "Who judged it",
   scoring: "Scored by",
   modelTested: "Model tested",
-  evidence: "Output",
+  /** SW-08: a check's `evidence`, as the Check progression asks it. */
+  evidence: "Where to see it",
   cases: "Test cases",
   perRun: "Cases in each round",
   runsPerCase: "Rounds of each case",

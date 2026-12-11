@@ -102,7 +102,8 @@ import type { AddDecisionDialog as AddDecisionDialogImpl } from "./AddDecisionDi
 import type { AddRepoDialog as AddRepoDialogImpl } from "./AddRepoDialog";
 import type { AddSystemPromptDialog as AddSystemPromptDialogImpl } from "./AddSystemPromptDialog";
 import type { DecisionInput, SessionGroup } from "@/lib/build/graph";
-import { AddAgentDialog, DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
+import { DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
+import { AddAgentOrTeamDialog, type AddTeamInput } from "./AddTeamDialog";
 import { ADD_FLASH_MS, BuildList, partName, type AddAsAgentInput, type PendingAdd } from "./BuildList";
 import { useComposerScrollPadding } from "./composeChrome";
 import { dividers, suggestionKey, type ListResult, type ListSuggestion } from "./buildListModel";
@@ -114,7 +115,7 @@ import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
-import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { builtBySession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -1559,7 +1560,7 @@ function SandboxPageBody() {
     [prompts, afterWrite],
   );
   const onAddAgentOrTeam = useCallback(
-    async (input: AddAgentInput) => {
+    async ({ note, ...input }: AddAgentInput) => {
       savingSeed.current = true;
       const session = await sessionToWrite();
       const id = await prompts.addAgentOrTeam({ ...input, session }).finally(() => {
@@ -1567,6 +1568,25 @@ function SandboxPageBody() {
       });
       settleSeed(Boolean(id));
       if (!id) return;
+      // SW-09: the description the builder gave, as the step's note.
+      if (note) await prompts.setNote(id, note);
+      select(id);
+      afterWrite();
+    },
+    [prompts, afterWrite, settleSeed, sessionToWrite, select],
+  );
+
+  /** SW-08 P1: a team, made with every agent the Team progression added; then it is selected, as an agent is. */
+  const onAddTeam = useCallback(
+    async ({ note, ...input }: AddTeamInput) => {
+      savingSeed.current = true;
+      const session = await sessionToWrite();
+      const id = await prompts.addTeamOf({ ...input, session }).finally(() => {
+        savingSeed.current = false;
+      });
+      settleSeed(Boolean(id));
+      if (!id) return;
+      if (note) await prompts.setNote(id, note);
       select(id);
       afterWrite();
     },
@@ -1618,9 +1638,10 @@ function SandboxPageBody() {
   }, [steps, selectedId]);
 
   const onAddManual = useCallback(
-    async (input: AddManualStepInput) => {
+    async ({ note, ...input }: AddManualStepInput) => {
       const id = await prompts.addManual({ ...input, afterId: afterStep?.id ?? null, session: await sessionToWrite() });
       if (!id) return;
+      if (note) await prompts.setNote(id, note);
       select(id);
       afterWrite();
     },
@@ -1628,7 +1649,7 @@ function SandboxPageBody() {
   );
 
   const onAddCheck = useCallback(
-    async ({ evidenceFile, evidenceDraft, ...input }: AddCheckInput) => {
+    async ({ evidenceFile, evidenceDraft, note, ...input }: AddCheckInput) => {
       try {
         // CA-15 P5: evidence is a URL, or one file stored through the same media path as every other file.
         let evidence = input.evidence ?? null;
@@ -1638,8 +1659,12 @@ function SandboxPageBody() {
           evidence = { ...(evidenceDraft?.kind ? { kind: evidenceDraft.kind } : null), media_id: media.id, name: evidenceFile.name };
         }
         // A check uses the step it tested: the selected one, else the last agent, team or code.
-        const id = await prompts.addCheckStep({ ...input, ...(evidence ? { evidence } : null), testedStep: testedStepOf(steps, afterStep?.id ?? null), session: await sessionToWrite() });
+        // SW-08 P3: the check uses the output of the step it says it tested, when that is a step of its own; a session or a piece
+        // inside a step is said by `tests` alone.
+        const testedStep = input.tests ? (steps.some((step) => step.id === input.tests) ? input.tests : null) : testedStepOf(steps, afterStep?.id ?? null);
+        const id = await prompts.addCheckStep({ ...input, ...(evidence ? { evidence } : null), testedStep, session: await sessionToWrite() });
         if (!id) return;
+        if (note) await prompts.setNote(id, note);
         select(id);
         afterWrite();
       } catch (cause) {
@@ -1994,9 +2019,10 @@ function SandboxPageBody() {
 
   /** CA-12 P7: Add › Tool places a Tool tile at the end of the current session and selects it. */
   const onAddTool = useCallback(
-    async (input: AddToolInput) => {
+    async ({ note, ...input }: AddToolInput) => {
       const session = await sessionToWrite();
       const id = await prompts.addToolTile({ ...input, session });
+      if (id && note) await prompts.setNote(id, note);
       if (id) {
         select(id);
         setRinged((current) => ({ id, n: (current?.n ?? 0) + 1 }));
@@ -2755,6 +2781,9 @@ function SandboxPageBody() {
       actions.removeTile(id);
       afterWrite();
     },
+    onAddTeamAgent: (teamId, input) => {
+      void prompts.addAgentOrTeam({ ...input, kind: "agent", parentId: teamId }).then((id) => id && afterWrite());
+    },
     onToggleSessionPrompt: (session, row, on) => {
       if (on) {
         const real = sessions.library.find((candidate) => candidate.id === session.key);
@@ -2825,6 +2854,7 @@ function SandboxPageBody() {
     // F16: a prompt added from the composer says "Prompt added" with Undo (the history's notice, six seconds).
     prompt: (input: Parameters<typeof onAddPrompt>[0]) => track(ADDED.prompt, () => onAddPrompt(input), { notice: COMPOSER_ADDED_COPY.prompt }),
     agent: asStep(ADDED.agent, onAddAgentOrTeam),
+    team: asStep(ADDED.agent, onAddTeam),
     decision: asStep(ADDED.decision, onAddDecision),
     manual: asStep(ADDED.manual, onAddManual),
     approval: asStep(ADDED.approval, onAddManual),
@@ -3259,7 +3289,12 @@ function SandboxPageBody() {
             arriving={arriving}
             onArrived={(key, status) => {
               setArriving((current) => (current && current.key === key ? null : current));
-              if (status === "written" && arriving && arriving.key === key) setSessionSaid(arriving.count > 0 ? `Added Session ${arriving.head.number} with ${arriving.count} ${arriving.count === 1 ? "prompt" : "prompts"}.` : `Added Session ${arriving.head.number}.`);
+              if (status === "written" && arriving && arriving.key === key) {
+                /* SW-06b: the number it was given once written, not the one guessed when it was asked for. A click made before every
+                   session had loaded guessed from fewer of them, and the page said "Added Session 2" over a session drawn as Session 1. */
+                const number = shownGroups(groups).find((group) => groupKey(group) === key)?.number ?? arriving.head.number;
+                setSessionSaid(arriving.count > 0 ? `Added Session ${number} with ${arriving.count} ${arriving.count === 1 ? "prompt" : "prompts"}.` : `Added Session ${number}.`);
+              }
               if (status === "failed") setSessionSaid(arriving?.kind === "empty" ? "Couldn't make the session. Try again." : "Couldn't add the session. Try again.");
             }}
           />
@@ -3348,7 +3383,7 @@ function SandboxPageBody() {
           />
         </Suspense>
       ) : null}
-      <AddAgentDialog
+      <AddAgentOrTeamDialog
         open={addAgentOpen}
         onOpenChange={onAgentDialog}
         nextNumber={steps.length + 1}
@@ -3356,6 +3391,7 @@ function SandboxPageBody() {
         seed={agentSeed}
         inBuild={inBuild}
         onAdd={(input) => void stepOf.agent(input)}
+        onAddTeam={(input) => void stepOf.team(input)}
       />
       <AddDecisionDialog
         open={addDecisionOpen}
@@ -3388,7 +3424,7 @@ function SandboxPageBody() {
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
-      <AddCheckDialog open={addCheckOpen} onOpenChange={setAddCheckOpen} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} />
+      <AddCheckDialog open={addCheckOpen} onOpenChange={setAddCheckOpen} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={testedStepOf(steps, afterStep?.id ?? null)} />
       <AddCodeDialog open={addCodeOpen} onOpenChange={onCodeDialog} inBuild={inBuild} seed={codeSeed} onAdd={(input) => void stepOf.code(input)} />
       <AddResultDialog open={addResultOpen} onOpenChange={setAddResultOpen} inBuild={inBuild} onAdd={(input) => void stepOf.result(input)} />
       <AddToolDialog open={addToolOpen} onOpenChange={setAddToolOpen} inBuild={inBuild} onAdd={(input) => void stepOf.tool(input)} />
