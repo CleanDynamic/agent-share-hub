@@ -98,7 +98,7 @@ export function buildFixture(viewport: "desktop" | "mobile" = "desktop"): Omit<B
       },
       delta: `Δ ${page.change_summary}`,
     },
-    actions: { onCopyForAI: yes, onDownload: noop, onRebuild: noop, lineageTo: `/b2/${build.slug}/lineage` },
+    actions: { onCopyForAI: yes, onDownload: noop, onDownloadImport: noop, onRebuild: noop, lineageTo: `/b2/${build.slug}/lineage` },
     proof: {
       details: [
         { label: "Made for", value: page.made_for },

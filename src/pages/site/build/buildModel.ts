@@ -164,10 +164,13 @@ export interface BuildThreadView {
 }
 
 export interface BuildActionsView {
-  /** Puts the build on the clipboard as markdown. Resolves true when it landed. */
+  /** BP-02: puts the build's own words on the clipboard (`buildWords`). Resolves true when it landed. */
   onCopyForAI: () => Promise<boolean>;
+  /** BP-02: the build for an AI, `<slug>.md` (`buildFile`). Download's first row. */
   onDownload: () => void;
-  /** CA-04 P4: the build's session setup as a folder. Absent while the build has none: Download stays one button. */
+  /** BP-02: the build file the import page reads (`.openbuilds.json`). Download's second row. */
+  onDownloadImport: () => void;
+  /** CA-04 P4: the build's session setup as a folder. Absent while the build has none. */
   /** SV-28 P8: with a harness, the setup in that harness's layout ("Rebuild in"). */
   onDownloadSetup?: (harness?: string) => void;
   onRebuild: () => void;

@@ -235,14 +235,17 @@ describe("BuildPage (site frame)", () => {
     expect(tab("Watch it get built").getAttribute("aria-selected")).toBe("true");
   });
 
-  it("copies the build as markdown, and copies a part", async () => {
+  it("copies the build's own words (BP-02), and copies a part", async () => {
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
     await act(async () => {
       fireEvent.click(screen.getByTestId("build-copy-for-ai"));
     });
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain("# Inbox triage agent");
+    const copied = writeText.mock.calls[0][0] as string;
+    expect(copied.startsWith("Inbox triage agent\n")).toBe(true);
+    expect(copied).not.toContain("#");
+    expect(copied).not.toContain("What this file is");
 
     await act(async () => {
       fireEvent.click(within(screen.getByTestId("build-viewer")).getByRole("button", { name: "Copy" }));
@@ -250,13 +253,28 @@ describe("BuildPage (site frame)", () => {
     expect(writeText).toHaveBeenLastCalledWith("You triage a professional inbox.");
   });
 
-  it("downloads the portable file", async () => {
+  it("downloads the build for an AI as <slug>.md, and the build file to import (BP-02)", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const blobs: Blob[] = [];
+    const was = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = vi.fn((blob: Blob) => (blobs.push(blob), "blob:file"));
+    URL.revokeObjectURL = vi.fn();
     renderAt();
     await screen.findByRole("heading", { level: 1, name: "Inbox triage agent" });
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    const open = async () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Download" }), { key: "Enter" });
+      return screen.findAllByRole("menuitem");
+    };
+    fireEvent.click((await open())[0]);
     expect(click).toHaveBeenCalledTimes(1);
-    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("inbox-triage.openbuilds.json");
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("inbox-triage.md");
+    expect(blobs[0].type).toBe("text/markdown");
+    expect(await blobs[0].text()).toMatch(/^## What this file is\n/);
+    fireEvent.click((await open())[1]);
+    expect(click).toHaveBeenCalledTimes(2);
+    expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe("inbox-triage.openbuilds.json");
+    URL.createObjectURL = was.create;
+    URL.revokeObjectURL = was.revoke;
   });
 
   it("offers a signed-out reader no way to confirm: the build page has no reproduction control", async () => {

@@ -88,11 +88,13 @@ describe("BuildView on a desktop", () => {
     await act(async () => {
       fireEvent.click(within(dock).getByRole("button", { name: "Copy" }));
     });
-    fireEvent.click(within(dock).getByRole("button", { name: "Download" }));
     fireEvent.click(within(dock).getByRole("button", { name: "Rebuild" }));
     expect(onCopyForAI).toHaveBeenCalledTimes(1);
-    expect(onDownload).toHaveBeenCalledTimes(1);
     expect(onRebuild).toHaveBeenCalledTimes(1);
+    // BP-02: Download is a menu whose first row is the build for an AI.
+    fireEvent.keyDown(within(dock).getByRole("button", { name: "Download" }), { key: "Enter" });
+    fireEvent.click((await screen.findAllByRole("menuitem"))[0]);
+    expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
   it("has no reproduction column, plaque, run action or run note anywhere on the page", () => {
@@ -222,7 +224,7 @@ describe("the summary line under the title (CA-03 P8)", () => {
 });
 
 describe("Download, once the build has a session setup (CA-04 P4)", () => {
-  it("is a menu: the build as before, and the setup as a folder", async () => {
+  it("is a menu: the build for an AI, the build file to import, and the setup as a folder", async () => {
     const onDownload = vi.fn();
     const onDownloadSetup = vi.fn();
     const props = stepsProps();
@@ -233,8 +235,8 @@ describe("Download, once the build has a session setup (CA-04 P4)", () => {
     fireEvent.keyDown(trigger, { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     // SV-28 P8: then "Rebuild in", one entry per harness whose documentation was read (Claude Code is the folder itself).
-    expect(items.map((item) => item.textContent)).toEqual(["The build", "The setup, as a folder", "The setup for OpenClaw", "The setup for Hermes Agent", "The setup for Devin Desktop"]);
-    fireEvent.click(items[1]);
+    expect(items.map((item) => item.textContent)).toEqual(["The build, for an AI (.md)", "The build file, to import", "The setup, as a folder", "The setup for OpenClaw", "The setup for Hermes Agent", "The setup for Devin Desktop"]);
+    fireEvent.click(items[2]);
     expect(onDownloadSetup).toHaveBeenCalledTimes(1);
     expect(onDownloadSetup).toHaveBeenCalledWith();
     expect(onDownload).not.toHaveBeenCalled();
@@ -250,10 +252,20 @@ describe("Download, once the build has a session setup (CA-04 P4)", () => {
     expect(onDownloadSetup).toHaveBeenCalledWith("hermes-agent");
   });
 
-  it("stays one button while the build has none", () => {
-    mount(stepsProps());
-    const dock = screen.getByRole("group", { name: "Take this build" });
-    expect(within(dock).getByRole("button", { name: "Download" }).getAttribute("aria-haspopup")).toBeNull();
+  it("BP-02: is the menu of the two files while the build has none", async () => {
+    const onDownload = vi.fn();
+    const onDownloadImport = vi.fn();
+    const props = stepsProps();
+    mount({ ...props, actions: { ...props.actions, onDownload, onDownloadImport } });
+    const trigger = within(screen.getByRole("group", { name: "Take this build" })).getByRole("button", { name: "Download" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["The build, for an AI (.md)", "The build file, to import"]);
+    expect(screen.queryByText("Rebuild in")).toBeNull();
+    fireEvent.click(items[1]);
+    expect(onDownloadImport).toHaveBeenCalledTimes(1);
+    expect(onDownload).not.toHaveBeenCalled();
   });
 });
 

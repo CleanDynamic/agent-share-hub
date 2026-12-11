@@ -32,7 +32,8 @@ import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purpose
 import { approvalLabel } from "./harnessMap";
 import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
 import { effectiveSettings } from "./effectiveSettings";
-import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel } from "./graph";
+import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel, stepTitle, type Step } from "./graph";
+import { pieceLabel, sessionNumbersOf } from "./placement";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { EFFORT_LABEL } from "./tileExtras";
@@ -78,6 +79,8 @@ export interface PortableNode {
   payload: Record<string, unknown>;
   /** SW-03 P3: the number the page shows the piece by ("Step 2.3", README Decision 15), beside its path. Absent for a piece the page does not number. */
   step?: string;
+  /** BP-02: what the page calls a piece its title does not name: `pieceLabel` for a piece with no number, the step's own default title for a numbered piece with no title. Absent when the title says it. */
+  label?: string;
   /** SW-01 P5: a prompt in a session, the model and effort it ran on (`effectiveSettings`). Absent outside a session. */
   ran_with?: { model: string | null; effort: string | null };
   children: PortableNode[];
@@ -167,6 +170,8 @@ interface Context {
   ranWith?: Map<string, { model: string | null; effort: string | null }>;
   /** SW-03 P3: the page's number for each numbered piece, by node id. */
   stepById?: Map<string, string>;
+  /** BP-02: `PortableNode.label` by node id. */
+  labelById?: Map<string, string>;
 }
 
 // --- payload rewriting -------------------------------------------------------
@@ -285,11 +290,13 @@ function portableNode(node: NodeTree, path: string, context: Context): PortableN
   const nodeType = context.typesByKey.get(node.type);
   const ranWith = context.ranWith?.get(node.id);
   const step = context.stepById?.get(node.id);
+  const label = context.labelById?.get(node.id);
   return {
     path,
     ...(step ? { step } : null),
     type: node.type,
     title: node.title,
+    ...(label ? { label } : null),
     note: node.note ?? null,
     payload: rewritePayload(node.payload, fieldsOf(nodeType), context),
     ...(ranWith ? { ran_with: ranWith } : null),
@@ -366,6 +373,35 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
 }
 
 /**
+ * BP-02: what the page calls each piece its title does not name. A piece with no number is named by `pieceLabel`
+ * ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
+ * title, as the List draws it ("iht-rules-2026-27.md").
+ */
+function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): Map<string, string> {
+  const making = (record.build as { making?: unknown }).making as Making | undefined;
+  const steps = buildSteps(record.tree);
+  const defaults = new Map<string, string>();
+  const walk = (list: readonly Step[]) => {
+    for (const one of list) {
+      defaults.set(one.id, stepTitle(one));
+      walk([...one.children, ...(one.sentWith ?? [])]);
+    }
+  };
+  walk(steps);
+  const sessionNumber = sessionNumbersOf(record.tree, making && typeof making === "object" ? making : null, steps);
+  const out = new Map<string, string>();
+  const visit = (nodes: readonly NodeTree[]) => {
+    for (const node of nodes) {
+      const label = stepById.has(node.id) ? (node.title?.trim() ? null : defaults.get(node.id)) : pieceLabel(record.tree, node.id, sessionNumber);
+      if (label?.trim() && label !== node.title) out.set(node.id, label.trim());
+      visit(node.children);
+    }
+  };
+  visit(record.tree);
+  return out;
+}
+
+/**
  * A loaded build record as the portable envelope.
  *
  * Takes the record whole rather than fetching anything: the page has already
@@ -378,12 +414,22 @@ export function toPortable(record: BuildRecord, options: PortableOptions = {}): 
   indexPaths(record.tree, "", pathById);
 
   const settings = sessionSettingsOf(record);
+  const stepById = new Map([...groupPlaces(stepGroups(record.tree)).entries()].map(([id, place]) => [id, stepLabel(shownNumberOf(place))]));
+  // BP-02: a piece no step group holds (a prompt inside an agent) keeps the number the List draws it by.
+  const walkNumbers = (list: readonly Step[]) => {
+    for (const one of list) {
+      if (!stepById.has(one.id) && one.number && /^\d+(\.\d+)*$/.test(one.number) && one.id) stepById.set(one.id, stepLabel(one.number));
+      walkNumbers([...one.children, ...(one.sentWith ?? [])]);
+    }
+  };
+  walkNumbers(buildSteps(record.tree));
   const context: Context = {
     origin,
     pathById,
     typesByKey: new Map(record.nodeTypes.map((type) => [type.key, type])),
     ranWith: settings.ranWith,
-    stepById: new Map([...groupPlaces(stepGroups(record.tree)).entries()].map(([id, place]) => [id, stepLabel(shownNumberOf(place))])),
+    stepById,
+    labelById: labelsOf(record, stepById),
   };
 
   return {
@@ -643,7 +689,9 @@ export function toMarkdown(portable: PortableBuild): string {
   if (build.shape) lines.push(`- Shape: ${build.shape}`);
   if (build.made_for.length > 0) lines.push(`- Made for: ${build.made_for.join(", ")}`);
   if (build.made_with.length > 0) lines.push(`- Made with: ${build.made_with.join(", ")}`);
-  if (build.cost) lines.push(`- Cost: ${formatCost(build.cost)}`);
+  // BP-02: a build with no cost writes no Cost line, never "Cost:" with nothing after it.
+  const cost = build.cost ? formatCost(build.cost) : "";
+  if (cost) lines.push(`- Cost: ${cost}`);
   if (build.time_to_first_result !== null) {
     lines.push(`- Time to first result: ${build.time_to_first_result} minutes`);
   }
@@ -654,7 +702,7 @@ export function toMarkdown(portable: PortableBuild): string {
   lines.push("");
 
   const flat = flattenNodes(portable.nodes);
-  const titleByPath = new Map(flat.map((node) => [node.path, node.title]));
+  const titleByPath = new Map(flat.map((node) => [node.path, node.title ?? node.label ?? ""]));
   const stepByPath = new Map(flat.flatMap((node) => (node.step ? [[node.path, node.step] as const] : [])));
   const prerequisites = flat.filter((node) => node.type === "prerequisite");
   const steps = flat.filter((node) => node.type !== "prerequisite");
@@ -694,7 +742,8 @@ export function toMarkdown(portable: PortableBuild): string {
       const depth = node.path.split(".").length;
       const hashes = "#".repeat(Math.min(6, 2 + depth));
       // SW-03 P3: a piece is labelled with the number the page shows ("Step 2.3"), never its storage path.
-      lines.push(`${hashes} ${node.step ? `${node.step} · ` : `${node.path}. `}${node.title}`, "");
+      // BP-02: a piece with no title is headed by what the page calls it, never "null".
+      lines.push(`${hashes} ${node.step ? `${node.step} · ` : `${node.path}. `}${node.title ?? node.label ?? ""}`.trimEnd(), "");
       lines.push(`*${node.type}*`, "");
       if (node.note) lines.push(node.note, "");
       if (node.ran_with && (node.ran_with.model || node.ran_with.effort)) {

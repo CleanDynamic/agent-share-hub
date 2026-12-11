@@ -111,20 +111,18 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole("link", { name: /Ticket router/ })).toHaveCount(0, { timeout: 60_000 });
     });
 
-    test("3. Copy for AI: step numbers, the approvals label in one form, and none of the words that are out", async ({ page, context }) => {
+    test("3. Copy: the build's own words, step numbers, and none of the field names or the words that are out (BP-02)", async ({ page, context }) => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await openRouter(page, "/b2/router");
       // The breadcrumb's band sits over the dock at this width; the click is sent to the button itself (reported).
       await page.getByTestId("build-copy-for-ai").dispatchEvent("click");
       const text = await page.evaluate(() => navigator.clipboard.readText());
-      expect(text).toContain("## Step 1 · Plan the ticket router");
-      expect(text).toContain("## Step 2 · Ticket router");
-      expect(text).toContain("### 2.1 Instructions");
-      expect(text).toContain("### 2.2 Route a ticket");
-      expect(text).toContain("## Step 3 · Check the routes");
-      // Approvals: one label, once, in one form.
-      expect(text.match(/Approvals:/g)).toHaveLength(1);
-      expect(text).toContain("Approvals: Asks before risky actions");
+      expect(text).toContain("Step 1. Plan the ticket router\nPlan a router that sends each support ticket to billing, delivery or product.");
+      expect(text).toContain("Step 2. Ticket router\nRead each new ticket and send it to billing, delivery or product.");
+      expect(text).toMatch(/Step 2\.\d+\. Route a ticket\nRoute this ticket: my parcel is late\./);
+      expect(text).toContain("Step 3. Check the routes");
+      // BP-02: Copy is words only. The approvals and every other setting are in the downloaded file, not here.
+      expect(text).not.toMatch(/Approvals:|Text:|Model:|Session:|^#/m);
       expect(text).not.toMatch(/Autonomy|Permission mode|approval_mode/i);
       expect(text).not.toMatch(OUT);
     });

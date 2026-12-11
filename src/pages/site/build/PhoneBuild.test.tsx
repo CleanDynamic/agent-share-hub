@@ -60,7 +60,7 @@ describe("the build page on a phone (prompt 22)", () => {
     expect(screen.getByRole("link", { name: "Compare with the original" }).getAttribute("href")).toBe("/b2/a/compare/b");
   });
 
-  it("opens the Download sheet once the build has a setup: the build, the folder, then one row per harness", () => {
+  it("opens the Download sheet once the build has a setup: the .md first, the file to import, the folder, then one row per harness", () => {
     const onDownloadSetup = vi.fn();
     const onDownload = vi.fn();
     const props = stepsProps();
@@ -69,10 +69,25 @@ describe("the build page on a phone (prompt 22)", () => {
     const sheet = screen.getByRole("dialog", { name: "Download" });
     expect(within(sheet).getByText("Rebuild in")).toBeTruthy();
     const rows = within(sheet).getAllByRole("button").filter((button) => button.getAttribute("data-ui") === "phone-row");
-    expect(rows.map((row) => row.textContent)).toEqual(["The build", "The setup, as a folder", "Claude CodeHarness", "OpenClawHarness", "Hermes AgentHarness", "Devin DesktopHarness"]);
-    fireEvent.click(rows[4]);
+    expect(rows.map((row) => row.textContent)).toEqual(["The build, for an AI (.md)", "The build file, to import", "The setup, as a folder", "Claude CodeHarness", "OpenClawHarness", "Hermes AgentHarness", "Devin DesktopHarness"]);
+    fireEvent.click(rows[5]);
     expect(onDownloadSetup).toHaveBeenCalledWith("hermes-agent");
     expect(onDownload).not.toHaveBeenCalled();
+  });
+
+  it("BP-02: opens the Download sheet with the two files when the build has no setup, the .md first", () => {
+    const onDownload = vi.fn();
+    const onDownloadImport = vi.fn();
+    const props = stepsProps();
+    mount({ ...props, actions: { ...props.actions, onDownload, onDownloadImport } });
+    fireEvent.click(screen.getByTestId("build-download"));
+    const sheet = screen.getByRole("dialog", { name: "Download" });
+    expect(within(sheet).queryByText("Rebuild in")).toBeNull();
+    const rows = within(sheet).getAllByRole("button").filter((button) => button.getAttribute("data-ui") === "phone-row");
+    expect(rows.map((row) => row.textContent)).toEqual(["The build, for an AI (.md)", "The build file, to import"]);
+    fireEvent.click(rows[0]);
+    expect(onDownload).toHaveBeenCalledTimes(1);
+    expect(onDownloadImport).not.toHaveBeenCalled();
   });
 
   it("draws the sections as tabs only when there is more than Steps, and swaps the section in place", () => {
