@@ -200,3 +200,45 @@ describe("Part 3: parts on a phone", () => {
     expect(screen.getAllByTestId("key-text")[0].style.marginLeft).toBe("24px");
   });
 });
+
+describe("Part 4: Expand all", () => {
+  it("opens every part and session, then reads Collapse all, which folds every session", () => {
+    mount(inParts());
+    const toggle = () => screen.getByTestId("expand-all");
+    // A folded part opens with it.
+    fireEvent.click(screen.getAllByRole("button", { name: /^Collapse Part 2/ })[0]);
+    expect(toggle().textContent).toBe("Expand all");
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle());
+    expect(toggle().textContent).toBe("Collapse all");
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    for (const head of screen.getAllByTestId("session-head")) expect(head.hasAttribute("data-collapsed")).toBe(false);
+    expect(screen.getAllByTestId("workstream-head").every((head) => !head.hasAttribute("data-collapsed"))).toBe(true);
+    expect(screen.getAllByTestId("step-card").length).toBeGreaterThan(0);
+    fireEvent.click(toggle());
+    expect(toggle().textContent).toBe("Expand all");
+    for (const head of screen.getAllByTestId("session-head")) expect(head.getAttribute("data-collapsed")).toBe("true");
+    expect(screen.queryAllByTestId("step-card")).toHaveLength(0);
+  });
+
+  it("stands before List and Map, and leaves while the Map shows", () => {
+    const v = { ...view(KEYS), mapAvailable: true };
+    mount(v);
+    const toggle = screen.getByTestId("expand-all");
+    const lens = screen.getByRole("group", { name: "How to look at the build" });
+    expect(toggle.compareDocumentPosition(lens) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.parentElement).toBe(lens.parentElement);
+    fireEvent.click(within(lens).getByRole("button", { name: "Map" }));
+    expect(screen.queryByTestId("expand-all")).toBeNull();
+  });
+
+  it("stands at the right of the pill row on a phone", () => {
+    mount({ ...view(KEYS), mapAvailable: true }, true);
+    const toggle = screen.getByTestId("expand-all");
+    const pills = screen.getByRole("group", { name: "How to look at the build" });
+    expect(toggle.compareDocumentPosition(pills) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(toggle.style.marginRight).toBe("16px");
+    fireEvent.click(toggle);
+    expect(toggle.textContent).toBe("Collapse all");
+  });
+});

@@ -29,6 +29,8 @@ import { CodePartLine } from "../compose/CodePartLine";
 import { SessionJump, jumpTo, useCurrentSession } from "@/components/build/SessionJump";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { Segmented } from "@/components/brand/Segmented";
+import { FilterChip } from "@/components/brand/FilterChip";
+import { PHONE_MARGIN, PHONE_PILL } from "@/components/shell/chromeSize";
 import { Row } from "@/components/brand/Row";
 import { Link } from "react-router-dom";
 import { MISSING } from "./buildModel";
@@ -584,6 +586,9 @@ const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((
 const none = () => undefined;
 const no = async () => false;
 
+/** BP-03 Part 4 (BP README Decision 5): the toggle beside List and Map. */
+export const EXPAND_ALL_COPY = { expand: "Expand all", collapse: "Collapse all" } as const;
+
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   const { steps } = view;
   const local = useStepsList(view, phone);
@@ -612,6 +617,26 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
   const [foldedParts, setFoldedParts] = useState<ReadonlySet<string>>(() => new Set((partsModel?.list ?? []).filter((part) => part.view.collapsed).map((part) => part.view.key)));
+  /* BP-03 Part 4: Expand all opens every part and every session (and, with BP-04, every step in full); it then reads Collapse
+     all, which folds every session. It is pressed while every session is open. */
+  const allOpen = sessions.length > 0 && sessions.every((session) => !foldedKeys.has(session.key));
+  const toggleAll = () => {
+    if (allOpen) setFolded(new Set(sessions.map((session) => session.key)));
+    else {
+      setFolded(new Set());
+      setFoldedParts(new Set());
+    }
+  };
+  const expandAll =
+    sessions.length > 0 ? (
+      <FilterChip
+        data-testid="expand-all"
+        label={allOpen ? EXPAND_ALL_COPY.collapse : EXPAND_ALL_COPY.expand}
+        on={allOpen}
+        onClick={toggleAll}
+        style={{ background: t.module, color: t.text, fontWeight: 500, ...(phone ? { height: PHONE_PILL, minHeight: PHONE_PILL, fontSize: 14, marginRight: PHONE_MARGIN } : null) }}
+      />
+    ) : null;
   /* CA-14 P6: a build with three sessions or more has the session list for its readers; it costs them nothing, so it is always on. */
   const jumpItems = sessions.map((session) => ({ key: session.key, number: session.number, label: session.label, ...(partsModel ? { group: partsModel.titles.get(partsModel.partOf.get(session.key) ?? partsModel.list[0].view.key) } : null) }));
   const headOf = (key: string) => document.querySelector<HTMLElement>(`[data-session-key="${key}"] [data-testid="session-head"]`);
@@ -899,31 +924,45 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         <h2 data-testid="steps-meta" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
           {view.counts || "The build"}
         </h2>
-        {view.mapAvailable && phone ? (
-          <div style={{ flexBasis: "100%", margin: "-8px -16px -4px" }}>
-            <PhonePills<"list" | "map">
-              label="How to look at the build"
-              pills={[
-                { value: "list", label: "List" },
-                { value: "map", label: "Map" },
-              ]}
-              value={lens}
-              onChange={setLens}
-            />
+        {phone && (view.mapAvailable || (!map && expandAll)) ? (
+          /* BP-03 Part 4: on a phone Expand all stands at the right of the pill row, in line with the Rebuild pill's edge. */
+          <div style={{ flexBasis: `calc(100% + ${2 * PHONE_MARGIN}px)`, margin: `-8px -${PHONE_MARGIN}px -4px`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+            {view.mapAvailable ? (
+              <div style={{ minWidth: 0 }}>
+                <PhonePills<"list" | "map">
+                  label="How to look at the build"
+                  pills={[
+                    { value: "list", label: "List" },
+                    { value: "map", label: "Map" },
+                  ]}
+                  value={lens}
+                  onChange={setLens}
+                />
+              </div>
+            ) : (
+              <span />
+            )}
+            {map ? null : expandAll}
           </div>
         ) : null}
-        {view.mapAvailable && !phone ? (
-          <Segmented<"list" | "map">
-            label="How to look at the build"
-            items={[
-              { value: "list", label: "List" },
-              { value: "map", label: "Map" },
-            ]}
-            value={lens}
-            onChange={setLens}
-            size={28}
-            fontSize={13}
-          />
+        {!phone && (view.mapAvailable || (!map && expandAll)) ? (
+          /* BP-03 Part 4: on a computer Expand all stands before the List and Map control, at its height. */
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {map ? null : expandAll}
+            {view.mapAvailable ? (
+              <Segmented<"list" | "map">
+                label="How to look at the build"
+                items={[
+                  { value: "list", label: "List" },
+                  { value: "map", label: "Map" },
+                ]}
+                value={lens}
+                onChange={setLens}
+                size={28}
+                fontSize={13}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
       {map ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
