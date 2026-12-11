@@ -13,6 +13,7 @@ The README's plan file.
 - `MapCanvas` gains one optional prop for reader mode, `onPickTile`. With it, a click or Enter on a tile picks it and a double click opens it (`onOpenTile`); without it, reader mode does what it does today. The editing canvas never changes.
 - `ReaderMap` passes `onPickTile` at 1024 and up, where Details is drawn; under 1024 it does not, so a click opens the window as CS Decision 7 says.
 - The picked step shows on the Map with the Map's selection ring (`selected`), beside whatever an address selected.
+- A step picked on the Map is opened in the List with BP-06's `revealStep(id)`: its part and session open if they are folded, and it is scrolled to and lit when the List shows. Never a second way of opening.
 - The hint under the Map head reads "Click a tile for its details, double-click to read it" at 1024 and up, from the copy object.
 
 ## Part 2: Details beside the Map

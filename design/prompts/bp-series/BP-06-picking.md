@@ -23,9 +23,18 @@ The README's plan file, and one assumption to check: how `whatYouNeed` finds a h
 
 - A picked or lit row: `t.brandAccent` at 14% as its ground and an inset hairline of it at 60%, radius 12, the row padded so the light does not touch its icon. Measures in `detailsRecipes.ts`.
 - Lit steps: a 2px `t.brandAccent` ring on each step's tile in the List and on the Map, and an inset 2px ring on the head of each session that holds one (a harness's `sessions`, otherwise the sessions holding a lit step), so a folded session shows it. One place draws the light from the picked row; no tile is changed to know about picking.
+- Lighting opens nothing. A folded session shows the light on its head; it stays folded, so the page never jumps when something is picked.
 - Announce what lit through the page's live region: "Claude Code: 9 steps in 2 sessions".
 - Escape lets go of the pick.
 
-## Part 4: check
+## Part 4: opening a hidden step
 
-Tests: a row's `ids` for each kind; pressing a row lights its steps and sessions; pressing again lets go; selecting a step lights its rows; picking one clears the other; Escape; the announcement; the phone picks. Film desk-04 to desk-06 and phone-03 and phone-04's states at the four widths in both themes into `design/audits/bp/bp-06/`, each beside its picture. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+A session opens only when a step is picked while it is hidden: the step's address is opened (`#node-<id>`, SW Decision 12), or the step is picked on the Map (BP-07). Add one function in `StepsList` for it, `revealStep(id)`, and use it for the address; BP-07 reuses it.
+
+- It opens the step's part if that is folded, then the step's session, through the same state a click on the session row changes (`foldedKeys`, `foldedParts`), so it behaves the same and lasts for this visit only.
+- It then scrolls the step into view and lights it (BP-03's look for the card until it is drawn, then `go`).
+- Picking a row in What you need never calls it.
+
+## Part 5: check
+
+Tests: a row's `ids` for each kind; `#node-<id>` of a step in a folded part and a folded session opens both and rings the step; picking a row opens nothing; pressing a row lights its steps and sessions; pressing again lets go; selecting a step lights its rows; picking one clears the other; Escape; the announcement; the phone picks. Film desk-04 to desk-06 and phone-03 and phone-04's states at the four widths in both themes into `design/audits/bp/bp-06/`, each beside its picture. `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
