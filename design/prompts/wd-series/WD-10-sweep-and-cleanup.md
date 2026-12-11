@@ -21,7 +21,7 @@ For agent, check, code, decision, manual step, repository, result, retrieval, se
 
 ## Part 3: dead code
 
-Remove what the series left unused: `MODAL_PAD`, `SUBTITLE` and the subtitle props if nothing reads them, `areaStyle`'s resize, `r-field` and `r-area` if no consumer is left, `usedByOf` and the other readers WD-04 replaced, `DATASET_DIALOG_COPY` entries no window shows. List each under `Dead code seen` with what it was.
+Remove what the series left unused: `MODAL_PAD`, `SUBTITLE` and the subtitle props if nothing reads them, `areaStyle`'s resize, `r-field` and `r-area` (repoint their remaining consumers at `r-control` first, as WD-02 listed), `usedByOf` and the other readers WD-04 replaced, `DATASET_DIALOG_COPY` entries no window shows. List each under `Dead code seen` with what it was.
 
 ## Part 4: end-to-end tests and the audit table
 
