@@ -3,10 +3,11 @@
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { openSessions } from "@/test/openSessions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
-import { buildSteps, sessionGroups } from "@/lib/build/graph";
+import { buildSteps, groupKey, sessionGroups, shownGroups } from "@/lib/build/graph";
 import { buildCounts, readerSteps } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 
@@ -98,5 +99,104 @@ describe("Part 1: folded by default", () => {
     cleanup();
     mount(view(KEYS));
     expect(cards("typed-a")).toHaveLength(0);
+  });
+});
+
+describe("Part 2: one row", () => {
+  it("leads with the harness mark, then the name, the title and one line of facts, then the menu and the chevron", () => {
+    mount(view(KEYS));
+    const head = screen.getAllByTestId("session-head")[0];
+    expect(head.hasAttribute("data-reader-row")).toBe(true);
+    expect(within(head).getByTestId("session-mark").style.width).toBe("44px");
+    expect(within(head).getByTestId("session-open").textContent).toMatch(/Session\s*1\s*·\s*Claude/);
+    expect(within(head).getByTestId("session-title-text").textContent).toBe("Planning");
+    const facts = within(head).getByTestId("session-facts");
+    expect(within(facts).getByTestId("session-date").textContent).toBe("12 Oct");
+    expect(within(facts).getByTestId("session-count").textContent).toBe("2 steps");
+    expect(facts.textContent).toMatch(/12 Oct · 2 steps$/);
+    expect(within(head).getByRole("button", { name: "Session 1 options" })).toBeTruthy();
+    const chevron = within(head).getByRole("button", { name: "Expand Session 1" });
+    expect(chevron.getAttribute("aria-expanded")).toBe("false");
+    // The chevron is the row's last control, and the name, title and facts come before the menu.
+    const buttons = within(head).getAllByRole("button");
+    expect(buttons[buttons.length - 1]).toBe(chevron);
+  });
+
+  it("is the same row open, the chevron turned", () => {
+    mount(view(KEYS));
+    fireEvent.click(screen.getByRole("button", { name: "Expand Session 2" }));
+    const head = screen.getAllByTestId("session-head")[1];
+    expect(head.hasAttribute("data-reader-row")).toBe(true);
+    const chevron = within(head).getByRole("button", { name: "Collapse Session 2" });
+    expect(chevron.getAttribute("aria-expanded")).toBe("true");
+    expect(chevron.style.transform).toBe("rotate(180deg)");
+    expect(within(head).getByTestId("session-count").textContent).toBe("2 steps");
+  });
+
+  it("is 40 for the mark on a phone, where the piece menu waits while the row is folded", () => {
+    mount(view(KEYS), true);
+    const head = () => screen.getAllByTestId("session-head")[0];
+    expect(within(head()).getByTestId("session-mark").style.width).toBe("40px");
+    expect(within(head()).queryByRole("button", { name: "Session 1 options" })).toBeNull();
+    fireEvent.click(within(head()).getByRole("button", { name: "Expand Session 1" }));
+    expect(within(head()).getByRole("button", { name: "Session 1 options" })).toBeTruthy();
+  });
+
+  it("keeps the piece menu on a folded row on a computer", () => {
+    mount(view(KEYS));
+    expect(within(screen.getAllByTestId("session-head")[0]).getByRole("button", { name: "Session 1 options" })).toBeTruthy();
+  });
+
+  it("folds or opens on a click on its own space, and opens the session's window from its name", () => {
+    mount(view(KEYS));
+    const head = () => screen.getAllByTestId("session-head")[0];
+    fireEvent.click(within(head()).getByTestId("session-title-text"));
+    expect(cards("typed-a")).toHaveLength(2);
+    fireEvent.click(head());
+    expect(cards("typed-a")).toHaveLength(0);
+    fireEvent.click(within(head()).getByTestId("session-open"));
+    expect(cards("typed-a")).toHaveLength(0);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("folds and opens from the chevron by keyboard", () => {
+    mount(view(KEYS));
+    const chevron = screen.getByRole("button", { name: "Expand Session 1" });
+    chevron.focus();
+    // A native button turns Enter and Space into a click.
+    fireEvent.click(chevron);
+    expect(cards("typed-a")).toHaveLength(2);
+  });
+});
+
+/** The list fixture in two parts, as `readerAddresses.test.tsx` builds it. */
+function inParts(): BuildStepsView {
+  const { title: _t, outcome: _o, ...steps } = buildStepsFixture("list");
+  const keys = shownGroups(steps.groups ?? []).map((group) => groupKey(group));
+  const sessionsMeta = Object.fromEntries(keys.map((key, at) => [key, { tool: null, date: "", ...(at > 0 ? { workstream: "ws-b" } : null) }]));
+  return { ...steps, focus: null, making: { part_labels: "numbers", workstreams: [{ key: "ws-a", name: "Tenant portal" }, { key: "ws-b", name: "Support agent" }], sessions_meta: sessionsMeta } };
+}
+
+describe("Part 3: parts on a phone", () => {
+  it("draws a part's head as a plain label, its body 8 in, and key text at the tile's own padding", () => {
+    mount(inParts(), true);
+    const head = screen.getAllByTestId("workstream-head")[0];
+    expect(head.style.background).toBe("");
+    expect(within(head).getByTestId("workstream-label").textContent).toBe("Part 1 ·");
+    expect(within(head).getByTestId("workstream-name-text").textContent).toBe("Tenant portal");
+    expect(within(head).getByRole("button", { name: /^(Collapse|Expand) Part 1/ })).toBeTruthy();
+    expect(within(head).getByRole("button", { name: /Part 1 · Tenant portal options/ })).toBeTruthy();
+    const body = screen.getAllByTestId("workstream-body")[0];
+    expect(body.style.padding).toBe("0px 8px 8px");
+    openSessions();
+    const keyText = screen.getAllByTestId("key-text")[0];
+    expect(keyText.style.marginLeft).toBe("0px");
+  });
+
+  it("keeps the parts as they were on a computer", () => {
+    mount(inParts());
+    expect(screen.getAllByTestId("workstream-body")[0].style.padding).toBe("");
+    openSessions();
+    expect(screen.getAllByTestId("key-text")[0].style.marginLeft).toBe("24px");
   });
 });

@@ -56,7 +56,8 @@ import type { LogoKey } from "@/lib/tools/registry";
 
 import { Glyph } from "./Glyph";
 
-export type ModelMarkSize = 14 | 16 | 18 | 20 | 24 | 28;
+/** BP-03: 40 and 44 are the harness mark that leads a session row on the build page (phone and desktop). */
+export type ModelMarkSize = 14 | 16 | 18 | 20 | 24 | 28 | 40 | 44;
 
 export interface ModelMarkProps {
   tool?: string | null;

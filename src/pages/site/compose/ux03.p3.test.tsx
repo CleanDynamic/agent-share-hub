@@ -19,6 +19,7 @@ import { asMaking, type BuildStepsView } from "@/pages/site/build/buildModel";
 
 import { DRAFT, draftRow, harnessAfter, harnessBefore, mountCa20, sessionsOf } from "./ca20Harness";
 import { KEY_A, KEY_B, KEY_C, seedCa20 } from "./ca20Fixture";
+import { openSessions } from "@/test/openSessions";
 
 vi.setConfig({ testTimeout: 40_000 });
 beforeEach(harnessBefore);
@@ -146,13 +147,16 @@ function stepsView(tree: ReturnType<typeof nestNodes>, makingRaw: unknown): Buil
   } as BuildStepsView;
 }
 
-const drawPage = (view: BuildStepsView) =>
-  render(
+const drawPage = (view: BuildStepsView) => {
+  const out = render(
     <MemoryRouter>
       <StepsList view={view} phone={false} announce={() => undefined} />
       <NeedPanel view={view} onOpenOther={() => undefined} />
     </MemoryRouter>,
   );
+  openSessions();
+  return out;
+};
 
 describe("UX-03 P3: the build page's steps match the composer's List", () => {
   it("has the same step ids in the same order, the file in the same place", async () => {

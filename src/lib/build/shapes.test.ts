@@ -21,6 +21,7 @@ import { buildSummary } from "./buildSummary";
 import { isSetupPayload } from "./setup";
 import { agentModelsOf, buildSteps, checkStatus, runsLabel, usesOf, type Step } from "./graph";
 import type { Build, NodeTree } from "./types";
+import { openSessions } from "@/test/openSessions";
 
 afterEach(cleanup);
 
@@ -307,6 +308,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     const steps = readerSteps(tree, m);
     const view = { steps, results: readerResults(tree), need: whatYouNeed(steps, tree, m), counts: buildCounts(steps), map: readerMap(tree, m), mapAvailable: true, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
+    openSessions();
     const text = container.textContent ?? "";
     for (const said of ["Part of Step 2", "Part of Step 2.2", "menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
       expect(text, said).toContain(said);
@@ -330,6 +332,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     expect(steps.map((entry) => entry.step.text)).toEqual(["Review this pull request for bugs and say what to fix."]);
     const view = { steps, results: [], need: [], counts: "", map: { groups: (await import("./graph")).sessionGroups((await import("./graph")).buildSteps(tree), [], {}, (making("runs-on-github").sessions_meta ?? {}) as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null, focus: null };
     const { container } = render(createElement(MemoryRouter, null, createElement(StepsList, { view, phone: false, announce: () => undefined })));
+    openSessions();
     expect(container.querySelector('[data-testid="runs-when-line"]')?.textContent).toBe("Only when a pull request is opened");
     cleanup();
   });

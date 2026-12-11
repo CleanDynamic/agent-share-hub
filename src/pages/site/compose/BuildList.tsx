@@ -1781,7 +1781,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       ) : null}
       {showText ? (
       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
-      <KeyText phone={phone} testId="key-text">
+      <KeyText phone={phone} flush={props.reader} testId="key-text">
       <p
         ref={textRef}
         style={
@@ -2038,7 +2038,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       ) : (
         <>
         {instructions ? (
-          <KeyText phone={phone}>
+          <KeyText phone={phone} flush={props.reader}>
             <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
               {instructions}
             </span>
@@ -2215,7 +2215,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={() => <KeyText phone={props.phone}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
+      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
       link={
         steps > MANUAL_LEAN_LINES || step.mediaId ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -2251,7 +2251,7 @@ function RetrievalCard({ step, index, last, props }: { step: Step; index: number
 
 /** CA-15 P9: a system prompt as a tile: its text in two lines, with its variables as chips; what it applies to is in its type line. */
 function SystemPromptCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone}><SystemPromptTileBody step={step} /></KeyText>} />;
+  return <PlainCard step={step} index={index} last={last} props={props} noun="System prompt" body={() => <KeyText phone={props.phone} flush={props.reader}><SystemPromptTileBody step={step} /></KeyText>} />;
 }
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
@@ -2416,7 +2416,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
       {showText && criteria ? (
-        <KeyText phone={phone}>
+        <KeyText phone={phone} flush={props.reader}>
           <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>
             <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
             {criteria}
@@ -3160,7 +3160,7 @@ export function BuildList(raw: BuildListProps) {
           onColour={parts?.onColour ? (anchor) => parts.onColour?.(view.key, anchor, part.title, view.colour ?? null) : undefined}
         />
         <MentionedLine to={refTo({ kind: "workstream", id: view.key })} phone={props.phone} />
-        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : props.piece ? { ...WORKSTREAM_BODY, gap: space[3] } : WORKSTREAM_BODY}>
+        <div id={bodyId} data-testid="workstream-body" hidden={view.collapsed && !folding.parts.has(view.key)} style={{ ...(view.collapsed && folding.parts.has(view.key) ? { ...WORKSTREAM_BODY, ...foldShut(PART_GAP) } : props.piece ? { ...WORKSTREAM_BODY, gap: space[3] } : WORKSTREAM_BODY), /* BP-03 Part 3: on a phone the build page's sessions sit 8 in from the part's frame, in line with the post group. */ ...(props.phone && props.reader ? { padding: `0 ${space[2]}px ${space[2]}px` } : null) }}>
           {view.collapsed && !folding.parts.has(view.key) ? null : mine.length > 0 || (arrival.block && arrivingPart === view.key) ? (
             <>
               {mine.map((run) => drawRun(run, runs.indexOf(run), part))}

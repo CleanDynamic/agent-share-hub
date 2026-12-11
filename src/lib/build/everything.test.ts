@@ -21,6 +21,7 @@ import { sessionMapFor } from "./sessionMap";
 import { sessionsMetaOf } from "./making";
 import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed } from "./readerSteps";
 import { setupItemsOf } from "./setup";
+import { openSessions } from "@/test/openSessions";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -102,6 +103,7 @@ describe("everything at once, on the build page", () => {
 
   it("says every part", () => {
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
+    openSessions();
     const text = container.textContent ?? "";
     const said = [
       // P1 ("2 words to change before you send it") is read in the step's window from CS-04, not on the tile.
