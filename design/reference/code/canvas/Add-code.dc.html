@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add code: where it goes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#040504}
+a{color:#A4AAA5}a:hover{color:#EDEFEC}
+</style>
+</helmet>
+<div style="width:512px;min-height:620px;box-sizing:border-box;padding:32px;background:#040504;font-family:Geist,system-ui,sans-serif;color:#EDEFEC">
+<div role="dialog" aria-label="Proposed window" style="position:relative;width:448px;box-sizing:border-box;background:#1B1F1C;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.55);display:flex;flex-direction:column">
+<div style="padding:24px 24px 0;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;justify-content:space-between;height:32px"><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Add code</span><span style="display:flex;gap:8px"><button type="button" aria-label="Previous step" style="width:32px;height:32px;border-radius:6px;border:none;background:#242925;display:inline-flex;align-items:center;justify-content:center;padding:0"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A4AAA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4" /></svg></button><button type="button" aria-label="Next step" style="width:32px;height:32px;border-radius:6px;border:none;background:#242925;display:inline-flex;align-items:center;justify-content:center;padding:0"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A4AAA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg></button><button type="button" aria-label="Close" style="width:32px;height:32px;border-radius:6px;border:none;background:#242925;display:inline-flex;align-items:center;justify-content:center;padding:0"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A4AAA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></span></div>
+<h3 style="margin:0;font:500 20px/28px Geist,system-ui,sans-serif;color:#EDEFEC;overflow-wrap:anywhere">Where does it go?</h3>
+<p style="margin:0;font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Session 1 · after Step 3</p>
+</div>
+<div style="padding:24px;display:flex;flex-direction:column;gap:32px"><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:6px;background:#242925;box-shadow:inset 0 0 0 1px transparent"><span style="font:500 15px/22px Geist,system-ui,sans-serif;color:#EDEFEC">Code prompt</span><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Send code as the instruction. It becomes its own step.</span></div><div style="display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:6px;background:#323833;box-shadow:inset 0 0 0 1px #646B66"><span style="font:500 15px/22px Geist,system-ui,sans-serif;color:#EDEFEC">Send with Step 3</span><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Code sent alongside the prompt. It becomes 3.2.</span></div><div style="display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:6px;background:#242925;box-shadow:inset 0 0 0 1px transparent"><span style="font:500 15px/22px Geist,system-ui,sans-serif;color:#EDEFEC">Made by Step 3</span><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Code the harness wrote. It becomes an output tab.</span></div><div style="display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:6px;background:#242925;box-shadow:inset 0 0 0 1px transparent"><span style="font:500 15px/22px Geist,system-ui,sans-serif;color:#EDEFEC">Written by hand</span><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E">Add a manual step and attach the code to it.</span></div></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:#161917;border-radius:0 0 12px 12px"><span style="font:400 13px/20px Geist,system-ui,sans-serif;color:#8C938E"></span><button type="button" style="height:32px;padding:0 16px;border-radius:6px;border:none;background:#6BE2A0;font:500 13px/20px Geist,system-ui,sans-serif;color:#04140B">Continue</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":512,"height":620}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
