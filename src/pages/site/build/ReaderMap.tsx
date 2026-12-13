@@ -32,6 +32,9 @@ export interface ReaderMapProps {
   announce: (text: string) => void;
   /** Open the full prompt window on a step. */
   onRead: (id: string) => void;
+  /** BP-07 (BP README Decision 13): pick a step for Details. Used at 1024 and up, where Details is drawn: a click picks and a
+      double click reads. Under 1024 a click reads, as CS Decision 7 says. */
+  onPick?: (id: string) => void;
   /** Where the map starts: a session selected (a link to it, or `#session-` in the address). */
   start?: { selected: string | null } | null;
   /** Below 768 wide: the map is the stack. */
@@ -40,7 +43,7 @@ export interface ReaderMapProps {
   selected?: readonly string[];
 }
 
-export default function ReaderMap({ view, start, onRead, phone = false, selected }: ReaderMapProps) {
+export default function ReaderMap({ view, start, onRead, onPick, phone = false, selected }: ReaderMapProps) {
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   // SW-05a Part 2: what each session built, after its last step, unnumbered.
   const built = useMemo<BuiltPiece[]>(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step as Step, madeBy: piece.madeBy, session: piece.session })), [view.built]);
@@ -73,7 +76,7 @@ export default function ReaderMap({ view, start, onRead, phone = false, selected
           model={model}
           canvas={{
             width: layout.width,
-            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} built={built} mode="reader" onOpenTile={onRead} selected={selected} />,
+            node: <MapCanvas layout={layout} steps={steps as Step[]} groups={view.map.groups as SessionGroup[]} files={[...view.map.files]} making={view.making ?? {}} results={results} built={built} mode="reader" onOpenTile={onRead} onPickTile={stacked ? undefined : onPick} selected={selected} />,
           }}
         />
       </div>

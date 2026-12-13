@@ -122,6 +122,11 @@ export interface MapCanvasProps {
   onGeometry?: (layout: MapLayout, geometry: MapGeometry, measure: Measure) => void;
   /** A tile clicked in reader mode: the build page opens its Full prompt window. */
   onOpenTile?: (id: string) => void;
+  /**
+   * BP-07 (BP README Decision 13): reader mode only. Given, a click, Space or Enter on a tile picks it (the build page fills
+   * Details) and a double click opens it (`onOpenTile`). Absent, a reader's click opens the tile, as before.
+   */
+  onPickTile?: (id: string) => void;
   /** MS-07: a line in an empty box, by box id ("Drop tiles from Session 2 here"). Maker only, never saved. */
   emptyHints?: Readonly<Record<string, string>>;
   /** MS-07: said once in every box's description while editing ("Ctrl and arrows resize."). */
@@ -227,6 +232,7 @@ export function MapCanvas({
   selected = NONE,
   onSelect,
   onOpenTile,
+  onPickTile,
   onGeometry,
   emptyHints,
   boxDescription,
@@ -639,7 +645,9 @@ export function MapCanvas({
 
   const ink = inkFor(layout.background);
   const scope = useMemo(() => canvasScope(layout.background), [layout.background]);
-  const click = useCallback((id: string) => (reader ? onOpenTile?.(id) : onSelect?.(id)), [reader, onOpenTile, onSelect]);
+  const click = useCallback((id: string) => (reader ? (onPickTile ?? onOpenTile)?.(id) : onSelect?.(id)), [reader, onOpenTile, onPickTile, onSelect]);
+  /** BP-07: with a pick, a double click (or Enter on a card that opens on Enter) opens the tile. Never on the editing canvas. */
+  const openTile = reader && onPickTile ? onOpenTile : undefined;
   // MS-06: the tiles are the List's cards, each in the tab order; on the editing canvas the boxes are, and the arrow keys reach the tiles.
   useLayoutEffect(() => {
     if (!editing) return;
@@ -709,6 +717,7 @@ export function MapCanvas({
               badgeOf={badgeOf}
               selected={selected}
               onClick={click}
+              onOpen={openTile}
               onSelectBox={editing ? onSelect : undefined}
               description={editing ? boxDescription : undefined}
               onPress={editing ? onPress : undefined}
@@ -938,6 +947,7 @@ function BoxItemView({
   badgeOf,
   selected,
   onClick,
+  onOpen,
   onSelectBox,
   description,
   onPress,
@@ -971,6 +981,8 @@ function BoxItemView({
   badgeOf: (id: string) => string | undefined;
   selected: readonly string[];
   onClick: (id: string) => void;
+  /** BP-07: a reader's double click opens the tile, where a click picks it. */
+  onOpen?: (id: string) => void;
   /** Editing: the box can be selected and focused. */
   onSelectBox?: (id: string, add?: boolean) => void;
   /** MS-07: the line an empty box shows the maker. */
@@ -1149,6 +1161,7 @@ function BoxItemView({
                   tabIndex={onSelectBox ? -1 : undefined}
                   onPointerDown={onPress && exists(id) && !piece ? (event) => onPress({ tile: id }, event) : undefined}
                   onClick={onSelectBox && !step && !result && !piece ? () => onClick(id) : undefined}
+                  onDoubleClick={onOpen && (step || result || piece) ? () => onOpen(id) : undefined}
                   onKeyDown={
                     onSelectBox && !step && !result && !piece
                       ? (event) => {
@@ -1156,7 +1169,15 @@ function BoxItemView({
                           event.preventDefault();
                           onClick(id);
                         }
-                      : undefined
+                      : onOpen && (step || result || piece)
+                        ? (event) => {
+                            /* BP-07: Enter on the tile's card picks it, whatever its kind (a prompt's card leaves Enter to an opener the map has none of). */
+                            const card = event.target as HTMLElement;
+                            if (event.key !== "Enter" || (card.getAttribute("data-node-id") ?? card.getAttribute("data-tile-id")) !== id) return;
+                            event.preventDefault();
+                            onClick(id);
+                          }
+                        : undefined
                   }
                   style={{ ...tileScope, position: "absolute", left: slot.x - rect.x, top: slot.y - rect.y, width: slot.width, height: slot.height, borderRadius: SELECTION.tileRadius, ...(selected.includes(id) ? { boxShadow: SELECTION_RING } : null), ...(lifted === id ? { visibility: "hidden" } : null) }}
                 >
