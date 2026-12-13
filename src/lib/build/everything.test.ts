@@ -19,7 +19,7 @@ import { copyTogether } from "./copyTogether";
 import { buildSteps, groupKey, sessionGroups, stepRunsLabel, trainedModelOf } from "./graph";
 import { sessionMapFor } from "./sessionMap";
 import { sessionsMetaOf } from "./making";
-import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed } from "./readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "./readerSteps";
 import { setupItemsOf } from "./setup";
 import { openSessions } from "@/test/openSessions";
 
@@ -138,15 +138,6 @@ describe("everything at once, on the build page", () => {
     for (const toggle of screen.getAllByRole("button", { name: "Setup" })) fireEvent.click(toggle);
     expect(screen.getByTestId("started-with").textContent).toContain("claude --model opus --permission-mode plan --worktree fix-totals --max-turns 8");
     expect(screen.getAllByTestId("setup-loaded").map((group) => group.getAttribute("aria-label"))).toEqual(["At the start", "Only when needed"]);
-  });
-
-  it("puts the words in square brackets in Copy for AI, and says the run, the model and the trained model", () => {
-    const md = stepsMarkdown({ title: "T" }, reader, view.results);
-    expect(md).toContain("[Ada's Bakery]");
-    expect(md).toContain("Started with:");
-    expect(md).toContain("Model: Muse Spark Open · 4-bit · on my own computer.");
-    expect(md).toContain("changes its checklist each round");
-    expect(md).toContain("A trained model, based on Muse Spark Open, trained on 1,200 rows of ratings.csv. Rated answers, ranked by me.");
   });
 
   it("hides the cost from readers until Show readers is on", () => {

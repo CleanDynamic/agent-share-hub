@@ -39,7 +39,7 @@ function providers(node: ReactElement): ReactElement {
 }
 
 const row = (props: Partial<Parameters<typeof EngagementRow>[0]> = {}) =>
-  providers(<EngagementRow variant="page" build={BUILD} {...ENGAGEMENT} {...props} />);
+  providers(<EngagementRow variant="card" build={BUILD} {...ENGAGEMENT} {...props} />);
 
 /** The source with its comments taken out, so a claim about code is not tripped by prose. */
 const code = readFileSync(resolve(process.cwd(), "src/components/social/EngagementRow.tsx"), "utf8")
@@ -57,10 +57,10 @@ describe("the engagement row's source", () => {
 });
 
 describe("the engagement row's glyphs", () => {
-  it("draws heart, comment, save and share from the glyph table", () => {
+  it("draws heart, comment and save from the glyph table", () => {
     const doc = staticDoc(row());
     const paths = [...doc.querySelectorAll("[data-engagement-icon] path")].map((path) => path.getAttribute("d"));
-    expect(paths).toEqual([GLYPHS.heart, GLYPHS.comment, GLYPHS.save, GLYPHS.share]);
+    expect(paths).toEqual([GLYPHS.heart, GLYPHS.comment, GLYPHS.save]);
   });
 
   it("sets no opacity and no opacity transition in any rendered style", () => {
@@ -85,10 +85,10 @@ describe("withRebuild", () => {
     expect(link).toHaveTextContent("2");
   });
 
-  it("orders the row Comment, Rebuild, Like, Save, Share", () => {
+  it("orders the row Comment, Rebuild, Like, Save", () => {
     const doc = staticDoc(row({ withRebuild: true }));
     const order = [...doc.querySelectorAll("[data-engagement-action]")].map((el) => el.getAttribute("data-engagement-action"));
-    expect(order).toEqual(["comment", "rebuild", "like", "save", "share"]);
+    expect(order).toEqual(["comment", "rebuild", "like", "save"]);
   });
 
   it("says 1 rebuild in the singular", () => {
@@ -96,7 +96,7 @@ describe("withRebuild", () => {
     expect(screen.getByRole("link", { name: "Rebuild, 1 rebuild" })).toBeInTheDocument();
   });
 
-  it("without it the row is Like, Comment, Save, Share and has no link", () => {
+  it("without it the row is Like, Comment, Save and has no link", () => {
     render(row());
     const actions = within(screen.getByTestId("engagement-row"));
     expect(actions.queryByRole("link")).toBeNull();
@@ -105,7 +105,6 @@ describe("withRebuild", () => {
       "Like",
       "Comment",
       "Save",
-      "Share",
     ]);
   });
 });

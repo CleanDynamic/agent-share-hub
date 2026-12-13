@@ -1,12 +1,12 @@
 // SW-01 P5: every reader of a step's model, effort or approvals reads it through `effectiveSettings` or `sessionApprovals`
-// (README Decision 18): Copy for AI and the export, the rebuild's change lines, the trust line and the setup folder.
+// (README Decision 18): the export, the rebuild's change lines, the trust line and the setup folder.
 
 import { describe, expect, it } from "vitest";
 
 import type { Json } from "@/integrations/supabase/types";
 
 import { toMarkdown, toPortable } from "./portable";
-import { readerSteps, stepsMarkdown } from "./readerSteps";
+import { readerSteps } from "./readerSteps";
 import { changeSet, serialiseChangeSet } from "./rebuild";
 import { setupFolder, setupFolderFor } from "./setupFolder";
 import { harnessEntry } from "./harnessMap";
@@ -32,15 +32,7 @@ const tree = [
 const record = (made: Making, nodes: NodeTree[] = tree, slug = "router"): BuildRecord =>
   ({ build: { id: slug, slug, title: "Router", outcome: null, making: made } as unknown as Build, tree: nodes, tray: [], events: [], nodeTypes: [] }) as BuildRecord;
 
-describe("Copy for AI and the export", () => {
-  it("Copy for AI says the session's effort and approvals once, and the prompt that ran on another model says so", () => {
-    const text = stepsMarkdown({ title: "Router" }, readerSteps(tree, making()));
-    expect(text.match(/Reasoning effort: high\./g)).toHaveLength(1);
-    expect(text.match(/Approvals: Asks before risky actions · acceptEdits\./g)).toHaveLength(1);
-    expect(text).toContain("Model: Opus 5.5 · reasoning effort low.");
-    // The first prompt ran on the session's model: nothing is said about it.
-    expect(text.indexOf("Model: Opus 5.5")).toBeGreaterThan(text.indexOf("Plan it"));
-  });
+describe("the export", () => {
 
   it("the export carries each prompt's effective model and effort, and the session's own facts once", () => {
     const portable = toPortable(record(making()), { exportedAt: new Date("2026-12-01T00:00:00Z") });

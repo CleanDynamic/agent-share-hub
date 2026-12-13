@@ -8,7 +8,7 @@ vi.mock("./nodes", () => ({ upsertNode: (...a: unknown[]) => upsertNode(...a), g
 import { copyTogether } from "./copyTogether";
 import { savePromptText, setPromptChanges } from "./composePrompts";
 import { buildSteps } from "./graph";
-import { readerSteps, stepsMarkdown } from "./readerSteps";
+import { readerSteps } from "./readerSteps";
 import type { BuildNode, NodeTree } from "./types";
 
 const TEXT = "Write a welcome email for Ada's Bakery.";
@@ -34,12 +34,6 @@ describe("the three copies", () => {
   it("Copy together puts them in square brackets", () => {
     const [one] = buildSteps(tree());
     expect(copyTogether(one)).toContain("Write a welcome email for [Ada's Bakery].");
-  });
-  it("Copy for AI puts them in square brackets", () => {
-    const steps = readerSteps(tree(), null);
-    const markdown = stepsMarkdown({ title: "T" }, steps);
-    expect(markdown).toContain("for [Ada's Bakery].");
-    expect(markdown).toContain("No change here.");
   });
 });
 

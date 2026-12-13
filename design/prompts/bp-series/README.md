@@ -50,17 +50,19 @@ One more for this series:
 
 ## Order
 
-| Prompt | What it does | Migration |
-| --- | --- | --- |
-| BP-00 | Foundation: the fixture in `e2e/build-page/` and the dev kit, an audit of the page's head, sessions, What you need and Map, the baseline pictures | no |
-| BP-01 | The head: the title folds, the title and post open by default, the breadcrumb clears the title, Copy, Download, Save, Share and Lineage as pills, no Like or Comment | no |
-| BP-02 | Copy says the build's words; Download gives the Markdown file for an AI | no |
-| BP-03 | Every session one row, folded by default, with its harness mark; part heads on a phone; Expand all | no |
-| BP-04 | A step shown in full in place, with Show all and Show less | no |
-| BP-05 | What you need grouped by kind, each row with its logo | no |
-| BP-06 | Picking: What you need and the steps light each other | no |
-| BP-07 | The Map with Details: a click fills Details, a double click opens | no |
-| BP-08 | Words, cleanup, audits and end-to-end tests | no |
+| Prompt | What it does | Migration | Done |
+| --- | --- | --- | --- |
+| BP-00 | Foundation: the fixture in `e2e/build-page/` and the dev kit, an audit of the page's head, sessions, What you need and Map, the baseline pictures | no | #591 |
+| BP-01 | The head: the title folds, the title and post open by default, the breadcrumb clears the title, Copy, Download, Save, Share and Lineage as pills, no Like or Comment | no | #592 |
+| BP-02 | Copy says the build's words; Download gives the Markdown file for an AI | no | #593 |
+| BP-03 | Every session one row, folded by default, with its harness mark; part heads on a phone; Expand all | no | #594 |
+| BP-04 | A step shown in full in place, with Show all and Show less | no | #595 |
+| BP-05 | What you need grouped by kind, each row with its logo | no | #597 |
+| BP-06 | Picking: What you need and the steps light each other | no | #598 |
+| BP-07 | The Map with Details: a click fills Details, a double click opens | no | #599 |
+| BP-08 | Words, cleanup, audits and end-to-end tests | no | BP-08 words and cleanup |
+
+**The series is closed.** BP-08 wrote the final audit (`design/audits/bp/final.md`), the end-to-end walk (`e2e/build-page/build-page.spec.ts`) and the hand-off to an interactions series (`design/audits/bp/interactions.md`).
 
 BP-01 and BP-02 touch the head; BP-03 and BP-04 the List; BP-05 to BP-07 What you need and the Map. Once BP-00 has merged, the three pairs can run on separate branches. Within each, run in order. BP-06 needs BP-05; BP-07 needs BP-06's shared selection. BP-08 runs last.
 

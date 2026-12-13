@@ -9,7 +9,7 @@ const upsertNode = vi.fn();
 vi.mock("@/lib/build/nodes", () => ({ upsertNode: (...a: unknown[]) => upsertNode(...a), getNodeTree: vi.fn(), reorderNodes: vi.fn(), deleteNode: vi.fn() }));
 
 import { buildSteps, changesEachRoundClause, setAgentNotes, stepRunsLabel } from "@/lib/build/graph";
-import { readerSteps, stepsMarkdown } from "@/lib/build/readerSteps";
+import { readerSteps } from "@/lib/build/readerSteps";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 
 import { BuildList } from "./BuildList";
@@ -148,10 +148,9 @@ describe("the lines", () => {
     expect(screen.getByTestId("runs-line").textContent).not.toContain("each round");
   });
 
-  it("is in the build page's data and Copy for AI", () => {
+  it("is in the build page's data", () => {
     const tree = agent({ changes_each_round: "its checklist" });
     const [entry] = readerSteps(tree, null);
     expect(entry.runs).toBe("Again until the review has no changes · at most 3 times · changes its checklist each round");
-    expect(stepsMarkdown({ title: "T" }, [entry])).toContain("changes its checklist each round");
   });
 });

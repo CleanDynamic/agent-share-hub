@@ -165,7 +165,7 @@ export interface BuildThreadView {
 
 export interface BuildActionsView {
   /** BP-02: puts the build's own words on the clipboard (`buildWords`). Resolves true when it landed. */
-  onCopyForAI: () => Promise<boolean>;
+  onCopy: () => Promise<boolean>;
   /** BP-02: the build for an AI, `<slug>.md` (`buildFile`). Download's first row. */
   onDownload: () => void;
   /** BP-02: the build file the import page reads (`.openbuilds.json`). Download's second row. */

@@ -44,7 +44,7 @@ README Decision 18. The new keys (`app.transport`, `account`, `purpose`, `starts
 
 - **Activity** (`activityModel.ts`, `ActivityPage.tsx`) reads `starts` and `finishes` through `runsLabel`, falling back to `runs` for older agents. Its run wording takes CS-15's replacement.
 - **The trust line** (`trustBoundary.ts`) reads `account` beside the permission: Read and write with "The builder's own account" is what `delegated` means today.
-- **Copy for AI and the export** (`portable.ts`, `toMarkdown`, `copyText.ts`) write each new key under its label.
+- **The export** (`portable.ts`, `toMarkdown`, `copyText.ts`) write each new key under its label.
 - **Comparing** (`changeSet`, `serialiseChangeSet`, `matchNodes`). A change to any new key is a change to the step, with its own Δ line ("Δ Changed when Ticket router starts"). A suggestion that changes only one new key shows that change, and Use this keeps it.
 - **Builds filters** (BF series), if they filter by tool connection or agent behaviour, read the new keys.
 

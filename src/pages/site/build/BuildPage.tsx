@@ -1250,7 +1250,7 @@ function BuildPageBody() {
         }}
         actions={{
           // BP-02: Copy is the build's own words; Download is the Markdown file for an AI, or the file to import.
-          onCopyForAI: () => copyText(buildWords(toPortable(record), threadPosts)),
+          onCopy: () => copyText(buildWords(toPortable(record), threadPosts)),
           onDownload: () => downloadBuildFile(record, threadPosts),
           onDownloadImport: () => downloadPortable(record),
           ...(setupItems.length > 0 || hasRuntime || setupRepos.length > 0 ? { onDownloadSetup: (harness?: string) => void downloadSetup(build.slug, setupItems, (reader?.steps ?? []).map((entry) => entry.step), harness, build.making, setupRepos) } : null),

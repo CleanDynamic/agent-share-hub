@@ -39,7 +39,7 @@ A check stays a step of its own. Its place line names what it tested ("Tests Ste
 
 ## Part 4: the rest of the site
 
-As SW-07's, for `on_finish`, `who`, `outcome` and `tests`: Copy for AI and the export, `changeSet` and `serialiseChangeSet`, and `matchNodes` read each one.
+As SW-07's, for `on_finish`, `who`, `outcome` and `tests`: the export, `changeSet` and `serialiseChangeSet`, and `matchNodes` read each one.
 
 - `tests` holds another piece's `node_id`. Rebuilds already rewrite every node reference in a payload when they copy a build (`fork.ts`, `remap`), so it survives. The export does not: register `tests` as a node reference (`format: "node_id"` in the field registry, read by `isNodeRefKey`'s caller in `portable.ts`), so it is written as the piece's path and its page number. Do the same for `made_by` if Part 0 finds it is not registered.
 - "Tests Step 2" uses `pieceLabel` (SW-05), so a check that tests a built piece or a session reads "Tests Ticket router · Built in Session 2" or "Tests Session 2".

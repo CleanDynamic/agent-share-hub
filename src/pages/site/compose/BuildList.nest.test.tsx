@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps, type Step } from "@/lib/build/graph";
 import { sessionMapFor } from "@/lib/build/sessionMap";
-import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed } from "@/lib/build/readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
 import { StepsList } from "@/pages/site/build/BuildSteps";
@@ -219,7 +219,7 @@ describe("the build page (CA-04 P2)", () => {
     expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });
 
-  it("copies a step together, and Copy for AI writes the step as one message", async () => {
+  it("copies a step together, as one message", async () => {
     const steps = view();
     render(
       <MemoryRouter>
@@ -230,8 +230,6 @@ describe("the build page (CA-04 P2)", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy" }));
     await waitFor(() => expect(steps.onCopy).toHaveBeenCalledWith("Build the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf"));
-    const md = stepsMarkdown({ title: "T" }, steps.steps);
-    expect(md).toContain("````\nBuild the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf\n````");
   });
 });
 

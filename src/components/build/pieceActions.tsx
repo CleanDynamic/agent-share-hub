@@ -41,7 +41,7 @@ type Act = (size: WorkSize, piece: PieceRef) => void;
 export interface PieceActions {
   build?: PieceBuild;
   viewerIsBuilder?: boolean;
-  /** The piece's text, in the order Copy for AI uses. */
+  /** The piece's text, in the order the List draws it. */
   copy?: Act;
   copyLink?: Act;
   comment?: Act;

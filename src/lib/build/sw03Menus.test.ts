@@ -1,4 +1,4 @@
-// SW-03 P3: Copy for a group, Copy for AI in the page's numbers, the piece menu's "Open Step 2", addresses of a tile inside a step.
+// SW-03 P3: Copy for a group, the export in the page's numbers, the piece menu's "Open Step 2", addresses of a tile inside a step.
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -27,7 +27,7 @@ describe("Copy a group", () => {
   });
 });
 
-describe("Copy for AI uses the page's numbers", () => {
+describe("the export uses the page's numbers", () => {
   const portable = toPortable(record, { exportedAt: new Date("2026-12-01T00:00:00Z") });
   const flat = (nodes: typeof portable.nodes): typeof portable.nodes => nodes.flatMap((node) => [node, ...flat(node.children)]);
 

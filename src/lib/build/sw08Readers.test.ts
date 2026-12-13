@@ -1,5 +1,5 @@
-// SW-08 P4: the Team, Manual step and Check progressions' new keys (`on_finish`, `who`, `outcome`, `tests`) in Copy for AI and
-// the export, the rebuild's comparison, the fork's copy, and the check's place line "Tests Step 2".
+// SW-08 P4: the Team, Manual step and Check progressions' new keys (`on_finish`, `who`, `outcome`, `tests`) in the export,
+// the rebuild's comparison, the fork's copy, and the check's place line "Tests Step 2".
 
 import { describe, expect, it } from "vitest";
 
@@ -36,7 +36,7 @@ describe("the export writes tests and made_by as a path with the page's number",
     expect(JSON.stringify(out)).not.toContain(A);
   });
 
-  it("Copy for AI reads Tests: the path, the title and the page's number", () => {
+  it("the export reads Tests: the path, the title and the page's number", () => {
     const text = toMarkdown(portable([prompt(), agent(), check()]));
     expect(text).toMatch(/- Tests: 2\. Ticket router \(Step 2\)/);
     expect(text).not.toMatch(/rate|%/i);

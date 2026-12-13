@@ -81,21 +81,11 @@ describe("the engagement budgets", () => {
     expect(names(actions)).toEqual(["Like", "Comment", "Save"]);
   });
 
-  it("the build page's row carries exactly four: Like, Comment, Save, Share", () => {
-    render(providers(<EngagementRow variant="page" build={CARD} {...ENGAGEMENT} />));
-    const actions = within(screen.getByTestId("engagement-row")).getAllByRole("button");
-    expect(actions).toHaveLength(4);
-    expect(names(actions)).toEqual(["Like", "Comment", "Save", "Share"]);
-  });
-
-  it("neither row says anything about reproductions: that is the plaque's", () => {
-    for (const variant of ["card", "page"] as const) {
-      const { unmount } = render(providers(<EngagementRow variant={variant} build={CARD} {...ENGAGEMENT} />));
-      const row = screen.getByTestId("engagement-row");
-      const said = [row.textContent ?? "", ...within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? "")];
-      expect(said.join(" ")).not.toMatch(/reproduc/i);
-      unmount();
-    }
+  it("the row says nothing about reproductions: that is the plaque's", () => {
+    render(providers(<EngagementRow variant="card" build={CARD} {...ENGAGEMENT} />));
+    const row = screen.getByTestId("engagement-row");
+    const said = [row.textContent ?? "", ...within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? "")];
+    expect(said.join(" ")).not.toMatch(/reproduc/i);
   });
 
   it("liked is aria-pressed and a filled heart, not a colour alone", () => {
@@ -120,9 +110,9 @@ describe("the engagement budgets", () => {
   });
 
   it("draws every glyph at 18px, at the glyph set's 1.3 stroke", () => {
-    const doc = staticDoc(providers(<EngagementRow variant="page" build={CARD} {...ENGAGEMENT} />));
+    const doc = staticDoc(providers(<EngagementRow variant="card" build={CARD} {...ENGAGEMENT} />));
     const icons = [...doc.querySelectorAll("[data-engagement-icon] svg")];
-    expect(icons).toHaveLength(4);
+    expect(icons).toHaveLength(3);
     for (const icon of icons) {
       expect(icon.getAttribute("width")).toBe("18");
       expect(icon.getAttribute("stroke-width")).toBe("1.3");

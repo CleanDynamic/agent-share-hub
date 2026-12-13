@@ -1,4 +1,5 @@
 // UX-13 P4. Share and copy-link write the openbuilds.ai address, whichever address the reader is on.
+// BP-08: Share is the build page's pill now, through `useSaveAndShare`; the engagement row has no Share.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -14,7 +15,16 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-import { EngagementRow } from "@/components/social/EngagementRow";
+import { useSaveAndShare } from "@/components/social/useSaveAndShare";
+
+function SharePill() {
+  const { share } = useSaveAndShare({ id: "b1", slug: "inbox-triage", title: "Inbox triage agent" }, false);
+  return (
+    <button type="button" onClick={() => void share()}>
+      Share
+    </button>
+  );
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,13 +37,7 @@ describe("UX-13 P4 · copy link", () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <EngagementRow
-            variant="page"
-            build={{ id: "b1", slug: "inbox-triage", title: "Inbox triage agent", rebuild_count: 0 }}
-            counts={{ likes: 0, comments: 0 }}
-            liked={false}
-            saved={false}
-          />
+          <SharePill />
         </MemoryRouter>
       </QueryClientProvider>,
     );

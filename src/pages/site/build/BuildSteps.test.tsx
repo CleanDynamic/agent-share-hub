@@ -151,7 +151,7 @@ describe("NeedPanel", () => {
     const need = screen.getByTestId("build-need");
     expect(within(need).getByRole("heading", { level: 2, name: "What you need" })).toBeTruthy();
     expect(within(need).queryByText("to repeat this build")).toBeNull();
-    expect(need.textContent).not.toContain("Copy for AI copies");
+    expect(need.textContent).not.toContain("copies all");
     expect(need.textContent).not.toContain("model not recorded");
     // BP-05: one group per kind, headed by its count ("1 harness"), instead of the kind on every row.
     const heads = within(need).getAllByTestId("need-kind").map((group) => group.getAttribute("aria-label") ?? "");

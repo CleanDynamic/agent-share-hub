@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps } from "@/lib/build/graph";
-import { readerSteps, stepsMarkdown, whatYouNeed } from "@/lib/build/readerSteps";
+import { readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 
 import { BuildList } from "./BuildList";
@@ -117,12 +117,11 @@ describe("the model line elsewhere", () => {
     expect(screen.getByTestId("container-eyebrow").textContent).toContain("Muse Spark Open · 4-bit · on my own computer");
   });
 
-  it("is in What you need and in Copy for AI", () => {
+  it("is in What you need", () => {
     const t = tree();
     const steps = readerSteps(t, null);
     const tools = whatYouNeed(steps, t, null).find((group) => group.key === "tools");
     expect(tools?.rows.map((row) => row.title)).toContain("Muse Spark Open · 4-bit · on my own computer");
-    expect(stepsMarkdown({ title: "T" }, steps)).toContain("Muse Spark Open · 4-bit · on my own computer");
   });
 
   it("is the model alone for a build that said nothing", () => {

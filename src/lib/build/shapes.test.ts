@@ -301,7 +301,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
   });
 
   it("draws one sitting on the build page: both sessions, the tiles indented, Setup, the goal line, the team, and MCP in What you need", async () => {
-    const { readerSteps, readerResults, whatYouNeed, buildCounts, readerMap, stepsMarkdown } = await import("./readerSteps");
+    const { readerSteps, readerResults, whatYouNeed, buildCounts, readerMap } = await import("./readerSteps");
     const { StepsList, NeedPanel } = await import("@/pages/site/build/BuildSteps");
     const { tree } = SHAPES["one-sitting"];
     const m = making("one-sitting");
@@ -315,8 +315,6 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     }
     // CS-02: the session heads are the composer's; Setup is read in the session's window (CS-04).
     expect(screen.getAllByTestId("session-head").map((head) => head.getAttribute("aria-label"))).toEqual(["Session 1 · Claude", "Session 2 · Claude Code"]);
-    const md = stepsMarkdown({ title: "T" }, steps);
-    expect(md).toContain("Skills: order-forms.\nMCP servers: github.\nHooks: After a tool is called: npm test.");
     cleanup();
   });
 

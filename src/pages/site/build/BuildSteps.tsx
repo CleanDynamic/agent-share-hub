@@ -901,7 +901,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     void view.onCopy(copyTextOf(entry)).then((done) => done && announce(DONE.copied));
   };
   /* CS-05: Copy on a piece menu. A step is its own text; a session or a part is its steps' texts one after another, in the order the
-     List draws them (the order Copy for AI uses). */
+     List draws them. */
   const pieceCopy = useMemo(() => {
     const bySession = new Map<string, ReaderStep[]>();
     let current: string | null = null;
