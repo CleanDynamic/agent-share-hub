@@ -23,7 +23,8 @@ export interface MarkQuery {
 const loose = (raw: string | null | undefined): string =>
   typeof raw === "string" ? raw.trim().toLowerCase().replace(/[\s_-]+/g, " ") : "";
 
-/** A model is shown with its maker's product mark, not the company's. */
+/** A model is shown with its maker's product mark, not the company's. Where the pack has no file for the product, the company's own
+    mark (BP-05), never a different product's: GLM has none, so Z.ai; marks go by lab, so MiniMax's Hailuo shows MiniMax. */
 const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Anthropic: "claude-color",
   OpenAI: "openai",
@@ -32,23 +33,23 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   DeepSeek: "deepseek-color",
   Meta: "meta-color",
   TypeSafe: null,
-  Moonshot: null,
-  "Z.ai": null,
-  NVIDIA: null,
+  Moonshot: "kimi-color",
+  "Z.ai": "zai",
+  NVIDIA: "nvidia-color",
   Perplexity: "perplexity-color",
   Cursor: "cursor",
   Cognition: "devin-color",
-  Microsoft: null,
+  Microsoft: "microsoft-color",
   Base44: null,
   Midjourney: "midjourney",
   Kuaishou: "kling-color",
   Suno: "suno",
   ElevenLabs: "elevenlabs",
-  ByteDance: null,
-  Alibaba: null,
-  MiniMax: null,
-  "Black Forest Labs": null,
-  Ideogram: null,
+  ByteDance: "bytedance-color",
+  Alibaba: "qwen-color",
+  MiniMax: "minimax-color",
+  "Black Forest Labs": "flux",
+  Ideogram: "ideogram",
   Higgsfield: "higgsfield",
 };
 
@@ -67,6 +68,15 @@ const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
   suno: "suno",
   elevenlabs: "elevenlabs",
   higgsfield: "higgsfield",
+  microsoft: "microsoft-color",
+  moonshot: "moonshot",
+  "z.ai": "zai",
+  nvidia: "nvidia-color",
+  bytedance: "bytedance-color",
+  alibaba: "alibaba-color",
+  minimax: "minimax-color",
+  "black forest labs": "bfl",
+  ideogram: "ideogram",
 };
 
 export function markFor({ tool, model, lab }: MarkQuery): MarkKey | null {

@@ -229,6 +229,8 @@ export interface NeedRow {
   detail: string;
   /** CA-04 P5: one more line, for a tool connected by MCP: "MCP server · at a web address · sign in with your GitHub account". */
   extra?: string;
+  /** BP-05: a tool connected by MCP, so a tool with no logo of its own shows the MCP mark. */
+  mcp?: true;
   /** A file's download. */
   download?: string | null;
   /** An "Other parts" row's node, so the page can open it. */
@@ -921,6 +923,7 @@ export function whatYouNeed(
     const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)) };
     if (tool.mcp) {
       const where = tool.mcp.runsAt === "web" ? "at a web address" : tool.mcp.runsAt === "local" ? "on your computer" : null;
+      row.mcp = true;
       row.extra = ["MCP server", where, tool.mcp.signIn ? `sign in with your ${tool.name} account` : null].filter(Boolean).join(" · ");
     }
     tools.push(row);

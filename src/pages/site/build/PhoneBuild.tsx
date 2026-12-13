@@ -45,6 +45,7 @@ import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
 import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
+import { NEED_TILE_PHONE, NeedIcon, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
 import { AnatomyPanel, DOWNLOAD_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
@@ -256,14 +257,6 @@ function PhonePost({ thread }: { thread: BuildThreadView }) {
 
 /* ── What you need ── */
 
-/** "Model", "File · 120 KB", "Harness · Sonnet 4.6": what a row is, 13 Text 3. */
-function kindLine(row: NeedRow): string {
-  const file = row.kind === "file";
-  const kind = row.kind === "harness" ? "Harness" : row.kind === "model" ? "Model" : row.kind === "tool" ? "Tool" : file ? "File" : "";
-  const rest = file ? row.detail : row.model ? row.model : row.kind ? "" : row.detail;
-  return [kind, rest].filter(Boolean).join(" · ");
-}
-
 function SmallDownload({ href, name }: { href: string; name: string }) {
   return (
     <Button variant="secondary" size={44} fontSize={13} href={href} aria-label={`Download ${name}`} {...{ download: name }}>
@@ -287,33 +280,37 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
   const entry = open ? findStep(steps.steps, open) : undefined;
   const container = entry && (entry.step.kind === "agent" || entry.step.kind === "team") ? entry : undefined;
-  const madeWith = details.find((detail) => detail.label === "Made with" && detail.value !== MISSING);
   const firstResult = details.find((detail) => detail.label === "First result" && detail.value !== MISSING);
   const rest = details.filter((detail) => detail.value !== MISSING && detail.label !== "Made with" && detail.label !== "First result");
   const groups = steps.need.filter((group) => group.rows.length > 0);
-  if (!madeWith && !firstResult && groups.length === 0 && rest.length === 0) return null;
+  /* BP-05 Part 1: Tools and models and Files by kind, then the other groups in the same head style. "Made with" goes: it
+     repeats the harnesses as stored ids. */
+  const kinds = needKinds(groups.filter((group) => group.key === "tools" || group.key === "files").flatMap((group) => group.rows));
+  const noteUnder = noteGroupOf(kinds);
+  const notes = groups.flatMap((group) => (group.note ? [group.note] : []));
+  const others = groups.filter((group) => group.key !== "tools" && group.key !== "files").map((group) => ({ key: group.key as string, name: group.label, rows: group.rows }));
+  const sections = [...kinds, ...others];
+  if (!firstResult && groups.length === 0 && rest.length === 0) return null;
+  const ruled = (index: number) => (index > 0 || firstResult ? { borderTop: `1px solid ${t.control}`, marginTop: 8 } : {});
   return (
     <section data-testid="build-need" aria-labelledby="build-need-heading" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
       <PhoneFact id="build-need-heading">What you need</PhoneFact>
-      <div style={{ ...panelModule, padding: "8px 0" }}>
-        {madeWith || firstResult ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "8px 16px" }}>
-            {[madeWith, firstResult].filter((line): line is ProofDetailView => Boolean(line)).map((line) => (
-              <div key={line.label} style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
-                <span style={{ ...type(13, 400, t.label, "16px"), flexShrink: 0 }}>{line.label}</span>
-                <span style={{ ...type(13, 400, t.text, "16px"), minWidth: 0, overflowWrap: "anywhere" }}>{line.value}</span>
-              </div>
-            ))}
+      <div style={{ ...panelModule, padding: "4px 0 8px" }}>
+        {firstResult ? (
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0, padding: "12px 16px 4px" }}>
+            <span style={{ ...type(13, 400, t.label, "16px"), flexShrink: 0 }}>{firstResult.label}</span>
+            <span style={{ ...type(13, 400, t.text, "16px"), minWidth: 0, overflowWrap: "anywhere" }}>{firstResult.value}</span>
           </div>
         ) : null}
-        {groups.map((group: NeedGroup) => (
-          <section key={group.key} aria-label={group.label} style={{ display: "flex", flexDirection: "column" }}>
-            <p style={{ ...type(13, 400, t.label, "16px"), margin: 0, padding: "12px 16px 0" }}>{group.label}</p>
-            {group.rows.map((needRow, index) => {
+        {sections.map((group, index) => (
+          <section key={group.key} aria-label={group.name} data-testid={index < kinds.length ? "need-kind" : undefined} style={{ display: "flex", flexDirection: "column", ...ruled(index) }}>
+            <p style={{ ...type(13, 500, t.text2, "16px"), margin: 0, padding: "16px 16px 4px" }}>{group.name}</p>
+            {group.rows.map((needRow, rowIndex) => {
               const file = needRow.kind === "file";
-              const line = kindLine(needRow);
-              const key = `${needRow.kind ?? group.key}:${needRow.title}:${index}`;
-              if (group.key === "other" && needRow.id) {
+              const line = needLine(needRow);
+              const key = `${needRow.kind ?? group.key}:${needRow.title}:${rowIndex}`;
+              const lead = needRow.kind ? { kind: "avatar" as const, node: <NeedIcon row={needRow} size={NEED_TILE_PHONE} /> } : undefined;
+              if (!needRow.kind && needRow.id) {
                 const id = needRow.id;
                 return (
                   <div key={key} id={needDomId(id)} data-testid="need-row">
@@ -325,22 +322,25 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
                 <div key={key} data-testid="need-row">
                   <PhoneRow
                     title={needRow.title}
-                    line={[line, needRow.extra].filter(Boolean).join(" · ") || undefined}
+                    line={[line, needRow.kind ? undefined : needRow.extra].filter(Boolean).join(" · ") || undefined}
+                    lead={lead}
                     trail={file && needRow.download ? { kind: "node", node: <SmallDownload href={needRow.download} name={needRow.title} /> } : undefined}
                     to={file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
                   />
                 </div>
               );
             })}
-            {group.note ? (
-              <p data-testid="need-note" style={{ ...type(13, 400, t.text2, "18px"), margin: 0, padding: "0 16px 8px" }}>
-                <span style={{ fontWeight: 500, color: t.text }}>{group.note.title}</span> {group.note.line}
-              </p>
-            ) : null}
+            {group.key === noteUnder
+              ? notes.map((note) => (
+                  <p key={note.title} data-testid="need-note" style={{ ...type(13, 400, t.text2, "18px"), margin: 0, padding: "4px 16px 8px" }}>
+                    <span style={{ fontWeight: 500, color: t.text }}>{note.title}</span> {note.line}
+                  </p>
+                ))
+              : null}
           </section>
         ))}
         {rest.length > 0 ? (
-          <div style={{ padding: "8px 16px 0" }}>
+          <div style={{ padding: "16px 16px 0", ...ruled(sections.length) }}>
             <DetailsGroup details={rest} />
           </div>
         ) : null}

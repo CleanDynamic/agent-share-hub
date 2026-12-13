@@ -1,0 +1,110 @@
+/* BP-05: What you need, grouped by kind. The tile in front of each row, the one line under its name, and the groups by kind.
+   A harness, model or tool shows its logo through `markFor`; an MCP server with no brand shows the MCP mark; a file shows a
+   file or picture glyph; anything else shows its first letter. Every logo is matched through the registry, never by name here. */
+
+import type { ReactElement } from "react";
+import { Glyph } from "@/components/brand/Glyph";
+import { ModelMark } from "@/components/brand/ModelMark";
+import { fileKindOf } from "@/lib/build/graph";
+import type { NeedRow } from "@/lib/build/readerSteps";
+import { markFor } from "@/lib/models/marks";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+
+/** The tile: 36 in the side column, 40 on a phone (`PhoneRow`'s avatar slot). */
+export const NEED_TILE = 36;
+export const NEED_TILE_PHONE = 40;
+const LOGO = 20;
+
+export const NEED_COPY = {
+  kinds: {
+    harness: ["harness", "harnesses"],
+    model: ["model", "models"],
+    tool: ["tool", "tools"],
+    file: ["file", "files"],
+  },
+} as const;
+
+export type NeedKind = keyof typeof NEED_COPY.kinds;
+
+/** The order the groups stand in. */
+export const NEED_KINDS: readonly NeedKind[] = ["harness", "model", "tool", "file"];
+
+export interface NeedKindGroup {
+  key: NeedKind;
+  /** "6 harnesses", "1 model". */
+  name: string;
+  rows: NeedRow[];
+}
+
+/** Tools and models and Files, regrouped by kind, each headed by its count. A row with no kind (a prerequisite) is a tool. */
+export function needKinds(rows: readonly NeedRow[]): NeedKindGroup[] {
+  return NEED_KINDS.map((kind) => {
+    const of = rows.filter((row) => (row.kind ?? "tool") === kind);
+    const [one, many] = NEED_COPY.kinds[kind];
+    return { key: kind, name: `${of.length} ${of.length === 1 ? one : many}`, rows: of };
+  }).filter((group) => group.rows.length > 0);
+}
+
+/** The group "Before you connect" sits under: the last that is not files, since it is about a tool. */
+export function noteGroupOf(groups: readonly NeedKindGroup[]): NeedKind | undefined {
+  return [...groups].reverse().find((group) => group.key !== "file")?.key ?? groups[groups.length - 1]?.key;
+}
+
+/** A stored type read as words: "system_prompt" is "System prompt". Anything that is not a stored type is left as it is. */
+export function plainType(words: string): string {
+  if (!/^[a-z]+(_[a-z]+)*$/.test(words)) return words;
+  const spaced = words.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** The one line under a row's name: only what its group does not already say. */
+export function needLine(row: NeedRow): string {
+  switch (row.kind) {
+    case "harness":
+      return row.model ?? "";
+    case "model":
+      return "";
+    case "tool":
+      return row.extra ?? "";
+    case "file":
+      return row.detail;
+    default: {
+      const line = plainType(row.detail);
+      return line.toLowerCase() === row.title.trim().toLowerCase() ? "" : line;
+    }
+  }
+}
+
+function inner(row: NeedRow): ReactElement {
+  if (row.kind === "file") return <Glyph name={fileKindOf(row.title) === "picture" ? "image" : "file"} size={18} />;
+  if (row.kind) {
+    const query = row.kind === "model" ? { model: row.title } : { tool: row.title, model: row.kind === "harness" ? (row.model ?? null) : null };
+    if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
+    if (row.mcp) return <ModelMark mark="mcp" size={LOGO} />;
+  }
+  return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
+}
+
+/** The tile in front of a row: on `--control`, radius 10. A mono logo takes the tile's ink. Decorative: the name is the label. */
+export function NeedIcon({ row, size = NEED_TILE }: { row: NeedRow; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="need-icon"
+      style={{
+        flexShrink: 0,
+        width: size,
+        height: size,
+        borderRadius: 10,
+        background: t.control,
+        color: row.kind === "file" ? t.text2 : t.text,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {inner(row)}
+    </span>
+  );
+}
