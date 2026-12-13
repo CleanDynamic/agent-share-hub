@@ -16,7 +16,6 @@
 
 import { outputsOfFiles } from "@/lib/build/stepGroups";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
-import { pieceHash } from "@/lib/build/addresses";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
@@ -32,7 +31,6 @@ import { Segmented } from "@/components/brand/Segmented";
 import { FilterChip } from "@/components/brand/FilterChip";
 import { PHONE_MARGIN, PHONE_PILL } from "@/components/shell/chromeSize";
 import { Row } from "@/components/brand/Row";
-import { Link } from "react-router-dom";
 import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
@@ -41,7 +39,8 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { Glyph } from "@/components/brand/Glyph";
-import { NeedIcon, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { borderFor } from "@/lib/theme/partColour";
@@ -63,7 +62,8 @@ import { BuildList, type BuildListProps } from "../compose/BuildList";
 import { dividers, type ListResult } from "../compose/buildListModel";
 import { GroupLabelsProvider } from "../compose/groupLabels";
 import { sourceSessions } from "../compose/sourcesModel";
-import { useSharedSelection } from "./readerSelection";
+import { rowLit, useSharedSelection } from "./readerSelection";
+import { PickLight } from "./pickLight";
 import { hasBeforeYouSend, BeforeYouSend } from "./BeforeYouSend";
 import { modelLabel } from "@/lib/models/registry";
 import { stepList } from "@/lib/build/readerSteps";
@@ -188,26 +188,7 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     timer.current = setTimeout(() => setRinged(null), RING_MS);
   }, []);
 
-  /* `#node-{id}` in the address: the step's card, rung. A part that is not a step is What you need's row. */
-  const focusKey = view.focus ? `${view.focus.id}:${view.focus.n}` : null;
-  useEffect(() => {
-    // CS-06: a session or a part is opened and its head focused by `StepsList`, not rung here.
-    if (!view.focus || view.focus.head) return;
-    const id = view.focus.id;
-    // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
-    const group = groupOfTile(steps, id);
-    // BP-03: the step may stand in a session that starts folded; `StepsList` opens it, so look for the card until it is drawn.
-    let frame = 0;
-    let tries = 0;
-    const land = () => {
-      if (document.getElementById(stepDomId(id))) go(id);
-      else if (group && document.getElementById(stepDomId(group))) go(group);
-      else if (++tries < 30) frame = window.requestAnimationFrame(land);
-    };
-    land();
-    return () => window.cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey]);
+  /* `#node-{id}` in the address: `StepsList` reveals the step (BP-06 `revealStep`) and rings its card. */
 
   const raw = useMemo(() => steps.map((entry) => entry.step), [steps]);
   const names = useMemo(() => namesIn(steps), [steps]);
@@ -615,6 +596,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (key) setFolded((before) => (before.has(key) ? new Set([...before].filter((entry) => entry !== key)) : before));
   };
   /** The session that holds a step, a tile inside one, or a piece a session built. */
+  const topIds = useMemo(() => new Set(steps.map((entry) => entry.step.id)), [steps]);
   const sessionHolding = (id: string) => sessions.find((session) => session.stepIds.includes(id))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
@@ -674,10 +656,32 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (targetId) unfold(sessionHolding(targetId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
-  /* BP-03: `#node-<id>` names a step whose session starts folded: the session opens so the card can be rung. */
+  /* BP-06 Part 4: a step picked while it is hidden opens its part and its session, through the same state a click on their heads
+     changes, so it lasts for this visit only; then the step comes into view and is rung. Its address uses it (BP-07 the Map's).
+     Picking a row in What you need never calls it. */
+  const revealFrame = useRef(0);
+  useEffect(() => () => window.cancelAnimationFrame(revealFrame.current), []);
+  const revealStep = (id: string) => {
+    const key = sessionHolding(id);
+    const partKey = key ? partsModel?.partOf.get(key) : undefined;
+    if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
+    unfold(key);
+    // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
+    const group = groupOfTile(steps, id);
+    // BP-03's look for the card until it is drawn: a part or a session that opens draws its tiles a frame or two later.
+    window.cancelAnimationFrame(revealFrame.current);
+    let tries = 0;
+    const land = () => {
+      if (document.getElementById(stepDomId(id))) go(id);
+      else if (group && document.getElementById(stepDomId(group))) go(group);
+      else if (++tries < 30) revealFrame.current = window.requestAnimationFrame(land);
+    };
+    land();
+  };
+  /* `#node-<id>` names a step (CS-06, SW Decision 12): it is revealed and rung. A part that is not a step is What you need's row. */
   const addressed = view.focus && !view.focus.head ? `${view.focus.id}:${view.focus.n}` : null;
   useEffect(() => {
-    if (view.focus && !view.focus.head) unfold(sessionHolding(view.focus.id));
+    if (view.focus && !view.focus.head) revealStep(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressed]);
 
@@ -981,6 +985,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           </div>
         ) : null}
       </div>
+      {shared ? <PickLight need={view.need} sessions={sessions} topIds={topIds} announce={announce} /> : null}
       {map ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
       <CostStrip steps={steps.map((entry) => entry.step)} groups={view.groups ?? []} audience="reader" />
       {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} /> : null}
@@ -1117,29 +1122,34 @@ const needGroupHead: CSSProperties = { ...text(13, 500, t.text2), lineHeight: "1
 /** BP-05: every group after the first sits under a `--control` hairline. */
 const needGroupFrame = (first: boolean): CSSProperties => ({ ...column(0), ...(first ? {} : { borderTop: `1px solid ${t.control}`, paddingTop: 16 }) });
 
-/** BP-05 Part 2: one row: the tile, the name 14/600 over one 13 `--label` line, and Download for a file that has one. */
+/** BP-05 Part 2: one row: the tile, the name 14/600 over one 13 `--label` line, and Download for a file that has one.
+    BP-06 Part 2: a row with steps is a button that picks it (`aria-pressed`); pressed again, it lets go. Lit, it takes the pick's
+    ground, padded so the light never touches its tile. */
 function ListRow({ row }: { row: NeedRow }) {
   const file = row.kind === "file";
-  /* A file's steps are links (UX-03 P3): its row goes to the first. */
-  const stepsOfFile = row.steps ?? [];
+  const shared = useSharedSelection();
+  const key = needKey(row);
+  const lit = rowLit(shared, key, row.ids);
+  const pickable = Boolean(shared && row.ids && row.ids.length > 0);
   const line = needLine(row);
   const body = (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
       <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
       {/* CA-04 P5: a tool connected by MCP says how ("MCP server · at a web address · ..."); for a tool it is the line. */}
       {line ? <span data-testid={row.kind === "tool" && row.extra ? "need-extra" : undefined} style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
     </span>
   );
   const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, minWidth: 0, color: "inherit", textDecoration: "none" };
+  const pickFrame: CSSProperties = { ...frame, flexGrow: 1, padding: PICK_ROW_PAD, margin: -PICK_ROW_PAD, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) };
   return (
-    <div data-testid="need-row" style={frame}>
-      {file && stepsOfFile.length > 0 ? (
-        <Link to={{ hash: pieceHash({ kind: "node", id: stepsOfFile[0].id }) }} style={{ ...frame, flexGrow: 1 }}>
+    <div data-testid="need-row" data-lit={lit || undefined} style={frame}>
+      {pickable ? (
+        <button type="button" aria-pressed={shared?.pick === key} onClick={() => shared?.setPick(shared.pick === key ? null : key)} style={{ ...bareButton, ...pickFrame, cursor: "pointer" }}>
           <NeedIcon row={row} />
           {body}
-        </Link>
+        </button>
       ) : (
-        <span style={{ ...frame, flexGrow: 1 }}>
+        <span style={pickFrame}>
           <NeedIcon row={row} />
           {body}
         </span>
