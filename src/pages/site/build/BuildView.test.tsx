@@ -77,11 +77,11 @@ describe("BuildView on a desktop", () => {
   });
 
   it("the actions are pills with no icon, Rebuild first and the main one, and call each action", async () => {
-    const onCopyForAI = vi.fn().mockResolvedValue(true);
+    const onCopy = vi.fn().mockResolvedValue(true);
     const onDownload = vi.fn();
     const onRebuild = vi.fn();
     const props = stepsProps();
-    mount({ ...props, actions: { ...props.actions, onCopyForAI, onDownload, onRebuild } });
+    mount({ ...props, actions: { ...props.actions, onCopy, onDownload, onRebuild } });
     const dock = screen.getByRole("group", { name: "Take this build" });
     expect(dock.querySelector("svg")).toBeNull();
     expect(within(dock).getAllByRole("button").map((button) => button.textContent)).toEqual(["Rebuild", "Copy", "Download"]);
@@ -91,7 +91,7 @@ describe("BuildView on a desktop", () => {
       fireEvent.click(within(dock).getByRole("button", { name: "Copy" }));
     });
     fireEvent.click(within(dock).getByRole("button", { name: "Rebuild" }));
-    expect(onCopyForAI).toHaveBeenCalledTimes(1);
+    expect(onCopy).toHaveBeenCalledTimes(1);
     expect(onRebuild).toHaveBeenCalledTimes(1);
     // BP-02: Download is a menu whose first row is the build for an AI.
     fireEvent.keyDown(within(dock).getByRole("button", { name: "Download" }), { key: "Enter" });

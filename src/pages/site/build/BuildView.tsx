@@ -541,7 +541,7 @@ function DownloadMenu({ phone, height, onBuild, onImport, onSetup }: { phone: bo
     <Menu.Root>
       <Menu.Trigger asChild>
         <button type="button" data-testid="build-download" aria-haspopup="menu" {...handlers} style={dockItemStyle(false, phone, height, state)}>
-          Download
+          {HEAD_ACTIONS_COPY.download}
         </button>
       </Menu.Trigger>
       <Menu.Portal>
@@ -573,13 +573,26 @@ function DownloadMenu({ phone, height, onBuild, onImport, onSetup }: { phone: bo
   );
 }
 
+/** BP-08: the head's actions, in one place for the desktop group and the phone row (BP README Decision 6). */
+export const HEAD_ACTIONS_COPY = {
+  group: "Take this build",
+  rebuild: "Rebuild",
+  copy: "Copy",
+  download: "Download",
+  save: "Save",
+  saved: "Saved",
+  share: "Share",
+  lineage: "Lineage",
+  compare: "Compare with the original",
+} as const;
+
 /** BP-01: Save and Share, two pills of the action group; both go through the hook the engagement row uses. */
 function SaveShareItems({ saveShare, phone, height }: { saveShare: NonNullable<BuildActionsView["saveShare"]>; phone: boolean; height: number }) {
   const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
   return (
     <>
-      <DockItem label={saved ? "Saved" : "Save"} first={false} phone={phone} height={height} onClick={() => void (busy ? undefined : toggleSave())} testId="build-save" />
-      <DockItem label="Share" first={false} phone={phone} height={height} onClick={() => void share()} testId="build-share" />
+      <DockItem label={saved ? HEAD_ACTIONS_COPY.saved : HEAD_ACTIONS_COPY.save} first={false} phone={phone} height={height} onClick={() => void (busy ? undefined : toggleSave())} testId="build-save" />
+      <DockItem label={HEAD_ACTIONS_COPY.share} first={false} phone={phone} height={height} onClick={() => void share()} testId="build-share" />
     </>
   );
 }
@@ -599,7 +612,7 @@ function ActionDock({
 }) {
   const [, confirmCopied] = useConfirmed();
   const copy = async () => {
-    if (await actions.onCopyForAI()) {
+    if (await actions.onCopy()) {
       confirmCopied();
       announce(DONE.copied);
     }
@@ -610,15 +623,15 @@ function ActionDock({
     <div
       data-testid="build-action-dock"
       role="group"
-      aria-label="Take this build"
+      aria-label={HEAD_ACTIONS_COPY.group}
       style={{ ...frame, boxSizing: "border-box" }}
     >
-      <DockItem label="Rebuild" first phone={phone} height={height} onClick={actions.onRebuild} testId="build-rebuild" primary />
-      <DockItem label="Copy" first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
+      <DockItem label={HEAD_ACTIONS_COPY.rebuild} first phone={phone} height={height} onClick={actions.onRebuild} testId="build-rebuild" primary />
+      <DockItem label={HEAD_ACTIONS_COPY.copy} first={false} phone={phone} height={height} onClick={() => void copy()} testId="build-copy-for-ai" />
       <DownloadMenu phone={phone} height={height} onBuild={actions.onDownload} onImport={actions.onDownloadImport} onSetup={actions.onDownloadSetup} />
       {actions.saveShare ? <SaveShareItems saveShare={actions.saveShare} phone={phone} height={height} /> : null}
-      {actions.lineageTo ? <DockItem label="Lineage" first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" /> : null}
-      {actions.compareTo ? <DockItem label="Compare with the original" first={false} phone={phone} height={height} to={actions.compareTo} testId="build-compare" /> : null}
+      {actions.lineageTo ? <DockItem label={HEAD_ACTIONS_COPY.lineage} first={false} phone={phone} height={height} to={actions.lineageTo} testId="build-lineage" /> : null}
+      {actions.compareTo ? <DockItem label={HEAD_ACTIONS_COPY.compare} first={false} phone={phone} height={height} to={actions.compareTo} testId="build-compare" /> : null}
     </div>
   );
 }
@@ -938,7 +951,7 @@ function DesktopBuild(props: BuildViewProps) {
 
 /**
  * Prompt 19, 22: the phone's top bar More sheet holds only the actions the page does not show: the maker's Edit and Report
- * (the shell's sheet adds Copy link). Rebuild, Copy for AI, Download, Lineage and Compare are on the page itself.
+ * (the shell's sheet adds Copy link). Rebuild, Copy, Download, Save, Share, Lineage and Compare are on the page itself.
  */
 function useBuildMore({ bar }: BuildViewProps) {
   useRegisterPageBar({

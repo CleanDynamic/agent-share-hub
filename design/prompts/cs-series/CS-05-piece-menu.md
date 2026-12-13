@@ -14,7 +14,7 @@ The README's audit file and plan. For each item below, the function that does it
 
 One component in `src/components/build/PieceMenu.tsx`, built on the composer's menu pieces (`MenuContent`, `MenuRow`, `menuSurface` from `src/pages/site/compose/`), taking `{ size: "build" | "part" | "session" | "step"; piece; build; viewerIsBuilder }`:
 
-1. Copy (the prompt, or the piece's text in the order Copy for AI uses)
+1. Copy (the prompt, or the piece's text in the order the List draws them)
 2. Copy link (the piece's address, CS-06)
 3. Comment on this <step | session | part>, or "Comment" for a build
 4. Suggest an edit (the builder sees Edit)

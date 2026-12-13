@@ -1,4 +1,4 @@
-// UI-P72 — reader steps, What you need, Copy for AI. The fixtures are the boards:
+// UI-P72 — reader steps and What you need. The fixtures are the boards:
 // B1 the bakery homepage, B3 the weekly research team, B4 the fox poster.
 
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ vi.mock("./media", async (importOriginal) => ({
 }));
 
 import type { Making } from "./making";
-import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed, type ReaderMedia } from "./readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "./readerSteps";
 import { toolFor } from "@/lib/tools/registry";
 import type { NodeTree } from "./types";
 import type { NeedRow } from "./readerSteps";
@@ -145,73 +145,6 @@ describe("readerSteps · B1 the bakery", () => {
     expect(buildCounts(steps)).toBe("4 sessions · 5 steps · 1 file · 3–6 Oct");
   });
 
-  it("Copy for AI text, whole", () => {
-    const md = stepsMarkdown({ title: "Bakery homepage", outcome: "A homepage for a bakery." }, steps, readerResults(bakery(), media));
-    expect(md).toMatchInlineSnapshot(`
-      "# Bakery homepage
-
-      A homepage for a bakery.
-
-      Repeat this build in 5 steps.
-
-      ## Step 1 · Brand brief
-
-      New chat in ChatGPT (GPT-6 Astra).
-
-      \`\`\`
-      Write a one-page brand brief.
-      \`\`\`
-
-      ## Step 2 · Homepage copy
-
-      New chat in Claude (Opus 5.5).
-
-      Paste in what step 1 gave you (Brand brief).
-
-      \`\`\`
-      Write homepage copy from this brief.
-      \`\`\`
-
-      ## Step 3 · Palette
-
-      New chat (Gemini 4 Argon).
-
-      \`\`\`
-      Suggest a palette.
-      \`\`\`
-
-      ## Step 4 · Build the homepage
-
-      New chat in Claude Code (Sonnet 5.5).
-
-      Paste in what step 2 gave you (Homepage copy).
-      Paste in what step 3 gave you (Palette).
-      Put CLAUDE.md in your project folder before you start. https://files.test/b/claude.md
-
-      \`\`\`
-      Build the homepage. Follow CLAUDE.md.
-      \`\`\`
-
-      ## Step 5
-
-      Send in the same chat as step 4.
-
-      \`\`\`
-      Deploy it to Vercel.
-      \`\`\`
-
-      ## Result
-
-      https://crumb-bakery.vercel.app (from step 5)
-      "
-    `);
-  });
-
-  it("a text with its own code fence still appears whole", () => {
-    const tree = [prompt("p1", 1, "Run:\n```sh\nls\n```\ndone", "s1")];
-    const md = stepsMarkdown({ title: "T" }, readerSteps(tree, bakeryMaking));
-    expect(md).toContain("````\nRun:\n```sh\nls\n```\ndone\n````");
-  });
 });
 
 /* ── B3: the team ── */
@@ -291,16 +224,6 @@ describe("readerSteps · B3 the team", () => {
   it("the heading", () => {
     expect(buildCounts(steps)).toBe("1 session · 1 team · 4 agents · 3 steps · 1 file · 29 Sep");
   });
-  it("Copy for AI writes each sub-step with its uses and its whole text", () => {
-    const md = stepsMarkdown({ title: "Weekly research brief" }, steps);
-    expect(md).toContain("## Step 3 · Research team\n\nOn a schedule · Mondays 07:00 · made in steps 1 and 2.");
-    expect(md).toContain("### 3.3 Writer · Opus 5.5\n\nUses what 3.2 gives it × 3, template.md and what 3.4 sends back.");
-    expect(md).toContain("### 3.4 Checker · Haiku 5.5\n\nAgain until every claim has a source.");
-    expect(md).toContain("Used by 3.3, until every claim has a source, then the result.");
-    for (const text of ["Split the post into three questions.", "Answer with sources.", "Combine the answers.", "Check every claim."]) {
-      expect(md).toContain(text);
-    }
-  });
 });
 
 /* ── B4: one typed prompt, and the rest ── */
@@ -320,7 +243,6 @@ describe("readerSteps · B4 and the edges", () => {
     const [step] = readerSteps(tree, null);
     expect(step.manual).toEqual({ headline: "By hand in Figma", line: "Draw the logo", lines: ["Draw the logo"], mediaId: "m-x" });
     expect(step.chat).toBeNull();
-    expect(stepsMarkdown({ title: "T" }, [step])).toContain("By hand in Figma: Draw the logo.");
   });
 
   it("an old build with no id in making.sessions still groups by source_ref.import_session_id", () => {
@@ -393,15 +315,6 @@ describe("readerSteps · a file a step makes (TF-08)", () => {
     expect(bare(rows).find((row) => row.title === "brand-guide.md")).toEqual({ title: "brand-guide.md", detail: "Made in step 1 · used in step 2", download: null, kind: "file" });
   });
 
-  it("Copy for AI tells the builder to save it and the user to attach it, and leaves an added file's line alone", () => {
-    const withMenu = [...tree, prompt("p3", 5, "Use the menu.", null, { payload: { uses: [{ kind: "file", node_id: "f1" }] } })];
-    const text = stepsMarkdown({ title: "Brand" }, readerSteps(withMenu, null));
-    expect(text).toContain("Save what this step gives you as brand-guide.md.");
-    expect(text).toContain("Attach brand-guide.md, the file step 1 made.");
-    expect(text).toContain("Attach menu.pdf: https://example.com/menu.pdf.");
-    expect(text.indexOf("Save what this step")).toBeGreaterThan(text.indexOf("## Step 1"));
-    expect(text.indexOf("Save what this step")).toBeLessThan(text.indexOf("## Step 2"));
-  });
 });
 
 /* ── setup files and workflow files ── */
@@ -421,16 +334,12 @@ describe("setup files and workflow files", () => {
       ["CLAUDE.md", { kind: "project", tool: "Claude Code" }],
       ["menu.pdf", null],
     ]);
-    const md = stepsMarkdown({ title: "T" }, [step]);
-    expect(md).toContain("Put CLAUDE.md in your project folder before you start.");
-    expect(md).toContain("Attach menu.pdf.");
   });
 
   it("is still an attachment when the build uses no tool that reads it", () => {
     const tree = [prompt("p1", 1, "Build it.", "s1", uses("f1")), file("f1", "CLAUDE.md")];
     const [step] = readerSteps(tree, makingFor("chatgpt"));
     expect(step.attach[0].setup).toBeNull();
-    expect(stepsMarkdown({ title: "T" }, [step])).toContain("Attach CLAUDE.md.");
   });
 
   it("a .json file used by an n8n step reads as one to import, and a ComfyUI one too", () => {
@@ -443,9 +352,6 @@ describe("setup files and workflow files", () => {
     const steps = readerSteps(tree, null);
     expect(steps[0].attach[0].setup).toEqual({ kind: "import", tool: "n8n" });
     expect(steps[1].attach[0].setup).toEqual({ kind: "import", tool: "ComfyUI" });
-    const md = stepsMarkdown({ title: "T" }, steps.map((s) => ({ ...s, manual: null })));
-    expect(md).toContain("Import workflow.json into n8n.");
-    expect(md).toContain("Import graph.JSON into ComfyUI.");
   });
 
   it("leaves a .json file alone in a step whose tool does not import it, and a made file alone", () => {
@@ -456,7 +362,7 @@ describe("setup files and workflow files", () => {
   });
 });
 
-/* ── CA-13 P14, P19: accounts, keys and installs; decisions in the markdown ── */
+/* ── CA-13 P14, P19: accounts, keys and installs; decisions ── */
 
 describe("readerSteps · a Decision (CA-13)", () => {
   const questions = [{ id: "team", type: "choice", instructions: "Which team?", options: [{ key: "billing" }, { key: "support" }] }];
@@ -473,9 +379,4 @@ describe("readerSteps · a Decision (CA-13)", () => {
     expect(group?.rows.map((row) => row.title)).toEqual([expect.stringContaining("TYPESAFE_API_KEY"), "Install: pip install typesafe"]);
   });
 
-  it("says the decision in the markdown, and never a key value", () => {
-    const md = stepsMarkdown({ title: "T" }, steps);
-    expect(md).toContain("Router");
-    expect(md).not.toMatch(/sk-|api[_-]?key\s*=\s*\S/i);
-  });
 });

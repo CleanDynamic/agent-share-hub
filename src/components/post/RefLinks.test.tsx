@@ -13,7 +13,7 @@ import { LINKS_COLOURS, LINKS_S2, linksBuild, linksPost, linksTree } from "@/dev
 import { shapeListProps } from "@/dev/fixtures/shapes";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
-import { readerSteps, stepsMarkdown } from "@/lib/build/readerSteps";
+import { readerSteps } from "@/lib/build/readerSteps";
 import { splitThread } from "@/lib/build/thread";
 import { highlightFor } from "@/lib/theme/partColour";
 import { t } from "@/lib/theme/tokens";
@@ -224,11 +224,8 @@ describe("the List", () => {
 });
 
 describe("the copies", () => {
-  it("never carry a link's target: Copy for AI and Copy together copy words only", () => {
-    const markdown = stepsMarkdown({ title: "A bakery order page" }, readerSteps(linksTree, build.making));
+  it("never carry a link's target: Copy together copies words only", () => {
     const together = build.steps.map(copyTogether).join("\n");
-    for (const words of [markdown, together]) {
-      expect(words).not.toMatch(/node:|session:/);
-    }
+    expect(together).not.toMatch(/node:|session:/);
   });
 });

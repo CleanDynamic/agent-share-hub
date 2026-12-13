@@ -1,6 +1,6 @@
 // SW-06a P1: a session's model is the builder's to change, through the session's own entry (`sessions_meta[key].model`). Every
 // reader reads it through `effectiveSettings`: the prompts with no model of their own, the Builds filters' `models_used`, the
-// export and Copy for AI. An imported session keeps the import's model until the builder picks another; a build nobody
+// export. An imported session keeps the import's model until the builder picks another; a build nobody
 // touches reads exactly as before.
 
 import { describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { effectiveSettings, modelsRunOn } from "./effectiveSettings";
 import { buildSteps, sessionGroups } from "./graph";
 import { excludedModelsOf, sessionMetaChanged, sessionOrderOf, sessionsMetaOf, type Making } from "./making";
 import { toPortable } from "./portable";
-import { readerSteps, stepsMarkdown } from "./readerSteps";
+import { readerSteps } from "./readerSteps";
 import type { Build, BuildRecord, NodeTree } from "./types";
 
 const I = "a0000000-0000-4000-8000-0000000000aa";
@@ -77,12 +77,6 @@ describe("the session's model, changed by the builder", () => {
     expect(portable.nodes.map((entry) => entry.ran_with?.model)).toEqual(["Opus 5.5", "Opus 5.5", "Haiku 5.5"]);
   });
 
-  it("Copy for AI reads the new model", () => {
-    const text = stepsMarkdown({ title: "B" }, readerSteps(tree, making({ model: "Opus 5.5" })));
-    expect(text).toContain("Opus 5.5");
-    expect(text).not.toContain("Sonnet 5.5");
-    expect(text).toContain("Model: Haiku 5.5");
-  });
 });
 
 describe("the session's save path", () => {

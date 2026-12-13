@@ -8,7 +8,7 @@ const upsertNode = vi.fn();
 vi.mock("@/lib/build/nodes", () => ({ upsertNode: (...a: unknown[]) => upsertNode(...a), getNodeTree: vi.fn(), reorderNodes: vi.fn(), deleteNode: vi.fn() }));
 
 import { buildSteps, nestRefusal, NEST_COPY, setNodeFields, trainedModelLine, trainedModelOf } from "@/lib/build/graph";
-import { readerResults, readerSteps, stepsMarkdown } from "@/lib/build/readerSteps";
+import { readerResults, readerSteps } from "@/lib/build/readerSteps";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
@@ -158,8 +158,4 @@ describe("the build page", () => {
     expect(screen.queryByTestId("trained-model-line")).toBeNull();
   });
 
-  it("puts the line in Copy for AI", () => {
-    const t = tree();
-    expect(stepsMarkdown({ title: "T" }, readerSteps(t, null), readerResults(t, MEDIA))).toContain("A trained model, based on Muse Spark Open, trained on 1,200 rows of ratings.csv. Rated answers, ranked by me.");
-  });
 });

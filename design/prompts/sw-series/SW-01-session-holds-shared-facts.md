@@ -39,7 +39,7 @@ In a session whose harness is a chat harness (Claude, ChatGPT), Prompt 3 continu
 README Decision 18. Part 0 lists every reader of a step's model, effort, approvals or access; each reads through `effectiveSettings` or a new `sessionApprovals(tree, nodeId)` (the session's approvals, else an agent's own), never the stored field:
 
 - **Builds filters and cards.** The model filter on Builds (BF series) and the model and harness shown on Home, Builds and Profile cards count every model a build's steps ran on through `effectiveSettings`, so a step changed to Opus shows under Opus.
-- **Copy for AI and the export** (`portable.ts`, `toMarkdown`). Each prompt carries its effective model and effort; the session's own facts, approvals included, are written once under the session.
+- **The export** (`portable.ts`, `toMarkdown`). Each prompt carries its effective model and effort; the session's own facts, approvals included, are written once under the session.
 - **Rebuild changes** (`changeSet`, `serialiseChangeSet`). A change to the session's model is one Δ line ("Δ Changed Session 2's model to Opus 5.5"), not one per step. A step's own override is a change to that step.
 - **Suggest an edit.** Changing a step's model in a suggestion writes an override on that step, shown as "Changed for this step"; it never changes the session.
 - **The trust line** (`trustBoundary.ts`, read by `setupPrompt.ts`). It reads the session's approvals through `sessionApprovals`, then an agent's own, then the tool permission (SW-07 adds the account).

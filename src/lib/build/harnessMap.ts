@@ -185,7 +185,7 @@ export const skillFolder = (entry: HarnessEntry, name: string): string | null =>
 
 /**
  * SW-06a P2: the one approvals label, read by every place that shows one (the progression's options and review, the build page's
- * session window, Copy for AI, the export, an agent's runtime): the plain label, then the harness's own name for the mode where its
+ * session window, the export, an agent's runtime): the plain label, then the harness's own name for the mode where its
  * documentation gives one, "Asks before risky actions · acceptEdits". No harness (an agent's runtime), or one that names none:
  * the plain label alone.
  */

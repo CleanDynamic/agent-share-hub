@@ -1,12 +1,12 @@
 // CA-04 P4 — the session setup on screen: Session Details' Setup, Setup {n} on the List's head, the build page's
-// session head, Copy for AI, and Download as a menu.
+// session head, and Download as a menu.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
-import { buildCounts, readerMap, readerResults, readerSteps, stepsMarkdown, whatYouNeed } from "@/lib/build/readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
 import { StepsList } from "@/pages/site/build/BuildSteps";
@@ -161,9 +161,4 @@ describe("the build page", () => {
     expect(screen.getByTestId("session-setup").style.marginLeft).toBe("28px");
   });
 
-  it("starts the session in Copy for AI with its setup, and says the setup's secrets as placeholders only", () => {
-    const md = stepsMarkdown({ title: "T" }, view().steps);
-    expect(md).toContain("Before you start, put CLAUDE.md in your project folder.\nSkills: order-forms.\nMCP servers: github.\nHooks: After a tool is called: npm test.");
-    expect(md.indexOf("Skills: order-forms.")).toBeGreaterThan(md.indexOf("New chat in Claude Code"));
-  });
 });

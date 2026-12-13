@@ -31,7 +31,7 @@ const like = () => {
   const doc = staticDoc(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <EngagementRow variant="page" build={BUILD} counts={{ likes: 24, comments: 5 }} liked={false} saved={false} />
+        <EngagementRow variant="card" build={BUILD} counts={{ likes: 24, comments: 5 }} liked={false} saved={false} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

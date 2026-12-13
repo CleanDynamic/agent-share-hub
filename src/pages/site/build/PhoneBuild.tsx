@@ -49,7 +49,7 @@ import { NEED_TILE_PHONE, NeedIcon, needKey, needKinds, needLine, noteGroupOf } 
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
-import { AnatomyPanel, DOWNLOAD_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
+import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
 /* ── type ── */
 
@@ -205,8 +205,8 @@ function PhoneSaveShare({ saveShare }: { saveShare: NonNullable<BuildActionsView
   const { saved, busy, toggleSave, share } = useSaveAndShare(saveShare.build, saveShare.saved);
   return (
     <>
-      <RowCell label={saved ? "Saved" : "Save"} testId="build-save" onClick={() => void (busy ? undefined : toggleSave())} />
-      <RowCell label="Share" testId="build-share" onClick={() => void share()} />
+      <RowCell label={saved ? HEAD_ACTIONS_COPY.saved : HEAD_ACTIONS_COPY.save} testId="build-save" onClick={() => void (busy ? undefined : toggleSave())} />
+      <RowCell label={HEAD_ACTIONS_COPY.share} testId="build-share" onClick={() => void share()} />
     </>
   );
 }
@@ -215,22 +215,22 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
   const [, confirmCopied] = useConfirmed();
   const [downloading, setDownloading] = useState(false);
   const copy = async () => {
-    if (await actions.onCopyForAI()) {
+    if (await actions.onCopy()) {
       confirmCopied();
       announce(DONE.copied);
     }
   };
   return (
-    <div data-testid="build-action-dock" role="group" aria-label="Take this build" style={{ display: "flex", flexDirection: "column", gap: 8, padding: `12px ${PHONE_MARGIN}px 0` }}>
+    <div data-testid="build-action-dock" role="group" aria-label={HEAD_ACTIONS_COPY.group} style={{ display: "flex", flexDirection: "column", gap: 8, padding: `12px ${PHONE_MARGIN}px 0` }}>
       <BigButton main full data-testid="build-rebuild" onClick={actions.onRebuild}>
-        Rebuild
+        {HEAD_ACTIONS_COPY.rebuild}
       </BigButton>
       {/* One row on Card, the Panel shade showing between its parts: a shade, never a line. The columns are counted from the cells shown. */}
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${2 + (actions.saveShare ? 2 : 0) + (actions.lineageTo ? 1 : 0)}, minmax(0, 1fr))`, gap: 2, borderRadius: 10, overflow: "hidden", background: t.surface }}>
-        <RowCell label="Copy" testId="build-copy-for-ai" onClick={() => void copy()} />
-        <RowCell label="Download" testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
+        <RowCell label={HEAD_ACTIONS_COPY.copy} testId="build-copy-for-ai" onClick={() => void copy()} />
+        <RowCell label={HEAD_ACTIONS_COPY.download} testId="build-download" haspopup="dialog" onClick={() => setDownloading(true)} />
         {actions.saveShare ? <PhoneSaveShare saveShare={actions.saveShare} /> : null}
-        {actions.lineageTo ? <RowCell label="Lineage" testId="build-lineage" to={actions.lineageTo} /> : null}
+        {actions.lineageTo ? <RowCell label={HEAD_ACTIONS_COPY.lineage} testId="build-lineage" to={actions.lineageTo} /> : null}
       </div>
       {actions.compareTo ? (
         <Link
@@ -238,7 +238,7 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
           data-testid="build-compare"
           style={{ ...type(13, 400, t.text2, "16px"), alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: 44, textDecoration: "underline", textUnderlineOffset: 3 }}
         >
-          Compare with the original
+          {HEAD_ACTIONS_COPY.compare}
         </Link>
       ) : null}
       <DownloadSheet open={downloading} onOpenChange={setDownloading} onBuild={actions.onDownload} onImport={actions.onDownloadImport} onSetup={actions.onDownloadSetup} />

@@ -1,8 +1,9 @@
-// Like, Comment, Save and Share on a build (RC-P16).
+// Like, Comment and Save on a build's card (RC-P16).
 //
 // ONE ROW, THE SAME LOOK EVERYWHERE ⟦law-of-similarity⟧. A card carries Like,
-// Comment and Save; a build page's header carries the same three and Share
-// ⟦hicks-law › Budgets: 3 on a card, 4 beside the header's one primary⟧. The
+// Comment and Save ⟦hicks-law › Budgets: 3 on a card⟧. The build page draws no
+// engagement row since BP-01: its Save and Share are pills of the head
+// (`useSaveAndShare`), and it has no Like or Comment. The
 // reproduction count is evidence, never an action, so it is not here: it is the
 // plaque's, which outranks this row by design ⟦buildgallery-theme › Plaque⟧.
 //
@@ -26,8 +27,7 @@
 // back by its own padding so its icon lines up with the text above it.
 //
 // REBUILD. A caller that passes withRebuild gets a link to /rebuild/{slug} with
-// the build's rebuild count, and the order becomes Comment, Rebuild, Like, Save,
-// Share. No caller passes it yet; without it the row is as it was.
+// the build's rebuild count, and the order becomes Comment, Rebuild, Like, Save.
 //
 // MOTION. Colour only, 150ms, and none under reduced motion ⟦better-ui › Motion
 // restraint⟧ ⟦buildgallery-theme › Motion⟧; every state has a static cue (fill,
@@ -48,24 +48,19 @@
 // from reaching the link and cancels the link's own navigation.
 
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateEngagement } from "@/hooks/useEngagement";
-import { LIBRARY_SAVED_KEY, requestAddToCollection } from "@/components/library/addToCollection";
-import { copyToClipboard } from "@/lib/deepLink";
-import { isPermissionError } from "@/lib/errors/permission";
-import { SocialError, likeBuild, saveBuild, unlikeBuild, unsaveBuild, type EngagementCounts } from "@/lib/social";
+import { likeBuild, unlikeBuild, type EngagementCounts } from "@/lib/social";
 import { useSaveAndShare } from "./useSaveAndShare";
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { siteUrl } from "@/lib/site";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
-import { feedback, scrollBehavior } from "@/lib/theme/motion";
+import { feedback } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { tabular, DM_MONO } from "@/lib/theme/type";
@@ -75,11 +70,8 @@ import { pieceAddress } from "@/lib/build/addresses";
 /** The glyph, at the size the row draws it everywhere. */
 export const ENGAGEMENT_ICON_SIZE = 18;
 
-/** The icon in a compact row (the build page's post foot): 28 buttons round a 16 glyph. */
-export const COMPACT_ICON_SIZE = 16;
-
 /** The smallest a press target may be, in either direction: 44 drawn, 36 through the density table, 44 on a phone (the touch target). */
-const hitOf = (phone: boolean, compact = false) => (phone ? 44 : compact ? 28 : 32);
+const hitOf = (phone: boolean) => (phone ? 44 : 32);
 
 /** Padding plus border either side of a button's content: half of the 12 between pairs. */
 const PAD_INLINE = 6;
@@ -88,7 +80,7 @@ const PAD_INLINE = 6;
 const BORDER = 1;
 
 /** Top and bottom padding plus border that makes an 18px icon a full target. */
-const padBlockOf = (phone: boolean, compact = false) => (hitOf(phone, compact) - (compact ? COMPACT_ICON_SIZE : ENGAGEMENT_ICON_SIZE)) / 2;
+const padBlockOf = (phone: boolean) => (hitOf(phone) - ENGAGEMENT_ICON_SIZE) / 2;
 
 /** The phone feed's row: spread evenly across the text column, nothing wrapping, the last button on the column's right edge. */
 const FEED_ROW: CSSProperties = { flexWrap: "nowrap", justifyContent: "space-between", maxWidth: "none", width: "100%", marginTop: 0 };
@@ -120,23 +112,16 @@ function xPlace(size: XSize, index: number, last: boolean): CSSProperties {
 /** Between an icon and its count. */
 const ICON_TO_COUNT = 4;
 
-/**
- * RC-P18 — the Save toast's action as a text action (STATES.md row 3), not the
- * toaster's filled default: the toast is a note, and the page keeps its one
- * filled button ⟦von-restorff-effect⟧.
- */
-
 export interface EngagementRowProps {
   build: { id: string; slug: string; title: string; rebuild_count?: number | null };
   /** Null until the list's counts have arrived. */
   counts: EngagementCounts | null;
   liked: boolean;
   saved: boolean;
-  variant: "card" | "page";
-  /** Add the Rebuild link, with the build's rebuild count. Absent: Like, Comment, Save, and Share on a page. */
+  /** BP-08: a card is the only row left; the build page's `page` row went with BP-01. */
+  variant: "card";
+  /** Add the Rebuild link, with the build's rebuild count. Absent: Like, Comment and Save. */
   withRebuild?: boolean;
-  /** The build page's foot under the posts (UX-03 follow-up P13): 28 icon buttons in `--text2`, counts only where there are some. */
-  compact?: boolean;
   /** Layout for where the row stands (a width cap, spreading the actions), applied over the row's own. */
   style?: CSSProperties;
   /** Prompt 20: the phone feed's row: 44 tall buttons spread across the text column, the phone icons at 20 in Text 3, counts in mono 13. */
@@ -150,11 +135,10 @@ export type RowEngagement = Pick<EngagementRowProps, "counts" | "liked" | "saved
 
 type Pending = { liked?: boolean; likes?: number };
 
-export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, compact = false, style, phoneFeed = false, x }: EngagementRowProps) {
+export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, style, phoneFeed = false, x }: EngagementRowProps) {
   const { isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
 
   /**
@@ -164,7 +148,7 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
    */
   const [optimistic, setOptimistic] = useState<Pending | null>(null);
   const [busy, setBusy] = useState<{ like?: boolean }>({});
-  const { saved: shownSaved, toggleSave, share, signIn, refused } = useSaveAndShare(build, saved);
+  const { saved: shownSaved, toggleSave, signIn, refused } = useSaveAndShare(build, saved);
   const likes = counts?.likes ?? null;
   useEffect(() => setOptimistic(null), [liked, likes]);
 
@@ -190,11 +174,7 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
 
   const comment = () => {
     if (!isLoggedIn) return signIn();
-    if (variant === "card") {
-      navigate(pieceAddress(build.slug, { kind: "comments" }) ?? `/b2/${build.slug}`);
-      return;
-    }
-    focusComments();
+    navigate(pieceAddress(build.slug, { kind: "comments" }) ?? `/b2/${build.slug}`);
   };
 
   const like: ActionSpec = {
@@ -221,7 +201,6 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
     onPress: toggleSave,
     glyph: "save",
   };
-  const shareAction: ActionSpec = { id: "share", label: "Share", onPress: share, glyph: "share" };
   const rebuilds = build.rebuild_count ?? 0;
   const rebuildAction: ActionSpec = {
     id: "rebuild",
@@ -233,41 +212,35 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
     glyph: "rebuild",
   };
 
-  const page = variant === "page" ? [shareAction] : [];
-  const actions: ActionSpec[] = withRebuild
-    ? [commentAction, rebuildAction, like, saveAction, ...page]
-    : [like, commentAction, saveAction, ...page];
+  const actions: ActionSpec[] = withRebuild ? [commentAction, rebuildAction, like, saveAction] : [like, commentAction, saveAction];
 
   /** A press inside a card is the row's, not the card link's. */
-  const keepOffTheCard =
-    variant === "card"
-      ? (event: MouseEvent<HTMLDivElement>) => {
-          event.stopPropagation();
-          event.preventDefault();
-        }
-      : undefined;
+  const keepOffTheCard = (event: MouseEvent<HTMLDivElement>) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
 
   return (
     <div
       data-testid="engagement-row"
       data-variant={variant}
-      data-card-part={variant === "card" ? "engagement" : undefined}
+      data-card-part="engagement"
       onClick={keepOffTheCard}
       style={{
         display: "flex",
         alignItems: "center",
-        flexWrap: compact ? "nowrap" : "wrap",
+        flexWrap: "wrap",
         // The first icon lines up with the text above it; its hit area reaches
         // into the padding instead.
-        marginInlineStart: compact || phoneFeed ? 0 : -PAD_INLINE,
-        ...(variant === "card" ? { marginTop: 6 } : null),
+        marginInlineStart: phoneFeed ? 0 : -PAD_INLINE,
+        marginTop: 6,
         ...(phoneFeed ? FEED_ROW : null),
         ...(x ? X_ROW : null),
         ...style,
       }}
     >
       {actions.map(({ id, ...action }, index) => (
-        <Action key={id} phone={phone} compact={compact} feed={phoneFeed} x={x} place={x ? xPlace(x, index, id === "save") : undefined} {...action} />
+        <Action key={id} phone={phone} feed={phoneFeed} x={x} place={x ? xPlace(x, index, id === "save") : undefined} {...action} />
       ))}
     </div>
   );
@@ -309,21 +282,6 @@ export function TopicEngagementRow({ likes, liked, onLike, replies, onReply, sav
   );
 }
 
-/**
- * The page's comment box: scrolled to and focused. The comments section
- * (RC-P17) carries id="comments"; its composer is the first text field in it,
- * or, signed out, its sign-in link.
- */
-function focusComments() {
-  const section = document.getElementById("comments");
-  if (!section) return;
-  if (typeof section.scrollIntoView === "function") {
-    section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-  }
-  const target = section.querySelector<HTMLElement>("textarea, a[href], button");
-  target?.focus({ preventScroll: true });
-}
-
 /** What one action is: a button with a press handler, or a link when it has an href. */
 interface ActionSpec {
   /** Stable across states, so a toggle keeps its element (and its focus) when its label changes. */
@@ -343,14 +301,14 @@ interface ActionSpec {
   noun?: readonly [string, string];
 }
 
-type ActionProps = Omit<ActionSpec, "id"> & { phone: boolean; compact?: boolean; feed?: boolean; x?: XSize; place?: CSSProperties };
+type ActionProps = Omit<ActionSpec, "id"> & { phone: boolean; feed?: boolean; x?: XSize; place?: CSSProperties };
 
 /** One tertiary action: the glyph, and its count where it has one. */
-function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone, compact = false, feed = false, x, place }: ActionProps) {
+function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone, feed = false, x, place }: ActionProps) {
   const { state, handlers } = useInteractive<HTMLButtonElement | HTMLAnchorElement>();
   const active = pressed === true;
-  /* UX-03 Part 8's zero rule, in the compact foot: a count of nothing is not drawn. */
-  const hasCount = count !== undefined && !((compact || feed || x) && !count);
+  /* UX-03 Part 8's zero rule, in the feed: a count of nothing is not drawn. */
+  const hasCount = count !== undefined && !((feed || x) && !count);
   const name = slot ?? label.toLowerCase();
   // UX-03 P8: a zero is not printed; a count above it is, and the name says it once ("Like, 2 likes").
   const shown = typeof count === "number" && count > 0 ? count : null;
@@ -361,9 +319,9 @@ function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone
     alignItems: "center",
     justifyContent: "center",
     gap: ICON_TO_COUNT,
-    minWidth: hitOf(phone, compact),
-    minHeight: hitOf(phone, compact),
-    padding: `${padBlockOf(phone, compact) - BORDER}px ${compact ? 5 : PAD_INLINE - BORDER}px`,
+    minWidth: hitOf(phone),
+    minHeight: hitOf(phone),
+    padding: `${padBlockOf(phone) - BORDER}px ${PAD_INLINE - BORDER}px`,
     margin: 0,
     boxSizing: "border-box",
     // A press sinks to the well; at rest the border is there but clear.
@@ -399,7 +357,7 @@ function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone
         {mobileIcons ? (
           <MobileIcon name={active ? filled : rest} size={x ? X_FEED[x].icon : 20} />
         ) : (
-          <Glyph name={glyph} size={x ? X_FEED[x].icon : compact ? COMPACT_ICON_SIZE : ENGAGEMENT_ICON_SIZE} fill={active ? "currentColor" : "none"} />
+          <Glyph name={glyph} size={x ? X_FEED[x].icon : ENGAGEMENT_ICON_SIZE} fill={active ? "currentColor" : "none"} />
         )}
       </span>
       {hasCount ? (

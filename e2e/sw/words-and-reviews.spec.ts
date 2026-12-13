@@ -4,7 +4,7 @@
 //
 // WHY /dev/kit. As the other SW specs: the real composer needs a signed-in builder and a build they own, so the dev pages open
 // the same windows and tiles on fixtures with handlers that write nowhere. Flows that need a database (adding a session from
-// an export and posting it, a model change found by the Builds filter, Copy for AI) are covered by unit tests of the readers
+// an export and posting it, a model change found by the Builds filter, the export) are covered by unit tests of the readers
 // (`effectiveSettings` and the exporters) and are reported as not run in a browser.
 
 import { expect, test, type Page } from "@playwright/test";

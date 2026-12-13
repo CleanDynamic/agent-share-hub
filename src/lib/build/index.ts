@@ -416,7 +416,6 @@ export {
   buildCounts,
   readerResults,
   readerSteps,
-  stepsMarkdown,
   whatYouNeed,
   type NeedGroup,
   type NeedRow,

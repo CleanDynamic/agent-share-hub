@@ -92,6 +92,14 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Like, Follow | As everywhere else |
 | Report | Only the moderation report to admins. Never "it didn't work" |
 
+### Reading a build (BP series)
+
+| Word | Means | Not |
+| --- | --- | --- |
+| Copy | The build's own words on the clipboard: the title, the outcome, the post and each step's number, title and prose | Copy for AI |
+| Show all, Show less | A step's full text, and every detail its tile clips, in place on the build page, and back to its short form | Expand, More |
+| Expand all, Collapse all | Every part, session and step open in full on the build page; every session folded and every step back to its short form | Open all |
+
 ### OpenBuilds, the community side
 
 | Word | Means |
@@ -226,7 +234,7 @@ Every page shows the same piece the same way and links to its address.
 
 | Page | Shows |
 | --- | --- |
-| Build page `/b2/<slug>` | The build by part and session, every step with its menu and count, and any suggestion used on it; comments with quotes, suggestions and outputs; the build's rebuilds |
+| Build page `/b2/<slug>` | The title and the post, open, each able to fold; in the head Rebuild, Copy, Download (`<slug>.md` for an AI, or the file to import), Save and Share, then Lineage only when there is a family, and Compare with the original on a rebuild; no Like and no Comment. The build by part and session, every session one row and folded, opened one at a time or by Expand all; every step with its menu and count, shown in full in place with Show all; any suggestion used on it. What you need grouped by kind, each row with its logo; picking a row lights the steps that use it, picking a step lights what it uses. The Map with Details beside it at 1024 and up: a click fills Details, a double click opens the step. The comments at the foot, their count as the heading; the build's rebuilds |
 | Composer `/compose` | Your drafts, with pieces added from others marked "From … by @…"; suggestions to use side by side; rebuilds with Changed, Added, Removed and Moved marked on each step |
 | Drafts `/drafts` | Your drafts, and Sessions sent in by the connector |
 | Home `/` | Builds, rebuilds (with their note and first Δ line) and posts from people you follow or everyone. One item per build for new comments, shown only to the builder and to people who commented on that build |

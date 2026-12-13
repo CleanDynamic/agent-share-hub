@@ -32,7 +32,6 @@ import {
   untilClause,
   sessionGroups,
   stepTitle,
-  CONNECTION_LABEL,
   resultFactsOf,
   siteNameOf,
   toolConnectionOf,
@@ -42,10 +41,8 @@ import {
   type SessionGroup,
   type Step,
 } from "./graph";
-import { bracketed } from "./changes";
-import { DECISION_TYPE, modelShort, originalAnswer, questionLine, runsWhenLabel } from "./decision";
+import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
-import { copiesTogether, copyTogether } from "./copyTogether";
 import { builtBySession, setupEntriesOf } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
@@ -786,7 +783,7 @@ export function readerBuilt(tree: readonly NodeTree[], making: Making | null | u
 /** SV-27 P6: every setup as the reader gets it, by owner: a session's key, or `agent:<id>` for an agent's own setup. */
 export const readerSetup = (tree: readonly NodeTree[], media: ReadonlyMap<string, ReaderMedia> = new Map()): Map<string, ReaderSetupItem[]> => readSetup(tree, media);
 
-/** The build's results, in order, for the last card and the end of Copy for AI. */
+/** The build's results, in order, for the last card. */
 export function readerResults(tree: readonly NodeTree[], media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderResult[] {
   const steps = walk(buildSteps(tree));
   const numberOf = new Map(steps.map((step) => [step.id, step.number]));
@@ -1091,170 +1088,4 @@ export function buildCounts(steps: readonly ReaderStep[]): string {
   ]
     .filter(Boolean)
     .join(" · ");
-}
-
-/* ── Copy for AI ── */
-
-/** A code fence longer than any run of backticks inside the text, so the text appears whole. */
-function fenced(body: string): string {
-  const longest = Math.max(2, ...(body.match(/`+/g) ?? []).map((run) => run.length));
-  const fence = "`".repeat(longest + 1);
-  return `${fence}\n${body}\n${fence}`;
-}
-
-function chatSentence(chat: ReaderChat): string {
-  if (chat.kind === "same") return `${chat.text}.`;
-  const where = chat.tool ? `New chat in ${chat.tool}` : "New chat";
-  return chat.model ? `${where} (${chat.model}).` : `${where}.`;
-}
-
-/**
- * CA-04 P4: what a session starts with: its instruction files, then the names of its skills, servers and rules.
- * Nothing that is not shared is linked; its name is still said.
- */
-export function setupSentences(setup: readonly ReaderSetupItem[]): string[] {
-  const out: string[] = [];
-  for (const item of setup.filter((entry) => entry.kind === "instructions")) {
-    out.push(item.download ? `Before you start, put ${item.name} in your project folder: ${item.download}.` : `Before you start, put ${item.name} in your project folder.`);
-  }
-  const names = (kind: SetupKind) => setup.filter((entry) => entry.kind === kind).map((entry) => (kind === "rule" && entry.rule ? `${entry.rule.when}${entry.rule.filter ? ` (${entry.rule.filter})` : ""}: ${entry.name}` : entry.name));
-  const skills = names("skill");
-  const servers = names("server");
-  const rules = names("rule");
-  if (skills.length > 0) out.push(`Skills: ${join(skills)}.`);
-  if (servers.length > 0) out.push(`MCP servers: ${join(servers)}.`);
-  if (rules.length > 0) out.push(`Hooks: ${rules.join("; ")}.`);
-  return out;
-}
-
-/** CA-05 P3: the command a session was started with, then the settings it names. */
-function startedSentences(started: { command: string; settings: string[] }): string[] {
-  return ["Started with:", fenced(started.command), ...started.settings.map((line) => `${line}.`)];
-}
-
-function inputSentences(entry: ReaderStep): string[] {
-  const out: string[] = [];
-  for (const paste of entry.pasteIns) out.push(`Paste in what step ${paste.number} gave you (${paste.title}).`);
-  for (const file of entry.attach) {
-    const link = file.download ? ` ${file.download}` : "";
-    if (file.madeIn) out.push(`Attach ${file.name}, the file ${stepList([file.madeIn.number], false)} made.`);
-    else if (file.setup?.kind === "project") out.push(`Put ${file.name} in your project folder before you start.${link}`);
-    else if (file.setup?.kind === "import") out.push(`Import ${file.name} into ${file.setup.tool}.${link}`);
-    else out.push(file.download ? `Attach ${file.name}: ${file.download}.` : `Attach ${file.name}.`);
-  }
-  for (const tool of entry.tools) out.push(`Use ${tool.name}.`);
-  return out;
-}
-
-/** What a step that makes a file tells the reader to do with its output. */
-function saveSentences(entry: ReaderStep): string[] {
-  return entry.makes.map((file) => `Save what this step gives you as ${file.name}.`);
-}
-
-function subSteps(entry: ReaderStep, lines: string[]): void {
-  const children = entry.children;
-  for (const child of children) {
-    const instructions = child.step.id.endsWith(":instructions");
-    const model = !instructions && child.step.model ? ` · ${modelRunLine(modelName(child.step.model), child.step.modelRun)}` : "";
-    lines.push(`### ${child.step.number} ${child.title}${model}`, "");
-    if (child.runs && child.step.runs) lines.push(`${child.runs}.`, "");
-    if (child.uses.length > 0) lines.push(`Uses ${join(child.uses)}.`, "");
-    if (child.goesInto.length > 0) lines.push(`Used by ${child.goesInto.join(", ")}.`, "");
-    if (child.step.text) lines.push(fenced(bracketed(child.step.text, child.step.changes)), "");
-    const saves = saveSentences(child);
-    if (saves.length > 0) lines.push(...saves, "");
-    // An agent inside a team shows its instructions in its own row; what follows is its own prompts.
-    const own = { ...child, children: child.children.filter((grand) => !grand.step.id.endsWith(":instructions")) };
-    subSteps(own, lines);
-  }
-}
-
-/**
- * The Copy for AI text: the whole build in order, each new chat and each
- * paste-in written out (CONCEPT §6). Download is `toPortable` and `toMarkdown`,
- * and they are not touched by this.
- */
-export function stepsMarkdown(
-  build: { title: string; outcome?: string | null; live_url?: string | null },
-  steps: readonly ReaderStep[],
-  results: readonly ReaderResult[] = [],
-): string {
-  const lines: string[] = [`# ${build.title}`, ""];
-  if (build.outcome?.trim()) lines.push(build.outcome.trim(), "");
-  lines.push(`Repeat this build in ${steps.length} ${steps.length === 1 ? "step" : "steps"}.`, "");
-
-  for (const entry of steps) {
-    const { step } = entry;
-    lines.push(step.kind === "prompt" && entry.isDefaultTitle ? `## Step ${step.number}` : `## Step ${step.number} · ${entry.title}`, "");
-    // CA-13 P3: a runtime tile that runs only when a decision went a certain way says so, in the words the page uses.
-    if (step.runsWhen) {
-      const owner = steps.find((candidate) => candidate.step.id === step.runsWhen?.decision)?.step.decision;
-      lines.push(`${runsWhenLabel(step.runsWhen, owner?.questions.find((q) => q.id === step.runsWhen?.question))}.`, "");
-    }
-    // CA-13 P2: a decision is a call to a small model with these questions; on the example the original answered as shown.
-    if (step.kind === "decision" && step.decision) {
-      lines.push(`Call ${modelShort(step.decision.provider, step.decision.model)} with these questions:`, "", ...step.decision.questions.map((q) => `- ${questionLine(q)}`), "");
-      const given = step.decision.answer ?? step.decision.expected;
-      if (given) lines.push(`On the example, the original answered: ${step.decision.questions.flatMap((q) => (given[q.id] ? [originalAnswer(q, given[q.id])] : [])).join("; ")}.`, "");
-      if (step.decision.stateSample) lines.push("The message it read:", "", fenced(step.decision.stateSample), "");
-      continue;
-    }
-    // CA-04 P4: a session that starts with an agent, a team or a manual step still starts with its setup.
-    if (entry.chat?.kind === "new" && step.kind !== "prompt") {
-      lines.push(chatSentence(entry.chat), "");
-      if (entry.chat.shared?.length) lines.push(...entry.chat.shared.map((line) => `${line}.`), "");
-      if (entry.chat.setup.length > 0) lines.push(...setupSentences(entry.chat.setup), "");
-      if (entry.chat.startedWith) lines.push(...startedSentences(entry.chat.startedWith), "");
-    }
-
-    const saves = saveSentences(entry);
-    if (entry.manual) {
-      // CA-12 P10: more than one line is a numbered list under the place it was done.
-      if (entry.manual.lines.length > 1) lines.push(`${entry.manual.headline}:`, "", ...entry.manual.lines.map((line, at) => `${at + 1}. ${line}`), "");
-      else lines.push(`${entry.manual.headline}: ${entry.manual.line}`.replace(/\.?$/, "."), "");
-      if (saves.length > 0) lines.push(...saves, "");
-      continue;
-    }
-    // CA-12 P7, P8: a tool tile and a file tile say what to connect and what to attach.
-    if (step.kind === "tool") {
-      const how = [step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null, step.app?.scopes].filter(Boolean).join(" · ");
-      lines.push(`${`Use ${step.tool ?? entry.title}${how ? ` (${how})` : ""}`.replace(/\.?$/, ".")}`, "");
-      continue;
-    }
-    if (step.kind === "file") {
-      lines.push(`Attach ${step.fileFacts?.name ?? entry.title}.`, "");
-      continue;
-    }
-    if (step.kind === "agent" || step.kind === "team") {
-      const how = [entry.runs, entry.madeIn].filter(Boolean).join(" · ");
-      if (how) lines.push(`${how}.`, "");
-      // CA-05 P8: a model run on the maker's own computer says how, because the same model answers differently at a smaller size.
-      if (step.kind === "agent" && step.model && step.modelRun) lines.push(`Model: ${modelRunLine(modelName(step.model), step.modelRun)}.`, "");
-      if (entry.uses.length > 0) lines.push(`Uses ${join(entry.uses)}.`, "");
-      if (saves.length > 0) lines.push(...saves, "");
-      subSteps(entry, lines);
-      continue;
-    }
-    if (entry.chat && step.kind === "prompt") lines.push(chatSentence(entry.chat), "");
-    // SW-01 P5: the session's own facts once, under its first prompt; a prompt that ran on another model says so.
-    if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.shared?.length) lines.push(...entry.chat.shared.map((line) => `${line}.`), "");
-    if (entry.ranWith) lines.push(`${entry.ranWith}.`, "");
-    if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.setup.length > 0) lines.push(...setupSentences(entry.chat.setup), "");
-    if (entry.chat?.kind === "new" && step.kind === "prompt" && entry.chat.startedWith) lines.push(...startedSentences(entry.chat.startedWith), "");
-    const inputs = inputSentences(entry);
-    if (inputs.length > 0) lines.push(...inputs, "");
-    // CA-04 P2: a step and the tiles sent with it are one message: Copy together's.
-    const message = copiesTogether(step) ? copyTogether(step) : bracketed(step.text, step.changes);
-    if (message) lines.push(fenced(message), "");
-    if (saves.length > 0) lines.push(...saves, "");
-  }
-
-  lines.push("## Result", "");
-  if (results.length === 0) lines.push(build.live_url ?? "No result is listed.", "");
-  for (const result of results) {
-    lines.push(`${result.url ?? result.title}${result.from ? ` (from step ${result.from})` : ""}`, "");
-    // CA-05 P10: a trained model says what it is based on and what it learned from.
-    if (result.trained) lines.push(`${result.trained.line}${result.trained.method ? `. ${result.trained.method}` : ""}.`.replace(/\.\.$/, "."), "");
-  }
-  return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }

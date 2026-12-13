@@ -64,7 +64,7 @@ Exact facts only. Nothing is guessed, summarised or named for the maker.
 - Every step shows its number, title, full text (four lines, then "Read all of it") and Copy. A session's first step is headed "New chat in {tool}"; a later step in it says "Send in the same chat as step {n}". A use reads "Paste in: what step {n} gave you". A file reads "Attach {name}" with Download. Inside an agent or a team the word is "Uses", never "Paste in".
 - **What you need**: tools and models with the steps that use them, files with Download, how it runs, and the time span.
 - **Map**, read-only: clicking a box opens its full text on the right, with Copy and what to paste in.
-- **Copy for AI** copies the whole build in order, with each new chat and each paste-in written out.
+- **Copy** puts the build's own words on the clipboard: the title, the outcome, the post and each step's number, title and prose (BP-02). **Download** gives `<slug>.md`, a file for an AI.
 
 ## §7 Budgets
 
@@ -89,7 +89,6 @@ The words to ship. A prompt may add copy; it never rewords these.
 | Opened box | Back to build · Inside team {n} · {title} |
 | Full prompt window | Prompt {n} of {N} · full prompt · Title · starts as "Prompt {n}" · only you can change it · Copy prompt · Done · Esc closes · ← → move between prompts |
 | Build page | The build · New chat in {tool} · Send in the same chat as step {n} · Paste in · what step {n} gave you · Attach {name} · Read all of it · What you need · to repeat this build |
-| Copy for AI note | Copy for AI copies all {n} steps in order, with each new chat and paste-in written out. |
 
 ## §9 Vocabulary
 

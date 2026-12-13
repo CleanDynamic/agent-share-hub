@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readerSteps, stepsMarkdown } from "@/lib/build/readerSteps";
+import { readerSteps } from "@/lib/build/readerSteps";
 import type { NodeTree } from "@/lib/build/types";
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { StepsList } from "@/pages/site/build/BuildSteps";
@@ -86,8 +86,7 @@ describe("the build page", () => {
     expect(onCopy).toHaveBeenCalledWith(COMMAND);
   });
 
-  it("says nothing for a session without one, and Copy for AI carries the command", () => {
+  it("says nothing for a session without one", () => {
     expect(readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: { "typed-a": { tool: "claude-code", date: "2026-10-12" } } })[0].chat).not.toHaveProperty("startedWith");
-    expect(stepsMarkdown({ title: "T" }, steps)).toContain(`Started with:\n\`\`\`\n${COMMAND}\n\`\`\``);
   });
 });
