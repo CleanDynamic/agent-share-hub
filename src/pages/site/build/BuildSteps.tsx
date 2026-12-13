@@ -574,17 +574,23 @@ const no = async () => false;
 
 /** BP-03 Part 4 (BP README Decision 5): the toggle beside List and Map. */
 export const EXPAND_ALL_COPY = { expand: "Expand all", collapse: "Collapse all" } as const;
+/** The line under the Map's head. BP-07: at 1024 and up a click fills Details and a double click opens the step. */
+export const MAP_HINT_COPY = {
+  pick: "Click a tile for its details, double-click to read it",
+  click: "Click a tile to read it",
+  tap: "Tap a tile to read it",
+} as const;
 
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   const { steps } = view;
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;
-  const hint = map ? (phone ? "Tap a tile to read it" : "Click a tile to read it") : headNote(steps).replace(/^./, (c) => c.toUpperCase());
 
   /* CS-02 (README Decision 7): 1024 and up, Details stands beside the List and a click selects; below that, and on a phone,
-     a click or tap opens the step's window at once. */
+     a click or tap opens the step's window at once. BP-07: the Map does the same. */
   const tier = useWidthTier();
   const detailsShown = !phone && tier !== "stacked";
+  const hint = map ? (phone ? MAP_HINT_COPY.tap : detailsShown ? MAP_HINT_COPY.pick : MAP_HINT_COPY.click) : headNote(steps).replace(/^./, (c) => c.toUpperCase());
   const shared = useSharedSelection();
   const [ownSelected, setOwnSelected] = useState<string | null>(null);
   const selectedId = shared ? shared.selectedId : ownSelected;
@@ -663,11 +669,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
      Picking a row in What you need never calls it. */
   const revealFrame = useRef(0);
   useEffect(() => () => window.cancelAnimationFrame(revealFrame.current), []);
-  const revealStep = (id: string) => {
+  /** The part and the session holding a step, opened if they are folded. */
+  const openHolders = (id: string) => {
     const key = sessionHolding(id);
     const partKey = key ? partsModel?.partOf.get(key) : undefined;
     if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
     unfold(key);
+  };
+  const revealStep = (id: string) => {
+    openHolders(id);
     // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
     const group = groupOfTile(steps, id);
     // BP-03's look for the card until it is drawn: a part or a session that opens draws its tiles a frame or two later.
@@ -721,6 +731,33 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (windowPrompts(raw).some((step) => step.id === id)) setOpen(id);
     else setPart(refTo({ kind: "node", id }));
   };
+  /* BP-07 (BP README Decision 13): at 1024 and up a click on a Map tile picks the step: Details shows it and the Map rings it. It
+     is opened in the List the one way a step is (`revealStep`): its part and session open now, and once the List shows it is
+     scrolled to and rung. */
+  const revealOnList = useRef<string | null>(null);
+  const pickOnMap = (id: string) => {
+    select(id);
+    openHolders(id);
+    revealOnList.current = id;
+  };
+  useEffect(() => {
+    if (map || !revealOnList.current) return;
+    const id = revealOnList.current;
+    revealOnList.current = null;
+    revealStep(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map]);
+  /* BP-07: the side column holds Details alone while the Map shows. */
+  const setMapShown = shared?.setMapShown;
+  useEffect(() => {
+    setMapShown?.(map);
+    return () => setMapShown?.(false);
+  }, [map, setMapShown]);
+  const mapSelected = useMemo(() => {
+    const addressed = selectedOnMap(view.focus);
+    return selectedId && !addressed.includes(selectedId) ? [...addressed, selectedId] : addressed;
+  }, [view.focus, selectedId]);
+
   /* "Open Step 4" in Details. */
   const asked = shared?.request ?? null;
   useEffect(() => {
@@ -993,7 +1030,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} /> : null}
       {map ? (
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
-          <ReaderMap view={view} announce={announce} onRead={openStep} phone={phone} selected={selectedOnMap(view.focus)} />
+          <ReaderMap view={view} announce={announce} onRead={openStep} onPick={pickOnMap} phone={phone} selected={mapSelected} />
         </Suspense>
       ) : (
         <PartRegistryProvider registry={registry}>

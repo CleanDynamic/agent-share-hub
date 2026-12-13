@@ -37,7 +37,8 @@ import {
   useWidthTier,
 } from "@/components/shell/useMinWidth";
 import { useSaveAndShare } from "@/components/social/useSaveAndShare";
-import { CRUMB_BAND, CRUMB_GAP, PANEL_PAD } from "@/components/shell/chromeSize";
+import { CRUMB_BAND, CRUMB_GAP, HEADER_COMPACT_HEIGHT, HEADER_HEIGHT, PANEL_PAD } from "@/components/shell/chromeSize";
+import { useHeaderCompact } from "@/components/shell/useHeaderCompact";
 import { TitleFold } from "./TitleFold";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -60,7 +61,7 @@ import { PhoneBuild } from "./PhoneBuild";
 import { PostGroup } from "./PostGroup";
 import { DetailsGroup, NeedPanel, StepsList, stepDomId, toolLookup } from "./BuildSteps";
 import { ReaderDetails } from "./ReaderDetails";
-import { ReaderSelectionProvider } from "./readerSelection";
+import { ReaderSelectionProvider, useSharedSelection } from "./readerSelection";
 import { menuItem, menuSurface } from "../compose/refinedStyles";
 import { buildSummary } from "@/lib/build/buildSummary";
 import { buildPatterns, patternsLine } from "@/lib/build/patterns";
@@ -833,8 +834,35 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
 const UNDER_CRUMB: CSSProperties = { paddingTop: PANEL_PAD + CRUMB_BAND + CRUMB_GAP };
 const PANEL: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS, minWidth: 0, boxSizing: "border-box", padding: 20 };
 
+/** BP-07: the side column's names, with the List and with the Map. */
+export const SIDE_COLUMN_COPY = { need: "What you need", details: "Details" } as const;
+
+/**
+ * The side column. BP-07 (BP README Decision 13): while the Map shows at 1024 and up it holds Details alone, is named Details,
+ * and stays in view under the site's header as the page scrolls past the Map.
+ */
+function SideColumn({ details, children }: { details: boolean; children: ReactNode }) {
+  const shared = useSharedSelection();
+  const onMap = details && Boolean(shared?.mapShown);
+  const compact = useHeaderCompact();
+  return (
+    <aside
+      data-testid="build-side-column"
+      data-map={onMap ? "" : undefined}
+      aria-label={onMap ? SIDE_COLUMN_COPY.details : SIDE_COLUMN_COPY.need}
+      style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32, ...(onMap ? { position: "sticky", top: (compact ? HEADER_COMPACT_HEIGHT : HEADER_HEIGHT) + PANEL_GUTTER } : null) }}
+    >
+      {children}
+    </aside>
+  );
+}
+
 /** The side panel's parts, in order: What you need and Before you send it (or the details),. */
 function SideParts({ proof, steps, details = false }: { proof: BuildProofView; steps?: BuildStepsView; /** CS-02: 1024 and up, Details leads the side column. */ details?: boolean }) {
+  /* BP-07: beside the Map, Details alone; What you need comes back with the List. */
+  const shared = useSharedSelection();
+  const onMap = details && Boolean(shared?.mapShown);
+  if (steps && onMap) return <ReaderDetails steps={steps} />;
   return (
     <>
       {steps && details ? <ReaderDetails steps={steps} /> : null}
@@ -878,9 +906,9 @@ function DesktopBuild(props: BuildViewProps) {
           {props.classification}
           {props.discussed}
         </div>
-        <aside data-testid="build-side-column" aria-label="What you need" style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32 }}>
+        <SideColumn details={Boolean(steps) && tier !== "stacked"}>
           <SideParts proof={proof} steps={steps} details={tier !== "stacked"} />
-        </aside>
+        </SideColumn>
       </div>
       </ReaderSelectionProvider>
       {steps ? null : (
