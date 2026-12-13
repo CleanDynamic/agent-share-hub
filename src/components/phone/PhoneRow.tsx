@@ -43,6 +43,8 @@ export interface PhoneRowProps {
   /** A link row that starts its page on intent (hover, focus, touch). */
   intent?: boolean;
   "data-testid"?: string;
+  /** A button row that stays pressed (BP-06: a picked What you need row). */
+  "aria-pressed"?: boolean;
 }
 
 function Lead({ lead }: { lead: PhoneRowLead }) {
