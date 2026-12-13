@@ -24,6 +24,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/phone";
+import { pieceHash } from "@/lib/build/addresses";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PostGroup } from "./PostGroup";
@@ -333,6 +334,7 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
                       line={[line, needRow.kind ? undefined : needRow.extra].filter(Boolean).join(" · ") || undefined}
                       lead={lead}
                       onSelect={pickable ? () => shared?.setPick(shared.pick === pickKey ? null : pickKey) : undefined}
+                      to={!pickable && file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
                       aria-pressed={pickable ? shared?.pick === pickKey : undefined}
                     />
                   </div>

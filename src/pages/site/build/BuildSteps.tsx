@@ -22,6 +22,8 @@ import type { WorkSize } from "@/lib/openbuilds/types";
 import { Suspense, lazy, useState, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
+import { pieceHash } from "@/lib/build/addresses";
+import { Link } from "react-router-dom";
 import { Notepad, countLine } from "@/components/brand/Notepad";
 import { CodeLines } from "@/components/code/CodeLines";
 import { CodePartLine } from "../compose/CodePartLine";
@@ -1148,6 +1150,12 @@ function ListRow({ row }: { row: NeedRow }) {
           <NeedIcon row={row} />
           {body}
         </button>
+      ) : file && row.steps?.length ? (
+        /* UX-03 P3: with nothing to pick into, a file's row still goes to its step. */
+        <Link to={{ hash: pieceHash({ kind: "node", id: row.steps[0].id }) }} style={pickFrame}>
+          <NeedIcon row={row} />
+          {body}
+        </Link>
       ) : (
         <span style={pickFrame}>
           <NeedIcon row={row} />
