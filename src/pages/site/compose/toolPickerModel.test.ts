@@ -147,7 +147,7 @@ describe("CA-12 P13 · two lists", () => {
       expect(appIds, id).toContain(id);
     }
     // SV-27 P8: Google Calendar joins the apps.
-    expect(APPS).toHaveLength(25);
+    expect(APPS).toHaveLength(26);
     const aiIds = WORKSPACE_AI_TOOLS.map((tool) => tool.id);
     for (const id of ["chatgpt", "claude", "claude-code", "cursor", "lovable", "github-copilot", "midjourney", "suno"]) expect(aiIds, id).toContain(id);
     for (const id of ["github", "stripe", "vercel", "gmail"]) expect(aiIds, id).not.toContain(id);
@@ -163,7 +163,7 @@ describe("CA-12 P13 · two lists", () => {
     expect(rows[rows.length - 1]).toEqual({ kind: "showAll", count: APPS.length });
     const all = pickerRows({ ...apps, expanded: true });
     expect(all[0]).toEqual({ kind: "heading", label: "Apps and services" });
-    expect(ids(all)).toHaveLength(25);
+    expect(ids(all)).toHaveLength(26);
     expect(ids(all)).not.toContain("chatgpt");
   });
 
@@ -197,9 +197,9 @@ describe("CA-12 P13 · two lists", () => {
   });
 
   it("an app does not run itself, and an app can be named on a Tool tile, a manual step and an agent", () => {
-    expect(toolsForStep("tool", "app")).toHaveLength(25);
-    expect(toolsForStep("manual", "app")).toHaveLength(25);
-    expect(toolsForStep("agent", "app")).toHaveLength(25);
+    expect(toolsForStep("tool", "app")).toHaveLength(26);
+    expect(toolsForStep("manual", "app")).toHaveLength(26);
+    expect(toolsForStep("agent", "app")).toHaveLength(26);
   });
 });
 

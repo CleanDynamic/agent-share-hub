@@ -38,7 +38,7 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Perplexity: "perplexity-color",
   Cursor: "cursor",
   Cognition: "devin-color",
-  Microsoft: null,
+  Microsoft: "microsoft-color",
   Base44: null,
   Midjourney: "midjourney",
   Kuaishou: "kling-color",
@@ -67,6 +67,7 @@ const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
   suno: "suno",
   elevenlabs: "elevenlabs",
   higgsfield: "higgsfield",
+  microsoft: "microsoft-color",
 };
 
 export function markFor({ tool, model, lab }: MarkQuery): MarkKey | null {

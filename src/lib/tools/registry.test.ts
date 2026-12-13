@@ -11,9 +11,9 @@ describe("tool registry", () => {
     expect(WORKSPACE_AI_TOOLS).toHaveLength(43);
     // SV-27 P8: CrewAI (a runtime framework), Google Calendar (an app) and fifteen deployment providers in no picker list.
     expect(AI_TOOLS).toHaveLength(52);
-    expect(APPS).toHaveLength(25);
+    expect(APPS).toHaveLength(26); // BP-05: Microsoft 365
     expect(RUNTIME_TOOLS).toHaveLength(9);
-    expect(TOOLS).toHaveLength(86);
+    expect(TOOLS).toHaveLength(87);
     expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
   });
 
@@ -151,7 +151,7 @@ describe("projectFileOf", () => {
 describe("tools that read content their maker doesn't control (CA-03 P7)", () => {
   it("are exactly these, so a change to the list is deliberate", () => {
     expect(TOOLS.filter((tool) => tool.readsOutside).map((tool) => tool.id).sort()).toEqual(
-      ["gmail", "notion", "perplexity", "chatgpt", "gemini", "claude", "grok", "manus", "openclaw", "hermes-agent", "muse", "n8n", "zapier", "make", "gemini-notebook", "github", "gitlab", "slack", "google-drive", "google-calendar", "linear", "jira"].sort(),
+      ["gmail", "notion", "perplexity", "chatgpt", "gemini", "claude", "grok", "manus", "openclaw", "hermes-agent", "muse", "n8n", "zapier", "make", "gemini-notebook", "github", "gitlab", "slack", "google-drive", "google-calendar", "linear", "jira", "microsoft-365"].sort(),
     );
   });
 });

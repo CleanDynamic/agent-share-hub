@@ -61,6 +61,11 @@ export const LOGO_KEYS = [
   "google-color",
   "xai",
   "meta-color",
+  /* BP-05: brands the pack has that the list lacked. `mcp` marks an MCP server with no brand of its own. */
+  "github",
+  "cloudflare-color",
+  "microsoft-color",
+  "mcp",
 ] as const;
 
 export type LogoKey = (typeof LOGO_KEYS)[number];
@@ -683,13 +688,13 @@ const app = (id: string, name: string, aliases: string[], logo: LogoKey | null =
 
 /** CA-12 P13: apps and services that are not AI tools. A mark where one is already in the project, else the neutral square. */
 const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
-  app("github", "GitHub", ["github.com", "git hub"], null, true),
+  app("github", "GitHub", ["github.com", "git hub"], "github", true),
   app("gitlab", "GitLab", ["gitlab.com"], null, true),
   app("stripe", "Stripe", ["stripe.com"]),
   app("supabase", "Supabase", ["supabase.com"]),
   app("postgres", "Postgres", ["postgresql", "pg"]),
   app("netlify", "Netlify", ["netlify.com"]),
-  app("cloudflare", "Cloudflare", ["cloudflare.com", "workers"]),
+  app("cloudflare", "Cloudflare", ["cloudflare.com", "workers"], "cloudflare-color"),
   app("slack", "Slack", ["slack.com"], null, true),
   app("google-drive", "Google Drive", ["gdrive", "drive"], null, true),
   app("google-sheets", "Google Sheets", ["gsheets", "sheets"]),
@@ -701,6 +706,8 @@ const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   app("resend", "Resend", ["resend.com"]),
   /* SV-27 P8: an integration an agent's MCP server reaches. */
   app("google-calendar", "Google Calendar", ["gcal", "calendar"], null, true),
+  /* BP-05: one entry for Microsoft's apps, so each name finds the Microsoft mark. */
+  app("microsoft-365", "Microsoft 365", ["m365", "office 365", "microsoft office", "microsoft teams", "teams", "outlook", "microsoft outlook", "excel", "microsoft excel", "sharepoint", "microsoft sharepoint"], "microsoft-color", true),
 ];
 
 /** CA-13: a model or service that is part of the finished product. A neutral glyph, no logo; it runs no session, so it fits no Add item. */

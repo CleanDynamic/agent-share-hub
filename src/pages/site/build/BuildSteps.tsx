@@ -40,7 +40,8 @@ import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWi
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
-import { SectionHead } from "@/components/vision/SectionHead";
+import { Glyph } from "@/components/brand/Glyph";
+import { NeedIcon, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { borderFor } from "@/lib/theme/partColour";
@@ -1058,28 +1059,38 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
   const shown = all ? group.rows : group.rows.slice(0, NEED_ROWS);
   const more = group.rows.length - shown.length;
   return (
-    <section aria-label={group.label} style={{ display: "flex", flexDirection: "column" }}>
-      <p style={{ ...text(12, 400, t.label), margin: 0, paddingBottom: 4 }}>{group.label}</p>
-      {shown.map((row, index) => (
-        <div key={`${row.title}:${index}`} id={row.id ? needDomId(row.id) : undefined} data-testid="need-row">
-          <Row
-            label={
-              row.id ? (
-                <button type="button" onClick={() => onOpen(row)} style={{ ...bareButton, ...text(12, 400, t.text2) }}>
-                  {row.title}
+    <section aria-label={group.label} style={needGroupFrame(false)}>
+      <p style={needGroupHead}>{group.label}</p>
+      <div style={column(4)}>
+        {shown.map((row, index) => {
+          const line = needLine(row);
+          /* BP-05 Part 2: the name over its line, never a label and value pair. */
+          const words = (
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
+              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
+              {line ? <span style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
+              {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.extra}</span> : null}
+            </span>
+          );
+          const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, minHeight: 44, padding: "6px 0", boxSizing: "border-box" };
+          return (
+            <div key={`${row.title}:${index}`} id={row.id ? needDomId(row.id) : undefined} data-testid="need-row">
+              {row.id ? (
+                <button type="button" onClick={() => onOpen(row)} style={{ ...bareButton, ...frame, cursor: "pointer" }}>
+                  {words}
+                  <span aria-hidden="true" style={{ color: t.label, display: "inline-flex", flexShrink: 0 }}>
+                    <Glyph name="chev" size={16} />
+                  </span>
                 </button>
               ) : (
-                <span style={{ overflowWrap: "anywhere" }}>{row.title}</span>
-              )
-            }
-            value={row.detail || undefined}
-            style={index === shown.length - 1 && more === 0 ? { borderBottom: 0 } : undefined}
-          />
-          {row.extra ? <span data-testid="need-extra" style={{ ...text(12, 400, t.label), display: "block", paddingBottom: 8 }}>{row.extra}</span> : null}
-        </div>
-      ))}
+                <div style={frame}>{words}</div>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {more > 0 ? (
-        <button type="button" onClick={() => setAll(true)} style={{ ...bareButton, ...text(12, 500, t.text), padding: "8px 0 0", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
+        <button type="button" onClick={() => setAll(true)} style={{ ...bareButton, ...text(13, 500, t.text), alignSelf: "flex-start", padding: "8px 0 0", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
           Show {more} more
         </button>
       ) : null}
@@ -1087,16 +1098,13 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
   );
 }
 
-/** A quiet 12 `--label` line that names a group. */
-const groupName: CSSProperties = { ...text(12, 400, t.label), margin: 0 };
-
 /** Details: the build's stated facts as rows, under the other groups. Nothing when none is stated. Also drawn where the page has no steps. */
-export function DetailsGroup({ details }: { details: readonly { label: string; value: string }[] }) {
+export function DetailsGroup({ details, ruled = false }: { details: readonly { label: string; value: string }[]; ruled?: boolean }) {
   const stated = details.filter((row) => row.value !== MISSING);
   if (stated.length === 0) return null;
   return (
-    <section aria-label="Details" style={column(0)}>
-      <p style={{ ...groupName, paddingBottom: 4 }}>Details</p>
+    <section aria-label="Details" style={needGroupFrame(!ruled)}>
+      <p style={{ ...needGroupHead, paddingBottom: 4 }}>Details</p>
       {stated.map((row, index) => (
         <Row key={row.label} label={row.label} value={row.value} height={40} style={index === stated.length - 1 ? { borderBottom: 0 } : undefined} />
       ))}
@@ -1104,20 +1112,22 @@ export function DetailsGroup({ details }: { details: readonly { label: string; v
   );
 }
 
-/** One row of the list of tools and files (Synth 08): the name 15/600 over its kind 13 Text 3 ("Model", "File · 120 KB"), and a
-    small secondary Download for a file that has one. */
+/** BP-05: a group's head in What you need, its count and noun ("6 harnesses") or its name, 13/500 `--text2`, 12 under it. */
+const needGroupHead: CSSProperties = { ...text(13, 500, t.text2), lineHeight: "16px", margin: 0, paddingBottom: 12 };
+/** BP-05: every group after the first sits under a `--control` hairline. */
+const needGroupFrame = (first: boolean): CSSProperties => ({ ...column(0), ...(first ? {} : { borderTop: `1px solid ${t.control}`, paddingTop: 16 }) });
+
+/** BP-05 Part 2: one row: the tile, the name 14/600 over one 13 `--label` line, and Download for a file that has one. */
 function ListRow({ row }: { row: NeedRow }) {
   const file = row.kind === "file";
-  /* A file's steps are links (UX-03 P3): its row goes to the first, and says them all. */
+  /* A file's steps are links (UX-03 P3): its row goes to the first. */
   const stepsOfFile = row.steps ?? [];
-  const kind = row.kind === "harness" ? "Harness" : row.kind === "model" ? "Model" : row.kind === "tool" ? "Tool" : file ? "File" : "";
-  const kindLine = [kind, file ? row.detail : row.model ? row.model : ""].filter(Boolean).join(" · ");
+  const line = needLine(row);
   const body = (
     <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1 }}>
-      <span style={{ ...text(15, 600, t.text), lineHeight: "20px", overflowWrap: "anywhere" }}>{row.title}</span>
-      {kindLine ? <span style={{ ...text(13, 400, t.label), lineHeight: "20px", overflowWrap: "anywhere" }}>{kindLine}</span> : null}
-      {/* CA-04 P5, kept by Synth 16: a tool connected by MCP says how ("MCP server · at a web address · sign in with ..."). */}
-      {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "20px", overflowWrap: "anywhere" }}>{row.extra}</span> : null}
+      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
+      {/* CA-04 P5: a tool connected by MCP says how ("MCP server · at a web address · ..."); for a tool it is the line. */}
+      {line ? <span data-testid={row.kind === "tool" && row.extra ? "need-extra" : undefined} style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
     </span>
   );
   const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, minWidth: 0, color: "inherit", textDecoration: "none" };
@@ -1125,10 +1135,14 @@ function ListRow({ row }: { row: NeedRow }) {
     <div data-testid="need-row" style={frame}>
       {file && stepsOfFile.length > 0 ? (
         <Link to={{ hash: pieceHash({ kind: "node", id: stepsOfFile[0].id }) }} style={{ ...frame, flexGrow: 1 }}>
+          <NeedIcon row={row} />
           {body}
         </Link>
       ) : (
-        body
+        <span style={{ ...frame, flexGrow: 1 }}>
+          <NeedIcon row={row} />
+          {body}
+        </span>
       )}
       {file && row.download ? (
         <Button variant="secondary" size={28} href={row.download} aria-label={`Download ${row.title}`} {...{ download: row.title }}>
@@ -1140,41 +1154,46 @@ function ListRow({ row }: { row: NeedRow }) {
 }
 
 /**
- * UX-03 follow-up P16: what you need. The head (`What you need`, counts), then Tools and models and Files as one list, then
- * the other groups and a Details group, each named by a 12 `--label` line over its rows.
+ * UX-03 follow-up P16, regrouped by BP-05: What you need. The heading flush with the column, then one group per kind
+ * (harnesses, models, tools, files), each headed by its count, then the other groups and Details, each under a hairline.
  */
 export function NeedPanel({ view, onOpenOther, details = [] }: NeedPanelProps) {
   const listed = view.need.filter((group) => group.key === "tools" || group.key === "files");
   const rest = view.need.filter((group) => group.key !== "tools" && group.key !== "files");
-  const list = listed.flatMap((group) => group.rows);
-  const harnesses = list.filter((row) => row.kind === "harness").length;
-  const models = list.filter((row) => row.kind === "model").length;
-  const files = list.filter((row) => row.kind === "file").length;
-  const count = (n: number, one: string, many = `${one}s`) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
-  const meta = [count(harnesses, "harness", "harnesses"), count(models, "model"), count(files, "file"), count(list.length - harnesses - models - files, "other tool")].filter(Boolean).join(" · ");
+  const groups = needKinds(listed.flatMap((group) => group.rows));
+  const noteUnder = noteGroupOf(groups);
   const hasTime = view.need.some((group) => group.key === "time");
   const stated = details.filter((row) => row.value !== MISSING && row.label !== "Made with" && !(hasTime && row.label === "First result"));
   const notes = listed.flatMap((group) => (group.note ? [group.note] : []));
   return (
     <div data-testid="build-need" style={column(16)}>
-      <SectionHead headingLevel={2} title="What you need" meta={meta || undefined} />
-      {list.length > 0 ? (
+      {/* BP-05 Part 1: flush with the column's text, so not `SectionHead`, which pads 16. */}
+      <h2 style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text }}>What you need</h2>
+      {groups.length > 0 ? (
         <div data-testid="need-list" style={column(16)}>
-          {list.map((row, index) => (
-            <ListRow key={`${row.kind}:${row.title}:${index}`} row={row} />
+          {groups.map((group, index) => (
+            <section key={group.key} aria-label={group.name} data-testid="need-kind" style={needGroupFrame(index === 0)}>
+              <p style={needGroupHead}>{group.name}</p>
+              <div style={column(12)}>
+                {group.rows.map((row, i) => (
+                  <ListRow key={`${row.kind}:${row.title}:${i}`} row={row} />
+                ))}
+              </div>
+              {group.key === noteUnder
+                ? notes.map((note) => (
+                    <p key={note.title} data-testid="need-note" style={{ ...text(13, 400, t.text2), lineHeight: "20px", margin: 0, paddingTop: 12 }}>
+                      <span style={{ fontWeight: 500, color: t.text }}>{note.title}</span> {note.line}
+                    </p>
+                  ))
+                : null}
+            </section>
           ))}
         </div>
       ) : null}
-      {notes.map((note) => (
-        <div key={note.title} data-testid="need-note" style={column(4)}>
-          <span style={text(12, 500, t.text)}>{note.title}</span>
-          <span style={{ ...text(12, 400, t.text), lineHeight: "18px" }}>{note.line}</span>
-        </div>
-      ))}
       {rest.map((group) => (
         <NeedGroupBlock key={group.key} group={group} onOpen={(row) => row.id && onOpenOther(row.id)} />
       ))}
-      <DetailsGroup details={stated} />
+      <DetailsGroup details={stated} ruled={groups.length > 0 || rest.length > 0} />
     </div>
   );
 }

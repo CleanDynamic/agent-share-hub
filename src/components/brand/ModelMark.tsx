@@ -47,6 +47,10 @@ import soraColor from "@lobehub/icons-static-svg/icons/sora-color.svg?no-inline"
 import suno from "@lobehub/icons-static-svg/icons/suno.svg?no-inline";
 import v0 from "@lobehub/icons-static-svg/icons/v0.svg?no-inline";
 import zapierColor from "@lobehub/icons-static-svg/icons/zapier-color.svg?no-inline";
+import cloudflareColor from "@lobehub/icons-static-svg/icons/cloudflare-color.svg?no-inline";
+import github from "@lobehub/icons-static-svg/icons/github.svg?no-inline";
+import mcp from "@lobehub/icons-static-svg/icons/mcp.svg?no-inline";
+import microsoftColor from "@lobehub/icons-static-svg/icons/microsoft-color.svg?no-inline";
 import boltColor from "@/assets/tool-logos/bolt-color.svg?no-inline";
 import canvaColor from "@/assets/tool-logos/canva-color.svg?no-inline";
 import higgsfield from "@/assets/tool-logos/higgsfield.svg?no-inline";
@@ -63,6 +67,8 @@ export interface ModelMarkProps {
   tool?: string | null;
   model?: string | null;
   lab?: string | null;
+  /** BP-05: a key to draw as it is, for a mark no tool, model or lab names (an MCP server with no brand). */
+  mark?: LogoKey | null;
   size: ModelMarkSize;
 }
 
@@ -107,10 +113,14 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "suno": suno,
   "v0": v0,
   "zapier-color": zapierColor,
+  "cloudflare-color": cloudflareColor,
+  github,
+  mcp,
+  "microsoft-color": microsoftColor,
 };
 
-export function ModelMark({ tool, model, lab, size }: ModelMarkProps) {
-  const key = markFor({ tool, model, lab });
+export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
+  const key = mark ?? markFor({ tool, model, lab });
   if (key === null) return null;
 
   const box = {

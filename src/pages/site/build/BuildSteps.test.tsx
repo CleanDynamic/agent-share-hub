@@ -134,13 +134,15 @@ describe("a file a step makes", () => {
     const need = screen.getByTestId("build-need");
     const rows = within(need).getAllByTestId("need-row").filter((entry) => (entry.textContent ?? "").includes("brand-guide.md"));
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain("File · Made in step 1 · used in step 2");
+    // BP-05: the group says "file", so the line says only where it is made and used.
+    expect(rows[0].textContent).toContain("Made in step 1 · used in step 2");
+    expect(rows[0].textContent).not.toContain("File ·");
     expect(within(need).queryByRole("link", { name: /Download/ })).toBeNull();
   });
 });
 
 describe("NeedPanel", () => {
-  it("lists tools and files as one list, each a name over its kind; no subtitle, no footer note, no model not recorded", () => {
+  it("groups tools and files by kind, each group headed by its count; no subtitle, no footer note, no model not recorded", () => {
     render(
       <MemoryRouter initialEntries={[REFINED]}>
         <NeedPanel view={view("list")} onOpenOther={vi.fn()} details={[{ label: "Made with", value: "ChatGPT" }, { label: "Made for", value: "Bakers" }, { label: "Setup", value: MISSING }, { label: "First result", value: "35 min" }]} />
@@ -151,11 +153,10 @@ describe("NeedPanel", () => {
     expect(within(need).queryByText("to repeat this build")).toBeNull();
     expect(need.textContent).not.toContain("Copy for AI copies");
     expect(need.textContent).not.toContain("model not recorded");
-    const rows = within(need).getAllByTestId("need-row");
-    // Synth 08: a row is the name over its kind ("Harness", "Model", "File · 12 KB"); there are no chips.
-    const kinds = rows.map((row) => row.textContent ?? "");
-    expect(kinds.some((text) => text.includes("Harness"))).toBe(true);
-    expect(kinds.some((text) => text.includes("File"))).toBe(true);
+    // BP-05: one group per kind, headed by its count ("1 harness"), instead of the kind on every row.
+    const heads = within(need).getAllByTestId("need-kind").map((group) => group.getAttribute("aria-label") ?? "");
+    expect(heads.some((head) => /^\d+ harness(es)?$/.test(head))).toBe(true);
+    expect(heads.some((head) => /^\d+ files?$/.test(head))).toBe(true);
     // Synth 08: a file row is a link to its step, with a small secondary Download when the file has one.
     expect(within(need).getByRole("link", { name: "Download CLAUDE.md" })).toBeTruthy();
     expect(within(need).getByText("4 sessions over 3 days")).toBeTruthy();
