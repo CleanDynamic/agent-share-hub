@@ -69,7 +69,6 @@ export const LOGO_KEYS = [
   /* BP-05: every registry entry the pack has a logo for, the colour file where there is one. */
   "ollama",
   "lmstudio",
-  "langchain-color",
   "langgraph-color",
   "langsmith-color",
   "crewai-color",
@@ -77,16 +76,15 @@ export const LOGO_KEYS = [
   "langfuse-color",
   "obsidian-color",
   "openrouter-color",
-  /* BP-05: the labs' product marks (a model) and company marks (a lab on its own). */
+  /* BP-05: the labs' marks. A logo names the product; where the pack has no file for the product, the company's own mark,
+     never a different product's. */
   "kimi-color",
   "moonshot",
-  "chatglm-color",
   "zai",
   "nvidia-color",
   "bytedance-color",
   "qwen-color",
   "alibaba-color",
-  "hailuo-color",
   "minimax-color",
   "flux",
   "bfl",
@@ -759,7 +757,7 @@ const RUNTIME_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   runtime("scaledown-compress", "ScaleDown Compress", "runtime-context", ["scaledown tool compression"]),
   runtime("scaledown-extract", "ScaleDown Extract", "runtime-context", ["scaledown extraction"]),
   runtime("scaledown-classify", "ScaleDown Classify", "runtime-context", ["scaledown classifier"]),
-  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"], "langchain-color"),
+  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"]),
   runtime("langgraph", "LangGraph", "runtime-frameworks", ["lang graph"], "langgraph-color"),
   runtime("langsmith", "LangSmith", "runtime-tracing", ["lang smith", "smith.langchain.com"], "langsmith-color"),
   /* SV-27 P8. */

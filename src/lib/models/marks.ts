@@ -23,7 +23,8 @@ export interface MarkQuery {
 const loose = (raw: string | null | undefined): string =>
   typeof raw === "string" ? raw.trim().toLowerCase().replace(/[\s_-]+/g, " ") : "";
 
-/** A model is shown with its maker's product mark, not the company's. */
+/** A model is shown with its maker's product mark, not the company's. Where the pack has no file for the product, the company's own
+    mark (BP-05), never a different product's: GLM has none, so Z.ai; marks go by lab, so MiniMax's Hailuo shows MiniMax. */
 const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Anthropic: "claude-color",
   OpenAI: "openai",
@@ -33,7 +34,7 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Meta: "meta-color",
   TypeSafe: null,
   Moonshot: "kimi-color",
-  "Z.ai": "chatglm-color",
+  "Z.ai": "zai",
   NVIDIA: "nvidia-color",
   Perplexity: "perplexity-color",
   Cursor: "cursor",
@@ -46,7 +47,7 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   ElevenLabs: "elevenlabs",
   ByteDance: "bytedance-color",
   Alibaba: "qwen-color",
-  MiniMax: "hailuo-color",
+  MiniMax: "minimax-color",
   "Black Forest Labs": "flux",
   Ideogram: "ideogram",
   Higgsfield: "higgsfield",

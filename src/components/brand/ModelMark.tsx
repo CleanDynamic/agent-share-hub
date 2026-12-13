@@ -53,7 +53,6 @@ import mcp from "@lobehub/icons-static-svg/icons/mcp.svg?no-inline";
 import microsoftColor from "@lobehub/icons-static-svg/icons/microsoft-color.svg?no-inline";
 import ollama from "@lobehub/icons-static-svg/icons/ollama.svg?no-inline";
 import lmstudio from "@lobehub/icons-static-svg/icons/lmstudio.svg?no-inline";
-import langchainColor from "@lobehub/icons-static-svg/icons/langchain-color.svg?no-inline";
 import langgraphColor from "@lobehub/icons-static-svg/icons/langgraph-color.svg?no-inline";
 import langsmithColor from "@lobehub/icons-static-svg/icons/langsmith-color.svg?no-inline";
 import crewaiColor from "@lobehub/icons-static-svg/icons/crewai-color.svg?no-inline";
@@ -63,13 +62,11 @@ import obsidianColor from "@lobehub/icons-static-svg/icons/obsidian-color.svg?no
 import openrouterColor from "@lobehub/icons-static-svg/icons/openrouter-color.svg?no-inline";
 import kimiColor from "@lobehub/icons-static-svg/icons/kimi-color.svg?no-inline";
 import moonshot from "@lobehub/icons-static-svg/icons/moonshot.svg?no-inline";
-import chatglmColor from "@lobehub/icons-static-svg/icons/chatglm-color.svg?no-inline";
 import zai from "@lobehub/icons-static-svg/icons/zai.svg?no-inline";
 import nvidiaColor from "@lobehub/icons-static-svg/icons/nvidia-color.svg?no-inline";
 import bytedanceColor from "@lobehub/icons-static-svg/icons/bytedance-color.svg?no-inline";
 import qwenColor from "@lobehub/icons-static-svg/icons/qwen-color.svg?no-inline";
 import alibabaColor from "@lobehub/icons-static-svg/icons/alibaba-color.svg?no-inline";
-import hailuoColor from "@lobehub/icons-static-svg/icons/hailuo-color.svg?no-inline";
 import minimaxColor from "@lobehub/icons-static-svg/icons/minimax-color.svg?no-inline";
 import flux from "@lobehub/icons-static-svg/icons/flux.svg?no-inline";
 import bfl from "@lobehub/icons-static-svg/icons/bfl.svg?no-inline";
@@ -142,7 +139,6 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "microsoft-color": microsoftColor,
   "ollama": ollama,
   "lmstudio": lmstudio,
-  "langchain-color": langchainColor,
   "langgraph-color": langgraphColor,
   "langsmith-color": langsmithColor,
   "crewai-color": crewaiColor,
@@ -152,13 +148,11 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "openrouter-color": openrouterColor,
   "kimi-color": kimiColor,
   "moonshot": moonshot,
-  "chatglm-color": chatglmColor,
   "zai": zai,
   "nvidia-color": nvidiaColor,
   "bytedance-color": bytedanceColor,
   "qwen-color": qwenColor,
   "alibaba-color": alibabaColor,
-  "hailuo-color": hailuoColor,
   "minimax-color": minimaxColor,
   "flux": flux,
   "bfl": bfl,

@@ -12,6 +12,7 @@ import { existsSync } from "node:fs";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { LOGO_KEYS, toolFor } from "@/lib/tools/registry";
 import { markFor } from "@/lib/models/marks";
+import { MODEL_VERSIONS } from "@/lib/models/registry";
 
 import { build, nodes } from "../../../../e2e/build-page/build";
 import { NeedPanel } from "./BuildSteps";
@@ -115,16 +116,28 @@ describe("the logos the pack has (BP-05, README Decision 10)", () => {
   });
   it("gives each named tool its logo", () => {
     const tools: Record<string, string> = {
-      Ollama: "ollama", "LM Studio": "lmstudio", LangGraph: "langgraph-color", LangSmith: "langsmith-color", "LangChain Deep Agents": "langchain-color", CrewAI: "crewai-color",
+      Ollama: "ollama", "LM Studio": "lmstudio", LangGraph: "langgraph-color", LangSmith: "langsmith-color", CrewAI: "crewai-color",
       vLLM: "vllm-color", Langfuse: "langfuse-color", Obsidian: "obsidian-color", OpenRouter: "openrouter-color", GitHub: "github", Cloudflare: "cloudflare-color", "Microsoft 365": "microsoft-color",
     };
     for (const [name, key] of Object.entries(tools)) expect(markFor({ tool: name }), name).toBe(key);
   });
   it("gives each lab's model its product mark and the lab its own mark", () => {
-    const models: Record<string, string> = { "Kimi K3": "kimi-color", "GLM 5.3": "chatglm-color", "Nemotron 3 Ultra": "nvidia-color", "Seedance 2.5": "bytedance-color", "Qwen2.5": "qwen-color", "Hailuo 2.3": "hailuo-color", "Flux 2": "flux", "Ideogram 4.5": "ideogram" };
+    const models: Record<string, string> = { "Kimi K3": "kimi-color", "GLM 5.3": "zai", "Nemotron 3 Ultra": "nvidia-color", "Seedance 2.5": "bytedance-color", "Qwen2.5": "qwen-color", "Flux 2": "flux", "Ideogram 4.5": "ideogram" };
     for (const [name, key] of Object.entries(models)) expect(markFor({ model: name }), name).toBe(key);
     const labs: Record<string, string> = { Moonshot: "moonshot", "Z.ai": "zai", NVIDIA: "nvidia-color", ByteDance: "bytedance-color", Alibaba: "alibaba-color", MiniMax: "minimax-color", "Black Forest Labs": "bfl", Ideogram: "ideogram" };
     for (const [lab, key] of Object.entries(labs)) expect(markFor({ lab }), lab).toBe(key);
+  });
+  it("never borrows another product's logo: Deep Agents is plain, a GLM model shows Z.ai, every MiniMax model shows MiniMax", () => {
+    expect(toolFor("LangChain Deep Agents")?.logo).toBeNull();
+    expect(markFor({ tool: "LangChain Deep Agents" })).toBeNull();
+    expect(markFor({ model: "GLM 5.3" })).toBe("zai");
+    expect(markFor({ model: "Hailuo 2.3" })).toBe("minimax-color");
+    const minimax = MODEL_VERSIONS.filter((version) => version.lab === "MiniMax");
+    expect(minimax.length).toBeGreaterThan(0);
+    for (const version of minimax) expect(markFor({ model: version.name }), version.name).toBe("minimax-color");
+    expect(LOGO_KEYS).not.toContain("langchain-color");
+    expect(LOGO_KEYS).not.toContain("chatglm-color");
+    expect(LOGO_KEYS).not.toContain("hailuo-color");
   });
   it("leaves TypeSafe and the tools the pack has no file for on their name alone", () => {
     expect(markFor({ lab: "TypeSafe" })).toBeNull();
