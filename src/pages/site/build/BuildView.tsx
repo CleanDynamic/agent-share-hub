@@ -839,7 +839,8 @@ export const SIDE_COLUMN_COPY = { need: "What you need", details: "Details" } as
 
 /**
  * The side column. BP-07 (BP README Decision 13): while the Map shows at 1024 and up it holds Details alone, is named Details,
- * and stays in view under the site's header as the page scrolls past the Map.
+ * and stays in view under the site's header as the page scrolls past the Map. Stuck under the header it is clear of the
+ * breadcrumb, so it takes a panel's own 20 at its top.
  */
 function SideColumn({ details, children }: { details: boolean; children: ReactNode }) {
   const shared = useSharedSelection();
@@ -850,7 +851,7 @@ function SideColumn({ details, children }: { details: boolean; children: ReactNo
       data-testid="build-side-column"
       data-map={onMap ? "" : undefined}
       aria-label={onMap ? SIDE_COLUMN_COPY.details : SIDE_COLUMN_COPY.need}
-      style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32, ...(onMap ? { position: "sticky", top: (compact ? HEADER_COMPACT_HEIGHT : HEADER_HEIGHT) + PANEL_GUTTER } : null) }}
+      style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 32, ...(onMap ? { position: "sticky", top: (compact ? HEADER_COMPACT_HEIGHT : HEADER_HEIGHT) + PANEL_GUTTER, paddingTop: 20 } : null) }}
     >
       {children}
     </aside>
