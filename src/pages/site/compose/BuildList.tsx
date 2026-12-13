@@ -59,7 +59,8 @@ import { childBadge } from "@/lib/build/mapStart";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
 import { useAnnounce } from "./BuildAnnouncer";
 import { UnsentContext, useUnsentBox } from "./useUnsentPrompts";
-import { PREVIEW } from "@/lib/theme/truncate";
+import { PREVIEW, WHOLE, wholeIf } from "@/lib/theme/truncate";
+import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
@@ -895,6 +896,8 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const named = step.kind === "code" ? (step.filename ?? step.language ?? null) : null;
   // Every kind by its one name (`KIND_NAME`): a dataset or a repository sent with a prompt is not a "Prompt".
   const kind = KIND_NAME[step.kind] ?? KIND_NAME.prompt;
+  /* BP-04: inside a step shown in full, this tile is shown in full too. */
+  const full = useTileFull();
   return (
     <div
       ref={cardRef}
@@ -939,7 +942,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
         {step.number ? <InnerNumber number={step.number} /> : null}
-        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{insideWords(step)}</Quiet>
+        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{insideWords(step)}</Quiet>
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -954,11 +957,11 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         <>
           <CodePartLine step={step} />
           <div data-no-drag="" style={{ display: "contents" }}>
-            <CodeLines text={step.text} compact testId="code-lines" label={`${kind} text`} />
+            <CodeLines text={step.text} compact expanded={full ? true : undefined} testId="code-lines" label={`${kind} text`} />
           </div>
         </>
       ) : step.text ? (
-        <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>{step.text}</p>
+        <p style={wholeIf(full, { ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>{step.text}</p>
       ) : null}
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} indent={0} />
@@ -1071,6 +1074,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   const focus = useItemRing(attachment.id);
   const side = props.phone ? ATTACHMENT_SIZE.phone : ATTACHMENT_SIZE.tile;
   const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
+  const full = useTileFull();
   return (
     <div
       role="group"
@@ -1096,7 +1100,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         {number ? <InnerNumber number={number} /> : null}
-        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{part ?? STEP_GROUP_COPY.file}</Quiet>
         <RebuildMark id={attachment.id} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
@@ -1114,6 +1118,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
 function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
   const selected = props.selectedId === output.id;
   const focus = useItemRing(output.id);
+  const full = useTileFull();
   return (
     <div
       role="group"
@@ -1139,7 +1144,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <InnerNumber number={output.number} />
-        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{STEP_GROUP_COPY.output}</Quiet>
+        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{STEP_GROUP_COPY.output}</Quiet>
         <RebuildMark id={output.id} />
       </div>
       <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
@@ -1438,6 +1443,8 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
   const onMap = variant.variant === "map";
   const menu = onMap ? (variant.menu ?? null) : listMenu;
   const badge = variant.badge ?? step.number;
+  /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
+  const full = useTileFull();
   if (phone) {
     /* Prompt 23: on a phone, a header row (the grip, the number box, the kind's icon at 16 and the kind 13 Text 2, the first
        titled box's title at the right), then the title 15/600 under it. The boxes themselves open from the step's sheet. */
@@ -1450,7 +1457,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           <span aria-hidden="true" style={{ display: "inline-flex", color: t.text2, flexShrink: 0 }}>
             <MobileIcon name={KIND_ICON[step.kind] ?? "prompt"} size={16} />
           </span>
-          <span data-testid={typeTestId} style={{ ...text(textStep.meta, 400, t.text2), lineHeight: "16px", flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span data-testid={typeTestId} style={wholeIf(full, { ...text(textStep.meta, 400, t.text2), lineHeight: "16px", flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>
             {typeLine}
           </span>
           {boxTitle ? (
@@ -1474,7 +1481,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
       {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
       <div style={TILE_TEXT}>
-        <span data-testid={typeTestId} style={TILE_EYEBROW}>
+        <span data-testid={typeTestId} style={wholeIf(full, TILE_EYEBROW)}>
           {typeLine}
         </span>
         {title}
@@ -1494,10 +1501,11 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
 function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnType<typeof useRename>; noun: string; phone: boolean }) {
   const isDefault = step.title === null;
   const titleStyle = useTitleStyle();
+  const full = useTileFull();
   return rename.renaming ? (
     <RenameField label={`Title of step ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
-    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
+    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
       {(step.kind === "tool" || step.kind === "repo") && !phone ? <MarkedName name={step.kind === "tool" ? (step.tool ?? stepTitle(step)) : "github"}><FindHit text={stepTitle(step)} /></MarkedName> : <FindHit text={stepTitle(step)} />}
     </h3>
@@ -1636,6 +1644,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const still = useStillOpenTile(step, props.onStillOpen);
   const showText = useShows("text");
   const titleStyle = useTitleStyle();
+  /* BP-04 (BP README Decision 4): on the build page a step can be shown in full in place: every line, with its line breaks. */
+  const full = useTileFull();
 
   return (
     <>
@@ -1702,7 +1712,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
             /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
-            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={{ ...titleStyle, ...(isDefault ? { color: t.text2 } : null) }}>
+            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
               <FindHit text={title} />
             </h3>
           )
@@ -1784,15 +1794,19 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       <KeyText phone={phone} flush={props.reader} testId="key-text">
       <p
         ref={textRef}
+        data-full={full ? "true" : undefined}
         style={
-          phone
+          full
+            ? /* BP-04: the whole key text, 15/22 Text, on as many lines as it takes, with the line breaks it was written with. */
+              { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, ...WHOLE }
+            : phone
             ? /* Prompt 23: its first line, 13/18 Text 2, cut with an ellipsis. */
               { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
             : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }
         }
       >
         {/* F19: plain words; a prompt with marked changes keeps its text as written, so the marks stay on their words. */}
-        <ChangedText text={step.changes?.length ? step.text : plainPreview(step.text)} changes={step.changes} />
+        <ChangedText text={step.changes?.length || full ? step.text : plainPreview(step.text)} changes={step.changes} />
       </p>
       </KeyText>
       ) : null}
@@ -1815,6 +1829,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           ) : null
         }
       />
+      <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
     {still.dialog}
     </>
@@ -1835,13 +1850,15 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
   // MS-12: on the map a child keeps its "3.1" form under its parent's badge ("S2·3.1"), in every numbering.
   const { variant, badge } = useTileVariant();
   const number = variant === "map" && badge ? childBadge(badge, step.number.split(".")[0], step.number) : step.number;
+  /* BP-04: inside a step shown in full, every line. */
+  const full = useTileFull();
   return (
     <div ref={part} data-testid={nested ? "inner-prompt" : "inner-card"} style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, ...colourEdge(to ? step.colour : undefined) }}>
       {eyebrow ? <Quiet>{eyebrow}</Quiet> : null}
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
         {/* Prompt 6 D5: a whole-pixel line (19 for 12px; the inherited 1.55 gave 18.6). */}
         <InnerNumber number={number} />
-        <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis }}>{stepTitle(step)}</span>
+        <span style={wholeIf(full, { ...text(textStep.body, 500, step.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis })}>{stepTitle(step)}</span>
         {to ? <CardColour step={step} phone={phone} /> : null}
       </div>
       {runs ? <DotLine testId="runs-line">{runs}</DotLine> : null}
@@ -1850,9 +1867,9 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
       {step.id.endsWith(":instructions") && !step.text.trim() ? (
         <span data-testid="agent-instructions" style={text(textStep.meta, 400, t.label)}>{TILE_COPY.noInstructions}</span>
       ) : team ? (
-        <MentionText value={step.text} team={mentionTeam(team)} style={clamp3} />
+        <MentionText value={step.text} team={mentionTeam(team)} style={full ? WHOLE : clamp3} />
       ) : (
-        <p data-testid={step.id.endsWith(":instructions") ? "agent-instructions" : undefined} style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: step.id.endsWith(":instructions") ? "pre-wrap" : undefined, ...(step.id.endsWith(":instructions") ? clamp3 : clamp2) }}>{step.text}</p>
+        <p data-testid={step.id.endsWith(":instructions") ? "agent-instructions" : undefined} style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: step.id.endsWith(":instructions") ? "pre-wrap" : undefined, ...(step.id.endsWith(":instructions") ? clamp3 : clamp2), ...(full ? WHOLE : null) }}>{step.text}</p>
       )}
       {step.job ? <JobLine job={step.job} /> : null}
       <AgentRules agent={step} />
@@ -1866,8 +1883,9 @@ function InnerCard({ step, eyebrow, runs, nested, made, outside = [], phone = fa
 /** A dashed, text-only row that adds something inside an agent or a team. */
 function GhostAdd({ label, phone, onClick }: { label: string; phone: boolean; onClick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
-  // MS-05: adding to an agent or a team is the List's; the map edits no step.
-  if (useOnMap()) return null;
+  const { reader } = useContext(ReaderContext);
+  // MS-05: adding to an agent or a team is the List's; the map edits no step. BP-04: nor does the build page.
+  if (useOnMap() || reader) return null;
   return (
     <button
       type="button"
@@ -1958,6 +1976,7 @@ const AGENT_TILE_TOOLS = 3;
 /** A team's agents as a compact list: the name at the left, the role and the model in mono at the right. */
 function TeamAgents({ team }: { team: Step }) {
   const INDENT = useTileIndent();
+  const full = useTileFull();
   return (
     <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
       <ul data-testid="team-agents" style={LIST_BOX}>
@@ -1965,8 +1984,8 @@ function TeamAgents({ team }: { team: Step }) {
           const right = [at === 0 ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
           return (
             <li key={agent.id} data-testid="team-agent" style={listRow(at === 0)}>
-              <span style={{ ...text(textStep.body, 400, agent.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis }}>{stepTitle(agent)}</span>
-              <span style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, flexShrink: 0, maxWidth: "55%", ...ellipsis }}>{right}</span>
+              <span style={wholeIf(full, { ...text(textStep.body, 400, agent.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis })}>{stepTitle(agent)}</span>
+              <span style={wholeIf(full, { fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, flexShrink: 0, maxWidth: "55%", ...ellipsis })}>{right}</span>
             </li>
           );
         })}
@@ -2002,11 +2021,13 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
   const { phone } = props;
+  /* BP-04: a team or an agent shown in full has every tool, and every agent and prompt in it shown in full. */
+  const full = useTileFull();
   const instructions = isTeam ? "" : instructionsLine(step);
-  const toolNames = isTeam ? [] : (step.toolRefs ?? []).map((id) => props.names[id]).filter(Boolean).slice(0, AGENT_TILE_TOOLS);
+  const toolNames = isTeam ? [] : (step.toolRefs ?? []).map((id) => props.names[id]).filter(Boolean).slice(0, full ? undefined : AGENT_TILE_TOOLS);
   /* A team folds its agents; an agent folds its prompts. An agent's own instructions are no prompt of its own, so an agent with only them has nothing to fold. */
   const folds = isTeam ? step.children.length > 0 : step.children.some((child) => !child.id.endsWith(":instructions"));
-  const shown = unfolded || !folds;
+  const shown = unfolded || !folds || full;
   return (
     <div
       ref={cardRef}
@@ -2039,7 +2060,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         <>
         {instructions ? (
           <KeyText phone={phone} flush={props.reader}>
-            <span data-testid="agent-instructions-line" style={{ ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" }}>
+            <span data-testid="agent-instructions-line" style={wholeIf(full, { ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" })}>
               {instructions}
             </span>
           </KeyText>
@@ -2068,7 +2089,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       <div data-testid="container-inside" style={{ marginLeft: INDENT, paddingLeft: 16, borderLeft: `1px solid ${t.hairlineModule}`, display: "flex", flexDirection: "column", gap: 8 }}>
         {step.children.map((child, index) => {
           const own = isTeam ? child.children.filter((grand) => !grand.id.endsWith(":instructions")) : [];
-          const open = isTeam && openAgent === child.id;
+          const open = isTeam && (openAgent === child.id || full);
           return (
             <div key={child.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {isTeam && index === 1 ? (
@@ -2087,7 +2108,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
               />
               {own.length > 0 ? (
                 <div style={{ paddingLeft: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span>
+                  {full ? null : <span>
                     <TextButton
                       target={props.phone}
                       aria-expanded={open}
@@ -2099,7 +2120,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
                     >
                       {open ? `Hide its ${own.length === 1 ? "prompt" : `${own.length} prompts`}` : `Show its ${own.length === 1 ? "prompt" : `${own.length} prompts`}`}
                     </TextButton>
-                  </span>
+                  </span>}
                   {open ? own.map((grand) => <InnerCard key={grand.id} step={grand} nested made={props.madeNames?.[grand.id]} phone={props.phone} />) : null}
                 </div>
               ) : null}
@@ -2121,7 +2142,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         step={step}
         props={props}
         link={
-          folds ? (
+          folds && !full ? (
             <FooterLink phone={phone} expanded={unfolded} onClick={() => setUnfolded((open) => !open)}>
               {unfolded ? (isTeam ? "Hide agents" : "Hide prompts") : isTeam ? "Show agents" : "Show prompts"}
             </FooterLink>
@@ -2130,6 +2151,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           )
         }
       />
+      <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
 }
@@ -2190,6 +2212,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot step={step} props={props} link={link ?? openLink(step, noun, props)} />
+      <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
 }
@@ -2207,7 +2230,9 @@ function openLink(step: Step, noun: string, props: BuildListProps): ReactNode {
 
 function ManualCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
   const [all, setAll] = useState(false);
-  const steps = step.lines?.length ?? 0;
+  const full = useTileFull();
+  /* BP-04: a step shown in full already has every one of its steps. */
+  const steps = full ? 0 : (step.lines?.length ?? 0);
   return (
     <PlainCard
       step={step}
@@ -2302,6 +2327,8 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
   const cardRef = useCardRef(step.id, nest.setRef);
   const lines = lineCount(step.text);
   const showCode = useShows("text", "code");
+  /* BP-04: a step shown in full has every line of its code, and needs no "Show all <n> lines". */
+  const full = useTileFull();
   return (
     <div
       ref={cardRef}
@@ -2339,7 +2366,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
           <CodePartLine step={step} />
           <div data-no-drag="" style={{ display: "contents" }}>
-            <SmallCodeWell text={step.text} lines={all ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={stepLabel(step.number)} />
+            <SmallCodeWell text={step.text} lines={all || full ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={stepLabel(step.number)} />
           </div>
         </div>
       ) : null}
@@ -2352,7 +2379,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         step={step}
         props={props}
         link={
-          lines > CODE_TILE_LINES ? (
+          lines > CODE_TILE_LINES && !full ? (
             <FooterLink phone={phone} expanded={all} onClick={() => setAll((open) => !open)}>
               {all ? "Show fewer lines" : `Show all ${lines.toLocaleString("en-GB")} lines`}
             </FooterLink>
@@ -2361,6 +2388,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
           )
         }
       />
+      <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
 }
@@ -2382,6 +2410,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
   const criteria = step.check?.passing.trim() ?? "";
   const history = step.check ? checkHistoryLine(step.check.runs) : null;
   const showText = useShows("text");
+  const full = useTileFull();
   return (
     <div
       ref={cardRef}
@@ -2417,7 +2446,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       />
       {showText && criteria ? (
         <KeyText phone={phone} flush={props.reader}>
-          <p data-testid="check-criteria" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 }}>
+          <p data-testid="check-criteria" style={wholeIf(full, { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>
             <span style={{ ...text(textStep.meta, 400, t.text2) }}>Pass criteria: </span>
             {criteria}
           </p>
@@ -2436,6 +2465,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
       <TileFoot step={step} props={props} link={openLink(step, "Check", props)} />
+      <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
 }
@@ -2790,7 +2820,12 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
                         : step.kind === "check"
                           ? CheckCard
                           : ContainerCard;
-  return <Card step={step} index={index} last={last} props={props} />;
+  /* BP-04: on the build page each step carries its own Show all state to everything inside it. */
+  return (
+    <TileFullScope id={step.id}>
+      <Card step={step} index={index} last={last} props={props} />
+    </TileFullScope>
+  );
 }
 
 /** MS-05: a Result's card, as the List draws it, for the map. */

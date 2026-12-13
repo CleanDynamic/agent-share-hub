@@ -26,3 +26,12 @@ export const fullText = (text: string | null | undefined): { title?: string } =>
 
 /** A title cut to `max` characters and an ellipsis, for a place that takes a string and not an element (a menu button's value). The full text goes in the tooltip. */
 export const clipTo = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/**
+ * BP-04 (BP README Decision 4): a step shown in full on the build page cuts nothing. Spread over a title's or a preview's style it
+ * undoes the cut: every line, wrapped, with the line breaks the text was written with.
+ */
+export const WHOLE: CSSProperties = { display: "block", WebkitLineClamp: "unset", WebkitBoxOrient: "unset" as CSSProperties["WebkitBoxOrient"], overflow: "visible", textOverflow: "clip", whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
+
+/** A style as it stands, or uncut when the step is shown in full. */
+export const wholeIf = (full: boolean, style: CSSProperties): CSSProperties => (full ? { ...style, ...WHOLE } : style);

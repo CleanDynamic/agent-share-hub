@@ -32,6 +32,8 @@ import { DM_MONO, measure, textStep, FIGTREE } from "@/lib/theme/type";
 import { BODY_LINE, DATA_LINE, FOOT_FACTS, FOOT_LINK as FOOT_LINK_STYLE, TEXT_LINK_BOX, LINK_ADDRESS, LINK_CARD, MORE_COUNT, PICTURE, PICTURES, RESPONSE_LINE, RESPONSE_WORD, STEPS, TILE_FOOT, VARIABLE } from "@/pages/site/compose/tileRecipes";
 import { size, space } from "@/lib/theme/space";
 import { EMPTY } from "@/lib/copy/copy";
+import { wholeIf } from "@/lib/theme/truncate";
+import { useTileFull } from "@/pages/site/compose/stepFull";
 
 export const TILE_COPY = {
   deployed: "Deployed app",
@@ -59,7 +61,9 @@ export function ToolTileBody({ step, indent = 0, lean = false }: { step: Step; i
   const connection = step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null;
   const where = step.app?.connection === "mcp" && step.app.runsAt ? (step.app.runsAt === "web" ? "Remote (HTTP)" : "Local (stdio)") : null;
   const how = [connection, where].filter(Boolean).join(" · ");
-  if (lean && !step.app?.scopes) return null;
+  /* BP-04: a step shown in full also says how it was connected, and its scopes uncut. */
+  const full = useTileFull();
+  if (lean && !step.app?.scopes && !(full && how)) return null;
   return (
     <div data-testid="tool-tile" style={{ display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 }}>
       {lean ? null : (
@@ -68,8 +72,8 @@ export function ToolTileBody({ step, indent = 0, lean = false }: { step: Step; i
           <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{name}</span>
         </div>
       )}
-      {how && !lean ? <span data-testid="tool-how" style={text(textStep.meta, 400, t.text2)}>{how}</span> : null}
-      {step.app?.scopes ? <span data-testid="tool-scopes" style={{ ...BODY_LINE, ...(lean ? clamp(1) : null) }}>{step.app.scopes}</span> : null}
+      {how && (!lean || full) ? <span data-testid="tool-how" style={text(textStep.meta, 400, t.text2)}>{how}</span> : null}
+      {step.app?.scopes ? <span data-testid="tool-scopes" style={{ ...BODY_LINE, ...(lean && !full ? clamp(1) : null) }}>{step.app.scopes}</span> : null}
     </div>
   );
 }
@@ -83,9 +87,12 @@ export function ToolTileBody({ step, indent = 0, lean = false }: { step: Step; i
  */
 export function DecisionTileBody({ step, indent = 0, lean = false }: { step: Step; indent?: number; lean?: boolean }) {
   const facts = step.decision;
+  /* BP-04: a step shown in full has every line; the headline stays the tile's own title. */
+  const full = useTileFull();
   if (!facts) return null;
-  const lines = lean ? decisionLines(facts).slice(0, 2) : decisionLines(facts);
-  const expected = !lean && facts.expected && !facts.answer ? facts.questions.flatMap((q) => (facts.expected?.[q.id] ? [expectedLine(q, facts.expected[q.id])] : [])) : [];
+  const cut = lean && !full;
+  const lines = cut ? decisionLines(facts).slice(0, 2) : decisionLines(facts);
+  const expected = !cut && facts.expected && !facts.answer ? facts.questions.flatMap((q) => (facts.expected?.[q.id] ? [expectedLine(q, facts.expected[q.id])] : [])) : [];
   return (
     <div data-testid="decision-tile" style={{ display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 }}>
       {lean ? null : (
@@ -95,11 +102,11 @@ export function DecisionTileBody({ step, indent = 0, lean = false }: { step: Ste
         </div>
       )}
       {lines.map((line, index) => (
-        <span key={index} data-testid="decision-line" data-answered={line.answered || undefined} style={{ ...DATA_LINE, ...(line.answered ? null : { color: t.label }) }}>
+        <span key={index} data-testid="decision-line" data-answered={line.answered || undefined} style={wholeIf(full, { ...DATA_LINE, ...(line.answered ? null : { color: t.label }) })}>
           {line.text}
         </span>
       ))}
-      {(lean ? decisionPipelineLines(facts).slice(0, 2) : decisionPipelineLines(facts)).map((line, index) => (
+      {(cut ? decisionPipelineLines(facts).slice(0, 2) : decisionPipelineLines(facts)).map((line, index) => (
         <span key={`p${index}`} data-testid={line.kind === "limit" ? "decision-limit" : "decision-pipeline"} style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>
           {line.text}
         </span>
@@ -122,12 +129,14 @@ export function DecisionTileBody({ step, indent = 0, lean = false }: { step: Ste
  */
 export function RetrievalTileBody({ step, indent = 0, lean = false }: { step: Step; indent?: number; lean?: boolean }) {
   const facts = step.retrieval;
+  /* BP-04: a step shown in full has its index, query and keyword search too. */
+  const full = useTileFull();
   if (!facts) return null;
   const source = recallSource(facts.recall);
   return (
     <div data-testid="retrieval-tile" style={{ display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 }}>
       <span data-testid="retrieval-line" style={{ ...DATA_LINE, overflowWrap: "anywhere" }}>{retrievalLine(facts)}</span>
-      {lean ? null : retrievalDetails(facts).map((line) => (
+      {lean && !full ? null : retrievalDetails(facts).map((line) => (
         <span key={line} data-testid="retrieval-detail" style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{line}</span>
       ))}
       {source ? <span data-testid="retrieval-source" style={text(textStep.meta, 400, t.label)}>{source}</span> : null}
@@ -159,6 +168,8 @@ export function FileMark({ kind, size = 32 }: { kind: FileKind; size?: number })
 /** The type mark, the file's name and size, and a preview: 4 lines of a text or code file, a thumbnail of a picture, the PDF mark for a PDF. */
 export function FileTileBody({ step, indent = 0, lean = false, plain = false, onPreview }: { step: Step; indent?: number; lean?: boolean; /** UX-03 follow-up P14: the file's name once (Geist Mono 12.5), or its thumbnail and name for a picture, then the paste line; no type mark, type word or preview. */ plain?: boolean; /** F8: where the file's thumbnail is a button, what it opens: the preview. Absent: the thumbnail is a picture only. */ onPreview?: () => void }) {
   const facts = step.fileFacts;
+  /* BP-04: a step shown in full has its whole preview and its note uncut. */
+  const full = useTileFull();
   if (!facts) return null;
   const thumb = (mediaId: string, size: number) =>
     onPreview ? (
@@ -206,9 +217,9 @@ export function FileTileBody({ step, indent = 0, lean = false, plain = false, on
       {facts.kind === "picture" && facts.mediaId ? (
         thumb(facts.mediaId, 96)
       ) : (facts.kind === "text" || facts.kind === "code" || facts.kind === "spreadsheet") && facts.preview.length > 0 ? (
-        <CodeLines text={facts.preview.join("\n")} maxLines={lean ? 2 : 4} hideToggle={lean} testId="file-preview" label={`${facts.name} preview`} />
+        <CodeLines text={facts.preview.join("\n")} maxLines={full ? facts.preview.length : lean ? 2 : 4} hideToggle={lean} testId="file-preview" label={`${facts.name} preview`} />
       ) : null}
-      {step.text ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere", ...(lean ? clamp(1) : null) }}>{step.text}</span> : null}
+      {step.text ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere", ...(lean && !full ? clamp(1) : null) }}>{step.text}</span> : null}
     </div>
   );
 }
@@ -226,7 +237,9 @@ export function ManualTileBody({ step, indent = 0, picture = true, lean = false,
   const site = where?.kind === "site" ? siteNameOf(where.url) : null;
   const every = step.lines ?? manualLinesOf(step.text);
   /* In a list tile (`lean`) the type line already says where, and the steps show two at a time until asked. */
-  const lines = lean && !all ? every.slice(0, MANUAL_LEAN_LINES) : every;
+  /* BP-04: a step shown in full has every one of its steps. */
+  const full = useTileFull();
+  const lines = lean && !all && !full ? every.slice(0, MANUAL_LEAN_LINES) : every;
   return (
     <div data-testid="manual-tile" style={{ display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 }}>
       {lean ? null : (
@@ -271,19 +284,21 @@ export function triggerLine(step: Pick<Step, "runs" | "changesEachRound">): stri
  * first 2 lines, indented under a 2px hairline, with "Read all" when there is more.
  */
 export function ReplyBlock({ reply, onRead, indent = 0, lean = false }: { reply: string; onRead?: () => void; indent?: number; lean?: boolean }): ReactNode {
+  /* BP-04: in a step shown in full the response line holds the whole reply, with its line breaks. */
+  const full = useTileFull();
   if (lean) {
     return (
-      <p data-testid="prompt-reply" style={{ ...RESPONSE_LINE, marginLeft: indent, ...measure }}>
+      <p data-testid="prompt-reply" style={wholeIf(full, { ...RESPONSE_LINE, marginLeft: indent, ...measure })}>
         <span style={RESPONSE_WORD}>{TILE_COPY.response} </span>
-        {reply.replace(/\s+/g, " ").trim()}
+        {full ? reply.trim() : reply.replace(/\s+/g, " ").trim()}
       </p>
     );
   }
   const more = reply.split(/\r?\n/).length > 2 || reply.length > 180;
   return (
     <div data-testid="prompt-reply" style={{ marginLeft: indent, borderLeft: `2px solid ${t.hairline}`, paddingLeft: space[3], display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
-      <p style={{ ...text(textStep.body, 400, t.text2), margin: 0, lineHeight: "22px", overflowWrap: "anywhere", whiteSpace: "pre-wrap", ...clamp(2), ...measure }}>{reply}</p>
-      {more && onRead ? (
+      <p style={{ ...text(textStep.body, 400, t.text2), margin: 0, lineHeight: "22px", overflowWrap: "anywhere", whiteSpace: "pre-wrap", ...(full ? null : clamp(2)), ...measure }}>{reply}</p>
+      {more && onRead && !full ? (
         <div>
           <TextButton underline onClick={onRead} style={{ ...TEXT_LINK_BOX, ...text(textStep.meta, 500, t.text2) }}>
             {TILE_COPY.readAll}
@@ -448,11 +463,14 @@ export function ResultTileBody({ facts, indent = 0 }: { facts: ResultFacts; inde
  * neither: a fact that does not exist is left out by its caller, and this draws no empty row.
  */
 export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number }) {
-  const shown = facts.filter((fact): fact is string => Boolean(fact)).slice(0, 3);
+  /* BP-04: a step shown in full has every fact, on as many lines as they take. */
+  const full = useTileFull();
+  const every = facts.filter((fact): fact is string => Boolean(fact));
+  const shown = full ? every : every.slice(0, 3);
   if (shown.length === 0 && !link && !extra) return null;
   return (
     <div data-testid="tile-footer" style={{ ...TILE_FOOT, paddingLeft: indent }}>
-      <span data-testid="tile-footer-facts" style={FOOT_FACTS}>
+      <span data-testid="tile-footer-facts" style={wholeIf(full, FOOT_FACTS)}>
         {shown.join(" · ")}
       </span>
       {extra ? <span style={{ flexShrink: 0 }}>{extra}</span> : null}
@@ -464,7 +482,9 @@ export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly
 /* ── a system prompt (CA-15 P9) ── */
 
 /** Its text clamped to two lines, each `{variable}` drawn as a small mono chip (12, the control fill). */
-export function SystemPromptTileBody({ step, indent = 0, full = false }: { step: Step; indent?: number; full?: boolean }) {
+export function SystemPromptTileBody({ step, indent = 0, full: whole = false }: { step: Step; indent?: number; full?: boolean }) {
+  /* BP-04: a step shown in full on the build page draws its text whole, as the window does. */
+  const full = useTileFull() || whole;
   const parts = splitVariables(step.text);
   return (
     <div data-testid="system-prompt-tile" style={{ paddingLeft: indent, minWidth: 0 }}>
@@ -488,16 +508,18 @@ export function SystemPromptTileBody({ step, indent = 0, full = false }: { step:
 /** What it is on one line, then its columns in mono on one line. */
 export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: number }) {
   const facts = step.dataset;
+  /* BP-04: a step shown in full has its description and its columns uncut. */
+  const full = useTileFull();
   if (!facts) return null;
   return (
     <div data-testid="dataset-tile" style={{ display: "flex", flexDirection: "column", gap: space[1], paddingLeft: indent, minWidth: 0 }}>
       {facts.description ? (
-        <span data-testid="dataset-description" style={{ ...text(textStep.body, 400, t.text), ...ellipsis }}>
+        <span data-testid="dataset-description" style={wholeIf(full, { ...text(textStep.body, 400, t.text), ...ellipsis })}>
           {facts.description}
         </span>
       ) : null}
       {facts.columns.length > 0 ? (
-        <span data-testid="dataset-columns" style={DATA_LINE}>
+        <span data-testid="dataset-columns" style={wholeIf(full, DATA_LINE)}>
           {facts.columns.join(" · ")}
         </span>
       ) : null}
@@ -510,18 +532,20 @@ export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: num
 /** Its description clamped to two lines, then how it was used on one line in `--text2`. */
 export function RepoTileBody({ step, indent = 0 }: { step: Step; indent?: number }) {
   const repo = step.repo;
+  /* BP-04: a step shown in full has its description and its use uncut. */
+  const full = useTileFull();
   if (!repo) return null;
   const usage = repo.usage.map((use) => REPO_USAGE_LABEL[use]).join(" · ");
   if (!repo.description && !usage) return null;
   return (
     <div data-testid="repo-tile" style={{ display: "flex", flexDirection: "column", gap: space[1], paddingLeft: indent, minWidth: 0 }}>
       {repo.description ? (
-        <p data-testid="repo-description" style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "22px", overflowWrap: "anywhere", ...clamp(2), ...measure }}>
+        <p data-testid="repo-description" style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "22px", overflowWrap: "anywhere", ...(full ? null : clamp(2)), ...measure }}>
           {repo.description}
         </p>
       ) : null}
       {usage ? (
-        <span data-testid="repo-usage" style={{ ...text(textStep.meta, 400, t.text2), ...ellipsis }}>
+        <span data-testid="repo-usage" style={wholeIf(full, { ...text(textStep.meta, 400, t.text2), ...ellipsis })}>
           {usage}
         </span>
       ) : null}

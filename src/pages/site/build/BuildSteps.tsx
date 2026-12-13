@@ -75,6 +75,7 @@ import { TeamLinesContext } from "@/components/build/teamLines";
 import { scrollBehavior } from "@/lib/theme/motion";
 import type { BuildStepsView } from "./buildModel";
 import { DONE } from "@/lib/copy/copy";
+import { StepsFullContext, shownInFull, type StepsFull } from "@/pages/site/compose/stepFull";
 
 /** How long the step a chip or an address named stays ringed. */
 export const RING_MS = 1200;
@@ -179,7 +180,8 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   const go = useCallback((id: string) => {
     const at = document.getElementById(stepDomId(id));
     if (!at) return;
-    at.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });
+    /* BP-04: a step shown in full is taller than the window: it lands on its top, under the site's bar (`scroll-padding-top`). */
+    at.scrollIntoView?.({ behavior: scrollBehavior(), block: shownInFull(at) ? "start" : "center" });
     clearTimeout(timer.current);
     setRinged(id);
     timer.current = setTimeout(() => setRinged(null), RING_MS);
@@ -617,14 +619,27 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
   const [foldedParts, setFoldedParts] = useState<ReadonlySet<string>>(() => new Set((partsModel?.list ?? []).filter((part) => part.view.collapsed).map((part) => part.view.key)));
-  /* BP-03 Part 4: Expand all opens every part and every session (and, with BP-04, every step in full); it then reads Collapse
-     all, which folds every session. It is pressed while every session is open. */
+  /* BP-04 (README Decision 4): the steps shown in full, for this visit. The page keeps them, so a step stays shown in full while its
+     session folds and opens again, and the window's Back and Next never change them. */
+  const [fullIds, setFull] = useState<ReadonlySet<string>>(() => new Set());
+  const stepsFull = useMemo<StepsFull>(
+    () => ({
+      isFull: (id) => fullIds.has(id),
+      toggle: (id) => setFull((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; }),
+    }),
+    [fullIds],
+  );
+  /* BP-03 Part 4, BP-04: Expand all opens every part, every session and every step in full; it then reads Collapse all, which folds
+     every session and puts every step back to its short form. It is pressed while every session is open. */
   const allOpen = sessions.length > 0 && sessions.every((session) => !foldedKeys.has(session.key));
   const toggleAll = () => {
-    if (allOpen) setFolded(new Set(sessions.map((session) => session.key)));
-    else {
+    if (allOpen) {
+      setFolded(new Set(sessions.map((session) => session.key)));
+      setFull(new Set());
+    } else {
       setFolded(new Set());
       setFoldedParts(new Set());
+      setFull(new Set([...steps.map((entry) => entry.step.id), ...(view.built ?? []).map((piece) => piece.entry.step.id)]));
     }
   };
   const expandAll =
@@ -975,7 +990,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       ) : (
         <PartRegistryProvider registry={registry}>
           <GroupLabelsProvider making={view.making}>
-            <BuildList {...listProps} />
+            <StepsFullContext.Provider value={stepsFull}>
+              <BuildList {...listProps} />
+            </StepsFullContext.Provider>
           </GroupLabelsProvider>
         </PartRegistryProvider>
       )}
