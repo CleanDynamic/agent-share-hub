@@ -19,12 +19,12 @@
    A build from before the steps keeps today's phone pieces (the anatomy, the viewer and the timeline) on the Page shade. */
 
 import { RebuildNote } from "@/components/build/RebuildNote";
-import { pieceHash } from "@/lib/build/addresses";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { BigButton, PhoneBottomSheet, PhonePills, PhoneRow } from "@/components/phone";
+import { pieceHash } from "@/lib/build/addresses";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PostGroup } from "./PostGroup";
@@ -45,7 +45,9 @@ import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
 import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
-import { NEED_TILE_PHONE, NeedIcon, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NEED_TILE_PHONE, NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
+import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
 import { AnatomyPanel, DOWNLOAD_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
@@ -277,6 +279,7 @@ function findStep(steps: readonly ReaderStep[], id: string): ReaderStep | undefi
 
 function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; details: readonly ProofDetailView[]; announce: (text: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const shared = useSharedSelection();
   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
   const entry = open ? findStep(steps.steps, open) : undefined;
   const container = entry && (entry.step.kind === "agent" || entry.step.kind === "team") ? entry : undefined;
@@ -318,15 +321,24 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
                   </div>
                 );
               }
+              /* BP-06 Part 2: a row with steps picks them, as on a computer; its Download stands beside the button, never in it. */
+              const pickKey = needKey(needRow);
+              const lit = rowLit(shared, pickKey, needRow.ids);
+              const pickable = Boolean(shared && needRow.ids && needRow.ids.length > 0);
+              const download = file && needRow.download ? <SmallDownload href={needRow.download} name={needRow.title} /> : null;
               return (
-                <div key={key} data-testid="need-row">
-                  <PhoneRow
-                    title={needRow.title}
-                    line={[line, needRow.kind ? undefined : needRow.extra].filter(Boolean).join(" · ") || undefined}
-                    lead={lead}
-                    trail={file && needRow.download ? { kind: "node", node: <SmallDownload href={needRow.download} name={needRow.title} /> } : undefined}
-                    to={file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
-                  />
+                <div key={key} data-testid="need-row" data-lit={lit || undefined} style={{ display: "flex", alignItems: "center", minWidth: 0, margin: `0 ${PICK_ROW_PAD}px`, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) }}>
+                  <div style={{ flexGrow: 1, minWidth: 0, marginLeft: -PICK_ROW_PAD, marginRight: download ? 0 : -PICK_ROW_PAD }}>
+                    <PhoneRow
+                      title={needRow.title}
+                      line={[line, needRow.kind ? undefined : needRow.extra].filter(Boolean).join(" · ") || undefined}
+                      lead={lead}
+                      onSelect={pickable ? () => shared?.setPick(shared.pick === pickKey ? null : pickKey) : undefined}
+                      to={!pickable && file && needRow.steps?.length ? pieceHash({ kind: "node", id: needRow.steps[0].id }) : undefined}
+                      aria-pressed={pickable ? shared?.pick === pickKey : undefined}
+                    />
+                  </div>
+                  {download ? <span style={{ flexShrink: 0, display: "inline-flex", paddingRight: PHONE_MARGIN - PICK_ROW_PAD }}>{download}</span> : null}
                 </div>
               );
             })}
@@ -387,7 +399,9 @@ export function PhoneBuild(props: BuildViewProps) {
     </div>
   );
 
+  /* BP-06 Part 2: the phone picks too. A tap on a step still opens its window (CS Decision 7); the step stays picked behind it. */
   return (
+    <ReaderSelectionProvider>
     <div data-testid="build-view" data-viewport="mobile" style={{ display: "flex", flexDirection: "column", lineHeight: "normal", minWidth: 0, paddingBottom: 24 }}>
       <section data-testid="build-hero" data-hero={hero.thread ? "thread" : undefined} aria-label="The build" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
         <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -426,6 +440,7 @@ export function PhoneBuild(props: BuildViewProps) {
       {props.discussed}
       {region}
     </div>
+    </ReaderSelectionProvider>
   );
 }
 

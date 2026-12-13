@@ -108,3 +108,6 @@ export function NeedIcon({ row, size = NEED_TILE }: { row: NeedRow; size?: numbe
     </span>
   );
 }
+
+/** BP-06: a row's name for picking: its kind and its title ("harness:Claude Code"). A row with no kind is "other". */
+export const needKey = (row: Pick<NeedRow, "kind" | "title">): string => `${row.kind ?? "other"}:${row.title}`;

@@ -111,3 +111,18 @@ export const REFS_ROW_HEIGHT = 36;
 export const REFS_ROW_GAP = 10;
 /** Read all, 10 under the notes. */
 export const REFS_READ_ALL_ABOVE = 10;
+
+/* ── picking (BP-06, BP README Decision 11) ── */
+
+/** A What you need row picked or lit: `--brand-accent` at 14% as its ground, an inset hairline of it at 60%, radius 12. */
+export const PICK_ROW_RADIUS = 12;
+/** The room inside a lit row, so the light never touches its tile. The row is drawn out by as much, so nothing moves. */
+export const PICK_ROW_PAD = 6;
+export const PICK_ROW_LIT: CSSProperties = {
+  background: `color-mix(in srgb, ${t.brandAccent} 14%, transparent)`,
+  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${t.brandAccent} 60%, transparent)`,
+};
+/** A lit step's tile, in the List and on the Map: a 2px `--brand-accent` ring outside it. */
+export const PICK_TILE_RING = `0 0 0 2px ${t.brandAccent}`;
+/** A session holding a lit step: an inset 2px ring on its head, so a folded session shows it. */
+export const PICK_SESSION_RING = `inset 0 0 0 2px ${t.brandAccent}`;
