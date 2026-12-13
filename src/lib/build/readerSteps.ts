@@ -243,6 +243,11 @@ export interface NeedRow {
   where?: string;
   /** UX-03 P3: a file's steps, each a link to it on the page ("step 3", "agent 3.3"): the File step tile it sits in, else the steps that use it. */
   steps?: readonly { id: string; number: string; label: string }[];
+  /** BP-06 (BP README Decision 12): every step that uses this harness, model, tool or file, each with the tiles of its group, so picking
+      the row lights them. Worked out from the nodes, never stored. */
+  ids?: readonly string[];
+  /** BP-06: a harness's sessions, by key (`groupKey`), so picking it lights their heads. */
+  sessions?: readonly string[];
 }
 
 const capital = (words: string): string => (words ? words.charAt(0).toUpperCase() + words.slice(1) : words);
@@ -880,10 +885,14 @@ export function whatYouNeed(
   const context = contextFor(tree, making, media);
   const used = usedBy(context.all);
   const groups: NeedGroup[] = [];
+  /* BP-06 Part 1: a row's steps as ids, each numbered step with the tiles of its group (sent with it, and an agent's or a team's own). */
+  const byNumber = new Map(context.all.filter((step) => step.number).map((step) => [step.number, step] as const));
+  const withTiles = (step: Step): string[] => [step.id, ...(step.sentWith ?? []).flatMap(withTiles), ...step.children.flatMap(withTiles)];
+  const idsOf = (numbers: readonly string[]): string[] => [...new Set(numbers.flatMap((number) => { const step = byNumber.get(number); return step ? withTiles(step) : []; }))];
 
   /* Tools and models */
   const tools: NeedRow[] = [];
-  const byTool = new Map<string, { models: string[]; steps: string[]; named: boolean }>();
+  const byTool = new Map<string, { models: string[]; steps: string[]; named: boolean; all: string[]; sessions: string[] }>();
   for (const group of shownGroups(context.groups)) {
     const key = group.tool ?? group.model ?? "";
     if (!key) continue;
@@ -891,7 +900,9 @@ export function whatYouNeed(
     const prompts = promptNumbersOf(group, context.topSteps);
     const numbers = prompts.length > 0 || groupKind(group) !== "typed" ? prompts : group.stepNumbers;
     if (numbers.length === 0) continue;
-    const entry = byTool.get(key) ?? { models: [], steps: [], named: Boolean(group.tool) };
+    const entry = byTool.get(key) ?? { models: [], steps: [], named: Boolean(group.tool), all: [], sessions: [] };
+    entry.all.push(...group.stepNumbers);
+    entry.sessions.push(groupKey(group));
     const model = group.tool ? group.model : null;
     if (model && !entry.models.includes(model)) entry.models.push(model);
     entry.steps.push(...numbers);
@@ -906,6 +917,8 @@ export function whatYouNeed(
       kind: entry.named ? "harness" : "model",
       model: entry.named && entry.models.length > 0 ? join(entry.models) : null,
       where: capital(stepList(entry.steps)),
+      ids: idsOf(entry.all),
+      sessions: entry.sessions,
     });
   }
 
@@ -916,11 +929,13 @@ export function whatYouNeed(
     const label = modelRunLine(modelName(step.model), step.modelRun);
     byModel.set(label, [...(byModel.get(label) ?? []), step.number]);
   }
-  for (const [model, numbers] of byModel) tools.push({ title: model, detail: stepList(numbers), kind: "model", where: capital(stepList(numbers)) });
+  for (const [model, numbers] of byModel) tools.push({ title: model, detail: stepList(numbers), kind: "model", where: capital(stepList(numbers)), ids: idsOf(numbers) });
 
   for (const tool of context.tools.values()) {
     const numbers = used.get(tool.id) ?? [];
-    const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)) };
+    // BP-06: a tool that is a step of its own (a connection tile) lights that step too.
+    const own = context.byId.get(tool.id)?.number;
+    const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)), ids: idsOf([...(own ? [own] : []), ...numbers]) };
     if (tool.mcp) {
       const where = tool.mcp.runsAt === "web" ? "at a web address" : tool.mcp.runsAt === "local" ? "on your computer" : null;
       row.mcp = true;
@@ -960,15 +975,17 @@ export function whatYouNeed(
     const numbers = used.get(file.id) ?? [];
     // A file a step makes is made by running that step: it says where, and has no size and no download.
     if (file.madeIn) {
+      // BP-06: the file's own tile, when it is a step, lights with the step that made it.
+      const ownNumber = context.byId.get(file.id)?.number;
       const detail = [`Made in ${stepList([file.madeIn.number], false)}`, numbers.length > 0 ? `used in ${stepList(numbers)}` : null];
-      return { title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const };
+      return { title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf([file.madeIn.number, ...(ownNumber ? [ownNumber] : []), ...numbers]) };
     }
     // UX-03 P3: the list is a summary; each file links to its step. A File step tile is its own step; any other file, the steps that use it.
     const tile = context.byId.get(file.id);
     const own = tile?.number ? tile : context.all.find((step) => step.number && carries(step, file.id));
     const links = (own ? [{ id: own.id, number: own.number }] : (users.get(file.id) ?? [])).map((step) => ({ ...step, label: stepList([step.number], false) }));
-    if (links.length === 0) return { title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const };
-    return { title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const };
+    if (links.length === 0) return { title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf(numbers) };
+    return { title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const, ids: idsOf([...links.map((link) => link.number), ...numbers]) };
   });
   if (files.length > 0) groups.push({ key: "files", label: "Files", rows: files });
 
