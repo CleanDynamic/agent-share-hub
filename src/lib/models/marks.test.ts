@@ -5,7 +5,7 @@ import { markFor } from "./marks";
 import { LABS, MODEL_VERSIONS, type Lab } from "./registry";
 
 /** The labs the site has a logo for; the rest show their name alone. */
-const LABS_WITH_MARKS: readonly Lab[] = ["Anthropic", "OpenAI", "Google", "xAI", "DeepSeek", "Meta", "Perplexity", "Cursor", "Cognition", "Midjourney", "Kuaishou", "Suno", "ElevenLabs", "Higgsfield", "Microsoft"];
+const LABS_WITH_MARKS: readonly Lab[] = ["Anthropic", "OpenAI", "Google", "xAI", "DeepSeek", "Meta", "Perplexity", "Cursor", "Cognition", "Midjourney", "Kuaishou", "Suno", "ElevenLabs", "Higgsfield", "Microsoft", "Moonshot", "Z.ai", "NVIDIA", "ByteDance", "Alibaba", "MiniMax", "Black Forest Labs", "Ideogram"];
 
 describe("markFor", () => {
   it("names each tool by its own mark", () => {

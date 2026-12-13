@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { NeedRow } from "@/lib/build/readerSteps";
 import { nestNodes } from "@/lib/build/nodes";
-import { toolFor } from "@/lib/tools/registry";
+import { existsSync } from "node:fs";
+
+import { ModelMark } from "@/components/brand/ModelMark";
+import { LOGO_KEYS, toolFor } from "@/lib/tools/registry";
 import { markFor } from "@/lib/models/marks";
 
 import { build, nodes } from "../../../../e2e/build-page/build";
@@ -96,5 +99,42 @@ describe("NeedPanel", () => {
     expect(within(kinds[2]).getByTestId("need-note").textContent).toMatch(/^Before you connect/);
     for (const kind of kinds) for (const row of within(kind).getAllByTestId("need-row")) expect(within(row).getByTestId("need-icon")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "What you need" })).toBeTruthy();
+  });
+});
+
+describe("the logos the pack has (BP-05, README Decision 10)", () => {
+  it("ships a file for every key, and ModelMark draws each one", () => {
+    for (const key of LOGO_KEYS) {
+      if (key === "mail") continue;
+      const file = [`node_modules/@lobehub/icons-static-svg/icons/${key}.svg`, `src/assets/tool-logos/${key}.svg`].find((path) => existsSync(path));
+      expect(file, key).toBeDefined();
+      const { container } = render(<ModelMark mark={key} size={20} />);
+      expect(container.querySelector(`[data-mark="${key}"]`), key).not.toBeNull();
+      cleanup();
+    }
+  });
+  it("gives each named tool its logo", () => {
+    const tools: Record<string, string> = {
+      Ollama: "ollama", "LM Studio": "lmstudio", LangGraph: "langgraph-color", LangSmith: "langsmith-color", "LangChain Deep Agents": "langchain-color", CrewAI: "crewai-color",
+      vLLM: "vllm-color", Langfuse: "langfuse-color", Obsidian: "obsidian-color", OpenRouter: "openrouter-color", GitHub: "github", Cloudflare: "cloudflare-color", "Microsoft 365": "microsoft-color",
+    };
+    for (const [name, key] of Object.entries(tools)) expect(markFor({ tool: name }), name).toBe(key);
+  });
+  it("gives each lab's model its product mark and the lab its own mark", () => {
+    const models: Record<string, string> = { "Kimi K3": "kimi-color", "GLM 5.3": "chatglm-color", "Nemotron 3 Ultra": "nvidia-color", "Seedance 2.5": "bytedance-color", "Qwen2.5": "qwen-color", "Hailuo 2.3": "hailuo-color", "Flux 2": "flux", "Ideogram 4.5": "ideogram" };
+    for (const [name, key] of Object.entries(models)) expect(markFor({ model: name }), name).toBe(key);
+    const labs: Record<string, string> = { Moonshot: "moonshot", "Z.ai": "zai", NVIDIA: "nvidia-color", ByteDance: "bytedance-color", Alibaba: "alibaba-color", MiniMax: "minimax-color", "Black Forest Labs": "bfl", Ideogram: "ideogram" };
+    for (const [lab, key] of Object.entries(labs)) expect(markFor({ lab }), lab).toBe(key);
+  });
+  it("leaves TypeSafe and the tools the pack has no file for on their name alone", () => {
+    expect(markFor({ lab: "TypeSafe" })).toBeNull();
+    expect(markFor({ tool: "TypeSafe Jev" })).toBeNull();
+    for (const name of ["Character.AI", "Base44", "Muse Code", "Stripe"]) expect(markFor({ tool: name }), name).toBeNull();
+    const tile = (() => {
+      render(<NeedIcon row={{ title: "TypeSafe Jev", detail: "", kind: "tool" }} />);
+      return screen.getByTestId("need-icon");
+    })();
+    expect(tile.querySelector("[data-mark]")).toBeNull();
+    expect(tile.textContent).toBe("T");
   });
 });

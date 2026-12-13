@@ -66,6 +66,31 @@ export const LOGO_KEYS = [
   "cloudflare-color",
   "microsoft-color",
   "mcp",
+  /* BP-05: every registry entry the pack has a logo for, the colour file where there is one. */
+  "ollama",
+  "lmstudio",
+  "langchain-color",
+  "langgraph-color",
+  "langsmith-color",
+  "crewai-color",
+  "vllm-color",
+  "langfuse-color",
+  "obsidian-color",
+  "openrouter-color",
+  /* BP-05: the labs' product marks (a model) and company marks (a lab on its own). */
+  "kimi-color",
+  "moonshot",
+  "chatglm-color",
+  "zai",
+  "nvidia-color",
+  "bytedance-color",
+  "qwen-color",
+  "alibaba-color",
+  "hailuo-color",
+  "minimax-color",
+  "flux",
+  "bfl",
+  "ideogram",
 ] as const;
 
 export type LogoKey = (typeof LOGO_KEYS)[number];
@@ -271,7 +296,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     checked: "2026-10-19",
   },
   {
-    id: "ollama", name: "Ollama", group: "chat", logo: null, aliases: ["ollama.com", "ollama.ai"],
+    id: "ollama", name: "Ollama", group: "chat", logo: "ollama", aliases: ["ollama.com", "ollama.ai"],
     buildMethod: "local-models",
     kind: "chat",
     models: { mode: "any", suggested: [] },
@@ -283,7 +308,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     unverified: true,
   },
   {
-    id: "lm-studio", name: "LM Studio", group: "chat", logo: null, aliases: ["lmstudio", "lm studio.ai", "lmstudio.ai"],
+    id: "lm-studio", name: "LM Studio", group: "chat", logo: "lmstudio", aliases: ["lmstudio", "lm studio.ai", "lmstudio.ai"],
     kind: "chat",
     models: { mode: "any", suggested: [] },
     steps: ["prompt", "session", "agent", "result", "manual"],
@@ -710,12 +735,12 @@ const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   app("microsoft-365", "Microsoft 365", ["m365", "office 365", "microsoft office", "microsoft teams", "teams", "outlook", "microsoft outlook", "excel", "microsoft excel", "sharepoint", "microsoft sharepoint"], "microsoft-color", true),
 ];
 
-/** CA-13: a model or service that is part of the finished product. A neutral glyph, no logo; it runs no session, so it fits no Add item. */
-const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[]): Omit<Tool, "lists" | "category"> => ({
+/** CA-13: a model or service that is part of the finished product. Its logo where the site has one (BP-05); it runs no session, so it fits no Add item. */
+const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[], logo: LogoKey | null = null): Omit<Tool, "lists" | "category"> => ({
   id,
   name,
   group,
-  logo: null,
+  logo,
   aliases,
   kind: "runtime",
   // An agent framework runs whatever model it is given; every other runtime model is not a place a prompt is run.
@@ -734,22 +759,22 @@ const RUNTIME_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   runtime("scaledown-compress", "ScaleDown Compress", "runtime-context", ["scaledown tool compression"]),
   runtime("scaledown-extract", "ScaleDown Extract", "runtime-context", ["scaledown extraction"]),
   runtime("scaledown-classify", "ScaleDown Classify", "runtime-context", ["scaledown classifier"]),
-  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"]),
-  runtime("langgraph", "LangGraph", "runtime-frameworks", ["lang graph"]),
-  runtime("langsmith", "LangSmith", "runtime-tracing", ["lang smith", "smith.langchain.com"]),
+  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"], "langchain-color"),
+  runtime("langgraph", "LangGraph", "runtime-frameworks", ["lang graph"], "langgraph-color"),
+  runtime("langsmith", "LangSmith", "runtime-tracing", ["lang smith", "smith.langchain.com"], "langsmith-color"),
   /* SV-27 P8. */
-  runtime("crewai", "CrewAI", "runtime-frameworks", ["crew ai"]),
+  runtime("crewai", "CrewAI", "runtime-frameworks", ["crew ai"], "crewai-color"),
 ];
 
 /**
  * SV-27 P8: providers a deployment names that are not tools anyone works in: offered only on the kinds they fit (`deploys`), in
- * no tool picker (`lists: []`). A neutral mark: no logo is fetched from outside.
+ * no tool picker (`lists: []`). Its logo where the site ships one (BP-05), else its name alone; no logo is fetched from outside.
  */
-const provider = (id: string, name: string, aliases: string[], deploys: readonly ProviderFit[], secret?: string): Omit<Tool, "lists" | "category"> => ({
+const provider = (id: string, name: string, aliases: string[], deploys: readonly ProviderFit[], secret?: string, logo: LogoKey | null = null): Omit<Tool, "lists" | "category"> => ({
   id,
   name,
   group: "services",
-  logo: null,
+  logo,
   aliases,
   kind: "runtime",
   models: { mode: "none" },
@@ -764,7 +789,7 @@ const provider = (id: string, name: string, aliases: string[], deploys: readonly
 
 const PROVIDER_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   provider("llama-cpp", "llama.cpp", ["llama-server", "llamacpp", "llama cpp", "llama server"], ["engine", "inference_server"]),
-  provider("vllm", "vLLM", ["vllm server"], ["engine", "inference_server"]),
+  provider("vllm", "vLLM", ["vllm server"], ["engine", "inference_server"], undefined, "vllm-color"),
   provider("mlx", "MLX", ["mlx-lm", "apple mlx"], ["engine"]),
   provider("letta", "Letta", ["memgpt"], ["memory"], "LETTA_API_KEY"),
   provider("mem0", "Mem0", ["mem 0", "mem0ai"], ["memory"], "MEM0_API_KEY"),
@@ -774,10 +799,10 @@ const PROVIDER_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   provider("claude-design", "Claude Design", [], ["front_end"]),
   provider("grafana", "Grafana", [], ["monitoring"]),
   provider("prometheus", "Prometheus", [], ["monitoring"]),
-  provider("langfuse", "Langfuse", ["lang fuse"], ["monitoring"], "LANGFUSE_SECRET_KEY"),
-  provider("obsidian", "Obsidian", ["obsidian vault"], ["knowledge_base"]),
+  provider("langfuse", "Langfuse", ["lang fuse"], ["monitoring"], "LANGFUSE_SECRET_KEY", "langfuse-color"),
+  provider("obsidian", "Obsidian", ["obsidian vault"], ["knowledge_base"], undefined, "obsidian-color"),
   provider("tailscale", "Tailscale", ["tail scale"], ["network"], "TS_AUTHKEY"),
-  provider("openrouter", "OpenRouter", ["open router"], ["router"], "OPENROUTER_API_KEY"),
+  provider("openrouter", "OpenRouter", ["open router"], ["router"], "OPENROUTER_API_KEY", "openrouter-color"),
 ];
 
 /** SV-27 P8: tools already in the list that a deployment also names, and where. */
