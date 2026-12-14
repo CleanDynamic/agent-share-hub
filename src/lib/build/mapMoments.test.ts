@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_FILL } from "@/pages/site/compose/canvasRecipes";
 
 import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../e2e/fixtures/map-visualiser";
-import { buildSteps } from "./graph";
+import { buildSteps, sessionGroups } from "./graph";
+import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import {
   DEFAULT_MAP_CANVAS,
   madeByOfNodes,
@@ -305,9 +306,9 @@ describe("Later then Earlier (MV-01 Part 3, test 3)", () => {
 describe("a move that would change nothing is disabled (answer 4)", () => {
   const later = (name: MapVisualiserName, title: string) => moveStep(placedOf(name), byTitle(name, title).step.id, 1);
 
-  it("refuses Later for a step alone on the bottom row, with its note", () => {
-    expect(later("iht", "Second-line review with the tax team")).toMatchObject({ refused: true, reason: "Already the last step" });
-    expect(later("cli", "Tag and publish to npm")).toMatchObject({ refused: true, reason: "Already the last step" });
+  it("turns Later off for a step alone on the bottom row, with a note naming its session", () => {
+    expect(later("iht", "Second-line review with the tax team")).toMatchObject({ refused: true, nowhere: true, reason: "Already the last step in Session 8" });
+    expect(later("cli", "Tag and publish to npm")).toMatchObject({ refused: true, nowhere: true, reason: "Already the last step in Session 9" });
   });
 
   it("lets a step that shares the bottom row move onto a row of its own below it", () => {
@@ -318,8 +319,36 @@ describe("a move that would change nothing is disabled (answer 4)", () => {
     expect([moved[posts], moved[captions]]).toEqual([6, 7]);
   });
 
-  it("refuses Later, with no note, when the next box is held below the step anyway", () => {
-    expect(later("newsletter", "Pull the new episode and its show notes")).toMatchObject({ refused: true, reason: null });
+  it("turns Later off, with the same note, for the last step in its session when the next box starts below it anyway", () => {
+    const placed = placedOf("newsletter");
+    const pull = byTitle("newsletter", "Pull the new episode and its show notes").step.id;
+    const start = Object.fromEntries(placed.list.map((p) => [p.step.id, p.moment]));
+    const move = moveStep(placed, pull, 1);
+    expect(move).toEqual({ refused: true, nowhere: true, reason: "Already the last step in Session 1", floor: placed.byId.get(pull)?.floor });
+    // Off means nothing is written: the stored moments, and where they place every step, stay as they were.
+    const making = setMapMoments(placed.from.making as never, start);
+    expect(placeSteps(placed.from.steps, making, placed.from.madeBy).list.map((p) => p.moment)).toEqual(placed.list.map((p) => p.moment));
+    expect(mapMomentsOf(making)).toEqual(start);
+  });
+
+  it("turns Later off, with no note yet, for a step whose next row holds only steps that must follow it", () => {
+    // Open question: these are not the last in their sessions, so "Already the last step in Session n" would be untrue.
+    expect(later("iht", "Desk voice")).toMatchObject({ refused: true, nowhere: true, reason: null });
+    expect(later("cli", "Write the schema from the audit")).toMatchObject({ refused: true, nowhere: true, reason: null });
+  });
+
+  it("gives the floors' refusals as refusals, and a move with nowhere to go as a note", () => {
+    expect(moveStep(placedOf("iht"), byTitle("iht", "Property tests for the taper").step.id, -1)).toMatchObject({ nowhere: false });
+    expect(moveStep(placedOf("iht"), byTitle("iht", "Desk voice").step.id, -1)).toMatchObject({ nowhere: true, reason: "Already the first step" });
+  });
+
+  it("numbers each session as the List does", () => {
+    for (const name of MAP_VISUALISER_NAMES) {
+      const { steps, making } = fixture(name);
+      const made = making as unknown as Making;
+      const groups = sessionGroups(steps, made.sessions ?? [], made.session_tools ?? {}, sessionsMetaOf(made), sessionOrderOf(made), storedWorkstreamsOf(made));
+      expect(Object.fromEntries(placedOf(name).sessionNumbers)).toEqual(Object.fromEntries(groups.filter((g) => !g.implicit).map((g) => [g.key, g.number])));
+    }
   });
 
   for (const name of MAP_VISUALISER_NAMES)
@@ -334,7 +363,8 @@ describe("a move that would change nothing is disabled (answer 4)", () => {
             // A disabled Later writes nothing: the draft keeps the moments it had, and they place as before.
             const kept = placeSteps(placed.from.steps, setMapMoments(placed.from.making as never, start), placed.from.madeBy);
             expect(Object.fromEntries(kept.list.map((q) => [q.step.id, q.moment]))).toEqual(start);
-            expect([MOMENT_MAP_COPY.notLater, null]).toContain(move.reason);
+            const last = !placed.list.some((q) => q.session === p.session && q.moment > p.moment);
+            expect(move).toMatchObject({ nowhere: true, reason: last ? MOMENT_MAP_COPY.notLater(placed.sessionNumbers.get(p.session) ?? null) : null });
           }
         }
     });

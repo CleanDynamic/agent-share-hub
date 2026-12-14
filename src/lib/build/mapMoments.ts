@@ -12,7 +12,8 @@ import { normaliseHex } from "@/lib/theme/partColour";
 import { CANVAS_BACKGROUNDS, DEFAULT_FILL } from "@/pages/site/compose/canvasRecipes";
 
 import type { Step } from "./graph";
-import { sessionOrderOf, sessionsMetaOf } from "./making";
+import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf } from "./making";
+import { numberSessions } from "./sessionNumbers";
 import { MAP_FILLS, type MapFill } from "./mapLayout";
 
 export const MOMENT_MAP_COPY = {
@@ -23,8 +24,11 @@ export const MOMENT_MAP_COPY = {
     /** The step is alone on the top row: Earlier would change nothing. */
     first: "Already the first step",
   },
-  /** The step is alone on the bottom row: Later would change nothing. */
-  notLater: "Already the last step",
+  /**
+   * Later would change nothing for the last step in its session: nothing below it, or the box after it can't start any higher
+   * than the row under it. A note, not a refusal.
+   */
+  notLater: (session: number | null) => (session ? `Already the last step in Session ${session}` : "Already the last step in its session"),
 } as const;
 
 /* ---------------------------------------------------------------- the shape */
@@ -196,6 +200,8 @@ export interface MapPlacement<S extends MapStepIn = MapStepIn> {
   madeBy: ReadonlyMap<string, string>;
   /** The session keys in the order their boxes are drawn. */
   order: readonly string[];
+  /** Session key to its number, the one the List shows (`numberSessions`, as `sessionGroups` numbers them). */
+  sessionNumbers: ReadonlyMap<string, number>;
   /** What placement was made from, so a move can place again. */
   from: { steps: readonly S[]; making: unknown; madeBy: ReadonlyMap<string, string> };
 }
@@ -307,7 +313,23 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
     const holder = f?.step ? placedById.get(f.step) : undefined;
     p.floor = f?.why && holder ? { ...f, at: holder.moment + 1, stepNumber: holder.moment } : { at: 1, why: null, stepNumber: 0 };
   }
-  return { list: out, byId: placedById, madeBy, order, from: { steps: list, making, madeBy: madeByIn } };
+  return { list: out, byId: placedById, madeBy, order, sessionNumbers: sessionNumbersOf(list, making), from: { steps: list, making, madeBy: madeByIn } };
+}
+
+/**
+ * Each session's number as the List shows it: `numberSessions` over the sessions `sessionGroups` opens for keyed steps (those
+ * the steps name, those the order holds, and those made here with a date), each where its first step stands.
+ */
+function sessionNumbersOf(steps: readonly MapStepIn[], making: unknown): ReadonlyMap<string, number> {
+  const meta = sessionsMetaOf(making);
+  const order = sessionOrderOf(making);
+  const firstTile = new Map<string, number>();
+  steps.forEach((step, at) => {
+    const key = sessionOfStep(step);
+    if (key && !firstTile.has(key)) firstTile.set(key, at);
+  });
+  const keys = [...new Set([...firstTile.keys(), ...Object.keys(meta).filter((key) => meta[key]?.date), ...order])];
+  return numberSessions(keys.map((key) => ({ key, firstTile: firstTile.get(key) ?? null })), order, { meta, workstreams: storedWorkstreamsOf(making) }).numberOf;
 }
 
 /** The sentence a refused Earlier shows, from its floor. */
@@ -321,11 +343,12 @@ export function refusalOf(floor: MapFloor): string | null {
 export type MapMove =
   | { refused: false; moments: Record<string, number> }
   /**
-   * `reason` is the sentence to show: a floor's from `MOMENT_MAP_COPY.notEarlier`, `notEarlier.first` for a step alone on the
-   * top row, `notLater` for one alone on the bottom row. Null when the move would change nothing for another reason (a step
-   * whose next box is held below it by the box floor), or the step is not on the Map. A refused move is disabled.
+   * A refused move is disabled, and `reason` says why: a floor's sentence from `MOMENT_MAP_COPY.notEarlier`, shown in the
+   * refusal style; or, when `nowhere`, the move would change nothing and the reason is a note, not a refusal
+   * (`notEarlier.first`, `notLater`). Null for a step that is not on the Map, and, until it has a note, for Later on a step
+   * that is not the last in its session but whose next row holds only steps that must come after it.
    */
-  | { refused: true; reason: string | null; floor: MapFloor };
+  | { refused: true; reason: string | null; nowhere: boolean; floor: MapFloor };
 
 /**
  * Moves a step a row earlier (-1) or later (1). A step that shares its row with another first moves half a row, onto a row
@@ -336,19 +359,21 @@ export type MapMove =
  */
 export function moveStep<S extends MapStepIn>(placed: MapPlacement<S>, id: string, dir: -1 | 1): MapMove {
   const me = placed.byId.get(id);
-  if (!me) return { refused: true, reason: null, floor: { at: 1, why: null, stepNumber: 0 } };
+  if (!me) return { refused: true, reason: null, nowhere: false, floor: { at: 1, why: null, stepNumber: 0 } };
   const shares = placed.list.some((p) => p.moment === me.moment && p.step.id !== id);
   const target = shares ? me.moment + dir * 0.5 : me.moment + dir;
-  if (dir < 0 && target < me.floor.at && me.floor.why) return { refused: true, reason: refusalOf(me.floor), floor: me.floor };
+  if (dir < 0 && target < me.floor.at && me.floor.why) return { refused: true, reason: refusalOf(me.floor), nowhere: false, floor: me.floor };
   // A row of its own above the first is made by moving every other tile down one, since no row sits above 1.
   const lift = target < 1 ? 1 : 0;
   const moments = Object.fromEntries(placed.list.map((p) => [p.step.id, (p.step.id === id ? target : p.moment) + lift]));
   const again = Object.fromEntries(place(placed.from.steps, placed.from.making, placed.from.madeBy, moments).list.map((p) => [p.step.id, p.moment]));
+  // The one check that turns the move off also gives its note, so the button and the note never disagree.
   if (placed.list.every((p) => again[p.step.id] === p.moment)) {
-    const last = Math.max(...placed.list.map((p) => p.moment));
-    const alone = !shares && me.moment === (dir < 0 ? 1 : last);
-    const reason = alone ? (dir < 0 ? MOMENT_MAP_COPY.notEarlier.first : MOMENT_MAP_COPY.notLater) : null;
-    return { refused: true, reason, floor: me.floor };
+    // OPEN: Later also does nothing for a step alone on its row when every step on the row below must come after it (IHT's
+    // Desk voice, the CLI's schema step). That step is not the last in its session, so it has no note yet: reason null.
+    const last = dir > 0 && !placed.list.some((p) => p.session === me.session && p.moment > me.moment);
+    const reason = dir < 0 ? MOMENT_MAP_COPY.notEarlier.first : last ? MOMENT_MAP_COPY.notLater(placed.sessionNumbers.get(me.session) ?? null) : null;
+    return { refused: true, reason, nowhere: true, floor: me.floor };
   }
   return { refused: false, moments: again };
 }
