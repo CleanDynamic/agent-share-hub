@@ -27,9 +27,15 @@
    MV-06: the build page draws it in its List and Map switch. A click picks a tile where Details stands beside the Map, and
    reads it where it doesn't (`clickReads`), as BP-07 said of the old Map.
 
-   The editor (MV-07) comes later. */
+   MV-07: with `editing`, the composer's Map tab draws it with the build editor's tools (`MomentMapEditor`): the toolbar above
+   it (Background, Open all, zoom) in place of the bar; a box or a step selected with the selection ring and its floating bar
+   above it; a box's title and description edited where they are drawn. Clicking the Map's empty space, or Escape, lets go.
+   A move the order forbids is refused with the reason (`moveStep`, README decisions 2 and 12).
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+   MV-08: each change is handed to `onEdit` as one `MapEdit`, which the composer saves to the draft as one step of its history.
+   The change is drawn at once, over the view, until the saved `making` comes back. Zoom is the viewer's own. */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/brand/Button";
 
@@ -38,7 +44,8 @@ import { ModelMark } from "@/components/brand/ModelMark";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
-import { MOMENT_MAP_COPY, mapBoxesOf, mapCanvasOf, placeSteps, type MapBox, type MapBoxAlign, type PlacedStep } from "@/lib/build/mapMoments";
+import { applyMapEdit, MAP_EDIT_COPY, smallCopyOf, type BoxPatch, type MapEdit } from "@/lib/build/mapEdits";
+import { MOMENT_MAP_COPY, layoutOf, mapBoxesOf, mapCanvasOf, moveStep, pictureSideOf, placeSteps, setMapBox, type MapBox, type MapBoxAlign, type PlacedStep } from "@/lib/build/mapMoments";
 import { signedMediaUrl } from "@/lib/build/media";
 import { MAP_TILE_PARTS } from "@/lib/build/mapLayout";
 import { fade, scrollBehavior } from "@/lib/theme/motion";
@@ -47,11 +54,13 @@ import { tabsReach } from "@/lib/build/edgeStack";
 import { stepsNote } from "@/lib/build/stepsNote";
 import type { ThemeKey } from "@/lib/theme/resolve";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
-import { DEFAULT_FILL, canvasScope, fileInk, fillFor, inkFor, themeScope } from "@/pages/site/compose/canvasRecipes";
+import { DEFAULT_FILL, EDITOR_SCROLL_HEIGHT, FLOATING_BAR, SELECTION_RING, canvasScope, fileInk, fillFor, inkFor, themeScope } from "@/pages/site/compose/canvasRecipes";
+import { useAnnounce } from "@/pages/site/compose/BuildAnnouncer";
 import { StepTile } from "@/pages/site/compose/StepTile";
 
 import type { BuildStepsView } from "./buildModel";
 import { EdgeTabs } from "./EdgeTabs";
+import { BoxBar, MOMENT_EDITOR_COPY, MomentToolbar, StepBar } from "./MomentMapEditor";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
 import { useSharedSelection } from "./readerSelection";
 import { sameTimeLines, type SameTimeLine, type SameTimeTile } from "./sameTime";
@@ -66,6 +75,20 @@ export interface MomentMapProps {
   onPick?: (id: string) => void;
   /** MV-06: a click reads the step, where the build page draws no Details beside the Map (under 1024, a phone: BP-07). */
   clickReads?: boolean;
+  /** MV-07: the composer's Map tab, with the build editor's tools. The build page never edits. */
+  editing?: boolean;
+  /** MV-08: each change the editor makes, for the composer to save to the draft as one step of its history. */
+  onEdit?: (edit: MapEdit) => void;
+}
+
+
+/** What the editor has selected, and the word field open on the selected box. */
+type Field = "title" | "description";
+/** A selected box's inline editing: the field open, and how to open or end one. */
+interface BoxEditing {
+  field: Field | null;
+  open: (field: Field) => void;
+  done: (field: Field, value: string, byKey: boolean) => void;
 }
 
 type Placed = PlacedStep<Step>;
@@ -131,8 +154,11 @@ function usePicture(path: string | undefined): string | undefined {
   return direct ?? (signed && signed.path === path ? signed.url : undefined);
 }
 
-export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: MomentMapProps) {
-  const making = view.making;
+export function MomentMap({ view, phone, onRead, onPick, clickReads = false, editing = false, onEdit }: MomentMapProps) {
+  /* MV-08: an edit is drawn at once over the view's `making`, until the view brings a new one (the saved draft). */
+  const [over, setOver] = useState<{ base: unknown; making: unknown; titles: Readonly<Record<string, string>> } | null>(null);
+  const live = over && over.base === view.making ? over : null;
+  const making = live ? live.making : view.making;
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const madeBy = useMemo(() => {
     const out = new Map(Object.entries(view.madeBy ?? {}));
@@ -154,18 +180,50 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
   const [ownPick, setOwnPick] = useState<string | null>(null);
   const picked = shared ? shared.selectedId : ownPick;
   const pick = useCallback((id: string | null) => (shared ? shared.select(id) : setOwnPick(id)), [shared]);
-  /* A click: the reader picks the tile, or, where nothing stands beside the Map to show it, reads it. */
+  /* MV-07: the editor's selection: a box, or a step and its box, and the word field open on the box. */
+  const [editBox, setEditBox] = useState<string | null>(null);
+  const [editTile, setEditTile] = useState<string | null>(null);
+  const [editField, setEditField] = useState<Field | null>(null);
+  /* The editor draws the Map a little smaller, as the build editor's own Map does; − and + change it. Never saved. */
+  const [editZoom, setEditZoom] = useState(0.9);
+  const announce = useAnnounce();
+  const selectBox = useCallback(
+    (key: string) => {
+      setEditTile(null);
+      if (editBox !== key) setEditField(null);
+      setEditBox(key);
+      if (shared) shared.select(null);
+      else setOwnPick(null);
+    },
+    [editBox, shared],
+  );
+  const letGo = useCallback(() => {
+    setEditTile(null);
+    setEditBox(null);
+    setEditField(null);
+    if (shared) shared.select(null);
+    else setOwnPick(null);
+  }, [shared]);
+  /* A click: the reader picks the tile, or, where nothing stands beside the Map to show it, reads it. In the editor, it selects
+     the step for its floating bar. */
   const choose = useCallback(
     (id: string) => {
+      if (editing) {
+        setEditTile(id);
+        setEditBox(placed.byId.get(id)?.session ?? null);
+        setEditField(null);
+        pick(id);
+        return;
+      }
       if (clickReads) return onRead(id);
       pick(id);
       onPick?.(id);
     },
-    [clickReads, onRead, onPick, pick],
+    [editing, placed, clickReads, onRead, onPick, pick],
   );
-  /* MV-04 Part 3: the picked step, the steps on its row and the steps it shares a file with stay; the rest dim. */
+  /* MV-04 Part 3: the picked step, the steps on its row and the steps it shares a file with stay; the rest dim. Not while editing. */
   const lit = useMemo(() => {
-    const me = picked ? placed.list.find((p) => p.step.id === picked) : undefined;
+    const me = picked && !editing ? placed.list.find((p) => p.step.id === picked) : undefined;
     if (!me) return null;
     const ids = new Set([me.step.id]);
     for (const p of placed.list) if (p.moment === me.moment) ids.add(p.step.id);
@@ -176,7 +234,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
     const mine = new Set(me.outputs.map((o) => o.id));
     for (const [taker, list] of handoff.takes) if (list.some((take) => mine.has(take.id))) ids.add(taker);
     return ids;
-  }, [picked, placed, handoff]);
+  }, [picked, editing, placed, handoff]);
 
   /* MV-04 Part 2: Start plays the build a row at a time; rows past the one shown are hidden until Next reaches them. */
   const rowsAll = useMemo(() => [...new Set(placed.list.map((p) => p.moment))].sort((a, b) => a - b), [placed.list]);
@@ -216,7 +274,35 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
 
   const ink = inkFor(canvas);
   const byKey = (key: string) => placed.list.filter((p) => p.session === key);
-  const numberOf = (key: string) => groups.get(key)?.number ?? placed.order.indexOf(key) + 1;
+  const numberOf = (key: string) => groups.get(key)?.number ?? placed.sessionNumbers.get(key) ?? placed.order.indexOf(key) + 1;
+  const titleOf = (key: string) => live?.titles[key] ?? groups.get(key)?.title ?? meta[key]?.title ?? "";
+
+  /* MV-07, MV-08: one change, drawn at once and handed to the composer to save. `local` draws what the edit can't say of
+     `making` yet (a picture before it is uploaded). */
+  const frameRef = useRef<HTMLElement>(null);
+  const commit = (edit: MapEdit, local?: (before: unknown) => unknown) => {
+    const base = view.making;
+    setOver((before) => {
+      const now = before && before.base === base ? before : { base, making: base, titles: {} };
+      if (edit.kind === "title") return { ...now, titles: { ...now.titles, [edit.session]: edit.title } };
+      return { ...now, making: local ? local(now.making) : applyMapEdit(now.making, edit) };
+    });
+    onEdit?.(edit);
+  };
+  const changeBox = (key: string, sentence: string, patch: BoxPatch) => commit({ kind: "box", sentence, session: key, patch });
+  const focusBox = (key: string) => frameRef.current?.querySelector<HTMLElement>(`[data-map-box="${key}"]`)?.focus({ preventScroll: true });
+  const endField = (field: Field, value: string, byKey: boolean) => {
+    const key = editBox;
+    setEditField(null);
+    if (!key) return;
+    const next = value.trim();
+    if (field === "title" && next !== titleOf(key)) commit({ kind: "title", session: key, title: next });
+    if (field === "description" && next !== (boxes[key]?.description ?? "")) changeBox(key, MAP_EDIT_COPY.description(numberOf(key)), { description: next || undefined });
+    /* Enter or Escape gives focus back to the box, never to the first tile and never to the page. */
+    if (byKey) focusBox(key);
+  };
+  const boxEditing = (key: string): BoxEditing | undefined => (editing && editBox === key ? { field: editField, open: setEditField, done: endField } : undefined);
+  const boxGround = (key: string) => ({ selected: editing && editBox === key, focusable: editing, name: MOMENT_MAP_COPY.session(numberOf(key)), onChoose: () => selectBox(key) });
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
     <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
   );
@@ -242,7 +328,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
     if (stage.sessions.length === 1) {
       const key = stage.sessions[0];
       drawn.push(
-        <AloneBox key={`stage-${key}`} sessionKey={key} number={numberOf(key)} group={groups.get(key)} meta={meta[key]} box={boxes[key] ?? {}} canvas={canvas} below={gap}>
+        <AloneBox key={`stage-${key}`} sessionKey={key} number={numberOf(key)} title={titleOf(key)} group={groups.get(key)} meta={meta[key]} box={boxes[key] ?? {}} canvas={canvas} below={gap} ground={boxGround(key)} edit={boxEditing(key)}>
           {(align) => byKey(key).map((p) => tileOf(p, align))}
         </AloneBox>,
       );
@@ -255,9 +341,9 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
       const box = boxes[key] ?? {};
       const align = box.align ?? "full";
       const column = lane + 1;
-      items.push(<BoxGround key={`ground-${key}`} sessionKey={key} box={box} canvas={canvas} style={{ gridRow: "1 / -1", gridColumn: column }} />);
+      items.push(<BoxGround key={`ground-${key}`} sessionKey={key} box={box} canvas={canvas} {...boxGround(key)} style={{ gridRow: "1 / -1", gridColumn: column }} />);
       items.push(
-        <BoxHead key={`head-${key}`} sessionKey={key} number={numberOf(key)} group={groups.get(key)} meta={meta[key]} box={box} stacked style={{ gridRow: 1, gridColumn: column }} />,
+        <BoxHead key={`head-${key}`} sessionKey={key} number={numberOf(key)} title={titleOf(key)} group={groups.get(key)} meta={meta[key]} box={box} stacked edit={boxEditing(key)} style={{ gridRow: 1, gridColumn: column }} />,
       );
       for (const p of byKey(key))
         items.push(
@@ -278,7 +364,6 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
   });
 
   /* MV-05: on a phone, the share of the desktop width the frame has room for, measured again when the frame resizes. */
-  const frameRef = useRef<HTMLElement>(null);
   const [fit, setFit] = useState(1);
   useLayoutEffect(() => {
     const el = frameRef.current;
@@ -296,8 +381,10 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
 
   /* MV-04 Part 1: the same-time lines, measured after layout in the Map's own coordinates. `zoom` is the Map's CSS zoom (the
      phone's fit, MV-05; the editor's, MV-07): coordinates divide by it so the lines hold under it. */
-  const zoom = phone ? fit : 1;
+  const zoom = phone ? fit : editing ? editZoom : 1;
   const inner = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
   const [lines, setLines] = useState<SameTimeLine[]>([]);
   const measure = useCallback(() => {
     const root = inner.current;
@@ -314,7 +401,17 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
     }
     const next = sameTimeLines(tiles, M.sameTime);
     setLines((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
-  }, [placed, zoom]);
+    /* MV-07: the floating bar, `FLOATING_BAR.clear` above the selection's top-right corner, inside it when there's no room above. */
+    const wrapEl = wrap.current;
+    const target = !editing ? null : editTile ? (cards.get(editTile)?.closest<HTMLElement>("[data-tile-wrap]") ?? null) : editBox ? (grounds.get(editBox) ?? null) : null;
+    if (wrapEl && target) {
+      const w = wrapEl.getBoundingClientRect();
+      const r = (editTile ? (cards.get(editTile) ?? target) : target).getBoundingClientRect();
+      const above = Math.round(r.top - w.top - FLOATING_BAR.height - FLOATING_BAR.clear);
+      const at = { top: above >= 0 ? above : Math.round(r.top - w.top + FLOATING_BAR.clear), right: Math.max(0, Math.round(w.right - r.right)) };
+      setBar((before) => (before && before.top === at.top && before.right === at.right ? before : at));
+    } else setBar((before) => (before ? null : before));
+  }, [placed, zoom, editing, editTile, editBox]);
   /* Again when the Map resizes (the window, a picture loading) and when a tile opens or closes. */
   useLayoutEffect(() => {
     measure();
@@ -323,7 +420,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
     const watch = new ResizeObserver(() => measure());
     watch.observe(root);
     return () => watch.disconnect();
-  }, [measure, expanded]);
+  }, [measure, expanded, boxes, editField]);
 
   /* While playing, the row shown last is picked, so it and what it takes in stay lit, and it is scrolled into the frame. */
   useEffect(() => {
@@ -340,24 +437,108 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
   const ground = canvasScope(canvas).background as string | undefined;
   const sharesRow = useMemo(() => stages.some((stage) => stage.sessions.length > 1 && [...new Set(placed.list.map((p) => p.moment))].some((moment) => new Set(placed.list.filter((p) => p.moment === moment && stage.sessions.includes(p.session)).map((p) => p.session)).size > 1)), [stages, placed.list]);
 
+  /* MV-07 Part 4: a step selected. Earlier and Later are each off when `moveStep` refuses them, a move that would change nothing
+     included; every move that's off says why (README decision 12). */
+  const tileP = editing && editTile ? placed.byId.get(editTile) : undefined;
+  const stepBar = useMemo(() => {
+    if (!tileP) return null;
+    const earlier = moveStep(placed, tileP.step.id, -1);
+    const later = moveStep(placed, tileP.step.id, 1);
+    const refusal = earlier.refused && !earlier.nowhere ? earlier.reason : null;
+    const nowhere = [earlier, later].flatMap((m) => (m.refused && m.nowhere && m.reason ? [m.reason] : []));
+    const shares = placed.list.filter((p) => p.moment === tileP.moment && p.step.id !== tileP.step.id);
+    const row = shares.length > 0 ? MOMENT_EDITOR_COPY.sameRow(namesOf([...new Set(shares.map((p) => MOMENT_MAP_COPY.session(numberOf(p.session))))])) : MOMENT_EDITOR_COPY.ownRow;
+    return { name: MOMENT_MAP_COPY.step(tileP.moment), canEarlier: !earlier.refused, canLater: !later.refused, refusal, note: nowhere.length > 0 ? nowhere.join(". ") : row };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- numberOf reads `groups` and `placed`
+  }, [tileP, placed, groups]);
+  /* What the selection's bar says is said in the composer's live region too: the refusal and the note. */
+  const said = stepBar ? [MOMENT_EDITOR_COPY.selected(stepBar.name), stepBar.refusal, stepBar.note].filter(Boolean).join(". ") : editing && editBox ? MOMENT_EDITOR_COPY.selected(MOMENT_MAP_COPY.session(numberOf(editBox))) : "";
+  useEffect(() => {
+    if (said) announce(said);
+  }, [said, announce]);
+  const move = (dir: -1 | 1) => {
+    if (!tileP) return;
+    const result = moveStep(placed, tileP.step.id, dir);
+    if (!("moments" in result)) {
+      if (result.reason) announce(result.reason);
+      return;
+    }
+    commit({ kind: "moments", sentence: MAP_EDIT_COPY.moved(tileP.moment, dir), moments: result.moments });
+  };
+
+  /* MV-07 Part 3: a box selected. */
+  let floating: ReactNode = null;
+  if (editing && bar && stepBar) {
+    floating = <StepBar {...stepBar} top={bar.top} right={bar.right} onMove={move} />;
+  } else if (editing && bar && editBox) {
+    const key = editBox;
+    const box = boxes[key] ?? {};
+    const n = numberOf(key);
+    const side = pictureSideOf(box);
+    floating = (
+      <BoxBar
+        name={MOMENT_MAP_COPY.session(n)}
+        top={bar.top}
+        right={bar.right}
+        align={box.align ?? "full"}
+        onAlign={(align) => changeBox(key, MAP_EDIT_COPY.align(n), { align })}
+        picture={Boolean(box.picture)}
+        side={side}
+        onSide={(next) => changeBox(key, MAP_EDIT_COPY.side(n), { layout: layoutOf(next) })}
+        size={box.pictureSize ?? "m"}
+        onSize={(pictureSize) => changeBox(key, MAP_EDIT_COPY.size(n), { pictureSize })}
+        onPicture={(chosen) =>
+          void smallCopyOf(chosen).then((small) => {
+            /* An added picture shows on the right; a replaced one keeps its side, or comes back on the right when it was off. */
+            const patch: BoxPatch = { layout: side === "none" ? "picture" : layoutOf(side) };
+            const url = typeof URL.createObjectURL === "function" ? URL.createObjectURL(small) : "";
+            commit({ kind: "picture", sentence: box.picture ? MAP_EDIT_COPY.replacedPicture(n) : MAP_EDIT_COPY.addedPicture(n), session: key, file: small, patch }, (before) => (url ? setMapBox(before as Record<string, unknown>, key, { ...patch, picture: url }) : before));
+          })
+        }
+        fill={box.fill ?? DEFAULT_FILL}
+        ground={canvas}
+        onFill={(fill) => changeBox(key, MAP_EDIT_COPY.fill(n), { fill })}
+        onEdit={setEditField}
+      />
+    );
+  }
+
   const frame = (
     <section
       ref={frameRef}
       data-moment-map=""
       data-map-scroll=""
       data-fit={phone ? "page" : undefined}
+      data-editing={editing ? "" : undefined}
       aria-label={MOMENT_MAP_COPY.label}
-      style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: phone ? M.phonePad : M.framePad, overflowY: phone ? "visible" : "auto", overflowX: "hidden", maxHeight: phone ? undefined : M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
+      onClick={
+        editing
+          ? (event) => {
+              /* MV-07 Part 5: a click on a box or its head selects the box; on the Map's empty space it lets go. A tile selects
+                 itself, and the floating bar keeps what it has. */
+              const el = event.target as HTMLElement;
+              if (el.closest("[data-moment-floating], [data-tile-wrap]")) return;
+              const box = el.closest<HTMLElement>("[data-box-session], [data-map-box]");
+              const key = box?.dataset.boxSession ?? box?.dataset.mapBox;
+              if (key) selectBox(key);
+              else letGo();
+            }
+          : undefined
+      }
+      style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: phone ? M.phonePad : M.framePad, overflowY: phone ? "visible" : "auto", overflowX: "hidden", maxHeight: phone ? undefined : editing ? EDITOR_SCROLL_HEIGHT : M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
     >
-      <div ref={inner} data-map-inner="" data-zoom={zoom} style={{ position: "relative", minWidth: 0, width: phone ? M.deskWidth : undefined, zoom: zoom === 1 ? undefined : zoom }}>
-        {drawn}
-        <svg data-same-time-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
-          {lines
-            .filter((line) => shown(line.from) && shown(line.to))
-            .map((line) => (
-              <SameTime key={`${line.from}-${line.to}`} line={line} ink={lineInk} ground={ground} dim={lit !== null && !(lit.has(line.from) && lit.has(line.to))} />
-            ))}
-        </svg>
+      <div ref={wrap} style={{ position: "relative", minWidth: 0 }}>
+        <div ref={inner} data-map-inner="" data-zoom={zoom} style={{ position: "relative", minWidth: 0, width: phone ? M.deskWidth : undefined, zoom: zoom === 1 ? undefined : zoom }}>
+          {drawn}
+          <svg data-same-time-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
+            {lines
+              .filter((line) => shown(line.from) && shown(line.to))
+              .map((line) => (
+                <SameTime key={`${line.from}-${line.to}`} line={line} ink={lineInk} ground={ground} dim={lit !== null && !(lit.has(line.from) && lit.has(line.to))} />
+              ))}
+          </svg>
+        </div>
+        {floating}
       </div>
     </section>
   );
@@ -365,31 +546,50 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: M
     <div
       data-moment-map-wrap=""
       onKeyDown={(event) => {
-        if (event.key === "Escape" && picked) pick(null);
+        if (event.key !== "Escape") return;
+        /* Escape lets go: a step first, then its box (an inline field ends itself first). */
+        if (editing && editTile) {
+          setEditTile(null);
+          pick(null);
+        } else if (editing && editBox) setEditBox(null);
+        else if (picked) pick(null);
       }}
       style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}
     >
-      <MapBar
-        phone={phone}
-        hint={clickReads ? MOMENT_MAP_COPY.hintRead : MOMENT_MAP_COPY.hint}
-        playing={playing}
-        label={MOMENT_MAP_COPY.playing(at + 1, rowsAll.length)}
-        together={together.length > 1 ? MOMENT_MAP_COPY.together(namesOf(together.map((p) => p.step.title ?? p.step.defaultTitle))) : null}
-        allOpen={allOpen}
-        atStart={at === 0}
-        atEnd={at >= rowsAll.length - 1}
-        onStart={() => {
-          setAt(0);
-          setPlaying(true);
-        }}
-        onBack={() => setAt((v) => Math.max(0, v - 1))}
-        onNext={() => setAt((v) => Math.min(rowsAll.length - 1, v + 1))}
-        onStop={() => setPlaying(false)}
-        onExpand={toggleAll}
-        keyTabs={handoff.colour.size > 0}
-        keySame={sharesRow}
-        theme={pageTheme}
-      />
+      {editing ? (
+        <MomentToolbar
+          canvas={canvas}
+          onCanvas={(next) => commit({ kind: "canvas", sentence: MAP_EDIT_COPY.canvas, canvas: next })}
+          allOpen={allOpen}
+          onExpand={toggleAll}
+          zoom={editZoom}
+          onZoom={setEditZoom}
+          hint={!editBox && !editTile}
+          phone={phone}
+        />
+      ) : (
+        <MapBar
+          phone={phone}
+          hint={clickReads ? MOMENT_MAP_COPY.hintRead : MOMENT_MAP_COPY.hint}
+          playing={playing}
+          label={MOMENT_MAP_COPY.playing(at + 1, rowsAll.length)}
+          together={together.length > 1 ? MOMENT_MAP_COPY.together(namesOf(together.map((p) => p.step.title ?? p.step.defaultTitle))) : null}
+          allOpen={allOpen}
+          atStart={at === 0}
+          atEnd={at >= rowsAll.length - 1}
+          onStart={() => {
+            setAt(0);
+            setPlaying(true);
+          }}
+          onBack={() => setAt((v) => Math.max(0, v - 1))}
+          onNext={() => setAt((v) => Math.min(rowsAll.length - 1, v + 1))}
+          onStop={() => setPlaying(false)}
+          onExpand={toggleAll}
+          keyTabs={handoff.colour.size > 0}
+          keySame={sharesRow}
+          theme={pageTheme}
+        />
+      )}
       {frame}
     </div>
   );
@@ -497,25 +697,83 @@ function MapBar({ phone, hint, playing, label, together, allOpen, atStart, atEnd
   );
 }
 
-/** A box's paint: its fill on the Map's background, a hairline round it and the hatched corner. */
-function BoxGround({ sessionKey, box, canvas, style, children }: { sessionKey: string; box: MapBox; canvas: string; style?: CSSProperties; children?: ReactNode }) {
+/** A box's paint: its fill on the Map's background, a hairline round it and the hatched corner. In the editor, selected, the selection ring. */
+function BoxGround({ sessionKey, box, canvas, style, children, selected = false, focusable = false, name, onChoose }: { sessionKey: string; box: MapBox; canvas: string; style?: CSSProperties; children?: ReactNode; selected?: boolean; focusable?: boolean; name?: string; onChoose?: () => void }) {
+  const keys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    onChoose?.();
+  };
   return (
-    <div data-map-box={sessionKey} style={{ background: fillFor(box.fill ?? DEFAULT_FILL, canvas), borderRadius: M.boxRadius, boxShadow: `inset 0 0 0 1px ${t.hairline}`, position: "relative", minWidth: 0, ...style }}>
+    <div
+      data-map-box={sessionKey}
+      data-selected={focusable ? (selected ? "true" : "false") : undefined}
+      tabIndex={focusable ? 0 : undefined}
+      role={focusable ? "group" : undefined}
+      aria-label={focusable ? name : undefined}
+      onKeyDown={focusable ? keys : undefined}
+      style={{ background: fillFor(box.fill ?? DEFAULT_FILL, canvas), borderRadius: M.boxRadius, boxShadow: selected ? `inset ${SELECTION_RING}` : `inset 0 0 0 1px ${t.hairline}`, position: "relative", minWidth: 0, ...style }}
+    >
       <Hatch />
       {children}
     </div>
   );
 }
 
+/** A word field drawn where the words were: Enter (a title, or a description without Shift) or Escape ends it, as does leaving it. */
+function InlineField({ field, value, edit, style }: { field: Field; value: string; edit: BoxEditing; style: CSSProperties }) {
+  const [words, setWords] = useState(value);
+  const ended = useRef(false);
+  const end = (byKey: boolean) => {
+    if (ended.current) return;
+    ended.current = true;
+    edit.done(field, words, byKey);
+  };
+  const common = {
+    "data-edit-field": field,
+    "aria-label": field === "title" ? MOMENT_EDITOR_COPY.title : MOMENT_EDITOR_COPY.description,
+    autoFocus: true,
+    value: words,
+    onBlur: () => end(false),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      event.stopPropagation();
+      if (event.key === "Escape" || (event.key === "Enter" && (field === "title" || !event.shiftKey))) {
+        event.preventDefault();
+        end(true);
+      }
+    },
+    style: { font: "inherit", color: t.text, background: t.well, border: 0, borderRadius: 8, padding: "4px 8px", margin: "-4px -8px", outline: `2px solid ${t.evidence}`, width: "100%", boxSizing: "border-box", ...style } as CSSProperties,
+  };
+  return field === "title" ? <input {...common} onChange={(e) => setWords(e.target.value)} /> : <textarea {...common} rows={3} onChange={(e) => setWords(e.target.value)} />;
+}
+
+/** A box's description; in the editor, on its selected box, a field to edit, or the way to add one. */
+function BoxWords({ box, edit }: { box: MapBox; edit?: BoxEditing }) {
+  if (edit?.field === "description") return <InlineField field="description" value={box.description ?? ""} edit={edit} style={{ fontSize: textStep.meta, lineHeight: "20px", resize: "vertical" }} />;
+  if (box.description) return <Description text={box.description} onOpen={edit ? () => edit.open("description") : undefined} />;
+  if (!edit) return null;
+  return (
+    <button type="button" data-add-description="" onClick={() => edit.open("description")} style={{ alignSelf: "flex-start", padding: 0, border: 0, background: "transparent", font: "inherit", fontSize: textStep.meta, color: t.label, cursor: "text", textAlign: "left" }}>
+      {MOMENT_EDITOR_COPY.addDescription}
+    </button>
+  );
+}
+
 /** A box's head: "Session 3 · Claude Code · Opus 5.5 · 25 Nov" with the harness's mark, then its title, and when stacked its description and picture. */
-function BoxHead({ sessionKey, number, group, meta, box, stacked, style }: { sessionKey: string; number: number; group?: SessionGroup; meta?: { title?: string; date?: string; tool?: string | null; model?: string | null }; box: MapBox; stacked: boolean; style?: CSSProperties }) {
+function BoxHead({ sessionKey, number, title, group, meta, box, stacked, style, edit }: { sessionKey: string; number: number; title: string; group?: SessionGroup; meta?: { title?: string; date?: string; tool?: string | null; model?: string | null }; box: MapBox; stacked: boolean; style?: CSSProperties; edit?: BoxEditing }) {
   const tool = group?.tool ?? meta?.tool ?? null;
   const model = group?.model ?? meta?.model ?? null;
   const line = [MOMENT_MAP_COPY.session(number), tool, model, dayOf(meta?.date)].filter(Boolean).join(" · ");
-  const title = group?.title ?? meta?.title ?? "";
-  const picture = box.layout === "picture" ? box.picture : undefined;
+  const side = pictureSideOf(box);
+  const picture = side !== "none" ? box.picture : undefined;
   /* The harness's mark is drawn for the page's theme, so its square takes the page's theme too, as a tile does (CS-16). */
   const markScope = themeScope(useResolvedTheme());
+  const shownPicture =
+    stacked && picture ? (
+      <span style={{ flexShrink: 0, maxWidth: M.stackedPictureWidth, order: side === "left" ? -1 : undefined }}>
+        <BoxPicture path={picture} where="stacked" style={{ maxWidth: "100%", maxHeight: M.stackedPicture[box.pictureSize ?? "m"], width: "auto", height: "auto" }} />
+      </span>
+    ) : null;
   return (
     <div data-box-session={sessionKey} data-box-head={sessionKey} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: `${M.pad - 2}px ${M.pad}px 12px`, position: "relative", minWidth: 0, ...style }}>
       <span aria-hidden="true" style={{ ...markScope, width: M.markBox, height: M.markBox, borderRadius: M.markRadius, background: t.module, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -523,30 +781,34 @@ function BoxHead({ sessionKey, number, group, meta, box, stacked, style }: { ses
       </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
         <span style={{ fontSize: textStep.meta, color: t.label, lineHeight: "16px" }}>{line}</span>
-        <span style={{ fontSize: textStep.body, fontWeight: 600, color: t.text, lineHeight: "21px", overflowWrap: "anywhere" }}>{title}</span>
-        {stacked && box.description ? <Description text={box.description} /> : null}
+        {edit?.field === "title" ? (
+          <InlineField field="title" value={title} edit={edit} style={{ fontSize: textStep.body, fontWeight: 600, lineHeight: "21px" }} />
+        ) : (
+          <span data-box-title="" onClick={edit ? () => edit.open("title") : undefined} style={{ fontSize: textStep.body, fontWeight: 600, color: t.text, lineHeight: "21px", overflowWrap: "anywhere", cursor: edit ? "text" : undefined }}>
+            {title}
+          </span>
+        )}
+        {stacked ? <BoxWords box={box} edit={edit} /> : null}
       </span>
-      {stacked && picture ? (
-        <span style={{ flexShrink: 0, maxWidth: M.stackedPictureWidth }}>
-          <BoxPicture path={picture} where="stacked" style={{ maxWidth: "100%", maxHeight: M.stackedPicture[box.pictureSize ?? "m"], width: "auto", height: "auto" }} />
-        </span>
-      ) : null}
+      {shownPicture}
     </div>
   );
 }
 
-/** A stage of one session: the head across the box, then the steps and, beside them, the description and picture (decision 6). */
-function AloneBox({ sessionKey, number, group, meta, box, canvas, below, children }: { sessionKey: string; number: number; group?: SessionGroup; meta?: { title?: string; date?: string; tool?: string | null; model?: string | null }; box: MapBox; canvas: string; below: number; children: (align: MapBoxAlign) => ReactNode }) {
-  const picture = box.layout === "picture" ? box.picture : undefined;
-  const aside = Boolean(box.description || picture);
+/** A stage of one session: the head across the box, then the steps and, beside them, the description and picture (decision 6). A picture on the left puts them on the left. */
+function AloneBox({ sessionKey, number, title, group, meta, box, canvas, below, ground, edit, children }: { sessionKey: string; number: number; title: string; group?: SessionGroup; meta?: { title?: string; date?: string; tool?: string | null; model?: string | null }; box: MapBox; canvas: string; below: number; ground?: { selected: boolean; focusable: boolean; name: string; onChoose: () => void }; edit?: BoxEditing; children: (align: MapBoxAlign) => ReactNode }) {
+  const side = pictureSideOf(box);
+  const picture = side !== "none" ? box.picture : undefined;
+  const aside = Boolean(box.description || picture || edit);
+  const left = aside && side === "left";
   return (
-    <BoxGround sessionKey={sessionKey} box={box} canvas={canvas} style={{ marginBottom: below, paddingBottom: M.pad }}>
-      <BoxHead sessionKey={sessionKey} number={number} group={group} meta={meta} box={box} stacked={false} />
-      <div data-box-session={sessionKey} data-map-stage={1} style={{ display: "grid", gridTemplateColumns: aside ? M.alone : "minmax(0, 1fr)", alignItems: "start", position: "relative", minWidth: 0 }}>
-        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, padding: `0 ${aside ? M.gutter / 2 : M.pad}px 0 ${M.pad}px` }}>{children(box.align ?? "full")}</div>
+    <BoxGround sessionKey={sessionKey} box={box} canvas={canvas} {...ground} style={{ marginBottom: below, paddingBottom: M.pad }}>
+      <BoxHead sessionKey={sessionKey} number={number} title={title} group={group} meta={meta} box={box} stacked={false} edit={edit} />
+      <div data-box-session={sessionKey} data-map-stage={1} style={{ display: "grid", gridTemplateColumns: !aside ? "minmax(0, 1fr)" : left ? M.aloneLeft : M.alone, alignItems: "start", position: "relative", minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, padding: aside ? (left ? `0 ${M.pad}px 0 ${M.gutter / 2}px` : `0 ${M.gutter / 2}px 0 ${M.pad}px`) : `0 ${M.pad}px`, order: left ? 1 : undefined }}>{children(box.align ?? "full")}</div>
         {aside ? (
-          <div data-box-aside={sessionKey} style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, padding: `${M.tileGap / 2}px ${M.pad}px 0 ${M.gutter / 2}px` }}>
-            {box.description ? <Description text={box.description} /> : null}
+          <div data-box-aside={sessionKey} data-side={left ? "left" : "right"} style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, padding: left ? `${M.tileGap / 2}px ${M.gutter / 2}px 0 ${M.pad}px` : `${M.tileGap / 2}px ${M.pad}px 0 ${M.gutter / 2}px` }}>
+            <BoxWords box={box} edit={edit} />
             {picture ? <BoxPicture path={picture} where="aside" style={{ width: M.asidePicture[box.pictureSize ?? "m"], height: "auto" }} /> : null}
           </div>
         ) : null}
@@ -555,8 +817,12 @@ function AloneBox({ sessionKey, number, group, meta, box, canvas, below, childre
   );
 }
 
-function Description({ text }: { text: string }) {
-  return <span style={{ fontSize: textStep.meta, color: t.text2, lineHeight: "20px", maxWidth: M.descriptionMax, overflowWrap: "anywhere" }}>{text}</span>;
+function Description({ text, onOpen }: { text: string; onOpen?: () => void }) {
+  return (
+    <span data-box-description="" onClick={onOpen} style={{ fontSize: textStep.meta, color: t.text2, lineHeight: "20px", maxWidth: M.descriptionMax, overflowWrap: "anywhere", cursor: onOpen ? "text" : undefined }}>
+      {text}
+    </span>
+  );
 }
 
 /** The picture as the builder cropped it, at its own ratio: never boxed, never cropped again. */

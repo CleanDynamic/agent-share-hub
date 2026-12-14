@@ -128,7 +128,9 @@ import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
 import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
-import { makerMapOf, mapViewOf, setMapLayout, type MapSettings } from "@/lib/build/making";
+import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
+import { MomentMap } from "@/pages/site/build/MomentMap";
+import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
 import { suggestUses } from "@/lib/build/suggest";
 import type { SourcesPanel as SourcesPanelImpl } from "./SourcesPanel";
 import { FIRST_SESSION_KEY, NO_APP, isChatExport, librarySources, repeatsOf, projectFileReminders, shortDate, sourceFiles, sourceSessions, unfinishedSources, type SourceSession } from "./sourcesModel";
@@ -255,9 +257,7 @@ const DeploymentDialog = lazyWindow<ComponentProps<typeof DeploymentWindowImpl>>
 const warmDeployment = () => void loadDeploymentDialog();
 const MapViews = lazy(() => import("./ArchitectureMap").then((m) => ({ default: m.MapViews })));
 /** MS-15: the map editor loads the first time the Map view opens, never at idle. */
-const MapEditorHost = lazy(() => import("./MapEditorHost"));
 /** The map column's place for the editor: no box of its own, so the editor lays out in the column as it always did. */
-const MAP_EDITOR_SLOT = { display: "contents" } as const;
 const DeploymentSection = lazy(() => import("./DeploymentSection").then((m) => ({ default: m.DeploymentSection })));
 const AddToolDialog = lazyWindow<ComponentProps<typeof AddToolDialogImpl>>(() => import("./AddToolDialog").then((m) => ({ default: m.AddToolDialog })), (p) => p.open);
 const AddCheckDialog = lazyWindow<ComponentProps<typeof AddCheckDialogImpl>>(() => import("./AddCheckDialog").then((m) => ({ default: m.AddCheckDialog })), (p) => p.open);
@@ -2661,37 +2661,18 @@ function SandboxPageBody() {
     },
     [registry, select],
   );
-  /* MS-05, MS-06: the Sessions view is the map editor, on the stored layout or the plain arrangement worked out on every
-     render and written only once the maker changes something. MS-15: the editor is its own chunk (`MapEditorHost`), loaded
-     the first time the Map view opens and kept mounted after, so its steps outlive a switch to the List. It is drawn into
-     `mapSlot`, the column's place for it. Each step is written through `setMapLayout` in the build's write queue. */
-  const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
-  const [mapOpened, setMapOpened] = useState(false);
-  useEffect(() => {
-    if (mapSlot) setMapOpened(true);
-  }, [mapSlot]);
-  const mapRestart = useRef<(() => void) | undefined>(undefined);
-  const saveMap = useCallback(
-    (layout: Parameters<typeof setMapLayout>[1]) => {
-      if (!buildId) return Promise.resolve();
-      return nodes.run(() => setMapLayout(buildId, layout).then(() => undefined)).then(() => queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(buildId) }));
-    },
-    [buildId, nodes, queryClient],
-  );
-  /* MS-14: what a map file names: the build's slug (or id), its title and the maker's handle. */
-  const buildSlug = (build as { slug?: string | null } | null)?.slug ?? null;
-  const mapIdentity = useMemo(() => ({ title: viewProps.title, slug: buildSlug, id: buildId ?? null, maker: maker.handle }), [viewProps.title, buildSlug, buildId, maker.handle]);
+  /* MV-07: the Sessions view is the Map by moments, as the build page draws it, with the build editor's tools on it. */
+  const momentView = useMemo(() => stepsViewOf(tree, madeShown), [tree, madeShown]);
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={<div ref={setMapSlot} data-testid="map-editor-slot" style={MAP_EDITOR_SLOT} />}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),
           onRemove: () => changeMap({ ...mapSettings, on: false }),
-          onStartFromBuild: () => mapRestart.current?.(),
         }}
       />
     ) : (
@@ -3358,24 +3339,6 @@ function SandboxPageBody() {
         onLens={onLens}
         mapAvailable={mapAvailable}
       />
-      {mapSettings && mapActive && (mapSlot || mapOpened) ? (
-        <Suspense fallback={mapSlot ? createPortal(<LoadingRegion what="the map" data-testid="map-loading"><LoadingBlocks kind="box" rows={MAP_LOADING_ROWS} width="fill" /></LoadingRegion>, mapSlot) : null}>
-          <MapEditorHost
-            slot={mapSlot}
-            steps={steps as Step[]}
-            groups={groups as SessionGroup[]}
-            files={mapFiles}
-            making={madeShown}
-            results={listFacts.results as ListResult[]}
-            built={builtOnMap}
-            identity={mapIdentity}
-            notify={(sentence) => buildHistory.notify(sentence, { undo: false })}
-            save={saveMap}
-            onSaveError={sayFailed}
-            restart={mapRestart}
-          />
-        </Suspense>
-      ) : null}
       </ComposeDnd>
       </DetailsReferencesProvider>
       </GroupLabelsProvider>

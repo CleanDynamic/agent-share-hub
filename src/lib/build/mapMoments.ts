@@ -79,6 +79,15 @@ export interface MapBox {
   pictureSize?: MapPictureSize;
 }
 
+/** Where a box's picture sits (README decision 10): `picture-left`, `picture` (right) or none. */
+export type PictureSide = "left" | "right" | "none";
+
+/** MV-07: a box's picture side, from its stored layout: none when it has no picture or is `plain`. */
+export const pictureSideOf = (box: MapBox): PictureSide => (!box.picture ? "none" : box.layout === "picture-left" ? "left" : box.layout === "picture" ? "right" : "none");
+
+/** MV-07: the layout that draws a picture on a side. */
+export const layoutOf = (side: PictureSide): MapBoxLayout => (side === "left" ? "picture-left" : side === "right" ? "picture" : "plain");
+
 /** The Map's background when none is stored, or the stored one is not a preset or a hex. */
 export const DEFAULT_MAP_CANVAS = "dusk";
 
