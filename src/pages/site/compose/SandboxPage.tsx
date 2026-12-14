@@ -27,7 +27,7 @@ import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
 import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -103,7 +103,7 @@ import type { AddRetrievalDialog as AddRetrievalDialogImpl } from "./AddRetrieva
 import type { AddDecisionDialog as AddDecisionDialogImpl } from "./AddDecisionDialog";
 import type { AddRepoDialog as AddRepoDialogImpl } from "./AddRepoDialog";
 import type { AddSystemPromptDialog as AddSystemPromptDialogImpl } from "./AddSystemPromptDialog";
-import type { DecisionInput, SessionGroup } from "@/lib/build/graph";
+import type { DecisionInput } from "@/lib/build/graph";
 import { DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
 import { AddAgentOrTeamDialog, type AddTeamInput } from "./AddTeamDialog";
 import { ADD_FLASH_MS, BuildList, partName, type AddAsAgentInput, type PendingAdd } from "./BuildList";
@@ -128,7 +128,10 @@ import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
 import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
-import { makerMapOf, mapViewOf, setMapLayout, type MapSettings } from "@/lib/build/making";
+import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
+import { MAP_EDIT_COPY, mapEditPatch, type MapEdit } from "@/lib/build/mapEdits";
+import { MomentMap } from "@/pages/site/build/MomentMap";
+import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
 import { suggestUses } from "@/lib/build/suggest";
 import type { SourcesPanel as SourcesPanelImpl } from "./SourcesPanel";
 import { FIRST_SESSION_KEY, NO_APP, isChatExport, librarySources, repeatsOf, projectFileReminders, shortDate, sourceFiles, sourceSessions, unfinishedSources, type SourceSession } from "./sourcesModel";
@@ -190,9 +193,6 @@ import { usePostLinks } from "./usePostLinks";
 import { useColourPicking } from "./useColourPicking";
 import { previewColours, previewWorkstreams, type ColourPreview } from "@/lib/build/colourPreview";
 import { sayFailed } from "./draftStart";
-import { LoadingRegion } from "@/components/brand/Skeleton";
-import { LoadingBlocks } from "./LoadingBlocks";
-import { MAP_LOADING_ROWS } from "./loadingBlocks";
 import { lazyWindow, preloadComposerWindows, useWarmWindowsOnIntent } from "./lazyWindow";
 import { preloadAddFromLibrary } from "./addFromLibraryReads";
 import { sessionCopyOf, type LibraryPlace } from "@/lib/build/fromLibrary";
@@ -255,9 +255,7 @@ const DeploymentDialog = lazyWindow<ComponentProps<typeof DeploymentWindowImpl>>
 const warmDeployment = () => void loadDeploymentDialog();
 const MapViews = lazy(() => import("./ArchitectureMap").then((m) => ({ default: m.MapViews })));
 /** MS-15: the map editor loads the first time the Map view opens, never at idle. */
-const MapEditorHost = lazy(() => import("./MapEditorHost"));
 /** The map column's place for the editor: no box of its own, so the editor lays out in the column as it always did. */
-const MAP_EDITOR_SLOT = { display: "contents" } as const;
 const DeploymentSection = lazy(() => import("./DeploymentSection").then((m) => ({ default: m.DeploymentSection })));
 const AddToolDialog = lazyWindow<ComponentProps<typeof AddToolDialogImpl>>(() => import("./AddToolDialog").then((m) => ({ default: m.AddToolDialog })), (p) => p.open);
 const AddCheckDialog = lazyWindow<ComponentProps<typeof AddCheckDialogImpl>>(() => import("./AddCheckDialog").then((m) => ({ default: m.AddCheckDialog })), (p) => p.open);
@@ -687,7 +685,6 @@ function SandboxPageBody() {
     },
     [steps, tree],
   );
-  const builtOnMap = useMemo(() => Object.values(builtBySessionKey).flat(), [builtBySessionKey]);
   // SW-05a answer 1: the composer lists an unanswered model-context repository under "Not sent with a step", not on the Setup row.
   const setupEntriesByKey = useMemo(() => Object.fromEntries([...setupEntriesOf(tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])), [tree]);
   const unsentByKey = useMemo(() => {
@@ -2661,37 +2658,35 @@ function SandboxPageBody() {
     },
     [registry, select],
   );
-  /* MS-05, MS-06: the Sessions view is the map editor, on the stored layout or the plain arrangement worked out on every
-     render and written only once the maker changes something. MS-15: the editor is its own chunk (`MapEditorHost`), loaded
-     the first time the Map view opens and kept mounted after, so its steps outlive a switch to the List. It is drawn into
-     `mapSlot`, the column's place for it. Each step is written through `setMapLayout` in the build's write queue. */
-  const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
-  const [mapOpened, setMapOpened] = useState(false);
-  useEffect(() => {
-    if (mapSlot) setMapOpened(true);
-  }, [mapSlot]);
-  const mapRestart = useRef<(() => void) | undefined>(undefined);
-  const saveMap = useCallback(
-    (layout: Parameters<typeof setMapLayout>[1]) => {
-      if (!buildId) return Promise.resolve();
-      return nodes.run(() => setMapLayout(buildId, layout).then(() => undefined)).then(() => queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(buildId) }));
+  /* MV-07: the Sessions view is the Map by moments, as the build page draws it, with the build editor's tools on it. */
+  const momentView = useMemo(() => stepsViewOf(tree, madeShown), [tree, madeShown]);
+  /* MV-08: each Map edit is one step of the build's history, written in the node queue through MV-01's writers: only the key it
+     changes (`map_moments`, `map_boxes`, `map_canvas`). A title is the composer's own title edit. A picture's small copy is
+     uploaded to the draft's media (`build-media`, as a cover or a step's picture is) and its path kept on the box. */
+  const saveMapEdit = useCallback(
+    (edit: MapEdit) => {
+      if (!buildId) return;
+      if (edit.kind === "title") return edits.onTitle(edit.session, edit.title);
+      void buildHistory
+        .track(edit.sentence, async () => {
+          const change = edit.kind === "picture" ? { kind: "box" as const, sentence: edit.sentence, session: edit.session, patch: { ...edit.patch, picture: (await uploadMedia({ buildId, file: edit.file })).path } } : edit;
+          await nodes.run(() => patchMaking(buildId, (making) => mapEditPatch(making, change)).then(() => undefined));
+          await queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(buildId) });
+        })
+        .catch((cause) => sayFailed(cause, edit.kind === "picture" ? MAP_EDIT_COPY.pictureFailed : MAP_EDIT_COPY.saveFailed));
     },
-    [buildId, nodes, queryClient],
+    [buildId, edits, buildHistory, nodes, queryClient],
   );
-  /* MS-14: what a map file names: the build's slug (or id), its title and the maker's handle. */
-  const buildSlug = (build as { slug?: string | null } | null)?.slug ?? null;
-  const mapIdentity = useMemo(() => ({ title: viewProps.title, slug: buildSlug, id: buildId ?? null, maker: maker.handle }), [viewProps.title, buildSlug, buildId, maker.handle]);
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={<div ref={setMapSlot} data-testid="map-editor-slot" style={MAP_EDITOR_SLOT} />}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),
           onRemove: () => changeMap({ ...mapSettings, on: false }),
-          onStartFromBuild: () => mapRestart.current?.(),
         }}
       />
     ) : (
@@ -3358,24 +3353,6 @@ function SandboxPageBody() {
         onLens={onLens}
         mapAvailable={mapAvailable}
       />
-      {mapSettings && mapActive && (mapSlot || mapOpened) ? (
-        <Suspense fallback={mapSlot ? createPortal(<LoadingRegion what="the map" data-testid="map-loading"><LoadingBlocks kind="box" rows={MAP_LOADING_ROWS} width="fill" /></LoadingRegion>, mapSlot) : null}>
-          <MapEditorHost
-            slot={mapSlot}
-            steps={steps as Step[]}
-            groups={groups as SessionGroup[]}
-            files={mapFiles}
-            making={madeShown}
-            results={listFacts.results as ListResult[]}
-            built={builtOnMap}
-            identity={mapIdentity}
-            notify={(sentence) => buildHistory.notify(sentence, { undo: false })}
-            save={saveMap}
-            onSaveError={sayFailed}
-            restart={mapRestart}
-          />
-        </Suspense>
-      ) : null}
       </ComposeDnd>
       </DetailsReferencesProvider>
       </GroupLabelsProvider>

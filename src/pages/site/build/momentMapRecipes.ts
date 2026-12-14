@@ -33,6 +33,8 @@ export const MOMENT_MAP = {
   asidePicture: { s: "60%", m: "80%", l: "100%" } satisfies Record<MapPictureSize, string>,
   /** Decision 6: a single-session stage, steps : description and picture. */
   alone: "minmax(0, 1.7fr) minmax(0, 1fr)",
+  /** MV-07: the same split with the picture on the left (README decision 10). */
+  aloneLeft: "minmax(0, 1fr) minmax(0, 1.7fr)",
   /** A tile not set to Full: its width across the box. */
   narrow: "min(100%, max(340px, 66%))",
   /** A compact agent or team tile is cut to this height. */

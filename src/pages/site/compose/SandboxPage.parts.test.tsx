@@ -310,10 +310,11 @@ describe("CA-17 P4 · the map in the composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create a map" }));
     await waitFor(() => expect((draftRow()?.making as { map?: unknown }).map).toEqual({ on: true, direction: "horizontal", onBuildPage: false }), { timeout: 15_000 });
     expect(await screen.findByTestId("session-map")).toBeTruthy();
-    // MS-05: the canvas, one box per session, nothing written for it. MS-15: the editor is its own chunk, loaded as the Map opens.
-    expect((await screen.findByTestId("map-canvas", undefined, { timeout: 15_000 })).getAttribute("data-mode")).toBe("maker");
-    expect(screen.getAllByTestId("map-box")).toHaveLength(2);
-    expect((draftRow()?.making as { map_layout?: unknown }).map_layout).toBeUndefined();
+    // MV-07: the Map by moments with the editor's tools, one box per session, nothing written for it.
+    const map = await screen.findByRole("region", { name: "Map of the build" }, { timeout: 15_000 });
+    expect(map.hasAttribute("data-editing")).toBe(true);
+    expect(map.querySelectorAll("[data-map-box]")).toHaveLength(2);
+    expect((draftRow()?.making as { map_moments?: unknown }).map_moments).toBeUndefined();
     expect(screen.getByTestId("map-sub").textContent).toContain("Not on build page");
     // Details is not shown in the Map view, and the canvas takes the panel's width.
     expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
@@ -327,9 +328,9 @@ describe("CA-17 P4 · the map in the composer", () => {
     await screen.findByTestId("session-map", undefined, { timeout: 15_000 });
     // MS-05: the canvas has no direction.
     expect(screen.queryByRole("button", { name: "Vertical" })).toBeNull();
-    // MS-06: Fit is the editor's toolbar's, beside zoom; the head keeps Map options.
+    // MV-07: zoom is the editor's toolbar's; the head keeps Map options.
     expect(screen.queryByRole("button", { name: "Fit to screen" })).toBeNull();
-    expect(within(await screen.findByTestId("map-toolbar", undefined, { timeout: 15_000 })).getByRole("button", { name: "Fit" })).toBeTruthy();
+    expect(within(await screen.findByTestId("moment-toolbar", undefined, { timeout: 15_000 })).getByRole("button", { name: "Zoom in" })).toBeTruthy();
     const trigger = screen.getByRole("button", { name: "Map options" });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
@@ -342,15 +343,16 @@ describe("CA-17 P4 · the map in the composer", () => {
     expect(await screen.findByText("No map for this build.")).toBeTruthy();
   });
 
-  it("a tile on the canvas is the List's tile, and clicking it selects it", async () => {
+  it("a tile on the Map is the List's tile, and clicking it selects it for its bar", async () => {
     await twoSessions();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
     fireEvent.click(await screen.findByRole("button", { name: "Create a map" }));
-    await screen.findByTestId("session-map", undefined, { timeout: 15_000 });
-    const tile = (await screen.findAllByTestId("map-tile", undefined, { timeout: 15_000 }))[0];
-    const card = within(tile).getByTestId("step-card");
+    const map = await screen.findByRole("region", { name: "Map of the build" }, { timeout: 15_000 });
+    const wrap = map.querySelector("[data-tile-wrap]") as HTMLElement;
+    const card = within(wrap).getByTestId("step-card");
     fireEvent.click(card);
-    await waitFor(() => expect(within(screen.getAllByTestId("map-tile")[0]).getByTestId("step-card").getAttribute("data-selected")).toBe("true"));
+    await waitFor(() => expect(within(map.querySelector("[data-tile-wrap]") as HTMLElement).getByTestId("step-card").getAttribute("data-selected")).toBe("true"));
+    expect(within(screen.getByTestId("moment-floating-bar")).getByTestId("moment-floating-name").textContent).toBe("Step 1");
   });
 });
 

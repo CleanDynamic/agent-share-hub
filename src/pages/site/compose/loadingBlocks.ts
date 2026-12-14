@@ -72,5 +72,3 @@ export const TILE_INSET = 15;
 export const SESSION_PROMPT_ROWS = 3;
 /** Sources' library, loading more. */
 export const LIBRARY_MORE_WIDTH = 120;
-/** The map, while it is laid out. */
-export const MAP_LOADING_ROWS = 12;
