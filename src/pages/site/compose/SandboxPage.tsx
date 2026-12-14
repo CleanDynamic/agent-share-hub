@@ -3425,7 +3425,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} steps={steps} groups={groups} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>

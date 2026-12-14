@@ -1,8 +1,9 @@
 /* CA-06 P3 — the window a link opens for any part that is not a prompt, and the session window.
 
-   The same shell as the full prompt window (UI-P94's window recipe, 760 wide, radius 12, padding `20px 24px`, gap 16,
-   over `--scrim`, no blur): an eyebrow heading and the boxed 28 close, the part's title, a body that fits it, and a
-   footer under `--hairline-module` with Done. Code is in a mono well with Copy code; an agent has its instructions,
+   WD-01: the same shell as every step window (`windowPlacement` at `MODAL_WIDTH.standard`, `WindowHeader`, `WindowFooter`): the
+   eyebrow "1.2 · Dataset · Part of Step 1" with previous, next and close; the title at 20/500; the place line; a body that
+   scrolls, its sections 32 apart; and a footer with the comment count at the left and one unfilled action at the right,
+   Suggest an edit (Edit for the builder). Comment is the conversation's own button, in the body. Code is in a mono well with Copy code; an agent has its instructions,
    models and tools; a team its agents as rows that each go to that agent; a check its three answers and runs; a file
    Download; a manual step its text. A session has its tool, model, date, its setup line and its tiles as rows that
    each go to that tile.
@@ -13,12 +14,10 @@
 
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { Button } from "@/components/brand/Button";
 import { CodeLines } from "@/components/code/CodeLines";
-import { IconButton } from "@/components/brand/IconButton";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { REF_COPY } from "@/components/post/RefLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -26,10 +25,10 @@ import { PLACEMENT_COPY, testsLabelOfSteps, type BuiltPiece } from "@/lib/build/
 import type { ReaderResult } from "@/lib/build/readerSteps";
 import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
-import { groupKey, groupKind, stepLabel, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { ResultTileBody, DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
-import { CreditLine, EditAction, STEP_WINDOW_COPY, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
+import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
 import { countsLine } from "@/lib/social";
 import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
@@ -50,12 +49,13 @@ import { sessionReaderSections, type SessionReaderSection } from "@/lib/build/se
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
 import { TextButton } from "@/pages/site/compose/composeControls";
-import { EYEBROW, text, tnum } from "@/pages/site/compose/refinedStyles";
+import { text, tnum } from "@/pages/site/compose/refinedStyles";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
-import { BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, RecipeButton, iconButtonSide } from "@/pages/site/compose/modalRecipes";
+import { BUTTON_PAD_SMALL_TEXT, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, SECTION_TITLE, TITLE, WindowFooter, WindowHeader, scrimAt, stepSheetStyle, windowColumn, windowPlacement, type WindowNav } from "@/pages/site/compose/modalRecipes";
+import { placeDate, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf } from "@/lib/build/windowPlace";
 import { DONE, COPY_TEXT_FAILED, COPY_CODE_FAILED } from "@/lib/copy/copy";
 
 export const PART_WINDOW_COPY = {
@@ -133,6 +133,15 @@ function shortDay(iso: string | null): string {
   return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]}`;
 }
 
+/** WD-01: the body: 24 in from the window's edges (a phone's sheet pads itself), its sections 32 apart; it scrolls on a computer. */
+const partBody = (phone: boolean): CSSProperties => ({
+  display: "flex",
+  flexDirection: "column",
+  gap: space[8],
+  minWidth: 0,
+  ...(phone ? { padding: `${space[4]}px 0` } : { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: space[6] }),
+});
+
 /** Every part of the build, inside agents, teams and steps too, but never an agent's instructions. */
 export function allParts(steps: readonly Step[]): Step[] {
   return steps.flatMap((step) => [step, ...allParts([...step.children.filter((child) => !child.id.endsWith(":instructions")), ...(step.sentWith ?? [])])]);
@@ -170,7 +179,7 @@ function Facts({ facts, children }: { facts: readonly string[]; children?: React
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <h3 style={{ ...text(textStep.meta, 500, t.text2), margin: 0 }}>{label}</h3>
+      <h3 data-section-head="" style={SECTION_TITLE}>{label}</h3>
       {children}
     </section>
   );
@@ -703,14 +712,6 @@ function ResultBody({ result, steps, onGo }: { result: ReaderResult; steps: read
   );
 }
 
-/** WD-00 follow-up: the result's comment count, at the left of its footer; nothing when there are none. */
-function ResultCommentCount({ kit, id }: { kit: StepWindowKit; id: string }) {
-  const { rows } = useWindowComments(kit.buildId, [id], true);
-  const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
-  const line = countsLine({ comments: rows.length - suggestions, suggestions });
-  return line ? <span data-testid="result-comment-count" style={text(textStep.meta, 400, t.label)}>{line}</span> : null;
-}
-
 /** SW-03a P6: "Back to Step 2", at the left of a tile's window's footer, where Back to the post would be. */
 export function BackToNote({ label, onBack, phone }: { label: string; onBack: () => void; phone: boolean }) {
   return (
@@ -748,23 +749,70 @@ export function PartWindow(props: PartWindowProps) {
     if (shown) heading.current?.focus();
   }, [shown, props.open]);
 
+  /* WD-01 (Decision 5): line 1 the number and kind, line 3 the rest of the place line. */
   const eyebrow = built
-    ? // WD-00 follow-up: "Agent · Built in Session 2 setup · Made by Step 2".
-      [REF_KIND[built.step.kind] ?? "Prompt", builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
+    ? REF_KIND[built.step.kind] ?? "Prompt"
     : step
-    ? // SW-02 (README Decision 10): "Step 3.2 · Dataset · Part of Step 3".
-      [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null, testsLine(step, props.steps, props.groups)].filter(Boolean).join(" · ")
-    : group
-      ? `Session ${group.number}`
-      : result
-        ? resultTypeLine(result.facts)
-        : (setupItem?.place ?? "");
+      ? [windowEyebrowOf(step), testsLine(step, props.steps, props.groups)].filter(Boolean).join(" · ")
+      : group
+        ? `Session ${group.number}`
+        : result
+          ? resultTypeLine(result.facts)
+          : (setupItem?.place ?? "");
+  const place = built
+    ? // WD-00 follow-up: "Built in Session 2 setup · Made by Step 2".
+      [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
+    : step
+      ? windowPlaceLineOf(step, props.groups)
+      : group
+        ? [group.tool, groupKind(group) === "legacy" ? null : placeDate(group.startedAt)].filter(Boolean).join(" · ")
+        : "";
   const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : result ? result.title : (setupItem?.name ?? "");
+  /** WD-01: previous and next in List order for a step, in the build's order for a session; a built piece, a result and a setup item have none. */
+  const nav: WindowNav | null = numbered
+    ? (() => {
+        const near = windowNeighboursOf(props.steps, numbered.id);
+        const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => props.onGo(refTo({ kind: "node", id: to.id })) } : null);
+        return { previous: side(near.previous), next: side(near.next) };
+      })()
+    : group
+      ? (() => {
+          const at = props.groups.indexOf(group);
+          const side = (to: SessionGroup | undefined) => (to ? { label: `Session ${to.number}`, go: () => props.onGo(`session:${groupKey(to)}`) } : null);
+          return { previous: side(props.groups[at - 1]), next: side(props.groups[at + 1]) };
+        })()
+      : null;
+  const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
+  /** WD-01 (Decision 4): the footer's one action. */
+  const action = readerKit && (step || result) ? (
+    <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
+  ) : readerKit && group && readerKit.onRebuild ? (
+    <RecipeButton phone={phone} data-testid="window-rebuild" onClick={() => { leave(); readerKit.onRebuild?.(groupKey(group)); }}>
+      {STEP_WINDOW_COPY.rebuild}
+    </RecipeButton>
+  ) : setupItem && (props.onEditSetup || (readerKit?.builder && readerKit.onEdit)) ? (
+    /* SW-05a Part 4: Edit opens the session's whole Setup (the composer), or the composer at it (the build page), for the builder only. */
+    <RecipeButton
+      phone={phone}
+      data-testid="setup-window-edit"
+      onClick={() => {
+        leave();
+        if (props.onEditSetup) props.onEditSetup(setupItem.session);
+        else readerKit?.onEdit?.(setupItem.id);
+      }}
+    >
+      {SETUP_WINDOW_COPY.edit}
+    </RecipeButton>
+  ) : (
+    <RecipeButton phone={phone} data-testid="window-done" onClick={props.onClose}>
+      {PART_WINDOW_COPY.done}
+    </RecipeButton>
+  );
 
   return (
     <Dialog.Root open={shown} onOpenChange={(open) => !open && props.onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 60 }} />
+        <Dialog.Overlay data-motion="scrim" style={scrimAt(LAYER.promptWindow)} />
         <Dialog.Content
           data-testid="part-window"
           data-part={props.open ?? undefined}
@@ -778,119 +826,83 @@ export function PartWindow(props: PartWindowProps) {
             }
             props.onCloseAutoFocus?.(event);
           }}
-          style={{
-            position: "fixed",
-            zIndex: 61,
-            boxSizing: "border-box",
-            overflowY: "auto",
-            background: t.window,
-            color: t.text,
-            fontFamily: FIGTREE,
-            display: "flex",
-            flexDirection: "column",
-            gap: 16,
-            ...(phone
-              ? { inset: 0, padding: "16px 16px 0" }
-              : {
-                  top: 96,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  width: 760,
-                  maxWidth: "calc(100vw - 32px)",
-                  maxHeight: "calc(100dvh - 120px)",
-                  padding: "20px 24px",
-                  border: `1px solid ${t.windowBorder}`,
-                  borderRadius: 12,
-                  boxShadow: t.windowShadow,
-                }),
-          }}
+          data-motion={phone ? "sheet" : undefined}
+          style={phone ? stepSheetStyle(0, LAYER.promptWindow) : windowPlacement(MODAL_WIDTH.standard, LAYER.promptWindow)}
         >
           <LiveRegion message={said} />
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Dialog.Title style={{ ...EYEBROW, margin: 0, flexGrow: 1 }}>{eyebrow}</Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton style={iconButtonSide(phone)} icon={X} glyph="x" label="Close" size={28} />
-            </Dialog.Close>
-          </div>
-          <h2 ref={heading} tabIndex={-1} style={{ ...text(textStep.headline, 500, t.text), margin: 0, letterSpacing: "-0.015em", overflowWrap: "anywhere", outline: "none" }}>
-            {title}
-          </h2>
-          {step?.runsWhen ? (
-            <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} />
-          ) : null}
-          {step && readerKit ? <CreditLine credit={step.credit} /> : null}
-          {step ? <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> : null}
-          {step ? <TileBody step={step} props={props} say={say} /> : null}
-          {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
-          {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
-          {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
-          {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
-          {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}
-          {setupItem ? <SetupItemBody item={setupItem} /> : null}
-          <div
-            style={{
-              paddingTop: 16,
-              borderTop: `1px solid ${t.hairlineModule}`,
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 12,
-              ...(phone ? { position: "sticky", bottom: 0, background: t.window, paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null),
-            }}
-          >
-            {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
-            {setupItem && setupItem.sessionNumber ? (
-              <RecipeButton variant="ghost" phone={phone} data-testid="setup-window-back" onClick={() => props.onGo(`session:${setupItem.session}`)}>
-                {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
-              </RecipeButton>
-            ) : null}
-            {readerKit && result ? <ResultCommentCount kit={readerKit} id={result.id} /> : null}
-            <span style={{ flexGrow: 1 }} />
-            {/* SW-05a Part 4: Edit opens the session's whole Setup (the composer), or the composer at it (the build page), for the builder only. */}
-            {setupItem && (props.onEditSetup || (readerKit?.builder && readerKit.onEdit)) ? (
-              <RecipeButton
-                phone={phone}
-                data-testid="setup-window-edit"
-                onClick={() => {
-                  leave();
-                  if (props.onEditSetup) props.onEditSetup(setupItem.session);
-                  else readerKit?.onEdit?.(setupItem.id);
-                }}
-              >
-                {SETUP_WINDOW_COPY.edit}
-              </RecipeButton>
-            ) : null}
-            {readerKit && step ? (
-              <>
-                <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "step", id: step.id }); }}>
-                  {STEP_WINDOW_COPY.commentStep}
-                </RecipeButton>
-                <EditAction kit={readerKit} id={step.id} phone={phone} onLeave={leave} />
-              </>
-            ) : null}
-            {readerKit && result ? (
-              <>
-                <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "step", id: result.id }); }}>
-                  {PART_WINDOW_COPY.commentResult}
-                </RecipeButton>
-                <EditAction kit={readerKit} id={result.id} phone={phone} onLeave={leave} />
-              </>
-            ) : null}
-            {readerKit && group ? (
-              <>
-                <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "session", key: groupKey(group), firstStep: props.steps.find((entry) => group.stepNumbers.includes(entry.number))?.id ?? null }); }}>
-                  {STEP_WINDOW_COPY.commentSession}
-                </RecipeButton>
-                {readerKit.onRebuild ? (
-                  <RecipeButton phone={phone} data-testid="window-rebuild" onClick={() => { leave(); readerKit.onRebuild?.(groupKey(group)); }}>
-                    {STEP_WINDOW_COPY.rebuild}
+          <div style={windowColumn(phone)}>
+            <WindowHeader
+              phone={phone}
+              eyebrow={eyebrow}
+              eyebrowTestId="part-eyebrow"
+              title={
+                <Dialog.Title ref={heading} tabIndex={-1} style={{ ...TITLE, outline: "none" }}>
+                  {title}
+                </Dialog.Title>
+              }
+              place={place}
+              placeTestId="part-place"
+              nav={phone ? null : nav}
+              close={
+                <Dialog.Close asChild>
+                  <IconSquare glyph="x" label="Close" phone={phone} />
+                </Dialog.Close>
+              }
+            >
+              {step && readerKit ? <CreditLine credit={step.credit} /> : null}
+            </WindowHeader>
+            <div data-testid="part-body" style={partBody(phone)}>
+              {step?.runsWhen ? (
+                <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} />
+              ) : null}
+              {step ? <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> : null}
+              {step ? <TileBody step={step} props={props} say={say} /> : null}
+              {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
+              {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
+              {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
+              {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
+              {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}
+              {setupItem ? <SetupItemBody item={setupItem} /> : null}
+              {/* WD-01: Comment moves from the footer to the conversation, as in the prompt's window. */}
+              {readerKit && (step || result) ? (
+                <div>
+                  <StepConversation
+                    kit={readerKit}
+                    nodeIds={[(step ?? result)?.id as string]}
+                    place={title}
+                    credit={step?.credit}
+                    phone={phone}
+                    button={{ label: result ? PART_WINDOW_COPY.commentResult : STEP_WINDOW_COPY.commentStep, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
+                  />
+                </div>
+              ) : null}
+              {readerKit && group ? (
+                <div>
+                  <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "session", key: groupKey(group), firstStep: props.steps.find((entry) => group.stepNumbers.includes(entry.number))?.id ?? null }); }}>
+                    {STEP_WINDOW_COPY.commentSession}
                   </RecipeButton>
-                ) : null}
-              </>
-            ) : null}
-            <Button size={phone ? 48 : 32} fontSize={textStep.body} onClick={props.onClose} style={BUTTON_PAD}>
-              {PART_WINDOW_COPY.done}
-            </Button>
+                </div>
+              ) : null}
+            </div>
+            <WindowFooter
+              phone={phone}
+              statusTestId="part-status"
+              status={
+                <>
+                  {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+                  {setupItem && setupItem.sessionNumber ? (
+                    <RecipeButton variant="ghost" phone={phone} data-testid="setup-window-back" onClick={() => props.onGo(`session:${setupItem.session}`)}>
+                      {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
+                    </RecipeButton>
+                  ) : null}
+                  {readerKit && result ? <WindowCommentCount kit={readerKit} ids={[result.id]} testId="result-comment-count" /> : null}
+                  {readerKit && step ? <WindowCommentCount kit={readerKit} ids={[step.id]} /> : null}
+                  {readerKit && group ? <WindowCommentCount kit={readerKit} ids={sessionIds} sessionKey={groupKey(group)} /> : null}
+                </>
+              }
+            >
+              {action}
+            </WindowFooter>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

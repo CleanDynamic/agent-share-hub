@@ -186,9 +186,10 @@ describe("Add › Manual step, the Manual step progression (SW-08 P2)", () => {
     expect(rows[0]).toContain("Not recorded");
   });
 
-  it("closes on Cancel without adding, and is the step sheet on a phone", () => {
+  it("closes from the close square without adding (WD-01: no Cancel), and is the step sheet on a phone", () => {
     const props = open();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Close/ }));
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
     cleanup();

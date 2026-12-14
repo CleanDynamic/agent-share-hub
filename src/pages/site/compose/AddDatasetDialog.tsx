@@ -279,7 +279,7 @@ export function AddDatasetDialog({ open, onOpenChange, onAdd, current, edit }: A
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DATASET_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={DATASET_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId={edit ? "edit-dataset-dialog" : "add-dataset-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DATASET_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-dataset-dialog" : "add-dataset-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

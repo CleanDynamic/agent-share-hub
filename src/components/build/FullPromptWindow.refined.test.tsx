@@ -45,7 +45,7 @@ describe("the refined window does what the window does", () => {
     expect(props.onNavigate).toHaveBeenLastCalledWith("p4");
     fireEvent.keyDown(screen.getByLabelText("Title"), { key: "ArrowLeft" });
     expect(props.onNavigate).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /^Previous prompt/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Previous step/ }));
     expect(props.onNavigate).toHaveBeenLastCalledWith("p2");
   });
 
@@ -62,11 +62,10 @@ describe("the refined window does what the window does", () => {
 
   it("heads itself, puts focus on the text, lists the uses, and closes with Done and Close", async () => {
     const props = open("p3");
-    expect(screen.getByRole("dialog", { name: "Step 3" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("full-prompt-text")));
     expect(screen.getByText("19 words")).toBeTruthy();
     expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
-    expect(screen.getByText("Esc Close · ← → Previous or next prompt")).toBeTruthy();
     fireEvent.click(screen.getByTestId("prompt-close"));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(props.onClose).toHaveBeenCalledTimes(2);
@@ -83,7 +82,7 @@ describe("the refined window does what the window does", () => {
   it("is a heading for a reader, with Before you send it", () => {
     open("p3", { mode: "reader", onTitle: undefined });
     expect(screen.queryByLabelText("Title")).toBeNull();
-    expect(screen.getByRole("heading", { name: /^Step 3(?: Fix the mobile layout)?$/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("Before you send it")).toBeTruthy();
   });
 });
@@ -99,14 +98,14 @@ describe("the refined window as the board draws it", () => {
     expect(dialog.style.maxHeight).toBe("calc(100dvh - 96px)");
   });
 
-  it("heads with the title, one grey line, and round 28 Previous, Next and Close", () => {
+  it("heads with the eyebrow, the title, and round 32 Previous, Next and Close (WD-01)", () => {
     open("p3");
-    const line = screen.getByTestId("full-prompt-line");
+    const line = screen.getByTestId("full-prompt-eyebrow");
     expect(line.style.fontSize).toBe("13px");
-    for (const name of [/^Previous prompt/, /^Next prompt/, "Close"]) {
+    for (const name of [/^Previous step/, /^Next step/, "Close"]) {
       const button = screen.getByRole("button", { name });
-      expect(button.style.width).toBe("28px"); // Synth 06: the modal's icon buttons
-      expect(button.style.height).toBe("28px");
+      expect(button.style.width).toBe("32px"); // WD-01: size.control
+      expect(button.style.height).toBe("32px");
     }
     expect(screen.getByRole("button", { name: "Rename prompt" })).toBeTruthy();
   });
@@ -114,7 +113,7 @@ describe("the refined window as the board draws it", () => {
   it("puts the title in a field and the text in a 5-row area at 15/20 with no fade (Synth 06: text boxes are 15)", () => {
     open("p3");
     const title = screen.getByLabelText("Title");
-    expect(title.style.height).toBe("40px"); // Synth 06: fields are 40
+    expect(title.style.fontSize).toBe("20px"); // WD-01: the title field is the title's size
     const text = screen.getByTestId("full-prompt-text");
     expect(text.style.height).toBe("120px");
     expect(text.style.fontSize).toBe("15px");
@@ -122,16 +121,17 @@ describe("the refined window as the board draws it", () => {
     expect(screen.queryByTestId("full-prompt-fade")).toBeNull();
   });
 
-  it("draws Copy prompt as a small secondary 28 with no icon, and Close as the one primary, 32 high", () => {
+  it("draws Copy prompt as a small secondary 28 with no icon, and Done unfilled, 32 high", () => {
     open("p3");
     const copy = screen.getByRole("button", { name: "Copy prompt" });
     expect(copy.getAttribute("data-variant")).toBe("secondary");
     expect(copy.style.height).toBe("32px"); // S2
     expect(copy.querySelector("svg")).toBeNull();
     const done = screen.getByTestId("prompt-close");
-    expect(done.textContent).toBe("Close");
-    expect(done.getAttribute("data-variant")).toBe("primary");
+    expect(done.textContent).toBe("Done");
+    expect(done.getAttribute("data-variant")).toBe("secondary");
     expect(done.style.height).toBe("32px");
-    expect(within(screen.getByRole("dialog")).getAllByRole("button").filter((button) => button.getAttribute("data-variant") === "primary")).toHaveLength(1);
+    // WD-01 (Decision 4): only Add is filled, and this window adds nothing.
+    expect(within(screen.getByRole("dialog")).getAllByRole("button").filter((button) => button.getAttribute("data-variant") === "primary")).toHaveLength(0);
   });
 });

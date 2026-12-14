@@ -76,7 +76,7 @@ describe("the fields each kind's window shows", () => {
 describe("the credit and the footer", () => {
   const tool = node({ id: "t", type: "manual_step", payload: { text: "Deploy it", credit: { kind: "from", by: "ana", build: "Starter" } } });
 
-  it("draws the credit line, Comment on this step and Suggest an edit beside Done", () => {
+  it("draws the credit line, Comment on this step, and Suggest an edit as the footer's one button", () => {
     const { kit, onClose } = open([tool], "t");
     expect(screen.getByTestId("window-credit").textContent).toBe("From Starter by @ana");
     fireEvent.click(screen.getByRole("button", { name: "Comment on this step" }));
@@ -84,7 +84,7 @@ describe("the credit and the footer", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Suggest an edit" }));
     expect(kit?.onSuggest).toHaveBeenCalledWith("t");
-    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
   });
 
   it("gives the builder Edit in place of Suggest an edit", () => {
@@ -117,7 +117,7 @@ describe("the session window", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.getByTestId("session-comment-count").textContent).toBe("2 comments"));
-    const footer = screen.getByRole("button", { name: "Done" }).parentElement as HTMLElement;
+    const footer = screen.getByTestId("modal-footer");
     fireEvent.click(within(footer).getByRole("button", { name: "Rebuild from here" }));
     expect(kit.onRebuild).toHaveBeenCalledWith(key);
     expect(within(footer).queryByRole("button", { name: "Suggest an edit" })).toBeNull();

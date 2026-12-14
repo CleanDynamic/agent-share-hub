@@ -437,6 +437,9 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   return (
     <ProgressionWindow<null, Held>
       where={edit ? edit.title : TEAM_DIALOG_COPY.title}
+      eyebrow={edit?.eyebrow}
+      place={edit?.place}
+      nav={edit?.nav}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

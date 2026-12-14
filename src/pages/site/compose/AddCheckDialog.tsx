@@ -461,6 +461,9 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   return (
     <ProgressionWindow<null, Held>
       where={edit ? edit.title : CHECK_DIALOG_COPY.title}
+      eyebrow={edit?.eyebrow}
+      place={edit?.place}
+      nav={edit?.nav}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

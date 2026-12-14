@@ -5,6 +5,7 @@
    used, and only for what changed. A check's test description, pass criteria, failure notes and last run date, and a code tile's
    lines and language, are written by `onCheckText` and `onCodeSource` (an update of the tile's own payload, the keys Add wrote). */
 
+import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
 import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
@@ -44,15 +45,11 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 /** A list as the Optional rows hold it: one entry a line. */
 const listText = (value: string | readonly string[] | undefined): string => (typeof value === "string" ? value : (value ?? []).join("\n"));
 
-/* ── the title: "Tool 11 · Gmail", under the eyebrow "Edit" ── */
+/* ── the title and eyebrow ── */
 
-/** A tile's own line: its kind and number, then its name. */
-export function editTitle(view: DetailsView): string {
-  // SW-07: a piece with only its default name ("Agent 5") is said once, not "Agent 5 · Agent 5".
-  const named = (kind: string, number: string | null | undefined, name: string) => {
-    const head = number ? `${kind} ${number}` : kind;
-    return [head, name === head ? null : name].filter(Boolean).join(" · ");
-  };
+/** WD-01: a tile's kind, number and name, as its window's header says them. */
+export function editParts(view: DetailsView): { kind: string; number: string | null; name: string } {
+  const named = (kind: string, number: string | null | undefined, name: string) => ({ kind, number: number || null, name });
   switch (view.kind) {
     case "prompt":
       return named("Prompt", view.number, view.title ?? view.defaultTitle);
@@ -85,6 +82,28 @@ export function editTitle(view: DetailsView): string {
     case "session":
       return named("Session", String(view.number), view.tool);
   }
+}
+
+/** A tile's own line: its kind and number, then its name ("Tool 11 · Gmail"), as the build's history names a save. */
+export function editTitle(view: DetailsView): string {
+  const { kind, number, name } = editParts(view);
+  // SW-07: a piece with only its default name ("Agent 5") is said once, not "Agent 5 · Agent 5".
+  const head = number ? `${kind} ${number}` : kind;
+  return [head, name === head ? null : name].filter(Boolean).join(" · ");
+}
+
+/** WD-01: the window's title, the tile's name; its kind and number when it has no other. */
+export function editName(view: DetailsView): string {
+  const { kind, number, name } = editParts(view);
+  return name || (number ? `${kind} ${number}` : kind);
+}
+
+/** WD-01: line 1 of its window, "1.2 · Dataset · Part of Step 1". */
+export function editEyebrow(view: DetailsView): string {
+  const { kind, number } = editParts(view);
+  const parent = number && number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null;
+  if (view.kind === "session") return editTitle(view);
+  return [number, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
 }
 
 /* ── what each dialog starts with ── */

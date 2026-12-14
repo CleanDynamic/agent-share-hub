@@ -29,7 +29,7 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
   it("is the shared frame, with its subtitle and twelve output types, link first", () => {
     open();
     expect(screen.getByRole("dialog", { name: RESULT_DIALOG_COPY.title })).toBeTruthy();
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Output of this prompt");
+    expect(screen.queryByTestId("modal-place")).toBeNull(); // WD-01: a step window has no subtitle
     const grid = within(screen.getByRole("group", { name: "Output type" }));
     expect(grid.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Link",
@@ -188,7 +188,7 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
     phone = true;
     open();
     expect(screen.getByTestId("bottom-sheet")).toBeTruthy();
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Output of this prompt");
+    expect(screen.queryByTestId("modal-place")).toBeNull(); // WD-01: a step window has no subtitle
   });
 });
 

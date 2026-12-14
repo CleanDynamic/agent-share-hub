@@ -167,7 +167,7 @@ export function AddRetrievalDialog({ open, onOpenChange, onAdd, current, edit }:
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RETRIEVAL_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={RETRIEVAL_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId={edit ? "edit-retrieval-dialog" : "add-retrieval-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RETRIEVAL_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-retrieval-dialog" : "add-retrieval-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

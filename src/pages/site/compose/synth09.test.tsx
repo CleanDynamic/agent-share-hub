@@ -89,10 +89,10 @@ describe("a window's box titles", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it("hands nothing over when it is cancelled", () => {
+  it("hands nothing over when it is closed without saving", () => {
     const commit = vi.fn();
     render(<Window commit={commit} seed={{ Instructions: "Tone" }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(commit).not.toHaveBeenCalled();
   });
 

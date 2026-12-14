@@ -23,13 +23,13 @@ import { MEDIA_MAX_BYTES, mediaKindFor } from "@/lib/build/media";
 import { ANSWER_LINE_MAX, OUTCOMES, OUTCOME_LABEL, WHO_BY, WHO_LABEL, WHO_NAME_MAX, outcomeLabel, whoLabel, type Outcome, type OutcomeHow, type Who, type WhoBy } from "@/lib/build/stepAnswers";
 
 import { ChoiceRows } from "./ChoiceRows";
-import { MODAL_COPY, ModalShell, type EditMode } from "./ModalFrame";
+import { ModalShell, type EditMode } from "./ModalFrame";
 import { Alert, Block, BlockHead, FieldInput, FileButton, FileLine, GROW, Inline, LabelText, MODAL_WIDTH, OptionGrid, PANEL_LIST, PhonePictureButtons, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 import { KEY_TEXT_LAYER } from "./tileRecipes";
 import { ToolPicker } from "./ToolPicker";
 import { ApprovalForm, type ApprovalChoices } from "./ApprovalForm";
-import { GATE_COPY, type Gate } from "@/lib/build/teamFields";
+import type { Gate } from "@/lib/build/teamFields";
 
 export const MANUAL_DIALOG_COPY = {
   title: "Add a manual step",
@@ -366,6 +366,9 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
   return (
     <ProgressionWindow<null, Held>
       where={edit ? edit.title : MANUAL_DIALOG_COPY.title}
+      eyebrow={edit?.eyebrow}
+      place={edit?.place}
+      nav={edit?.nav}
       questions={questions}
       answers={null}
       held={Boolean(edit)}
@@ -399,7 +402,7 @@ export function AddManualStepDialog({ open, onOpenChange, after, available, onAd
   }
   // SV-28 P4: an Approval step keeps its own window.
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : "Add an approval"} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={GATE_COPY.addLine} width={MODAL_WIDTH.standard} testId={edit ? "edit-approval-dialog" : "add-approval-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : "Add an approval"} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-approval-dialog" : "add-approval-dialog"}>
       <ApprovalForm
         choices={approval}
         gate={approval.gate}

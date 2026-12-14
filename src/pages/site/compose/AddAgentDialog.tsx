@@ -800,6 +800,9 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   return (
     <ProgressionWindow<{ starts: StartEntry[]; isTeam: boolean }, Held>
       where={where}
+      eyebrow={edit?.eyebrow}
+      place={edit?.place}
+      nav={edit?.nav}
       questions={questions}
       answers={{ starts, isTeam }}
       held={Boolean(edit)}

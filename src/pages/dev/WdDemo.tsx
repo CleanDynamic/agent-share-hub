@@ -82,7 +82,7 @@ export function WdWindow({ state }: { state: string }) {
   } else if (piece in PIECES && mode === "builder") {
     const selectedId = piece === "session" ? session : PIECES[piece as keyof typeof PIECES];
     const view = resolveView({ selectedId, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
-    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} /> : null;
+    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} onNavigate={none} /> : null;
   }
   return (
     <div data-testid="wd-window" data-window={state} style={{ minHeight: "100dvh" }}>

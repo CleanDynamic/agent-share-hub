@@ -74,7 +74,8 @@ describe("a Decision's window (CA-13 P2)", () => {
     expect(screen.getByRole("button", { name: "Copy as a request" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
     await waitFor(() => expect(written).toBe("client.decide(questions)"));
-    fireEvent.click(screen.getByRole("button", { name: /router\.py/ }));
+    // WD-01: the header's previous square is named for router.py too, so take the body's row.
+    fireEvent.click(screen.getAllByRole("button", { name: /router\.py/ }).filter((b) => !b.dataset.testid?.startsWith("window-"))[0]);
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "code1" }));
   });
 });

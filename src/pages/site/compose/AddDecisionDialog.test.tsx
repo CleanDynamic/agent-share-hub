@@ -49,7 +49,7 @@ describe("Add › Decision (CA-13 P2, CA-15 P8)", () => {
   it("is the shared frame (SW-10): the Questions block first, then sixteen closed rows led by the model's", () => {
     open();
     expect(screen.getByRole("dialog", { name: DECISION_DIALOG_COPY.title })).toBeTruthy();
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Structured answer from a model");
+    expect(screen.queryByTestId("modal-place")).toBeNull(); // WD-01: a step window has no subtitle
     expect(screen.queryByRole("heading", { name: "Model" })).toBeNull();
     expect(screen.getAllByText("Questions").length).toBeGreaterThan(0);
     expect(screen.getByTestId("optional-count").textContent).toMatch(/^16 optional details/);

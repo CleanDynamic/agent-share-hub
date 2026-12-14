@@ -40,7 +40,7 @@ describe("Add › System prompt", () => {
     open();
     expect(screen.getByRole("dialog", { name: SYSTEM_PROMPT_DIALOG_COPY.title })).toBeTruthy();
     expect(screen.getByTestId("add-system-prompt-dialog").style.width).toBe("440px");
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Instructions for several prompts");
+    expect(screen.queryByTestId("modal-place")).toBeNull(); // WD-01: a step window has no subtitle
     expect(status()).toBe("Required: Name, Text");
     expect(add().disabled).toBe(true);
     type("Name", "Brand voice");
@@ -126,7 +126,7 @@ describe("Add › System prompt", () => {
     phone = true;
     open();
     expect(screen.getByTestId("bottom-sheet")).toBeTruthy();
-    for (const button of [add(), screen.getByRole("button", { name: "Cancel" })]) expect(button.style.height).toBe("44px");
+    for (const button of [add()]) expect(button.style.height).toBe("44px");
   });
 });
 

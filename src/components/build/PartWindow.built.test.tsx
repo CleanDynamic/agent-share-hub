@@ -68,7 +68,9 @@ describe("a built agent's window", () => {
     open("g10");
     const window = screen.getByTestId("part-window");
     expect(within(window).getByRole("heading", { name: "Ticket router" })).toBeTruthy();
-    expect(window.textContent).toContain("Agent · Built in Session 2 setup · Made by Step 2");
+    // WD-01: the kind is line 1 and where it was built is line 3.
+    expect(screen.getByTestId("part-eyebrow").textContent).toBe("Agent");
+    expect(screen.getByTestId("part-place").textContent).toBe("Built in Session 2 setup · Made by Step 2");
     // The agent's own body, as an agent step's window draws it.
     expect(window.textContent).toContain("Read each new ticket and send it to billing, delivery or product.");
   });
