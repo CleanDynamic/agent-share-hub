@@ -333,7 +333,7 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
       aria-label={MOMENT_MAP_COPY.label}
       style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: phone ? M.phonePad : M.framePad, overflowY: phone ? "visible" : "auto", overflowX: "hidden", maxHeight: phone ? undefined : M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
     >
-      <div ref={inner} data-map-inner="" style={{ position: "relative", minWidth: 0, width: phone ? M.deskWidth : undefined, zoom: zoom === 1 ? undefined : zoom }}>
+      <div ref={inner} data-map-inner="" data-zoom={zoom} style={{ position: "relative", minWidth: 0, width: phone ? M.deskWidth : undefined, zoom: zoom === 1 ? undefined : zoom }}>
         {drawn}
         <svg data-same-time-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
           {lines

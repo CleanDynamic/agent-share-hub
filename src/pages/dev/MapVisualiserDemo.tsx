@@ -77,13 +77,13 @@ export default function MapVisualiserDemo() {
       data-shot={shot ?? undefined}
       style={{ minHeight: "100vh", background: t.bg, color: t.text, fontFamily: FIGTREE, padding: phone ? space[3] : space[6], boxSizing: "border-box", display: "flex", flexDirection: "column", gap: space[4] }}
     >
-      <label style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: textStep.body, color: t.text2 }}>
+      <label style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: textStep.body, color: t.text2, minWidth: 0 }}>
         {MAP_VISUALISER_DEMO_COPY.build}
         <select
           data-testid="map-visualiser-build"
           value={name}
           onChange={(event) => choose(event.target.value)}
-          style={{ fontFamily: FIGTREE, fontSize: textStep.body, color: t.text, background: t.control, border: `1px solid ${t.hairline}`, borderRadius: r.control, padding: `${space[1]}px ${space[2]}px` }}
+          style={{ fontFamily: FIGTREE, fontSize: textStep.body, color: t.text, background: t.control, border: `1px solid ${t.hairline}`, borderRadius: r.control, padding: `${space[1]}px ${space[2]}px`, minWidth: 0, maxWidth: "100%" }}
         >
           {MAP_VISUALISER_NAMES.map((option) => (
             <option key={option} value={option}>
