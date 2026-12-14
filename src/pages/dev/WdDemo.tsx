@@ -1,0 +1,104 @@
+/* WD-00 — the step window build (`src/dev/fixtures/wd.ts`) on the sandbox dev page, for the WD series to check its windows against.
+
+   /dev/kit/pages/sandbox?build=wd draws the build's List as the composer draws it. `&window=<state>` opens one window on its own,
+   as it opens in the build; `WD_WINDOW_STATES` lists them:
+
+   - `<kind>-reader`: the window a reader opens on the build page (`FullPromptWindow` for a prompt, `PartWindow` for every other
+     piece and the session), with the build page's step list.
+   - `<kind>-builder`: the window the composer opens on the saved piece (`FullPromptWindow` in maker mode for a prompt,
+     `TileEditDialog` over `resolveView` for every other piece, as SandboxPage resolves it).
+   - `prompt-reader-long`, `prompt-builder-long`: Step 1 holding its 149 words (`WD_PROMPT_LONG`).
+   - `dataset-new`: the dataset's adding window, empty.
+
+   Two are not states, because main has no such window (`design/audits/wd/wd-00-before.md`, Part 0 step 3): `result-reader` (a
+   result is not a step, and `PartWindow` reads only steps and sessions, on the dev page and on the build page alike) and
+   `file-builder` (`TileEditDialog` has no file case; a file is edited in Details). Nothing is written anywhere. */
+
+import { useMemo, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import { FullPromptWindow } from "@/components/build/FullPromptWindow";
+import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { PartWindow } from "@/components/build/PartWindow";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { WD_IDS, WD_NAMES, wdBuild, wdTree } from "@/dev/fixtures/wd";
+import { groupKey } from "@/lib/build/graph";
+import { refTo } from "@/lib/build/thread";
+import { AddDatasetDialog } from "@/pages/site/compose/AddDatasetDialog";
+import type { DetailsHandlers } from "@/pages/site/compose/DetailsPanel";
+import { resolveView } from "@/pages/site/compose/detailsView";
+import { sourceSessions } from "@/pages/site/compose/sourcesModel";
+import { TileEditDialog } from "@/pages/site/compose/TileEditDialog";
+
+import { ComposerList } from "./ConnectedGrouped";
+import type { DesignPageProps } from "./KitPages";
+
+const none = () => undefined;
+const handlers = new Proxy({}, { get: () => none }) as unknown as DetailsHandlers;
+
+/** The pieces that have a window, by the name a state uses, and the node each opens. `session` is the session's key. */
+const PIECES = {
+  dataset: WD_IDS.dataset,
+  dataset2: WD_IDS.dataset2,
+  repo: WD_IDS.repo,
+  file: WD_IDS.image,
+  agent: WD_IDS.agent,
+  check: WD_IDS.check,
+  manual: WD_IDS.manual,
+  code: WD_IDS.code,
+  decision: WD_IDS.decision,
+  tool: WD_IDS.tool,
+  result: WD_IDS.result,
+  session: "session",
+} as const;
+
+/** Every window state the page opens, in the order the plan lists them. */
+export const WD_WINDOW_STATES = [
+  "prompt-reader",
+  "prompt-builder",
+  "prompt-reader-long",
+  "prompt-builder-long",
+  // A file has no builder window (`TileEditDialog` has no file case: Details edits it), and a result has no reader window.
+  ...Object.keys(PIECES).flatMap((piece) => [piece === "result" ? null : `${piece}-reader`, piece === "file" ? null : `${piece}-builder`]).filter((state): state is string => state !== null),
+  "dataset-new",
+] as const;
+
+/** One window of the WD build, by its state; null for a state it does not know. */
+export function WdWindow({ state }: { state: string }) {
+  const long = state.endsWith("-long");
+  const { tree, steps, groups } = useMemo(() => wdBuild(wdTree({ long })), [long]);
+  const registry = useMemo<PartRegistry>(() => new Map(), []);
+  const session = groupKey(groups[0]);
+  const [piece, mode] = state.replace(/-long$/, "").split("-") as [string, string];
+  let body: ReactNode = null;
+  if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
+  else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
+  else if (piece === "prompt" && mode === "builder")
+    body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+  else if (piece in PIECES && mode === "reader") {
+    const open = piece === "session" ? refTo({ kind: "session", id: session }) : refTo({ kind: "node", id: PIECES[piece as keyof typeof PIECES] });
+    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={open} onClose={none} onGo={none} audience="reader" />;
+  } else if (piece in PIECES && mode === "builder") {
+    const selectedId = piece === "session" ? session : PIECES[piece as keyof typeof PIECES];
+    const view = resolveView({ selectedId, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
+    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} /> : null;
+  }
+  return (
+    <div data-testid="wd-window" data-window={state} style={{ minHeight: "100dvh" }}>
+      <PartRegistryProvider registry={registry}>{body}</PartRegistryProvider>
+    </div>
+  );
+}
+
+export default function WdDemo(_props: DesignPageProps) {
+  const [params] = useSearchParams();
+  const phone = useIsPhone();
+  const state = params.get("window");
+  const { steps, groups, making, tree } = useMemo(() => wdBuild(), []);
+  if (state) return <WdWindow state={state} />;
+  return (
+    <div data-testid="wd-list" style={{ padding: phone ? 16 : 32 }}>
+      <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId={null} tree={tree} names={WD_NAMES} />
+    </div>
+  );
+}

@@ -63,6 +63,7 @@ import { savedItemRow } from "@/pages/site/library/libraryModel";
 
 import { person, row } from "./ConnectedComments";
 import { FollowUpPlaces, TileLinkShot } from "./ConnectedGroupedFollowUp";
+import { WdWindow } from "./WdDemo";
 
 const none = () => undefined;
 const no = async () => false;
@@ -96,7 +97,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"] }) {
+export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks, names = GROUPED_NAMES }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"]; names?: Readonly<Record<string, string>> }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -104,7 +105,7 @@ export function ComposerList({ steps, groups, making, phone, selectedId, tree, r
     steps,
     groups,
     dividers: dividers(steps as Step[], groups as SessionGroup[], {}, {}),
-    names: GROUPED_NAMES,
+    names,
     suggestions: [],
     intoResult: new Set<string>(),
     results: [],
@@ -368,6 +369,13 @@ export const WINDOW_KEYS = [
   "part-check",
   "part-session",
   "part-session-sw06a",
+  /**
+   * WD-00 (finding F-12): the reader windows of an agent and a file, on the WD build (`WdWindow`), whose agent is a step and whose
+   * picture is sent with Step 1. The grouped build's agent is built by Step 2, not a step, so `part-agent` opens nothing. A result
+   * has no reader window to open: `PartWindow` reads only steps and sessions.
+   */
+  "wd-agent",
+  "wd-file",
 ] as const;
 type WindowKey = (typeof WINDOW_KEYS)[number];
 
@@ -387,6 +395,7 @@ export function WindowsShot({ which }: { which: string | null }) {
     body = <SessionDialog view={{ ...view, tool: "Claude Code", extras: { ...view.extras, approval_mode: "risky" } }} handlers={handlers} inBuild={[]} onClose={none} />;
   }
   else if (key.startsWith("edit-")) body = <TileEditDialog view={tileView(key.slice(5) as Parameters<typeof tileView>[0], "full")} handlers={handlers} inBuild={[]} onClose={none} />;
+  else if (key.startsWith("wd-")) return <WdWindow state={`${key.slice(3)}-reader`} />;
   else if (key === "part-session-sw06a") {
     // SW-06a: Session 2 with the reviewer mode, whose note Claude Code gives, and the access it had.
     const shown = groups.map((group, at) => (at === 1 ? { ...group, extras: { ...group.extras, approval_mode: "reviewer" as const, access: [{ system: "code" as const, scope: "write" as const }, { system: "prod_logs" as const, scope: "read" as const }] } } : group));
