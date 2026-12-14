@@ -187,6 +187,8 @@ const KitPages = import.meta.env.DEV ? lazy(() => import("./pages/dev/KitPages")
 const KitPhone = import.meta.env.DEV ? lazy(() => import("./pages/dev/KitPhone")) : null;
 /* MS-00: /dev/map-sandbox, the map sandbox's fixtures, where every MS prompt shows its work. Guarded the same way. */
 const DevMapSandbox = import.meta.env.DEV ? lazy(() => import("./pages/dev/DevMapSandbox")) : null;
+/* MV-00: /dev/map-visualiser, the Map visualiser's four example builds, where MV-02 to MV-07 show their work. Guarded the same way. */
+const MapVisualiserDemo = import.meta.env.DEV ? lazy(() => import("./pages/dev/MapVisualiserDemo")) : null;
 
 /* BG-P14 — /dev/wide, the wide-layout demo.
 
@@ -608,6 +610,7 @@ const App = () => (
               )}
               {KitPhone && <Route path="/dev/kit/phone" element={<KitPhone />} />}
               {DevMapSandbox && <Route path="/dev/map-sandbox" element={<DevMapSandbox />} />}
+              {MapVisualiserDemo && <Route path="/dev/map-visualiser" element={<MapVisualiserDemo />} />}
               {KitPages && (
                 <Route
                   path="/dev/kit/pages/:page"
