@@ -3,7 +3,26 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_FILL } from "@/pages/site/compose/canvasRecipes";
 
-import { DEFAULT_MAP_CANVAS, mapBoxOf, mapBoxesOf, mapCanvasOf, mapMomentsOf, mapWithOf, setMapBox, setMapCanvas, setMapMoments, setMapWith } from "./mapMoments";
+import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../e2e/fixtures/map-visualiser";
+import { buildSteps } from "./graph";
+import {
+  DEFAULT_MAP_CANVAS,
+  madeByOfNodes,
+  mapBoxOf,
+  mapBoxesOf,
+  mapCanvasOf,
+  mapMomentsOf,
+  mapWithOf,
+  moveStep,
+  placeSteps,
+  setMapBox,
+  setMapCanvas,
+  setMapMoments,
+  setMapWith,
+  type MapMove,
+  type MapStepIn,
+} from "./mapMoments";
+import { nestNodes } from "./nodes";
 
 const OTHER = { sessions: [], session_order: ["a", "b"], sessions_meta: { a: { tool: "claude", title: "One" } }, workstreams: [{ key: "w", name: "Part" }], map: { on: true } };
 
@@ -97,4 +116,234 @@ describe("writing the Map's keys (MV-01 Part 1)", () => {
     setMapBox(making, "a", { fill: "none" });
     expect(making).toEqual(before);
   });
+});
+
+/* ---------------------------------------------------------------- placement (MV-01 Parts 2 and 3) */
+
+/** The moments a move gives, or a failure with the refusal's sentence. */
+const movedTo = (move: MapMove): Record<string, number> => {
+  if (move.refused) throw new Error(move.reason ?? "refused");
+  return (move as Extract<MapMove, { refused: false }>).moments;
+};
+const fixture = (name: MapVisualiserName) => {
+  const one = MAP_VISUALISER_BUILDS[name];
+  const steps = buildSteps(nestNodes(one.nodes as never));
+  return { steps, making: one.build.making, madeBy: madeByOfNodes(one.nodes as never) };
+};
+const placedOf = (name: MapVisualiserName) => {
+  const { steps, making, madeBy } = fixture(name);
+  return placeSteps(steps, making, madeBy);
+};
+const rowsByTitle = (name: MapVisualiserName) => Object.fromEntries(placedOf(name).list.map((p) => [p.step.title ?? p.step.defaultTitle, p.moment]));
+const byTitle = (name: MapVisualiserName, title: string) => {
+  const found = placedOf(name).list.find((p) => (p.step.title ?? p.step.defaultTitle) === title);
+  if (!found) throw new Error(`no tile ${title}`);
+  return found;
+};
+
+/* The rows of pictures 01 and 02, and of the two builds not pictured, written out from the fixtures' `map_moments`. The IHT
+   build's two datasets are sent with Step 6 on main (SW-02), so they are on that tile, not a tile of their own at row 1. The
+   newsletter's system prompt ("The newsletter's voice", House style) is not a step on main: `buildSteps` leaves it out. */
+const ROWS: Record<MapVisualiserName, Record<string, number>> = {
+  iht: {
+    "Desk voice": 1,
+    "Every inheritance tax rule a 2026/27 estate can meet": 2,
+    "Check both datasets against the rules": 3,
+    "Write the engine from the rules table": 4,
+    "Engine matches 40 worked cases": 5,
+    "Property tests for the taper": 6,
+    "Find the edge cases a banker will meet": 7,
+    "The seven-year gift timeline": 7,
+    "Build the desk calculator as an artifact": 8,
+    "A waterfall chart style the client can read": 8,
+    "Microsoft 365": 9,
+    "Estate letter drafter": 10,
+    "Who reviews this estate": 11,
+    "Letters pass the compliance wording": 12,
+    "Second-line review with the tax team": 13,
+  },
+  newsletter: {
+    "Podcast RSS feed": 1,
+    "Pull the new episode and its show notes": 2,
+    "Transcribe with both speakers named": 3,
+    "Pick three ideas and draft the issue": 4,
+    "A square cover from the episode title": 4,
+    "Under 600 words, every quote checked": 5,
+    "Read, fix and approve in Notion": 6,
+    "Send the approved issue with its cover": 7,
+  },
+  cli: {
+    "List every config read and its default": 1,
+    "Summarise the 40 config issues": 1,
+    "Group the reads by command": 2,
+    "Write the schema from the audit": 3,
+    "Add the migration from v1 files": 4,
+    "Every v1 fixture loads": 5,
+    "Replace reads in build and serve": 6,
+    "Tests for build and serve": 6,
+    "Replace reads in deploy and init": 7,
+    "Tests for deploy and init": 7,
+    "312 tests pass": 8,
+    "Turn schema errors into plain messages": 9,
+    "Every error names the file and line": 10,
+    "Generate the config reference": 11,
+    "Write the upgrade notes": 12,
+    "Bump to 3.0 and write the changelog": 13,
+    "Tag and publish to npm": 14,
+  },
+  launch: {
+    "Turn the roaster's notes into a brief": 1,
+    "Twelve images for the mood": 1,
+    "Four more in the chosen direction": 2,
+    "Ten names, then the short list": 3,
+    "Three labels from the direction": 3,
+    "Print and pick one with the roaster": 4,
+    "The A2 poster": 5,
+    "Six square posts": 6,
+    "Six captions with alt text": 6,
+  },
+};
+
+describe("placing the four builds (MV-01 Part 3, test 1)", () => {
+  for (const name of MAP_VISUALISER_NAMES)
+    it(`places ${name} on the rows its pictures show`, () => {
+      expect(rowsByTitle(name)).toEqual(ROWS[name]);
+    });
+
+  it("draws outputs on the tile that made them, and the IHT datasets and repository with their steps", () => {
+    const placed = placedOf("iht");
+    const check = byTitle("iht", "Check both datasets against the rules");
+    expect(check.outputs.map((o) => o.name)).toEqual(["estates-clean.csv"]);
+    expect(check.inputs).toHaveLength(1);
+    expect(placed.list.some((p) => p.step.kind === "file" || p.step.kind === "code" || p.step.kind === "repo")).toBe(false);
+    expect(byTitle("iht", "Write the engine from the rules table").outputs.map((o) => o.name)).toEqual(["src/engine/iht.ts"]);
+  });
+
+  it("numbers rows 1, 2, 3 with no gaps", () => {
+    for (const name of MAP_VISUALISER_NAMES) {
+      const rows = [...new Set(placedOf(name).list.map((p) => p.moment))].sort((a, b) => a - b);
+      expect(rows).toEqual(rows.map((_, i) => i + 1));
+    }
+  });
+});
+
+describe("the floors refuse Earlier (MV-01 Part 3, test 2)", () => {
+  const earlier = (name: MapVisualiserName, title: string) => moveStep(placedOf(name), byTitle(name, title).step.id, -1);
+
+  it("after the step before it in its session", () => {
+    const move = earlier("iht", "Property tests for the taper");
+    expect(move).toMatchObject({ refused: true, reason: "Can't be earlier: it comes after Step 5 in its session.", floor: { why: "session", stepNumber: 5, at: 6 } });
+  });
+
+  it("after a step whose output it takes in", () => {
+    expect(earlier("iht", "Check both datasets against the rules")).toMatchObject({ refused: true, reason: "Can't be earlier: it takes in iht-rules-2026-27.md from Step 2." });
+    expect(earlier("launch", "Three labels from the direction")).toMatchObject({ refused: true, reason: "Can't be earlier: it takes in direction.png from Step 2." });
+  });
+
+  it("below the box above its own", () => {
+    expect(earlier("iht", "Find the edge cases a banker will meet")).toMatchObject({ refused: true, reason: "Can't be earlier: its box sits below Step 6.", floor: { why: "box" } });
+    expect(earlier("launch", "Ten names, then the short list")).toMatchObject({ refused: true, reason: "Can't be earlier: its box sits below Step 2." });
+  });
+
+  it("past the first row, with no sentence", () => {
+    expect(earlier("iht", "Desk voice")).toMatchObject({ refused: true, reason: null, floor: { why: null } });
+  });
+
+  it("lets a step that shares a row move onto its own row, then join the row above", () => {
+    const placed = placedOf("launch");
+    const captions = byTitle("launch", "Six captions with alt text").step.id;
+    const posts = byTitle("launch", "Six square posts").step.id;
+    const poster = byTitle("launch", "The A2 poster").step.id;
+    const once = movedTo(moveStep(placed, captions, -1));
+    expect([once[poster], once[captions], once[posts]]).toEqual([5, 6, 7]);
+    const twice = movedTo(moveStep(placeSteps(placed.from.steps, setMapMoments(placed.from.making as never, once), placed.from.madeBy), captions, -1));
+    expect(twice[captions]).toBe(twice[poster]);
+  });
+});
+
+describe("Later then Earlier (MV-01 Part 3, test 3)", () => {
+  const CASES: [MapVisualiserName, string][] = [
+    ["iht", "A waterfall chart style the client can read"],
+    ["iht", "Build the desk calculator as an artifact"],
+    ["launch", "Six captions with alt text"],
+    ["cli", "Tests for deploy and init"],
+    ["newsletter", "A square cover from the episode title"],
+  ];
+  for (const [name, title] of CASES)
+    it(`returns ${name}'s moments as they were, moving "${title}"`, () => {
+      const placed = placedOf(name);
+      const id = byTitle(name, title).step.id;
+      const start = Object.fromEntries(placed.list.map((p) => [p.step.id, p.moment]));
+      const later = movedTo(moveStep(placed, id, 1));
+      expect(later).not.toEqual(start);
+      const again = placeSteps(placed.from.steps, setMapMoments(placed.from.making as never, later), placed.from.madeBy);
+      expect(movedTo(moveStep(again, id, -1))).toEqual(start);
+    });
+});
+
+describe("placing a malformed build (MV-01 Part 3, test 4)", () => {
+  const steps = [
+    { id: "a", kind: "prompt", title: "A", defaultTitle: "Prompt", session: "s1", uses: [] },
+    { id: "b", kind: "prompt", title: null, defaultTitle: "Prompt", session: "s1", uses: [{ kind: "output", node_id: "out" }] },
+    { id: "out", kind: "file", title: null, defaultTitle: "out.md", session: "s2", uses: [] },
+    { id: "c", kind: "prompt", title: "C", defaultTitle: "Prompt", session: "s2", uses: [{ kind: "output", node_id: "out" }, null, { kind: "output" }] },
+    { id: "d", kind: "prompt", title: "D", defaultTitle: "Prompt", session: null, uses: undefined },
+  ] as unknown as MapStepIn[];
+  const madeBy = new Map([["out", "b"], ["ghost", "nobody"]]);
+  const MALFORMED: unknown[] = [
+    undefined,
+    null,
+    "making",
+    {},
+    { map_moments: "1", map_with: [], map_boxes: 3, map_canvas: {}, session_order: "s1", sessions_meta: [] },
+    { map_moments: { a: "2", b: null, c: -4, d: {} }, map_with: { a: 7, c: "missing" }, session_order: ["empty", "s1", 4, "s2"], sessions_meta: { s2: "x", empty: { withAbove: true } } },
+    { map_moments: { a: 9, b: 1, c: 1 }, map_with: { a: "b", b: "a" }, session_order: ["s2", "s1"], sessions_meta: { s1: { tool: null, withAbove: true } } },
+  ];
+
+  for (const making of MALFORMED)
+    it(`places every step of ${JSON.stringify(making) ?? "undefined"}`, () => {
+      const placed = placeSteps(steps, making, madeBy);
+      for (const id of ["a", "b", "c", "d"]) expect(placed.byId.has(id) || placed.list.some((p) => p.sentWith.includes(id)), id).toBe(true);
+      expect(placed.byId.has("out")).toBe(false);
+      for (const p of placed.list) {
+        expect(Number.isInteger(p.moment) && p.moment >= 1).toBe(true);
+        expect(p.moment).toBeGreaterThanOrEqual(p.floor.at);
+      }
+      for (const p of placed.list) for (const dir of [-1, 1] as const) expect(() => moveStep(placed, p.step.id, dir)).not.toThrow();
+    });
+
+  it("places nothing, without throwing, when the steps are not a list", () => {
+    expect(placeSteps(undefined as never, {}).list).toEqual([]);
+    expect(placeSteps([null, 3] as never, {}).list).toEqual([]);
+  });
+
+  it("puts a step with no stored row after the step before it in its session, and raises a stored row under its floor", () => {
+    const placed = placeSteps(steps, { map_moments: { a: 2, c: 1 } }, madeBy);
+    const at = Object.fromEntries(placed.list.map((p) => [p.step.id, p.moment]));
+    expect(at.b).toBe(at.a + 1);
+    expect(at.c).toBe(at.b + 1);
+    expect(placed.byId.get("c")?.floor).toMatchObject({ why: "input", name: "out.md", stepNumber: at.b });
+  });
+
+  it("refuses a move for a step that is not on the Map", () => {
+    expect(moveStep(placeSteps(steps, {}, madeBy), "out", -1)).toMatchObject({ refused: true, reason: null });
+  });
+});
+
+describe("the writers leave every other key (MV-01 Part 3, test 5)", () => {
+  for (const name of MAP_VISUALISER_NAMES)
+    it(`keeps every other key of ${name}'s making`, () => {
+      const making = MAP_VISUALISER_BUILDS[name].build.making;
+      const before = JSON.stringify(making);
+      const rest = (m: Record<string, unknown>, key: string) => JSON.stringify(Object.entries(m).filter(([k]) => k !== key));
+      const key = Object.keys(making.map_boxes as object)[0];
+      const writes: [string, Record<string, unknown>][] = [
+        ["map_moments", setMapMoments(making, { x: 1 })],
+        ["map_with", setMapWith(making, { x: "y" })],
+        ["map_canvas", setMapCanvas(making, "paper")],
+        ["map_boxes", setMapBox(making, key, { fill: "blue" })],
+      ];
+      for (const [written, next] of writes) expect(rest(next, written)).toBe(rest(making, written));
+      expect(JSON.stringify(making)).toBe(before);
+    });
 });
