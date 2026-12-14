@@ -19,7 +19,7 @@ In `src/lib/build/mapMoments.ts` (new), types and readers for the keys the Map k
 | `map_moments` | `{ [nodeId]: number }` | The row each step sits on. Steps on one row happened at the same time |
 | `map_with` | `{ [nodeId]: hostNodeId }` | A step drawn as "Sent with" on another's tile, not as its own tile |
 | `map_canvas` | a `CANVAS_BACKGROUNDS` key or `#RRGGBB` | The Map's background |
-| `map_boxes` | `{ [sessionKey]: { description?, picture?, layout?: "picture" \| "plain", align?: "left" \| "centre" \| "right" \| "full", fill?: MapFill, pictureSize?: "s" \| "m" \| "l" } }` | Each box's dress |
+| `map_boxes` | `{ [sessionKey]: { description?, picture?, layout?: "picture" \| "picture-left" \| "plain", align?: "left" \| "centre" \| "right" \| "full", fill?: MapFill, pictureSize?: "s" \| "m" \| "l" } }` | Each box's dress. `picture` draws the picture on the right, `picture-left` on the left (README decision 10) |
 
 Readers never throw: a missing or malformed key reads as empty, a bad hex as the default background (use `normaliseHex` from `src/lib/theme/partColour.ts`), an unknown fill as `DEFAULT_FILL`. Writers return a new `making` and never touch other keys.
 
@@ -30,7 +30,7 @@ Readers never throw: a missing or malformed key reads as empty, a bad hex as the
 - A step with no stored moment takes the row after the step before it in its session.
 - Floors: a step is never above the step before it in its session (`session`), never above a step whose output it takes in (`input`), never above the first row of its session's box (`box`). A stored moment under its floor is raised to the floor.
 - Moments are dense-ranked so rows are 1, 2, 3 with no gaps.
-- `moveStep(placed, id, dir)` moves a step a row earlier or later. Where its session shares a row with another session's step, it moves half a row first (onto its own row), then a full row. It returns either the new moments or a refusal with its reason and the copy from `MOMENT_MAP_COPY.notEarlier`.
+- `moveStep(placed, id, dir)` moves a step a row earlier or later. Where its session shares a row with another session's step, it moves half a row first (onto its own row), then a full row. It returns either the new moments or a refusal with its reason and the copy from `MOMENT_MAP_COPY.notEarlier`. A move that would change no tile's row is refused too (README decision 12): "Already the first step", "Already the last step".
 
 ## Part 3: tests
 
