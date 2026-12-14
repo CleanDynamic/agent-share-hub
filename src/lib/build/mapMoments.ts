@@ -32,6 +32,20 @@ export const MOMENT_MAP_COPY = {
   usedInSteps: (steps: string) => `Used in ${steps}`,
   /** The key under the bar: two outlined tabs. */
   keyTabs: "Same colour: made here, used there",
+  /** MV-04: the bar above the Map, and the key's same-time line. */
+  start: "Start",
+  next: "Next",
+  back: "Back",
+  showAll: "Show all",
+  expandAll: "Expand all",
+  collapseAll: "Collapse all",
+  /** Playing: the row shown last, by the number its steps carry. */
+  playing: (n: number, of: number) => `Step ${n} of ${of}`,
+  together: (names: string) => `At the same time: ${names}`,
+  hint: "Click a tile for its details, double-click to read it",
+  keySame: "At the same time",
+  /** The bar's buttons, as a screen reader names the group. */
+  bar: "Map controls",
   notEarlier: {
     session: (n: number) => `Can't be earlier: it comes after Step ${n} in its session.`,
     input: (name: string, n: number) => `Can't be earlier: it takes in ${name} from Step ${n}.`,

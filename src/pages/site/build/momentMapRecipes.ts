@@ -42,4 +42,16 @@ export const MOMENT_MAP = {
   tab: { radius: 5, font: 10, pad: 6, gap: 4, nameCut: 132, nameMin: 16, inset: 12, listInset: 16 },
   /** The key's two outlined tabs. */
   keyTab: { width: 11, height: 8, radius: 2, stroke: 1.5 },
+  /**
+   * MV-04: the same-time line (README decision 3). Drawn `inset` inside each box's facing edge, `drop` below the tiles' top, for
+   * tiles level within `level` whose boxes are at least `apart`; a `line` stroke, a `dot` at each end, a `play` circle in the
+   * middle. Opacity `on`, `dim` while another step is picked.
+   */
+  sameTime: { inset: 12, drop: 22, level: 4, apart: 8, line: 1.5, dot: 3, play: 6, on: 0.9, dim: 0.3 },
+  /** The key's same-time line, drawn small: its width and its ends. */
+  keySame: { width: 44, height: 12, from: 4, to: 40 },
+  /** MV-04: a tile that is not picked, nor on the picked step's row, nor sharing a file with it. */
+  dim: 0.3,
+  /** MV-04: the bar above the Map. */
+  bar: { radius: 14, pad: 8, gap: 8, rowGap: 14 },
 } as const;
