@@ -24,6 +24,26 @@ const viewOf = (name: MapVisualiserName): BuildStepsView => {
 };
 
 const draw = (name: MapVisualiserName, onRead = () => undefined) => render(<MomentMap view={viewOf(name)} phone={false} onRead={onRead} />);
+const drawPhone = (name: MapVisualiserName) => render(<MomentMap view={viewOf(name)} phone onRead={() => undefined} />);
+
+/** MV-05: the Map's frame `px` wide (jsdom lays nothing out); returns the undo. */
+function widen(px: number): () => void {
+  const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.hasAttribute("data-moment-map") ? px : 0;
+  });
+  return () => spy.mockRestore();
+}
+/** The phone's fit at 390 wide: the frame less its padding, over the desktop width. */
+const PHONE_FIT = (390 - 2 * 12) / 1120;
+
+/** Each stage's boxes, lane by lane, with the rows their tiles sit on: where the Map puts every box. */
+const lanesOf = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>("[data-map-stage]")].map((stage) => ({
+    lanes: stage.dataset.mapStage,
+    columns: stage.style.gridTemplateColumns,
+    boxes: [...stage.querySelectorAll<HTMLElement>("[data-map-box]")].map((box) => `${box.dataset.mapBox}@${box.style.gridColumn || "alone"}`),
+    cells: [...stage.querySelectorAll<HTMLElement>("[data-tile-wrap]")].map((wrap) => `${wrap.dataset.tileWrap}@${(wrap.parentElement as HTMLElement).style.gridRow}/${(wrap.parentElement as HTMLElement).style.gridColumn}`),
+  }));
 
 /** Each top-level step the fixture stores a row for that the reader draws as a tile: its session, and its row ranked 1, 2, 3. */
 function expected(name: MapVisualiserName) {
@@ -183,9 +203,10 @@ describe("MomentMap", () => {
     const order = MAP_VISUALISER_BUILDS.launch.build.making.session_order as string[];
     let restore: () => void = () => undefined;
     afterEach(() => restore());
-    const lay = () => {
+    /* `scale` is the Map's CSS zoom: under it, the browser reports every place scaled (MV-05). */
+    const lay = (scale = 1) => {
       const original = Element.prototype.getBoundingClientRect;
-      const rect = (top: number, left: number, width: number) => ({ top, left, right: left + width, bottom: top + 60, width, height: 60, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const rect = (top: number, left: number, width: number) => ({ top: top * scale, left: left * scale, right: (left + width) * scale, bottom: (top + 60) * scale, width: width * scale, height: 60 * scale, x: left * scale, y: top * scale, toJSON: () => ({}) }) as DOMRect;
       const laneOf = (key: string | undefined) => (order.indexOf(key ?? "") % 2) * 424;
       Element.prototype.getBoundingClientRect = function (this: Element) {
         const el = this as HTMLElement;
@@ -221,6 +242,24 @@ describe("MomentMap", () => {
       expect(container.querySelector('[data-map-key-item="same"]')?.textContent).toBe("At the same time");
     });
 
+    /* MV-05 Part 2: at 390 wide the Map is the desktop's, shrunk, so its lines are the desktop's, in the Map's own coordinates. */
+    it("draws the same lines on a phone, at the desktop's places", () => {
+      lay();
+      const desk = [...draw("launch").container.querySelectorAll<SVGGElement>("[data-same-time-lines] [data-same-time] path")].map((el) => el.getAttribute("d"));
+      cleanup();
+      restore();
+      const width = widen(390);
+      try {
+        lay(PHONE_FIT);
+        const { container } = drawPhone("launch");
+        const onPhone = [...container.querySelectorAll<SVGGElement>("[data-same-time-lines] [data-same-time] path")].map((el) => el.getAttribute("d"));
+        expect(desk.length).toBeGreaterThan(0);
+        expect(onPhone).toEqual(desk);
+      } finally {
+        width();
+      }
+    });
+
     it("dims a line when a step off it is picked", () => {
       lay();
       const { container } = draw("launch");
@@ -231,6 +270,56 @@ describe("MomentMap", () => {
       fireEvent.click(alone.querySelector("[data-node-id], [data-tile-id]") as HTMLElement);
       const dims = [...container.querySelectorAll<SVGGElement>("[data-same-time-lines] [data-same-time]")].map((g) => g.dataset.dim);
       expect(dims).toContain("true");
+    });
+  });
+
+  /* MV-05 Part 2: a phone shows the desktop Map, shrunk to the frame's width. */
+  describe("on a phone, 390 wide", () => {
+    let width: () => void = () => undefined;
+    afterEach(() => width());
+
+    it("lays the Map out at the desktop width, zoomed to fit, and lets the page scroll", () => {
+      width = widen(390);
+      const { container } = drawPhone("newsletter");
+      const frame = container.querySelector<HTMLElement>("[data-moment-map]") as HTMLElement;
+      const inner = container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
+      expect(inner.style.width).toBe("1120px");
+      /* jsdom drops CSS `zoom`, so the fit is read from the attribute the Map sets beside it. */
+      expect(Number(inner.dataset.zoom)).toBeCloseTo(PHONE_FIT, 5);
+      expect(frame.dataset.fit).toBe("page");
+      expect(frame.style.maxHeight).toBe("");
+      expect(frame.style.overflowY).toBe("visible");
+      expect(frame.style.getPropertyValue("touch-action")).toBe("");
+      expect(inner.style.getPropertyValue("touch-action")).toBe("");
+    });
+
+    it("never shrinks past the desktop's size, and is drawn at 1 on a desktop", () => {
+      width = widen(1400);
+      const wide = drawPhone("cli").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
+      expect(wide.dataset.zoom).toBe("1");
+      cleanup();
+      const desk = draw("cli").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
+      expect(desk.style.width).toBe("");
+      expect(desk.dataset.zoom).toBe("1");
+    });
+
+    it.each(MAP_VISUALISER_NAMES)("puts %s's boxes in the same lanes and its tiles on the same rows as at 1440", (name) => {
+      const desk = lanesOf(draw(name).container);
+      cleanup();
+      width = widen(390);
+      expect(lanesOf(drawPhone(name).container)).toEqual(desk);
+    });
+
+    it("keeps the bar's buttons alone: Start and Expand all, no hint or key", () => {
+      width = widen(390);
+      const { getByTestId, queryByTestId, container } = drawPhone("launch");
+      const bar = getByTestId("moment-bar");
+      expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Start", "Expand all"]);
+      expect(container.querySelector("[data-map-key]")).toBeNull();
+      expect(bar.textContent).not.toContain("Click a tile");
+      fireEvent.click(getByTestId("moment-start"));
+      for (let i = 0; i < 8; i++) if (!(getByTestId("moment-next") as HTMLButtonElement).disabled) fireEvent.click(getByTestId("moment-next"));
+      expect(queryByTestId("moment-together")).toBeNull();
     });
   });
 

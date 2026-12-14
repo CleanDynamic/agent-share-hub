@@ -19,7 +19,12 @@
    opens every tile, and the key. Clicking a tile picks it: its row and the steps it shares a file with stay, the rest dim;
    Escape lets go.
 
-   The phone's fit (MV-05) and the editor (MV-07) come later. */
+   MV-05: a phone shows the desktop Map, like a page of a PDF (decision 5). The Map is laid out at the desktop's width
+   (`deskWidth`), with no phone branch in placement, lanes, boxes, tiles, tabs or lines, and shrunk to the frame's width with CSS
+   `zoom`. The frame doesn't scroll inside itself on a phone, so the page scrolls; the reader pinches to zoom. Only the bar
+   above it changes.
+
+   The editor (MV-07) comes later. */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -50,7 +55,7 @@ import { sameTimeLines, type SameTimeLine, type SameTimeTile } from "./sameTime"
 
 export interface MomentMapProps {
   view: BuildStepsView;
-  /** A phone (MV-05 shrinks the desktop Map to fit; until then it is drawn as on a desktop). */
+  /** A phone: the desktop Map, shrunk to the frame's width (MV-05). */
   phone: boolean;
   /** A tile double-clicked, or Enter on it: the reader reads that step. */
   onRead: (id: string) => void;
@@ -256,9 +261,26 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
     );
   });
 
-  /* MV-04 Part 1: the same-time lines, measured after layout in the Map's own coordinates. `zoom` is the Map's CSS zoom (MV-05
-     and MV-07 set it): coordinates divide by it so the lines hold under it. */
-  const zoom = 1;
+  /* MV-05: on a phone, the share of the desktop width the frame has room for, measured again when the frame resizes. */
+  const frameRef = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const el = frameRef.current;
+    if (!phone || !el) return;
+    const fitNow = () => {
+      const room = el.clientWidth - 2 * M.phonePad;
+      if (room > 0) setFit(Math.min(1, room / M.deskWidth));
+    };
+    fitNow();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(fitNow);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [phone]);
+
+  /* MV-04 Part 1: the same-time lines, measured after layout in the Map's own coordinates. `zoom` is the Map's CSS zoom (the
+     phone's fit, MV-05; the editor's, MV-07): coordinates divide by it so the lines hold under it. */
+  const zoom = phone ? fit : 1;
   const inner = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<SameTimeLine[]>([]);
   const measure = useCallback(() => {
@@ -276,7 +298,7 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
     }
     const next = sameTimeLines(tiles, M.sameTime);
     setLines((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
-  }, [placed]);
+  }, [placed, zoom]);
   /* Again when the Map resizes (the window, a picture loading) and when a tile opens or closes. */
   useLayoutEffect(() => {
     measure();
@@ -304,12 +326,14 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
 
   const frame = (
     <section
+      ref={frameRef}
       data-moment-map=""
       data-map-scroll=""
+      data-fit={phone ? "page" : undefined}
       aria-label={MOMENT_MAP_COPY.label}
-      style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: M.framePad, overflowY: "auto", overflowX: "hidden", maxHeight: M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
+      style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: phone ? M.phonePad : M.framePad, overflowY: phone ? "visible" : "auto", overflowX: "hidden", maxHeight: phone ? undefined : M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
     >
-      <div ref={inner} style={{ position: "relative", minWidth: 0 }}>
+      <div ref={inner} data-map-inner="" data-zoom={zoom} style={{ position: "relative", minWidth: 0, width: phone ? M.deskWidth : undefined, zoom: zoom === 1 ? undefined : zoom }}>
         {drawn}
         <svg data-same-time-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
           {lines
@@ -405,7 +429,8 @@ function MapKey({ theme, tabs, same }: { theme: ThemeKey; tabs: boolean; same: b
 
 /**
  * The bar above the Map: Start, or while playing Back, the row shown, Next, the steps of a shared row and Show all; Expand all
- * or Collapse all; under them the hint and the key. On a phone, the buttons alone (MV-05 settles the phone's bar).
+ * or Collapse all; under them the hint and the key. On a phone, the buttons alone: Start and Expand all, or Back, the row, Next
+ * and Show all.
  */
 function MapBar({ phone, playing, label, together, allOpen, atStart, atEnd, onStart, onBack, onNext, onStop, onExpand, keyTabs, keySame, theme }: { phone: boolean; playing: boolean; label: string; together: string | null; allOpen: boolean; atStart: boolean; atEnd: boolean; onStart: () => void; onBack: () => void; onNext: () => void; onStop: () => void; onExpand: () => void; keyTabs: boolean; keySame: boolean; theme: ThemeKey }) {
   const b = M.bar;
@@ -423,7 +448,7 @@ function MapBar({ phone, playing, label, together, allOpen, atStart, atEnd, onSt
             <Button variant="primary" size={32} onClick={onNext} disabled={atEnd} data-testid="moment-next">
               {MOMENT_MAP_COPY.next}
             </Button>
-            {together ? (
+            {together && !phone ? (
               <span data-testid="moment-together" style={{ fontSize: textStep.meta, color: t.label, paddingLeft: 4, minWidth: 0, overflowWrap: "anywhere" }}>
                 {together}
               </span>
