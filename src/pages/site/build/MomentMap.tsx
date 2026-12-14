@@ -285,7 +285,9 @@ function MapTile({ placed, steps, align, open, selected, onToggle, onPick, onRea
           style={{ position: "relative", ...scope }}
           onDoubleClick={() => onRead(step.id)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.target as HTMLElement).dataset.tileId === step.id) onRead(step.id);
+            /* Enter on the tile's card reads it, whatever its kind, as a double click does. */
+            const card = event.target as HTMLElement;
+            if (event.key === "Enter" && (card.getAttribute("data-node-id") ?? card.getAttribute("data-tile-id")) === step.id) onRead(step.id);
           }}
         >
           {/* A compact agent or team is cut to one tile's height: its prompts open with the tile. */}
