@@ -697,7 +697,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* `#node-<id>` names a step (CS-06, SW Decision 12): it is revealed and rung. A part that is not a step is What you need's row. */
   const addressed = view.focus && !view.focus.head ? `${view.focus.id}:${view.focus.n}` : null;
   useEffect(() => {
-    if (view.focus && !view.focus.head) revealStep(view.focus.id);
+    if (!view.focus || view.focus.head) return;
+    /* MV-06: on the Map by moments, the step is selected, which the Map rings, as `ReaderMap` rang what an address named. */
+    if (map && placesSessions(view)) select(view.focus.id);
+    revealStep(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressed]);
 

@@ -133,8 +133,8 @@ for (const size of WIDTHS) {
 
         // desk-07, desk-08: the Map with Details.
         await page.getByRole("group", { name: "How to look at the build" }).getByRole("button", { name: "Map" }).click();
-        await page.getByTestId("reader-map").waitFor({ timeout: 30_000 });
-        const card = page.locator(`[data-testid="map-tile"][data-tile-id="${N[6]}"] [data-node-id="${N[6]}"]`);
+        await page.locator("[data-moment-map]").waitFor({ timeout: 30_000 });
+        const card = page.locator(`[data-tile-wrap="${N[6]}"] [data-node-id="${N[6]}"]`);
         await card.click();
         await expect(page.getByTestId("build-side-column").getByTestId("reader-details")).toHaveAttribute("data-step", N[6]);
         await toTop(page, '[data-testid="steps-meta"]', 190);

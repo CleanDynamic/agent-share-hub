@@ -44,14 +44,16 @@ function view(): BuildStepsView {
   return { ...rest, ...read, groups: read.map.groups, focus: null } as BuildStepsView;
 }
 
-function mount() {
+function mount(focus: BuildStepsView["focus"] = null) {
   const base = buildFixture("desktop");
-  const props: BuildViewProps = { ...base, viewer: { ...base.viewer, tabs: stepTabs(false), tab: "anatomy" }, steps: view() };
-  render(
+  const props = (at: BuildStepsView["focus"]): BuildViewProps => ({ ...base, viewer: { ...base.viewer, tabs: stepTabs(false), tab: "anatomy" }, steps: { ...view(), focus: at } });
+  const page = (at: BuildStepsView["focus"]) => (
     <MemoryRouter>
-      <BuildView {...props} />
-    </MemoryRouter>,
+      <BuildView {...props(at)} />
+    </MemoryRouter>
   );
+  const { rerender } = render(page(focus));
+  return { address: (at: BuildStepsView["focus"]) => rerender(page(at)) };
 }
 
 const side = () => screen.getByTestId("build-side-column");
@@ -116,6 +118,14 @@ describe("MV-06: the build page draws the Map", () => {
     expect(screen.getAllByText(MAP_HINT_COPY.click)).toHaveLength(1);
     fireEvent.click(card(N[9]));
     await waitFor(() => expect(dialog()).not.toBeNull());
+  });
+
+  it("selects on the Map the step an address names, and Details shows it", async () => {
+    const { address } = mount();
+    await toMap();
+    address({ id: N[9], n: 1 });
+    await waitFor(() => expect(card(N[9]).getAttribute("data-selected")).toBe("true"));
+    expect(within(side()).getByTestId("reader-details").getAttribute("data-step")).toBe(N[9]);
   });
 
   it("lights the Map's tiles a What you need row picked", async () => {

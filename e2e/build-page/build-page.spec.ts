@@ -121,10 +121,10 @@ test("the build page, desktop walk", async ({ browser }) => {
 
   // The Map: the side column is Details; a click fills it, a double click opens the step's window.
   await page.getByRole("group", { name: "How to look at the build" }).getByRole("button", { name: "Map" }).click();
-  await page.getByTestId("reader-map").waitFor({ timeout: 30_000 });
+  await page.locator("[data-moment-map]").waitFor({ timeout: 30_000 });
   const side = page.getByTestId("build-side-column");
   await expect(side).toHaveAttribute("aria-label", "Details");
-  const card = page.locator(`[data-testid="map-tile"][data-tile-id="${N[6]}"] [data-node-id="${N[6]}"]`);
+  const card = page.locator(`[data-tile-wrap="${N[6]}"] [data-node-id="${N[6]}"]`);
   await card.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(side.getByTestId("reader-details")).toHaveAttribute("data-step", N[6]);

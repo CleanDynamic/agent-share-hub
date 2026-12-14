@@ -1,6 +1,7 @@
 // BP-07: the Map with Details beside it. Films desk-07 (a click on a Map tile fills Details) and desk-08 (a double click opens
 // the step's window) at 1440 and 1180 in both themes, and the Map at 900 and 390 to show it unchanged (a click opens the
-// window, as CS Decision 7 says), into design/audits/bp/bp-07/, beside design/reference/build-page/features/.
+// window, as CS Decision 7 says), into design/audits/bp/bp-07/, beside design/reference/build-page/features/. MV-06: the Map is
+// `MomentMap`; on a phone, the desktop Map shrunk to fit (MV-05).
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { installFakeDb } from "../a11y/fakeDb";
@@ -49,25 +50,25 @@ for (const size of WIDTHS) {
       // The Map.
       if (size.phone) await page.getByRole("group", { name: "How to look at the build" }).getByText("Map", { exact: true }).click();
       else await page.getByRole("group", { name: "How to look at the build" }).getByRole("button", { name: "Map" }).click();
-      await page.getByTestId("reader-map").waitFor({ timeout: 30_000 });
+      await page.locator("[data-moment-map]").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(800);
 
       if (size.phone) {
-        // 390: the stack, unchanged. A tap opens the step's sheet.
-        await toTop(page, '[data-testid="reader-map"]', 160);
+        // 390: the desktop Map, shrunk. A tap opens the step's sheet.
+        await toTop(page, "[data-moment-map]", 160);
         await page.waitForTimeout(300);
         await shot("7-map");
-        const tile = page.locator(`[data-testid="map-tile"][data-tile-id="${N[3]}"]`).first();
+        const tile = page.locator(`[data-tile-wrap="${N[2]}"]`).first();
         await tile.scrollIntoViewIfNeeded();
-        await tile.locator(`[data-node-id="${N[3]}"]`).first().click();
+        await tile.locator(`[data-node-id="${N[2]}"]`).first().click();
         await expect(page.getByRole("dialog")).toBeVisible();
         await page.waitForTimeout(500);
         await shot("8-tap-opens");
       } else {
         const side = page.getByTestId("build-side-column");
         // Step 4, the prompt at the top of Session 2: in view when the Map's head is, so its ring shows.
-        const picked = wide ? N[6] : N[3];
-        const card = page.locator(`[data-testid="map-tile"][data-tile-id="${picked}"] [data-node-id="${picked}"]`);
+        const picked = wide ? N[6] : N[2];
+        const card = page.locator(`[data-tile-wrap="${picked}"] [data-node-id="${picked}"]`);
         await expect(page.getByText(wide ? "Click a tile for its details, double-click to read it" : "Click a tile to read it", { exact: true })).toBeVisible();
         if (wide) {
           // desk-07: the side column is Details alone; a click fills it, rings the tile, and opens nothing.
@@ -76,7 +77,7 @@ for (const size of WIDTHS) {
           await card.click();
           await expect(page.getByRole("dialog")).toHaveCount(0);
           await expect(side.getByTestId("reader-details")).toHaveAttribute("data-step", picked);
-          await expect(page.locator(`[data-testid="map-tile"][data-tile-id="${picked}"]`)).toHaveAttribute("data-selected", "true");
+          await expect(card).toHaveAttribute("data-selected", "true");
           await toTop(page, '[data-testid="steps-meta"]', 190);
           await page.waitForTimeout(400);
           // Details stays in view while the page scrolls past the Map.
