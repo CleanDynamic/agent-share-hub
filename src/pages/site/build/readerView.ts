@@ -4,6 +4,7 @@
 import type { Build, NodeTree } from "@/lib/build/types";
 import { shownGroups } from "@/lib/build/graph";
 import { readerSeesMap } from "@/lib/build/making";
+import { madeByOfNodes } from "@/lib/build/mapMoments";
 import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
 import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
 import { sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
@@ -30,6 +31,8 @@ export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTr
     counts: buildCounts(steps),
     map,
     making: drawnMaking,
+    // MV-02: output id to the step that made it, files and code alike (`map.files` lists files only), for the Map's placement.
+    madeBy: Object.fromEntries(madeByOfNodes(tree)),
     // CA-17 P6: two or more sessions, and the maker has put the map on the build page (a build from before the map has it on).
     mapAvailable: shownGroups(map.groups).length >= 2 && readerSeesMap(build.making),
   };

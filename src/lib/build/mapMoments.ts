@@ -16,6 +16,14 @@ import { sessionOrderOf, sessionsMetaOf } from "./making";
 import { MAP_FILLS, type MapFill } from "./mapLayout";
 
 export const MOMENT_MAP_COPY = {
+  /** MV-02: the Map's frame, as a screen reader names it. */
+  label: "Map of the build",
+  part: (n: number) => `Part ${n} ·`,
+  session: (n: number) => `Session ${n}`,
+  made: "Made",
+  with: "Sent with",
+  tileMore: "Show all",
+  tileLess: "Show less",
   notEarlier: {
     session: (n: number) => `Can't be earlier: it comes after Step ${n} in its session.`,
     input: (name: string, n: number) => `Can't be earlier: it takes in ${name} from Step ${n}.`,
