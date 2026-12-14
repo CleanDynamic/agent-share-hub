@@ -24,6 +24,9 @@
    `zoom`. The frame doesn't scroll inside itself on a phone, so the page scrolls; the reader pinches to zoom. Only the bar
    above it changes.
 
+   MV-06: the build page draws it in its List and Map switch. A click picks a tile where Details stands beside the Map, and
+   reads it where it doesn't (`clickReads`), as BP-07 said of the old Map.
+
    The editor (MV-07) comes later. */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -59,6 +62,10 @@ export interface MomentMapProps {
   phone: boolean;
   /** A tile double-clicked, or Enter on it: the reader reads that step. */
   onRead: (id: string) => void;
+  /** MV-06: told when the reader picks a tile, after the pick, so the build page can open it in the List later (BP-07). */
+  onPick?: (id: string) => void;
+  /** MV-06: a click reads the step, where the build page draws no Details beside the Map (under 1024, a phone: BP-07). */
+  clickReads?: boolean;
 }
 
 type Placed = PlacedStep<Step>;
@@ -124,7 +131,7 @@ function usePicture(path: string | undefined): string | undefined {
   return direct ?? (signed && signed.path === path ? signed.url : undefined);
 }
 
-export function MomentMap({ view, phone, onRead }: MomentMapProps) {
+export function MomentMap({ view, phone, onRead, onPick, clickReads = false }: MomentMapProps) {
   const making = view.making;
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const madeBy = useMemo(() => {
@@ -147,6 +154,15 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   const [ownPick, setOwnPick] = useState<string | null>(null);
   const picked = shared ? shared.selectedId : ownPick;
   const pick = useCallback((id: string | null) => (shared ? shared.select(id) : setOwnPick(id)), [shared]);
+  /* A click: the reader picks the tile, or, where nothing stands beside the Map to show it, reads it. */
+  const choose = useCallback(
+    (id: string) => {
+      if (clickReads) return onRead(id);
+      pick(id);
+      onPick?.(id);
+    },
+    [clickReads, onRead, onPick, pick],
+  );
   /* MV-04 Part 3: the picked step, the steps on its row and the steps it shares a file with stay; the rest dim. */
   const lit = useMemo(() => {
     const me = picked ? placed.list.find((p) => p.step.id === picked) : undefined;
@@ -202,7 +218,7 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   const byKey = (key: string) => placed.list.filter((p) => p.session === key);
   const numberOf = (key: string) => groups.get(key)?.number ?? placed.order.indexOf(key) + 1;
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
-    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={pick} onToggle={() => toggle(p.step.id)} onRead={onRead} scope={tileScope} />
+    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
   );
 
   const drawn: ReactNode[] = [];
@@ -355,6 +371,7 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
     >
       <MapBar
         phone={phone}
+        hint={clickReads ? MOMENT_MAP_COPY.hintRead : MOMENT_MAP_COPY.hint}
         playing={playing}
         label={MOMENT_MAP_COPY.playing(at + 1, rowsAll.length)}
         together={together.length > 1 ? MOMENT_MAP_COPY.together(namesOf(together.map((p) => p.step.title ?? p.step.defaultTitle))) : null}
@@ -432,7 +449,7 @@ function MapKey({ theme, tabs, same }: { theme: ThemeKey; tabs: boolean; same: b
  * or Collapse all; under them the hint and the key. On a phone, the buttons alone: Start and Expand all, or Back, the row, Next
  * and Show all.
  */
-function MapBar({ phone, playing, label, together, allOpen, atStart, atEnd, onStart, onBack, onNext, onStop, onExpand, keyTabs, keySame, theme }: { phone: boolean; playing: boolean; label: string; together: string | null; allOpen: boolean; atStart: boolean; atEnd: boolean; onStart: () => void; onBack: () => void; onNext: () => void; onStop: () => void; onExpand: () => void; keyTabs: boolean; keySame: boolean; theme: ThemeKey }) {
+function MapBar({ phone, hint, playing, label, together, allOpen, atStart, atEnd, onStart, onBack, onNext, onStop, onExpand, keyTabs, keySame, theme }: { phone: boolean; hint: string; playing: boolean; label: string; together: string | null; allOpen: boolean; atStart: boolean; atEnd: boolean; onStart: () => void; onBack: () => void; onNext: () => void; onStop: () => void; onExpand: () => void; keyTabs: boolean; keySame: boolean; theme: ThemeKey }) {
   const b = M.bar;
   return (
     <div data-testid="moment-bar" style={{ display: "flex", flexDirection: "column", gap: b.gap, padding: b.pad, borderRadius: b.radius, boxShadow: `inset 0 0 0 1px ${t.hairline}`, fontFamily: FIGTREE, minWidth: 0 }}>
@@ -471,7 +488,7 @@ function MapBar({ phone, playing, label, together, allOpen, atStart, atEnd, onSt
       </div>
       {!phone ? (
         <div style={{ display: "flex", alignItems: "center", gap: b.rowGap, padding: "0 6px 2px", flexWrap: "wrap" }}>
-          {!playing ? <span style={{ fontSize: textStep.meta, color: t.label }}>{MOMENT_MAP_COPY.hint}</span> : null}
+          {!playing ? <span style={{ fontSize: textStep.meta, color: t.label }}>{hint}</span> : null}
           <span style={{ flex: 1 }} />
           <MapKey theme={theme} tabs={keyTabs} same={keySame} />
         </div>
@@ -567,7 +584,7 @@ function Hatch() {
  * step is a tab on its top edge; an output a later step takes in, a tab on its bottom edge; under it, what was sent with it
  * and what it made that nobody takes in.
  */
-function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; scope: CSSProperties }) {
+function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, picksForDetails, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; picksForDetails: boolean; scope: CSSProperties }) {
   const { step, outputs, sentWith } = placed;
   const sent = sentWith.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => Boolean(s));
   const inkOf = (id: string) => fileInk(handoff.colour.get(id) ?? 0, theme);
@@ -588,9 +605,10 @@ function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hi
           style={{ position: "relative", ...scope, marginTop: tabsReach(takes.length) + (takes.length > 0 ? 2 : 0), marginBottom: tabsReach(carried.length) + (carried.length > 0 ? 4 : 0) }}
           onDoubleClick={() => onRead(step.id)}
           onKeyDown={(event) => {
-            /* Enter on the tile's card reads it, whatever its kind, as a double click does. */
+            /* Enter on the tile's card reads it, whatever its kind, as a double click does. Where Details stands beside the Map
+               (MV-06), Enter picks, as a click does (BP-07). */
             const card = event.target as HTMLElement;
-            if (event.key === "Enter" && (card.getAttribute("data-node-id") ?? card.getAttribute("data-tile-id")) === step.id) onRead(step.id);
+            if (event.key === "Enter" && (card.getAttribute("data-node-id") ?? card.getAttribute("data-tile-id")) === step.id) (picksForDetails ? onPick : onRead)(step.id);
           }}
         >
           {takes.length > 0 ? (

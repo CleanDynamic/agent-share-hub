@@ -326,7 +326,7 @@ test("in the Map, an address selects the same piece on the map", async ({ page }
   await fakeBackend(page, { signedIn: false });
   await openBuild(page);
   await page.getByRole("button", { name: "Map", exact: true }).click();
-  await expect(page.getByTestId("reader-map")).toBeVisible();
+  await expect(page.locator("[data-moment-map]")).toBeVisible();
   await goTo(page, `#node-${id(503)}`);
-  await expect(page.getByTestId("reader-map").locator('[data-selected="true"]').first()).toBeVisible();
+  await expect(page.locator(`[data-moment-map] [data-tile-wrap="${id(503)}"] [data-selected="true"]`).first()).toBeVisible();
 });

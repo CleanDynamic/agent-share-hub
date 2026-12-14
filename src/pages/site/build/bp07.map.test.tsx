@@ -1,6 +1,6 @@
 // BP-07: the Map with Details beside it (BP README Decision 13). At 1024 and up a click on a Map tile fills Details and a double
 // click opens the step's window; under 1024 a click opens it. While the Map shows, the side column is Details alone and stays in
-// view. The example build is e2e/build-page/build.ts, the build the BP pictures were made from.
+// view. The example build is e2e/build-page/build.ts, the build the BP pictures were made from. MV-06: the Map is `MomentMap`.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -63,10 +63,10 @@ const side = () => screen.getByTestId("build-side-column");
 const lens = (name: "List" | "Map") => within(screen.getByRole("group", { name: "How to look at the build" })).getByRole("button", { name });
 const toMap = async () => {
   fireEvent.click(lens("Map"));
-  await screen.findByTestId("map-canvas", undefined, { timeout: 5000 });
+  await waitFor(() => expect(document.querySelector("[data-moment-map]")).not.toBeNull(), { timeout: 5000 });
 };
 const toList = () => fireEvent.click(lens("List"));
-const tile = (id: string) => document.querySelector(`[data-testid="map-tile"][data-tile-id="${id}"]`) as HTMLElement;
+const tile = (id: string) => document.querySelector(`[data-moment-map] [data-tile-wrap="${id}"]`) as HTMLElement;
 const card = (id: string) => tile(id).querySelector(`[data-node-id="${id}"], [data-tile-id="${id}"]:not(li)`) as HTMLElement;
 const dialog = () => document.querySelector('[role="dialog"]');
 
@@ -74,24 +74,24 @@ describe("Part 1: a click picks, a double click opens", () => {
   it("fills Details with a click on a Map tile, rings it, and opens no window", async () => {
     mount();
     await toMap();
-    fireEvent.click(card(N[3]));
+    fireEvent.click(card(N[2]));
     expect(dialog()).toBeNull();
-    expect(within(side()).getByTestId("reader-details").getAttribute("data-step")).toBe(N[3]);
-    expect(tile(N[3]).hasAttribute("data-selected")).toBe(true);
+    expect(within(side()).getByTestId("reader-details").getAttribute("data-step")).toBe(N[2]);
+    expect(card(N[2]).getAttribute("data-selected")).toBe("true");
   });
 
   it("opens the step's window on a double click", async () => {
     mount();
     await toMap();
-    fireEvent.click(card(N[3]));
-    fireEvent.doubleClick(card(N[3]));
+    fireEvent.click(card(N[2]));
+    fireEvent.doubleClick(card(N[2]));
     await waitFor(() => expect(dialog()).not.toBeNull());
   });
 
   it("picks with Enter, for a prompt too", async () => {
     mount();
     await toMap();
-    for (const id of [N[3], N[6]]) {
+    for (const id of [N[1], N[6]]) {
       card(id).focus();
       fireEvent.keyDown(card(id), { key: "Enter" });
       expect(dialog()).toBeNull();
@@ -104,7 +104,7 @@ describe("Part 1: a click picks, a double click opens", () => {
     mount();
     await toMap();
     expect(screen.getByText(MAP_HINT_COPY.click)).toBeTruthy();
-    fireEvent.click(card(N[3]));
+    fireEvent.click(card(N[2]));
     await waitFor(() => expect(dialog()).not.toBeNull());
   });
 
@@ -149,7 +149,7 @@ describe("Part 2: Details beside the Map", () => {
   it("opens the step's window from Details' Open Step n", async () => {
     mount();
     await toMap();
-    fireEvent.click(card(N[3]));
+    fireEvent.click(card(N[2]));
     fireEvent.click(within(side()).getByRole("button", { name: /^Open Step/ }));
     await waitFor(() => expect(dialog()).not.toBeNull());
   });

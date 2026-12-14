@@ -49,7 +49,7 @@ test.describe("CS-02 the build page's List", () => {
 
     // List | Map and back.
     await page.getByRole("button", { name: "Map" }).click();
-    await expect(page.getByTestId("reader-map")).toBeVisible();
+    await expect(page.locator("[data-moment-map]")).toBeVisible();
     await page.getByRole("button", { name: "List" }).click();
     await expect(page.getByTestId("build-list")).toBeVisible();
     expect(errors).toEqual([]);

@@ -11,6 +11,7 @@ import { buildStepsFixture, type BuildStepsSample } from "@/dev/fixtures/buildSt
 import type { BuildStepsView } from "./buildModel";
 import ReaderMap from "./ReaderMap";
 import { StepsList } from "./BuildSteps";
+import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
 
 const REFINED = "/dev/kit/pages/build-steps";
 
@@ -104,11 +105,11 @@ describe("StepsList", () => {
       </MemoryRouter>,
     );
 
-  it("shows the map when Map is chosen: the column and its canvas", async () => {
+  it("shows the Map when Map is chosen: since MV-06, the Map by moments", async () => {
     list();
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
-    expect(await screen.findByTestId("reader-map")).toBeTruthy();
-    expect(screen.getByTestId("map-canvas").getAttribute("data-mode")).toBe("reader");
+    expect(await screen.findByRole("region", { name: MOMENT_MAP_COPY.label })).toBeTruthy();
+    expect(screen.queryByTestId("reader-map")).toBeNull();
   });
 
   it("offers no List and Map switch when the maker has not put the map on the build page", () => {

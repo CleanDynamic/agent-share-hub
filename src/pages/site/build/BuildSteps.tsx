@@ -218,6 +218,10 @@ export interface NeedPanelProps {
 
 /** The Map is loaded when a reader first chooses it, and not before (UI-P74). UI-P91: its refined fork. */
 const ReaderMap = lazy(() => import("./ReaderMap"));
+/** MV-06: the Map by moments (`MomentMap`), loaded the same way. `ReaderMap` stays for a view with no sessions to place. */
+const MomentMap = lazy(() => import("./MomentMap").then((module) => ({ default: module.MomentMap })));
+/** Whether the build has sessions for the Map to place: every build offered the Map does (`mapAvailable` needs two). */
+export const placesSessions = (view: Pick<BuildStepsView, "map">): boolean => (view.map?.groups ?? []).length > 0;
 
 /** CS-06: what an address selects on the map: the step's tile, a session's first tile and box, a part's frame. */
 const selectedOnMap = (focus: BuildStepsView["focus"]): readonly string[] =>
@@ -693,7 +697,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* `#node-<id>` names a step (CS-06, SW Decision 12): it is revealed and rung. A part that is not a step is What you need's row. */
   const addressed = view.focus && !view.focus.head ? `${view.focus.id}:${view.focus.n}` : null;
   useEffect(() => {
-    if (view.focus && !view.focus.head) revealStep(view.focus.id);
+    if (!view.focus || view.focus.head) return;
+    /* MV-06: on the Map by moments, the step is selected, which the Map rings, as `ReaderMap` rang what an address named. */
+    if (map && placesSessions(view)) select(view.focus.id);
+    revealStep(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressed]);
 
@@ -1025,12 +1032,18 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         ) : null}
       </div>
       {shared ? <PickLight need={view.need} sessions={sessions} topIds={topIds} announce={announce} /> : null}
-      {map ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
+      {/* MV-06: `MomentMap`'s bar says how above it, except on a phone, where the bar is its buttons alone. */}
+      {map && (phone || !placesSessions(view)) ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
       <CostStrip steps={steps.map((entry) => entry.step)} groups={view.groups ?? []} audience="reader" />
       {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} /> : null}
       {map ? (
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
-          <ReaderMap view={view} announce={announce} onRead={openStep} onPick={pickOnMap} phone={phone} selected={mapSelected} />
+          {placesSessions(view) ? (
+            /* MV-06: where Details stands beside the Map a click picks the tile; elsewhere it reads it (BP-07). */
+            <MomentMap view={view} phone={phone} onRead={openStep} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} />
+          ) : (
+            <ReaderMap view={view} announce={announce} onRead={openStep} onPick={pickOnMap} phone={phone} selected={mapSelected} />
+          )}
         </Suspense>
       ) : (
         <PartRegistryProvider registry={registry}>
