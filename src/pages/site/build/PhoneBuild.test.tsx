@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Notepad } from "@/components/brand/Notepad";
+import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
 import { buildFixture } from "@/dev/fixtures/build";
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
 
@@ -146,15 +147,16 @@ describe("the section bodies on a phone", () => {
 });
 
 describe("the Steps lens and the replay on a phone", () => {
-  it("offers the Map read only, as the stack: boxes one above the next, in the build's order (MS-13)", async () => {
+  it("offers the Map read only: since MV-06, the desktop Map by moments, shrunk to the phone (MV-05)", async () => {
     const props = stepsProps();
     const map = props.steps ? { ...props.steps, mapAvailable: true } : props.steps;
     mount({ ...props, steps: map });
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
-    expect(await screen.findByTestId("map-stack")).toBeTruthy();
-    expect(screen.queryByTestId("phone-map-session")).toBeNull();
+    const frame = await screen.findByRole("region", { name: MOMENT_MAP_COPY.label });
+    expect(frame.getAttribute("data-fit")).toBe("page");
+    expect(screen.queryByTestId("map-stack")).toBeNull();
     expect(screen.getByText("Tap a tile to read it")).toBeTruthy();
-    expect((await screen.findAllByTestId("map-box")).length).toBeGreaterThan(0);
+    expect(frame.querySelectorAll("[data-map-box]").length).toBeGreaterThan(0);
   });
 
   it("Understand it: each step is a Card with its kind beside the number", () => {

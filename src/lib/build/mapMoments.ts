@@ -43,6 +43,8 @@ export const MOMENT_MAP_COPY = {
   playing: (n: number, of: number) => `Step ${n} of ${of}`,
   together: (names: string) => `At the same time: ${names}`,
   hint: "Click a tile for its details, double-click to read it",
+  /** MV-06: where no Details stands beside the Map, a click reads the tile (BP-07). */
+  hintRead: "Click a tile to read it",
   keySame: "At the same time",
   /** The bar's buttons, as a screen reader names the group. */
   bar: "Map controls",
