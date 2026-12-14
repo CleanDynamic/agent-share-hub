@@ -14,6 +14,10 @@ export const MOMENT_MAP = {
   frameRadius: 18,
   framePad: 24,
   frameMaxHeight: "min(76vh, 1000px)",
+  /** MV-05 (README decision 5): a phone lays the Map out at this width, the desktop's, and shrinks it to the screen's. */
+  deskWidth: 1120,
+  /** A phone's frame padding, round the shrunk Map. */
+  phonePad: 12,
   boxRadius: 16,
   /** The harness's square in a box head, and its mark. */
   markBox: 32,
