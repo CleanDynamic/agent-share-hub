@@ -370,21 +370,25 @@ export const WINDOW_KEYS = [
   "part-session",
   "part-session-sw06a",
   /**
-   * WD-00 (finding F-12): the reader windows of an agent and a file, on the WD build (`WdWindow`), whose agent is a step and whose
-   * picture is sent with Step 1. The grouped build's agent is built by Step 2, not a step, so `part-agent` opens nothing. A result
-   * has no reader window to open: `PartWindow` reads only steps and sessions.
+   * WD-00 (finding F-12): the reader windows of an agent step and a file, on the WD build (`WdWindow`), whose agent is a step and
+   * whose picture is sent with Step 1. `part-agent` is the agent Step 2 built, opened as the build page opens it (`built`).
    */
   "wd-agent",
   "wd-file",
+  /** WD-00 follow-up: the result's reader window, made by Step 5 (Session 3). */
+  "part-result",
 ] as const;
 type WindowKey = (typeof WINDOW_KEYS)[number];
 
-const PART_OPEN: Record<string, string> = { "part-dataset": "node:g2", "part-repo": "node:g3", "part-code": "node:g9", "part-agent": "node:g10", "part-check": "node:g11" };
+const PART_OPEN: Record<string, string> = { "part-result": "node:r1", "part-dataset": "node:g2", "part-repo": "node:g3", "part-code": "node:g9", "part-agent": "node:g10", "part-check": "node:g11" };
 
 export function WindowsShot({ which }: { which: string | null }) {
   const key: WindowKey = which && (WINDOW_KEYS as readonly string[]).includes(which) ? (which as WindowKey) : "prompt-reader";
-  const { steps, groups } = useMemo(() => groupedBuild(), []);
+  const { steps, groups, tree } = useMemo(() => groupedBuild(), []);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
+  /* WD-00 follow-up: what the build page gives the window besides its steps: the pieces each session built, and the results. */
+  const built = useMemo(() => [...builtBySession(tree, steps).values()].flat(), [tree, steps]);
+  const results = useMemo(() => readerResults(tree), [tree]);
   let body: ReactNode;
   if (key === "prompt-reader") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="reader" onClose={none} onNavigate={none} />;
   else if (key === "prompt-maker") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
@@ -403,7 +407,7 @@ export function WindowsShot({ which }: { which: string | null }) {
   }
   else {
     const open = key === "part-session" ? `session:${groupKey(groups[1])}` : PART_OPEN[key];
-    body = <PartWindow steps={steps} groups={groups} names={GROUPED_NAMES} open={open} onClose={none} onGo={none} audience="reader" />;
+    body = <PartWindow steps={steps} groups={groups} names={GROUPED_NAMES} open={open} onClose={none} onGo={none} audience="reader" built={built} results={results} />;
   }
   return (
     <div data-testid="grouped-window" data-window={key} style={{ minHeight: "100dvh" }}>

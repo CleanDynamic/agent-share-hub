@@ -37,8 +37,8 @@ describe("/dev/kit/pages/sandbox?build=wd", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("names the reader windows of a file and an agent, which the grouped build could not open", () => {
-    expect(WD_WINDOW_STATES).toEqual(expect.arrayContaining(["file-reader", "agent-reader"]));
-    expect(WD_WINDOW_STATES).not.toContain("result-reader");
+  it("names the reader windows of a file, an agent and a result, which the audit could not open", () => {
+    expect(WD_WINDOW_STATES).toEqual(expect.arrayContaining(["file-reader", "agent-reader", "result-reader"]));
+    expect(WD_WINDOW_STATES).not.toContain("file-builder");
   });
 });

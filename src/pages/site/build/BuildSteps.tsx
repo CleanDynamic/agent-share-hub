@@ -586,6 +586,8 @@ export const MAP_HINT_COPY = {
 } as const;
 
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
+  /** WD-00 follow-up: what each session built, so a built piece opens its window as a step does. */
+  const builtPieces = useMemo(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built]);
   const { steps } = view;
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;
@@ -1099,6 +1101,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         }}
         onGo={goPart}
         setupItems={view.setupItems}
+        built={builtPieces}
+        results={view.results}
         onCloseAutoFocus={onCloseAutoFocus}
       />
     </div>

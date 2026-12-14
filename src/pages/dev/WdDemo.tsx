@@ -10,9 +10,9 @@
    - `prompt-reader-long`, `prompt-builder-long`: Step 1 holding its 149 words (`WD_PROMPT_LONG`).
    - `dataset-new`: the dataset's adding window, empty.
 
-   Two are not states, because main has no such window (`design/audits/wd/wd-00-before.md`, Part 0 step 3): `result-reader` (a
-   result is not a step, and `PartWindow` reads only steps and sessions, on the dev page and on the build page alike) and
-   `file-builder` (`TileEditDialog` has no file case; a file is edited in Details). Nothing is written anywhere. */
+   `file-builder` is not a state, because main has no such window (`design/audits/wd/wd-00-before.md`, Part 0 step 3):
+   `TileEditDialog` has no file case; a file is edited in Details. `result-reader` is the result's window, given the build's
+   results as the build page gives them (WD-00 follow-up). Nothing is written anywhere. */
 
 import { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -23,6 +23,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { WD_IDS, WD_NAMES, wdBuild, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
+import { readerResults } from "@/lib/build/readerSteps";
 import { refTo } from "@/lib/build/thread";
 import { AddDatasetDialog } from "@/pages/site/compose/AddDatasetDialog";
 import type { DetailsHandlers } from "@/pages/site/compose/DetailsPanel";
@@ -58,8 +59,8 @@ export const WD_WINDOW_STATES = [
   "prompt-builder",
   "prompt-reader-long",
   "prompt-builder-long",
-  // A file has no builder window (`TileEditDialog` has no file case: Details edits it), and a result has no reader window.
-  ...Object.keys(PIECES).flatMap((piece) => [piece === "result" ? null : `${piece}-reader`, piece === "file" ? null : `${piece}-builder`]).filter((state): state is string => state !== null),
+  // A file has no builder window (`TileEditDialog` has no file case: Details edits it).
+  ...Object.keys(PIECES).flatMap((piece) => [`${piece}-reader`, piece === "file" ? null : `${piece}-builder`]).filter((state): state is string => state !== null),
   "dataset-new",
 ] as const;
 
@@ -77,7 +78,7 @@ export function WdWindow({ state }: { state: string }) {
     body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   else if (piece in PIECES && mode === "reader") {
     const open = piece === "session" ? refTo({ kind: "session", id: session }) : refTo({ kind: "node", id: PIECES[piece as keyof typeof PIECES] });
-    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={open} onClose={none} onGo={none} audience="reader" />;
+    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={open} onClose={none} onGo={none} audience="reader" results={readerResults(tree)} />;
   } else if (piece in PIECES && mode === "builder") {
     const selectedId = piece === "session" ? session : PIECES[piece as keyof typeof PIECES];
     const view = resolveView({ selectedId, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });

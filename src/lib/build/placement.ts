@@ -36,6 +36,8 @@ export const PLACEMENT_COPY = {
   builtHeading: "Built in this session",
   madeBy: (number: string) => `Made by Step ${number}`,
   builtIn: (session: number) => `Built in Session ${session}`,
+  /** WD-00 follow-up: a built piece's place line in its window. */
+  builtInSetup: (session: number) => `Built in Session ${session} setup`,
   setupOf: (session: number) => `Session ${session} setup`,
   more: (n: number) => `and ${n} more`,
   repository: "GitHub repository",

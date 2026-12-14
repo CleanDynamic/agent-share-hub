@@ -22,10 +22,12 @@ import { IconButton } from "@/components/brand/IconButton";
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { REF_COPY } from "@/components/post/RefLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { testsLabelOfSteps } from "@/lib/build/placement";
+import { PLACEMENT_COPY, testsLabelOfSteps, type BuiltPiece } from "@/lib/build/placement";
+import type { ReaderResult } from "@/lib/build/readerSteps";
+import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { groupKey, groupKind, stepLabel, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
-import { DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
+import { ResultTileBody, DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
 import { countsLine } from "@/lib/social";
@@ -80,6 +82,8 @@ export const PART_WINDOW_COPY = {
   answer: "Recorded answer",
   copyRequest: "Copy as a request",
   copyTheCode: "Copy the code",
+  /** WD-00 follow-up: the result window's comment button. */
+  commentResult: "Comment on this result",
 } as const;
 
 export interface PartWindowProps {
@@ -112,6 +116,13 @@ export interface PartWindowProps {
   setupItems?: readonly SetupItemView[];
   /** SW-05a Part 4: the builder's Edit on a setup item: the session's whole Setup. Absent for a reader: no Edit. */
   onEditSetup?: (sessionKey: string) => void;
+  /**
+   * WD-00 follow-up (Miles, 14 December 2026): what each session built (`builtBySession`). A built piece is no step, so it is
+   * found here: it opens the window a step of its kind opens, its place line saying where it was built.
+   */
+  built?: readonly BuiltPiece[];
+  /** WD-00 follow-up: the build's results (`readerResults`). A result opens its own window: what it holds and what made it. */
+  results?: readonly ReaderResult[];
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -664,6 +675,42 @@ function SetupItemBody({ item }: { item: SetupItemView }) {
   );
 }
 
+/** WD-00 follow-up: where a built piece was built: "Built in Session 2 setup", or "Built in this session" when its session has no number. */
+function builtPlace(piece: BuiltPiece, groups: readonly SessionGroup[]): string {
+  const number = piece.session ? groups.find((group) => groupKey(group) === piece.session)?.number : undefined;
+  return number ? PLACEMENT_COPY.builtInSetup(number) : PLACEMENT_COPY.builtHeading;
+}
+
+/**
+ * WD-00 follow-up: a result's window: what it holds, drawn as its tile draws it (the link or file, the pictures, the text), its
+ * caption, and the step that made it as a row that opens that step.
+ */
+function ResultBody({ result, steps, onGo }: { result: ReaderResult; steps: readonly Step[]; onGo: (to: string) => void }) {
+  const maker = result.from ? allParts(steps).find((candidate) => candidate.number === result.from) : undefined;
+  return (
+    <>
+      <ResultTileBody facts={result.facts} />
+      {result.facts.caption ? <p data-testid="result-caption" style={{ ...text(textStep.body, 400, t.text), margin: 0, overflowWrap: "anywhere" }}>{result.facts.caption}</p> : null}
+      {result.trained ? <p style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>{result.trained.line}</p> : null}
+      {maker ? (
+        <Section label={PLACEMENT_COPY.madeBy(maker.number)}>
+          <div data-testid="result-made-by" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
+            <GoRow number={maker.number} title={stepTitle(maker)} kind={REF_KIND[maker.kind] ?? "Prompt"} onGo={() => onGo(refTo({ kind: "node", id: maker.id }))} />
+          </div>
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** WD-00 follow-up: the result's comment count, at the left of its footer; nothing when there are none. */
+function ResultCommentCount({ kit, id }: { kit: StepWindowKit; id: string }) {
+  const { rows } = useWindowComments(kit.buildId, [id], true);
+  const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
+  const line = countsLine({ comments: rows.length - suggestions, suggestions });
+  return line ? <span data-testid="result-comment-count" style={text(textStep.meta, 400, t.label)}>{line}</span> : null;
+}
+
 /** SW-03a P6: "Back to Step 2", at the left of a tile's window's footer, where Back to the post would be. */
 export function BackToNote({ label, onBack, phone }: { label: string; onBack: () => void; phone: boolean }) {
   return (
@@ -679,10 +726,13 @@ export function PartWindow(props: PartWindowProps) {
   const phone = useIsPhone();
   const [said, say] = useAnnouncer();
   const target = parseRefTo(props.open);
-  const step = target?.kind === "node" ? allParts(props.steps).find((candidate) => candidate.id === target.id) : undefined;
+  const numbered = target?.kind === "node" ? allParts(props.steps).find((candidate) => candidate.id === target.id) : undefined;
+  const built = !numbered && target?.kind === "node" ? props.built?.find((piece) => piece.step.id === target.id) : undefined;
+  const step = numbered ?? built?.step;
   const group = target?.kind === "session" ? props.groups.find((candidate) => groupKey(candidate) === target.id) : undefined;
-  const setupItem = !step && target?.kind === "node" ? props.setupItems?.find((candidate) => candidate.id === target.id) : undefined;
-  const shown = Boolean(step || group || setupItem);
+  const result = !step && target?.kind === "node" ? props.results?.find((candidate) => candidate.id === target.id) : undefined;
+  const setupItem = !step && !result && target?.kind === "node" ? props.setupItems?.find((candidate) => candidate.id === target.id) : undefined;
+  const shown = Boolean(step || group || result || setupItem);
   const heading = useRef<HTMLHeadingElement>(null);
   /** CS-04 P3: the build page's kit; a reader's window has Comment, Suggest an edit or Edit, Rebuild from here. The composer has none. */
   const kit = useStepWindowKit();
@@ -698,13 +748,18 @@ export function PartWindow(props: PartWindowProps) {
     if (shown) heading.current?.focus();
   }, [shown, props.open]);
 
-  const eyebrow = step
+  const eyebrow = built
+    ? // WD-00 follow-up: "Agent · Built in Session 2 setup · Made by Step 2".
+      [REF_KIND[built.step.kind] ?? "Prompt", builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
+    : step
     ? // SW-02 (README Decision 10): "Step 3.2 · Dataset · Part of Step 3".
       [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(parentNumber(step.number)) : null, testsLine(step, props.steps, props.groups)].filter(Boolean).join(" · ")
     : group
       ? `Session ${group.number}`
-      : (setupItem?.place ?? "");
-  const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : (setupItem?.name ?? "");
+      : result
+        ? resultTypeLine(result.facts)
+        : (setupItem?.place ?? "");
+  const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : result ? result.title : (setupItem?.name ?? "");
 
   return (
     <Dialog.Root open={shown} onOpenChange={(open) => !open && props.onClose()}>
@@ -770,6 +825,7 @@ export function PartWindow(props: PartWindowProps) {
           {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
           {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
           {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
+          {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}
           {setupItem ? <SetupItemBody item={setupItem} /> : null}
           <div
             style={{
@@ -788,6 +844,7 @@ export function PartWindow(props: PartWindowProps) {
                 {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
               </RecipeButton>
             ) : null}
+            {readerKit && result ? <ResultCommentCount kit={readerKit} id={result.id} /> : null}
             <span style={{ flexGrow: 1 }} />
             {/* SW-05a Part 4: Edit opens the session's whole Setup (the composer), or the composer at it (the build page), for the builder only. */}
             {setupItem && (props.onEditSetup || (readerKit?.builder && readerKit.onEdit)) ? (
@@ -809,6 +866,14 @@ export function PartWindow(props: PartWindowProps) {
                   {STEP_WINDOW_COPY.commentStep}
                 </RecipeButton>
                 <EditAction kit={readerKit} id={step.id} phone={phone} onLeave={leave} />
+              </>
+            ) : null}
+            {readerKit && result ? (
+              <>
+                <RecipeButton phone={phone} data-testid="window-comment" onClick={() => { leave(); readerKit.onComment({ kind: "step", id: result.id }); }}>
+                  {PART_WINDOW_COPY.commentResult}
+                </RecipeButton>
+                <EditAction kit={readerKit} id={result.id} phone={phone} onLeave={leave} />
               </>
             ) : null}
             {readerKit && group ? (

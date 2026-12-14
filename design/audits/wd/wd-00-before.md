@@ -69,12 +69,13 @@ Every window still opens at its address and still matches its picture of 11 Dece
 
 ## Part 0 step 3: the reader windows the audit could not open (F-12)
 
-`PartWindow` opens what `allParts(steps)` holds and the sessions, nothing else.
+`PartWindow` opened what `allParts(steps)` holds and the sessions, nothing else. Decided by Miles on 14 December 2026, after the first report: a built agent opens the agent's reader window, and a result gets a reader window of its own. Both are built (the follow-up commit), so this step now changes what a reader sees.
 
-- **Agent.** The SW build's agent (`g10`, `part-agent`) is built by Step 2 (`made_by`), so it is not a step and `part-agent` opens nothing. The build page has the same gap: `BuildSteps` gives `PartWindow` `steps={raw}`, which leaves out `view.built`, so a reader's click on a built agent opens nothing there either (listed under Questions). The WD build's Step 3 is an agent, so its reader window opens: `WINDOW_KEYS` gains `wd-agent`, and `sandbox?build=wd&window=agent-reader` opens it too.
-- **File.** A file is a step only when it is sent with one (`StepKind` "file", CA-04 P2); the SW build's pictures are attachments at the top. The WD build sends `categories.png` with Step 1 as 1.4, so its window opens: `wd-file`, and `window=file-reader`.
-- **Result.** It can't open from the dev page because it has no reader window anywhere. A result is not a step (`RESULT_TYPE` has no `StepKind`), so `PartWindow` never finds it; on the build page its card's link calls `openStep`, which sets `part` to the result's node and opens nothing. The builder's window does open (`window=result-builder`, `TileEditDialog` › `ResultEdit`). No key is added for the reader; a result's reader window is a new window and not part of WD-00 ("Nothing a reader or builder sees changes"). Listed under Questions.
-- **A file's builder window** does not exist either: `TileEditDialog` has no file case (Details edits a file), so the WD page has no `file-builder` state.
+- **Agent step.** The WD build's Step 3 is an agent: `wd-agent`, and `sandbox?build=wd&window=agent-reader`.
+- **Built agent.** The SW build's agent (`g10`, `part-agent`) is built by Step 2 (`made_by`), so it is not a step, and it opened nothing on the dev page or the build page (`BuildSteps` gave `PartWindow` only `steps={raw}`). `PartWindow` now takes `built` (`BuiltPiece[]`, from `view.built` on the build page, `builtBySession` on the dev page) and opens a built piece in the window its kind opens, with the place line `Agent · Built in Session 2 setup · Made by Step 2` (`PLACEMENT_COPY.builtInSetup`; "Built in this session" when its session has no number).
+- **File.** A file is a step only when it is sent with one (`StepKind` "file", CA-04 P2). The WD build sends `categories.png` with Step 1 as 1.4: `wd-file`, and `window=file-reader`.
+- **Result.** A result is not a step, so the build page's link, a Map click, its address and a quoting comment all set `part` to its node and opened nothing. `PartWindow` now takes `results` (`readerResults`, `view.results` on the build page) and draws a result's window: the place line is its output type (`resultTypeLine`, "Result · Deployed"), then the title, what it holds as its tile draws it (`ResultTileBody`: the link, the file, the pictures or the words), its caption, a trained model's line, and "Made by Step n" as a row that opens that step. Its footer has the comment count (`countsLine`), "Comment on this result" and Suggest an edit (Edit for the builder). Keys: `part-result` on the SW build, `window=result-reader` on the WD build.
+- **A file's builder window** does not exist: `TileEditDialog` has no file case (Details edits a file), so the WD page has no `file-builder` state.
 
 ## Part 0 step 4: how a payload is stored and checked
 
@@ -132,16 +133,17 @@ WD-03 changes each one.
 
 ## Plan
 
-- Part 0: this file; `WINDOW_KEYS` gains `wd-agent` and `wd-file` -> verified by: `src/pages/dev/WdDemo.test.tsx` (both states open a dialog) and the pictures `connected-wd-agent-*`, `connected-wd-file-*`.
+- Part 0: this file; `WINDOW_KEYS` gains `wd-agent`, `wd-file` and `part-result` -> verified by: `src/pages/dev/WdDemo.test.tsx` (every state opens a dialog) and the pictures `connected-wd-agent-*`, `connected-wd-file-*`.
+- Follow-up (Miles' decisions): a built piece and a result open in `PartWindow` -> verified by: `src/components/build/PartWindow.built.test.tsx` and the pictures `part-agent-*`, `part-result-*`, `wd-result-reader-*`.
 - Part 1: `src/dev/fixtures/wd.ts` and `/dev/kit/pages/sandbox?build=wd` (`WdDemo.tsx`, `WD_WINDOW_STATES`) -> verified by: `src/dev/fixtures/wd.test.ts` (nine steps in one Claude Code session; 1.2, 1.3, 1.4 sent with Step 1; the words; routing-plan.md taken in by Steps 2 and 5; the datasets in today's keys, accepted by `cleanExtras`; the second dataset's link, licence and use) and `WdDemo.test.tsx` (the List, and every state opens a window).
 - Part 2: every window above at 1440 and 390, Dusk and Exhibition, in `design/audits/wd/wd-00/` -> verified by: the filming script's log (every picture has its window open) and the side-by-side table below.
 - Checks: `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
 
 ## Part 2: baseline pictures
 
-Every window above, and every WD window state, at 1440 and 390, Dusk and Exhibition: 69 windows, 276 pictures in `wd-00/`, named `<window>-<dusk|exhibition>-<1440|390>.jpg`, each a full viewport (1440 × 900, 390 × 844). Every picture was checked to have its window open.
+Every window above, and every WD window state, at 1440 and 390, Dusk and Exhibition: 69 windows, 276 pictures, and after the follow-up three more windows (`part-agent`, `part-result`, `wd-result-reader`), 12 pictures in `wd-00/`, named `<window>-<dusk|exhibition>-<1440|390>.jpg`, each a full viewport (1440 × 900, 390 × 844). Every picture was checked to have its window open.
 
-**What has changed since 11 December 2026: nothing.** The 40 windows are the same size and draw the same pixels as `today/` (Part 0 step 2); the only difference is the focus box the references draw round a progression's first heading (F-10).
+**What has changed since 11 December 2026: nothing, before the follow-up.** The 40 windows are the same size and draw the same pixels as `today/` (Part 0 step 2); the only difference is the focus box the references draw round a progression's first heading (F-10).
 
 ### The 40 windows beside `today/` (Dusk, 1440)
 
