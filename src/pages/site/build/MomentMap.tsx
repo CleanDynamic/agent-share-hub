@@ -209,9 +209,11 @@ function BoxHead({ sessionKey, number, group, meta, box, stacked, style }: { ses
   const line = [MOMENT_MAP_COPY.session(number), tool, model, dayOf(meta?.date)].filter(Boolean).join(" · ");
   const title = group?.title ?? meta?.title ?? "";
   const picture = box.layout === "picture" ? box.picture : undefined;
+  /* The harness's mark is drawn for the page's theme, so its square takes the page's theme too, as a tile does (CS-16). */
+  const markScope = themeScope(useResolvedTheme());
   return (
     <div data-box-session={sessionKey} data-box-head={sessionKey} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: `${M.pad - 2}px ${M.pad}px 12px`, position: "relative", minWidth: 0, ...style }}>
-      <span aria-hidden="true" style={{ width: M.markBox, height: M.markBox, borderRadius: M.markRadius, background: t.module, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <span aria-hidden="true" style={{ ...markScope, width: M.markBox, height: M.markBox, borderRadius: M.markRadius, background: t.module, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <ModelMark tool={tool} model={model} size={M.mark} />
       </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
