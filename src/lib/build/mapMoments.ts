@@ -20,12 +20,17 @@ export const MOMENT_MAP_COPY = {
     session: (n: number) => `Can't be earlier: it comes after Step ${n} in its session.`,
     input: (name: string, n: number) => `Can't be earlier: it takes in ${name} from Step ${n}.`,
     box: (n: number) => `Can't be earlier: its box sits below Step ${n}.`,
+    /** The step is alone on the top row: Earlier would change nothing. */
+    first: "Already the first step",
   },
+  /** The step is alone on the bottom row: Later would change nothing. */
+  notLater: "Already the last step",
 } as const;
 
 /* ---------------------------------------------------------------- the shape */
 
-export type MapBoxLayout = "picture" | "plain";
+/** `picture` draws the picture on the right, as boxes stored before `picture-left` read; `picture-left` on the left. */
+export type MapBoxLayout = "picture" | "picture-left" | "plain";
 export type MapBoxAlign = "left" | "centre" | "right" | "full";
 export type MapPictureSize = "s" | "m" | "l";
 
@@ -76,16 +81,16 @@ export function mapCanvasOf(making: unknown): string {
 }
 
 /**
- * One stored box, read into the shape. The source's layouts (`stack`, `centre`, `picture`, `picture-left`), which the
- * MV-00 fixtures carry, read as the nearest: `picture` and `picture-left` as `picture`, `stack` as `plain`, `centre` as
- * `plain` with its tiles centred when no alignment is stored.
+ * One stored box, read into the shape. `picture` (right) and `picture-left` keep their side. The source's other layouts,
+ * which the MV-00 fixtures carry, read as the nearest: `stack` as `plain`, `centre` as `plain` with its tiles centred when
+ * no alignment is stored.
  */
 function boxOf(value: unknown): MapBox {
   const raw = objectOf(value);
   const box: MapBox = {};
   if (typeof raw.description === "string" && raw.description.trim() !== "") box.description = raw.description;
   if (typeof raw.picture === "string" && raw.picture.trim() !== "") box.picture = raw.picture;
-  if (raw.layout === "picture" || raw.layout === "picture-left") box.layout = "picture";
+  if (raw.layout === "picture" || raw.layout === "picture-left") box.layout = raw.layout;
   else if (raw.layout === "plain" || raw.layout === "stack" || raw.layout === "centre") box.layout = "plain";
   if (ALIGNS.includes(raw.align as MapBoxAlign)) box.align = raw.align as MapBoxAlign;
   else if (raw.layout === "centre") box.align = "centre";
@@ -315,21 +320,35 @@ export function refusalOf(floor: MapFloor): string | null {
 
 export type MapMove =
   | { refused: false; moments: Record<string, number> }
-  /** `reason` is the sentence from `MOMENT_MAP_COPY.notEarlier`; null when the step is already on the first row. */
+  /**
+   * `reason` is the sentence to show: a floor's from `MOMENT_MAP_COPY.notEarlier`, `notEarlier.first` for a step alone on the
+   * top row, `notLater` for one alone on the bottom row. Null when the move would change nothing for another reason (a step
+   * whose next box is held below it by the box floor), or the step is not on the Map. A refused move is disabled.
+   */
   | { refused: true; reason: string | null; floor: MapFloor };
 
 /**
  * Moves a step a row earlier (-1) or later (1). A step that shares its row with another first moves half a row, onto a row
- * of its own; a step alone on its row joins the next. Earlier is refused when it would put the step above its floor. The
- * moments returned are every tile's row after the move, placed again (so a step that must follow it moves down with it).
+ * of its own (above or below the row it shared, the first and last rows included); a step alone on its row joins the next.
+ * Earlier is refused when it would put the step above its floor. Either way is refused, and so disabled, whenever the move
+ * would change no tile's row: worked out by placing again and comparing, never by asking whether the step is first or last.
+ * The moments returned are every tile's row after the move, placed again (so a step that must follow it moves down with it).
  */
 export function moveStep<S extends MapStepIn>(placed: MapPlacement<S>, id: string, dir: -1 | 1): MapMove {
   const me = placed.byId.get(id);
   if (!me) return { refused: true, reason: null, floor: { at: 1, why: null, stepNumber: 0 } };
   const shares = placed.list.some((p) => p.moment === me.moment && p.step.id !== id);
   const target = shares ? me.moment + dir * 0.5 : me.moment + dir;
-  if (dir < 0 && (target < me.floor.at || target < 1)) return { refused: true, reason: refusalOf(me.floor), floor: me.floor };
-  const moments = Object.fromEntries(placed.list.map((p) => [p.step.id, p.step.id === id ? target : p.moment]));
-  const again = place(placed.from.steps, placed.from.making, placed.from.madeBy, moments);
-  return { refused: false, moments: Object.fromEntries(again.list.map((p) => [p.step.id, p.moment])) };
+  if (dir < 0 && target < me.floor.at && me.floor.why) return { refused: true, reason: refusalOf(me.floor), floor: me.floor };
+  // A row of its own above the first is made by moving every other tile down one, since no row sits above 1.
+  const lift = target < 1 ? 1 : 0;
+  const moments = Object.fromEntries(placed.list.map((p) => [p.step.id, (p.step.id === id ? target : p.moment) + lift]));
+  const again = Object.fromEntries(place(placed.from.steps, placed.from.making, placed.from.madeBy, moments).list.map((p) => [p.step.id, p.moment]));
+  if (placed.list.every((p) => again[p.step.id] === p.moment)) {
+    const last = Math.max(...placed.list.map((p) => p.moment));
+    const alone = !shares && me.moment === (dir < 0 ? 1 : last);
+    const reason = alone ? (dir < 0 ? MOMENT_MAP_COPY.notEarlier.first : MOMENT_MAP_COPY.notLater) : null;
+    return { refused: true, reason, floor: me.floor };
+  }
+  return { refused: false, moments: again };
 }

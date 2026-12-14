@@ -2,7 +2,7 @@
 
 One Claude Code session on `CleanDynamic/agent-share-hub`, default branch.
 
-**Order.** After MV-06 has merged. Read the README (decisions 2 and 7, house rule "The build editor's parts"), `source/MomentMapEditor.tsx.txt`, the editor half of `source/MomentMap.tsx.txt` (`editBox`, `editTile`, `editField`, the floating bar's position in `measure`, the scroller's click and Escape, `doneEditing`, `smallCopyOf`), `source/stepsViewOf.ts.txt` and `source/SandboxPage.diff.txt`. Look at pictures `07` to `10`. Pull main. Branch `mv-07-editor`. Open one pull request titled `MV-07 Map editor`.
+**Order.** After MV-06 has merged. Read the README (decisions 2, 7, 10 and 12, house rule "The build editor's parts"), `source/MomentMapEditor.tsx.txt`, the editor half of `source/MomentMap.tsx.txt` (`editBox`, `editTile`, `editField`, the floating bar's position in `measure`, the scroller's click and Escape, `doneEditing`, `smallCopyOf`), `source/stepsViewOf.ts.txt` and `source/SandboxPage.diff.txt`. Look at pictures `07` to `10`. Pull main. Branch `mv-07-editor`. Open one pull request titled `MV-07 Map editor`.
 
 The builder arranges the Map in the composer's Map tab with the build editor's own tools. Changes stay in the session here; MV-08 saves them.
 
@@ -20,11 +20,11 @@ The README's audit file and plan. Check each recipe the source imports from `can
 
 ## Part 3: a box selected
 
-Clicking a box or its title selects it, with `SELECTION_RING`. Its `BoxBar` floats 8px above the box's top right (`FLOATING_BAR_STYLE`, inside the box when there's no room above), named "Session 3": how its steps sit (left, centre, right, full; icon buttons with `aria-label`s), Add picture or Replace picture, Picture On and Off, Picture size S, M, L (`Segmented`), and More (`MenuContent`): Edit title, Edit description, Fill (the `MAP_FILLS` swatches). Title and description edit inline; Enter or Escape ends the edit and returns focus to the box, never to the first tile. An added picture is copied small in the browser (640px wide at most, JPEG 0.8) before it's kept.
+Clicking a box or its title selects it, with `SELECTION_RING`. Its `BoxBar` floats 8px above the box's top right (`FLOATING_BAR_STYLE`, inside the box when there's no room above), named "Session 3": how its steps sit (left, centre, right, full; icon buttons with `aria-label`s), Add picture or Replace picture, Picture Left, Right and None (`Segmented`, writing `layout` `picture-left`, `picture` or `plain`; the words in `MOMENT_EDITOR_COPY.pictures: { left, right, none }`, decision 10), Picture size S, M, L (`Segmented`), and More (`MenuContent`): Edit title, Edit description, Fill (the `MAP_FILLS` swatches). Title and description edit inline; Enter or Escape ends the edit and returns focus to the box, never to the first tile. An added picture is copied small in the browser (640px wide at most, JPEG 0.8) before it's kept.
 
 ## Part 4: a step selected
 
-Clicking a tile selects it. Its `StepBar` floats above it: "Step 9", Earlier, Later (`data-testid` `moment-earlier`, `moment-later`), and under it either the row note ("On its own row", "At the same time as Step 8") or the refusal from `moveStep` in the `REFUSAL` style, announced in the live region. Earlier is disabled when refused.
+Clicking a tile selects it. Its `StepBar` floats above it: "Step 9", Earlier, Later (`data-testid` `moment-earlier`, `moment-later`), and under it either the row note ("On its own row", "At the same time as Step 8") or the refusal from `moveStep` in the `REFUSAL` style, announced in the live region. Earlier and Later are each disabled when `moveStep` refuses them, which includes any move that would change nothing (decision 12): Later on a step alone on the bottom row, Earlier on a step alone on the top row. A step that shares the bottom or top row keeps them. When Later is disabled for that, the note reads "Already the last step" (Earlier: "Already the first step").
 
 ## Part 5: letting go
 
@@ -32,4 +32,4 @@ Clicking the Map's empty space, or Escape, lets go of the selection (Escape firs
 
 ## Part 6: check
 
-`npm test` (selection, refusals, Escape order, focus after an inline edit), `npm run lint`, `npx tsc --noEmit`. Playwright on the composer with the inheritance tax fixture: select a box, change alignment, picture off and on, size, fill, title; select a step, Later, Earlier, a refused Earlier; background preset and hex; zoom. Screenshot each, as pictures `07` to `10`.
+`npm test` (selection, refusals, Escape order, focus after an inline edit, a disabled Later never changes the stored moments), `npm run lint`, `npx tsc --noEmit`. Playwright on the composer with the inheritance tax fixture: select a box, change alignment, picture off and on, size, fill, title; select a step, Later, Earlier, a refused Earlier; background preset and hex; zoom. Screenshot each, as pictures `07` to `10`.

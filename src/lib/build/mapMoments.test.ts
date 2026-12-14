@@ -13,6 +13,7 @@ import {
   mapCanvasOf,
   mapMomentsOf,
   mapWithOf,
+  MOMENT_MAP_COPY,
   moveStep,
   placeSteps,
   setMapBox,
@@ -72,8 +73,17 @@ describe("reading the Map's keys (MV-01 Part 1)", () => {
   });
 
   it("reads the source's layouts, which the MV-00 fixtures carry, as the nearest of the shape", () => {
-    const boxes = mapBoxesOf({ map_boxes: { a: { layout: "picture-left" }, b: { layout: "stack" }, c: { layout: "centre" }, d: { layout: "centre", align: "left" } } });
-    expect(boxes).toEqual({ a: { layout: "picture" }, b: { layout: "plain" }, c: { layout: "plain", align: "centre" }, d: { layout: "plain", align: "left" } });
+    const boxes = mapBoxesOf({ map_boxes: { b: { layout: "stack" }, c: { layout: "centre" }, d: { layout: "centre", align: "left" } } });
+    expect(boxes).toEqual({ b: { layout: "plain" }, c: { layout: "plain", align: "centre" }, d: { layout: "plain", align: "left" } });
+  });
+
+  it("keeps a picture's side: `picture` is the right, as stored boxes read before, and `picture-left` the left (answer 2)", () => {
+    expect(mapBoxesOf({ map_boxes: { a: { layout: "picture-left" }, b: { layout: "picture" } } })).toEqual({ a: { layout: "picture-left" }, b: { layout: "picture" } });
+    expect(setMapBox({}, "a", { layout: "picture-left" }).map_boxes).toEqual({ a: { layout: "picture-left" } });
+    const launch = MAP_VISUALISER_BUILDS.launch;
+    const meta = launch.build.making.sessions_meta as Record<string, { title?: string }>;
+    const labels = Object.keys(meta).find((key) => meta[key].title === "Labels") ?? "";
+    expect(mapBoxOf(launch.build.making, labels)).toMatchObject({ layout: "picture-left", picture: "labels.jpg" });
   });
 });
 
@@ -142,8 +152,10 @@ const byTitle = (name: MapVisualiserName, title: string) => {
 };
 
 /* The rows of pictures 01 and 02, and of the two builds not pictured, written out from the fixtures' `map_moments`. The IHT
-   build's two datasets are sent with Step 6 on main (SW-02), so they are on that tile, not a tile of their own at row 1. The
-   newsletter's system prompt ("The newsletter's voice", House style) is not a step on main: `buildSteps` leaves it out. */
+   build's two datasets are sent with Step 6 on main (SW-02), so they are on that tile, not a tile of their own at row 1: main's
+   fixture is kept (answer 3), and no `map_moments` can bring back that row's same-time line, since Test data's one tile takes
+   in Step 2's file; rows 7 and 8 still show same-time pairs. The newsletter's system prompt is a tile (answer 1), so House
+   style, the session holding only it, has a box. */
 const ROWS: Record<MapVisualiserName, Record<string, number>> = {
   iht: {
     "Desk voice": 1,
@@ -164,6 +176,7 @@ const ROWS: Record<MapVisualiserName, Record<string, number>> = {
   },
   newsletter: {
     "Podcast RSS feed": 1,
+    "The newsletter's voice": 1,
     "Pull the new episode and its show notes": 2,
     "Transcribe with both speakers named": 3,
     "Pick three ideas and draft the issue": 4,
@@ -245,8 +258,16 @@ describe("the floors refuse Earlier (MV-01 Part 3, test 2)", () => {
     expect(earlier("launch", "Ten names, then the short list")).toMatchObject({ refused: true, reason: "Can't be earlier: its box sits below Step 2." });
   });
 
-  it("past the first row, with no sentence", () => {
-    expect(earlier("iht", "Desk voice")).toMatchObject({ refused: true, reason: null, floor: { why: null } });
+  it("past the first row, when the step is alone on it", () => {
+    expect(earlier("iht", "Desk voice")).toMatchObject({ refused: true, reason: "Already the first step", floor: { why: null } });
+  });
+
+  it("never for a step that shares the first row: it moves onto a row of its own above it", () => {
+    const placed = placedOf("cli");
+    const list = byTitle("cli", "List every config read and its default").step.id;
+    const summary = byTitle("cli", "Summarise the 40 config issues").step.id;
+    const moved = movedTo(moveStep(placed, list, -1));
+    expect([moved[list], moved[summary]]).toEqual([1, 2]);
   });
 
   it("lets a step that shares a row move onto its own row, then join the row above", () => {
@@ -279,6 +300,55 @@ describe("Later then Earlier (MV-01 Part 3, test 3)", () => {
       const again = placeSteps(placed.from.steps, setMapMoments(placed.from.making as never, later), placed.from.madeBy);
       expect(movedTo(moveStep(again, id, -1))).toEqual(start);
     });
+});
+
+describe("a move that would change nothing is disabled (answer 4)", () => {
+  const later = (name: MapVisualiserName, title: string) => moveStep(placedOf(name), byTitle(name, title).step.id, 1);
+
+  it("refuses Later for a step alone on the bottom row, with its note", () => {
+    expect(later("iht", "Second-line review with the tax team")).toMatchObject({ refused: true, reason: "Already the last step" });
+    expect(later("cli", "Tag and publish to npm")).toMatchObject({ refused: true, reason: "Already the last step" });
+  });
+
+  it("lets a step that shares the bottom row move onto a row of its own below it", () => {
+    const placed = placedOf("launch");
+    const captions = byTitle("launch", "Six captions with alt text").step.id;
+    const posts = byTitle("launch", "Six square posts").step.id;
+    const moved = movedTo(moveStep(placed, captions, 1));
+    expect([moved[posts], moved[captions]]).toEqual([6, 7]);
+  });
+
+  it("refuses Later, with no note, when the next box is held below the step anyway", () => {
+    expect(later("newsletter", "Pull the new episode and its show notes")).toMatchObject({ refused: true, reason: null });
+  });
+
+  for (const name of MAP_VISUALISER_NAMES)
+    it(`never offers ${name} a move that leaves the stored moments as they are`, () => {
+      const placed = placedOf(name);
+      const start = Object.fromEntries(placed.list.map((p) => [p.step.id, p.moment]));
+      for (const p of placed.list)
+        for (const dir of [-1, 1] as const) {
+          const move = moveStep(placed, p.step.id, dir);
+          if (!move.refused) expect(movedTo(move), `${p.step.title} ${dir}`).not.toEqual(start);
+          else if (dir === 1) {
+            // A disabled Later writes nothing: the draft keeps the moments it had, and they place as before.
+            const kept = placeSteps(placed.from.steps, setMapMoments(placed.from.making as never, start), placed.from.madeBy);
+            expect(Object.fromEntries(kept.list.map((q) => [q.step.id, q.moment]))).toEqual(start);
+            expect([MOMENT_MAP_COPY.notLater, null]).toContain(move.reason);
+          }
+        }
+    });
+});
+
+describe("a session holding only a system prompt (answer 1)", () => {
+  it("places the system prompt as its box's tile, so the box is on the Map", () => {
+    const placed = placedOf("newsletter");
+    const voice = byTitle("newsletter", "The newsletter's voice");
+    const houseStyle = (MAP_VISUALISER_BUILDS.newsletter.build.making.session_order as string[])[1];
+    expect(voice.step.kind).toBe("system_prompt");
+    expect(voice.session).toBe(houseStyle);
+    expect(placed.order).toContain(houseStyle);
+  });
 });
 
 describe("placing a malformed build (MV-01 Part 3, test 4)", () => {

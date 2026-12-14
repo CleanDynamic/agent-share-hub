@@ -32,6 +32,9 @@ export function makeBuild(spec: BuildSpec) {
       const uses = (st.uses ?? []).map((name) => named.get(name)).filter(Boolean).map((node_id) => ({ kind: "output", node_id }));
       const payload: Record<string, unknown> = { session: k, ...(st.extra ?? {}) };
       if (st.kind === "prompt" || st.kind === "system_prompt") Object.assign(payload, { model: s.model, text: st.text ?? st.title, uses });
+      // MV-01 answer 1: a system prompt added from Add is a tile (`step: true`, CA-15 P9), so the List and the Map both draw it,
+      // even in a session that holds nothing else (the newsletter's House style).
+      if (st.kind === "system_prompt") payload.step = true;
       if (st.kind === "eval_run") Object.assign(payload, { tested: st.text ?? st.title, passing: "Every case passes", status: "pass", uses });
       if (st.kind === "manual_step") Object.assign(payload, { text: st.text ?? st.title, tool: s.tool });
       if (st.kind === "dataset") Object.assign(payload, { step: true, description: st.text ?? st.title, format: "csv", columns: ["id", "value"] });
