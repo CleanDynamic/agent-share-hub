@@ -10,7 +10,11 @@
    picture beside its title. A box is its fill on the Map's background; a tile is the composer's `StepTile`, compact until
    opened, in the page's own theme (CS-16). The Map scrolls inside its own frame, never sideways.
 
-   File tabs (MV-03), the same-time line and the bar (MV-04), the phone's fit (MV-05) and the editor (MV-07) come later. */
+   MV-03: a file a later step takes in is a tab, in one colour, on the bottom edge of the step that made it and on the top edge of
+   each step that takes it in (`EdgeTabs`, README decision 4). An output nobody takes in stays a "Made" chip under its tile. A
+   tab sits on the tile's border in the tile's theme, the page's (CS-16), so its ink is the page theme's.
+
+   The same-time line and the bar (MV-04), the phone's fit (MV-05) and the editor (MV-07) come later. */
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -23,11 +27,15 @@ import { MOMENT_MAP_COPY, mapBoxesOf, mapCanvasOf, placeSteps, type MapBox, type
 import { signedMediaUrl } from "@/lib/build/media";
 import { MAP_TILE_PARTS } from "@/lib/build/mapLayout";
 import { t } from "@/lib/theme/tokens";
+import { tabsReach } from "@/lib/build/edgeStack";
+import { stepsNote } from "@/lib/build/stepsNote";
+import type { ThemeKey } from "@/lib/theme/resolve";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
-import { DEFAULT_FILL, canvasScope, fillFor, inkFor, themeScope } from "@/pages/site/compose/canvasRecipes";
+import { DEFAULT_FILL, canvasScope, fileInk, fillFor, inkFor, themeScope } from "@/pages/site/compose/canvasRecipes";
 import { StepTile } from "@/pages/site/compose/StepTile";
 
 import type { BuildStepsView } from "./buildModel";
+import { EdgeTabs } from "./EdgeTabs";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
 import { useSharedSelection } from "./readerSelection";
 
@@ -40,6 +48,35 @@ export interface MomentMapProps {
 }
 
 type Placed = PlacedStep<Step>;
+
+/** What a step takes in that another step made, and the steps an output goes on to: the Map's file tabs. */
+interface Handoff {
+  /** By the step that takes them in: each output, its name and the number of the step that made it. */
+  takes: Map<string, { id: string; name: string; from: number }[]>;
+  /** By output: the numbers of the steps that take it in. */
+  usedIn: Map<string, number[]>;
+  /** By output: its colour's place, in the order the outputs are first taken in. */
+  colour: Map<string, number>;
+}
+
+/** The Map's file tabs, from the placement: an output's colour is its place in moment order of first use. */
+function handoffOf(placed: { list: readonly Placed[]; madeBy: ReadonlyMap<string, string> }): Handoff {
+  const momentOf = new Map(placed.list.map((p) => [p.step.id, p.moment]));
+  const nameOf = new Map(placed.list.flatMap((p) => p.outputs.map((o) => [o.id, o.name] as const)));
+  const takes: Handoff["takes"] = new Map();
+  const usedIn: Handoff["usedIn"] = new Map();
+  const colour: Handoff["colour"] = new Map();
+  for (const p of [...placed.list].sort((a, b) => a.moment - b.moment))
+    for (const id of p.inputs) {
+      const maker = placed.madeBy.get(id);
+      if (!maker || maker === p.step.id || !nameOf.has(id)) continue;
+      takes.set(p.step.id, [...(takes.get(p.step.id) ?? []), { id, name: nameOf.get(id) as string, from: momentOf.get(maker) ?? 0 }]);
+      const at = usedIn.get(id) ?? [];
+      if (!at.includes(p.moment)) usedIn.set(id, [...at, p.moment].sort((x, y) => x - y));
+      if (!colour.has(id)) colour.set(id, colour.size);
+    }
+  return { takes, usedIn, colour };
+}
 
 /** One row of boxes: the sessions that start on it, side by side. */
 interface Stage {
@@ -73,7 +110,7 @@ function usePicture(path: string | undefined): string | undefined {
   return direct ?? (signed && signed.path === path ? signed.url : undefined);
 }
 
-export function MomentMap({ view, onRead }: MomentMapProps) {
+export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   const making = view.making;
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const madeBy = useMemo(() => {
@@ -87,7 +124,9 @@ export function MomentMap({ view, onRead }: MomentMapProps) {
   const boxes = useMemo(() => mapBoxesOf(making), [making]);
   const canvas = mapCanvasOf(making);
   const groups = useMemo(() => new Map<string, SessionGroup>((view.map.groups ?? []).map((group) => [groupKey(group), group])), [view.map.groups]);
-  const tileScope = themeScope(useResolvedTheme());
+  const pageTheme = useResolvedTheme();
+  const tileScope = themeScope(pageTheme);
+  const handoff = useMemo(() => handoffOf(placed), [placed]);
   /* A tile picked here is picked on the build page too (BP-06), so Details beside the Map follows it. */
   const shared = useSharedSelection();
   const pick = useCallback((id: string) => shared?.select(id), [shared]);
@@ -121,7 +160,7 @@ export function MomentMap({ view, onRead }: MomentMapProps) {
   const byKey = (key: string) => placed.list.filter((p) => p.session === key);
   const numberOf = (key: string) => groups.get(key)?.number ?? placed.order.indexOf(key) + 1;
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
-    <MapTile key={p.step.id} placed={p} steps={steps} align={align} open={expanded.has(p.step.id)} selected={shared?.selectedId === p.step.id} onPick={pick} onToggle={() => toggle(p.step.id)} onRead={onRead} scope={tileScope} />
+    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={shared?.selectedId === p.step.id} onPick={pick} onToggle={() => toggle(p.step.id)} onRead={onRead} scope={tileScope} />
   );
 
   const drawn: ReactNode[] = [];
@@ -180,7 +219,7 @@ export function MomentMap({ view, onRead }: MomentMapProps) {
     );
   });
 
-  return (
+  const frame = (
     <section
       data-moment-map=""
       data-map-scroll=""
@@ -189,6 +228,30 @@ export function MomentMap({ view, onRead }: MomentMapProps) {
     >
       {drawn}
     </section>
+  );
+  if (phone || handoff.colour.size === 0) return frame;
+  return (
+    <div data-moment-map-wrap="" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <MapKey theme={pageTheme} />
+      {frame}
+    </div>
+  );
+}
+
+/** The key: two outlined tabs in one colour, "Same colour: made here, used there". MV-04 sets it under the bar. */
+function MapKey({ theme }: { theme: ThemeKey }) {
+  const k = M.keyTab;
+  const ink = fileInk(0, theme);
+  return (
+    <div data-map-key="" style={{ display: "flex", justifyContent: "flex-end", padding: "0 6px" }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FIGTREE, fontSize: textStep.meta, color: t.label, whiteSpace: "nowrap" }}>
+        <svg width={k.width * 2 + 8} height={k.height + 4} aria-hidden="true">
+          <rect x={1} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
+          <rect x={k.width + 7} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
+        </svg>
+        {MOMENT_MAP_COPY.keyTabs}
+      </span>
+    </div>
   );
 }
 
@@ -274,15 +337,23 @@ function Hatch() {
   );
 }
 
-/** One step on the Map: the composer's tile with its moment as the badge, compact until opened, then what it made and what was sent with it. */
-function MapTile({ placed, steps, align, open, selected, onToggle, onPick, onRead, scope }: { placed: Placed; steps: readonly Step[]; align: MapBoxAlign; open: boolean; selected: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; scope: CSSProperties }) {
+/**
+ * One step on the Map: the composer's tile with its moment as the badge, compact until opened. What it takes in from another
+ * step is a tab on its top edge; an output a later step takes in, a tab on its bottom edge; under it, what was sent with it
+ * and what it made that nobody takes in.
+ */
+function MapTile({ placed, steps, handoff, theme, align, open, selected, onToggle, onPick, onRead, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; scope: CSSProperties }) {
   const { step, outputs, sentWith } = placed;
   const sent = sentWith.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => Boolean(s));
+  const inkOf = (id: string) => fileInk(handoff.colour.get(id) ?? 0, theme);
+  const takes = handoff.takes.get(step.id) ?? [];
+  const carried = outputs.filter((o) => handoff.usedIn.has(o.id));
+  const kept = outputs.filter((o) => !handoff.usedIn.has(o.id));
   return (
     <div data-tile-wrap={step.id} data-moment={placed.moment} style={{ padding: `${M.tileGap / 2}px 0`, display: "flex", flexDirection: "column", alignItems: justifyOf(align), minWidth: 0 }}>
       <div style={{ width: align === "full" ? "100%" : M.narrow, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <div
-          style={{ position: "relative", ...scope }}
+          style={{ position: "relative", ...scope, marginTop: tabsReach(takes.length) + (takes.length > 0 ? 2 : 0), marginBottom: tabsReach(carried.length) + (carried.length > 0 ? 4 : 0) }}
           onDoubleClick={() => onRead(step.id)}
           onKeyDown={(event) => {
             /* Enter on the tile's card reads it, whatever its kind, as a double click does. */
@@ -290,6 +361,12 @@ function MapTile({ placed, steps, align, open, selected, onToggle, onPick, onRea
             if (event.key === "Enter" && (card.getAttribute("data-node-id") ?? card.getAttribute("data-tile-id")) === step.id) onRead(step.id);
           }}
         >
+          {takes.length > 0 ? (
+            <EdgeTabs edge="top" label={MOMENT_MAP_COPY.uses} tabs={takes.map((r) => ({ key: `u-${r.id}`, name: r.name, note: MOMENT_MAP_COPY.step(r.from), colour: inkOf(r.id) }))} />
+          ) : null}
+          {carried.length > 0 ? (
+            <EdgeTabs edge="bottom" label={MOMENT_MAP_COPY.usedIn} tabs={carried.map((o) => ({ key: `m-${o.id}`, name: o.name, note: MOMENT_MAP_COPY.usedInSteps(stepsNote(handoff.usedIn.get(o.id) ?? [])), colour: inkOf(o.id) }))} />
+          ) : null}
           {/* A compact agent or team is cut to one tile's height: its prompts open with the tile. */}
           <div data-compact={open ? "false" : "true"} style={{ borderRadius: 12, ...(!open && (step.kind === "agent" || step.kind === "team") ? { maxHeight: M.compactMax, overflow: "hidden" } : null) }}>
             <StepTile tile={{ step }} steps={steps} show={open ? MAP_TILE_PARTS : []} badge={String(placed.moment)} selected={selected} onSelect={onPick} />
@@ -307,12 +384,12 @@ function MapTile({ placed, steps, align, open, selected, onToggle, onPick, onRea
             </span>
           </button>
         </div>
-        {sent.length + outputs.length > 0 ? (
+        {sent.length + kept.length > 0 ? (
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: M.chip.gap, padding: "6px 2px 0" }}>
             {sent.map((s) => (
               <Chip key={`w-${s.id}`} label={MOMENT_MAP_COPY.with} name={s.title ?? s.defaultTitle} />
             ))}
-            {outputs.map((o) => (
+            {kept.map((o) => (
               <Chip key={`o-${o.id}`} id={o.id} label={MOMENT_MAP_COPY.made} name={o.name} />
             ))}
           </div>
