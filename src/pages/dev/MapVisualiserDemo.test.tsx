@@ -46,6 +46,13 @@ describe("/dev/map-visualiser", () => {
     expect(main.dataset.shot).toBe("whole");
   });
 
+  it.each(MAP_VISUALISER_NAMES)("MV-02: ?shot=map draws %s through MomentMap", (name) => {
+    const { container } = open(`/dev/map-visualiser?build=${name}&shot=map`);
+    expect(container.querySelector("[data-moment-map]")).toBeTruthy();
+    expect(screen.queryByTestId("reader-map")).toBeNull();
+    expect(container.querySelectorAll("[data-map-box]").length).toBeGreaterThanOrEqual(2);
+  });
+
   it("changes build from the picker", () => {
     open("/dev/map-visualiser");
     fireEvent.change(screen.getByTestId("map-visualiser-build"), { target: { value: "cli" } });

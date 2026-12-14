@@ -264,6 +264,8 @@ export interface BuildStepsView {
   groups?: readonly SessionGroup[];
   /** CA-17: `builds.making` as stored, for the parts, their labels and the map's settings. */
   making?: unknown;
+  /** MV-02: output id to the id of the step that made it, files and code alike (`madeByOfNodes`). */
+  madeBy?: Readonly<Record<string, string>>;
   /** SW-05 Part 3: what each session built, drawn below its steps, unnumbered. */
   built?: readonly ReaderBuilt[];
   /** SW-05 Part 1: each session's Setup row, by the session's key. */

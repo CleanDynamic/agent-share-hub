@@ -1,0 +1,41 @@
+/* MV-02: the Map's measures (design/prompts/mv-series/source/MomentMap.tsx.txt). Colours are tokens, read where they are drawn. */
+import type { MapPictureSize } from "@/lib/build/mapMoments";
+
+export const MOMENT_MAP = {
+  /** Inside a box, around its head and tiles. */
+  pad: 20,
+  /** Between two boxes side by side, and between one row of boxes and the next. */
+  gutter: 24,
+  /** Between two tiles in a box. */
+  tileGap: 10,
+  /** A part's heading sits this far in from the Map's edge. */
+  partIndent: 36,
+  /** The frame the Map scrolls in. */
+  frameRadius: 18,
+  framePad: 24,
+  frameMaxHeight: "min(76vh, 1000px)",
+  boxRadius: 16,
+  /** The harness's square in a box head, and its mark. */
+  markBox: 32,
+  markRadius: 8,
+  mark: 20,
+  /** The hatched corner of a box. */
+  hatch: 34,
+  pictureRadius: 6,
+  /** A stacked box's picture, beside its title: at most this tall, and at most this share of the head. */
+  stackedPicture: { s: 64, m: 88, l: 120 } satisfies Record<MapPictureSize, number>,
+  stackedPictureWidth: "34%",
+  /** A box alone on its row: its picture's share of the aside. */
+  asidePicture: { s: "60%", m: "80%", l: "100%" } satisfies Record<MapPictureSize, string>,
+  /** Decision 6: a single-session stage, steps : description and picture. */
+  alone: "minmax(0, 1.7fr) minmax(0, 1fr)",
+  /** A tile not set to Full: its width across the box. */
+  narrow: "min(100%, max(340px, 66%))",
+  /** A compact agent or team tile is cut to this height. */
+  compactMax: 92,
+  /** The expand button on a tile's top-right corner. */
+  expand: { inset: 8, width: 26, height: 24, radius: 6, glyph: 14 },
+  /** A "Made" or "Sent with" chip under a tile. */
+  chip: { height: 24, radius: 6, gap: 6, pad: 8 },
+  descriptionMax: 560,
+} as const;

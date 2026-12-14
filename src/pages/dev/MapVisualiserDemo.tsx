@@ -3,8 +3,8 @@
    (`readerViewOf`). MV-02 to MV-07 screenshot this page as the Map changes.
 
    DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. `?build=iht|newsletter|cli|launch` picks the build (the IHT
-   desk calculator when absent or unknown), `?theme=noon|dusk` the theme. `?shot=` is reserved for the later prompts' pictures:
-   it is read and carried on the page as `data-shot`, and changes nothing yet. Nothing is written. */
+   desk calculator when absent or unknown), `?theme=noon|dusk` the theme. `?shot=` is carried on the page as `data-shot`;
+   MV-02: `?shot=map` draws the series' Map (`MomentMap`) in place of `ReaderMap`. Nothing is written. */
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -17,6 +17,7 @@ import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
+import { MomentMap } from "@/pages/site/build/MomentMap";
 import ReaderMap from "@/pages/site/build/ReaderMap";
 import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { readerViewOf } from "@/pages/site/build/readerView";
@@ -50,6 +51,7 @@ export default function MapVisualiserDemo() {
   const theme = useDesignTheme();
   const [params, setParams] = useSearchParams();
   const asked = params.get("build");
+  const shot = params.get("shot");
   const name: MapVisualiserName = isName(asked) ? asked : "iht";
   const view = useMemo(() => viewOf(name), [name]);
   const phone = useIsPhone();
@@ -70,7 +72,7 @@ export default function MapVisualiserDemo() {
       data-design-page="map-visualiser"
       data-design-theme={theme}
       data-build={name}
-      data-shot={params.get("shot") ?? undefined}
+      data-shot={shot ?? undefined}
       style={{ minHeight: "100vh", background: t.bg, color: t.text, fontFamily: FIGTREE, padding: phone ? space[3] : space[6], boxSizing: "border-box", display: "flex", flexDirection: "column", gap: space[4] }}
     >
       <label style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: textStep.body, color: t.text2 }}>
@@ -98,7 +100,11 @@ export default function MapVisualiserDemo() {
       {view ? (
         <ReaderSelectionProvider>
           <div style={{ minWidth: 0 }}>
-            <ReaderMap key={name} view={view} announce={() => undefined} onRead={setOpened} onPick={setPicked} phone={phone} selected={picked ? [picked] : undefined} />
+            {shot === "map" ? (
+              <MomentMap key={name} view={view} phone={phone} onRead={setOpened} />
+            ) : (
+              <ReaderMap key={name} view={view} announce={() => undefined} onRead={setOpened} onPick={setPicked} phone={phone} selected={picked ? [picked] : undefined} />
+            )}
           </div>
         </ReaderSelectionProvider>
       ) : (
