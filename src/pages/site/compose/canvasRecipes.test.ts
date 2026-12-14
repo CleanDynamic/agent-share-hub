@@ -4,7 +4,7 @@ import { MAP_FILLS } from "@/lib/build/mapLayout";
 import { contrast, over, parse } from "@/lib/theme/luminance";
 import { resolveToken } from "@/lib/theme/resolve";
 
-import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, backgroundOf, canvasReadable, canvasScope, fillFor, inkFor, themeScope, type CanvasBackground } from "./canvasRecipes";
+import { BOX_EXPLANATION, BOX_TITLE, CANVAS_BACKGROUNDS, FILE_COLOURS, fileInk, backgroundOf, canvasReadable, canvasScope, fillFor, inkFor, themeScope, type CanvasBackground } from "./canvasRecipes";
 
 const PRESETS = Object.keys(CANVAS_BACKGROUNDS) as CanvasBackground[];
 /** A token's value in the ink's theme, on a ground: composited first when it is translucent. */
@@ -81,5 +81,24 @@ describe("CS-16: a tile reads the page's theme, whatever the paint", () => {
     expect(noon.colorScheme).toBe("light");
     expect((canvasScope("grey") as Record<string, string>)["--text"]).not.toBe(noon["--text"]);
     expect((themeScope("dusk") as Record<string, string>)["--text"]).toBe(resolveToken("dusk", "text"));
+  });
+});
+
+describe("file colours (MV-03)", () => {
+  it("six pairs, each ink reaching 3:1 on the tile and on the tab's ground in its theme", () => {
+    expect(FILE_COLOURS).toHaveLength(6);
+    for (const [index] of FILE_COLOURS.entries())
+      for (const theme of ["dusk", "noon"] as const)
+        for (const token of ["module", "bg"]) {
+          const ground = resolveToken(theme, token);
+          const opaque = parse(ground)[3] === 1 ? ground : over(ground, resolveToken(theme, "bg"));
+          expect(contrast(fileInk(index, theme), opaque), `${theme} ${index} on ${token}`).toBeGreaterThanOrEqual(3);
+        }
+  });
+
+  it("picks the Dusk ink first and the Noon ink second, wrapping past six", () => {
+    expect(fileInk(0, "dusk")).toBe(FILE_COLOURS[0][0]);
+    expect(fileInk(0, "noon")).toBe(FILE_COLOURS[0][1]);
+    expect(fileInk(7, "noon")).toBe(FILE_COLOURS[1][1]);
   });
 });

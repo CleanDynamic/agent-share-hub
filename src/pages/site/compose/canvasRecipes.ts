@@ -92,6 +92,26 @@ export function fillFor(fill: MapFill, background: string): string {
   return over(`rgba(${tint.hue.join(",")},${alpha})`, ground);
 }
 
+/**
+ * MV-03 (README decision 4): the six file colours, each a pair, the Dusk ink first and the Noon ink second. A file a later step
+ * takes in keeps one across the build: its tab on the step that made it and on each step that takes it in, on the Map and the
+ * List. The one place a component's colour is not a token: a test holds each ink to 3:1 on the tile and the tab's ground.
+ */
+export const FILE_COLOURS = [
+  ["#5DCAA5", "#0F6E56"],
+  ["#F0997B", "#993C1D"],
+  ["#AFA9EC", "#534AB7"],
+  ["#EF9F27", "#854F0B"],
+  ["#85B7EB", "#185FA5"],
+  ["#ED93B1", "#993556"],
+] as const satisfies readonly (readonly [string, string])[];
+
+/** A file's ink: its index in the order files are first taken in, for the theme of the surface it sits on. */
+export function fileInk(index: number, theme: ThemeKey): string {
+  const pair = FILE_COLOURS[((index % FILE_COLOURS.length) + FILE_COLOURS.length) % FILE_COLOURS.length];
+  return theme === "dusk" ? pair[0] : pair[1];
+}
+
 /** A token's value in a theme, on a ground: composited over it first when it is translucent. */
 function tokenOn(theme: ThemeKey, token: string, ground: string): string {
   const value = resolveToken(theme, token);
