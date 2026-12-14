@@ -83,3 +83,20 @@ Every step window outside the composer is drawn by the build page's `BuildSteps`
 The post composer's own windows (`NewPostWindow`, `AttachPicker`, `ReferencePicker`, `LinkPanel`, `EditMediaDialog`, `MediaViewer`, `AltSheet`) are not step windows and are left alone.
 
 On a phone, `FullPromptWindow` keeps its Back and Next in the footer and `stepSheetStyle`'s safe-area padding; `PartWindow` is a sheet from the same recipe; both draw the eyebrow, title and place line, without the arrows (the sheet's own Back and Next move).
+
+## Part 4: pictures and checks
+
+Every window in WD-00's table, plus the WD fixture's states, is filmed into `design/audits/wd/wd-01/` at 1440 and 390, Dusk and Exhibition (288 pictures, names as in `wd-00/`), to set beside `design/reference/step-windows/today/` and `proposed/`. The checks below were measured in the browser at 1440 Dusk (the header's eyebrow, title size and weight, place line height in lines, header squares and their size, footer status and buttons, filled buttons, any Cancel) and read off the pictures for the rest.
+
+| Check | What it asks | Result | Where it does not hold yet |
+|---|---|---|---|
+| A-01 | The eyebrow reads "[n] · [Kind]" | Partly | Every step's window holds ("1.2 · Dataset · Part of Step 1", "4 · Check"). Adding windows have no eyebrow: they do not know their step until saved. Result windows say "Result" with no number (a result is not a step). The progression edit windows add " · Review" on the last screen. |
+| A-02 | The title is 20/500 and shows in full | Holds | Every frame measures 20/500 and wraps (the prompt's title field is 20/500 too; the tool measured its hidden accessible title, 13/400). `wd-prompt-*-long` shows the long title in full. |
+| A-03 | The meta line runs full width | Holds | Every place line is one line at 440. |
+| A-04 | Previous, next and close on row 1, 32 squares, right-aligned | Partly | Holds for every step window opened from the List, composer or build page. Adding windows have close only (by design). Windows opened with no List (`connected?shot=windows&window=edit-*`, `part-agent`, `part-result`) have close only, as their demos pass no steps. |
+| A-05 | The arrows follow List order and dim at the ends | Partly | Edit windows, `PartWindow` and the progression windows move in List order, and the first and last steps dim the glyph only (`wd-prompt-*`, `wd-session-reader`, `wd-tool-*`). The prompt window's arrows still move between prompts only (B-14): its "Step n of m" counts List order, its arrows do not yet. |
+| A-26 | Status left, one action right | Partly | ModalShell, prompt and part windows hold. The progression windows keep Back (and Skip on optional questions) beside the action, with no status on the left. |
+| A-27 | A filled button only for a committing action, at most once | Holds | Only Add, and Save on an adding progression's last screen, are filled; never more than one. No window has Cancel. |
+| A-28 | One save model and the same status words | Open | The prompt window writes as it goes ("Saved"); every other edit window saves with Save ("Required fields complete"). WD-00's decision D5 (autosave and status) is not WD-01's to make. |
+
+Tests: `src/pages/dev/windowShell.test.tsx` (each frame's title 20/500 and section head 17/500; no Cancel; one filled button at most; previous dimmed at the first step, saying "No earlier step"), `src/lib/build/windowPlace.test.ts`, and the frame tests updated.
