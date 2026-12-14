@@ -136,3 +136,88 @@ WD-03 changes each one.
 - Part 1: `src/dev/fixtures/wd.ts` and `/dev/kit/pages/sandbox?build=wd` (`WdDemo.tsx`, `WD_WINDOW_STATES`) -> verified by: `src/dev/fixtures/wd.test.ts` (nine steps in one Claude Code session; 1.2, 1.3, 1.4 sent with Step 1; the words; routing-plan.md taken in by Steps 2 and 5; the datasets in today's keys, accepted by `cleanExtras`; the second dataset's link, licence and use) and `WdDemo.test.tsx` (the List, and every state opens a window).
 - Part 2: every window above at 1440 and 390, Dusk and Exhibition, in `design/audits/wd/wd-00/` -> verified by: the filming script's log (every picture has its window open) and the side-by-side table below.
 - Checks: `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## Part 2: baseline pictures
+
+Every window above, and every WD window state, at 1440 and 390, Dusk and Exhibition: 69 windows, 276 pictures in `wd-00/`, named `<window>-<dusk|exhibition>-<1440|390>.jpg`, each a full viewport (1440 × 900, 390 × 844). Every picture was checked to have its window open.
+
+**What has changed since 11 December 2026: nothing.** The 40 windows are the same size and draw the same pixels as `today/` (Part 0 step 2); the only difference is the focus box the references draw round a progression's first heading (F-10).
+
+### The 40 windows beside `today/` (Dusk, 1440)
+
+| Window | `today/`, 11 December 2026 | Main now |
+| --- | --- | --- |
+| `builder-edit-agent` | ![today](../../reference/step-windows/today/builder-edit-agent.jpg) | ![now](wd-00/builder-edit-agent-dusk-1440.jpg) |
+| `builder-edit-check` | ![today](../../reference/step-windows/today/builder-edit-check.jpg) | ![now](wd-00/builder-edit-check-dusk-1440.jpg) |
+| `builder-edit-code` | ![today](../../reference/step-windows/today/builder-edit-code.jpg) | ![now](wd-00/builder-edit-code-dusk-1440.jpg) |
+| `builder-edit-dataset` | ![today](../../reference/step-windows/today/builder-edit-dataset.jpg) | ![now](wd-00/builder-edit-dataset-dusk-1440.jpg) |
+| `builder-edit-decision` | ![today](../../reference/step-windows/today/builder-edit-decision.jpg) | ![now](wd-00/builder-edit-decision-dusk-1440.jpg) |
+| `builder-edit-manual` | ![today](../../reference/step-windows/today/builder-edit-manual.jpg) | ![now](wd-00/builder-edit-manual-dusk-1440.jpg) |
+| `builder-edit-prompt` | ![today](../../reference/step-windows/today/builder-edit-prompt.jpg) | ![now](wd-00/builder-edit-prompt-dusk-1440.jpg) |
+| `builder-edit-repo` | ![today](../../reference/step-windows/today/builder-edit-repo.jpg) | ![now](wd-00/builder-edit-repo-dusk-1440.jpg) |
+| `builder-edit-result` | ![today](../../reference/step-windows/today/builder-edit-result.jpg) | ![now](wd-00/builder-edit-result-dusk-1440.jpg) |
+| `builder-edit-retrieval` | ![today](../../reference/step-windows/today/builder-edit-retrieval.jpg) | ![now](wd-00/builder-edit-retrieval-dusk-1440.jpg) |
+| `builder-edit-session` | ![today](../../reference/step-windows/today/builder-edit-session.jpg) | ![now](wd-00/builder-edit-session-dusk-1440.jpg) |
+| `builder-edit-system_prompt` | ![today](../../reference/step-windows/today/builder-edit-system_prompt.jpg) | ![now](wd-00/builder-edit-system_prompt-dusk-1440.jpg) |
+| `builder-edit-team` | ![today](../../reference/step-windows/today/builder-edit-team.jpg) | ![now](wd-00/builder-edit-team-dusk-1440.jpg) |
+| `builder-edit-tool` | ![today](../../reference/step-windows/today/builder-edit-tool.jpg) | ![now](wd-00/builder-edit-tool-dusk-1440.jpg) |
+| `builder-new-agent-first` | ![today](../../reference/step-windows/today/builder-new-agent-first.jpg) | ![now](wd-00/builder-new-agent-first-dusk-1440.jpg) |
+| `builder-new-agent-review` | ![today](../../reference/step-windows/today/builder-new-agent-review.jpg) | ![now](wd-00/builder-new-agent-review-dusk-1440.jpg) |
+| `builder-new-check-first` | ![today](../../reference/step-windows/today/builder-new-check-first.jpg) | ![now](wd-00/builder-new-check-first-dusk-1440.jpg) |
+| `builder-new-check-review` | ![today](../../reference/step-windows/today/builder-new-check-review.jpg) | ![now](wd-00/builder-new-check-review-dusk-1440.jpg) |
+| `builder-new-code` | ![today](../../reference/step-windows/today/builder-new-code.jpg) | ![now](wd-00/builder-new-code-dusk-1440.jpg) |
+| `builder-new-dataset` | ![today](../../reference/step-windows/today/builder-new-dataset.jpg) | ![now](wd-00/builder-new-dataset-dusk-1440.jpg) |
+| `builder-new-decision` | ![today](../../reference/step-windows/today/builder-new-decision.jpg) | ![now](wd-00/builder-new-decision-dusk-1440.jpg) |
+| `builder-new-manual-first` | ![today](../../reference/step-windows/today/builder-new-manual-first.jpg) | ![now](wd-00/builder-new-manual-first-dusk-1440.jpg) |
+| `builder-new-manual-review` | ![today](../../reference/step-windows/today/builder-new-manual-review.jpg) | ![now](wd-00/builder-new-manual-review-dusk-1440.jpg) |
+| `builder-new-prompt` | ![today](../../reference/step-windows/today/builder-new-prompt.jpg) | ![now](wd-00/builder-new-prompt-dusk-1440.jpg) |
+| `builder-new-repo` | ![today](../../reference/step-windows/today/builder-new-repo.jpg) | ![now](wd-00/builder-new-repo-dusk-1440.jpg) |
+| `builder-new-result` | ![today](../../reference/step-windows/today/builder-new-result.jpg) | ![now](wd-00/builder-new-result-dusk-1440.jpg) |
+| `builder-new-retrieval` | ![today](../../reference/step-windows/today/builder-new-retrieval.jpg) | ![now](wd-00/builder-new-retrieval-dusk-1440.jpg) |
+| `builder-new-session-first` | ![today](../../reference/step-windows/today/builder-new-session-first.jpg) | ![now](wd-00/builder-new-session-first-dusk-1440.jpg) |
+| `builder-new-session-review` | ![today](../../reference/step-windows/today/builder-new-session-review.jpg) | ![now](wd-00/builder-new-session-review-dusk-1440.jpg) |
+| `builder-new-system-prompt` | ![today](../../reference/step-windows/today/builder-new-system-prompt.jpg) | ![now](wd-00/builder-new-system-prompt-dusk-1440.jpg) |
+| `builder-new-team-first` | ![today](../../reference/step-windows/today/builder-new-team-first.jpg) | ![now](wd-00/builder-new-team-first-dusk-1440.jpg) |
+| `builder-new-team-review` | ![today](../../reference/step-windows/today/builder-new-team-review.jpg) | ![now](wd-00/builder-new-team-review-dusk-1440.jpg) |
+| `builder-new-tool-first` | ![today](../../reference/step-windows/today/builder-new-tool-first.jpg) | ![now](wd-00/builder-new-tool-first-dusk-1440.jpg) |
+| `builder-new-tool-review` | ![today](../../reference/step-windows/today/builder-new-tool-review.jpg) | ![now](wd-00/builder-new-tool-review-dusk-1440.jpg) |
+| `reader-check` | ![today](../../reference/step-windows/today/reader-check.jpg) | ![now](wd-00/reader-check-dusk-1440.jpg) |
+| `reader-code` | ![today](../../reference/step-windows/today/reader-code.jpg) | ![now](wd-00/reader-code-dusk-1440.jpg) |
+| `reader-dataset` | ![today](../../reference/step-windows/today/reader-dataset.jpg) | ![now](wd-00/reader-dataset-dusk-1440.jpg) |
+| `reader-prompt` | ![today](../../reference/step-windows/today/reader-prompt.jpg) | ![now](wd-00/reader-prompt-dusk-1440.jpg) |
+| `reader-repo` | ![today](../../reference/step-windows/today/reader-repo.jpg) | ![now](wd-00/reader-repo-dusk-1440.jpg) |
+| `reader-session` | ![today](../../reference/step-windows/today/reader-session.jpg) | ![now](wd-00/reader-session-dusk-1440.jpg) |
+
+### The WD build's windows
+
+Not in `today/`, so with no picture to compare: the states of `/dev/kit/pages/sandbox?build=wd&window=<state>` (filed as `wd-<state>`) and the two new `WINDOW_KEYS` (`connected-wd-agent`, `connected-wd-file`).
+
+- `connected-wd-agent`
+- `connected-wd-file`
+- `wd-agent-builder`
+- `wd-agent-reader`
+- `wd-check-builder`
+- `wd-check-reader`
+- `wd-code-builder`
+- `wd-code-reader`
+- `wd-dataset-builder`
+- `wd-dataset-new`
+- `wd-dataset-reader`
+- `wd-dataset2-builder`
+- `wd-dataset2-reader`
+- `wd-decision-builder`
+- `wd-decision-reader`
+- `wd-file-reader`
+- `wd-manual-builder`
+- `wd-manual-reader`
+- `wd-prompt-builder`
+- `wd-prompt-builder-long`
+- `wd-prompt-reader`
+- `wd-prompt-reader-long`
+- `wd-repo-builder`
+- `wd-repo-reader`
+- `wd-result-builder`
+- `wd-session-builder`
+- `wd-session-reader`
+- `wd-tool-builder`
+- `wd-tool-reader`
