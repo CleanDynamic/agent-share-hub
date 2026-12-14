@@ -66,15 +66,6 @@ export function dividers(
   return out;
 }
 
-/** "Output of 2 · Brand brief", "menu.pdf", "Figma": the text of an input chip. Null when what it names is gone. */
-export function inputLabel(use: Use, steps: readonly Step[], names: Readonly<Record<string, string>>): string | null {
-  if (use.kind === "output") {
-    const named = steps.flatMap((step) => [step, ...step.children]).find((step) => step.id === use.node_id);
-    return named ? `Output of ${named.number} · ${stepTitle(named)}` : null;
-  }
-  return names[use.node_id] ?? null;
-}
-
 /** The model as the card names it. */
 export const stepModel = (step: Pick<Step, "model"> & Partial<Pick<Step, "modelRun">>): string | null => (step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
 

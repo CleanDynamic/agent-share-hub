@@ -38,4 +38,8 @@ export const MOMENT_MAP = {
   /** A "Made" or "Sent with" chip under a tile. */
   chip: { height: 24, radius: 6, gap: 6, pad: 8 },
   descriptionMax: 560,
+  /** MV-03: a file tab on a tile's edge (README decision 4). Its height, overlap and reach are `edgeStack`'s. */
+  tab: { radius: 5, font: 10, pad: 6, gap: 4, nameCut: 132, nameMin: 16, inset: 12, listInset: 16 },
+  /** The key's two outlined tabs. */
+  keyTab: { width: 11, height: 8, radius: 2, stroke: 1.5 },
 } as const;

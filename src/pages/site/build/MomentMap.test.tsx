@@ -123,8 +123,57 @@ describe("MomentMap", () => {
     expect(onRead).toHaveBeenCalledWith(wrap.dataset.tileWrap);
   });
 
-  it("draws what a step made under its tile", () => {
+  it("draws what a step made that nobody takes in as a Made chip under its tile", () => {
     const { container } = draw("launch");
-    expect([...container.querySelectorAll("[data-out-chip]")].map((chip) => chip.textContent)).toContain("Madebrief.md");
+    const chips = [...container.querySelectorAll("[data-out-chip]")].map((chip) => chip.textContent);
+    expect(chips).toContain("Mademoodboard.png");
+    /* brief.md is taken in later, so it is a tab, not a chip. */
+    expect(chips).not.toContain("Madebrief.md");
+  });
+
+  /* MV-03: a file a later step takes in is a tab on the maker's bottom edge and on each taker's top edge, in one colour. */
+  it.each(MAP_VISUALISER_NAMES)("gives %s's handed-on files a tab on both ends, in one colour", (name) => {
+    const { container } = draw(name);
+    const bottoms = [...container.querySelectorAll<HTMLElement>('[data-edge-tabs="bottom"] [data-edge-tab]')];
+    const tops = [...container.querySelectorAll<HTMLElement>('[data-edge-tabs="top"] [data-edge-tab]')];
+    expect(tops.length, name).toBeGreaterThan(0);
+    for (const tab of tops) {
+      const id = (tab.dataset.edgeTab as string).slice(2);
+      const maker = bottoms.find((one) => one.dataset.edgeTab === `m-${id}`);
+      expect(maker, `${name}: ${tab.title}`).toBeTruthy();
+      expect(tab.style.color).toBe((maker as HTMLElement).style.color);
+      expect(tab.title).toMatch(/, Step \d+$/);
+    }
+    for (const tab of bottoms) expect(tab.title).toMatch(/, Used in Steps? [\d–, and]+$/);
+    /* Nobody's output is both a tab and a chip. */
+    const chipIds = [...container.querySelectorAll<HTMLElement>("[data-out-chip]")].map((chip) => chip.dataset.outChip);
+    for (const tab of bottoms) expect(chipIds).not.toContain((tab.dataset.edgeTab as string).slice(2));
+  });
+
+  it("names brief.md on the step that made it and on the steps that take it in", () => {
+    const { container } = draw("launch");
+    const maker = [...container.querySelectorAll<HTMLElement>('[data-edge-tabs="bottom"] [data-edge-tab]')].find((tab) => tab.textContent === "brief.md") as HTMLElement;
+    expect(maker.title).toMatch(/^brief\.md, Used in Steps? /);
+    expect(maker.closest("[data-tile-wrap]")).toBeTruthy();
+    const takers = [...container.querySelectorAll<HTMLElement>('[data-edge-tabs="top"] [data-edge-tab]')].filter((tab) => tab.textContent === "brief.md");
+    expect(takers.length).toBeGreaterThan(0);
+    const from = Number((maker.closest("[data-tile-wrap]") as HTMLElement).dataset.moment);
+    for (const tab of takers) expect(tab.title).toBe(`brief.md, Step ${from}`);
+  });
+
+  it("leaves room for the tabs above and below a tile, and shows the key", () => {
+    const { container } = draw("launch");
+    const tab = container.querySelector<HTMLElement>('[data-edge-tabs="top"]') as HTMLElement;
+    expect(Number.parseFloat((tab.parentElement as HTMLElement).style.marginTop)).toBeGreaterThanOrEqual(6);
+    expect(container.querySelector("[data-map-key]")?.textContent).toBe("Same colour: made here, used there");
+  });
+
+  it("opens a tab when pointed at and closes it on leave", () => {
+    const { container } = draw("launch");
+    const tab = container.querySelector<HTMLElement>("[data-edge-tab]") as HTMLElement;
+    fireEvent.mouseEnter(tab);
+    expect(tab.dataset.open).toBe("true");
+    fireEvent.mouseLeave(tab);
+    expect(tab.dataset.open).toBe("false");
   });
 });

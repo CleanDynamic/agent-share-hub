@@ -1,0 +1,104 @@
+/* MV-03 — one edge's file tabs (README decision 4; source/EdgeTabs.tsx.txt). The Map and the List draw them with this one
+   component. Centred on the tile and sitting on its border: 6px outside it, 10px on it. Up to three side by side; further rows
+   stack away from the edge, each overlapping the one before by 3px, the row on the border in front. Pointing at a tab or
+   focusing it opens it to the full name and the step it came from or goes to. */
+
+import { useState } from "react";
+
+import { MAX_ROWS, TAB_HEIGHT, TAB_OUTSIDE, TAB_STEP, tabRows, type EdgeTab } from "@/lib/build/edgeStack";
+import { t } from "@/lib/theme/tokens";
+import { DM_MONO } from "@/lib/theme/type";
+
+import { MOMENT_MAP } from "./momentMapRecipes";
+
+const T = MOMENT_MAP.tab;
+
+export interface EdgeTabsProps {
+  tabs: readonly EdgeTab[];
+  edge: "top" | "bottom";
+  /** How far in from the tile's sides the row may reach. */
+  inset?: number;
+  /** A click on a tab selects the step it points to. */
+  onSelect?: (id: string) => void;
+  label?: string;
+}
+
+export function EdgeTabs({ tabs, edge, inset = T.inset, onSelect, label }: EdgeTabsProps) {
+  const rows = tabRows(tabs);
+  const ordered = edge === "top" ? [...rows].reverse() : rows;
+  const on = `calc(100% - ${TAB_HEIGHT - TAB_OUTSIDE}px)`;
+  return (
+    <div
+      role="group"
+      data-edge-tabs={edge}
+      aria-label={label}
+      style={{ position: "absolute", ...(edge === "top" ? { bottom: on } : { top: on }), left: inset, right: inset, zIndex: 3, display: "flex", flexDirection: "column", alignItems: "center", pointerEvents: "none" }}
+    >
+      {ordered.map((row, i) => {
+        const fromEdge = edge === "top" ? ordered.length - 1 - i : i;
+        return (
+          <div
+            key={row.map((tab) => tab.key).join("|")}
+            data-tab-row={fromEdge}
+            style={{ display: "flex", gap: T.gap, justifyContent: "center", maxWidth: "100%", marginTop: i === 0 ? 0 : TAB_STEP - TAB_HEIGHT, position: "relative", zIndex: MAX_ROWS - fromEdge }}
+          >
+            {row.map((tab) => (
+              <Tab key={tab.key} tab={tab} onSelect={onSelect} />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ink = tab.colour ?? t.text2;
+  const full = tab.title ?? (tab.note ? `${tab.name}, ${tab.note}` : tab.name);
+  const selects = Boolean(onSelect && tab.open);
+  return (
+    <button
+      type="button"
+      data-hit=""
+      data-edge-tab={tab.key}
+      data-open={open ? "true" : "false"}
+      title={full}
+      aria-label={full}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (selects && tab.open) onSelect?.(tab.open);
+      }}
+      style={{
+        pointerEvents: "auto",
+        cursor: selects ? "pointer" : "default",
+        border: "none",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        height: TAB_HEIGHT,
+        padding: `0 ${T.pad}px`,
+        borderRadius: T.radius,
+        background: t.bg,
+        boxShadow: `inset 0 0 0 1px ${ink}`,
+        fontFamily: DM_MONO,
+        fontSize: T.font,
+        lineHeight: `${TAB_HEIGHT}px`,
+        color: ink,
+        whiteSpace: "nowrap",
+        minWidth: 0,
+        maxWidth: open ? "none" : T.nameCut,
+        flexShrink: open ? 0 : 1,
+        position: "relative",
+        zIndex: open ? 5 : undefined,
+      }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: T.nameMin }}>{tab.name}</span>
+      {open && tab.note ? <span style={{ color: t.text2, flexShrink: 0 }}>{tab.note}</span> : null}
+    </button>
+  );
+}
