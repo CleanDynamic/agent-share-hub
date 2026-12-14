@@ -73,7 +73,6 @@ function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void 
         event.stopPropagation();
         if (selects && tab.open) onSelect?.(tab.open);
       }}
-      onDoubleClick={(event) => event.stopPropagation()}
       style={{
         pointerEvents: "auto",
         cursor: selects ? "pointer" : "default",

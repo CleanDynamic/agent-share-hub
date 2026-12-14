@@ -150,11 +150,13 @@ const CAPPED: Record<string, { max: number; why: string }> = {
       "the same in both themes, so it cannot be a token. None is ever applied for the maker.",
   },
   "src/pages/site/compose/canvasRecipes.ts": {
-    max: 4,
+    max: 16,
     why:
       "MS-05 (MS series README Decision 10): THE MAP CANVAS'S FOUR BACKGROUND PRESETS, grey, dusk, slate and paper. They " +
       "are paint the maker picks, stored by key, and must be the same colour in both themes, so they cannot be tokens. " +
-      "Every other colour on the canvas is a token, re-declared from the theme whose ink reads on the chosen paint.",
+      "Every other colour on the canvas is a token, re-declared from the theme whose ink reads on the chosen paint. " +
+      "MV-03 (MV series README, Tokens only): FILE_COLOURS, six file colours as Dusk and Noon pairs, one named constant, " +
+      "each held to 3:1 on the tile in its theme by canvasRecipes.test.ts.",
   },
   "src/dev/fixtures/postLinks.ts": {
     max: 16,
