@@ -63,6 +63,7 @@ import { savedItemRow } from "@/pages/site/library/libraryModel";
 
 import { person, row } from "./ConnectedComments";
 import { FollowUpPlaces, TileLinkShot } from "./ConnectedGroupedFollowUp";
+import { WdWindow } from "./WdDemo";
 
 const none = () => undefined;
 const no = async () => false;
@@ -96,7 +97,7 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
 }
 
 /** The composer's List of steps, read only (the no-op handlers `StepTile.tsx` passes). */
-export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"] }) {
+export function ComposerList({ steps, groups, making, phone, selectedId, tree, rebuildMarks, names = GROUPED_NAMES }: { steps: readonly Step[]; groups: readonly SessionGroup[]; making: Making; phone: boolean; selectedId: string | null; tree?: readonly NodeTree[]; rebuildMarks?: BuildListProps["rebuildMarks"]; names?: Readonly<Record<string, string>> }) {
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups as SessionGroup[], "noon"), [making, groups]);
   const props = {
@@ -104,7 +105,7 @@ export function ComposerList({ steps, groups, making, phone, selectedId, tree, r
     steps,
     groups,
     dividers: dividers(steps as Step[], groups as SessionGroup[], {}, {}),
-    names: GROUPED_NAMES,
+    names,
     suggestions: [],
     intoResult: new Set<string>(),
     results: [],
@@ -368,15 +369,26 @@ export const WINDOW_KEYS = [
   "part-check",
   "part-session",
   "part-session-sw06a",
+  /**
+   * WD-00 (finding F-12): the reader windows of an agent step and a file, on the WD build (`WdWindow`), whose agent is a step and
+   * whose picture is sent with Step 1. `part-agent` is the agent Step 2 built, opened as the build page opens it (`built`).
+   */
+  "wd-agent",
+  "wd-file",
+  /** WD-00 follow-up: the result's reader window, made by Step 5 (Session 3). */
+  "part-result",
 ] as const;
 type WindowKey = (typeof WINDOW_KEYS)[number];
 
-const PART_OPEN: Record<string, string> = { "part-dataset": "node:g2", "part-repo": "node:g3", "part-code": "node:g9", "part-agent": "node:g10", "part-check": "node:g11" };
+const PART_OPEN: Record<string, string> = { "part-result": "node:r1", "part-dataset": "node:g2", "part-repo": "node:g3", "part-code": "node:g9", "part-agent": "node:g10", "part-check": "node:g11" };
 
 export function WindowsShot({ which }: { which: string | null }) {
   const key: WindowKey = which && (WINDOW_KEYS as readonly string[]).includes(which) ? (which as WindowKey) : "prompt-reader";
-  const { steps, groups } = useMemo(() => groupedBuild(), []);
+  const { steps, groups, tree } = useMemo(() => groupedBuild(), []);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
+  /* WD-00 follow-up: what the build page gives the window besides its steps: the pieces each session built, and the results. */
+  const built = useMemo(() => [...builtBySession(tree, steps).values()].flat(), [tree, steps]);
+  const results = useMemo(() => readerResults(tree), [tree]);
   let body: ReactNode;
   if (key === "prompt-reader") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="reader" onClose={none} onNavigate={none} />;
   else if (key === "prompt-maker") body = <FullPromptWindow steps={steps} groups={groups} names={GROUPED_NAMES} openId="g1" mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
@@ -387,6 +399,7 @@ export function WindowsShot({ which }: { which: string | null }) {
     body = <SessionDialog view={{ ...view, tool: "Claude Code", extras: { ...view.extras, approval_mode: "risky" } }} handlers={handlers} inBuild={[]} onClose={none} />;
   }
   else if (key.startsWith("edit-")) body = <TileEditDialog view={tileView(key.slice(5) as Parameters<typeof tileView>[0], "full")} handlers={handlers} inBuild={[]} onClose={none} />;
+  else if (key.startsWith("wd-")) return <WdWindow state={`${key.slice(3)}-reader`} />;
   else if (key === "part-session-sw06a") {
     // SW-06a: Session 2 with the reviewer mode, whose note Claude Code gives, and the access it had.
     const shown = groups.map((group, at) => (at === 1 ? { ...group, extras: { ...group.extras, approval_mode: "reviewer" as const, access: [{ system: "code" as const, scope: "write" as const }, { system: "prod_logs" as const, scope: "read" as const }] } } : group));
@@ -394,7 +407,7 @@ export function WindowsShot({ which }: { which: string | null }) {
   }
   else {
     const open = key === "part-session" ? `session:${groupKey(groups[1])}` : PART_OPEN[key];
-    body = <PartWindow steps={steps} groups={groups} names={GROUPED_NAMES} open={open} onClose={none} onGo={none} audience="reader" />;
+    body = <PartWindow steps={steps} groups={groups} names={GROUPED_NAMES} open={open} onClose={none} onGo={none} audience="reader" built={built} results={results} />;
   }
   return (
     <div data-testid="grouped-window" data-window={key} style={{ minHeight: "100dvh" }}>
