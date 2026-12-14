@@ -456,6 +456,19 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   useEffect(() => {
     if (said) announce(said);
   }, [said, announce]);
+  /* Escape with focus on the page itself (a button that went off under the pointer) still lets go, a step first, then its box. */
+  useEffect(() => {
+    if (!editing || (!editTile && !editBox)) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.activeElement !== document.body) return;
+      if (editTile) {
+        setEditTile(null);
+        pick(null);
+      } else setEditBox(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [editing, editTile, editBox, pick]);
   const move = (dir: -1 | 1) => {
     if (!tileP) return;
     const result = moveStep(placed, tileP.step.id, dir);
@@ -784,9 +797,9 @@ function BoxHead({ sessionKey, number, title, group, meta, box, stacked, style, 
         {edit?.field === "title" ? (
           <InlineField field="title" value={title} edit={edit} style={{ fontSize: textStep.body, fontWeight: 600, lineHeight: "21px" }} />
         ) : (
-          <span data-box-title="" onClick={edit ? () => edit.open("title") : undefined} style={{ fontSize: textStep.body, fontWeight: 600, color: t.text, lineHeight: "21px", overflowWrap: "anywhere", cursor: edit ? "text" : undefined }}>
+          <Words data="data-box-title" onOpen={edit ? () => edit.open("title") : undefined} label={MOMENT_EDITOR_COPY.editTitle} style={{ fontSize: textStep.body, fontWeight: 600, color: t.text, lineHeight: "21px" }}>
             {title}
-          </span>
+          </Words>
         )}
         {stacked ? <BoxWords box={box} edit={edit} /> : null}
       </span>
@@ -819,9 +832,20 @@ function AloneBox({ sessionKey, number, title, group, meta, box, canvas, below, 
 
 function Description({ text, onOpen }: { text: string; onOpen?: () => void }) {
   return (
-    <span data-box-description="" onClick={onOpen} style={{ fontSize: textStep.meta, color: t.text2, lineHeight: "20px", maxWidth: M.descriptionMax, overflowWrap: "anywhere", cursor: onOpen ? "text" : undefined }}>
+    <Words data="data-box-description" onOpen={onOpen} label={MOMENT_EDITOR_COPY.editDescription} style={{ fontSize: textStep.meta, color: t.text2, lineHeight: "20px", maxWidth: M.descriptionMax }}>
       {text}
-    </span>
+    </Words>
+  );
+}
+
+/** A box's words: text on the build page; in the editor, on the selected box, a button that opens them for editing. */
+function Words({ data, onOpen, label, style, children }: { data: "data-box-title" | "data-box-description"; onOpen?: () => void; label: string; style: CSSProperties; children: ReactNode }) {
+  const look: CSSProperties = { ...style, overflowWrap: "anywhere" };
+  if (!onOpen) return <span {...{ [data]: "" }} style={look}>{children}</span>;
+  return (
+    <button type="button" {...{ [data]: "" }} title={label} onClick={onOpen} style={{ ...look, display: "block", padding: 0, margin: 0, border: 0, background: "transparent", font: "inherit", fontSize: style.fontSize, fontWeight: style.fontWeight, textAlign: "left", cursor: "text" }}>
+      {children}
+    </button>
   );
 }
 

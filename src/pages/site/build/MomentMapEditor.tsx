@@ -269,17 +269,31 @@ export function BoxBar({ name, top, right, align, onAlign, picture, side, onSide
 
 function More({ name, fill, ground, onFill, onEdit }: { name: string; fill: MapFill; ground: string; onFill: (f: MapFill) => void; onEdit: (f: "title" | "description") => void }) {
   const row = (checked = false): CSSProperties => ({ ...menuItem(true, false), ...(checked ? { background: t.control } : null), gap: 8 });
+  // Edit title or description opens a field that takes focus: it opens once the menu has closed, so the menu does not
+  // take focus back to More and end the field as it goes.
+  const pending = useRef<"title" | "description" | null>(null);
+  const choose = (field: "title" | "description") => {
+    pending.current = field;
+  };
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger asChild>
         <IconButton style={iconButtonSide()} icon={MoreHorizontal} glyph="more" label={MOMENT_EDITOR_COPY.more(name)} size={28} data-testid="moment-more" />
       </Menu.Trigger>
       <Menu.Portal>
-        <MenuContent align="end" sideOffset={4} data-testid="moment-more-menu" onKeyDown={(e) => e.stopPropagation()} style={{ ...menuSurface(220), padding: 4, zIndex: 60 }}>
-          <Menu.Item data-testid="moment-edit-title" onSelect={() => onEdit("title")} style={row()}>
+        <MenuContent align="end" sideOffset={4} data-testid="moment-more-menu"
+          onKeyDown={(e) => e.stopPropagation()}
+          onCloseAutoFocus={(e) => {
+            const field = pending.current;
+            pending.current = null;
+            if (!field) return;
+            e.preventDefault();
+            onEdit(field);
+          }} style={{ ...menuSurface(220), padding: 4, zIndex: 60 }}>
+          <Menu.Item data-testid="moment-edit-title" onSelect={() => choose("title")} style={row()}>
             {MOMENT_EDITOR_COPY.editTitle}
           </Menu.Item>
-          <Menu.Item data-testid="moment-edit-description" onSelect={() => onEdit("description")} style={row()}>
+          <Menu.Item data-testid="moment-edit-description" onSelect={() => choose("description")} style={row()}>
             {MOMENT_EDITOR_COPY.editDescription}
           </Menu.Item>
           <Menu.Group aria-labelledby="moment-more-fill">
@@ -314,6 +328,21 @@ function More({ name, fill, ground, onFill, onEdit }: { name: string; fill: MapF
  */
 export function StepBar({ name, top, right, canEarlier, canLater, note, refusal, onMove }: { name: string; top: number; right: number; canEarlier: boolean; canLater: boolean; note: string; refusal: string | null; onMove: (dir: -1 | 1) => void }) {
   const line: CSSProperties = { background: t.window, padding: "2px 6px", borderRadius: 6, pointerEvents: "auto" };
+  /* A move that leaves its own button off (the step can go no further) keeps focus in the bar, on the other button, so the
+     keyboard is never dropped onto the page. */
+  const pressed = useRef<-1 | 1 | null>(null);
+  useEffect(() => {
+    const was = pressed.current;
+    if (was === null) return;
+    const find = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    const own = find(was < 0 ? "moment-earlier" : "moment-later");
+    const other = find(was < 0 ? "moment-later" : "moment-earlier");
+    if (own?.disabled && other && !other.disabled) other.focus();
+  }, [canEarlier, canLater]);
+  const press = (dir: -1 | 1) => {
+    pressed.current = dir;
+    onMove(dir);
+  };
   return (
     <FloatingBar
       name={name}
@@ -332,10 +361,10 @@ export function StepBar({ name, top, right, canEarlier, canLater, note, refusal,
         </>
       }
     >
-      <ToolButton testId="moment-earlier" data-move="earlier" disabled={!canEarlier} onClick={() => onMove(-1)}>
+      <ToolButton testId="moment-earlier" data-move="earlier" disabled={!canEarlier} onClick={() => press(-1)}>
         {MOMENT_EDITOR_COPY.earlier}
       </ToolButton>
-      <ToolButton testId="moment-later" data-move="later" disabled={!canLater} onClick={() => onMove(1)}>
+      <ToolButton testId="moment-later" data-move="later" disabled={!canLater} onClick={() => press(1)}>
         {MOMENT_EDITOR_COPY.later}
       </ToolButton>
     </FloatingBar>

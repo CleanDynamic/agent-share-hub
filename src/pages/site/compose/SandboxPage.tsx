@@ -27,7 +27,7 @@ import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
 import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -103,7 +103,7 @@ import type { AddRetrievalDialog as AddRetrievalDialogImpl } from "./AddRetrieva
 import type { AddDecisionDialog as AddDecisionDialogImpl } from "./AddDecisionDialog";
 import type { AddRepoDialog as AddRepoDialogImpl } from "./AddRepoDialog";
 import type { AddSystemPromptDialog as AddSystemPromptDialogImpl } from "./AddSystemPromptDialog";
-import type { DecisionInput, SessionGroup } from "@/lib/build/graph";
+import type { DecisionInput } from "@/lib/build/graph";
 import { DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
 import { AddAgentOrTeamDialog, type AddTeamInput } from "./AddTeamDialog";
 import { ADD_FLASH_MS, BuildList, partName, type AddAsAgentInput, type PendingAdd } from "./BuildList";
@@ -193,9 +193,6 @@ import { usePostLinks } from "./usePostLinks";
 import { useColourPicking } from "./useColourPicking";
 import { previewColours, previewWorkstreams, type ColourPreview } from "@/lib/build/colourPreview";
 import { sayFailed } from "./draftStart";
-import { LoadingRegion } from "@/components/brand/Skeleton";
-import { LoadingBlocks } from "./LoadingBlocks";
-import { MAP_LOADING_ROWS } from "./loadingBlocks";
 import { lazyWindow, preloadComposerWindows, useWarmWindowsOnIntent } from "./lazyWindow";
 import { preloadAddFromLibrary } from "./addFromLibraryReads";
 import { sessionCopyOf, type LibraryPlace } from "@/lib/build/fromLibrary";
@@ -688,7 +685,6 @@ function SandboxPageBody() {
     },
     [steps, tree],
   );
-  const builtOnMap = useMemo(() => Object.values(builtBySessionKey).flat(), [builtBySessionKey]);
   // SW-05a answer 1: the composer lists an unanswered model-context repository under "Not sent with a step", not on the Setup row.
   const setupEntriesByKey = useMemo(() => Object.fromEntries([...setupEntriesOf(tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])), [tree]);
   const unsentByKey = useMemo(() => {
