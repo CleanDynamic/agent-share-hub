@@ -165,7 +165,7 @@ describe("MomentMap", () => {
     const { container } = draw("launch");
     const tab = container.querySelector<HTMLElement>('[data-edge-tabs="top"]') as HTMLElement;
     expect(Number.parseFloat((tab.parentElement as HTMLElement).style.marginTop)).toBeGreaterThanOrEqual(6);
-    expect(container.querySelector("[data-map-key]")?.textContent).toBe("Same colour: made here, used there");
+    expect(container.querySelector('[data-map-key-item="tabs"]')?.textContent).toBe("Same colour: made here, used there");
   });
 
   it("opens a tab when pointed at and closes it on leave", () => {
@@ -175,5 +175,114 @@ describe("MomentMap", () => {
     expect(tab.dataset.open).toBe("true");
     fireEvent.mouseLeave(tab);
     expect(tab.dataset.open).toBe("false");
+  });
+
+  /* MV-04 Part 1: the same-time line, measured. jsdom lays nothing out, so each box and tile is given a place: lanes 400 wide,
+     24 apart, a tile's top its row times 100. */
+  describe("the same-time line", () => {
+    const order = MAP_VISUALISER_BUILDS.launch.build.making.session_order as string[];
+    let restore: () => void = () => undefined;
+    afterEach(() => restore());
+    const lay = () => {
+      const original = Element.prototype.getBoundingClientRect;
+      const rect = (top: number, left: number, width: number) => ({ top, left, right: left + width, bottom: top + 60, width, height: 60, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      const laneOf = (key: string | undefined) => (order.indexOf(key ?? "") % 2) * 424;
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const el = this as HTMLElement;
+        if (el.dataset.mapBox) return rect(0, laneOf(el.dataset.mapBox), 400);
+        if (el.dataset.compact) {
+          const wrap = el.closest<HTMLElement>("[data-tile-wrap]") as HTMLElement;
+          const key = wrap.closest<HTMLElement>("[data-box-session]")?.dataset.boxSession;
+          return rect(Number(wrap.dataset.moment) * 100, laneOf(key) + 20, 360);
+        }
+        return rect(0, 0, 0);
+      };
+      restore = () => {
+        Element.prototype.getBoundingClientRect = original;
+      };
+    };
+
+    it("joins two level steps in neighbouring boxes once, and never two steps in one box", () => {
+      lay();
+      const { container } = draw("launch");
+      const lines = container.querySelectorAll("[data-same-time-lines] [data-same-time]");
+      /* One line per row shared by two lanes of a stage. */
+      let want = 0;
+      for (const stage of container.querySelectorAll<HTMLElement>('[data-map-stage]:not([data-map-stage="1"])')) {
+        const sessionsAt = new Map<string, Set<string>>();
+        for (const cell of stage.querySelectorAll<HTMLElement>(":scope > [data-box-session]:not([data-box-head])")) {
+          const moment = (cell.querySelector("[data-tile-wrap]") as HTMLElement).dataset.moment as string;
+          sessionsAt.set(moment, new Set([...(sessionsAt.get(moment) ?? []), cell.dataset.boxSession as string]));
+        }
+        for (const sessions of sessionsAt.values()) want += sessions.size - 1;
+      }
+      expect(want).toBeGreaterThan(0);
+      expect(lines.length).toBe(want);
+      expect(container.querySelector('[data-map-key-item="same"]')?.textContent).toBe("At the same time");
+    });
+
+    it("dims a line when a step off it is picked", () => {
+      lay();
+      const { container } = draw("launch");
+      const wraps = [...container.querySelectorAll<HTMLElement>("[data-tile-wrap]")];
+      const counts = new Map<string, number>();
+      for (const w of wraps) counts.set(w.dataset.moment as string, (counts.get(w.dataset.moment as string) ?? 0) + 1);
+      const alone = wraps.find((w) => counts.get(w.dataset.moment as string) === 1) as HTMLElement;
+      fireEvent.click(alone.querySelector("[data-node-id], [data-tile-id]") as HTMLElement);
+      const dims = [...container.querySelectorAll<SVGGElement>("[data-same-time-lines] [data-same-time]")].map((g) => g.dataset.dim);
+      expect(dims).toContain("true");
+    });
+  });
+
+  /* MV-04 Part 2: the bar. */
+  it("plays the build a row at a time, naming a shared row's steps, and shows all again", () => {
+    const { container, getByTestId, queryByTestId } = draw("launch");
+    const wraps = () => [...container.querySelectorAll<HTMLElement>("[data-tile-wrap]")];
+    const rows = [...new Set(wraps().map((w) => Number(w.dataset.moment)))].sort((a, b) => a - b);
+    fireEvent.click(getByTestId("moment-start"));
+    expect(getByTestId("moment-row").textContent).toBe(`Step 1 of ${rows.length}`);
+    expect((getByTestId("moment-back") as HTMLButtonElement).disabled).toBe(true);
+    for (const w of wraps()) expect(w.dataset.hidden, w.dataset.tileWrap).toBe(Number(w.dataset.moment) > 1 ? "true" : undefined);
+    fireEvent.click(getByTestId("moment-next"));
+    fireEvent.click(getByTestId("moment-next"));
+    expect(getByTestId("moment-row").textContent).toBe(`Step 3 of ${rows.length}`);
+    for (const w of wraps()) expect(w.hasAttribute("inert"), w.dataset.tileWrap).toBe(Number(w.dataset.moment) > 3);
+    /* A row two steps share names them. */
+    const third = wraps().filter((w) => w.dataset.moment === "3");
+    if (third.length > 1) expect(getByTestId("moment-together").textContent).toMatch(/^At the same time: .+ and .+$/);
+    fireEvent.click(getByTestId("moment-stop"));
+    expect(queryByTestId("moment-row")).toBeNull();
+    for (const w of wraps()) expect(w.dataset.hidden).toBeUndefined();
+    expect(container.textContent).toContain("Click a tile for its details, double-click to read it");
+    expect(container.textContent).not.toContain("Thicker lines");
+  });
+
+  it("opens every tile with Expand all and folds them with Collapse all", () => {
+    const { container, getByTestId } = draw("cli");
+    const button = getByTestId("moment-expand");
+    expect(button.textContent).toBe("Expand all");
+    fireEvent.click(button);
+    expect(button.textContent).toBe("Collapse all");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-compact="true"]')).toBeNull();
+    fireEvent.click(button);
+    expect(container.querySelector('[data-compact="false"]')).toBeNull();
+  });
+
+  /* MV-04 Part 3: picking. */
+  it("keeps the picked step, its row and its files lit, dims the rest, and lets go on Escape", () => {
+    const { container } = draw("launch");
+    const maker = [...container.querySelectorAll<HTMLElement>('[data-edge-tabs="bottom"] [data-edge-tab]')].find((tab) => tab.textContent === "brief.md")?.closest<HTMLElement>("[data-tile-wrap]") as HTMLElement;
+    fireEvent.click(maker.querySelector("[data-node-id], [data-tile-id]") as HTMLElement);
+    const wraps = [...container.querySelectorAll<HTMLElement>("[data-tile-wrap]")];
+    expect(maker.dataset.dim).toBe("false");
+    for (const w of wraps) {
+      const takesBrief = [...w.querySelectorAll('[data-edge-tabs="top"] [data-edge-tab]')].some((tab) => tab.textContent === "brief.md");
+      const sameRow = w.dataset.moment === maker.dataset.moment;
+      expect(w.dataset.dim, w.dataset.tileWrap).toBe(takesBrief || sameRow ? "false" : "true");
+    }
+    expect(wraps.some((w) => w.dataset.dim === "true")).toBe(true);
+    fireEvent.keyDown(maker, { key: "Escape" });
+    for (const w of container.querySelectorAll<HTMLElement>("[data-tile-wrap]")) expect(w.dataset.dim).toBe("false");
   });
 });

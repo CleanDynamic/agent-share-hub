@@ -14,9 +14,16 @@
    each step that takes it in (`EdgeTabs`, README decision 4). An output nobody takes in stays a "Made" chip under its tile. A
    tab sits on the tile's border in the tile's theme, the page's (CS-16), so its ink is the page theme's.
 
-   The same-time line and the bar (MV-04), the phone's fit (MV-05) and the editor (MV-07) come later. */
+   MV-04: steps on one row in neighbouring boxes are joined across the gap by the same-time line (`sameTime.ts`, decision 3),
+   measured after layout and drawn in one SVG over the Map. Above the Map, the bar: Start plays the build row by row, Expand all
+   opens every tile, and the key. Clicking a tile picks it: its row and the steps it shares a file with stay, the rest dim;
+   Escape lets go.
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+   The phone's fit (MV-05) and the editor (MV-07) come later. */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+
+import { Button } from "@/components/brand/Button";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { ModelMark } from "@/components/brand/ModelMark";
@@ -26,6 +33,7 @@ import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { MOMENT_MAP_COPY, mapBoxesOf, mapCanvasOf, placeSteps, type MapBox, type MapBoxAlign, type PlacedStep } from "@/lib/build/mapMoments";
 import { signedMediaUrl } from "@/lib/build/media";
 import { MAP_TILE_PARTS } from "@/lib/build/mapLayout";
+import { fade, scrollBehavior } from "@/lib/theme/motion";
 import { t } from "@/lib/theme/tokens";
 import { tabsReach } from "@/lib/build/edgeStack";
 import { stepsNote } from "@/lib/build/stepsNote";
@@ -38,6 +46,7 @@ import type { BuildStepsView } from "./buildModel";
 import { EdgeTabs } from "./EdgeTabs";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
 import { useSharedSelection } from "./readerSelection";
+import { sameTimeLines, type SameTimeLine, type SameTimeTile } from "./sameTime";
 
 export interface MomentMapProps {
   view: BuildStepsView;
@@ -127,9 +136,35 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   const pageTheme = useResolvedTheme();
   const tileScope = themeScope(pageTheme);
   const handoff = useMemo(() => handoffOf(placed), [placed]);
-  /* A tile picked here is picked on the build page too (BP-06), so Details beside the Map follows it. */
+  /* A tile picked here is picked on the build page too (BP-06), so Details beside the Map follows it. Without the build page's
+     selection (the tests), the Map keeps its own. */
   const shared = useSharedSelection();
-  const pick = useCallback((id: string) => shared?.select(id), [shared]);
+  const [ownPick, setOwnPick] = useState<string | null>(null);
+  const picked = shared ? shared.selectedId : ownPick;
+  const pick = useCallback((id: string | null) => (shared ? shared.select(id) : setOwnPick(id)), [shared]);
+  /* MV-04 Part 3: the picked step, the steps on its row and the steps it shares a file with stay; the rest dim. */
+  const lit = useMemo(() => {
+    const me = picked ? placed.list.find((p) => p.step.id === picked) : undefined;
+    if (!me) return null;
+    const ids = new Set([me.step.id]);
+    for (const p of placed.list) if (p.moment === me.moment) ids.add(p.step.id);
+    for (const take of handoff.takes.get(me.step.id) ?? []) {
+      const maker = placed.madeBy.get(take.id);
+      if (maker) ids.add(maker);
+    }
+    const mine = new Set(me.outputs.map((o) => o.id));
+    for (const [taker, list] of handoff.takes) if (list.some((take) => mine.has(take.id))) ids.add(taker);
+    return ids;
+  }, [picked, placed, handoff]);
+
+  /* MV-04 Part 2: Start plays the build a row at a time; rows past the one shown are hidden until Next reaches them. */
+  const rowsAll = useMemo(() => [...new Set(placed.list.map((p) => p.moment))].sort((a, b) => a - b), [placed.list]);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const shownUpTo = playing ? rowsAll[at] ?? Infinity : Infinity;
+  const momentOf = useMemo(() => new Map(placed.list.map((p) => [p.step.id, p.moment])), [placed.list]);
+  const shown = (id: string) => (momentOf.get(id) ?? 0) <= shownUpTo;
+  const together = playing ? placed.list.filter((p) => p.moment === rowsAll[at]) : [];
 
   const stages = useMemo(() => {
     const out: Stage[] = [];
@@ -141,6 +176,8 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   }, [placed.order, meta]);
 
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const allOpen = placed.list.length > 0 && placed.list.every((p) => expanded.has(p.step.id));
+  const toggleAll = () => setExpanded(allOpen ? new Set() : new Set(placed.list.map((p) => p.step.id)));
   const toggle = (id: string) =>
     setExpanded((before) => {
       const next = new Set(before);
@@ -160,7 +197,7 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
   const byKey = (key: string) => placed.list.filter((p) => p.session === key);
   const numberOf = (key: string) => groups.get(key)?.number ?? placed.order.indexOf(key) + 1;
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
-    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={shared?.selectedId === p.step.id} onPick={pick} onToggle={() => toggle(p.step.id)} onRead={onRead} scope={tileScope} />
+    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={pick} onToggle={() => toggle(p.step.id)} onRead={onRead} scope={tileScope} />
   );
 
   const drawn: ReactNode[] = [];
@@ -219,6 +256,52 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
     );
   });
 
+  /* MV-04 Part 1: the same-time lines, measured after layout in the Map's own coordinates. `zoom` is the Map's CSS zoom (MV-05
+     and MV-07 set it): coordinates divide by it so the lines hold under it. */
+  const zoom = 1;
+  const inner = useRef<HTMLDivElement>(null);
+  const [lines, setLines] = useState<SameTimeLine[]>([]);
+  const measure = useCallback(() => {
+    const root = inner.current;
+    if (!root) return;
+    const origin = root.getBoundingClientRect();
+    const local = (r: DOMRect) => ({ top: (r.top - origin.top) / zoom, left: (r.left - origin.left) / zoom, right: (r.right - origin.left) / zoom });
+    const cards = new Map([...root.querySelectorAll<HTMLElement>("[data-tile-wrap]")].map((el) => [el.dataset.tileWrap, el.querySelector<HTMLElement>("[data-compact]")]));
+    const grounds = new Map([...root.querySelectorAll<HTMLElement>("[data-map-box]")].map((el) => [el.dataset.mapBox, el]));
+    const tiles: SameTimeTile[] = [];
+    for (const p of placed.list) {
+      const card = cards.get(p.step.id);
+      const ground = grounds.get(p.session);
+      if (card && ground) tiles.push({ id: p.step.id, session: p.session, moment: p.moment, tile: local(card.getBoundingClientRect()), box: local(ground.getBoundingClientRect()) });
+    }
+    const next = sameTimeLines(tiles, M.sameTime);
+    setLines((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+  }, [placed]);
+  /* Again when the Map resizes (the window, a picture loading) and when a tile opens or closes. */
+  useLayoutEffect(() => {
+    measure();
+    const root = inner.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => measure());
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, [measure, expanded]);
+
+  /* While playing, the row shown last is picked, so it and what it takes in stay lit, and it is scrolled into the frame. */
+  useEffect(() => {
+    if (!playing) return;
+    const first = placed.list.find((p) => p.moment === rowsAll[at]);
+    if (!first) return;
+    pick(first.step.id);
+    const wrap = [...(inner.current?.querySelectorAll<HTMLElement>("[data-tile-wrap]") ?? [])].find((el) => el.dataset.tileWrap === first.step.id);
+    wrap?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, at]);
+
+  const lineInk = ink.line;
+  const ground = canvasScope(canvas).background as string | undefined;
+  const sharesRow = useMemo(() => stages.some((stage) => stage.sessions.length > 1 && [...new Set(placed.list.map((p) => p.moment))].some((moment) => new Set(placed.list.filter((p) => p.moment === moment && stage.sessions.includes(p.session)).map((p) => p.session)).size > 1)), [stages, placed.list]);
+
   const frame = (
     <section
       data-moment-map=""
@@ -226,31 +309,148 @@ export function MomentMap({ view, phone, onRead }: MomentMapProps) {
       aria-label={MOMENT_MAP_COPY.label}
       style={{ ...canvasScope(canvas), borderRadius: M.frameRadius, padding: M.framePad, overflowY: "auto", overflowX: "hidden", maxHeight: M.frameMaxHeight, overscrollBehavior: "contain", minWidth: 0, fontFamily: FIGTREE, boxSizing: "border-box" }}
     >
-      {drawn}
+      <div ref={inner} style={{ position: "relative", minWidth: 0 }}>
+        {drawn}
+        <svg data-same-time-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
+          {lines
+            .filter((line) => shown(line.from) && shown(line.to))
+            .map((line) => (
+              <SameTime key={`${line.from}-${line.to}`} line={line} ink={lineInk} ground={ground} dim={lit !== null && !(lit.has(line.from) && lit.has(line.to))} />
+            ))}
+        </svg>
+      </div>
     </section>
   );
-  if (phone || handoff.colour.size === 0) return frame;
   return (
-    <div data-moment-map-wrap="" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      <MapKey theme={pageTheme} />
+    <div
+      data-moment-map-wrap=""
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && picked) pick(null);
+      }}
+      style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}
+    >
+      <MapBar
+        phone={phone}
+        playing={playing}
+        label={MOMENT_MAP_COPY.playing(at + 1, rowsAll.length)}
+        together={together.length > 1 ? MOMENT_MAP_COPY.together(namesOf(together.map((p) => p.step.title ?? p.step.defaultTitle))) : null}
+        allOpen={allOpen}
+        atStart={at === 0}
+        atEnd={at >= rowsAll.length - 1}
+        onStart={() => {
+          setAt(0);
+          setPlaying(true);
+        }}
+        onBack={() => setAt((v) => Math.max(0, v - 1))}
+        onNext={() => setAt((v) => Math.min(rowsAll.length - 1, v + 1))}
+        onStop={() => setPlaying(false)}
+        onExpand={toggleAll}
+        keyTabs={handoff.colour.size > 0}
+        keySame={sharesRow}
+        theme={pageTheme}
+      />
       {frame}
     </div>
   );
 }
 
-/** The key: two outlined tabs in one colour, "Same colour: made here, used there". MV-04 sets it under the bar. */
-function MapKey({ theme }: { theme: ThemeKey }) {
-  const k = M.keyTab;
-  const ink = fileInk(0, theme);
+/** "A", "A and B", "A, B and C". */
+const namesOf = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** Two steps that run at the same time: a line between them, a dot on each end and a play sign in the middle (decision 3). */
+function SameTime({ line, ink, ground, dim }: { line: Pick<SameTimeLine, "x1" | "x2" | "y">; ink: string; ground?: string; dim: boolean }) {
+  const s = M.sameTime;
+  const { x1, x2, y } = line;
+  const mid = (x1 + x2) / 2;
   return (
-    <div data-map-key="" style={{ display: "flex", justifyContent: "flex-end", padding: "0 6px" }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FIGTREE, fontSize: textStep.meta, color: t.label, whiteSpace: "nowrap" }}>
-        <svg width={k.width * 2 + 8} height={k.height + 4} aria-hidden="true">
-          <rect x={1} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
-          <rect x={k.width + 7} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
-        </svg>
-        {MOMENT_MAP_COPY.keyTabs}
-      </span>
+    <g data-same-time="" data-dim={dim ? "true" : "false"} style={{ opacity: dim ? s.dim : s.on, transition: fade() }}>
+      <path d={`M ${x1} ${y} H ${x2}`} stroke={ink} strokeWidth={s.line} strokeLinecap="round" />
+      <circle cx={x1} cy={y} r={s.dot} fill={ink} />
+      <circle cx={x2} cy={y} r={s.dot} fill={ink} />
+      <circle cx={mid} cy={y} r={s.play} fill={ground ?? t.bg} stroke={ink} strokeWidth={s.line} />
+      <path d={`M ${mid - 1.6} ${y - 2.6} L ${mid + 2.6} ${y} L ${mid - 1.6} ${y + 2.6} Z`} fill={ink} />
+    </g>
+  );
+}
+
+/** The key: two outlined tabs in one colour, "Same colour: made here, used there", and the same-time line drawn small. */
+function MapKey({ theme, tabs, same }: { theme: ThemeKey; tabs: boolean; same: boolean }) {
+  const k = M.keyTab;
+  const q = M.keySame;
+  const ink = fileInk(0, theme);
+  const item: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FIGTREE, fontSize: textStep.meta, color: t.label, whiteSpace: "nowrap" };
+  if (!tabs && !same) return null;
+  return (
+    <span data-map-key="" style={{ display: "inline-flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+      {tabs ? (
+        <span data-map-key-item="tabs" style={item}>
+          <svg width={k.width * 2 + 8} height={k.height + 4} aria-hidden="true">
+            <rect x={1} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
+            <rect x={k.width + 7} y={2} width={k.width} height={k.height} rx={k.radius} fill="none" stroke={ink} strokeWidth={k.stroke} />
+          </svg>
+          {MOMENT_MAP_COPY.keyTabs}
+        </span>
+      ) : null}
+      {same ? (
+        <span data-map-key-item="same" style={item}>
+          <svg width={q.width} height={q.height} aria-hidden="true">
+            <SameTime line={{ x1: q.from, x2: q.to, y: q.height / 2 }} ink={t.text2} ground={t.bg} dim={false} />
+          </svg>
+          {MOMENT_MAP_COPY.keySame}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The bar above the Map: Start, or while playing Back, the row shown, Next, the steps of a shared row and Show all; Expand all
+ * or Collapse all; under them the hint and the key. On a phone, the buttons alone (MV-05 settles the phone's bar).
+ */
+function MapBar({ phone, playing, label, together, allOpen, atStart, atEnd, onStart, onBack, onNext, onStop, onExpand, keyTabs, keySame, theme }: { phone: boolean; playing: boolean; label: string; together: string | null; allOpen: boolean; atStart: boolean; atEnd: boolean; onStart: () => void; onBack: () => void; onNext: () => void; onStop: () => void; onExpand: () => void; keyTabs: boolean; keySame: boolean; theme: ThemeKey }) {
+  const b = M.bar;
+  return (
+    <div data-testid="moment-bar" style={{ display: "flex", flexDirection: "column", gap: b.gap, padding: b.pad, borderRadius: b.radius, boxShadow: `inset 0 0 0 1px ${t.hairline}`, fontFamily: FIGTREE, minWidth: 0 }}>
+      <div role="group" aria-label={MOMENT_MAP_COPY.bar} style={{ display: "flex", alignItems: "center", gap: b.gap, flexWrap: "wrap" }}>
+        {playing ? (
+          <>
+            <Button variant="secondary" size={32} onClick={onBack} disabled={atStart} data-testid="moment-back">
+              {MOMENT_MAP_COPY.back}
+            </Button>
+            <span role="status" data-testid="moment-row" style={{ fontSize: textStep.body, fontWeight: 500, color: t.text, padding: "0 6px", fontVariantNumeric: "tabular-nums" }}>
+              {label}
+            </span>
+            <Button variant="primary" size={32} onClick={onNext} disabled={atEnd} data-testid="moment-next">
+              {MOMENT_MAP_COPY.next}
+            </Button>
+            {together ? (
+              <span data-testid="moment-together" style={{ fontSize: textStep.meta, color: t.label, paddingLeft: 4, minWidth: 0, overflowWrap: "anywhere" }}>
+                {together}
+              </span>
+            ) : null}
+            <span style={{ flex: 1 }} />
+            <Button variant="secondary" size={32} onClick={onStop} data-testid="moment-stop">
+              {MOMENT_MAP_COPY.showAll}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="primary" size={32} onClick={onStart} data-testid="moment-start">
+              {MOMENT_MAP_COPY.start}
+            </Button>
+            <Button variant="secondary" size={32} aria-pressed={allOpen} onClick={onExpand} data-testid="moment-expand">
+              {allOpen ? MOMENT_MAP_COPY.collapseAll : MOMENT_MAP_COPY.expandAll}
+            </Button>
+          </>
+        )}
+      </div>
+      {!phone ? (
+        <div style={{ display: "flex", alignItems: "center", gap: b.rowGap, padding: "0 6px 2px", flexWrap: "wrap" }}>
+          {!playing ? <span style={{ fontSize: textStep.meta, color: t.label }}>{MOMENT_MAP_COPY.hint}</span> : null}
+          <span style={{ flex: 1 }} />
+          <MapKey theme={theme} tabs={keyTabs} same={keySame} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -342,7 +542,7 @@ function Hatch() {
  * step is a tab on its top edge; an output a later step takes in, a tab on its bottom edge; under it, what was sent with it
  * and what it made that nobody takes in.
  */
-function MapTile({ placed, steps, handoff, theme, align, open, selected, onToggle, onPick, onRead, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; scope: CSSProperties }) {
+function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; scope: CSSProperties }) {
   const { step, outputs, sentWith } = placed;
   const sent = sentWith.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => Boolean(s));
   const inkOf = (id: string) => fileInk(handoff.colour.get(id) ?? 0, theme);
@@ -350,7 +550,14 @@ function MapTile({ placed, steps, handoff, theme, align, open, selected, onToggl
   const carried = outputs.filter((o) => handoff.usedIn.has(o.id));
   const kept = outputs.filter((o) => !handoff.usedIn.has(o.id));
   return (
-    <div data-tile-wrap={step.id} data-moment={placed.moment} style={{ padding: `${M.tileGap / 2}px 0`, display: "flex", flexDirection: "column", alignItems: justifyOf(align), minWidth: 0 }}>
+    <div
+      data-tile-wrap={step.id}
+      data-moment={placed.moment}
+      data-dim={dim ? "true" : "false"}
+      data-hidden={hidden ? "true" : undefined}
+      inert={hidden || undefined}
+      style={{ padding: `${M.tileGap / 2}px 0`, display: "flex", flexDirection: "column", alignItems: justifyOf(align), minWidth: 0, opacity: hidden ? 0 : dim ? M.dim : 1, pointerEvents: hidden ? "none" : undefined, transition: fade() }}
+    >
       <div style={{ width: align === "full" ? "100%" : M.narrow, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <div
           style={{ position: "relative", ...scope, marginTop: tabsReach(takes.length) + (takes.length > 0 ? 2 : 0), marginBottom: tabsReach(carried.length) + (carried.length > 0 ? 4 : 0) }}
