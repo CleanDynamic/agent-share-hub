@@ -75,3 +75,11 @@ Every reader window that is not a prompt: steps of every other kind, sessions, b
 - Part 3: the build page, a quote, a post attachment, Library and Activity open the same `PartWindow` and `FullPromptWindow`, so they follow; the phone sheet keeps Back and Next and draws the same three lines -> verified by: the pictures at 390.
 - Part 4: every window at 1440 and 390, Dusk and Exhibition, in `design/audits/wd/wd-01/`, with audit checks A-01 to A-05 and A-26 to A-28 -> verified by: the filming script's log and the table in this file.
 - Checks: `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`.
+
+## Part 3: the rest of the site
+
+Every step window outside the composer is drawn by the build page's `BuildSteps`: it opens `FullPromptWindow` (prompts) and `PartWindow` (every other step, a session, a result, setup and built pieces). A comment's quote or suggestion, a post attachment, Library and Activity link to the build page (`#step-<id>`, the address), which opens the step there, so they draw the same shell. The one change Part 3 needed: the build page's prompt window was given no session groups, so it had no place line; it now gets `view.groups`, as `PartWindow` already did.
+
+The post composer's own windows (`NewPostWindow`, `AttachPicker`, `ReferencePicker`, `LinkPanel`, `EditMediaDialog`, `MediaViewer`, `AltSheet`) are not step windows and are left alone.
+
+On a phone, `FullPromptWindow` keeps its Back and Next in the footer and `stepSheetStyle`'s safe-area padding; `PartWindow` is a sheet from the same recipe; both draw the eyebrow, title and place line, without the arrows (the sheet's own Back and Next move).

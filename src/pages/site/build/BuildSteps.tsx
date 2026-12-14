@@ -1067,6 +1067,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
       <FullPromptWindow
         steps={raw}
+        groups={view.groups ?? []}
         openId={open}
         mode="reader"
         names={names}
