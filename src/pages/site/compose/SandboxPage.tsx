@@ -129,6 +129,7 @@ import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
 import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
 import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
+import { MAP_EDIT_COPY, mapEditPatch, type MapEdit } from "@/lib/build/mapEdits";
 import { MomentMap } from "@/pages/site/build/MomentMap";
 import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
 import { suggestUses } from "@/lib/build/suggest";
@@ -2663,12 +2664,29 @@ function SandboxPageBody() {
   );
   /* MV-07: the Sessions view is the Map by moments, as the build page draws it, with the build editor's tools on it. */
   const momentView = useMemo(() => stepsViewOf(tree, madeShown), [tree, madeShown]);
+  /* MV-08: each Map edit is one step of the build's history, written in the node queue through MV-01's writers: only the key it
+     changes (`map_moments`, `map_boxes`, `map_canvas`). A title is the composer's own title edit. A picture's small copy is
+     uploaded to the draft's media (`build-media`, as a cover or a step's picture is) and its path kept on the box. */
+  const saveMapEdit = useCallback(
+    (edit: MapEdit) => {
+      if (!buildId) return;
+      if (edit.kind === "title") return edits.onTitle(edit.session, edit.title);
+      void buildHistory
+        .track(edit.sentence, async () => {
+          const change = edit.kind === "picture" ? { kind: "box" as const, sentence: edit.sentence, session: edit.session, patch: { ...edit.patch, picture: (await uploadMedia({ buildId, file: edit.file })).path } } : edit;
+          await nodes.run(() => patchMaking(buildId, (making) => mapEditPatch(making, change)).then(() => undefined));
+          await queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(buildId) });
+        })
+        .catch((cause) => sayFailed(cause, edit.kind === "picture" ? MAP_EDIT_COPY.pictureFailed : MAP_EDIT_COPY.saveFailed));
+    },
+    [buildId, edits, buildHistory, nodes, queryClient],
+  );
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing /> : null}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),
