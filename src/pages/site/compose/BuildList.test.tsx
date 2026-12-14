@@ -104,8 +104,9 @@ describe("step cards", () => {
     const props = list();
     fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
     expect(props.onSelect).toHaveBeenCalledWith("p3");
-    expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
-    expect(screen.getByText("menu.pdf")).toBeTruthy();
+    // MV-03: what a step takes in is a tab on its top edge: the name, and the step that made it.
+    expect(screen.getAllByTitle("Prompt 2, Step 2").length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
     expect(screen.getByText(/Output of 1 · Homepage copy · 38 words match/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(props.onAccept).toHaveBeenCalledWith(props.suggestions[0]);
@@ -416,7 +417,7 @@ describe("agents and teams (UI-P69)", () => {
     list({ steps: base.steps.map((step) => (step.id === "a5" ? withUses : step)) });
     // CA-15 P10: the type line is "Agent · <model>"; where it was made is its Uses row.
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Agent · Opus 5.5");
-    expect(within(screen.getByRole("group", { name: /^Step 5:/ })).getByText("Uses")).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Step 5:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[data-edge-tabs="top"]')).toBeTruthy();
   });
 
   it("draws an agent without 'made in' when it uses no step", () => {
@@ -557,7 +558,7 @@ describe("a manual step (UI-P70)", () => {
     manualList();
     const line = within(card()).getByText(/Laid out the hero/);
     expect(line.getAttribute("style")).not.toMatch(/line-clamp/);
-    expect(within(card()).getByText("Output of 2 · Prompt 2")).toBeTruthy();
+    expect(card().closest("[data-uses-tabs-wrap]")?.querySelector('[title="Prompt 2, Step 2"]')).toBeTruthy();
     expect(within(card()).getByText("1 screenshot")).toBeTruthy();
   });
 
@@ -602,7 +603,7 @@ describe("a manual step (UI-P70)", () => {
   it("takes the next number: the prompt after it shows as 4 and uses its output", () => {
     manualList();
     expect(screen.getByRole("group", { name: /^Step 4:/ })).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: /^Step 4:/ })).getByText("Output of 3 · Manual step 3")).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Step 4:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[title="Manual step 3, Step 3"]')).toBeTruthy();
   });
 });
 
@@ -858,5 +859,34 @@ describe("F15 and F41 · the composer", () => {
     const chosen = screen.getByRole("button", { name: "model Opus 5.5" });
     expect(chosen.textContent).toContain("Opus 5.5");
     expect(chosen.textContent).not.toContain("Model");
+  });
+});
+
+describe("file tabs (MV-03)", () => {
+  const wrapOf = (name: RegExp) => screen.getByRole("group", { name }).closest("[data-uses-tabs-wrap]") as HTMLElement;
+
+  it("puts a step's output on its bottom edge and on the top edge of the step that takes it in, in one colour", () => {
+    list();
+    const made = wrapOf(/^Step 2:/).querySelector<HTMLElement>('[data-edge-tabs="bottom"] [title="Prompt 2, Used in Step 3"]') as HTMLElement;
+    const taken = wrapOf(/^Step 3:/).querySelector<HTMLElement>('[data-edge-tabs="top"] [title="Prompt 2, Step 2"]') as HTMLElement;
+    expect(made).toBeTruthy();
+    expect(taken).toBeTruthy();
+    expect(made.style.color).toBe(taken.style.color);
+  });
+
+  it("selects the step a tab points to", () => {
+    const props = list();
+    fireEvent.click(wrapOf(/^Step 3:/).querySelector('[title="Prompt 2, Step 2"]') as HTMLElement);
+    expect(props.onSelect).toHaveBeenLastCalledWith("p2");
+  });
+
+  it("gives an attachment of the step no tab, and draws no Uses chips", () => {
+    const base = list().steps;
+    cleanup();
+    const p3 = base.find((step) => step.id === "p3") as Step;
+    const file = p3.uses.find((use) => use.kind === "file") as Step["uses"][number];
+    list({ steps: base.map((step) => (step.id === "p3" ? { ...step, attachments: [{ id: file.node_id, name: "menu.pdf", kind: "file" } as never] } : step)) });
+    expect(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"] [title="menu.pdf"]')).toBeNull();
+    expect(screen.queryByText("Output of 2 · Prompt 2")).toBeNull();
   });
 });

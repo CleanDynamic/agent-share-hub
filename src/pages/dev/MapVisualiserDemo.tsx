@@ -4,7 +4,8 @@
 
    DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. `?build=iht|newsletter|cli|launch` picks the build (the IHT
    desk calculator when absent or unknown), `?theme=noon|dusk` the theme. `?shot=` is carried on the page as `data-shot`;
-   MV-02: `?shot=map` draws the series' Map (`MomentMap`) in place of `ReaderMap`. Nothing is written. */
+   MV-02: `?shot=map` draws the series' Map (`MomentMap`) in place of `ReaderMap`. MV-03: `?shot=list` draws the build page's
+   List (`StepsList`), for its file tabs. Nothing is written. */
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -17,6 +18,7 @@ import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
+import { StepsList } from "@/pages/site/build/BuildSteps";
 import { MomentMap } from "@/pages/site/build/MomentMap";
 import ReaderMap from "@/pages/site/build/ReaderMap";
 import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
@@ -102,6 +104,8 @@ export default function MapVisualiserDemo() {
           <div style={{ minWidth: 0 }}>
             {shot === "map" ? (
               <MomentMap key={name} view={view} phone={phone} onRead={setOpened} />
+            ) : shot === "list" ? (
+              <StepsList key={name} view={view} phone={phone} announce={() => undefined} />
             ) : (
               <ReaderMap key={name} view={view} announce={() => undefined} onRead={setOpened} onPick={setPicked} phone={phone} selected={picked ? [picked] : undefined} />
             )}
