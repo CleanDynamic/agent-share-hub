@@ -1,0 +1,31 @@
+/* SCRATCH, not committed: OpenBuildsFeedView with sample data, for the connectivity pictures. */
+import { SiteFrameView } from "@/components/shell/SiteFrame";
+import { useDesignTheme } from "@/dev/useDesignTheme";
+import { OpenBuildsFeedView, type FeedItem } from "@/pages/site/openbuilds/OpenBuildsFeedView";
+import { devChrome } from "./frameChrome";
+
+const read = { data: [], error: null, status: "success" as const, fetchStatus: "idle" as const, refetch: () => {} };
+const noop = () => {};
+const card = (id: string, name: string, handle: string, age: string, space: string, heading: string, text: string, stillOpen: boolean, replies: number): FeedItem => ({
+  card: { id, to: `/openbuilds/topics/${id}`, author: { id: handle, name, handle, avatarUrl: null }, age, spaces: [{ slug: space.toLowerCase().replace(/ /g, "-"), name: space }], heading, text, attachments: [], stillOpen, tags: [], replies: replies ? { count: replies, people: [], detail: "Last reply 20m ago", to: `/openbuilds/topics/${id}` } : null, pinned: false, hidden: null, engagementBuild: null },
+});
+
+export default function ScratchOpenBuilds() {
+  const theme = useDesignTheme();
+  return (
+    <div data-design-ready="true" style={{ width: 1440 }}>
+      <SiteFrameView viewport="desktop" fit="board" {...devChrome({ theme, current: "openbuilds", trail: [{ label: "OpenBuilds" }], dockCurrent: null })}>
+        <OpenBuildsFeedView
+          signedIn scope="mine" onScope={noop} open={false} onOpen={noop} onPost={noop} onMakeSpace={noop} signInTo="/openbuilds"
+          spaces={{ read, rows: [{ id: "1", slug: "design-systems", name: "Design systems", fresh: 3 }, { id: "2", slug: "claude-code", name: "Claude Code", fresh: 0 }, { id: "3", slug: "prompt-evals", name: "Prompt evals", fresh: 1 }] }}
+          posts={{ read, items: [
+            card("t1", "Ana Reyes", "ana", "2h", "Design systems", "Keeping layouts consistent across generated pages", "Each new page drifts from the first. How do you keep spacing and type the same?", true, 8),
+            card("t2", "Sam Okafor", "sam", "5h", "Prompt evals", "Best way to test a Cursor rule before sharing it?", "I have three versions of a rule and no way to compare them.", true, 3),
+            card("t3", "Lee Park", "lee", "1d", "Claude Code", "Show your homepage builds", "Post a homepage you built this month, with the steps.", false, 14),
+          ] }}
+          busy={[{ id: "b1", slug: "claude-code", name: "Claude Code", meta: "Made by @sam · 412 members", onJoin: noop }, { id: "b2", slug: "design-systems", name: "Design systems", meta: "Made by @ana · 230 members", onJoin: noop }, { id: "b3", slug: "data-work", name: "Data work", meta: "Made by @kofi · 96 members", onJoin: noop }]}
+        />
+      </SiteFrameView>
+    </div>
+  );
+}
