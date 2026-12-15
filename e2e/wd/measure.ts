@@ -150,8 +150,29 @@ export function measureInPage(): Record<string, unknown> {
   return { dialogWidth: Math.round(dr.width), clusters, notAbove, unlabelled, keyWidths, repeats, pairs, styles: Array.from(styles.entries()), small, heavy, mono, sameRow, heights, rows, numberWidths, textWidths };
 }
 
+export interface Ctl { headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }
+export interface Raw {
+  error?: string;
+  dialogWidth: number;
+  clusters: number[];
+  notAbove: string[];
+  unlabelled: string[];
+  keyWidths: number[];
+  repeats: string[];
+  pairs: string[];
+  styles: Array<[string, string]>;
+  small: string[];
+  heavy: string[];
+  mono: string[];
+  sameRow: string[];
+  heights: Ctl[];
+  rows: number[];
+  numberWidths: number[];
+  textWidths: number[];
+}
+
 /** Turns the raw measurements into a status per check. */
-export function judge(raw: any, width: number, windowName: string): Measured {
+export function judge(raw: Raw, width: number, windowName: string): Measured {
   const checks: Measured["checks"] = {};
   if (raw.error) {
     for (const k of ["A-11", "A-14", "A-15", "A-16", "A-17", "A-18", "A-19", "A-20", "A-21", "A-22", "A-23", "A-25"]) checks[k] = { status: "open", detail: raw.error };
@@ -172,20 +193,20 @@ export function judge(raw: any, width: number, windowName: string): Measured {
   set("A-20", raw.mono.length === 0 ? "holds" : raw.mono.length <= 2 ? "partly" : "open", raw.mono.join(" | ") || "mono only on code, names, ids and counts");
   /* A row (a tile or a disclosure that spans the window, or one 48 or more high) is checked as a row, not as a control. A small button
      inside a row or a card header is 24 (the refined look's small button), and so is an icon button in a row. */
-  const isRow = (c: any) => c.h >= 48 || c.w >= raw.dialogWidth * 0.8;
+  const isRow = (c: Ctl) => c.h >= 48 || c.w >= raw.dialogWidth * 0.8;
   const smallOk = width === 390 ? 44 : 24;
-  const wrong = raw.heights.filter((c: any) => !isRow(c) && !c.headline && (c.iconOnly ? !(c.h === 24 || c.h === 32 || c.h === 44) : !(c.h === (width === 390 ? 44 : 32) || c.h === smallOk)) && c.kind !== "textarea" && !/\[radio\]|\[switch\]/.test(c.kind));
+  const wrong = raw.heights.filter((c: Ctl) => !isRow(c) && !c.headline && (c.iconOnly ? !(c.h === 24 || c.h === 32 || c.h === 44) : !(c.h === (width === 390 ? 44 : 32) || c.h === smallOk)) && c.kind !== "textarea" && !/\[radio\]|\[switch\]/.test(c.kind));
   const rowsShort = raw.rows.filter((h: number) => h < 48).length;
-  set("A-21", wrong.length === 0 && rowsShort === 0 ? "holds" : wrong.length <= 2 ? "partly" : "open", `${wrong.length} controls off 32 (${wrong.slice(0, 4).map((c: any) => `${c.what} ${c.h}`).join("; ")}), ${rowsShort} rows under 48`);
-  const small = raw.heights.filter((c: any) => c.h < 44 || (c.iconOnly && c.w < 44));
-  if (width === 390) set("A-22", small.length === 0 ? "holds" : small.length <= 2 ? "partly" : "open", `${small.length} controls under 44 (${small.slice(0, 4).map((c: any) => `${c.what} ${c.w}x${c.h}`).join("; ")})`);
-  const off = raw.heights.filter((c: any) => !isRow(c) && c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
-  const pills = raw.heights.filter((c: any) => c.radius >= c.h / 2 - 0.5);
-  set("A-25", off.length === 0 && pills.length === 0 ? "holds" : pills.length === 0 && off.length <= 2 ? "partly" : "open", `${off.length} off 6px (${off.slice(0, 4).map((c: any) => `${c.what} ${c.radius}`).join("; ")}), ${pills.length} pills (${pills.slice(0, 4).map((c: any) => `${c.what} ${c.radius}/${c.h}`).join("; ")})`);
+  set("A-21", wrong.length === 0 && rowsShort === 0 ? "holds" : wrong.length <= 2 ? "partly" : "open", `${wrong.length} controls off 32 (${wrong.slice(0, 4).map((c: Ctl) => `${c.what} ${c.h}`).join("; ")}), ${rowsShort} rows under 48`);
+  const small = raw.heights.filter((c: Ctl) => c.h < 44 || (c.iconOnly && c.w < 44));
+  if (width === 390) set("A-22", small.length === 0 ? "holds" : small.length <= 2 ? "partly" : "open", `${small.length} controls under 44 (${small.slice(0, 4).map((c: Ctl) => `${c.what} ${c.w}x${c.h}`).join("; ")})`);
+  const off = raw.heights.filter((c: Ctl) => !isRow(c) && c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
+  const pills = raw.heights.filter((c: Ctl) => c.radius >= c.h / 2 - 0.5);
+  set("A-25", off.length === 0 && pills.length === 0 ? "holds" : pills.length === 0 && off.length <= 2 ? "partly" : "open", `${off.length} off 6px (${off.slice(0, 4).map((c: Ctl) => `${c.what} ${c.radius}`).join("; ")}), ${pills.length} pills (${pills.slice(0, 4).map((c: Ctl) => `${c.what} ${c.radius}/${c.h}`).join("; ")})`);
   const widest = raw.numberWidths.length ? Math.max(...raw.numberWidths) : 0;
   const narrowestText = raw.textWidths.length ? Math.min(...raw.textWidths) : Infinity;
   set("A-23", widest < narrowestText ? "holds" : "open", `number fields ${raw.numberWidths.join(", ") || "none"}; name fields ${raw.textWidths.join(", ") || "none"}`);
   return { window: windowName, width, checks };
 }
 
-export const measure = (page: Page): Promise<Record<string, unknown>> => page.evaluate(measureInPage);
+export const measure = (page: Page): Promise<Raw> => page.evaluate(measureInPage) as unknown as Promise<Raw>;

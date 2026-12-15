@@ -13,7 +13,7 @@ const OVER_SIX_UNTIL_WD04 = new Set(["builder-new-prompt", "reader-prompt", "wd-
 for (const entry of WD_WINDOWS) {
   test(`${entry.stem} at 1440 Dusk: at most six text styles, no weight 600, every control 32 high`, async ({ page }) => {
     await openWindow(page, entry.path, "dusk", 1440);
-    const raw = (await measure(page)) as { styles: Array<[string, string]>; heavy: string[] };
+    const raw = await measure(page);
     const judged = judge(raw, 1440, entry.stem);
     const styles = `text styles: ${raw.styles.map((s) => s[0]).join("; ")}`;
     if (OVER_SIX_UNTIL_WD04.has(entry.stem)) expect(raw.styles.length, styles).toBeGreaterThan(6);
