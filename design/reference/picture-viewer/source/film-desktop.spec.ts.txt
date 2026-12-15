@@ -1,0 +1,115 @@
+import { test } from "@playwright/test";
+import { readFileSync, mkdirSync, rmSync } from "node:fs";
+import { installFakeDb } from "./a11y/fakeDb";
+import { signIn } from "./pagestate/network";
+import { servePictures } from "./build-page/storage";
+import { AMARA, COMMENTS, PRIYA, TOM, buildSessions, media, nodeTypes, nodes, posted } from "./build-page/build";
+const OUT = process.env.XV_OUT ?? "/home/claude/xv/dframes";
+const ONLY = process.env.XV_ONLY ? process.env.XV_ONLY.split(",").map(Number) : null;
+async function openPage(browser: any, dsf: number) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", deviceScaleFactor: dsf });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: nodes, build_sessions: buildSessions, build_media: media, build_comments: COMMENTS });
+  await servePictures(page);
+  await signIn(page);
+  await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
+  await page.waitForSelector('[data-testid="build-title-block"]', { timeout: 90_000 });
+  await page.waitForTimeout(2500);
+  await page.addScriptTag({ content: readFileSync("/home/claude/xv/xvd.js", "utf8") });
+  return page;
+}
+test("dfilm", async ({ browser }) => {
+  test.setTimeout(900_000);
+  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+  const page = await openPage(browser, 1);
+  const btn = page.locator("[data-open-viewer]").first();
+  await btn.click(); await page.waitForTimeout(800);
+  const kit: any = await page.evaluate(() => ({ close: document.querySelector('[data-testid="media-viewer"] button[aria-label="Close"]')!.outerHTML, alt: document.querySelector('[data-testid="media-viewer"] [data-badge="alt"]')!.outerHTML }));
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  const mapHead = await page.evaluate(() => { const e = [...document.querySelectorAll("*")].filter((x) => /^\d+ sessions · /.test((x.textContent || "").trim()) && x.children.length === 0)[0]; return (e?.textContent || "").trim(); });
+  Object.assign(kit, { counts: { comments: COMMENTS.length, rebuilds: 0, likes: 0 }, mapHead });
+  for (const b of await page.locator("[data-open-viewer]").all()) { await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); }
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(2500);
+  await page.getByText("Comments", { exact: true }).last().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(6000);
+  await page.getByText(/^\d+ comments$/).first().waitFor({ timeout: 30000 });
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+  await page.evaluate((k) => { (window as any).XD.collect(k); (window as any).XD.build(); }, kit);
+  await page.waitForTimeout(1500);
+
+  const t = await page.evaluate(() => { const r = (window as any).XD.items[0].button.getBoundingClientRect(); return { top: r.top + window.scrollY, h: r.height, x: r.left + r.width / 2, w: r.width }; });
+  const pageY = Math.max(0, t.top - 160);
+  const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  const out = (p: number) => 1 - Math.pow(1 - p, 3);
+  let f = 0;
+  const frame = async (js: string) => { await page.evaluate(js); if (!ONLY || ONLY.includes(f)) await page.screenshot({ path: `${OUT}/${String(f).padStart(5, "0")}.jpg`, type: "jpeg", quality: 92 }); f++; };
+  const hold = async (n: number, js = "0") => { for (let i = 0; i < n; i++) await frame(js); };
+  const D = "window.XD";
+  let px = 1100, py = 520;
+  const move = async (x: number, y: number, n: number, extra = "") => { const x0 = px, y0 = py; for (let i = 1; i <= n; i++) { const p = ease(i / n); await frame(`${D}.pointer(${x0 + (x - x0) * p}, ${y0 + (y - y0) * p}, false); ${extra}`); } px = x; py = y; };
+  const click = async (after = "") => { await hold(4, `${D}.pointer(${px}, ${py}, true)`); await frame(`${D}.pointer(${px}, ${py}, false); ${after}`); };
+  await hold(30, `${D}.pointer(${px}, ${py}, false)`);
+  for (let i = 1; i <= 30; i++) await frame(`window.scrollTo(0, ${pageY * ease(i / 30)})`);
+  const ty = t.top - pageY + t.h / 2;
+  await move(t.x, ty, 20);
+  await click();
+  for (let i = 1; i <= 14; i++) await frame(`${D}.open(${out(i / 14)})`);
+  await hold(50);
+  const n = await page.evaluate(() => (window as any).XD.n);
+  const nx = await page.evaluate(() => (window as any).XD.MW - 38);
+  for (let k = 0; k < n - 1; k++) {
+    await move(nx, 450, k === 0 ? 18 : 6);
+    if (k === n - 2) {
+      // the page behind turns to its Map, and the Map card itself comes into the viewer
+      await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => (x.textContent || "").trim() === "Map"); (b as HTMLElement).click(); });
+      await page.waitForTimeout(1500);
+      console.log("lift", await page.evaluate(() => { const D = (window as any).XD; const c = D.findMapCard(); if (!c) return "no card"; D.liftMap(); const r = D.mapCard.getBoundingClientRect(); return JSON.stringify(r); }));
+      await page.waitForTimeout(800);
+    }
+    await click();
+    if (k === n - 2) await page.evaluate(() => (window as any).XD.mapMode(true));
+    for (let i = 1; i <= 12; i++) await frame(`${D}.go(${k}, ${out(i / 12)})`);
+    await hold(k === n - 2 ? 40 : 45);
+  }
+  console.log("after", await page.evaluate(() => { const D = (window as any).XD; const r = D.mapCard.getBoundingClientRect(); const top = document.elementFromPoint(r.x + 100, r.y + 100); const chain: string[] = []; for (let e = D.mapCard; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.zIndex !== "auto" || cs.position !== "static" || cs.transform !== "none" || cs.opacity !== "1") chain.push(e.tagName + ":z" + cs.zIndex + ":" + cs.position + ":o" + cs.opacity + ":t" + cs.transform.slice(0,10)); } return "root z " + getComputedStyle(D.root).zIndex + " chain " + chain.join(" | ") + " top=" + top?.tagName + (top?.textContent || "").slice(0, 30); }));
+  await page.screenshot({ path: "/home/claude/xv/d/after.png" });
+  console.log("stack", await page.evaluate(() => { const D = (window as any).XD; const r = D.mapCard.getBoundingClientRect(); return D.ancestry.join(" | ") + " ## " + document.elementsFromPoint(r.x + 300, r.y + 300).slice(0, 12).map((e) => e.tagName + "." + (e.getAttribute("data-xd-lifted") !== null ? "LIFTED" : "") + (e.id || "")).join(" > "); }));
+  // the Map is the page's own: scroll it, expand it, open a step
+  const box = await page.evaluate(() => { const r = (window as any).XD.mapCard.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await move(box.x + box.w / 2, box.y + box.h / 2, 14);
+  for (let i = 0; i < 24; i++) { await page.mouse.move(px, py); await page.mouse.wheel(0, 28); await frame("0"); }
+  await hold(20);
+  for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, -28); await frame("0"); }
+  await hold(15);
+  const ex = await page.evaluate(() => { const b = [...(window as any).XD.mapCard.querySelectorAll("button")].find((x: any) => (x.textContent || "").trim() === "Expand all"); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await move(ex.x, ex.y, 16);
+  await hold(4, `${D}.pointer(${ex.x}, ${ex.y}, true)`);
+  await page.mouse.click(ex.x, ex.y); await page.waitForTimeout(700);
+  await frame(`${D}.pointer(${ex.x}, ${ex.y}, false)`);
+  await hold(45);
+  const tile = await page.evaluate(() => { const els = [...(window as any).XD.mapCard.querySelectorAll("*")].filter((e: any) => (e.textContent || "").trim() === "Desk voice" && e.children.length === 0); const r = els[0].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await move(tile.x, tile.y, 16);
+  await hold(4, `${D}.pointer(${tile.x}, ${tile.y}, true)`);
+  await page.mouse.click(tile.x, tile.y); await page.waitForTimeout(600);
+  await frame(`${D}.pointer(${tile.x}, ${tile.y}, false)`);
+  await hold(30);
+  await hold(3, `${D}.pointer(${tile.x}, ${tile.y}, true)`);
+  await page.mouse.dblclick(tile.x, tile.y); await page.waitForTimeout(1200);
+  await frame(`${D}.pointer(${tile.x}, ${tile.y}, false)`);
+  await hold(60);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(800);
+  await hold(30);
+  // the comments in the panel
+  await move(1240, 520, 18);
+  for (let i = 1; i <= 30; i++) await frame(`${D}.scrollPanel(${220 * ease(i / 30)})`);
+  await hold(40);
+  // close
+  await move(38, 38, 20);
+  await click();
+  for (let i = 1; i <= 12; i++) await frame(`${D}.close(${ease(i / 12)})`);
+  await frame(`${D}.root.style.display = "none"; ${D}.dropMap(); [...document.querySelectorAll("button")].find((x) => (x.textContent || "").trim() === "List").click()`);
+  await page.waitForTimeout(600); await page.evaluate((y) => window.scrollTo(0, y), pageY); await page.waitForTimeout(300);
+  await move(900, 500, 14);
+  await hold(30);
+  console.log("frames", f);
+});

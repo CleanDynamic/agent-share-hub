@@ -1,0 +1,112 @@
+import { test } from "@playwright/test";
+import { readFileSync, mkdirSync, rmSync } from "node:fs";
+import { installFakeDb } from "./a11y/fakeDb";
+import { signIn } from "./pagestate/network";
+import { servePictures } from "./build-page/storage";
+import { AMARA, COMMENTS, PRIYA, TOM, buildSessions, media, nodeTypes, nodes, posted } from "./build-page/build";
+const OUT = process.env.XV_OUT ?? "/home/claude/xv/frames";
+const ONLY = process.env.XV_ONLY ? process.env.XV_ONLY.split(",").map(Number) : null;
+async function openPage(browser: any, dsf: number) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark", isMobile: true, hasTouch: true, deviceScaleFactor: dsf });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: nodes, build_sessions: buildSessions, build_media: media, build_comments: COMMENTS });
+  await servePictures(page);
+  await signIn(page);
+  await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
+  await page.waitForSelector('[data-testid="build-phone-head"], [data-testid="build-title-block"]', { timeout: 90_000 });
+  await page.waitForTimeout(2500);
+  return page;
+}
+test("film", async ({ browser }) => {
+  test.setTimeout(900_000);
+  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+  // the build's Map, as the page draws it, taken sharp from a second page
+  const sharp = await openPage(browser, 4);
+  await sharp.getByRole("button", { name: "Map", exact: true }).first().click(); await sharp.waitForTimeout(2500);
+  await sharp.addScriptTag({ content: readFileSync("/home/claude/xv/xv.js", "utf8") });
+  const mapSize = await sharp.evaluate(() => (window as any).XV.markMap());
+  const head = await sharp.evaluate(() => (window as any).XV.mapHeadNow());
+  await sharp.locator("[data-xv-map]").scrollIntoViewIfNeeded(); await sharp.waitForTimeout(800);
+  await sharp.evaluate(() => document.querySelectorAll("body *").forEach((e) => { const p = getComputedStyle(e).position; if ((p === "fixed" || p === "sticky") && !e.hasAttribute("data-xv-map") && !e.querySelector("[data-xv-map]")) (e as HTMLElement).style.visibility = "hidden"; }));
+  await sharp.waitForTimeout(300);
+  const mapPng = (await sharp.locator("[data-xv-map]").screenshot({ type: "png" })).toString("base64");
+  await sharp.context().close();
+  const page = await openPage(browser, 2);
+  // the existing viewer's own Close and ALT badge
+  const btn = page.locator("[data-open-viewer]").first();
+  await btn.click(); await page.waitForTimeout(800);
+  const kit = await page.evaluate(() => ({ close: document.querySelector('[data-testid="media-viewer"] button[aria-label="Close"]')!.outerHTML, alt: document.querySelector('[data-testid="media-viewer"] [data-badge="alt"]')!.outerHTML, counts: { comments: 0, rebuilds: 0, likes: 0 } }));
+  (kit as any).counts = { comments: COMMENTS.length, rebuilds: (posted as any).rebuild_count ?? 0, likes: (posted as any).like_count ?? 0 };
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  await page.addScriptTag({ content: readFileSync("/home/claude/xv/xv.js", "utf8") });
+  await page.evaluate(([src, size, h, w]) => (window as any).XV.useMapImage(src, size, h, w), ["data:image/png;base64," + mapPng, mapSize, head[0], head[1]] as const);
+  // load every picture before collecting
+  for (const b of await page.locator("[data-open-viewer]").all()) { await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); }
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+  await page.evaluate((k) => { (window as any).XV.collect(k); (window as any).XV.build(); }, kit);
+  await page.waitForTimeout(1500);
+
+  const H = 844;
+  const target = await page.evaluate(() => { const r = (window as any).XV.items[0].button.getBoundingClientRect(); return { top: r.top + window.scrollY, h: r.height, x: r.left + r.width / 2 }; });
+  const pageY = Math.max(0, target.top - 220);
+  const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  const out = (p: number) => 1 - Math.pow(1 - p, 3);
+  let f = 0;
+  const frame = async (js: string) => {
+    if (!ONLY || ONLY.includes(f)) {
+      await page.evaluate(js);
+      await page.screenshot({ path: `${OUT}/${String(f).padStart(5, "0")}.jpg`, type: "jpeg", quality: 92 });
+    } else await page.evaluate(js);
+    f++;
+  };
+  const hold = async (n: number, js = "0") => { for (let i = 0; i < n; i++) await frame(js); };
+  const X = "window.XV";
+  // A: the page, post open
+  await hold(40);
+  // B: scroll to the first picture
+  for (let i = 1; i <= 40; i++) await frame(`window.scrollTo(0, ${pageY * ease(i / 40)})`);
+  await hold(20);
+  // C: tap it
+  const ty = target.top - pageY + target.h / 2;
+  await hold(8, `${X}.finger(${target.x}, ${ty}, true, false)`);
+  await hold(6, `${X}.finger(${target.x}, ${ty}, true, true)`);
+  // D: it opens
+  for (let i = 1; i <= 12; i++) await frame(`${X}.finger(${target.x}, ${ty}, ${i < 4}, false); ${X}.open(${out(i / 12)})`);
+  await hold(40);
+  // the caption opens when tapped, and closes again
+  const cap = await page.evaluate(() => { const r = (window as any).XV.slides[0].item.capEl.getBoundingClientRect(); return { x: r.x + r.width * 0.45, y: r.y + r.height / 2 }; });
+  await hold(8, `${X}.finger(${cap.x}, ${cap.y}, true, false)`);
+  await hold(5, `${X}.finger(${cap.x}, ${cap.y}, true, true)`);
+  for (let i = 1; i <= 12; i++) await frame(`${X}.finger(${cap.x}, ${cap.y}, ${i < 4}, false); ${X}.expand(0, ${out(i / 12)})`);
+  await hold(60);
+  const cap2 = await page.evaluate(() => { const r = (window as any).XV.slides[0].item.capEl.getBoundingClientRect(); return { x: r.x + r.width * 0.45, y: r.y + r.height / 2 }; });
+  await hold(8, `${X}.finger(${cap2.x}, ${cap2.y}, true, false)`);
+  await hold(5, `${X}.finger(${cap2.x}, ${cap2.y}, true, true)`);
+  for (let i = 1; i <= 10; i++) await frame(`${X}.finger(${cap2.x}, ${cap2.y}, ${i < 4}, false); ${X}.expand(0, ${1 - out(i / 10)})`);
+  await frame(`${X}.expand(0, 0)`);
+  await hold(25);
+  // E: swipe up through the build's pictures, then the Map
+  const n = await page.evaluate(() => (window as any).XV.n);
+  for (let k = 1; k < n; k++) {
+    const from = (k - 1) * H;
+    for (let i = 0; i <= 12; i++) { const p = i / 12; await frame(`${X}.finger(195, ${640 - 360 * p}, true, true); ${X}.scroll(${from + H * 0.42 * ease(p)})`); }
+    for (let i = 1; i <= 10; i++) { const p = out(i / 10); await frame(`${X}.finger(195, 280, ${i < 3}, false); ${X}.scroll(${from + H * 0.42 + H * 0.58 * p})`); }
+    await hold(k === n - 1 ? 45 : 50);
+  }
+  const last = (n - 1) * H;
+  // F: zoom into the Map, then out
+  for (let i = 1; i <= 24; i++) { const z = 1 + 1.3 * ease(i / 24); await frame(`${X}.mapZoom(${z}, ${-60 * ease(i / 24)}, ${-40 * ease(i / 24)})`); }
+  await hold(50);
+  for (let i = 1; i <= 16; i++) { const z = 2.3 - 1.3 * ease(i / 16); await frame(`${X}.mapZoom(${z}, ${-60 + 60 * ease(i / 16)}, ${-40 + 40 * ease(i / 16)})`); }
+  await hold(25);
+  // G: try to go further: it gives a little, then settles. Nobody else's posts follow.
+  for (let i = 0; i <= 10; i++) { const p = i / 10; await frame(`${X}.finger(195, ${640 - 300 * p}, true, true); ${X}.scroll(${last + 70 * out(p)})`); }
+  for (let i = 1; i <= 12; i++) { const p = out(i / 12); await frame(`${X}.finger(195, 340, ${i < 3}, false); ${X}.scroll(${last + 70 * (1 - p)})`); }
+  await hold(40);
+  // H: swipe down to close; the page is where it was
+  for (let i = 0; i <= 16; i++) { const p = ease(i / 16); await frame(`${X}.finger(195, ${300 + 280 * p}, ${i < 15}, true); ${X}.close(${p}, ${n - 1})`); }
+  await frame(`${X}.root.style.display = "none"; ${X}.finger(0,0,false,false)`);
+  await hold(45);
+  console.log("frames", f);
+});
