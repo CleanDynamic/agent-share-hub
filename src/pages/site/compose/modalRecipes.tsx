@@ -308,7 +308,7 @@ export function IconSquare({ glyph, label, phone = false, dimmed = false, style,
         padding: 0,
         flexShrink: 0,
         boxSizing: "border-box",
-        borderRadius: r.full,
+        borderRadius: r.control,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -855,7 +855,7 @@ export function FieldArea({ phone, rows, mono = false, onFocus, onBlur, title, o
             setText(box.current?.value ?? "");
             setOpen(true);
           }}
-          style={{ position: "absolute", top: 4, right: 4, width: phone ? size.touch : 28, height: phone ? size.touch : 28, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: r.full, background: "transparent", color: t.label, cursor: "pointer" }}
+          style={{ position: "absolute", top: 4, right: 4, width: phone ? size.touch : size.controlSmall, height: phone ? size.touch : size.controlSmall, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: r.control, background: "transparent", color: t.label, cursor: "pointer" }}
         >
           <Glyph name="expand" size={size.icon} />
         </button>
@@ -992,7 +992,7 @@ export const PHONE_CHIP = 36;
 /** The phone's side margin, which a sideways row of chips runs into. */
 const PHONE_SIDE = 16;
 /** Prompt 24: twelve or more choices on a phone are a two-column grid of 44 tall tiles, radius 10. */
-export const PHONE_TILE_RADIUS = 10;
+export const PHONE_TILE_RADIUS = "var(--r-control)";
 
 function Segment<V extends string>({ item, current, tabStop, phone, onPick }: { item: SegmentedFieldItem<V>; current: boolean; tabStop: boolean; phone: boolean; onPick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled: item.disabled });
@@ -1015,7 +1015,7 @@ function Segment<V extends string>({ item, current, tabStop, phone, onPick }: { 
           margin: `-${(size.touch - PHONE_CHIP) / 2}px 0`,
           border: 0,
           background: "transparent",
-          borderRadius: PHONE_CHIP / 2,
+          borderRadius: r.control,
           cursor: item.disabled ? "default" : "pointer",
           ...ring(state.focusVisible),
         }}
@@ -1027,7 +1027,7 @@ function Segment<V extends string>({ item, current, tabStop, phone, onPick }: { 
             boxSizing: "border-box",
             height: PHONE_CHIP,
             padding: "0 14px",
-            borderRadius: PHONE_CHIP / 2,
+            borderRadius: r.control,
             whiteSpace: "nowrap",
             ...type(textStep.meta, 500, current ? t.onAction : t.text),
             background: current ? t.action : t.control,
@@ -1052,8 +1052,8 @@ function Segment<V extends string>({ item, current, tabStop, phone, onPick }: { 
         flex: "0 0 auto",
         boxSizing: "border-box",
         height: phone ? size.touch : size.control,
-        padding: "0 14px",
-        borderRadius: r.full,
+        padding: `0 ${space[3]}px`,
+        borderRadius: r.control,
         border: 0,
         background: state.hovered ? hoverFill(t.control) : t.control,
         whiteSpace: "nowrap",
@@ -1126,7 +1126,7 @@ function ChoiceCard<V extends string>({ item, current, tabStop, phone, onPick }:
         boxSizing: "border-box",
         padding: "12px 14px",
         border: 0,
-        borderRadius: r.panel,
+        borderRadius: r.control,
         textAlign: "left",
         background: current ? t.control : state.hovered && !item.disabled ? hoverFill(t.module) : t.module,
         boxShadow: current ? `0 0 0 2px ${t.window}, 0 0 0 4px ${t.brandAccent}` : `inset 0 0 0 1px ${t.fieldEdge}`,
@@ -1506,7 +1506,7 @@ export const optionDescribeRowStyle = (phone: boolean): CSSProperties => ({ disp
 export const optionKeyRowStyle = (phone: boolean): CSSProperties => ({ display: "grid", gridTemplateColumns: phone ? "44px minmax(0, 1fr) 44px" : "16px minmax(0, 1fr) 28px", gap: space[2], alignItems: "center", minWidth: 0 });
 
 /** The grip that drags an option, 16 wide. */
-export const GRIP: CSSProperties = { appearance: "none", background: "none", border: 0, padding: 0, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.label, cursor: "grab" };
+export const GRIP: CSSProperties = { appearance: "none", background: "none", border: 0, padding: 0, height: size.controlSmall, borderRadius: r.control, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.label, cursor: "grab" };
 
 /** The list fact rows sit in. */
 export function FactList({ children }: { children: ReactNode }) {

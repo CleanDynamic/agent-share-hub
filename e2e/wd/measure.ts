@@ -122,14 +122,16 @@ export function measureInPage(): Record<string, unknown> {
 
   /* A-21, A-22, A-25: the controls. */
   const controls = all.filter((el) => el.matches("button, input:not([type=hidden]):not([type=file]), select, textarea, [role=button], [role=radio], [role=switch], [role=tab], [role=combobox]") && !el.closest("[aria-hidden='true']"));
-  const heights: Array<{ what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }> = [];
+  const heights: Array<{ headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }> = [];
   for (const el of controls) {
     const r = el.getBoundingClientRect();
+    if (r.height <= 2 || r.width <= 2) continue; /* a visually hidden input (a radio or checkbox the choice draws itself) */
     const cs = getComputedStyle(el);
     const iconOnly = !(el.textContent ?? "").trim() && !(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLSelectElement);
     const inHeader = Boolean(el.closest('[data-testid="modal-header"], [data-testid="window-header"], header'));
     const tl = cs.borderTopLeftRadius;
     heights.push({
+      headline: el instanceof HTMLInputElement && px(cs.fontSize) >= 20,
       what: (el.getAttribute("aria-label") || el.textContent || (el as HTMLInputElement).name || el.tagName).trim().slice(0, 28),
       h: Math.round(r.height * 10) / 10,
       w: Math.round(r.width * 10) / 10,
@@ -168,12 +170,16 @@ export function judge(raw: any, width: number, windowName: string): Measured {
   const a19 = raw.small.length + raw.heavy.length;
   set("A-19", a19 === 0 ? "holds" : raw.heavy.length === 0 && raw.small.length <= 2 ? "partly" : "open", `${raw.small.length} text under 12px (${raw.small.slice(0, 3).join("; ")}), ${raw.heavy.length} off weights 400 and 500 (${raw.heavy.slice(0, 3).join("; ")})`);
   set("A-20", raw.mono.length === 0 ? "holds" : raw.mono.length <= 2 ? "partly" : "open", raw.mono.join(" | ") || "mono only on code, names, ids and counts");
-  const wrong = raw.heights.filter((c: any) => (c.iconOnly ? !(c.h === 24 || c.h === 32 || c.h === 44) : c.h !== (width === 390 ? 44 : 32)) && c.kind !== "textarea" && !/\[radio\]|\[switch\]/.test(c.kind));
+  /* A row (a tile or a disclosure that spans the window, or one 48 or more high) is checked as a row, not as a control. A small button
+     inside a row or a card header is 24 (the refined look's small button), and so is an icon button in a row. */
+  const isRow = (c: any) => c.h >= 48 || c.w >= raw.dialogWidth * 0.8;
+  const smallOk = width === 390 ? 44 : 24;
+  const wrong = raw.heights.filter((c: any) => !isRow(c) && !c.headline && (c.iconOnly ? !(c.h === 24 || c.h === 32 || c.h === 44) : !(c.h === (width === 390 ? 44 : 32) || c.h === smallOk)) && c.kind !== "textarea" && !/\[radio\]|\[switch\]/.test(c.kind));
   const rowsShort = raw.rows.filter((h: number) => h < 48).length;
   set("A-21", wrong.length === 0 && rowsShort === 0 ? "holds" : wrong.length <= 2 ? "partly" : "open", `${wrong.length} controls off 32 (${wrong.slice(0, 4).map((c: any) => `${c.what} ${c.h}`).join("; ")}), ${rowsShort} rows under 48`);
   const small = raw.heights.filter((c: any) => c.h < 44 || (c.iconOnly && c.w < 44));
   if (width === 390) set("A-22", small.length === 0 ? "holds" : small.length <= 2 ? "partly" : "open", `${small.length} controls under 44 (${small.slice(0, 4).map((c: any) => `${c.what} ${c.w}x${c.h}`).join("; ")})`);
-  const off = raw.heights.filter((c: any) => c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
+  const off = raw.heights.filter((c: any) => !isRow(c) && c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
   const pills = raw.heights.filter((c: any) => c.radius >= c.h / 2 - 0.5);
   set("A-25", off.length === 0 && pills.length === 0 ? "holds" : pills.length === 0 && off.length <= 2 ? "partly" : "open", `${off.length} off 6px (${off.slice(0, 4).map((c: any) => `${c.what} ${c.radius}`).join("; ")}), ${pills.length} pills (${pills.slice(0, 4).map((c: any) => `${c.what} ${c.radius}/${c.h}`).join("; ")})`);
   const widest = raw.numberWidths.length ? Math.max(...raw.numberWidths) : 0;

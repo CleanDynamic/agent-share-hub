@@ -46,7 +46,7 @@ describe("the modal recipes (CA-15b P1)", () => {
   it("icon button: 32 (WD-01, `size.control`), the Raised recipe, a 16 glyph (Synth 06)", () => {
     render(<IconSquare glyph="x" label="Close" />);
     const button = screen.getByRole("button", { name: "Close" });
-    expect(styleOf(button)).toMatchObject({ width: "32px", height: "32px", borderRadius: "var(--r-full)" });
+    expect(styleOf(button)).toMatchObject({ width: "32px", height: "32px", borderRadius: "var(--r-control)" });
     expect(html(<IconSquare glyph="x" label="Close" />)).toContain(`background:${t.control}`);
     expect(button.querySelector("svg")?.getAttribute("width")).toBe("16");
   });
@@ -129,7 +129,7 @@ describe("the modal recipes (CA-15b P1)", () => {
     const seg = html(<SegmentedField label="P" phone={false} value="rw" onChange={() => {}} items={[{ value: "rw", label: "Read and write" }]} />);
     expect(seg).not.toContain(`background:${t.segTrack}`);
     const [first, second] = within(group).getAllByRole("radio");
-    expect(styleOf(first)).toMatchObject({ height: "32px", padding: "0px 14px", borderRadius: "var(--r-full)", whiteSpace: "nowrap" });
+    expect(styleOf(first)).toMatchObject({ height: "32px", padding: "0px 14px", borderRadius: "var(--r-control)", whiteSpace: "nowrap" });
     expect(seg).toContain(`background:${t.action}`);
     fireEvent.click(first);
     expect(pick).toHaveBeenCalledWith("r");

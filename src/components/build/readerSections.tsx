@@ -112,7 +112,7 @@ export function ExpandButton({ onClick, buttonRef, phone }: { onClick: () => voi
       data-hit=""
       onClick={onClick}
       {...handlers}
-      style={{ width: phone ? size.touch : 28, height: phone ? size.touch : 28, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: 0, borderRadius: r.full, background: "transparent", color: t.label, cursor: "pointer", ...ring(state.focusVisible) }}
+      style={{ width: phone ? size.touch : size.controlSmall, height: phone ? size.touch : size.controlSmall, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: 0, borderRadius: r.control, background: "transparent", color: t.label, cursor: "pointer", ...ring(state.focusVisible) }}
     >
       <Glyph name="expand" size={size.icon} />
     </button>

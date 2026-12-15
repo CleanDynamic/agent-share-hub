@@ -29,6 +29,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { FAST, move } from "@/lib/theme/motion";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { controlPaint, PRIMARY, refinedButtonHeight } from "@/lib/theme/refinedControl";
+import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
@@ -96,12 +97,12 @@ export function Button({
     boxSizing: "border-box",
     height,
     padding: small ? "0 14px" : large ? "0 20px" : "0 16px",
-    borderRadius: small ? 16 : large ? 22 : 18,
+    borderRadius: r.control,
     color: variant === "secondary" ? t.text : undefined,
     ...paint,
     fontFamily: FIGTREE,
     fontSize: small ? 13 : large ? 17 : 15,
-    fontWeight: 600,
+    fontWeight: 500,
     display: fullWidth ? "flex" : "inline-flex",
     width: fullWidth ? "100%" : undefined,
     alignItems: "center",
