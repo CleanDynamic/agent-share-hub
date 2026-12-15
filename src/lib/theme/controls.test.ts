@@ -55,10 +55,10 @@ describe("every control carries the radius step the scale assigns it", () => {
   //
   // Carrying the right TOKEN is not the same as rendering the right SHAPE. See
   // the block at the bottom of this file for the two controls where it isn't.
-  it("gives buttons the control radius, 18px (Synth 06: rounded controls)", () => {
+  it("gives buttons the control radius, 6px (WD-02: no control is a pill)", () => {
     for (const variant of VARIANTS) {
       if (variant === "link") continue; // text, not a box
-      expect(buttonStyle(variant).borderRadius, variant).toBe(RADIUS["r-control"]);
+      expect(buttonStyle(variant).borderRadius, variant).toBe("var(--r-control)");
     }
   });
 
@@ -407,10 +407,10 @@ describe("where the radius tokens do not produce the shape the spec describes", 
     }
   });
 
-  it("the switch track is a capsule: --r-control is 18px on a 20px track", () => {
-    expect(px("r-control")).toBe(18);
+  it("the switch track is not a capsule from --r-control: it is 6px on a 20px track, and the track draws its own half-height (WD-02)", () => {
+    expect(px("r-control")).toBe(6);
     expect(CONTROL_SIZE.switchTrack).toBe(20);
-    expect(fullyRounds(px("r-control"), CONTROL_SIZE.switchTrack)).toBe(true);
+    expect(fullyRounds(px("r-control"), CONTROL_SIZE.switchTrack)).toBe(false);
   });
 
   it("the checkbox's 15px box fully rounds under --r-chip (12px); the corner it takes moves in prompt 06", () => {

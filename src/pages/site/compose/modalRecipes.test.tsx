@@ -95,23 +95,23 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(html(<Block>x</Block>)).not.toContain("border-top");
     const count = screen.getByTestId("count");
     expect(count.style.fontSize).toBe("13px");
-    expect(html(<BlockHead label="Prompt" count="48 words" />)).toContain(`color:${t.label}`);
+    expect(html(<BlockHead label="Prompt" count="48 words" />)).toContain(`color:${t.text2}`);
     expect((count.parentElement as HTMLElement).style.minHeight).toBe("28px");
   });
 
-  it("field: 40 tall, padding 0 14, radius --r-field, on the panel with the field edge, 15px; a phone takes 44 and 16px", () => {
-    expect(fieldStyle(false)).toMatchObject({ height: 40, padding: "0 14px", borderRadius: "var(--r-field)", background: t.surface, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, fontSize: 15 });
+  it("field: 32 tall, padding 0 12, radius --r-control, on the panel with the field edge, 15px; a phone takes 44 and 16px", () => {
+    expect(fieldStyle(false)).toMatchObject({ height: 32, padding: "0 12px", borderRadius: "var(--r-control)", background: t.surface, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, fontSize: 15 });
     expect(fieldStyle(true)).toMatchObject({ height: 44, fontSize: 16 });
     render(<FieldInput phone={false} aria-label="Name" />);
     const input = screen.getByLabelText("Name");
-    expect(styleOf(input)).toMatchObject({ height: "40px", borderRadius: "var(--r-field)" });
+    expect(styleOf(input)).toMatchObject({ height: "32px", borderRadius: "var(--r-control)" });
     fireEvent.focus(input);
     expect(input.getAttribute("data-focused")).toBe("true");
     expect(FIELD_FOCUS).toEqual({ boxShadow: `inset 0 0 0 1px ${t.focusRing}`, outline: `1px solid ${t.focusRing}`, outlineOffset: 0 });
   });
 
-  it("text area: padding 8 12 on 20, as tall as its rows, radius --r-area", () => {
-    expect(areaStyle(false, 5)).toMatchObject({ padding: "8px 12px", lineHeight: "20px", minHeight: 118, borderRadius: "var(--r-area)" });
+  it("text area: padding 8 12 on 20, as tall as its rows, radius --r-control", () => {
+    expect(areaStyle(false, 5)).toMatchObject({ padding: "8px 12px", lineHeight: "20px", minHeight: 118, borderRadius: "var(--r-control)" });
     render(<FieldArea phone={false} rows={5} aria-label="Prompt" />);
     expect(screen.getByLabelText("Prompt").getAttribute("rows")).toBe("5");
   });
@@ -150,7 +150,7 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(styleOf(screen.getByRole("group", { name: "Usage" })).gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
   });
 
-  it("buttons: 32 tall, rounded 16, padded 0 14, 13/600, small ones too; a disabled primary keeps its fill at half strength", () => {
+  it("buttons: 32 tall, 6px radius, padded 0 12, 13/500, small ones too; a disabled primary keeps its fill at half strength", () => {
     render(
       <>
         <RecipeButton>Cancel</RecipeButton>
@@ -160,8 +160,8 @@ describe("the modal recipes (CA-15b P1)", () => {
         </RecipeButton>
       </>,
     );
-    expect(styleOf(screen.getByRole("button", { name: "Cancel" }))).toMatchObject({ height: "32px", borderRadius: "16px", padding: "0px 14px" });
-    expect(styleOf(screen.getByRole("button", { name: "Copy prompt" }))).toMatchObject({ height: "32px", padding: "0px 14px", fontSize: "13px" });
+    expect(styleOf(screen.getByRole("button", { name: "Cancel" }))).toMatchObject({ height: "32px", borderRadius: "var(--r-control)", padding: "0px 12px" });
+    expect(styleOf(screen.getByRole("button", { name: "Copy prompt" }))).toMatchObject({ height: "32px", padding: "0px 12px", fontSize: "13px" });
     const add = screen.getByRole("button", { name: "Add" });
     const disabled = html(<RecipeButton variant="primary" disabled>Add</RecipeButton>);
     expect(disabled).toContain("opacity:0.5");
@@ -206,7 +206,7 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(styleOf(heading.parentElement as HTMLElement).padding).toBe("16px 20px 4px");
   });
 
-  it("panel and fact rows: --surface, radius 10; a fact row padded 9 14 with its value in the data face", () => {
+  it("panel and fact rows: --surface, radius 10; a fact row is a 128 key and a value at body size, with a hairline above all but the first", () => {
     render(
       <Panel testId="panel">
         <dl>
@@ -220,8 +220,8 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(html(<Panel>x</Panel>)).toContain(`background:${t.surface}`);
     expect(styleOf(panel).borderRadius).toBe("var(--r-panel)");
     const fact = screen.getByTestId("fact");
-    expect(fact.style.fontSize).toBe("13px");
-    expect(styleOf(fact.parentElement as HTMLElement).padding).toBe("8px 16px");
+    expect(fact.style.fontSize).toBe("15px");
+    expect(styleOf(fact.parentElement as HTMLElement).gridTemplateColumns).toContain("128px");
   });
 
   it("drop zone: 148 tall, a dashed --seg-on-border edge, radius 10, its words and a small button", () => {
