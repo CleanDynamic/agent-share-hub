@@ -8,7 +8,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useWindowFocus } from "@/lib/focus/windowFocus";
-import { FieldArea, footerStyle, frameStyle, HEADER, HEADER_ICONS, HEADER_TEXT, IconSquare, LABEL, MODAL_PAD, MODAL_WIDTH, RecipeButton, SUBTITLE, TITLE } from "@/pages/site/compose/modalRecipes";
+import { FieldArea, footerStyle, frameStyle, WINDOW_TOP, HEADER, HEADER_ICONS, HEADER_TEXT, IconSquare, LABEL, MODAL_PAD, MODAL_WIDTH, RecipeButton, SUBTITLE, TITLE } from "@/pages/site/compose/modalRecipes";
 import { t } from "@/lib/theme/tokens";
 
 export interface AdminConfirmProps {
@@ -34,7 +34,7 @@ export function AdminConfirm({ open, onOpenChange, title, description, confirmLa
           data-testid={testId}
           onOpenAutoFocus={focus.onOpenAutoFocus}
           onCloseAutoFocus={focus.onCloseAutoFocus}
-          style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 51, ...frameStyle(MODAL_WIDTH.confirm) }}
+          style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 51, ...frameStyle(MODAL_WIDTH.confirm), maxHeight: `calc(100dvh - ${2 * WINDOW_TOP}px)` }}
         >
           <div style={HEADER}>
             <div style={HEADER_TEXT}>

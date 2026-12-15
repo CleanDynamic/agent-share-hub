@@ -3,6 +3,7 @@
    its answer shape; for any tile what it took to make, and for a runtime tile what it costs to run. Each change is saved as
    it is made. Nothing here runs anything. */
 
+import { GrowArea } from "./growingArea";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/brand/Button";
@@ -56,11 +57,11 @@ function AnswerShapeField({ shape, schemaFiles, phone, onChange }: { shape: Outp
             </span>
           </Field>
           <Field id={`${uid}-schema`} label="Schema" hint={`Up to ${SHAPE_TEXT_MAX.toLocaleString("en-GB")} characters`}>
-            <textarea id={`${uid}-schema`} rows={5} value={d.schema ?? ""} maxLength={SHAPE_TEXT_MAX} onChange={(e) => set({ schema: e.target.value })} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
+            <GrowArea id={`${uid}-schema`} rows={5} value={d.schema ?? ""} maxLength={SHAPE_TEXT_MAX} onChange={(e) => set({ schema: e.target.value })} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
             {schemaFiles.length ? <span style={text(textStep.meta, 400, t.label)}>Schema file in this build: {schemaFiles.join(", ")}</span> : null}
           </Field>
           <Field id={`${uid}-sample`} label="Sample answer" hint="Optional">
-            <textarea id={`${uid}-sample`} rows={3} value={d.sample ?? ""} maxLength={SHAPE_TEXT_MAX} onChange={(e) => set({ sample: e.target.value })} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
+            <GrowArea id={`${uid}-sample`} rows={3} value={d.sample ?? ""} maxLength={SHAPE_TEXT_MAX} onChange={(e) => set({ sample: e.target.value })} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
           </Field>
           {error ? <span role="alert" style={text(textStep.meta, 400, t.text)}>{error}</span> : null}
           <div style={{ display: "flex", gap: 8 }}>
@@ -99,7 +100,7 @@ function ReadFromCode({ codeTiles, definedIn, phone, onRead }: { codeTiles: read
         </div>
       ))}
       <Field id={`${uid}-paste`} label="create_deep_agent(...) call">
-        <textarea id={`${uid}-paste`} rows={3} value={pasted} onChange={(e) => setPasted(e.target.value)} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
+        <GrowArea id={`${uid}-paste`} rows={3} value={pasted} onChange={(e) => setPasted(e.target.value)} style={typedArea(phone, { fontFamily: "var(--font-data)", fontSize: phone ? 16 : 12 })} />
       </Field>
       <div>
         <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="secondary" size={phone ? 44 : 32} fontSize={textStep.meta} disabled={!pasted.trim()} onClick={() => run(pasted)}>Read</Button>

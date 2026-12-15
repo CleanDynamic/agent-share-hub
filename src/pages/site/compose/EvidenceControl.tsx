@@ -2,6 +2,7 @@
    numbers, or pasted output). The Check's window, the Check's Details row and each comparison row all use it, so it says the same
    words everywhere. It holds nothing: the caller keeps the draft and decides when to save. */
 
+import { GrowArea } from "./growingArea";
 import {
   EVIDENCE_KINDS,
   EVIDENCE_KIND_LABEL,
@@ -151,7 +152,7 @@ export function EvidenceControl({
         </div>
       ) : draft.kind === "test_output" ? (
         draft.mediaId ? null : (
-          <textarea
+          <GrowArea
             aria-label={label(EVIDENCE_COPY.output)}
             rows={5}
             maxLength={EVIDENCE_TEXT_MAX}

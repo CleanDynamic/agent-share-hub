@@ -115,7 +115,7 @@ describe("the refined window as the board draws it", () => {
     const title = screen.getByLabelText("Title");
     expect(title.style.fontSize).toBe("20px"); // WD-01: the title field is the title's size
     const text = screen.getByTestId("full-prompt-text");
-    expect(text.style.height).toBe("120px");
+    expect(text.style.height).toBe("auto"); // WD-03: as tall as its text
     expect(text.style.fontSize).toBe("15px");
     expect(text.style.lineHeight).toBe("20px");
     expect(screen.queryByTestId("full-prompt-fade")).toBeNull();

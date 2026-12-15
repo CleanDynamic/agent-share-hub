@@ -174,18 +174,18 @@ describe("CodeEditorField (CA-11)", () => {
     expect(box().style.lineHeight).toBe("20px");
   });
 
-  it("is 12 to 24 lines tall on a computer and 8 to 14 on a phone", () => {
+  it("is at least 12 lines tall on a computer and 8 on a phone, then as tall as its lines (WD-03: never scrolls down)", () => {
     const tall = () => screen.getByTestId("code-well-box").style.height;
     render(<Host />);
     expect(tall()).toBe("254px");
     fireEvent.change(box(), { target: { value: seq(40) } });
-    expect(tall()).toBe("494px");
+    expect(tall()).toBe("814px");
     cleanup();
     setPhone(true);
     render(<Host />);
     expect(tall()).toBe("206px");
     fireEvent.change(box(), { target: { value: seq(40) } });
-    expect(tall()).toBe("350px");
+    expect(tall()).toBe("974px");
   });
 
   it("keeps wrapping and typing aids off", () => {

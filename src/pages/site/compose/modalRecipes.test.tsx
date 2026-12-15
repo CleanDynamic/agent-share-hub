@@ -37,9 +37,9 @@ const styleOf = (element: Element) => getComputedStyle(element as HTMLElement);
 const html = (node: ReactElement) => renderToStaticMarkup(node);
 
 describe("the modal recipes (CA-15b P1)", () => {
-  it("frame: the window recipe, radius --r-window, no edge but the overlay shadow's, overflow hidden, at most the window less 80", () => {
+  it("frame: the window recipe, radius --r-window, no edge but the overlay shadow's, overflow hidden, no maximum of its own (WD-03: the placement sets the one)", () => {
     const frame = frameStyle(560);
-    expect(frame).toMatchObject({ width: 560, borderRadius: "var(--r-window)", background: t.window, border: 0, boxShadow: t.windowShadow, overflow: "hidden", maxHeight: "calc(100dvh - 80px)" });
+    expect(frame).toMatchObject({ width: 560, borderRadius: "var(--r-window)", background: t.window, border: 0, boxShadow: t.windowShadow, overflow: "hidden" });
     expect(frameStyle(640).width).toBe(640);
   });
 

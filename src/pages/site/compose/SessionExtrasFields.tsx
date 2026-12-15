@@ -3,6 +3,7 @@
    well you type in or a choice row, and writes only when it is left. A session that never uses them shows only
    the fields, empty. PURE: values in, changes out. */
 
+import { GrowArea } from "./growingArea";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { traceUrlOf } from "@/lib/build/trace";
 import { useState, type KeyboardEvent } from "react";
@@ -234,7 +235,7 @@ export function StartedWithControl({ id, extras, phone, onChange }: { id: string
   const lines = settingLines(draft.trim());
   return (
     <>
-      <textarea
+      <GrowArea
         id={`${id}-started`}
         aria-label={EXTRAS_COPY.startedWith}
         rows={2}
@@ -710,7 +711,7 @@ export function ReviewControl({ id, extras, phone, onChange }: { id: string; ext
         rows={(["unsaid", ...REVIEW_SCOPES] as const).map((value) => ({ value, label: REVIEW_CHOICE[value] }))}
       />
       {extras.review?.scope === "high_blast_radius" ? (
-        <textarea
+        <GrowArea
           aria-label="Files reviewed"
           rows={3}
           value={files}

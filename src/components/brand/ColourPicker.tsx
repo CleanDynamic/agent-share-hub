@@ -54,7 +54,7 @@ import { HEX_HINT, normaliseHex, SUGGESTED_COLOURS, swatchFor } from "@/lib/them
 import { CONTROL, WELL, hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 import { refPaint, refWordsStyle } from "@/components/post/RefLinks";
-import { FIELD_FOCUS, FieldInput, HEADER_ICONS, IconSquare, LAYER, RecipeButton, TextLink, fieldStyle, footerStyle, frameStyle } from "@/pages/site/compose/modalRecipes";
+import { FIELD_FOCUS, FieldInput, HEADER_ICONS, IconSquare, LAYER, RecipeButton, TextLink, fieldStyle, footerStyle, frameStyle, WINDOW_TOP } from "@/pages/site/compose/modalRecipes";
 import { TextButton } from "@/pages/site/compose/composeControls";
 import { menuItem, menuSurface } from "@/pages/site/compose/refinedStyles";
 import { CODE_FIELD, DANGER, ELLIPSIS, GAP, GhostIcon, InnerPanel, PAD, SquareSwatch, UndoRedo, data, words } from "@/pages/site/compose/referencePieces";
@@ -840,7 +840,7 @@ export function ColourPicker(props: ColourPickerProps) {
   if (!open) return null;
   if (props.inline) {
     return (
-      <div ref={box} role="dialog" aria-label={`${COLOUR_PICKER_COPY.head}: ${props.what}`} data-testid="colour-picker-inline" style={{ ...frameStyle(PICKER_WIDTH), maxWidth: "100%", boxShadow: "none" }}>
+      <div ref={box} role="dialog" aria-label={`${COLOUR_PICKER_COPY.head}: ${props.what}`} data-testid="colour-picker-inline" style={{ ...frameStyle(PICKER_WIDTH), maxWidth: "100%", maxHeight: `calc(100dvh - ${2 * WINDOW_TOP}px)`, boxShadow: "none" }}>
         <PickerBody key={key} {...props} phone={false} />
       </div>
     );

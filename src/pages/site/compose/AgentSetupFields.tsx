@@ -29,6 +29,7 @@
    text link under them; Host platform a picker field ("Select a platform"); Available tools a small "Select tools" button
    with the chosen tools as tags; Memory one field. Details keeps its own look. */
 
+import { GrowArea } from "./growingArea";
 import { HARNESS_COPY } from "@/lib/build/harnessWords";
 import { useAnnounce } from "./BuildAnnouncer";
 import { X } from "lucide-react";
@@ -327,7 +328,7 @@ export function useAgentSetupFields({ value, onChange, phone, inBuild, openMainM
     </Field>
   );
   const memoryBox = (
-        <textarea
+        <GrowArea
           id={`${uid}-memory`}
           aria-label={bare ? AGENT_SETUP_COPY.memory : undefined}
           rows={memoryRows(memory)}

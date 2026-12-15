@@ -5,6 +5,7 @@
    and the tile use, so a saved value reads the same everywhere. A field saves when it loses focus (a choice, when it is
    pressed) through `onExtras`, which writes only the keys that field owns. Nothing here writes a key the modal does not. */
 
+import { GrowArea } from "./growingArea";
 import { useState, type ReactNode } from "react";
 import { toolAccessLine, toolAccessOf } from "@/lib/build/toolAccess";
 
@@ -151,7 +152,7 @@ function Editor({ field, value, phone, inBuild, set, commit }: { field: ExtraFie
     onBlur: commit,
   };
   if (field.kind === "text" || field.kind === "lines") {
-    return <textarea {...common} rows={field.rows ?? 3} maxLength={field.max} style={typedArea(phone, field.mono ? { fontFamily: "var(--font-data)" } : undefined)} />;
+    return <GrowArea {...common} rows={field.rows ?? 3} maxLength={field.max} style={typedArea(phone, field.mono ? { fontFamily: "var(--font-data)" } : undefined)} />;
   }
   return <input {...common} type="text" inputMode={field.kind === "count" ? "numeric" : undefined} maxLength={field.max} style={typedField(phone, field.mono ? { fontFamily: "var(--font-data)" } : undefined)} />;
 }

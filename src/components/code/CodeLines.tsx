@@ -53,7 +53,7 @@ export function CodeLines({ text, compact = false, maxLines, testId = "code-line
     <div data-testid={`${testId}-well`} style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, ...style }}>
       <div role={label ? "region" : undefined} aria-label={label} style={{ ...WELL, borderRadius: 6, boxSizing: "border-box", display: "flex", width: "100%", minWidth: 0, overflow: "hidden", color: t.text, ...codeFont(DM_MONO, metrics) }}>
         <CodeGutter count={count} metrics={metrics} font={DM_MONO} fill={t.well} />
-        <div tabIndex={0} data-ring-inset style={{ flex: "1 1 0", minWidth: 0, overflowX: "auto", outline: "none" }}>
+        <div tabIndex={0} data-ring-inset style={{ flex: "1 1 0", minWidth: 0, overflowX: "auto", overflowY: "hidden", outline: "none" }}>
           <pre
             data-testid={testId}
             style={{

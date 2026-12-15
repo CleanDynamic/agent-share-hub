@@ -1,0 +1,794 @@
+[
+  {
+    "window": "builder-edit-agent",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-check",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-code",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-dataset",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-decision",
+    "A-08": {
+      "status": "holds",
+      "detail": "2 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-manual",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-repo",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-result",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-retrieval",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-system_prompt",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-team",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-tool",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-prompt",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-edit-session",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-agent-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-agent-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-check-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "2 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-check-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-code",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-dataset",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-decision",
+    "A-08": {
+      "status": "holds",
+      "detail": "2 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-manual-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-manual-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-prompt",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-repo",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-result",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-retrieval",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-session-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-session-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-system-prompt",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-team-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-team-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-tool-first",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "builder-new-tool-review",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-check",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-code",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-dataset",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-repo",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-session",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "reader-prompt",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "part-agent",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "part-result",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "connected-wd-agent",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "connected-wd-file",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-prompt-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-prompt-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-prompt-reader-long",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-prompt-builder-long",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-dataset-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-dataset-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-dataset2-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-dataset2-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "2 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-repo-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-repo-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-file-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-agent-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-agent-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "4 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-check-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-check-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-manual-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-manual-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-code-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-code-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 2 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-decision-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-decision-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "2 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-tool-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-tool-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-result-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-result-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-session-reader",
+    "A-08": {
+      "status": "holds",
+      "detail": "0 text boxes, 0 scrolling element(s): none"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-session-builder",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  },
+  {
+    "window": "wd-dataset-new",
+    "A-08": {
+      "status": "holds",
+      "detail": "1 text boxes, 1 scrolling element(s): div[modal-body]"
+    },
+    "A-24": {
+      "status": "holds",
+      "detail": "0 table(s), 1 sideways viewer(s)"
+    }
+  }
+]
