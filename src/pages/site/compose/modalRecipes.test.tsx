@@ -129,7 +129,7 @@ describe("the modal recipes (CA-15b P1)", () => {
     const seg = html(<SegmentedField label="P" phone={false} value="rw" onChange={() => {}} items={[{ value: "rw", label: "Read and write" }]} />);
     expect(seg).not.toContain(`background:${t.segTrack}`);
     const [first, second] = within(group).getAllByRole("radio");
-    expect(styleOf(first)).toMatchObject({ height: "32px", padding: "0px 14px", borderRadius: "var(--r-control)", whiteSpace: "nowrap" });
+    expect(styleOf(first)).toMatchObject({ height: "32px", padding: "0px 12px", borderRadius: "var(--r-control)", whiteSpace: "nowrap" });
     expect(seg).toContain(`background:${t.action}`);
     fireEvent.click(first);
     expect(pick).toHaveBeenCalledWith("r");
