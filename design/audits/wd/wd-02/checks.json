@@ -832,6 +832,6662 @@
      "detail": "number fields none; name fields 358, 358"
     }
    }
+  },
+  {
+   "window": "builder-edit-retrieval",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_3_-corpus), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "10 controls off 32 (Embedding modeltext-embeddin 51; Vector indexpgvector 51; NameSearch the categories 51; Items indexed6,000 51), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Search the categories 999; Embedding modeltext-embeddin 0; Vector indexpgvector 0; NameSearch the categories 0), 1 pills (Close Search the categories 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-retrieval",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 13/400 mono rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Embedding modeltext-embeddin 51; Vector indexpgvector 51; NameSearch the categories 51; Items indexed6,000 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Search the categories 999; Embedding modeltext-embeddin 0; Vector indexpgvector 0; NameSearch the categories 0), 1 pills (Close Search the categories 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-system_prompt",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 132, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "2 label not above (_r_4_; _r_3_-name), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "7 controls off 32 (Open in the notepad 28; Applies toAll prompts 51; Modelopus-5-5 51; Versionv2 51), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close Brand voice 999; Open in the notepad 999; Applies toAll prompts 0; Modelopus-5-5 0), 2 pills (Close Brand voice 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 284, 228"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-system_prompt",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236); 13/400 mono rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (INPUT 36; Applies toAll prompts 51; Modelopus-5-5 51; Versionv2 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close Brand voice 999; Open in the notepad 999; Applies toAll prompts 0; Modelopus-5-5 0), 2 pills (Close Brand voice 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-team",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: Which agents are in it 24; Edit: How do they work toget 24; Edit: Where do they work? 24; Edit: When does it start, an 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Team 3 999; More detail 0), 1 pills (Close Team 3 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-team",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Team 3 999; More detail 0), 1 pills (Close Team 3 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-tool",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: Which app? 24; Edit: How was it connected? 24; Edit: What did it do? 24; Edit: Whose account did it u 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Gmail 999; More detail 0), 1 pills (Close Gmail 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-tool",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Gmail 999; More detail 0), 1 pills (Close Gmail 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-prompt",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_3_), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "9 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; Change: Claude · Opus 5.5 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "11 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; Rename prompt 999), 5 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32; Rename prompt 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 352, 284"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-prompt",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 16/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; INPUT 36), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "2 controls under 44 (Title 306x40; INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close 999; Rename prompt 999; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0), 3 pills (Close 999/44; Rename prompt 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 306, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-session",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Edit: Which harness? 24; Edit: Which model? 24; Edit: Where did it work? 24; Edit: What could it do witho 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 2 999; More detail 0), 1 pills (Close Session 2 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-edit-session",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 2 999; More detail 0), 1 pills (Close Session 2 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-agent-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 132, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "3 label not above (_r_3_-name; _r_3_-purpose; _r_8_), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (Open in the notepad 28), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close Add an agent 999; Single agent 12; Multi-agent team 12; Open in the notepad 999), 2 pills (Close Add an agent 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228, 228, 284"
+    }
+   }
+  },
+  {
+   "window": "builder-new-agent-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (INPUT 36), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close Add an agent 999; Single agent 12; Multi-agent team 12; Open in the notepad 999), 2 pills (Close Add an agent 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-agent-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: What is it called, and 24; Edit: When does it start? 24; Edit: When does it finish? 24; Edit: What can it use? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add an agent 999), 1 pills (Close Add an agent 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-agent-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add an agent 999), 1 pills (Close Add an agent 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-check-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "2 label not above (_r_9_; _r_d_), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (Open in the notepad 28; Open in the notepad 28), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a check 999; Open in the notepad 999; Open in the notepad 999), 3 pills (Close Add a check 999/32; Open in the notepad 999/28; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 284, 284"
+    }
+   }
+  },
+  {
+   "window": "builder-new-check-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (INPUT 36; INPUT 36), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "2 controls under 44 (INPUT 358x36; INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a check 999; Open in the notepad 999; Open in the notepad 999), 3 pills (Close Add a check 999/44; Open in the notepad 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-check-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: What did it test? 24; Edit: How was it tested? 24; Edit: What happened? 24; Edit: Where can it be seen? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Add a check 999; More detail 0), 1 pills (Close Add a check 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-check-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Add a check 999; More detail 0), 1 pills (Close Add a check 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-code",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 62"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_8_-code), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (Language 40; File path 40; Generated with 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close Add code 999; Language 0; File path 0; Generated with 0), 1 pills (Close Add code 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-code",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 16, 57"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_6_-code), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close Add code 999; Language 0; File path 0; Generated with 0), 1 pills (Close Add code 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-dataset",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_8_), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "7 controls off 32 (Open in the notepad 28; Use 40; Format 40; Record count 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Close Add a dataset 999; Open in the notepad 999; Use 0; Format 0), 2 pills (Close Add a dataset 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 392, 392, 284"
+    }
+   }
+  },
+  {
+   "window": "builder-new-dataset",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (INPUT 36), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Close Add a dataset 999; Open in the notepad 999; Use 0; Format 0), 2 pills (Close Add a dataset 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-decision",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 39, 63, 147, 255"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "3 label not above (_r_b_-key; _r_c_; _r_b_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "20 controls off 32 (Open in the notepad 28; Move option 1 28; Move option 2 28; Add an option 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "26 off 6px (Close Add a decision 999; Single choice 999; Multiple choice 999; Rating 999), 8 pills (Close Add a decision 999/32; Single choice 999/32; Multiple choice 999/32; Rating 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 254, 146, 302, 302"
+    }
+   }
+  },
+  {
+   "window": "builder-new-decision",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 16, 31, 83"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "0 label not above (), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (INPUT 36; Move option 1 28; Move option 2 28; Model or serviceTypeSafe Jev 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "open",
+     "detail": "3 controls under 44 (INPUT 328x36; Move option 1 44x28; Move option 2 44x28)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "26 off 6px (Close Add a decision 999; Single choice 18; Multiple choice 18; Rating 18), 2 pills (Close Add a decision 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 328, 328, 224, 224"
+    }
+   }
+  },
+  {
+   "window": "builder-new-manual-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (_r_5_-who 1; _r_5_-who 1), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a manual step 999; _r_5_-who 0.5; _r_5_-who 0.5), 3 pills (Close Add a manual step 999/32; _r_5_-who 0.5/1; _r_5_-who 0.5/1)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-manual-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (_r_0_-who 1; _r_0_-who 1), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "2 controls under 44 (_r_0_-who 1x1; _r_0_-who 1x1)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a manual step 999; _r_0_-who 0.5; _r_0_-who 0.5), 3 pills (Close Add a manual step 999/44; _r_0_-who 0.5/1; _r_0_-who 0.5/1)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-manual-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "4 controls off 32 (Edit: Who did it? 24; Edit: Where? 24; Edit: What was done? 24; Edit: What came of it? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a manual step 999), 1 pills (Close Add a manual step 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-manual-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a manual step 999), 1 pills (Close Add a manual step 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-prompt",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "open",
+     "detail": "8 styles: 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 11.5/400 rgb(140, 147, 142); 11.5/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "3 text under 12px (11.5px Uses; 11.5px Output of 2 · Prompt 2; 11.5px menu.pdf), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Title 40; Model settingsSonnet 5.5 51; Started by an event 40; Web search, memory and proje 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Previous step: 2 · Prompt 2 999; Next step: 4 · Prompt 4 999; Close 999; Rename prompt 999), 4 pills (Previous step: 2 · Prompt 2 999/32; Next step: 4 · Prompt 4 999/32; Close 999/32; Rename prompt 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 352"
+    }
+   }
+  },
+  {
+   "window": "builder-new-prompt",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 16/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 11.5/400 rgb(140, 147, 142); 11.5/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "3 text under 12px (11.5px Uses; 11.5px Output of 2 · Prompt 2; 11.5px menu.pdf), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (Title 40; Model settingsSonnet 5.5 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (Title 306x40)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close 999; Rename prompt 999; Model settingsSonnet 5.5 0; Started by an event 0), 2 pills (Close 999/44; Rename prompt 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 306"
+    }
+   }
+  },
+  {
+   "window": "builder-new-repo",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_7_-url), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Description 40; Pinned version 40; Path 40; Key files 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Add a GitHub repositor 999; Created in this build 999; Builder's existing repositor 999; Third-party repository 999), 4 pills (Close Add a GitHub repositor 999/32; Created in this build 999/32; Builder's existing repositor 999/32; Third-party repository 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "builder-new-repo",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Add a GitHub repositor 999; Created in this build 18; Builder's existing repositor 18; Third-party repository 18), 1 pills (Close Add a GitHub repositor 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-result",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (Caption 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Add a result 999; Caption 0), 1 pills (Close Add a result 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 392"
+    }
+   }
+  },
+  {
+   "window": "builder-new-result",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "14 off 6px (Close Add a result 999; Link 10; Image or video 10; File 10), 1 pills (Close Add a result 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-retrieval",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_a_-corpus), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Embedding model 40; Vector index 40; Name 40; Items indexed 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Add retrieval 999; Embedding model 0; Vector index 0; Name 0), 1 pills (Close Add retrieval 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "builder-new-retrieval",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close Add retrieval 999; Embedding model 0; Vector index 0; Name 0), 1 pills (Close Add retrieval 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-session-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Session 2 999), 1 pills (Close Session 2 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-session-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Session 2 999), 1 pills (Close Session 2 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-session-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Edit: Which harness? 24; Edit: Which model? 24; Edit: Where did it work? 24; Edit: What could it do witho 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 2 999; More detail 0), 1 pills (Close Session 2 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-session-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 2 999; More detail 0), 1 pills (Close Session 2 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-system-prompt",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 132, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "2 label not above (_r_8_; _r_7_-name), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Open in the notepad 28; Applies toAll prompts 51; Model 40; Version 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close Add a system prompt 999; Open in the notepad 999; Applies toAll prompts 0; Model 0), 2 pills (Close Add a system prompt 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 284, 228"
+    }
+   }
+  },
+  {
+   "window": "builder-new-system-prompt",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (INPUT 36; Applies toAll prompts 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close Add a system prompt 999; Open in the notepad 999; Applies toAll prompts 0; Model 0), 2 pills (Close Add a system prompt 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-team-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_3_-name), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (Add an agent 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a team 999; Single agent 12; Multi-agent team 12), 1 pills (Close Add a team 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "builder-new-team-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close Add a team 999; Single agent 12; Multi-agent team 12), 1 pills (Close Add a team 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "builder-new-team-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: Which agents are in it 24; Edit: How do they work toget 24; Edit: Where do they work? 24; Edit: When does it start, an 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Add a team 999; More detail 0), 1 pills (Close Add a team 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-team-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Add a team 999; More detail 0), 1 pills (Close Add a team 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-tool-first",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a tool 999), 1 pills (Close Add a tool 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-tool-first",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a tool 999), 1 pills (Close Add a tool 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-tool-review",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Edit: Which app? 24; Edit: How was it connected? 24; Edit: What did it do? 24; Edit: Whose account did it u 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a tool 999), 1 pills (Close Add a tool 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "builder-new-tool-review",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "3 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close Add a tool 999), 1 pills (Close Add a tool 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-check",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Previous step: 2.2 · Traceba 999; Next step: 4 · Hero photo 999; Close 999), 3 pills (Previous step: 2.2 · Traceba 999/32; Next step: 4 · Hero photo 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-check",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close 999), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-code",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "Traceback (most recent call la"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (2Build the routerPrompt 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "5 off 6px (Previous step: 2 · Build the 999; Next step: 3 · Routing accur 999; Close 999; Copy code 16), 4 pills (Previous step: 2 · Build the 999/32; Next step: 3 · Routing accur 999/32; Close 999/32; Copy code 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-code",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 16/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "Traceback (most recent call la"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (2Build the routerPrompt 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close 999; Copy code 16; 2Build the routerPrompt 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-dataset",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1 · Plan the  999; Next step: 1.3 · owner/suppo 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1 · Plan the  999/32; Next step: 1.3 · owner/suppo 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-dataset",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-repo",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1.2 · tickets 999; Next step: 2 · Build the rou 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1.2 · tickets 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-repo",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-session",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (2Build the routerPrompt 48; 3Routing accuracyCheck 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "5 off 6px (Previous step: Session 1 999; Next step: Session 3 999; Close 999; 2Build the routerPrompt 0), 3 pills (Previous step: Session 1 999/32; Next step: Session 3 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-session",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "2 controls off 32 (2Build the routerPrompt 48; 3Routing accuracyCheck 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Close 999; 2Build the routerPrompt 0; 3Routing accuracyCheck 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-prompt",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (Open categories.png 72; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; Open categories.png 9), 3 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "reader-prompt",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (Open categories.png 48; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close 999; Open categories.png 9; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "part-agent",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy as a starting point 16), 2 pills (Close 999/32; Copy as a starting point 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "part-agent",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy as a starting point 16), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "part-result",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(140, 147, 142); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (4Hero photoPrompt 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 4Hero photoPrompt 0), 1 pills (Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "part-result",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(140, 147, 142); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (4Hero photoPrompt 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 4Hero photoPrompt 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "connected-wd-agent",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 2 · Build the 999; Next step: 4 · Routing accur 999; Close 999; Copy as a starting point 16), 4 pills (Previous step: 2 · Build the 999/32; Next step: 4 · Routing accur 999/32; Close 999/32; Copy as a starting point 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "connected-wd-agent",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy as a starting point 16), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "connected-wd-file",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1.3 · owner/s 999; Next step: 2 · Build the rou 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1.3 · owner/s 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "connected-wd-file",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; 1.2tickets.csvDataset 0), 3 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close 999; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0; 1.4categories.pngFile 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_8_), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "10 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "12 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; Rename prompt 999), 5 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32; Rename prompt 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 352, 284"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 16/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "2 controls under 44 (Title 306x40; INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "10 off 6px (Close 999; Rename prompt 999; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0), 3 pills (Close 999/44; Rename prompt 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 306, 358"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-reader-long",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; 1.2tickets.csvDataset 0), 3 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-reader-long",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "partly",
+     "detail": "7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close 999; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0; 1.4categories.pngFile 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-builder-long",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "10 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "12 off 6px (No earlier step 999; Next step: 2 · Build the rou 999; Close 999; Rename prompt 999), 5 pills (No earlier step 999/32; Next step: 2 · Build the rou 999/32; Close 999/32; Rename prompt 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 352, 284"
+    }
+   }
+  },
+  {
+   "window": "wd-prompt-builder-long",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Title), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 16/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Title 40; 1.2tickets.csvDataset 48; 1.3owner/support-botGitHub r 48; 1.4categories.pngFile 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "2 controls under 44 (Title 306x40; INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "10 off 6px (Close 999; Rename prompt 999; 1.2tickets.csvDataset 0; 1.3owner/support-botGitHub r 0), 3 pills (Close 999/44; Rename prompt 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 306, 358"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1 · Plan the  999; Next step: 1.3 · owner/suppo 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1 · Plan the  999/32; Next step: 1.3 · owner/suppo 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_9_), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "7 controls off 32 (Open in the notepad 28; FormatCSV 51; Record count240 51; Columnsid, subject, body, te 51), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "10 off 6px (Previous step: 1 · Plan the  999; Next step: 1.3 · owner/suppo 999; Close tickets.csv 999; Open in the notepad 999), 4 pills (Previous step: 1 · Plan the  999/32; Next step: 1.3 · owner/suppo 999/32; Close tickets.csv 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 392, 392, 284"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (INPUT 36; FormatCSV 51; Record count240 51; Columnsid, subject, body, te 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Close tickets.csv 999; Open in the notepad 999; FormatCSV 0; Record count240 0), 2 pills (Close tickets.csv 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358, 358"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset2-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (5Write the team guidePrompt 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 5 · Write the 999; Next step: 6 · Review the gu 999; Close 999; 5Write the team guidePrompt 0), 3 pills (Previous step: 5 · Write the 999/32; Next step: 6 · Review the gu 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset2-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (5Write the team guidePrompt 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 5Write the team guidePrompt 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset2-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_8_), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Open in the notepad 28; UseRetrieval 51; FormatJSON 51; Record count312 51), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "11 off 6px (Previous step: 5 · Write the 999; Next step: 6 · Review the gu 999; Close help-articles.json 999; Open in the notepad 999), 4 pills (Previous step: 5 · Write the 999/32; Next step: 6 · Review the gu 999/32; Close help-articles.json 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 392, 392, 284"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset2-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 16/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (INPUT 36; UseRetrieval 51; FormatJSON 51; Record count312 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "9 off 6px (Close help-articles.json 999; Open in the notepad 999; UseRetrieval 0; FormatJSON 0), 2 pills (Close help-articles.json 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358, 358"
+    }
+   }
+  },
+  {
+   "window": "wd-repo-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1.2 · tickets 999; Next step: 1.4 · categories. 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1.2 · tickets 999/32; Next step: 1.4 · categories. 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-repo-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-repo-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "1 label not above (_r_6_-url), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (DescriptionOur current suppo 51; Visibility 40; Generated with 40; Deployed URL 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "14 off 6px (Previous step: 1.2 · tickets 999; Next step: 1.4 · categories. 999; Close owner/support-bot 999; Created in this build 999), 6 pills (Previous step: 1.2 · tickets 999/32; Next step: 1.4 · categories. 999/32; Close owner/support-bot 999/32; Created in this build 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "wd-repo-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "0 label not above (), 1 without a visible label (Add a detail), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (DescriptionOur current suppo 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "12 off 6px (Close owner/support-bot 999; Created in this build 18; Builder's existing repositor 18; Third-party repository 18), 1 pills (Close owner/support-bot 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "wd-file-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 1.3 · owner/s 999; Next step: 2 · Build the rou 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (Previous step: 1.3 · owner/s 999/32; Next step: 2 · Build the rou 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-file-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (1Plan the ticket routerPromp 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 1Plan the ticket routerPromp 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-agent-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 2 · Build the 999; Next step: 4 · Routing accur 999; Close 999; Copy as a starting point 16), 4 pills (Previous step: 2 · Build the 999/32; Next step: 4 · Routing accur 999/32; Close 999/32; Copy as a starting point 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-agent-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy as a starting point 16), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-agent-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "7 controls off 32 (Edit: What is it called, and 24; Edit: When does it start? 24; Edit: When does it finish? 24; Edit: What can it use? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 2 · Build the 999; Next step: 4 · Routing accur 999; Close Ticket router 999; More detail 0), 3 pills (Previous step: 2 · Build the 999/32; Next step: 4 · Routing accur 999/32; Close Ticket router 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-agent-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 2 · Build the 999; Next step: 4 · Routing accur 999; Close Ticket router 999; More detail 0), 3 pills (Previous step: 2 · Build the 999/44; Next step: 4 · Routing accur 999/44; Close Ticket router 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-check-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Previous step: 3 · Ticket ro 999; Next step: 5 · Write the tea 999; Close 999), 3 pills (Previous step: 3 · Ticket ro 999/32; Next step: 5 · Write the tea 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-check-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close 999), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-check-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: What did it test? 24; Edit: How was it tested? 24; Edit: What happened? 24; Edit: Where can it be seen? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 3 · Ticket ro 999; Next step: 5 · Write the tea 999; Close Routing accuracy 999; More detail 0), 3 pills (Previous step: 3 · Ticket ro 999/32; Next step: 5 · Write the tea 999/32; Close Routing accuracy 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-check-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 3 · Ticket ro 999; Next step: 5 · Write the tea 999; Close Routing accuracy 999; More detail 0), 3 pills (Previous step: 3 · Ticket ro 999/44; Next step: 5 · Write the tea 999/44; Close Routing accuracy 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-manual-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Previous step: 5.2 · help-ar 999; Next step: 7 · router/route. 999; Close 999), 3 pills (Previous step: 5.2 · help-ar 999/32; Next step: 7 · router/route. 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-manual-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close 999), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-manual-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "5 controls off 32 (Edit: Who did it? 24; Edit: Where? 24; Edit: What was done? 24; Edit: What came of it? 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 5.2 · help-ar 999; Next step: 7 · router/route. 999; Close Review the guide 999; More detail 0), 3 pills (Previous step: 5.2 · help-ar 999/32; Next step: 7 · router/route. 999/32; Close Review the guide 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-manual-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 5.2 · help-ar 999; Next step: 7 · router/route. 999; Close Review the guide 999; More detail 0), 3 pills (Previous step: 5.2 · help-ar 999/44; Next step: 7 · router/route. 999/44; Close Review the guide 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-code-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "export function route(subject:"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 6 · Review th 999; Next step: 8 · team 999; Close 999; Copy code 16), 4 pills (Previous step: 6 · Review th 999/32; Next step: 8 · team 999/32; Close 999/32; Copy code 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-code-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 16/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "export function route(subject:"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy code 16), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-code-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 62, 188"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "2 label not above (w12-title; _r_6_-code), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "export function route(subject:"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (LanguageTypeScript 51; File pathrouter/route.ts 51; Generated withClaude Code 51; Add file name 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Previous step: 6 · Review th 999; Next step: 8 · team 999; Close router/route.ts 999; LanguageTypeScript 0), 3 pills (Previous step: 6 · Review th 999/32; Next step: 8 · team 999/32; Close router/route.ts 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228"
+    }
+   }
+  },
+  {
+   "window": "wd-code-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 16, 57"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_6_-code), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236); 16/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "partly",
+     "detail": "export function route(subject:"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "3 controls off 32 (LanguageTypeScript 51; File pathrouter/route.ts 51; Generated withClaude Code 51), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Close router/route.ts 999; LanguageTypeScript 0; File pathrouter/route.ts 0; Generated withClaude Code 0), 1 pills (Close router/route.ts 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358"
+    }
+   }
+  },
+  {
+   "window": "wd-decision-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/500 rgb(237, 239, 236); 15/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a request)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 7 · router/ro 999; Next step: 9 · Gmail 999; Close 999; Copy as a request 16), 4 pills (Previous step: 7 · router/ro 999/32; Next step: 9 · Gmail 999/32; Close 999/32; Copy as a request 16/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-decision-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236); 15/500 rgb(237, 239, 236); 15/400 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "open",
+     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a request)"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; Copy as a request 16), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-decision-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 24, 39, 63, 147, 255"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "23 controls off 32 (Open in the notepad 28; Move option 1 28; Move option 2 28; Move option 3 28), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "32 off 6px (Previous step: 7 · router/ro 999; Next step: 9 · Gmail 999; Close team 999; Single choice 999), 13 pills (Previous step: 7 · router/ro 999/32; Next step: 9 · Gmail 999/32; Close team 999/32; Single choice 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 254, 146, 302, 302, 302"
+    }
+   }
+  },
+  {
+   "window": "wd-decision-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "open",
+     "detail": "left edges at 16, 31, 83"
+    },
+    "A-14": {
+     "status": "open",
+     "detail": "0 label not above (), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 16/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "4 controls off 32 (INPUT 36; Move option 1 28; Move option 2 28; Move option 3 28), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "open",
+     "detail": "4 controls under 44 (INPUT 328x36; Move option 1 44x28; Move option 2 44x28; Move option 3 44x28)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "30 off 6px (Close team 999; Single choice 18; Multiple choice 18; Rating 18), 5 pills (Close team 999/44; Open in the notepad 999/44; Remove option 1 999/44; Remove option 2 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 328, 328, 224, 224, 224"
+    }
+   }
+  },
+  {
+   "window": "wd-tool-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/500 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "3 off 6px (Previous step: 8 · team 999; No later step 999; Close 999), 3 pills (Previous step: 8 · team 999/32; No later step 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-tool-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at "
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "6 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/500 rgb(237, 239, 236); 13/400 rgb(164, 170, 165); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "1 off 6px (Close 999), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-tool-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "6 controls off 32 (Edit: Which app? 24; Edit: How was it connected? 24; Edit: What did it do? 24; Edit: Whose account did it u 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 8 · team 999; No later step 999; Close Gmail 999; More detail 0), 3 pills (Previous step: 8 · team 999/32; No later step 999/32; Close Gmail 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-tool-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "4 off 6px (Previous step: 8 · team 999; No later step 999; Close Gmail 999; More detail 0), 3 pills (Previous step: 8 · team 999/44; No later step 999/44; Close Gmail 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-result-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(140, 147, 142); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (2Build the routerPrompt 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 2Build the routerPrompt 0), 1 pills (Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-result-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 15/400 rgb(140, 147, 142); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (2Build the routerPrompt 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close 999; 2Build the routerPrompt 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-result-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 188"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (r1-summary), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (Caption 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close The ticket router, rou 999; Caption 0), 1 pills (Close The ticket router, rou 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 228, 392"
+    }
+   }
+  },
+  {
+   "window": "wd-result-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 15/400 rgb(237, 239, 236); 13/400 rgb(140, 147, 142); 13/500 rgb(164, 170, 165); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "6 off 6px (Close The ticket router, rou 999; Link 10; Image or video 10; File 10), 1 pills (Close The ticket router, rou 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358"
+    }
+   }
+  },
+  {
+   "window": "wd-session-reader",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "9 controls off 32 (1Plan the ticket routerPromp 48; 2Build the routerPrompt 48; 3Ticket routerAgent 48; 4Routing accuracyCheck 48), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "12 off 6px (No earlier step 999; No later step 999; Close 999; 1Plan the ticket routerPromp 0), 3 pills (No earlier step 999/32; No later step 999/32; Close 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-session-reader",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 17/500 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "9 controls off 32 (1Plan the ticket routerPromp 48; 2Build the routerPrompt 48; 3Ticket routerAgent 48; 4Routing accuracyCheck 48), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "10 off 6px (Close 999; 1Plan the ticket routerPromp 0; 2Build the routerPrompt 0; 3Ticket routerAgent 0), 1 pills (Close 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-session-builder",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 24"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "8 controls off 32 (Edit: Which harness? 24; Edit: Which model? 24; Edit: Where did it work? 24; Edit: What could it do witho 24), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 1 999; More detail 0), 1 pills (Close Session 1 999/32)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-session-builder",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "4 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 15/400 rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "2 off 6px (Close Session 1 999; More detail 0), 1 pills (Close Session 1 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields none"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-new",
+   "width": 1440,
+   "checks": {
+    "A-11": {
+     "status": "partly",
+     "detail": "left edges at 24, 132"
+    },
+    "A-14": {
+     "status": "partly",
+     "detail": "1 label not above (_r_7_), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 20/500 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "open",
+     "detail": "7 controls off 32 (Open in the notepad 28; Use 40; Format 40; Record count 40), 0 rows under 48"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Close Add a dataset 999; Open in the notepad 999; Use 0; Format 0), 2 pills (Close Add a dataset 999/32; Open in the notepad 999/28)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 392, 392, 284"
+    }
+   }
+  },
+  {
+   "window": "wd-dataset-new",
+   "width": 390,
+   "checks": {
+    "A-11": {
+     "status": "holds",
+     "detail": "left edges at 16"
+    },
+    "A-14": {
+     "status": "holds",
+     "detail": "0 label not above (), 0 without a visible label (), fact key widths none"
+    },
+    "A-15": {
+     "status": "holds",
+     "detail": "no hint repeats its label"
+    },
+    "A-16": {
+     "status": "holds",
+     "detail": "no pair differs by one word"
+    },
+    "A-17": {
+     "status": "holds",
+     "detail": "5 styles: 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236)"
+    },
+    "A-18": {
+     "status": "holds",
+     "detail": "no key and value share a style on one line"
+    },
+    "A-19": {
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
+    },
+    "A-20": {
+     "status": "holds",
+     "detail": "mono only on code, names, ids and counts"
+    },
+    "A-21": {
+     "status": "partly",
+     "detail": "1 controls off 32 (INPUT 36), 0 rows under 48"
+    },
+    "A-22": {
+     "status": "partly",
+     "detail": "1 controls under 44 (INPUT 358x36)"
+    },
+    "A-25": {
+     "status": "open",
+     "detail": "8 off 6px (Close Add a dataset 999; Open in the notepad 999; Use 0; Format 0), 2 pills (Close Add a dataset 999/44; Open in the notepad 999/44)"
+    },
+    "A-23": {
+     "status": "holds",
+     "detail": "number fields none; name fields 358, 358, 358"
+    }
+   }
   }
  ]
 }
