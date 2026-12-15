@@ -1,0 +1,17 @@
+window.L=(t,o={})=>{const all=[...document.querySelectorAll('body *')].filter(e=>{const x=e.textContent.trim();return o.starts?x.startsWith(t):x===t});const d=all.filter(e=>!all.some(x=>x!==e&&e.contains(x)));return o.last?d[d.length-1]:d[o.nth||0]};
+window.up=(e,n)=>{while(n-->0&&e)e=e.parentElement;return e};
+window.upTo=(e,f)=>{while(e&&!f(e))e=e.parentElement;return e};
+window.H=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstElementChild};
+window.NEW=(e)=>{if(!e)return e;e.style.outline='1.5px dashed #6BE2A0';e.style.outlineOffset='3px';if(!e.style.borderRadius)e.style.borderRadius='6px';return e};
+window.OLD=(e)=>{if(!e)return e;e.style.outline='1.5px dashed #F07A6A';e.style.outlineOffset='3px';if(!e.style.borderRadius)e.style.borderRadius='6px';return e};
+window.setT=(root,from,to)=>{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))if(n.nodeValue.includes(from))n.nodeValue=n.nodeValue.replace(from,to)};
+window.CH=(t,c)=>`<span style="display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:5px;background:#040504;box-shadow:inset 0 0 0 1px ${c};font:400 10px/16px 'Geist Mono',monospace;color:${c};white-space:nowrap">${t}</span>`;
+window.TX=(t,c='#8C938E',s=13,w=400)=>`<span style="font:${w} ${s}px/${s+7}px Geist,system-ui,sans-serif;color:${c}">${t}</span>`;
+window.LK=(t,c='#A4AAA5',s=13)=>`<a href="#" style="font:400 ${s}px/${s+7}px Geist,system-ui,sans-serif;color:${c};text-decoration:underline;text-underline-offset:3px">${t}</a>`;
+window.BT=(t,p)=>`<button type="button" style="height:32px;padding:0 14px;border:0;border-radius:16px;background:${p?'#6BE2A0':'#242925'};color:${p?'#04150B':'#EDEFEC'};font:500 13px/32px Geist,system-ui,sans-serif;white-space:nowrap">${t}</button>`;
+window.ROW=(...k)=>`<div style="display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap">${k.join('')}</div>`;
+window.COL=(...k)=>`<div style="display:flex;flex-direction:column;gap:6px">${k.join('')}</div>`;
+window.card=(e)=>upTo(e,x=>{const cs=getComputedStyle(x);return cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&x.offsetWidth>300&&x.offsetHeight>60});
+window.RL=(root,from,to)=>{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))if(n.nodeValue.trim()===from){n.nodeValue=n.nodeValue.replace(from,to);return true}return false};
+window.within=(root,t)=>[...root.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent.trim()===t)[0];
+window.common=(a,b)=>{let e=a;while(e&&!e.contains(b))e=e.parentElement;return e};

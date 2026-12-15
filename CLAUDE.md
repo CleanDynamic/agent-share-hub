@@ -39,3 +39,7 @@ The prompts **WD-00 to WD-15** are in `design/prompts/wd-series/`: `README.md` h
 ## LC series (Language and continuity)
 
 The prompts **LC-00 to LC-08** are in `design/prompts/lc-series/`: `README.md` holds the order, the rules (R1 to R6), the table of words and the decisions, and each prompt is `LC-nn-<name>.md`. They run only after WD-15 has merged. When asked to run "LC-01", "lc 1" or similar, open the file with that number and follow it. The pictures it compares against are the Today and Proposed pairs in `design/reference/language/pictures/`.
+
+## CN series (Connected pages)
+
+The prompts **CN-00 to CN-13** are in `design/prompts/cn-series/`: `README.md` holds the order, the fit rules (F1 to F8, run for every addition in its own page), the words and the decisions, and each prompt is `CN-nn-<name>.md`. They run only after LC-08 has merged. When asked to run "CN-01", "cn 1" or similar, open the file with that number and follow it. The pictures it compares against are the whole-page pairs in `design/reference/connectivity/page/`.
