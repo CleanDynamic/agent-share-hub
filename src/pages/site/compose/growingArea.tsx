@@ -25,10 +25,43 @@ export function growTo(node: HTMLTextAreaElement | null): void {
   node.style.height = `${node.scrollHeight + edges}px`;
 }
 
-/** The caret at the end of the text (where typing happens) is kept inside the body's visible edge: the nearest scroll parent moves, the window doesn't. */
+/** The nearest ancestor that scrolls vertically: the window's body, or the phone sheet. */
+function scrollParentOf(node: HTMLElement): HTMLElement | null {
+  for (let el = node.parentElement; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return el;
+  }
+  return null;
+}
+
+/** Where the caret's line ends, in the page's coordinates: the text before the caret laid out in a copy of the box. */
+function caretBottomOf(node: HTMLTextAreaElement): number {
+  const cs = getComputedStyle(node);
+  const mirror = document.createElement("div");
+  for (const key of ["boxSizing", "width", "fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "tabSize"] as const) mirror.style[key] = cs[key];
+  Object.assign(mirror.style, { position: "absolute", visibility: "hidden", top: "0", left: "-9999px", whiteSpace: "pre-wrap", overflowWrap: "anywhere", height: "auto" });
+  mirror.textContent = node.value.slice(0, node.selectionStart);
+  const marker = document.createElement("span");
+  marker.textContent = "\u200b";
+  mirror.appendChild(marker);
+  document.body.appendChild(mirror);
+  const line = parseFloat(cs.lineHeight) || 20;
+  const bottom = node.getBoundingClientRect().top + parseFloat(cs.borderTopWidth) + marker.offsetTop + line;
+  mirror.remove();
+  return bottom;
+}
+
+/** The caret's line is kept inside the body's visible edge (a little clear of its foot): the nearest scroller moves, the window doesn't. */
 export function keepCaretInView(node: HTMLTextAreaElement): void {
-  if (document.activeElement !== node || node.selectionStart !== node.value.length) return;
-  node.scrollIntoView?.({ block: "nearest" });
+  if (document.activeElement !== node) return;
+  const parent = scrollParentOf(node);
+  if (!parent) return;
+  const clear = 8;
+  const bottom = caretBottomOf(node) + clear;
+  const view = parent.getBoundingClientRect();
+  const top = bottom - (parseFloat(getComputedStyle(node).lineHeight) || 20) - clear;
+  if (bottom > view.bottom) parent.scrollTop += bottom - view.bottom;
+  else if (top < view.top) parent.scrollTop -= view.top - top;
 }
 
 /** Keep the textarea in `ref` as tall as its text, on first draw, on every change of `value` and when its width changes. */
@@ -50,10 +83,12 @@ export function useGrowingArea(ref: { current: HTMLTextAreaElement | null }, val
   }, [ref]);
   useEffect(() => {
     const node = ref.current;
-    if (!node || supportsFieldSizing()) return;
+    if (!node) return;
+    // Also where `field-sizing` does the growing: the browser reveals the caret before the box has grown, so it is revealed again after.
     const on = () => {
       growTo(node);
       keepCaretInView(node);
+      requestAnimationFrame(() => keepCaretInView(node));
     };
     node.addEventListener("input", on);
     return () => node.removeEventListener("input", on);
