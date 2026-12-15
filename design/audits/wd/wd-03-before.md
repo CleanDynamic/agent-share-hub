@@ -43,3 +43,86 @@ What the pictures show: the 149-word prompt is shown whole in its box at every s
 - The proposed picture's dashed line is the maximum: `100dvh - 2 * WINDOW_TOP` (900 - 96 = 804). The window's own height in the 1440 x 900 picture is below it because the fixture's content fits; at 700 it stops at 604.
 - The prompt box has the focus ring in the pictures because it is a tab stop (`tabIndex 0`); the proposed picture draws it unfocused.
 - The proposed picture is drawn at 12px window radius and 448 wide; the token wins (16, 440), as WD Decisions 2 and 3 say.
+
+## Part 3: checks
+
+A-08 and A-24 measured by `e2e/wd/maximal-checks.spec.ts` at 1440 x 900 Dusk over the 72 windows of `e2e/wd/windows.ts`: optional rows opened, every text box filled with 34 lines (2,000 characters), results in `design/audits/wd/wd-03/checks.json`. A-08: no text box scrolls or resizes, and nothing but the body scrolls vertically. A-24: every table has headers and no wrapped cell (or scrolls sideways); code and logs scroll sideways, never down.
+
+| Window | A-08 | A-24 |
+| --- | --- | --- |
+| builder-edit-agent | holds | holds |
+| builder-edit-check | holds | holds |
+| builder-edit-code | holds | holds |
+| builder-edit-dataset | holds | holds |
+| builder-edit-decision | holds | holds |
+| builder-edit-manual | holds | holds |
+| builder-edit-repo | holds | holds |
+| builder-edit-result | holds | holds |
+| builder-edit-retrieval | holds | holds |
+| builder-edit-system_prompt | holds | holds |
+| builder-edit-team | holds | holds |
+| builder-edit-tool | holds | holds |
+| builder-edit-prompt | holds | holds |
+| builder-edit-session | holds | holds |
+| builder-new-agent-first | holds | holds |
+| builder-new-agent-review | holds | holds |
+| builder-new-check-first | holds | holds |
+| builder-new-check-review | holds | holds |
+| builder-new-code | holds | holds |
+| builder-new-dataset | holds | holds |
+| builder-new-decision | holds | holds |
+| builder-new-manual-first | holds | holds |
+| builder-new-manual-review | holds | holds |
+| builder-new-prompt | holds | holds |
+| builder-new-repo | holds | holds |
+| builder-new-result | holds | holds |
+| builder-new-retrieval | holds | holds |
+| builder-new-session-first | holds | holds |
+| builder-new-session-review | holds | holds |
+| builder-new-system-prompt | holds | holds |
+| builder-new-team-first | holds | holds |
+| builder-new-team-review | holds | holds |
+| builder-new-tool-first | holds | holds |
+| builder-new-tool-review | holds | holds |
+| reader-check | holds | holds |
+| reader-code | holds | holds |
+| reader-dataset | holds | holds |
+| reader-repo | holds | holds |
+| reader-session | holds | holds |
+| reader-prompt | holds | holds |
+| part-agent | holds | holds |
+| part-result | holds | holds |
+| connected-wd-agent | holds | holds |
+| connected-wd-file | holds | holds |
+| wd-prompt-reader | holds | holds |
+| wd-prompt-builder | holds | holds |
+| wd-prompt-reader-long | holds | holds |
+| wd-prompt-builder-long | holds | holds |
+| wd-dataset-reader | holds | holds |
+| wd-dataset-builder | holds | holds |
+| wd-dataset2-reader | holds | holds |
+| wd-dataset2-builder | holds | holds |
+| wd-repo-reader | holds | holds |
+| wd-repo-builder | holds | holds |
+| wd-file-reader | holds | holds |
+| wd-agent-reader | holds | holds |
+| wd-agent-builder | holds | holds |
+| wd-check-reader | holds | holds |
+| wd-check-builder | holds | holds |
+| wd-manual-reader | holds | holds |
+| wd-manual-builder | holds | holds |
+| wd-code-reader | holds | holds |
+| wd-code-builder | holds | holds |
+| wd-decision-reader | holds | holds |
+| wd-decision-builder | holds | holds |
+| wd-tool-reader | holds | holds |
+| wd-tool-builder | holds | holds |
+| wd-result-reader | holds | holds |
+| wd-result-builder | holds | holds |
+| wd-session-reader | holds | holds |
+| wd-session-builder | holds | holds |
+| wd-dataset-new | holds | holds |
+
+All 72 hold for both checks after the fix below. Before it, five windows were partly on A-08: the code windows (`builder-edit-code`, `builder-new-code`, `wd-code-builder`) because `CodeEditorField` capped its height at 24 lines (14 on a phone) and scrolled down inside, and the code readers (`reader-code`, `wd-code-reader`) because `CodeLines`' sideways scroller computed to `overflow-y: auto`. `CodeEditorField` is now as tall as its lines from its 12 (8 on a phone), its textarea `overflow-y: hidden`; `CodeLines` sets `overflow-y: hidden`; `CodeEditorField.test.tsx` follows.
+
+What the measuring could not reach: the fixtures hold 0 table(s) and 78 sideways viewer(s) across the 72 windows, and no dataset sample is wider than its window, so A-24's table half is only lightly exercised; the dataset sample's table is WD-07 and WD-08's, and the check should be run again there. Open for WD-15: the Notepad (its editor and reader scroll inside by design, see Assumptions) was not in the 72 windows.
