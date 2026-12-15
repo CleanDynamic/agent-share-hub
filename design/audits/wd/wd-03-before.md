@@ -32,3 +32,14 @@ The Notepad is a window of its own for one long field and is left as it is: it i
 - Checks: `npm test`, `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, `npx playwright test e2e/wd/boxes-grow.spec.ts`.
 
 Known before this series' tests: `TileOptions.test.tsx` ("opens the menu on a mouse press") and `wholeTile.test.tsx` (G9, the options button) fail on the commit before WD-03 too.
+
+## Part 3: pictures
+
+`design/audits/wd/wd-03/`: `prompt-long-<dusk|exhibition>-<1440x900|1440x700|390x844>.jpg`, `prompt-short-<theme>-1440x900.jpg`, and `compare.jpg` (the proposed picture, then the three Dusk pictures). Filmed by `e2e/wd/film-boxes-grow.spec.ts`.
+
+What the pictures show: the 149-word prompt is shown whole in its box at every size, the window is as tall as its content at 1440 x 900 (short prompt: shorter still), and at 1440 x 700 and 390 x 844 the window stops at the screen less its two margins with the header and footer fixed and only the body scrolling. Where they differ from `proposed/prompt-builder-grown.png`, and why:
+
+- The proposed window's Inputs, Response (Verbatim, Summary), Outputs and Facts are WD-04 and WD-05; today's window has the title field, "Sent with it" and Done, so it is shorter.
+- The proposed picture's dashed line is the maximum: `100dvh - 2 * WINDOW_TOP` (900 - 96 = 804). The window's own height in the 1440 x 900 picture is below it because the fixture's content fits; at 700 it stops at 604.
+- The prompt box has the focus ring in the pictures because it is a tab stop (`tabIndex 0`); the proposed picture draws it unfocused.
+- The proposed picture is drawn at 12px window radius and 448 wide; the token wins (16, 440), as WD Decisions 2 and 3 say.
