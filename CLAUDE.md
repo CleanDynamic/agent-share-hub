@@ -35,3 +35,7 @@ The prompts **MV-00 to MV-09** are in `design/prompts/mv-series/`: `README.md` h
 ## WD series (Step window design)
 
 The prompts **WD-00 to WD-15** are in `design/prompts/wd-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `WD-nn-<name>.md`. They run only after MV-09 has merged, and take their look from the tokens and their tabs from the MV series. The audit, today's 40 windows, the proposed dataset and prompt windows, the dataset tile and the audit canvas's boards are in `design/reference/step-windows/`. WD-10 hides optional details (the video is in `design/reference/step-windows/hide-optional/`); WD-11 to WD-14 are the code prompts, with their research and pictures in `design/reference/code/`. When asked to run "WD-01", "wd 1" or similar, open the file with that number and follow it.
+
+## LC series (Language and continuity)
+
+The prompts **LC-00 to LC-08** are in `design/prompts/lc-series/`: `README.md` holds the order, the rules (R1 to R6), the table of words and the decisions, and each prompt is `LC-nn-<name>.md`. They run only after WD-15 has merged. When asked to run "LC-01", "lc 1" or similar, open the file with that number and follow it. The pictures it compares against are the Today and Proposed pairs in `design/reference/language/pictures/`.
