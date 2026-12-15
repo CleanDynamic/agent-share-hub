@@ -37,7 +37,7 @@ export function ModelTag({ children, tool, model, lab }: ModelTagProps) {
     whiteSpace: "nowrap",
   };
   return (
-    <span style={style}>
+    <span data-tag="model" style={style}>
       <ModelMark tool={tool} model={model} lab={lab} size={14} />
       {children}
     </span>

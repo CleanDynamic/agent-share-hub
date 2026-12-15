@@ -171,7 +171,7 @@ export function Matched({ label, query }: { label: string; query: string }) {
   return (
     <>
       {label.slice(0, at)}
-      <span style={{ fontWeight: 600 }}>{label.slice(at, at + query.length)}</span>
+      <span style={{ fontWeight: 500 }}>{label.slice(at, at + query.length)}</span>
       {label.slice(at + query.length)}
     </>
   );

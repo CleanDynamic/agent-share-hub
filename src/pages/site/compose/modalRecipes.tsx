@@ -141,7 +141,7 @@ export const useModalInset = (): number => useContext(ModalInset);
 
 /* ── type ── */
 
-const type = (px: number, weight: 400 | 500 | 600, color: string, line?: number): CSSProperties => ({
+const type = (px: number, weight: 400 | 500, color: string, line?: number): CSSProperties => ({
   fontFamily: FIGTREE,
   fontSize: px,
   fontWeight: weight,
@@ -151,12 +151,15 @@ const type = (px: number, weight: 400 | 500 | 600, color: string, line?: number)
 
 /** WD-01 (Decision 1): a window's title, `textStep.title` (20) at 500, wrapping, never cut. */
 export const TITLE: CSSProperties = { ...type(textStep.title, 500, t.text, 28), margin: 0, overflowWrap: "anywhere" };
-export const SUBTITLE: CSSProperties = { ...type(textStep.meta, 400, t.text2, 16), margin: `${space[1]}px 0 0` };
-export const LABEL: CSSProperties = type(textStep.meta, 400, t.text2, 16);
-export const STRONG_LABEL: CSSProperties = type(textStep.body, 500, t.text, 19);
+/* WD-02 (Decision 1): the six roles. Title 20/500, section head 17/500, body 15/400, field label and fact key 13/500 `--text2`,
+   meta 13/400 `--label`, data 13 mono `--text`. Nothing at 600. */
+export const SUBTITLE: CSSProperties = { ...type(textStep.meta, 400, t.label, 16), margin: `${space[1]}px 0 0` };
+/** The field label and the fact key: 13/500 `--text2`. */
+export const LABEL: CSSProperties = type(textStep.meta, 500, t.text2, 16);
+export const STRONG_LABEL: CSSProperties = { ...LABEL, lineHeight: "20px" };
 export const HINT: CSSProperties = type(textStep.meta, 400, t.label, 16);
-export const COUNT: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, fontWeight: 400, lineHeight: "17px", color: t.label, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
-export const GROUP_TITLE: CSSProperties = { ...type(textStep.body, 500, t.text, 20), margin: 0 };
+export const COUNT: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, fontWeight: 400, lineHeight: "17px", color: t.text, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+export const GROUP_TITLE: CSSProperties = { ...type(textStep.section, 500, t.text, 24), margin: 0 };
 /** WD-01 (Decision 1): a section's head inside a step window, `textStep.section` (17) at 500. */
 export const SECTION_TITLE: CSSProperties = { ...type(textStep.section, 500, t.text, 24), margin: 0 };
 export const NOTE: CSSProperties = type(textStep.meta, 400, t.label, 17);
@@ -240,7 +243,7 @@ export const keptHeight = (phone: boolean, tallest: number): CSSProperties =>
   phone ? { ...bodyStyle(true), flex: "1 0 auto", minHeight: tallest } : { ...bodyStyle(false), flex: tallest > 0 ? `0 1 ${tallest}px` : "1 1 auto" };
 /** The answer on a review row, and what it came from after it in `--label`. */
 export const REVIEW_ANSWER: CSSProperties = { ...type(textStep.body, 400, t.text, 19), flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" };
-export const REVIEW_NOTE: CSSProperties = type(textStep.body, 400, t.label, 19);
+export const REVIEW_NOTE: CSSProperties = type(textStep.meta, 400, t.label, 19);
 /** A review row's content: the answer, then Edit at the right. */
 export const REVIEW_LINE: CSSProperties = { display: "flex", alignItems: "baseline", gap: space[3], minWidth: 0 };
 /**
@@ -554,9 +557,8 @@ export interface BlockHeadProps {
 }
 
 export function BlockHead({ label, htmlFor, id, heading = false, count, countTestId, children }: BlockHeadProps) {
-  /* Prompt 24: on a phone a block's head is a group label, 15/600. */
-  const phone = useIsPhone();
-  const style = phone ? { ...(heading ? SECTION_TITLE : STRONG_LABEL), fontSize: 15, fontWeight: 600, lineHeight: "20px" } : heading ? SECTION_TITLE : STRONG_LABEL;
+  /* WD-02: a block's head is a section head (17/500) or a field label (13/500), on a phone too. */
+  const style = heading ? SECTION_TITLE : STRONG_LABEL;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: space[3], minHeight: 28, minWidth: 0 }}>
       {htmlFor ? (
@@ -636,9 +638,9 @@ export const fieldStyle = (phone: boolean, extra: CSSProperties = {}): CSSProper
   ...WELL,
   boxSizing: "border-box",
   width: "100%",
-  height: phone ? size.touch : 40,
-  padding: "0 14px",
-  borderRadius: r.field,
+  height: phone ? size.touch : size.control,
+  padding: `0 ${space[3]}px`,
+  borderRadius: r.control,
   ...type(phone ? 16 : 15, 400, t.text),
   ...extra,
 });
@@ -650,7 +652,7 @@ export const areaStyle = (phone: boolean, rows: number, extra: CSSProperties = {
   /* S12: at least 64; otherwise its rows of 20, the padding and the 1px edges. */
   minHeight: Math.max(space[16], rows * 20 + 2 * space[2] + 2),
   padding: "8px 12px",
-  borderRadius: r.area,
+  borderRadius: r.control,
   resize: "vertical",
   ...type(phone ? 16 : 15, 400, t.text, 20),
   ...extra,
@@ -1253,11 +1255,11 @@ export function RecipeButton({ variant = "secondary", small = false, phone = fal
         justifyContent: "center",
         flexShrink: 0,
         gap: space[2],
-        height: phone ? size.touch : 32,
-        padding: "0 14px",
-        borderRadius: 16,
+        height: phone ? size.touch : size.control,
+        padding: `0 ${space[3]}px`,
+        borderRadius: r.control,
         whiteSpace: "nowrap",
-        ...type(13, 600, t.text),
+        ...type(textStep.meta, 500, t.text),
         ...paint,
         cursor: disabled ? "default" : "pointer",
         ...ring(state.focusVisible),
@@ -1278,12 +1280,12 @@ export const smallButtonStyle = (phone: boolean, state: { hovered?: boolean; pre
   alignSelf: "flex-start",
   gap: space[2],
   maxWidth: "100%",
-  height: phone ? size.touch : 32,
-  padding: "0 14px",
-  borderRadius: 16,
+  height: phone ? size.touch : size.control,
+  padding: `0 ${space[3]}px`,
+  borderRadius: r.control,
   whiteSpace: "nowrap",
   cursor: "pointer",
-  ...type(textStep.meta, 600, t.text),
+  ...type(textStep.meta, 500, t.text),
 });
 
 /** S6: the shared IconButton (components/brand) stops at 30 square; in the build editor an icon button is 32 square, 44 on a phone. */
@@ -1401,7 +1403,7 @@ export const OPTIONAL = {
   /** CA-16b's `bleed`: the section reaches the window's edges from a body padded `bleed`. */
   sectionAt: (bleed: number): CSSProperties => ({ display: "flex", flexDirection: "column", minWidth: 0, paddingBottom: space[1], ...rule(), ...(bleed ? { margin: `0 -${bleed}px` } : null) }),
   header: (inset: number): CSSProperties => ({ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: space[2], padding: `${space[2]}px ${inset}px` }),
-  heading: { ...type(textStep.meta, 600, t.text2, 16), margin: 0 } as CSSProperties,
+  heading: { ...type(textStep.meta, 500, t.text2, 16), margin: 0 } as CSSProperties,
   count: COUNT,
   /** F81: each row's head button sits space[1] inside its rules, so two heads are 8 apart. */
   row: { ...rule(t.hairline), minWidth: 0, padding: `${space[1]}px 0` } as CSSProperties,
@@ -1468,7 +1470,7 @@ export const GROW: CSSProperties = { flex: "1 1 0", minWidth: 0 };
 
 /** A panel's head: the grip, its title at 13/500, and a button at the right. */
 export const PANEL_HEAD: CSSProperties = { display: "grid", gridTemplateColumns: "16px minmax(0, 1fr) auto", alignItems: "center", gap: space[2], minHeight: 28, paddingBottom: space[2] };
-export const PANEL_TITLE: CSSProperties = type(textStep.body, 500, t.text, 19);
+export const PANEL_TITLE: CSSProperties = { ...type(textStep.section, 500, t.text, 24) };
 /** A list inside a panel or a row: a column, 8 apart. */
 export const PANEL_LIST: CSSProperties = { display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 };
 
@@ -1511,12 +1513,13 @@ export function FactList({ children }: { children: ReactNode }) {
   return <dl style={{ margin: 0, display: "flex", flexDirection: "column", minWidth: 0 }}>{children}</dl>;
 }
 
-/** A fact row: space-between, padding 9 14, a hairline between rows; the key `--text2`, the value in the data face. */
-export function FactRow({ label, children, first = false, testId }: { label: string; children: ReactNode; first?: boolean; testId?: string }) {
+/** WD-02 (Part 3): a fact is a row of key and value. One key width per window (`FACT_KEY`, 128), the key a field label, the value at body size, a hairline between rows. */
+export const FACT_KEY = 128;
+export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: space[4], padding: `${space[2]}px ${space[4]}px`, minWidth: 0, ...(first ? null : rule(t.hairline)) }}>
-      <dt style={type(textStep.body, 400, t.text2, 19)}>{label}</dt>
-      <dd data-testid={testId} style={{ margin: 0, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "17px", color: t.text, textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>
+    <div style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
+      <dt style={{ ...LABEL, margin: 0 }}>{label}</dt>
+      <dd data-testid={testId} style={{ margin: 0, ...(mono ? { ...type(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO } : type(textStep.body, 400, t.text, 20)), overflowWrap: "anywhere", minWidth: 0 }}>
         {children}
       </dd>
     </div>

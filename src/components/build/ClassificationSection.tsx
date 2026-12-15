@@ -115,7 +115,7 @@ export function ClassificationSection({ classification, maker }: { classificatio
     return (
       <section aria-label="Classification" data-testid="build-classification" style={{ display: "flex", flexDirection: "column", minWidth: 0, fontFamily: FIGTREE }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, padding: `20px ${PHONE_MARGIN}px 8px` }}>
-          <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 20, fontWeight: 600, lineHeight: "24px", letterSpacing: "-0.01em", color: t.text }}>{`${withValues.length} ${withValues.length === 1 ? "fact" : "facts"}`}</h2>
+          <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 20, fontWeight: 500, lineHeight: "24px", letterSpacing: "-0.01em", color: t.text }}>{`${withValues.length} ${withValues.length === 1 ? "fact" : "facts"}`}</h2>
           {derived ? <span style={{ flexShrink: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>{DERIVED_NOTE}</span> : null}
         </div>
         <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: "4px 16px", borderRadius: PANEL_RADIUS, background: t.surface, display: "flex", flexDirection: "column", minWidth: 0 }}>

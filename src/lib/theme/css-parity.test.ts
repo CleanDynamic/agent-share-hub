@@ -95,7 +95,7 @@ describe("index.css mirrors shadcn.ts", () => {
     // with `rounded-md`/`rounded-sm` as calc() steps off it. It points at the
     // scale, so the number is not a fourth opinion.
     expect(got["radius"]).toBe("var(--r-control)");
-    expect(RADIUS["r-control"]).toBe("18px");
+    expect(RADIUS["r-control"]).toBe("6px");
   });
 
   it("gives the two rooms different values", () => {

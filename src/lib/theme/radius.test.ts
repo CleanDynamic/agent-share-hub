@@ -47,7 +47,7 @@ describe("the radius scale", () => {
     expect(RADIUS).toEqual({
       "r-chip": "12px",
       "r-media": "16px",
-      "r-control": "18px",
+      "r-control": "6px",
       "r-thread": "10px",
       "r-card": "10px",
       "r-panel": "12px",
@@ -73,11 +73,14 @@ describe("the radius scale", () => {
     for (const value of Object.values(r)) expect(value).toMatch(/^var\(--r-[a-z]+\)$/);
   });
 
-  it("steps upward from chip to control, then field, and never downward", () => {
-    const rectangular: RadiusName[] = ["r-chip", "r-media", "r-control", "r-field"];
-    const px = rectangular.map((n) => pixels(n));
-    expect(px).toEqual([...px].sort((a, b) => a - b));
+  it("makes no control a pill: no control step is half its control's height or more (WD-02)", () => {
+    // WD-02 (Decision 2): `--r-control` is 6px, so a 32px control is a rounded rectangle. A radius of half the
+    // height is a pill. The tallest control a window draws is `size.touch` (44), the shortest 24 (`size.controlSmall`).
+    const shortestControl = 24;
+    expect(pixels("r-control")).toBe(6);
+    expect(pixels("r-control") * 2).toBeLessThan(shortestControl);
   });
+
 
   it("is pixels throughout, and the window is its own step, 4px above the panel", () => {
     for (const name of RADIUS_NAMES) expect(RADIUS[name]).toMatch(/^\d+px$/);

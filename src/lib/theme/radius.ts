@@ -22,9 +22,10 @@
 // mechanism being invented for it. `css-parity.test.ts` holds the two blocks to
 // this file.
 //
-// THE SCALE IS THE REFINED LOOK'S (UI-P81, the only one since UI-P99): 4 tag, 6 control
-// and media, 8 card, 10 surface, 12 window. Radius is theme-independent: a card is 8px
-// in Noon and 8px in Dusk.
+// THE VALUES THE FILE HOLDS (WD-02, Decision 2): 12 chip, 16 media, 6 control, 10 thread box, 10 card,
+// 12 panel, 16 window, 20 field and 10 text area (the last two are read only by what WD-15 retires).
+// `--r-control` went from 18 to 6 in WD-02 so no 32px control is a pill. Radius is theme-independent:
+// a card is 10px in Noon and 10px in Dusk.
 //
 // USAGE. Like `tokens.ts`, every member is a `var()` reference ready to drop
 // into an inline style, because Tailwind's generated utilities beat hand-written
@@ -35,16 +36,16 @@
 
 /** Every radius token and its value. The single source of truth for the scale. */
 export const RADIUS = {
-  /** 4px — chips, tags, badges, checkboxes. */
+  /** 12px — chips, tags, badges, checkboxes. */
   "r-chip": "12px",
-  /** 6px — images, video, thumbnails, media wells. */
+  /** 16px — images, video, thumbnails, media wells. */
   "r-media": "16px",
-  /** 6px — buttons, inputs, selects, switch tracks, list rows. NOT 999px. */
-  "r-control": "18px",
+  /** 6px — buttons, inputs, selects, text boxes, segmented choices, switch tracks, list rows. NOT 999px. */
+  "r-control": "6px",
   /**
-   * 6px — the thread box inset in a build card (BG-P09), and nothing else.
+   * 10px — the thread box inset in a build card (BG-P09), and nothing else.
    *
-   * THE SAME VALUE AS `r-control` AND `r-media`, AND A SEPARATE NAME ANYWAY. The
+   * THE SAME VALUE AS `r-card`, AND A SEPARATE NAME ANYWAY. The
    * box, the button and the picture are different roles, and the day one of them
    * moves the other two must not follow. Spending `r-control` on the box would tie the box's shape to
    * the button scale, so the day a control moves the card would silently follow
@@ -52,11 +53,11 @@ export const RADIUS = {
    * with two jobs is two radii.
    */
   "r-thread": "10px",
-  /** 8px — cards. */
+  /** 10px — cards. */
   "r-card": "10px",
-  /** 10px — the page surface and panels. */
+  /** 12px — the page surface and panels. */
   "r-panel": "12px",
-  /** 12px — a window: a dialog or a side sheet (UI-P81). */
+  /** 16px — a window: a dialog or a side sheet (UI-P81). */
   "r-window": "16px",
   /**
    * 999px — CIRCULAR THINGS ONLY: spinners, avatars.
@@ -67,9 +68,9 @@ export const RADIUS = {
    * circle, one of the five steps above is its radius.
    */
   "r-full": "999px",
-  /** 20px — one-line inputs (SY-01). */
+  /** 20px — one-line inputs (SY-01). Windows no longer read it (WD-02); WD-15 retires it. */
   "r-field": "20px",
-  /** 10px — text areas and modal fields (SY-01). */
+  /** 10px — text areas (SY-01). Windows no longer read it (WD-02); WD-15 retires it. */
   "r-area": "10px",
 } as const;
 

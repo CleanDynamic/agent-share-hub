@@ -42,7 +42,7 @@ export function FindButton({ find }: { find: Pick<BuildFind, "show"> }) {
         minWidth: 160,
         padding: `0 ${space[3]}px`,
         boxSizing: "border-box",
-        borderRadius: r.field,
+        borderRadius: r.control,
         background: state.hovered ? hoverFill(t.surface) : t.surface,
         boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`,
         color: t.label,
@@ -77,7 +77,7 @@ const FIELD: CSSProperties = {
   background: t.surface,
   border: 0,
   boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`,
-  borderRadius: r.field,
+  borderRadius: r.control,
 };
 
 /** A 20 square button inside the field. */
