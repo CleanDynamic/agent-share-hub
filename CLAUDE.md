@@ -47,3 +47,6 @@ The prompts **CN-00 to CN-13** are in `design/prompts/cn-series/`: `README.md` h
 ## FX series (loose ends)
 
 The prompts **FX-01 to FX-03** are in `design/prompts/fx-series/`: `README.md` holds the rules and the decisions, and each prompt is `FX-nn-<name>.md`. They run in any order. When asked to run "FX-01", "fx 1" or similar, open the file with that number and follow it.
+## PV series (picture viewer)
+
+The prompts **PV-00 to PV-07** are in `design/prompts/pv-series/`: `README.md` holds the order, the rules and the decisions, and each prompt is `PV-nn-<name>.md`. When asked to run "PV-01", "pv 1" or similar, open the file with that number and follow it. The reference (measurements, two films and pictures) is `design/reference/picture-viewer/`.
