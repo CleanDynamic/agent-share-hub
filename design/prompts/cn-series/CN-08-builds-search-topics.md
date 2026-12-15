@@ -1,47 +1,42 @@
 # CN-08: Builds, search and topic pages
 
-Builds' job is to find a build by what it is and how it was made. Look at `page/builds-filter-proposed.jpg`, `page/search-proposed.jpg` and `page/topic-page-proposed.jpg`. Pull request title: **CN-08 facts lead somewhere**. Branch `cn-08-builds-search-topics`.
+Look at `page/builds-filter-*`, `page/topic-page-*` and `page/search-*`. Pull request title: **CN-08 facts lead somewhere**. Branch `cn-08-builds-search-topics`.
 
 ## Part 0
 
 Plan file `design/audits/cn/cn-08-before.md`. Record:
 
 - `buildsModel.ts` filters and their address form;
-- `BuildsView.tsx`'s head;
-- search (`lib/build/search.ts`, `search_build_ids`, `PhoneSearchPage.tsx`);
+- the Builds head and tabs;
+- search (`lib/build/search.ts`, `PhoneSearchPage.tsx`);
 - follows.
 
 ## Additions
 
-**H16. Landing from a fact.**
-- What it is: a link from a harness, model, tool or result kind opens Builds with only that filter set. Back is "Back to <place>" (H17), and the count is for that filter.
-- Host: the Builds head.
-- Sits: Back sits above the count, at meta size.
-- The filter row shows only the arrived filter, with Clear all.
+**H16. Arriving from a fact.**
+- What it shows: a link from a harness, model, tool, result kind or dataset opens Builds with only that filter, its count, and Clear all.
+- Back is the browser's, and it restores the step's scroll.
+- No new elements.
 
-**H27 and H28. Topic pages.**
-- What it is: for a fact (or a pair of facts) with at least 5 posted builds (Decision 7), `/topics/<slug>` is Builds' own page with:
-  - the topic's name as the h1, plus Follow (primary);
-  - a meta line: `<n> builds · <n> steps · <n> posts`;
-  - tabs: Builds · Steps · Posts.
-- Following a topic adds its builds to Home's Following with the reason "You follow <topic>" (CN-05).
-- Host: Builds' head recipe. No new layout.
+**H27, H28. Topic pages (F0 choice 4).**
+- When one exists: for a fact, or a pair of facts, with at least 5 posted builds (Decision 7), `/topics/<slug>` renders the Builds page with:
+  - the topic's name as the heading;
+  - a Follow button in the head's default button recipe;
+  - tabs All · Steps <n> · Posts <n>, in the tab recipe.
+- Following a topic feeds Home's Following (CN-05).
+- No other new elements.
 
 **H32. Search finds steps.**
-- What it is: results group as All · Builds · Steps · Posts · People. A step result shows:
-  - an output chip, if a file name matched;
-  - `Step n · <title>`;
-  - `Made here` or `Used here`, then `· <build> · @<builder>`.
-- Enter still opens Builds with the query.
-- Host: the header search's existing results panel, or the phone search page.
-- Sits: rows use the panel's row recipe.
+- What it shows: the header search's results, grouped Builds · Steps · Posts · People. A step row reads `<step title>`, then `Step <n> · <build>`.
+- A file name matches the steps that make or use it.
+- Host: the search's existing results panel or the phone search page, in its row recipe.
 
 ## Fit
 
-Film, beside the reference pages:
+Film:
 
 - Builds from a harness link;
 - a topic page;
-- search for a file name and for a person, at 1440 and on the phone search page.
+- search for a file name, at 1440 and on the phone.
 
 Report the F table.

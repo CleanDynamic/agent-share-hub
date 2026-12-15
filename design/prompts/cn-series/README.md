@@ -38,52 +38,78 @@ The pictures show placement, words and order. They were made by editing the live
 
 ## Fit rules
 
-Run these for every addition, in its own page. Each prompt's last part runs F1 to F8 and reports them in a table.
+Run these for every addition, in its own page. Each prompt's last part reports them in a table.
 
-- **F1, place.** An addition goes inside a region the page already has: a header, a section, a tile, a panel or a row. Name that host component in the plan file. A new region or panel needs the prompt to ask for one.
-- **F2, spacing.** Only spacing tokens. The gap to its neighbours equals the gap between the host's existing children. It lines up with the host's text column, not the card edge. No fixed heights, and no margins that cancel the host's padding.
-- **F3, hierarchy.** Type comes from the host's existing steps.
-  - An addition is never larger or heavier than its host's heading.
-  - A count, reason or date uses the meta size and the label or text-2 colour.
-  - A region has at most one primary button; the rest are default buttons or links.
+- **F0, extend before adding.** Take the first of these that works, and say which in the plan file:
+  1. Make words already on the page into a link.
+  2. Add to a line the page already has: a byline, a meta line or a count row.
+  3. Add an item to a menu the page already has.
+  4. Reuse a component the site already has (CS-08's three-way choice, `PostCard`, a pill, a panel row) in a place where the page already shows that kind of thing.
+  5. Add a new row or section. This needs the prompt to ask for it.
+
+  Never add a new box, border, banner or hint line to carry words.
+- **F1, place.** Name the host component. The addition uses the host's own element and recipe, cloned rather than restyled.
+- **F2, spacing.**
+  - Spacing comes from tokens only.
+  - The gap between the addition and its neighbours equals the host's own gaps.
+  - It lines up with the host's text column.
+  - No fixed heights.
+- **F3, hierarchy.**
+  - The addition uses the host's existing type step, never one above it.
+  - Counts, reasons and dates take the meta size and the label or text-2 colour.
+  - Each region keeps at most one primary button.
   - Going somewhere is a link; doing something is a button.
-- **F4, weight.** An addition costs the reader as little as it can. It takes one line where one line will do. A link line under the build header is one line at 1440 and wraps to at most two at 390.
-- **F5, nothing at zero.** With nothing to say, an addition draws nothing: no empty row, no "0", no placeholder. The page is then pixel-identical to today.
-- **F6, say it once.** LC's rules R1 to R6 apply to every addition's words. Inside Step 4 it says "In 3 rebuilds", not "Step 4 in 3 rebuilds".
-- **F7, the first screen.** At 1440×900 the build page still shows the title, description and the start of the post. Home and OpenBuilds still show the first feed item. If an addition pushes these down, it moves to a panel or a menu.
-- **F8, the whole page.** Film the full page before and after, with `design/audits/cn/fit.cjs` from CN-00, at all four widths and in both themes. Put each pair beside `design/reference/connectivity/page/`. Check that:
+- **F4, words.**
+  - An addition's own words stay under five: "3 rebuilds", "Source changed Step 4", "Watch", "Following".
+  - No sentence that explains the feature. A definition goes in the accessible name or the hover title (H7).
+  - Inside a piece, the piece is not named again (LC R1).
+- **F5, nothing at zero.** With nothing to say, nothing is drawn, and the page then matches the baseline exactly.
+- **F6, say it once.** LC's rules R1 to R6 apply. A count is shown once, in one place: the count row "3 rebuilds" opens the rebuilds; nothing above them repeats it.
+- **F7, first screen.** At 1440×900:
+  - the build page shows its title, byline and the start of the post;
+  - Home and OpenBuilds show the first feed item.
+- **F8, whole page.** Film the full page before and after with `design/audits/cn/fit.cjs` at 1440, 1180, 900 and 390, in both themes, and put each pair beside `design/reference/connectivity/page/`. Check that:
   - nothing overflows;
-  - the host region grows by exactly the addition's height;
+  - the host grows by exactly the addition's height;
   - no unrelated region moves sideways;
   - tab order follows reading order.
 
-The report table, one row per addition: addition · host component · spacing token · type step · host height before and after · F1 to F8 (holds, partly or open).
+The report table, one row per addition:
+
+- the addition;
+- the F0 choice (1 to 5);
+- the host component;
+- the spacing token;
+- the type step;
+- the host's height before and after;
+- F0 to F8, each marked holds, partly or open.
 
 ## The words
 
-CONNECTIVITY's terms and nothing else. Sentence case, no em dashes, British English, every string in a `*_COPY` object.
-
-| Addition | Words |
-| --- | --- |
-| H2 | Rebuilt from <build> by @<builder> · <n> rebuilds · Family · <n> builds · Discussed in <n> posts · Answers ‘<topic>’ · Edits |
-| H4 | Your threads; a row's meta: <space or build> · <n> new replies |
-| H6 | You follow @<handle> · In <space> · Rebuild of a build you saved · You follow <harness> |
-| H7 | Still open: not marked answered by whoever asked |
-| H9 | Posts · Work; a row's reason: Used to answer ‘<topic>’ · Quoted in ‘<topic>’ · Shared in ‘<topic>’ |
-| H10 | Answer with a build · Answering ‘<topic>’ in <space> · Post and reply |
-| H11 | Discuss in a space |
-| H12 | <n> changes · Since your last visit · <n> edited · <n> removed |
-| H13 | Notify me of new builds (the bell's accessible name) |
-| H14 | You built this · You commented on this thread · You watch this build · You were mentioned · Watching this thread |
-| H17 | Back to <where you came from> |
-| H19 | Mentioned in <n> comments · <n> posts |
-| H22 | The source changed Step <n>: <change> · View the change · Use it · Leave it |
-| H24 | Edits; a row: <date> · <change> |
-| H26 | In <n> rebuilds; under the list: Date order. No ranking. |
-| H29 | Watching · Everything · Suggestions only · Only when mentioned · Mute |
-| H30 | just now |
-| H32 | Results grouped as All · Builds · Steps · Posts · People; a step row: Made here or Used here · <build> · @<builder> |
-| H34 | Made in Step <n>, used in Step <n> |
+| Addition | Words | Where |
+| --- | --- | --- |
+| H2 | Rebuilt from <build> · <n> rebuilds · <n> posts | The byline, as links |
+| H22 | Source changed Step <n> | The byline, as a link |
+| H22 opened | <source> changed Step <n> after you rebuilt it. Columns: when you rebuilt · <source> now · yours. Buttons: Take it, keep my edit · Take it · Keep mine | CS-08's three-way choice |
+| H8, H15, H26 | <n> new comments · <n> posts · <n> rebuilds | The step's count row (today's "1 suggestion used" row) |
+| H26 opened | Columns: @<builder> · <date> | The three-way component, read only, under the step |
+| H11, H29 | Discuss in a space · Watch | Step menu |
+| H29 levels | Everything · Suggestions only · Only when mentioned · Mute | Step menu |
+| H4 | Your threads; meta: <space or build> · <n> new | Home's right panel rows |
+| H6 | Following · <space> · Rebuild of a saved build | Card meta, after the time |
+| H3 | Answers ‘<topic>’ | The card's text; the meta gets the space |
+| H5 | Spaces; meta: <purpose> · <n> posts | OpenBuilds' right panel rows |
+| H7 | Not marked answered | The Still open pill's title |
+| H9 | Posts · Work; meta: Answers ‘…’ · Quoted in ‘…’ · Shared in ‘…’ | Space tabs and cards |
+| H10 | Answer with a build; composer: · Answering ‘<topic>’ | Topic action links; composer breadcrumb |
+| H12 | <n> changes | Library's existing head |
+| H13 | Bell, named "Notify me of new builds" | Profile action row |
+| H18, H31 | Suggestions · Step <n> used in <n> builds · <n> suggestions used | Profile pills and side list |
+| H25 | <a few words on what the branch changed> | Under each lineage node |
+| H27, H28 | <fact> · Steps <n> · Posts <n> · Follow | Builds head and tabs |
+| H30 | just now | Comment meta |
+| H32 | <step title>; meta: Step <n> · <build> | Search results |
+| H34 | <harness> · <date> · In <n> drafts | Drafts session meta |
 
 ## Decisions made for this series
 

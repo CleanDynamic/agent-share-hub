@@ -12,3 +12,6 @@ window.BT=(t,p)=>`<button type="button" style="height:32px;padding:0 14px;border
 window.ROW=(...k)=>`<div style="display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap">${k.join('')}</div>`;
 window.COL=(...k)=>`<div style="display:flex;flex-direction:column;gap:6px">${k.join('')}</div>`;
 window.card=(e)=>upTo(e,x=>{const cs=getComputedStyle(x);return cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&x.offsetWidth>300&&x.offsetHeight>60});
+window.RL=(root,from,to)=>{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))if(n.nodeValue.trim()===from){n.nodeValue=n.nodeValue.replace(from,to);return true}return false};
+window.within=(root,t)=>[...root.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent.trim()===t)[0];
+window.common=(a,b)=>{let e=a;while(e&&!e.contains(b))e=e.parentElement;return e};

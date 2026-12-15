@@ -8,7 +8,7 @@ Plan file `design/audits/cn/cn-12-before.md`. Film each place below as it is tod
 
 ## Additions
 
-Each one keeps its host's recipe, and draws nothing when it has nothing to say.
+Each takes the first workable F0 choice, keeps its host's recipe, stays within F4's word budget, and draws nothing when it has nothing to say.
 
 | Place | Today | Addition | Host and size |
 | --- | --- | --- | --- |
