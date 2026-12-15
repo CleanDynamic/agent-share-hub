@@ -101,7 +101,7 @@ describe("Classification: the sheet", () => {
     expect(within(dialog).queryByRole("button", { name: "Edit the post" })).toBeNull();
   });
 
-  it("is the modal window, 440 wide (Synth 09: every editor window), the title at 15/500 with its subtitle", async () => {
+  it("is the modal window, 440 wide (Synth 09: every editor window), the title at 20/500 (WD-01) with its subtitle", async () => {
     live();
     mount();
     const sheet = await screen.findByTestId("sandbox-card");
@@ -109,7 +109,7 @@ describe("Classification: the sheet", () => {
     expect(sheet.style.borderRadius).toBe("var(--r-window)"); // S31
     expect(sheet.style.boxShadow).toBe("var(--window-shadow)");
     const title = screen.getByRole("heading", { name: "Classification" });
-    expect(title.style.fontSize).toBe("15px");
+    expect(title.style.fontSize).toBe("20px");
     expect(title.style.fontWeight).toBe("500");
   });
 
@@ -486,12 +486,12 @@ describe("SV-05 P7 · a title change alone", () => {
 });
 
 describe("SV-05 P7 · the window's inset", () => {
-  it("pads the body 20 on each side at 1440, as every other window does, and 0 on a phone", async () => {
+  it("pads the body 24 on each side at 1440 (WD-01), as every other window does, and 0 on a phone", async () => {
     live();
     mount({ phone: false });
     await screen.findByTestId("sandbox-card");
     const preview = screen.getByTestId("card-body").firstElementChild as HTMLElement;
-    expect(preview.style.padding).toBe("0px 20px 16px"); // S31: the modal recipe's 20
+    expect(preview.style.padding).toBe("0px 24px 16px"); // WD-01: the modal recipe's 24
     cleanup();
     live();
     mount({ phone: true });

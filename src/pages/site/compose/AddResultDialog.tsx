@@ -437,7 +437,7 @@ export function AddResultDialog({ open, onOpenChange, onAdd, inBuild, current, e
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RESULT_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={RESULT_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId={edit ? "edit-result-dialog" : "add-result-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RESULT_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-result-dialog" : "add-result-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} inBuild={inBuild} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

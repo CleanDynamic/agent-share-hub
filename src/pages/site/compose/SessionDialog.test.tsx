@@ -74,7 +74,8 @@ describe("the Session progression", () => {
     expect(questionTitle()).toBe("Which harness?");
     expect(screen.queryByTestId("progression-skip")).toBeNull();
     expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("progression-back").textContent).toBe("Cancel");
+    // WD-01: nothing comes before the first question, so it has no Back, and no Cancel.
+    expect(screen.queryByTestId("progression-back")).toBeNull();
   });
 
   it("an answer's Edit opens its question, and Next returns to the review", () => {
@@ -240,9 +241,9 @@ describe("the Session progression", () => {
     expect(calls(h)).toEqual([]);
   });
 
-  it("Cancel on the first question closes and writes nothing", () => {
+  it("the close square on the first question closes and writes nothing", () => {
     const { h, onClose } = open(fresh);
-    fireEvent.click(screen.getByTestId("progression-back"));
+    fireEvent.click(within(dialog()).getByRole("button", { name: /^Close/ }));
     expect(onClose).toHaveBeenCalled();
     expect(calls(h)).toEqual([]);
   });

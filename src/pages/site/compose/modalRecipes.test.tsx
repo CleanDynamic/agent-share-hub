@@ -43,10 +43,10 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(frameStyle(640).width).toBe(640);
   });
 
-  it("icon button: 28 round, the Raised recipe, a 16 glyph (Synth 06)", () => {
+  it("icon button: 32 (WD-01, `size.control`), the Raised recipe, a 16 glyph (Synth 06)", () => {
     render(<IconSquare glyph="x" label="Close" />);
     const button = screen.getByRole("button", { name: "Close" });
-    expect(styleOf(button)).toMatchObject({ width: "28px", height: "28px", borderRadius: "var(--r-full)" });
+    expect(styleOf(button)).toMatchObject({ width: "32px", height: "32px", borderRadius: "var(--r-full)" });
     expect(html(<IconSquare glyph="x" label="Close" />)).toContain(`background:${t.control}`);
     expect(button.querySelector("svg")?.getAttribute("width")).toBe("16");
   });
@@ -182,8 +182,8 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(styleOf(screen.getByTestId("tag"))).toMatchObject({ height: "20px", padding: "0px 8px", borderRadius: "var(--r-chip)", fontSize: "13px" });
   });
 
-  it("footer: padding 12 20 16, no rule, the footer fill", () => {
-    expect(footerStyle(false)).toMatchObject({ padding: "12px 20px 16px", background: t.windowFoot, gap: 8 });
+  it("footer: padding 24 (WD-01), no rule, the footer fill", () => {
+    expect(footerStyle(false)).toMatchObject({ padding: 24, background: t.windowFoot, gap: 8 });
     expect(footerStyle(false).borderTop).toBeUndefined();
   });
 
@@ -194,14 +194,15 @@ describe("the modal recipes (CA-15b P1)", () => {
     expect(screen.getByRole("button", { name: "Cancel" }).style.height).toBe("44px");
   });
 
-  it("group heading: padding 16 20 4, a rule, 14/500", () => {
+  it("group heading: padding 16 20 4, a rule, a section head at 17/500 (WD-01)", () => {
     render(
       <ModalInset.Provider value={20}>
         <GroupHeading>Model</GroupHeading>
       </ModalInset.Provider>,
     );
     const heading = screen.getByRole("heading", { name: "Model" });
-    expect(heading.style.fontSize).toBe("15px");
+    expect(heading.style.fontSize).toBe("17px");
+    expect(heading.style.fontWeight).toBe("500");
     expect(styleOf(heading.parentElement as HTMLElement).padding).toBe("16px 20px 4px");
   });
 

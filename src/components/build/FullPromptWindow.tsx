@@ -31,7 +31,7 @@
    a 5-row area), a "Response" block ("240 of 4,000 characters"), the Optional section (Model settings, Variables) and the
    footer ("Esc Close · ← → Previous or next prompt", Done). */
 
-import { STEP_KIND_COPY, instructionWord } from "@/lib/build/stepKind";
+import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
@@ -50,7 +50,6 @@ import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
-import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
@@ -67,7 +66,8 @@ import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
-import { Block, BlockHead, Count, FOOT_NOTE, FieldArea, FieldInput, HEADER, HEADER_ICONS, HEADER_TEXT, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SUBTITLE, SegmentedField, areaStyle, bodyStyle, footerStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, Count, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { windowEyebrowOf, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editKit";
@@ -75,8 +75,7 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 import { JOB_COPY } from "@/lib/build/teamFields";
 import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
 import { BackToNote, FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
-import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, useStepWindowKit } from "./stepWindowKit";
-import { PromptName } from "./tileBodies";
+import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { DONE, COPY_TEXT_FAILED } from "@/lib/copy/copy";
@@ -132,16 +131,16 @@ export interface FullPromptWindowProps {
 }
 
 export const FULL_PROMPT_COPY = {
-  hint: "Esc Close · ← → Previous or next prompt",
   copied: DONE.copied,
   copy: "Copy prompt",
-  /** F30 (D5): the window writes on every change, so its one button closes it, and "Saved" stands beside it after each write. */
-  close: "Close",
+  /** F30 (D5), WD-01 (Decision 4): the window writes on every change, so its one button, unfilled, closes it, and "Saved" stands at
+      the footer's left after each write. */
+  close: "Done",
   /** The footer button's accessible name: the header's square is already "Close". */
-  closeWindow: "Close window",
+  closeWindow: "Done, close the window",
   saved: DONE.saved,
-  previous: "Previous prompt",
-  next: "Next prompt",
+  previous: "Previous step",
+  next: "Next step",
   before: "Before you send it",
   readerChanges: "A reader changes this",
   keepAsWritten: "Keep as written",
@@ -163,13 +162,6 @@ export const FULL_PROMPT_COPY = {
   context: "Web search, memory and project files",
 } as const;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function longDate(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()}`;
-}
 
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children)]);
 
@@ -212,22 +204,8 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const settings = effectiveSettings({ steps, groups }, step.id);
   const tool = settings?.tool ?? group?.tool ?? step.tool;
   const model = settings ? settings.model : step.settings?.model || step.model || group?.model || null;
-  const dated = group ? groupKind(group) !== "legacy" : false;
-  const when = dated && group ? longDate(group.startedAt) : "";
-  /** F56: the title is the step's identifier, "Step 11". CA-15 P2, F56: one grey line, "Step 11 · 8 of 20 in Session 2 · Claude · 7 Oct 2026"; the position in the session is said here and nowhere else. */
+  /** F56: the step's identifier, "Step 11", the window's name for what it holds. WD-01: its header's lines are `windowPlace`'s. */
   const name = stepLabel(step.number);
-  // SW-02: the kind follows the number; a tile inside a step says which step it is part of instead of a position.
-  // SW-05 Part 4: "Prompt" for every harness, "Trigger" for a step an event started (`STEP_KIND_COPY`); the harness follows.
-  const kindWord = isInstructions(step) ? null : instructionWord(step);
-  const line = [
-    name,
-    kindWord,
-    step.inside && step.number.includes(".") ? STEP_GROUP_COPY.partOf(step.number.slice(0, step.number.lastIndexOf("."))) : group && inSession > 0 ? `${inSession} of ${sessionPrompts.length} in ${dated ? `Session ${group.number}` : "session"}` : null,
-    tool,
-    when || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const all = flatten(steps);
   // The attachments are the window's Attached section (a reader's strip), so they are not named again as inputs.
@@ -246,15 +224,12 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
   const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
   const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
-  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length, sessionName: group && dated ? `Session ${group.number}` : null, placeLess: [kindWord, tool, when || null].filter(Boolean).join(" · ") };
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length };
 }
 
 /* ── the refined look (UI-P94) ── */
 
 const geist = (size: number, weight: 400 | 500, color: string): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, fontWeight: weight, lineHeight: "normal", color });
-
-/** F30: "Saved", beside Close: the footer's note without the room the hint takes. */
-const FOOT_NOTE_WORD: CSSProperties = { ...FOOT_NOTE, flexGrow: 0, flexShrink: 0 };
 
 
 /** A reference: the tile's fill and edge, 22 high, radius 4, 11.5. */
@@ -286,8 +261,9 @@ function bare(element: HTMLInputElement | null) {
   element.style.setProperty("box-shadow", "none", "important");
 }
 
-/** CA-15 P2, CA-15b: the editable title: the prompt's place, then a field and Rename; only the maker can change it. */
-function RefinedTitleField({ step, place, onTitle, phone }: { step: Step; place: string; onTitle: (id: string, title: string) => void; phone: boolean }) {
+/** CA-15 P2, CA-15b: the editable title, a field and Rename; only the maker can change it. WD-01: the field holds the title at the
+    window title's 20/500; the prompt's number is the eyebrow's. */
+function RefinedTitleField({ step, onTitle, phone }: { step: Step; onTitle: (id: string, title: string) => void; phone: boolean }) {
   const [draft, setDraft] = useState(step.title ?? "");
   const field = useRef<HTMLInputElement | null>(null);
   const save = () => {
@@ -295,13 +271,12 @@ function RefinedTitleField({ step, place, onTitle, phone }: { step: Step; place:
   };
   return (
     <Inline>
-      <span data-testid="prompt-place" style={{ ...geist(15, 500, t.text2), flexShrink: 0, whiteSpace: "nowrap", lineHeight: "20px" }}>
-        {place}
-      </span>
       <span style={{ flex: "1 1 0", minWidth: 0 }}>
         <FieldInput
           phone={phone}
           ref={field}
+          data-testid="prompt-title-field"
+          headline
           aria-label="Title"
           value={draft}
           maxLength={TITLE_MAX}
@@ -554,11 +529,6 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   );
 }
 
-/** A square 28 control for the header: Previous and Next. F35: both are always drawn; the one with no neighbour is disabled. */
-function NavSquare({ glyph, label, onClick, phone, disabled = false }: { glyph: "larr" | "rarr"; label: string; onClick: () => void; phone: boolean; disabled?: boolean }) {
-  return <IconSquare glyph={glyph} label={label} phone={phone} onClick={onClick} disabled={disabled} aria-disabled={disabled || undefined} />;
-}
-
 /** F30: the same handlers, each also marking the window as saved; the window writes as it goes, and the footer says so. */
 function saving<H extends Record<string, unknown>>(handlers: H, mark: () => void): H {
   const out: Record<string, unknown> = {};
@@ -574,16 +544,16 @@ export const STEP_SHEET_COPY = { back: "Back", next: "Next" } as const;
 /** Prompt 24: one segment per step in the session, 4 tall, 6 apart. */
 export const STEP_SEGMENT = { height: 4, gap: 6 } as const;
 
-/** The step sheet's progress on a phone: the segments (done and current in Mint, the rest Raised), then "Session 1 · 1 of 4". */
-function StepProgress({ at, total, where }: { at: number; total: number; where: string }) {
+/** The step sheet's progress on a phone: the segments (done and current in Mint, the rest Raised). WD-01: the place line above says
+    "Step 1 of 4", so the segments say nothing more. */
+function StepProgress({ at, total }: { at: number; total: number }) {
   return (
-    <div data-testid="step-progress" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "0 0 12px" }}>
+    <div data-testid="step-progress" style={{ display: "flex", flexDirection: "column", gap: 8, padding: `${space[2]}px 0 0` }}>
       <div aria-hidden="true" style={{ display: "flex", gap: STEP_SEGMENT.gap }}>
         {Array.from({ length: total }, (_, index) => (
           <span key={index} data-done={index < at ? "" : undefined} style={{ flex: "1 1 0", height: STEP_SEGMENT.height, borderRadius: STEP_SEGMENT.height / 2, background: index < at ? t.brandAccent : t.control }} />
         ))}
       </div>
-      <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>{`${where} · ${at} of ${total}`}</span>
     </div>
   );
 }
@@ -612,7 +582,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
   const markable = mode === "maker" && onChanges && !isInstructions(step) && picked !== null && (existing !== null || picked.end > picked.start);
   const textRef = useRef<HTMLDivElement>(null);
-  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, line, uses, goesInto, before, group, inSession, sessionTotal, sessionName, placeLess } = bodyFacts(props, step, prompts);
+  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, goesInto, before, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
 
   // Opening puts focus on the text box.
   useEffect(() => {
@@ -664,34 +634,44 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto", fontSize: phone ? 16 : 13, ...(phone ? { minHeight: "100%" } : null) }}
     >
       <LiveRegion message={said} />
-      <div data-testid="modal-header" style={phone ? { ...HEADER, padding: "4px 0 16px" } : HEADER}>
-        <div style={HEADER_TEXT}>
-          {maker && onTitle ? (
+      {/* WD-01: the one header. "1 · Prompt" with previous, next and close; the title at 20/500 (the maker's as a field); the place
+          line "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". On a phone Back and Next are in the footer, and the segments
+          under the place line show where the step is. */}
+      <WindowHeader
+        phone={phone}
+        eyebrow={windowEyebrowOf(step)}
+        eyebrowTestId="full-prompt-eyebrow"
+        title={
+          maker && onTitle ? (
             <>
-              <Dialog.Title style={VISUALLY_HIDDEN}>{name}</Dialog.Title>
-              <RefinedTitleField key={step.id} step={step} place={name} onTitle={onTitle} phone={phone} />
+              <Dialog.Title style={VISUALLY_HIDDEN}>{stepTitle(step)}</Dialog.Title>
+              <RefinedTitleField key={step.id} step={step} onTitle={onTitle} phone={phone} />
             </>
           ) : (
-            <Dialog.Title style={{ margin: 0, letterSpacing: "-0.01em", overflowWrap: "anywhere" }} data-default-title={step.title ? undefined : "true"}>
-              {instructions ? stepTitle(step) : <PromptName place={name} title={step.title} size={15} />}
+            <Dialog.Title style={TITLE} data-default-title={step.title ? undefined : "true"}>
+              {stepTitle(step)}
             </Dialog.Title>
-          )}
-          <p data-testid="full-prompt-line" style={{ ...SUBTITLE, overflowWrap: "anywhere" }}>
-            {/* Prompt 24: on a phone the progress under the header says the position, so the line leaves it out. */}
-            {phone && sessionTotal > 0 && inSession > 0 ? placeLess || name : line}
-          </p>
-          {readerKit ? <CreditLine credit={step.credit} /> : null}
-        </div>
-        <div style={HEADER_ICONS}>
-          {onNavigate && !phone ? <NavSquare glyph="larr" phone={phone} label={previous ? `${FULL_PROMPT_COPY.previous}: ${stepTitle(previous)}` : FULL_PROMPT_COPY.previous} disabled={!previous} onClick={() => previous && onNavigate(previous.id)} /> : null}
-          {onNavigate && !phone ? <NavSquare glyph="rarr" phone={phone} label={next ? `${FULL_PROMPT_COPY.next}: ${stepTitle(next)}` : FULL_PROMPT_COPY.next} disabled={!next} onClick={() => next && onNavigate(next.id)} /> : null}
+          )
+        }
+        place={windowPlaceLineOf(step, props.groups ?? [], tool)}
+        placeTestId="full-prompt-line"
+        nav={
+          onNavigate && !phone
+            ? {
+                previous: previous ? { label: `${previous.number} · ${stepTitle(previous)}`, go: () => onNavigate(previous.id) } : null,
+                next: next ? { label: `${next.number} · ${stepTitle(next)}`, go: () => onNavigate(next.id) } : null,
+              }
+            : null
+        }
+        close={
           <Dialog.Close asChild>
             <IconSquare glyph="x" label="Close" phone={phone} />
           </Dialog.Close>
-        </div>
-      </div>
-
-      {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} where={sessionName ?? (step.kind === "prompt" ? "Prompt" : name)} /> : null}
+        }
+      >
+        {readerKit ? <CreditLine credit={step.credit} /> : null}
+        {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
+      </WindowHeader>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
           {mode === "reader" && step.attachments?.length && step.attachmentsAt !== "after" ? (
@@ -700,7 +680,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             </Block>
           ) : null}
           <Block noRule>
-            <BlockHead label={FULL_PROMPT_COPY.prompt} id={`prompt-label-${step.id}`} count={FULL_PROMPT_COPY.wordCount(step.words)}>
+            <BlockHead label={FULL_PROMPT_COPY.prompt} heading id={`prompt-label-${step.id}`} count={FULL_PROMPT_COPY.wordCount(step.words)}>
               {markable ? (
                 <RecipeButton
                   small
@@ -806,29 +786,35 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} inSession={sessionLine} /> : null}
         </div>
       </ModalInset.Provider>
-      <div data-testid="modal-footer" style={{ ...footerStyle(phone), ...(phone ? { paddingBottom: "calc(12px + env(safe-area-inset-bottom))", marginTop: "auto" } : null) }}>
-        {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
-        <span style={FOOT_NOTE}>{phone ? null : FULL_PROMPT_COPY.hint}</span>
-        <span role="status" data-testid="prompt-saved" style={FOOT_NOTE_WORD}>
-          {saved ? FULL_PROMPT_COPY.saved : null}
-        </span>
+      {/* WD-01 (Decision 4): left, "Saved" for the builder or the comment count for a reader; right, one unfilled action: Done for
+          the builder, Suggest an edit (Edit for the build's builder) for a reader. On a phone Back and Next stay. */}
+      <WindowFooter
+        phone={phone}
+        statusTestId="prompt-saved"
+        status={
+          <>
+            {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
+            {readerKit && !isInstructions(step) ? <WindowCommentCount kit={readerKit} ids={[step.id]} /> : saved ? FULL_PROMPT_COPY.saved : null}
+          </>
+        }
+      >
         {/* Prompt 24: on a phone Back and Next move between the steps without closing; the last step's main button is Done. */}
         {phone && onNavigate ? (
-          <RecipeButton variant="ghost" phone data-testid="prompt-back" aria-label={previous ? `${FULL_PROMPT_COPY.previous}: ${stepTitle(previous)}` : FULL_PROMPT_COPY.previous} disabled={!previous} onClick={() => previous && onNavigate(previous.id)}>
+          <RecipeButton variant="ghost" phone data-testid="prompt-back" aria-label={previous ? `${FULL_PROMPT_COPY.previous}: ${stepTitle(previous)}` : WINDOW_COPY.noEarlier} disabled={!previous} onClick={() => previous && onNavigate(previous.id)}>
             {STEP_SHEET_COPY.back}
           </RecipeButton>
         ) : null}
         {readerKit && !isInstructions(step) ? <EditAction kit={readerKit} id={step.id} phone={phone} onLeave={leave} /> : null}
         {phone && onNavigate && next ? (
-          <RecipeButton variant="primary" phone data-testid="prompt-next" aria-label={`${FULL_PROMPT_COPY.next}: ${stepTitle(next)}`} onClick={() => onNavigate(next.id)}>
+          <RecipeButton phone data-testid="prompt-next" aria-label={`${FULL_PROMPT_COPY.next}: ${stepTitle(next)}`} onClick={() => onNavigate(next.id)}>
             {STEP_SHEET_COPY.next}
           </RecipeButton>
-        ) : (
-          <RecipeButton variant="primary" phone={phone} data-testid="prompt-close" aria-label={FULL_PROMPT_COPY.closeWindow} onClick={onClose}>
+        ) : readerKit && !isInstructions(step) ? null : (
+          <RecipeButton phone={phone} data-testid="prompt-close" aria-label={FULL_PROMPT_COPY.closeWindow} onClick={onClose}>
             {FULL_PROMPT_COPY.close}
           </RecipeButton>
         )}
-      </div>
+      </WindowFooter>
       <span hidden data-testid="full-prompt-place">{place}</span>
     </div>
   );

@@ -7,6 +7,7 @@ import { tileView } from "@/dev/fixtures/detailsKinds";
 
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { TileEditDialog, opensEditDialog } from "./TileEditDialog";
+import { editEyebrow, editName } from "./tileEdits";
 import { openOptional, placeNamed } from "./optionalKit";
 import { next, openQuestion, saveProgression } from "./progressionKit";
 
@@ -37,13 +38,15 @@ const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "
 const PROGRESSIONS: readonly string[] = ["tool", "agent", "team", "manual", "check"];
 
 describe("every kind opens in edit mode, filled in", () => {
-  it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: Edit above its own line, Save as its primary", (kind) => {
-    open(tileView(kind, "full"));
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Edit");
+  it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: its number and kind above its name (WD-01), Save unfilled, no Cancel", (kind) => {
+    const view = tileView(kind, "full");
+    open(view);
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe(editEyebrow(view));
+    expect(screen.getByTestId("modal-title").textContent).toBe(editName(view));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Save" }).getAttribute("data-variant")).toBe("secondary");
     expect(within(dialog).queryByRole("button", { name: "Add" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(dialog.querySelector('[role="dialog"], h2')?.textContent ?? dialog.textContent).toBeTruthy();
   });
 
@@ -51,8 +54,11 @@ describe("every kind opens in edit mode, filled in", () => {
     open(tileView(kind as (typeof KINDS)[number], "full"));
     expect(screen.getByTestId("progression-review")).toBeTruthy();
     const eyebrow = screen.getByTestId("progression-eyebrow").textContent ?? "";
-    if (kind === "tool") expect(eyebrow).toBe("Tool · Gmail · Review");
-    else expect(eyebrow).toMatch(/ · Review$/);
+    // WD-01: "Review" on line 1, the tile's name as the title.
+    if (kind === "tool") {
+      expect(eyebrow).toBe("Tool · Review");
+      expect(screen.getByTestId("progression-title").textContent).toBe("Gmail");
+    } else expect(eyebrow).toMatch(/ · Review$/);
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
@@ -117,10 +123,10 @@ describe("Save writes through the same handlers with the same arguments", () => 
     }
   });
 
-  it("Cancel and Escape write nothing, and close", () => {
+  it("the close square and Escape write nothing, and close (WD-01: no Cancel)", () => {
     const { h, onClose } = open(tileView("code", "full"));
     fireEvent.change(within(dialog()).getByRole("textbox", { name: /code/i }), { target: { value: "changed" } });
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: /^Close/ }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });
@@ -342,13 +348,13 @@ describe("CA-18: the fields that were shown and locked are editable", () => {
     expect(callsOf(h)).toEqual([["onCodeSource", "c1", { language: "python" }]]);
   });
 
-  it("a code tile: emptied code cannot be saved, and Cancel writes nothing", () => {
+  it("a code tile: emptied code cannot be saved, and closing writes nothing", () => {
     const { h, onClose } = open(tileView("code", "full"));
     fireEvent.change(screen.getByTestId("edit-code"), { target: { value: "" } });
     const button = within(dialog()).getByRole("button", { name: "Save" }) as HTMLButtonElement;
     fireEvent.click(button);
     expect(callsOf(h)).toEqual([]);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: /^Close/ }));
     expect(callsOf(h)).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });

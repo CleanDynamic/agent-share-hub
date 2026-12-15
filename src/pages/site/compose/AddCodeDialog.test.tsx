@@ -55,7 +55,7 @@ describe("Add › Code (CA-02 P7)", () => {
     expect(well().style.fontFamily).toContain("--font-data");
     expect(well().style.lineHeight).toBe("20px");
     expect(add().disabled).toBe(true);
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("Source code as used");
+    expect(screen.queryByTestId("modal-place")).toBeNull(); // WD-01: a step window has no subtitle
     expect(screen.getByTestId("modal-status").textContent).toBe("Required: Code");
   });
 

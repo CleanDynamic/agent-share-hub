@@ -102,10 +102,10 @@ describe("the step's conversation", () => {
 });
 
 describe("the footer", () => {
-  it("offers Suggest an edit beside Close to a reader", async () => {
+  it("offers a reader Suggest an edit as its one button (WD-01: Escape and the close square close it)", async () => {
     const { kit, onClose } = show({});
     const footer = screen.getByTestId("modal-footer");
-    expect(within(footer).getByRole("button", { name: "Close window" })).toBeTruthy();
+    expect(within(footer).getAllByRole("button")).toHaveLength(1);
     expect(within(footer).queryByRole("button", { name: "Edit" })).toBeNull();
     fireEvent.click(within(footer).getByRole("button", { name: "Suggest an edit" }));
     expect(kit.onSuggest).toHaveBeenCalledWith("p1");

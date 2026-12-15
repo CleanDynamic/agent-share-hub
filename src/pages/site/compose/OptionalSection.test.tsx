@@ -178,7 +178,8 @@ describe("the modal frame (CA-15 P1)", () => {
   it("has a titled header with its grey line, a body and a footer with the status", () => {
     shell({ missing: "a name" });
     expect(screen.getByRole("dialog", { name: "Add a thing" })).toBeTruthy();
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("What the thing is for");
+    // WD-01: a window that is no step's keeps its one line, as the header's place line.
+    expect(screen.getByTestId("modal-place").textContent).toBe("What the thing is for");
     expect(screen.getByTestId("modal-status").textContent).toBe("Required: a name");
     expect(screen.getByTestId("modal-body").contains(screen.getByLabelText("Name"))).toBe(true);
     expect(screen.getByTestId("modal-footer").contains(screen.getByRole("button", { name: "Add" }))).toBe(true);
@@ -192,21 +193,21 @@ describe("the modal frame (CA-15 P1)", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("adds when complete, and Cancel and the close button close it", () => {
+  it("adds when complete, and the close button closes it; there is no Cancel (WD-01)", () => {
     const { onSubmit, onOpenChange } = shell({ missing: null });
     expect(screen.getByTestId("modal-status").textContent).toBe("Required fields complete");
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Close/ }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onOpenChange).toHaveBeenCalledTimes(2);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
   });
 
   it("is a bottom sheet on a phone", () => {
     phone = true;
     shell({ missing: null });
     expect(screen.getByTestId("bottom-sheet")).toBeTruthy();
-    expect(screen.getByTestId("modal-subtitle").textContent).toBe("What the thing is for");
+    expect(screen.getByTestId("modal-place").textContent).toBe("What the thing is for");
   });
 });

@@ -80,7 +80,7 @@ export function AddDecisionDialog({ open, onOpenChange, onAdd, current, edit, ..
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DECISION_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={DECISION_DIALOG_COPY.subtitle} width={MODAL_WIDTH.wide} testId={edit ? "edit-decision-dialog" : "add-decision-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DECISION_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-decision-dialog" : "add-decision-dialog"}>
       <Form {...fields} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} onAdd={add} onCancel={close} phone={phone} />
     </ModalShell>
   );

@@ -218,7 +218,7 @@ export function AddCodeDialog({ open, onOpenChange, onAdd, inBuild, seed = null,
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : CODE_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={CODE_DIALOG_COPY.subtitle} width={MODAL_WIDTH.wide} testId={edit ? "edit-code-dialog" : "add-code-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : CODE_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-code-dialog" : "add-code-dialog"}>
       <Form inBuild={inBuild} seed={seed} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} onAdd={add} onCancel={close} phone={phone} />
     </ModalShell>
   );

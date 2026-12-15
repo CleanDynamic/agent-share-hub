@@ -65,9 +65,9 @@ describe("the prompt window's own sections (CA-18)", () => {
 });
 
 describe("F30, F36 and F37 · one Model, one way of saving, the same sections", () => {
-  it("F30: writes as it goes, so the footer's button is Close and Saved stands beside it after a write", () => {
+  it("F30: writes as it goes, so the footer's button is Done and Saved stands beside it after a write", () => {
     const h = open("maker");
-    expect(screen.getByTestId("prompt-close").textContent).toBe("Close");
+    expect(screen.getByTestId("prompt-close").textContent).toBe("Done");
     expect(screen.getByTestId("prompt-saved").textContent).toBe("");
     fireEvent.click(within(screen.getByTestId("edit-uses")).getByRole("button", { name: "Remove menu.pdf" }));
     expect(h.onRemoveUse).toHaveBeenCalled();

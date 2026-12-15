@@ -11,7 +11,7 @@ import { createContext, useContext, useMemo, type CSSProperties, type ReactNode 
 
 import { useCommentPages } from "@/hooks/useBuildComments";
 import { creditDay, creditLine, type StepCredit } from "@/lib/build/credit";
-import { WORK_COPY, commentTime, type BuildComment } from "@/lib/social";
+import { WORK_COPY, commentTime, countsLine, type BuildComment } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { space } from "@/lib/theme/space";
@@ -98,6 +98,14 @@ export function useWindowComments(buildId: string, nodeIds: readonly string[], e
 }
 
 const handleOf = (comment: BuildComment): string => comment.author?.username || comment.author?.displayName || "someone";
+
+/** WD-01 (Decision 4): a reader window's footer, at its left: "3 comments", "1 comment · 1 suggestion"; nothing when there are none. */
+export function WindowCommentCount({ kit, ids, sessionKey, testId = "window-comment-count" }: { kit: StepWindowKit; ids: readonly string[]; sessionKey?: string; testId?: string }) {
+  const { rows } = useWindowComments(kit.buildId, ids, true, sessionKey);
+  const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
+  const line = countsLine({ comments: rows.length - suggestions, suggestions });
+  return line ? <span data-testid={testId}>{line}</span> : null;
+}
 
 /** The step's conversation: its counts, "Comment on Step 4", the used suggestion, then each comment in time order. */
 export function StepConversation({ kit, nodeIds, place, button, credit, phone }: { kit: StepWindowKit; nodeIds: readonly string[]; place: string; button: { label: string; onClick: () => void }; credit?: StepCredit | null; phone: boolean }) {

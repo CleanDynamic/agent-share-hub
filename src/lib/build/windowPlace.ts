@@ -1,0 +1,81 @@
+/**
+ * WD-01 (README Decision 5): where a step window says it is. One function for every frame, so a prompt's window, a dataset's
+ * window and a reader's window never say it two ways.
+ *
+ *   Line 1, the eyebrow   the step's number and kind: "1 · Prompt", "1.2 · Dataset · Part of Step 1"
+ *   Line 3, the place     the rest: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9"
+ *
+ * "Step n of m" counts the session's steps in List order (SW-02, README Decision 10). A tile inside a step says the position of
+ * the step it is part of. Neighbours, for previous and next, are the build's steps in List order (audit D4).
+ *
+ * PURE.
+ */
+
+import { groupKind, groupOfStep, type SessionGroup, type Step } from "./graph";
+import { REF_KIND } from "./postRefs";
+import { STEP_GROUP_COPY } from "./stepGroups";
+import { instructionWord } from "./stepKind";
+
+export const WINDOW_PLACE_COPY = {
+  session: (n: number) => `Session ${n}`,
+  stepOf: (at: number, total: number) => `Step ${at} of ${total}`,
+} as const;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2 Nov 2026", or nothing for a date that is not one. */
+export function placeDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()}`;
+}
+
+const isInstructions = (step: Pick<Step, "id">): boolean => step.id.endsWith(":instructions");
+
+/** The number of the step a tile inside a step is part of ("1" for "1.2"); null for a step of its own. */
+export const parentNumberOf = (step: Pick<Step, "number" | "inside">): string | null =>
+  step.inside && step.number.includes(".") ? step.number.slice(0, step.number.lastIndexOf(".")) : null;
+
+/** The kind word a window says: "Prompt" or "Trigger" for a prompt, else the kind's own word. */
+export const windowKindOf = (step: Pick<Step, "kind" | "trigger">): string => (step.kind === "prompt" ? instructionWord(step) : (REF_KIND[step.kind] ?? "Prompt"));
+
+/** Line 1: "1.2 · Dataset · Part of Step 1". */
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id">): string {
+  const parent = parentNumberOf(step);
+  return [step.number || null, isInstructions(step) ? null : windowKindOf(step), parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
+}
+
+/** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */
+export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessionId">, groups: readonly SessionGroup[], tool?: string | null): string {
+  const parent = parentNumberOf(step);
+  const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
+  if (!group) return "";
+  const dated = groupKind(group) !== "legacy";
+  const at = group.stepNumbers.indexOf(parent ?? step.number) + 1;
+  return [
+    dated ? WINDOW_PLACE_COPY.session(group.number) : null,
+    tool ?? group.tool ?? null,
+    dated ? placeDate(group.startedAt) || null : null,
+    at > 0 ? WINDOW_PLACE_COPY.stepOf(at, group.stepNumbers.length) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Both lines for a step. */
+export function windowPlaceOf(step: Step, groups: readonly SessionGroup[], tool?: string | null): { eyebrow: string; place: string } {
+  return { eyebrow: windowEyebrowOf(step), place: windowPlaceLineOf(step, groups, tool) };
+}
+
+/** Every step a window can show, in List order: each step, then what is inside it and what was sent with it. */
+export function windowOrder(steps: readonly Step[]): Step[] {
+  return steps.flatMap((step) => [step, ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])])]);
+}
+
+/** The steps either side of `id` in List order; null at either end, both null when `id` is not a step. */
+export function windowNeighboursOf(steps: readonly Step[], id: string): { previous: Step | null; next: Step | null } {
+  const order = windowOrder(steps);
+  const at = order.findIndex((step) => step.id === id);
+  if (at < 0) return { previous: null, next: null };
+  return { previous: order[at - 1] ?? null, next: order[at + 1] ?? null };
+}

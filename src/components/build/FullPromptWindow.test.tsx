@@ -52,29 +52,29 @@ describe("moving between prompts", () => {
     expect(props.onNavigate).toHaveBeenLastCalledWith("p2");
   });
 
-  // F35: both arrows are always drawn, in the same place; the one with no neighbour is disabled.
-  it("disables the previous button at the first prompt, and the arrows do nothing there", () => {
+  // F35: both arrows are always drawn, in the same place. WD-01 (audit A-05): the one with no neighbour is dimmed and says why.
+  it("dims the previous button at the first prompt, and the arrows do nothing there", () => {
     const props = open("p1");
-    const previous = screen.getByRole("button", { name: "Previous prompt" }) as HTMLButtonElement;
-    expect(previous.disabled).toBe(true);
-    expect((screen.getByRole("button", { name: /^Next prompt/ }) as HTMLButtonElement).disabled).toBe(false);
+    const previous = screen.getByRole("button", { name: "No earlier step" });
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Next step/ }).getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(previous);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowLeft" });
     expect(props.onNavigate).not.toHaveBeenCalled();
   });
 
-  it("disables the next button at the last prompt, and neither arrow moves between prompts", () => {
+  it("dims the next button at the last prompt, and neither arrow moves between prompts", () => {
     const prompts = windowPrompts(list.steps);
     open(prompts[prompts.length - 1].id);
-    expect((screen.getByRole("button", { name: "Next prompt" }) as HTMLButtonElement).disabled).toBe(true);
-    const previous = screen.getByRole("button", { name: /^Previous prompt/ });
-    expect((previous as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "No later step" }).getAttribute("aria-disabled")).toBe("true");
+    const previous = screen.getByRole("button", { name: /^Previous step/ });
+    expect(previous.getAttribute("aria-disabled")).toBeNull();
     const icons = Array.from(previous.parentElement?.children ?? []);
-    expect(icons.map((icon) => icon.getAttribute("aria-label")?.split(":")[0])).toEqual(["Previous prompt", "Next prompt", "Close"]);
+    expect(icons.map((icon) => icon.getAttribute("aria-label")?.split(":")[0])).toEqual(["Previous step", "No later step", "Close"]);
     cleanup();
     open("p1");
-    const again = Array.from(screen.getByRole("button", { name: "Previous prompt" }).parentElement?.children ?? []);
-    expect(again.map((icon) => icon.getAttribute("aria-label")?.split(":")[0])).toEqual(["Previous prompt", "Next prompt", "Close"]);
+    const again = Array.from(screen.getByRole("button", { name: "No earlier step" }).parentElement?.children ?? []);
+    expect(again.map((icon) => icon.getAttribute("aria-label")?.split(":")[0])).toEqual(["No earlier step", "Next step", "Close"]);
   });
 
   it("does not move while the title field has focus", () => {
@@ -100,42 +100,45 @@ describe("the title", () => {
     const props = open("p3");
     const field = screen.getByLabelText("Title") as HTMLInputElement;
     expect(field.placeholder).toBe("Add a title"); // F32
-    expect(screen.getByTestId("prompt-place").textContent).toMatch(/^Step 3$/);
+    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("3 · Prompt");
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.blur(field);
     expect(props.onTitle).toHaveBeenCalledWith("p3", "");
   });
 
-  it("shows the prompt's place before the field, and the field is the maker's own title (CA-15 follow-up)", () => {
+  it("says the prompt's number and kind above the field, and the field is the maker's own title at 20/500 (WD-01)", () => {
     open("p3");
-    const place = screen.getByTestId("prompt-place");
-    expect(place.textContent).toMatch(/^Step 3$/);
+    const place = screen.getByTestId("full-prompt-eyebrow");
+    expect(place.textContent).toBe("3 · Prompt");
     expect(place.compareDocumentPosition(screen.getByLabelText("Title")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((screen.getByLabelText("Title") as HTMLInputElement).style.fontSize).toBe("20px");
   });
 
   it("is a heading, with no field, for a reader", () => {
     open("p3", { mode: "reader", onTitle: undefined });
     expect(screen.queryByLabelText("Title")).toBeNull();
-    expect(screen.getByRole("heading", { name: /^Step 3(?: Fix the mobile layout)?$/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("Before you send it")).toBeTruthy();
   });
 });
 
 describe("the window", () => {
-  it("is named for its prompt, says its place in one grey line, and shows the words and the uses", () => {
+  it("is named for its prompt, says its number and kind on line 1, and shows the words and the uses", () => {
     open("p3");
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 3 · Prompt");
-    expect(screen.getByRole("dialog", { name: "Step 3" })).toBeTruthy();
+    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("3 · Prompt");
+    // WD-01: in no session, it has no place line.
+    expect(screen.queryByTestId("full-prompt-line")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
     expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
     expect(screen.getByText("menu.pdf")).toBeTruthy();
-    expect(screen.getByText("Esc Close · ← → Previous or next prompt")).toBeTruthy();
+    expect(screen.queryByText("Esc Close · ← → Previous or next prompt")).toBeNull();
   });
 
   it("says the session, the tool, the date and the place in the session in one grey line, with no model chip and no title hint", () => {
     const group: SessionGroup = { key: "s1", kind: "import", sessionId: "s1", number: 1, tool: "Claude", model: "Sonnet 5.5", startedAt: "2026-10-07T12:00:00Z", stepNumbers: ["1", "2", "3"] };
     open("p2", { groups: [group] });
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Step 2 · Prompt · 2 of 3 in Session 1 · Claude · 7 Oct 2026");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Session 1 · Claude · 7 Oct 2026 · Step 2 of 3");
     expect(document.body.textContent).not.toMatch(/starts as/);
   });
 
@@ -160,10 +163,11 @@ describe("the window", () => {
     await waitFor(() => expect(screen.getAllByRole("status").some((el) => el.textContent === "Copied.")).toBe(true));
   });
 
-  it("closes with the footer's Close and the header's Close, and stays shut for an id that is not a prompt", () => {
+  it("closes with the footer's Done and the header's Close, and stays shut for an id that is not a prompt", () => {
     const props = open("p3");
-    // F30 (D5): the window writes as it goes, so its one button is Close, not Done.
-    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    // F30 (D5): the window writes as it goes, so its one button closes it: WD-01 (Decision 4) calls it Done, unfilled.
+    expect(screen.getByTestId("prompt-close").textContent).toBe("Done");
+    expect(screen.getByTestId("prompt-close").getAttribute("data-variant")).toBe("secondary");
     fireEvent.click(screen.getByTestId("prompt-close"));
     expect(props.onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

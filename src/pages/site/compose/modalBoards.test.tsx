@@ -48,16 +48,17 @@ function inOrder(text: string, words: readonly string[]): string[] {
   return missing;
 }
 
-function header(title: string, subtitle: string) {
+function header(title: string, _subtitle: string) {
   expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
-  expect(screen.getByTestId("modal-subtitle").textContent).toBe(subtitle);
+  // WD-01: a step window has no subtitle.
+  expect(screen.queryByTestId("modal-place")).toBeNull();
   expect(screen.getByRole("button", { name: /^Close/ })).toBeTruthy();
 }
 
 function footer(note: string) {
   const foot = screen.getByTestId("modal-footer");
   expect(screen.getByTestId("modal-status").textContent).toBe(note);
-  expect(within(foot).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Add"]);
+  expect(within(foot).getAllByRole("button").map((button) => button.textContent)).toEqual(["Add"]);
 }
 
 describe("each modal as its board (CA-15b P2)", () => {
@@ -135,7 +136,7 @@ describe("each modal as its board (CA-15b P2)", () => {
       ["Examples", "Real inputs and their outputs"],
       ["Low-confidence handling", "Threshold or escalation"],
     ]);
-    expect(within(screen.getByTestId("modal-footer")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Add"]);
+    expect(within(screen.getByTestId("modal-footer")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Add"]);
   });
 
   it("Add a GitHub repository", () => {
@@ -175,7 +176,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     const window = screen.getByTestId("full-prompt-window");
     expect(within(window).getByRole("button", { name: "Rename prompt" })).toBeTruthy();
     expect(within(window).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "4 optional details", "Esc Close · ← → Previous or next prompt", "Close"])).toEqual([]);
+    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "4 optional details", "Done"])).toEqual([]);
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
       ["Started by an event", ""],

@@ -107,8 +107,8 @@ export const windowPlacement = (width: number, layer: number = LAYER.window): CS
 /** The scrim under a window at `layer`. */
 export const scrimAt = (layer: number = LAYER.window): CSSProperties => ({ position: "fixed", inset: 0, background: t.scrim, zIndex: layer - 1 });
 
-/** The side padding every row, block and optional row carries inside a modal. */
-export const MODAL_PAD = 20;
+/** The side padding every row, block and optional row carries inside a modal. WD-01 (Decision 3): 24, `space[6]`. */
+export const MODAL_PAD = space[6];
 
 /**
  * How far a row pads itself in from the window's edges. A modal's form provides 20 (its rows run edge to edge and pad
@@ -149,13 +149,16 @@ const type = (px: number, weight: 400 | 500 | 600, color: string, line?: number)
   color,
 });
 
-export const TITLE: CSSProperties = { ...type(textStep.body, 500, t.text, 20), margin: 0 };
+/** WD-01 (Decision 1): a window's title, `textStep.title` (20) at 500, wrapping, never cut. */
+export const TITLE: CSSProperties = { ...type(textStep.title, 500, t.text, 28), margin: 0, overflowWrap: "anywhere" };
 export const SUBTITLE: CSSProperties = { ...type(textStep.meta, 400, t.text2, 16), margin: `${space[1]}px 0 0` };
 export const LABEL: CSSProperties = type(textStep.meta, 400, t.text2, 16);
 export const STRONG_LABEL: CSSProperties = type(textStep.body, 500, t.text, 19);
 export const HINT: CSSProperties = type(textStep.meta, 400, t.label, 16);
 export const COUNT: CSSProperties = { fontFamily: DM_MONO, fontSize: textStep.meta, fontWeight: 400, lineHeight: "17px", color: t.label, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 export const GROUP_TITLE: CSSProperties = { ...type(textStep.body, 500, t.text, 20), margin: 0 };
+/** WD-01 (Decision 1): a section's head inside a step window, `textStep.section` (17) at 500. */
+export const SECTION_TITLE: CSSProperties = { ...type(textStep.section, 500, t.text, 24), margin: 0 };
 export const NOTE: CSSProperties = type(textStep.meta, 400, t.label, 17);
 /** Plain words inside a modal's body (a file's name, a line the modal says). */
 export const BODY_TEXT: CSSProperties = type(textStep.body, 400, t.text, 19);
@@ -184,13 +187,14 @@ export const frameStyle = (width: number): CSSProperties => ({
   fontFamily: FIGTREE,
 });
 
-export const HEADER: CSSProperties = { display: "flex", alignItems: "flex-start", gap: space[3], padding: "16px 20px 12px", flexShrink: 0 };
+export const HEADER: CSSProperties = { display: "flex", alignItems: "flex-start", gap: space[3], padding: `${space[6]}px ${space[6]}px 0`, flexShrink: 0 };
 export const HEADER_TEXT: CSSProperties = { display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 };
 export const HEADER_ICONS: CSSProperties = { display: "flex", alignItems: "center", gap: space[2], flexShrink: 0 };
 
-/** The middle: every row and block pads itself, so the body has none; it scrolls on a computer. */
+/** The middle: every row and block pads itself (a block 16 above and below, so two sections are 32 apart), so the body pads only
+    the rest of WD-01's 24 at its top and foot; it scrolls on a computer. */
 export const bodyStyle = (phone: boolean): CSSProperties =>
-  phone ? { display: "flex", flexDirection: "column", minWidth: 0, padding: "4px 0 12px" } : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflowY: "auto", minWidth: 0, padding: "4px 0 12px" };
+  phone ? { display: "flex", flexDirection: "column", minWidth: 0, padding: "4px 0 12px" } : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflowY: "auto", minWidth: 0, padding: `${space[2]}px 0` };
 
 export const footerStyle = (phone: boolean): CSSProperties => ({
   display: "flex",
@@ -202,7 +206,7 @@ export const footerStyle = (phone: boolean): CSSProperties => ({
   ...(phone
     ? /* Prompt 24: pinned to the sheet's foot on Surface, run out to its edges (the sheet's content sits 16 in), over the inset. */
       { position: "sticky", bottom: 0, margin: `${space[3]}px -16px 0`, padding: `${space[3]}px 16px calc(${space[3]}px + env(safe-area-inset-bottom))`, background: t.surface, flexWrap: "wrap", zIndex: 1 }
-    : { padding: "12px 20px 16px" }),
+    : { padding: space[6] }),
 });
 
 /** The footer's note, at the left: it takes the room the buttons leave. */
@@ -221,7 +225,7 @@ export const PROGRESS_TRACK: CSSProperties = { flex: "1 1 auto", minWidth: 0, he
 /** Its fill, `--text2`, to `share` (0 to 1) of the track. */
 export const progressFill = (share: number): CSSProperties => ({ width: `${Math.min(1, Math.max(0, share)) * 100}%`, height: "100%", background: t.text2 });
 /** The bar's row under the progression's head: the header's side padding on a computer, the sheet's own on a phone. */
-export const progressRow = (phone: boolean): CSSProperties => ({ display: "flex", flexShrink: 0, padding: phone ? `0 0 ${space[3]}px` : `0 ${MODAL_PAD}px ${space[3]}px` });
+export const progressRow = (phone: boolean): CSSProperties => ({ display: "flex", flexShrink: 0, padding: phone ? `0 0 ${space[3]}px` : `${space[3]}px ${MODAL_PAD}px 0` });
 /**
  * SW-09: the one line right above a progression's buttons (Describe it's privacy line): on a computer its own row over the
  * footer, in the body's side padding; on a phone the sticky footer's first row, the whole width, so a keyboard never hides it.
@@ -274,22 +278,28 @@ export interface IconSquareProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   glyph: GlyphName;
   label: string;
   phone?: boolean;
+  /** WD-01 (audit A-05): a header arrow with nowhere to go. Its glyph is dimmed and its fill kept; it stays in the tab order and
+      says why (its `label`), and a click does nothing. */
+  dimmed?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
-/** 28 square, radius 7, the control recipe, a 14 glyph in `--text2` (44 on a phone). */
-export function IconSquare({ glyph, label, phone = false, style, ...rest }: IconSquareProps) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled: rest.disabled });
-  const side = phone ? size.touch : 28;
+/** WD-01: `size.control` (32) square, the control recipe, a 16 glyph in `--text2` (44 on a phone). */
+export function IconSquare({ glyph, label, phone = false, dimmed = false, style, onClick, ...rest }: IconSquareProps) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled: rest.disabled || dimmed });
+  const side = phone ? size.touch : size.control;
   return (
     <button
       type="button"
       aria-label={label}
       data-hit=""
+      aria-disabled={dimmed || undefined}
+      data-dimmed={dimmed ? "" : undefined}
+      onClick={dimmed ? undefined : onClick}
       {...rest}
       {...handlers}
       style={{
-        ...controlPaint(state),
+        ...controlPaint(dimmed ? {} : state),
         width: side,
         height: side,
         padding: 0,
@@ -299,8 +309,8 @@ export function IconSquare({ glyph, label, phone = false, style, ...rest }: Icon
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        color: state.hovered ? t.text : t.text2,
-        cursor: rest.disabled ? "default" : "pointer",
+        color: dimmed ? t.textDisabled : state.hovered ? t.text : t.text2,
+        cursor: rest.disabled || dimmed ? "default" : "pointer",
         ...(rest.disabled ? { filter: t.dimFilter } : null),
         ...ring(state.focusVisible),
         ...style,
@@ -308,6 +318,133 @@ export function IconSquare({ glyph, label, phone = false, style, ...rest }: Icon
     >
       <Glyph name={glyph} size={size.icon} />
     </button>
+  );
+}
+
+/* ── WD-01: the one header and footer of every step window (README Decisions 4 and 5) ── */
+
+export const WINDOW_COPY = {
+  close: "Close",
+  previous: "Previous step",
+  next: "Next step",
+  /** The previous square at the first step, the next at the last: dimmed, and said. */
+  noEarlier: "No earlier step",
+  noLater: "No later step",
+} as const;
+
+/** Where previous or next goes: what it is called ("Step 2 · Draft the router") and how to get there. Null: nowhere. */
+export interface WindowNeighbour {
+  label: string;
+  go: () => void;
+}
+
+/** A window's neighbours. Absent on a window that has none (an adding window); either side null at the first or last step. */
+export interface WindowNav {
+  previous: WindowNeighbour | null;
+  next: WindowNeighbour | null;
+}
+
+/** Line 1 and line 3: 13, `--label`. */
+export const WINDOW_EYEBROW: CSSProperties = { ...type(textStep.meta, 400, t.label, 20), margin: 0, flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" };
+export const WINDOW_PLACE: CSSProperties = { ...type(textStep.meta, 400, t.label, 20), margin: 0, overflowWrap: "anywhere" };
+
+/** The header's padding: 24 at the top and sides (the body pads its own top); a phone's sheet pads itself. */
+export const windowHeaderStyle = (phone: boolean): CSSProperties => ({
+  display: "flex",
+  flexDirection: "column",
+  gap: space[1],
+  flexShrink: 0,
+  minWidth: 0,
+  padding: phone ? `${space[1]}px 0 ${space[4]}px` : `${space[6]}px ${space[6]}px 0`,
+});
+
+export interface WindowHeaderProps {
+  /** Line 1: the place line cut to number and kind ("1.2 · Dataset · Part of Step 1", "Add a dataset · Step 2"). */
+  eyebrow: ReactNode;
+  eyebrowTestId?: string;
+  /** Line 2: the title. The caller draws it (a `Dialog.Title` at `TITLE`, or an editable title field at the same size). */
+  title: ReactNode;
+  /** Line 3: the rest of the place line ("Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9"). Empty: not drawn. */
+  place?: ReactNode;
+  placeTestId?: string;
+  /** Previous and next. Absent: not drawn (an adding window, a window with no neighbours). */
+  nav?: WindowNav | null;
+  /** The close square, drawn by the caller where it must be a `Dialog.Close`; else `onClose` draws one. */
+  close?: ReactNode;
+  onClose?: () => void;
+  closeLabel?: string;
+  /** Under line 3: a progression's bar, a credit line. */
+  children?: ReactNode;
+  phone: boolean;
+  testId?: string;
+}
+
+/** The arrows: both drawn whenever the window has neighbours; the one with none is dimmed and says so. */
+export function WindowNavSquares({ nav, phone }: { nav: WindowNav; phone: boolean }) {
+  return (
+    <>
+      <IconSquare
+        glyph="larr"
+        phone={phone}
+        data-testid="window-previous"
+        dimmed={!nav.previous}
+        label={nav.previous ? `${WINDOW_COPY.previous}: ${nav.previous.label}` : WINDOW_COPY.noEarlier}
+        onClick={() => nav.previous?.go()}
+      />
+      <IconSquare
+        glyph="rarr"
+        phone={phone}
+        data-testid="window-next"
+        dimmed={!nav.next}
+        label={nav.next ? `${WINDOW_COPY.next}: ${nav.next.label}` : WINDOW_COPY.noLater}
+        onClick={() => nav.next?.go()}
+      />
+    </>
+  );
+}
+
+/**
+ * WD-01: the header every step window draws (Decision 5). Line 1 the eyebrow at 13 `--label`, with previous, next and close as
+ * 32 squares at its right; line 2 the title at 20/500, wrapping; line 3 the rest of the place line at 13 `--label`. No subtitle.
+ */
+export function WindowHeader({ eyebrow, eyebrowTestId = "window-eyebrow", title, place, placeTestId = "window-place", nav, close, onClose, closeLabel = WINDOW_COPY.close, children, phone, testId = "modal-header" }: WindowHeaderProps) {
+  const icons = nav || close || onClose;
+  return (
+    <div data-testid={testId} data-ui="window-header" style={windowHeaderStyle(phone)}>
+      <div style={{ display: "flex", alignItems: "center", gap: space[3], minHeight: icons ? size.control : undefined, minWidth: 0 }}>
+        <p data-testid={eyebrowTestId} style={WINDOW_EYEBROW}>
+          {eyebrow}
+        </p>
+        {icons ? (
+          <div style={HEADER_ICONS}>
+            {nav ? <WindowNavSquares nav={nav} phone={phone} /> : null}
+            {close ?? (onClose ? <IconSquare glyph="x" label={closeLabel} phone={phone} onClick={onClose} /> : null)}
+          </div>
+        ) : null}
+      </div>
+      {title}
+      {place ? (
+        <p data-testid={placeTestId} style={WINDOW_PLACE}>
+          {place}
+        </p>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * WD-01: the footer every step window draws (Decision 4). Left: the save status, or a reader's comment count, at 13 `--label`.
+ * Right: one action. A progression keeps its Back, Skip and Next there; a phone keeps its Back and Next.
+ */
+export function WindowFooter({ status, statusTestId = "modal-status", children, phone, style }: { status?: ReactNode; statusTestId?: string; children?: ReactNode; phone: boolean; style?: CSSProperties }) {
+  return (
+    <div data-testid="modal-footer" data-ui="window-footer" style={{ ...footAtSheetEnd(phone), ...style }}>
+      <span data-testid={statusTestId} role="status" style={FOOT_NOTE}>
+        {status}
+      </span>
+      {children}
+    </div>
   );
 }
 
@@ -419,7 +556,7 @@ export interface BlockHeadProps {
 export function BlockHead({ label, htmlFor, id, heading = false, count, countTestId, children }: BlockHeadProps) {
   /* Prompt 24: on a phone a block's head is a group label, 15/600. */
   const phone = useIsPhone();
-  const style = phone ? { ...(heading ? GROUP_TITLE : STRONG_LABEL), fontSize: 15, fontWeight: 600, lineHeight: "20px" } : heading ? GROUP_TITLE : STRONG_LABEL;
+  const style = phone ? { ...(heading ? SECTION_TITLE : STRONG_LABEL), fontSize: 15, fontWeight: 600, lineHeight: "20px" } : heading ? SECTION_TITLE : STRONG_LABEL;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: space[3], minHeight: 28, minWidth: 0 }}>
       {htmlFor ? (
@@ -427,7 +564,7 @@ export function BlockHead({ label, htmlFor, id, heading = false, count, countTes
           {label}
         </label>
       ) : heading ? (
-        <h3 id={id} style={{ ...style, flexGrow: 1, minWidth: 0 }}>
+        <h3 id={id} data-section-head="" style={{ ...style, flexGrow: 1, minWidth: 0 }}>
           {label}
         </h3>
       ) : (
@@ -486,7 +623,7 @@ export function GroupHeading({ children, id }: { children: ReactNode; id?: strin
   const inset = useModalInset();
   return (
     <div style={{ padding: `${space[4]}px ${inset}px ${space[1]}px`, ...rule() }}>
-      <h3 id={id} style={GROUP_TITLE}>
+      <h3 id={id} data-section-head="" style={SECTION_TITLE}>
         {children}
       </h3>
     </div>
@@ -543,6 +680,8 @@ export interface FieldInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
   mono?: boolean;
   /** A fixed width in px; absent, it fills its column. */
   width?: number;
+  /** WD-01: a window's title as a field: its words at the title's 20/500, the field as tall as they need. */
+  headline?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -553,7 +692,7 @@ export interface FieldInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
 export const PLACEHOLDER_CLASS = "placeholder:text-[color:var(--label)]";
 
 /** A field: 32 tall, the well, radius 8 (44 and 16px on a phone). */
-export function FieldInput({ phone, mono = false, width, onFocus, onBlur, type: kind = "text", ...rest }: FieldInputProps) {
+export function FieldInput({ phone, mono = false, width, headline = false, onFocus, onBlur, type: kind = "text", ...rest }: FieldInputProps) {
   const focus = useFocused<HTMLInputElement>(onFocus, onBlur);
   return (
     <input
@@ -563,7 +702,7 @@ export function FieldInput({ phone, mono = false, width, onFocus, onBlur, type: 
       data-focused={focus.focused || undefined}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      style={fieldStyle(phone, { ...(mono ? { ...DATA_FACE, fontVariantNumeric: "tabular-nums" } : null), ...(width ? { width, maxWidth: "100%" } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
+      style={fieldStyle(phone, { ...(mono ? { ...DATA_FACE, fontVariantNumeric: "tabular-nums" } : null), ...(width ? { width, maxWidth: "100%" } : null), ...(headline ? { fontSize: textStep.title, fontWeight: 500, lineHeight: "28px", height: size.control + space[2] } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
     />
   );
 }

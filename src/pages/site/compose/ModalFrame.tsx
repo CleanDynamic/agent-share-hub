@@ -2,13 +2,15 @@
 
    Three parts, in the window recipe (`windowStyle`, `dialogTitle`):
 
-   - Header: the title (15/500), under it one grey line (13, `--text2`) saying what the tile is for, and a square 28 close
-     button drawn with `CONTROL`.
+   - Header (WD-01, `WindowHeader`): the eyebrow ("1.2 · Dataset · Part of Step 1") with previous, next and close as 32 squares;
+     the title at 20/500; the place line ("Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9"). A step window has no subtitle; a
+     window that is no step's (the Card, a reference group) keeps its one line as the place line.
    - Body: the required fields first. A short field is a row (`FieldRow`: its label in a 148px column, its control beside
      it, rows split by a 1px `--hairline`); a long field is full width with its label above (`Field`). On a phone a row
      stacks: label above control. Only the body scrolls.
-   - Footer: on the left one status line (12.5, `--label`): "Required: <the first missing thing>" or "All required fields
-     complete"; on the right Cancel and Add. Add stays disabled until the required fields are complete.
+   - Footer (WD-01, `WindowFooter`): on the left one status line (13, `--label`): "Required: <the first missing thing>" or
+     "Required fields complete"; on the right one button: Add (filled), or Save on a window that changes a tile that is there.
+     No Cancel: Escape and the close square do its job. Add stays disabled until the required fields are complete.
 
    `ModalShell` is the window (a Radix dialog on a computer, a `BottomSheet` below 768, as each dialog already was) and
    `ModalForm` is the form inside it: the body and the footer. Each dialog keeps its own state in its form, so a window
@@ -23,7 +25,6 @@ import { Children, useContext, useId, useMemo, useRef, type CSSProperties, type 
 import { Glyph } from "@/components/brand/Glyph";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
-import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { escapeClears, useWindowFocus } from "@/lib/focus/windowFocus";
 import { ring } from "@/lib/theme/controls";
@@ -32,40 +33,38 @@ import { t } from "@/lib/theme/tokens";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { shakeOnce } from "@/lib/theme/shake";
 
-import { EYEBROW } from "./refinedStyles";
 import {
   Alert,
   BoxTitleCollectorContext,
   BoxTitleSinkContext,
   FOOT_NOTE,
   GroupHeading,
-  HEADER,
-  HEADER_ICONS,
-  HEADER_TEXT,
   LAYER,
   WINDOW_TOP,
   scrimAt,
   windowPlacement,
   Hint as RecipeHint,
-  IconSquare,
   MODAL_PAD,
   MODAL_WIDTH,
   MissingFields,
   ModalInset,
   RecipeButton,
   Row,
-  SUBTITLE,
   TITLE,
+  WINDOW_COPY,
+  WINDOW_EYEBROW,
+  WINDOW_PLACE,
+  WindowHeader,
   bodyStyle,
   footerStyle,
   missingSet,
+  type WindowNav,
 } from "./modalRecipes";
 import { size as sizes, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 
 export const MODAL_COPY = {
   close: "Close",
-  cancel: "Cancel",
   add: "Add",
   /** CA-18: a window that changes a tile that is there. */
   save: "Save",
@@ -93,7 +92,14 @@ export const missingLabels = (checks: readonly (readonly [boolean, string])[]): 
  * tile's own window has (its inputs, what it makes, how it runs), given the same.
  */
 export interface EditMode<Input> {
+  /** WD-01: the tile's name, the window's title. */
   title: string;
+  /** WD-01: line 1, "1.2 · Dataset · Part of Step 1". */
+  eyebrow?: string;
+  /** WD-01: line 3, "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9", when the opener knows it. */
+  place?: string;
+  /** WD-01: the tiles either side, in List order, when the opener knows them. */
+  nav?: WindowNav | null;
   onSave: (input: Input) => void;
   /** What only the tile's own window has, drawn above the form's first block (its title). */
   before?: (input: Input) => ReactNode;
@@ -108,10 +114,14 @@ export interface ModalShellProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** What the tile is for, one grey line. */
-  subtitle: string;
-  /** CA-18: a window that changes a tile that is there says "Edit" above its title. */
+  /** A window that is no step's (the Card, a reference group): its one line, drawn as the place line. A step window has none (WD-01). */
+  subtitle?: string;
+  /** WD-01: line 1, the place line cut to number and kind. */
   eyebrow?: string;
+  /** WD-01: line 3, the rest of the place line. */
+  place?: string;
+  /** WD-01: previous and next, on a window that has neighbours. */
+  nav?: WindowNav | null;
   /** CA-15b: 560 for most tiles, 640 for the prompt window, code and decision. */
   width?: number;
   testId: string;
@@ -121,23 +131,32 @@ export interface ModalShellProps {
 }
 
 /** The window. `children` is the form (`ModalForm`); it is mounted only while the window is open, so each opening starts clean. */
-export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, width = MODAL_WIDTH.standard, testId, phoneHeight = "full", children }: ModalShellProps) {
+export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, place, nav, width = MODAL_WIDTH.standard, testId, phoneHeight = "full", children }: ModalShellProps) {
   const phone = useIsPhone();
   const focus = useWindowFocus(open);
+  const content = useRef<HTMLDivElement>(null);
+  const line = place ?? subtitle;
   if (phone) {
     return (
-      /* Prompt 24: a full sheet (to 59 below the top); the title 17/22 600 and the one line under it 13 Text 2 sit in the
-         sheet's header, by its 44 close button. The form below pins its own footer above the keyboard. */
-      <BottomSheet open={open} onOpenChange={onOpenChange} title={title} line={subtitle} height={phoneHeight}>
+      /* Prompt 24: a full sheet (to 59 below the top), its 44 close button in the sheet's own header row. WD-01: the same three lines
+         as on a computer, under it; the form below pins its own footer above the keyboard. */
+      <BottomSheet open={open} onOpenChange={onOpenChange} title={title} hideTitle height={phoneHeight}>
         <div data-ui="modal-sheet" style={{ display: "flex", flexDirection: "column", minHeight: "100%", padding: `0 ${PHONE_MARGIN}px` }}>
-          {eyebrow ? (
-            <p data-testid="modal-eyebrow" style={{ ...EYEBROW, margin: "4px 0 0" }}>
-              {eyebrow}
+          <div data-testid="modal-header" style={{ display: "flex", flexDirection: "column", gap: space[1], padding: `0 0 ${space[3]}px` }}>
+            {eyebrow ? (
+              <p data-testid="modal-eyebrow" style={WINDOW_EYEBROW}>
+                {eyebrow}
+              </p>
+            ) : null}
+            <p aria-hidden="true" data-testid="modal-title" style={TITLE}>
+              {title}
             </p>
-          ) : null}
-          <span data-testid="modal-subtitle" style={VISUALLY_HIDDEN}>
-            {subtitle}
-          </span>
+            {line ? (
+              <p data-testid="modal-place" style={WINDOW_PLACE}>
+                {line}
+              </p>
+            ) : null}
+          </div>
           {open ? children : null}
         </div>
       </BottomSheet>
@@ -148,23 +167,22 @@ export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, width
       <Dialog.Portal>
         <Dialog.Overlay data-motion="scrim" style={scrimAt(LAYER.window)} />
         {/* F25: the top edge is pinned at 48, so opening a row grows the window downward and nothing above it moves; the body scrolls inside. */}
-        <Dialog.Content data-testid={testId} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} onEscapeKeyDown={escapeClears} style={windowPlacement(width, LAYER.window)}>
-          <div data-testid="modal-header" style={HEADER}>
-            <div style={HEADER_TEXT}>
-              {eyebrow ? (
-                <p data-testid="modal-eyebrow" style={{ ...EYEBROW, margin: `0 0 ${space[1]}px` }}>
-                  {eyebrow}
-                </p>
-              ) : null}
-              <Dialog.Title style={TITLE}>{title}</Dialog.Title>
-              <Dialog.Description data-testid="modal-subtitle" style={SUBTITLE}>
-                {subtitle}
-              </Dialog.Description>
-            </div>
-            <div style={HEADER_ICONS}>
-              <IconSquare glyph="x" label={`${MODAL_COPY.close} ${title}`} onClick={() => onOpenChange(false)} />
-            </div>
-          </div>
+        <Dialog.Content ref={content} data-testid={testId} aria-describedby={undefined} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} onEscapeKeyDown={escapeClears} style={windowPlacement(width, LAYER.window)}>
+          <WindowHeader
+            phone={false}
+            eyebrow={eyebrow ?? null}
+            eyebrowTestId="modal-eyebrow"
+            title={
+              <Dialog.Title data-testid="modal-title" style={TITLE}>
+                {title}
+              </Dialog.Title>
+            }
+            place={line}
+            placeTestId="modal-place"
+            nav={nav && open ? { previous: nav.previous ? { ...nav.previous, go: () => leaveFor(content.current, nav.previous?.go) } : null, next: nav.next ? { ...nav.next, go: () => leaveFor(content.current, nav.next?.go) } : null } : null}
+            onClose={() => onOpenChange(false)}
+            closeLabel={`${WINDOW_COPY.close} ${title}`}
+          />
           {open ? children : null}
         </Dialog.Content>
       </Dialog.Portal>
@@ -172,12 +190,34 @@ export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, width
   );
 }
 
+/**
+ * WD-01: previous or next from a window that changes a tile: what the form holds is saved first, as Save would, and then the
+ * neighbour opens. A form that cannot be saved yet (a required field empty) stays, and takes the builder to that field.
+ */
+let pendingLeave: (() => void) | null = null;
+function leaveFor(window: HTMLElement | null, go: (() => void) | undefined) {
+  if (!go) return;
+  const form = window?.querySelector<HTMLFormElement>('[data-window-form=""]');
+  if (!form) {
+    go();
+    return;
+  }
+  pendingLeave = go;
+  form.requestSubmit();
+  // The form refused (not ready): nothing was saved, so nothing moves.
+  if (pendingLeave) {
+    pendingLeave = null;
+    goToMissing(form);
+  }
+}
+
 /* ── the form: body and footer ── */
 
 export interface ModalFormProps {
   phone: boolean;
   onSubmit: () => void;
-  onCancel: () => void;
+  /** WD-01: no window has Cancel; Escape and the close square close it. Kept so a caller's form needs no change. */
+  onCancel?: () => void;
   /** The labels of the required fields not yet complete, as one line; null when all are. */
   missing: string | null;
   /** Adds to what `missing` decides (a field that refuses, such as code over its limit). */
@@ -193,8 +233,10 @@ export interface ModalFormProps {
   note?: string;
 }
 
-export function ModalForm({ phone, onSubmit, onCancel, missing, blocked = false, addLabel = MODAL_COPY.add, alert, status, note, children }: ModalFormProps) {
+export function ModalForm({ phone, onSubmit, missing, blocked = false, addLabel = MODAL_COPY.add, alert, status, note, children }: ModalFormProps) {
   const ready = missing === null && !blocked;
+  /** WD-01 (Decision 4): only a window that adds something new has a filled button; Save, on a tile that is there, is not filled. */
+  const variant = addLabel === MODAL_COPY.save ? "secondary" : "primary";
   /* Synth 09: every box's title, by its name, handed to whoever opened the window when it is saved. */
   const sink = useContext(BoxTitleSinkContext);
   const titles = useRef(new Map<string, string>());
@@ -204,11 +246,16 @@ export function ModalForm({ phone, onSubmit, onCancel, missing, blocked = false,
     <BoxTitleCollectorContext.Provider value={collector}>
     <form
       ref={form}
+      data-window-form=""
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
         if (sink.commit && titles.current.size > 0) sink.commit(Object.fromEntries(titles.current));
         onSubmit();
+        // WD-01: saved on the way to a neighbour: go there now.
+        const go = pendingLeave;
+        pendingLeave = null;
+        go?.();
       }}
       style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto", fontSize: phone ? 16 : 15 }}
     >
@@ -218,7 +265,7 @@ export function ModalForm({ phone, onSubmit, onCancel, missing, blocked = false,
         <div data-testid="modal-body" style={phone ? { ...bodyStyle(phone), flex: "1 0 auto" } : bodyStyle(phone)}>
           {children}
           {alert ? (
-            <div style={{ padding: phone ? "8px 0 0" : `0 ${MODAL_PAD}px 14px` }}>
+            <div style={{ padding: phone ? "8px 0 0" : `0 ${MODAL_PAD}px ${space[4]}px` }}>
               <Alert>{alert}</Alert>
             </div>
           ) : null}
@@ -234,14 +281,11 @@ export function ModalForm({ phone, onSubmit, onCancel, missing, blocked = false,
         <span data-testid="modal-status" role="status" style={FOOT_NOTE}>
           {status ?? requiredLine(missing)}
         </span>
-        <RecipeButton variant="ghost" small phone={phone} onClick={onCancel}>
-          {MODAL_COPY.cancel}
-        </RecipeButton>
         {phone ? (
           /* Prompt 24: on a phone a missing field leaves the action looking disabled (45%) but it still answers: a tap takes the
              reader to the first missing field, focuses it and shakes it once. */
           <RecipeButton
-            variant="primary"
+            variant={variant}
             small
             phone
             type="submit"
@@ -257,7 +301,7 @@ export function ModalForm({ phone, onSubmit, onCancel, missing, blocked = false,
             {addLabel}
           </RecipeButton>
         ) : (
-          <RecipeButton variant="primary" small phone={phone} type="submit" disabled={!ready}>
+          <RecipeButton variant={variant} small phone={phone} type="submit" disabled={!ready}>
             {addLabel}
           </RecipeButton>
         )}

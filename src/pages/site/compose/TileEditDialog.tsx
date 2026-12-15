@@ -7,10 +7,12 @@
 
    A prompt opens in `FullPromptWindow`; a session is `SessionDialog`; this takes every other kind that has a window. */
 
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { asksHowRun } from "@/lib/build/modelRun";
+import { stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { windowNeighboursOf, windowOrder, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import { AddAgentDialog } from "./AddAgentDialog";
 import { AddTeamDialog } from "./AddTeamDialog";
@@ -33,7 +35,7 @@ import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
-import { Block } from "./modalRecipes";
+import { Block, type WindowNav } from "./modalRecipes";
 import { SessionDialog } from "./SessionDialog";
 import { TeamWorkFields } from "./TeamWorkFields";
 import {
@@ -41,6 +43,8 @@ import {
   checkCurrent,
   codeCurrent,
   datasetCurrent,
+  editEyebrow,
+  editName,
   editTitle,
   manualCurrent,
   repoCurrent,
@@ -73,6 +77,26 @@ export interface TileEditDialogProps {
   onClose: () => void;
   /** The tool and file pieces the window offers as inputs are in the view; a team's agents too. */
   teamsAvailable?: boolean;
+  /** WD-01: the build's steps and sessions, for the place line and the neighbours. Absent: the header has neither. */
+  steps?: readonly Step[];
+  groups?: readonly SessionGroup[];
+  /** WD-01: previous or next: open that tile's window. Absent: no arrows. */
+  onNavigate?: (id: string) => void;
+}
+
+/** WD-01: what the header needs from the page: its steps and sessions, and how to open a neighbour. */
+const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "onNavigate">>({});
+
+/** WD-01: an edit window's header: the tile's name as its title, "1.2 · Dataset · Part of Step 1" above it, the place line under it,
+    and the tiles either side in List order. */
+function useEditHead(view: DetailsView): { title: string; eyebrow: string; place?: string; nav?: WindowNav | null } {
+  const { steps, groups, onNavigate } = useContext(EditPlace);
+  const id = "id" in view ? view.id : null;
+  const step = steps && id ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  const place = step && groups ? windowPlaceLineOf(step, groups) || undefined : undefined;
+  const near = steps && id && step && onNavigate ? windowNeighboursOf(steps, id) : null;
+  const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => onNavigate?.(to.id) } : null);
+  return { title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
 }
 
 /** The kinds this window takes. */
@@ -139,6 +163,7 @@ function inputs(view: Extract<DetailsView, { uses: readonly unknown[] }>, h: Det
 }
 
 function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"tool"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   // SW-07 P1: where an MCP server ran is asked on the connection's own screen; what only this window has is under More detail.
@@ -149,7 +174,7 @@ function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
       inBuild={inBuild}
       seed={toolCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveTool(view, input, h);
           flush();
@@ -167,6 +192,7 @@ function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 }
 
 function ManualEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"manual"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -179,7 +205,7 @@ function ManualEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
       seed={manualCurrent(view)}
       approval={view.gate ? { steps: view.steps ?? [], afterId: view.id, gate: view.gate, self: view.id } : undefined}
       edit={{
-        title: editTitle(view),
+        ...head,
         before: () => <TitleRow id={view.id} title={view.title} defaultTitle={view.defaultTitle} phone={phone} handlers={h} />,
         onSave: (input) => {
           saveManual(view, input, h);
@@ -197,6 +223,7 @@ function ManualEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
 }
 
 function CodeEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"code"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   // A rule or a skill opened from a session's setup is a code tile too; its own fields are not written here.
@@ -207,7 +234,7 @@ function CodeEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
       inBuild={inBuild}
       current={codeCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         before: () => <TitleRow id={view.id} title={view.title} defaultTitle={view.defaultTitle} phone={phone} handlers={h} />,
         onSave: (input) => {
           saveCode(view, input, h);
@@ -225,6 +252,7 @@ function CodeEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 }
 
 function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"check"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   const [runs, setRuns] = useState(view.check.runs ?? []);
@@ -236,7 +264,7 @@ function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<
       evalChoices={view.evalChoices}
       testsChoices={view.testsChoices}
       edit={{
-        title: editTitle(view),
+        ...head,
         before: () => <TitleRow id={view.id} title={view.title} defaultTitle={view.defaultTitle} phone={phone} handlers={h} />,
         slots: { runs: h.onCheckRuns ? <CheckRunsField id={view.id} runs={runs} phone={phone} onChange={(next) => { setRuns(next); h.onCheckRuns?.(view.id, next); }} /> : undefined },
         onSave: (input) => {
@@ -255,6 +283,7 @@ function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<
 }
 
 function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"decision"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -266,7 +295,7 @@ function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps 
       stepChoices={view.stepChoices}
       current={view.draft}
       edit={{
-        title: editTitle(view),
+        ...head,
         // The dialog reads its form into a `DecisionInput` (its own refusals are said inside it); Save writes it through `onDecision`.
         onSave: (input) => {
           h.onDecision?.(view.id, input);
@@ -280,6 +309,7 @@ function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps 
 
 /** SW-08 P1: a team's window is the Team progression; its agents are its first question, what only this window has is under More detail. */
 function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -292,7 +322,7 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
       agents={view.insideRows}
       canAddAgents={Boolean(handlers.onAddTeamAgent)}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveTeam(view, input, h);
           flush();
@@ -315,6 +345,7 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 }
 
 function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   const current = agentCurrent(view);
@@ -331,7 +362,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
       current={current}
       inherited={{ session: view.sessionApproval ?? null, team: view.kind === "agent" ? (view.teamBehaviour ?? null) : null, channels }}
       edit={{
-        title: editTitle(view),
+        ...head,
         slots: {
           changes: view.kind === "agent" && h.onAgentNotes ? <ChangesEachRoundField id={view.id} value={view.changesEachRound ?? ""} phone={phone} onCommit={(said) => h.onAgentNotes?.(view.id, { changesEachRound: said })} /> : undefined,
           memory: view.kind === "agent" && h.onAgentNotes ? <MemoryTidyField id={view.id} value={view.memoryTidy ?? ""} phone={phone} onCommit={(said) => h.onAgentNotes?.(view.id, { memoryTidy: said })} /> : undefined,
@@ -376,6 +407,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
 }
 
 function ResultEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"result"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -385,7 +417,7 @@ function ResultEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
       inBuild={inBuild}
       current={resultCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         before: () => <SummaryRow id={view.id} value={view.summary} phone={phone} handlers={h} />,
         onSave: (input) => {
           saveResult(view, input, h);
@@ -403,6 +435,7 @@ function ResultEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
 }
 
 function SystemPromptEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"system_prompt"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -413,7 +446,7 @@ function SystemPromptEdit({ view, handlers, onClose }: TileEditDialogProps & { v
       session={view.session}
       current={systemPromptCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveSystemPrompt(view, input, h);
           flush();
@@ -425,6 +458,7 @@ function SystemPromptEdit({ view, handlers, onClose }: TileEditDialogProps & { v
 }
 
 function RetrievalEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"retrieval"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -433,7 +467,7 @@ function RetrievalEdit({ view, handlers, onClose }: TileEditDialogProps & { view
       onOpenChange={discard}
       current={retrievalCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveRetrieval(view, input, h);
           flush();
@@ -445,6 +479,7 @@ function RetrievalEdit({ view, handlers, onClose }: TileEditDialogProps & { view
 }
 
 function DatasetEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"dataset"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
@@ -453,7 +488,7 @@ function DatasetEdit({ view, handlers, onClose }: TileEditDialogProps & { view: 
       onOpenChange={discard}
       current={datasetCurrent(view)}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveDataset(view, input, h);
           flush();
@@ -465,6 +500,7 @@ function DatasetEdit({ view, handlers, onClose }: TileEditDialogProps & { view: 
 }
 
 function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"repo"> }) {
+  const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   const current = repoCurrent(view);
@@ -476,7 +512,7 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
       inBuild={inBuild}
       current={current}
       edit={{
-        title: editTitle(view),
+        ...head,
         onSave: (input) => {
           saveRepo(view, input, h);
           flush();
@@ -489,8 +525,18 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 
 /** The window for the selected tile, in edit mode. */
 export function TileEditDialog(props: TileEditDialogProps) {
-  const { view } = props;
+  const { view, steps, groups, onNavigate } = props;
+  const place = useMemo(() => ({ steps, groups, onNavigate }), [steps, groups, onNavigate]);
   if (!view) return null;
+  return (
+    <EditPlace.Provider value={place}>
+      <TileEditWindow {...props} view={view} />
+    </EditPlace.Provider>
+  );
+}
+
+function TileEditWindow(props: TileEditDialogProps & { view: DetailsView }) {
+  const { view } = props;
   // `key` gives each tile (and each opening) its own buffer and its own starting values.
   const key = `${view.kind}:${"id" in view ? view.id : view.key}`;
   switch (view.kind) {

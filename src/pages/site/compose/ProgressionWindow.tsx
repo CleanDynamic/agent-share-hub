@@ -4,11 +4,13 @@
    phone, the header, body and footer from `modalRecipes.tsx`, and the fields each question draws (the window's own `Field`s and
    controls). Nothing here paints or sizes anything itself.
 
-   - Head: the eyebrow "Session 2 · Question 3 of 7" in the subtitle recipe, the question as the window's title, one line of help
-     under it when the question has one, and under the head the import bar's recipe filled to the questions passed.
+   - Head (WD-01, `WindowHeader`): the eyebrow "4 · Tool · Question 3 of 7" with previous, next (editing a tile that has
+     neighbours) and close; the question as the window's title at 20/500, one line of help under it when the question has one;
+     the place line; and under the head the import bar's recipe filled to the questions passed.
    - Body: the question's own controls. It keeps the height of the tallest screen it has shown, so the footer does not jump; the
      window's width never changes.
-   - Footer: Back (Cancel on the first screen) at the left; Skip and Next at the right, Next the one primary. Skip puts the screen
+   - Footer: Back at the left (none on the first screen: Escape and the close square close it, WD-01); Skip and Next at the right.
+     Only a step being added has a filled button, its Save (WD-01, Decision 4). Skip puts the screen
      back as it was when it opened (`snapshot`, `restore`), so it stores nothing and the review says Not recorded. A required
      question has no Skip, and Next waits for its answer. On the last question Next reads Review.
    - Review: one row per question, its answer (or Not recorded in `--label`, and what the answer came from after it), each with
@@ -42,14 +44,10 @@ import { useWindowFocus } from "@/lib/focus/windowFocus";
 import {
   Alert,
   BlockHead,
-  EYEBROW_LINE,
   FOOT_NOTE,
   FOOT_SIDE,
   FOOT_SPLIT,
-  HEADER_ICONS,
-  HEADER_TEXT,
   Hint,
-  IconSquare,
   LAYER,
   MODAL_PAD,
   MODAL_WIDTH,
@@ -64,17 +62,18 @@ import {
   StatusLine,
   TITLE,
   TextLink,
+  WindowHeader,
   areaStyle,
   describeNoteRow,
   footAtSheetEnd,
   keptHeight,
   progressFill,
-  progressionHeader,
   progressRow,
   scrimAt,
   stepSheetStyle,
   windowColumn,
   windowPlacement,
+  type WindowNav,
 } from "./modalRecipes";
 import { OptionalSection } from "./OptionalSection";
 import { KEY_TEXT_LAYER } from "./tileRecipes";
@@ -111,6 +110,12 @@ export const FOUND = "found";
 export interface ProgressionWindowProps<A, S> {
   /** What the window is about, before the count: "Session 2". */
   where: string;
+  /** WD-01: line 1 before the count when it is not `where` ("4 · Tool"). */
+  eyebrow?: string;
+  /** WD-01: line 3, the rest of the place line. */
+  place?: string;
+  /** WD-01: previous and next, editing a tile that has neighbours. Leaving with answers not saved asks first, as closing does. */
+  nav?: WindowNav | null;
   /** Each question, in order. */
   questions: readonly ProgressionScreen<A>[];
   /** The answers so far, for questions that are asked only after an earlier answer. */
@@ -139,7 +144,7 @@ export interface ProgressionWindowProps<A, S> {
 /** A control that takes Enter itself, or a text box of several lines: Enter there is not Next. */
 const OWN_ENTER = 'textarea, button, a[href], select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"]';
 
-export function ProgressionWindow<A, S>({ where, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe }: ProgressionWindowProps<A, S>) {
+export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe }: ProgressionWindowProps<A, S>) {
   const phone = useIsPhone();
   const keyboard = useKeyboardInset();
   /** SW-09: Describe it is offered once, on a step being added, with the flag on. */
@@ -176,8 +181,10 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
   const queued = queue && question ? queue.indexOf(question.id) : -1;
   const last = screen !== REVIEW && !onDescribe && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(questions, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
-  const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : PROGRESSION_COPY.review;
-  const eyebrow = question ? PROGRESSION_COPY.counter(where, at, total) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(where) : `${where} · ${PROGRESSION_COPY.review}`;
+  // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
+  const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
+  const base = lead ?? where;
+  const eyebrow = question ? PROGRESSION_COPY.counter(base, at, total) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
   /** What an answer came from: the caller's own word, else the description's while the answer is the one it gave. */
   const sourceOf = (candidate: ProgressionScreen<A>): string | null =>
     candidate.source ?? (filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : null);
@@ -235,15 +242,21 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
     else if (describing) go(DESCRIBE);
     else requestClose();
   };
+  /** WD-01: the first screen has no Back: nothing comes before it. */
+  const firstScreen = screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(questions, answers, screen) === null;
   const skip = () => {
     leaveField();
     if (opened.current !== null) latest.current.restore(opened.current);
     go(after());
   };
-  const requestClose = () => {
+  /** WD-01: where Discard goes: closed, or to the neighbour previous or next asked for. */
+  const leaving = useRef<(() => void) | null>(null);
+  const requestClose = (then: (() => void) | null = null) => {
+    leaving.current = then;
     if (latest.current.isDirty() || (describing && (describe?.text.trim() ?? "") !== "")) setConfirming(true);
-    else onClose();
+    else (then ?? onClose)();
   };
+  const leaveTo = (go: (() => void) | undefined) => go && requestClose(go);
 
   /* SW-09: the description, sent. Keys come out first (`removeKeys`); what comes back is checked twice and put into the controls. */
   const latestDescribe = useRef(describe);
@@ -315,21 +328,24 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
   );
 
   const head = (
-    <div data-testid="modal-header" style={progressionHeader(phone)}>
-      <div style={HEADER_TEXT}>
-        <p data-testid="progression-eyebrow" style={EYEBROW_LINE}>
-          {eyebrow}
-        </p>
-        {/* Focus lands on the question for screen readers; the title is not a control, so it draws no outline (as PartWindow's heading). */}
-        <Dialog.Title ref={title} tabIndex={-1} data-testid="progression-title" style={{ ...TITLE, outline: "none" }}>
-          {heading}
-        </Dialog.Title>
-        {question?.help ? <Hint testId="progression-help">{question.help}</Hint> : null}
-      </div>
-      <div style={HEADER_ICONS}>
-        <IconSquare glyph="x" label={`${PROGRESSION_COPY.close} ${where}`} phone={phone} onClick={requestClose} />
-      </div>
-    </div>
+    <WindowHeader
+      phone={phone}
+      eyebrow={eyebrow}
+      eyebrowTestId="progression-eyebrow"
+      title={
+        <>
+          {/* Focus lands on the question for screen readers; the title is not a control, so it draws no outline (as PartWindow's heading). */}
+          <Dialog.Title ref={title} tabIndex={-1} data-testid="progression-title" style={{ ...TITLE, outline: "none" }}>
+            {heading}
+          </Dialog.Title>
+          {question?.help ? <Hint testId="progression-help">{question.help}</Hint> : null}
+        </>
+      }
+      place={place}
+      nav={nav ? { previous: nav.previous ? { ...nav.previous, go: () => leaveTo(nav.previous?.go) } : null, next: nav.next ? { ...nav.next, go: () => leaveTo(nav.next?.go) } : null } : null}
+      onClose={() => requestClose()}
+      closeLabel={`${PROGRESSION_COPY.close} ${where}`}
+    />
   );
 
   const bar = (
@@ -433,10 +449,10 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
           <span data-testid="progression-discard" role="status" style={FOOT_NOTE}>
             {PROGRESSION_COPY.discard}
           </span>
-          <RecipeButton small phone={phone} onClick={onClose}>
+          <RecipeButton small phone={phone} onClick={() => (leaving.current ?? onClose)()}>
             {PROGRESSION_COPY.discardYes}
           </RecipeButton>
-          <RecipeButton ref={keep} variant="primary" small phone={phone} onClick={() => setConfirming(false)}>
+          <RecipeButton ref={keep} small phone={phone} onClick={() => setConfirming(false)}>
             {PROGRESSION_COPY.keepGoing}
           </RecipeButton>
         </>
@@ -448,7 +464,7 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
               {DESCRIBE_IT_COPY.instead}
             </RecipeButton>
             <div style={FOOT_SIDE}>
-              <RecipeButton variant="primary" small phone={phone} data-testid="describe-fill" disabled={waiting || !(describe?.text.trim() ?? "")} aria-busy={waiting || undefined} onClick={() => void fill()}>
+              <RecipeButton small phone={phone} data-testid="describe-fill" disabled={waiting || !(describe?.text.trim() ?? "")} aria-busy={waiting || undefined} onClick={() => void fill()}>
                 {DESCRIBE_IT_COPY.fill}
               </RecipeButton>
             </div>
@@ -460,16 +476,20 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
             {PROGRESSION_COPY.back}
           </RecipeButton>
           <div style={FOOT_SIDE}>
-            <RecipeButton variant="primary" small phone={phone} data-testid="progression-next" onClick={fromFound}>
+            <RecipeButton small phone={phone} data-testid="progression-next" onClick={fromFound}>
               {stillToAnswer.length > 0 ? PROGRESSION_COPY.next : PROGRESSION_COPY.review}
             </RecipeButton>
           </div>
         </div>
       ) : (
         <div style={FOOT_SPLIT}>
-          <RecipeButton variant="ghost" small phone={phone} data-testid="progression-back" onClick={back}>
-            {screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(questions, answers, screen) === null ? PROGRESSION_COPY.cancel : PROGRESSION_COPY.back}
-          </RecipeButton>
+          {firstScreen ? (
+            <span />
+          ) : (
+            <RecipeButton variant="ghost" small phone={phone} data-testid="progression-back" onClick={back}>
+              {PROGRESSION_COPY.back}
+            </RecipeButton>
+          )}
           <div style={FOOT_SIDE}>
             {question && !question.required ? (
               <RecipeButton small phone={phone} data-testid="progression-skip" onClick={skip}>
@@ -477,11 +497,11 @@ export function ProgressionWindow<A, S>({ where, questions, answers, held, start
               </RecipeButton>
             ) : null}
             {question ? (
-              <RecipeButton variant="primary" small phone={phone} data-testid="progression-next" disabled={!canGoOn(question, answered)} onClick={next}>
+              <RecipeButton small phone={phone} data-testid="progression-next" disabled={!canGoOn(question, answered)} onClick={next}>
                 {last || fromReview ? PROGRESSION_COPY.review : PROGRESSION_COPY.next}
               </RecipeButton>
             ) : (
-              <RecipeButton variant="primary" small phone={phone} data-testid="progression-save" onClick={onSave}>
+              <RecipeButton variant={held ? "secondary" : "primary"} small phone={phone} data-testid="progression-save" onClick={onSave}>
                 {PROGRESSION_COPY.save}
               </RecipeButton>
             )}

@@ -379,7 +379,7 @@ export function AddRepoDialog({ open, onOpenChange, onAdd, inBuild, fetchRepo, c
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : REPO_DIALOG_COPY.title} eyebrow={edit ? MODAL_COPY.edit : undefined} subtitle={REPO_DIALOG_COPY.subtitle} width={MODAL_WIDTH.standard} testId={edit ? "edit-repo-dialog" : "add-repo-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : REPO_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-repo-dialog" : "add-repo-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} inBuild={inBuild} fetchRepo={fetchRepo ?? fetchRepoFacts} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );
