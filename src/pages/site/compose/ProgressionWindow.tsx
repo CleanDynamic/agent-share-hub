@@ -30,6 +30,7 @@
    The model (which questions are asked, the next and previous screen, where it opens, the count and the review's rows) is
    `progressionModel.ts`. Which window saves what is the caller's: `onSave` runs its own save function, with its own keys. */
 
+import { GrowArea } from "./growingArea";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -384,7 +385,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     <div data-testid="describe-it">
       <Block label={DESCRIBE_IT_COPY.box} noRule>
         <div style={{ ...KEY_TEXT_LAYER(phone), marginLeft: 0 }}>
-          <textarea
+          <GrowArea
             id={`${testId}-describe`}
             rows={phone ? 5 : 6}
             aria-label={DESCRIBE_IT_COPY.box}
@@ -395,7 +396,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
               setProblem(null);
               describe.onText(event.target.value);
             }}
-            style={areaStyle(phone, phone ? 5 : 6, { resize: "none" })}
+            style={areaStyle(phone, phone ? 5 : 6)}
           />
         </div>
         {problem ? <Alert>{problem}</Alert> : null}

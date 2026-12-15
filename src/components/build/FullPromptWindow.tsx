@@ -341,9 +341,9 @@ function RefinedTextBox({ text, changes, boxRef, phone, onPick }: { text: string
       style={{
         ...areaStyle(phone, 5),
         ...(focused ? { borderColor: t.focusRing } : null),
-        height: phone ? "42dvh" : 120,
-        overflowY: "auto",
-        resize: "vertical",
+        height: "auto",
+        overflow: "visible",
+        resize: "none",
         outline: "none",
         whiteSpace: "pre-wrap",
         overflowWrap: "anywhere",

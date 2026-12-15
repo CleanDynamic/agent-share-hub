@@ -11,6 +11,7 @@
    glyph in `--label` (`chevd` when open), "More details" 13/500 and "(optional)" in `--text2` 400. Only the look
    branches. */
 
+import { GrowArea } from "./growingArea";
 import { useId, useState, type CSSProperties } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
@@ -50,14 +51,14 @@ export interface MoreDetailsProps {
 function TextArea({ id, value, placeholder, phone, onChange }: { id: string; value: string; placeholder: string; phone: boolean; onChange: (value: string) => void }) {
   const focus = useRing<HTMLTextAreaElement>();
   return (
-    <textarea
+    <GrowArea
       id={id}
-      rows={2}
+      rows={4}
       value={value}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       {...focus.handlers}
-      style={{ ...fieldBase, display: "block", padding: "7px 10px", fontSize: phone ? 16 : 14, lineHeight: 1.5, resize: "vertical", ...focus.style }}
+      style={{ ...fieldBase, display: "block", padding: "7px 10px", fontSize: phone ? 16 : 14, lineHeight: 1.5, minHeight: 92, ...focus.style }}
     />
   );
 }

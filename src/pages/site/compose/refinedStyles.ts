@@ -8,6 +8,7 @@
 
 import { LAYER } from "./layers";
 import type { CSSProperties } from "react";
+import { AREA_MIN_HEIGHT, GROWS } from "./growingArea";
 
 import { SELECTED, WELL } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
@@ -181,11 +182,11 @@ export const typedField = (phone: boolean, extra: CSSProperties = {}): CSSProper
 /** CA-03: a well you type several lines in: the same, growing with its rows. */
 export const typedArea = (phone: boolean, extra: CSSProperties = {}): CSSProperties => ({
   ...wellField,
-  minHeight: space[16],
+  minHeight: AREA_MIN_HEIGHT,
   padding: `${space[2]}px ${space[3]}px`,
   fontSize: phone ? 16 : 13,
   lineHeight: "20px",
-  resize: "vertical",
+  ...GROWS,
   ...extra,
 });
 

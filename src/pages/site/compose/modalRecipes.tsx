@@ -74,6 +74,8 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { TEXT_LINK_BOX } from "./tileRecipes";
+import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
+export { GrowArea, useGrowingArea } from "./growingArea";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
 import { SHEET_TOP_GAP } from "@/components/phone/BottomSheet";
 
@@ -176,7 +178,6 @@ const rule = (_edge?: string): CSSProperties => ({});
 export const frameStyle = (width: number): CSSProperties => ({
   width,
   maxWidth: "calc(100vw - 32px)",
-  maxHeight: "calc(100dvh - 80px)",
   boxSizing: "border-box",
   display: "flex",
   flexDirection: "column",
@@ -649,11 +650,11 @@ export const areaStyle = (phone: boolean, rows: number, extra: CSSProperties = {
   ...WELL,
   boxSizing: "border-box",
   width: "100%",
-  /* S12: at least 64; otherwise its rows of 20, the padding and the 1px edges. */
-  minHeight: Math.max(space[16], rows * 20 + 2 * space[2] + 2),
+  /* WD-03: at least four lines, then as tall as its text; no handle, no inner scroll. */
+  minHeight: Math.max(AREA_MIN_HEIGHT, rows * 20 + 2 * space[2] + 2),
   padding: "8px 12px",
   borderRadius: r.control,
-  resize: "vertical",
+  ...GROWS,
   ...type(phone ? 16 : 15, 400, t.text, 20),
   ...extra,
 });
@@ -771,6 +772,7 @@ export const PHONE_TITLE_FIELD = 36;
 export function FieldArea({ phone, rows, mono = false, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
+  useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
   const expand = useRef<HTMLButtonElement>(null);
   const sink = useContext(BoxTitleSinkContext);
   const collector = useContext(BoxTitleCollectorContext);

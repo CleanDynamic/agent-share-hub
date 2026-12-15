@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { linkPanelLists, type PanelGroup, type PanelRow, type RefEntry, type RefGroup } from "@/lib/build/postRefs";
 import { t } from "@/lib/theme/tokens";
-import { FieldInput, HEADER_ICONS, IconSquare, RecipeButton, footerStyle, frameStyle } from "@/pages/site/compose/modalRecipes";
+import { FieldInput, HEADER_ICONS, IconSquare, RecipeButton, footerStyle, frameStyle, WINDOW_TOP } from "@/pages/site/compose/modalRecipes";
 import { DANGER, ELLIPSIS, GAP, InnerPanel, PAD, SECTION_LABEL, SquareSwatch, UndoRedo, data, words } from "@/pages/site/compose/referencePieces";
 import { EMPTY } from "@/lib/copy/copy";
 
@@ -372,7 +372,7 @@ export function LinkPanel(props: LinkPanelProps) {
     );
   }
 
-  const surface: CSSProperties = { ...frameStyle(LINK_PANEL_WIDTH), position: "fixed", zIndex: 60, top: place?.top ?? anchor?.top ?? -9999, left: place?.left ?? anchor?.left ?? 0 };
+  const surface: CSSProperties = { ...frameStyle(LINK_PANEL_WIDTH), maxHeight: `calc(100dvh - ${2 * WINDOW_TOP}px)`, position: "fixed", zIndex: 60, top: place?.top ?? anchor?.top ?? -9999, left: place?.left ?? anchor?.left ?? 0 };
   return createPortal(
     <div ref={box} role="dialog" aria-label={LINK_PANEL_COPY.head} data-testid="link-panel" style={surface}>
       <PanelBody {...props} field={field} />

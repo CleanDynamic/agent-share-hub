@@ -210,8 +210,6 @@ function TextWell({ children, label }: { children: string; label: string }) {
       data-testid="part-text"
       style={{
         ...WELL,
-        maxHeight: 320,
-        overflow: "auto",
         padding: 16,
         outline: "none",
         whiteSpace: "pre-wrap",

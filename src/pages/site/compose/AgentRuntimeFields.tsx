@@ -10,6 +10,7 @@
    - A permission on each of its Available tools.
    Every write goes through `onExtras` (the existing extras writer), held by the window until Save. */
 
+import { GrowArea } from "./growingArea";
 import { deploymentLineOf, deploymentTilesOf } from "@/lib/build/deployment";
 import { agentSetupItemsOf, SETUP_KIND_LABEL, skillOriginLine } from "@/lib/build/setup";
 import type { NodeTree } from "@/lib/build/types";
@@ -447,7 +448,7 @@ export function AgentTeamFields({ id, phone, mates, handoffs, rules, follows, on
       ) : null}
 
       <Field id={`${id}-output-rules`} label={RULES_COPY.output} hint={RULES_COPY.outputHint}>
-        <textarea
+        <GrowArea
           id={`${id}-output-rules`}
           rows={3}
           value={shownRules}
@@ -458,7 +459,7 @@ export function AgentTeamFields({ id, phone, mates, handoffs, rules, follows, on
             if (ruleLines.length > OUTPUT_RULES_MAX || ruleLines.some((line) => line.length > OUTPUT_RULE_MAX)) return;
             onExtras?.(id, { output_rules: ruleLines.length > 0 ? ruleLines : null });
           }}
-          style={{ ...typedField(phone, {}), height: "auto", minHeight: 72, resize: "vertical", padding: 8 }}
+          style={{ ...typedField(phone, {}), height: "auto", minHeight: 92, padding: 8 }}
         />
         {ruleLines.length > OUTPUT_RULES_MAX ? <span role="alert" style={{ fontSize: textStep.meta, color: t.text }}>{`Output rules: ${OUTPUT_RULES_MAX} max, one per line`}</span> : null}
         {ruleLines.some((line) => line.length > OUTPUT_RULE_MAX) ? <span role="alert" style={{ fontSize: textStep.meta, color: t.text }}>{`Each output rule: ${OUTPUT_RULE_MAX} characters max`}</span> : null}
