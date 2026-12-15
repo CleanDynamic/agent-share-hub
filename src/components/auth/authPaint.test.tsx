@@ -160,7 +160,7 @@ describe("the two button treatments", () => {
     const style = styleOf(button);
     expect(style).toContain("background:var(--brand-accent)");
     expect(style).toContain("color:var(--on-brand-accent)");
-    expect(style).toContain("border-radius:18px");
+    expect(style).toContain("border-radius:var(--r-control)");
     expect(style).not.toContain("linear-gradient");
     expect(button?.getAttribute("data-visual-slot")).toBe("btn-primary");
   });
