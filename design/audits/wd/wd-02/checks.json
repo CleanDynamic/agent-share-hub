@@ -1467,7 +1467,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "3 label not above (_r_4_-name; _r_4_-purpose; _r_9_), 0 without a visible label (), fact key widths none"
+     "detail": "3 label not above (_r_5_-name; _r_5_-purpose; _r_a_), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -1883,7 +1883,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_6_-code), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_7_-code), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -1987,7 +1987,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_7_), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_8_), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -2091,7 +2091,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
+     "detail": "3 label not above (_r_8_-key; _r_9_; _r_8_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -2222,12 +2222,12 @@
      "detail": "mono only on code, names, ids and counts"
     },
     "A-21": {
-     "status": "partly",
-     "detail": "2 controls off 32 (_r_4_-who 1; _r_4_-who 1), 0 rows under 48"
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "2 off 6px (_r_4_-who 0.5; _r_4_-who 0.5), 2 pills (_r_4_-who 0.5/1; _r_4_-who 0.5/1)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -2272,16 +2272,16 @@
      "detail": "mono only on code, names, ids and counts"
     },
     "A-21": {
-     "status": "partly",
-     "detail": "2 controls off 32 (_r_0_-who 1; _r_0_-who 1), 0 rows under 48"
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-22": {
-     "status": "partly",
-     "detail": "2 controls under 44 (_r_0_-who 1x1; _r_0_-who 1x1)"
+     "status": "holds",
+     "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "open",
-     "detail": "2 off 6px (_r_0_-who 0.5; _r_0_-who 0.5), 2 pills (_r_0_-who 0.5/1; _r_0_-who 0.5/1)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -2507,7 +2507,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_7_-url), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_6_-url), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -2715,7 +2715,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_9_-corpus), 1 without a visible label (Add a detail), fact key widths none"
+     "detail": "1 label not above (_r_7_-corpus), 1 without a visible label (Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -3027,7 +3027,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "2 label not above (_r_9_; _r_8_-name), 0 without a visible label (), fact key widths none"
+     "detail": "2 label not above (_r_8_; _r_7_-name), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -3131,7 +3131,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_3_-name), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_4_-name), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -3670,8 +3670,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "partly",
@@ -3682,8 +3682,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy code 16), 1 pills (Copy code 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -3720,8 +3720,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "partly",
@@ -3736,8 +3736,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy code 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -4190,8 +4190,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -4202,8 +4202,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy as a starting point 16), 1 pills (Copy as a starting point 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -4240,8 +4240,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -4256,8 +4256,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy as a starting point 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -4398,8 +4398,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -4410,8 +4410,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy as a starting point 16), 1 pills (Copy as a starting point 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -4448,8 +4448,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -4464,8 +4464,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy as a starting point 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -4691,7 +4691,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none"
+     "detail": "1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -4899,7 +4899,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none"
+     "detail": "1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -5315,7 +5315,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_7_), 1 without a visible label (Add a detail), fact key widths none"
+     "detail": "1 label not above (_r_8_), 1 without a visible label (Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -5523,7 +5523,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_6_-url), 1 without a visible label (Add a detail), fact key widths none"
+     "detail": "1 label not above (_r_8_-url), 1 without a visible label (Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -5750,8 +5750,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -5762,8 +5762,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy as a starting point 16), 1 pills (Copy as a starting point 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -5800,8 +5800,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a starting point)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -5816,8 +5816,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy as a starting point 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -6374,8 +6374,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "partly",
@@ -6386,8 +6386,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy code 16), 1 pills (Copy code 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -6424,8 +6424,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy code)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "partly",
@@ -6440,8 +6440,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy code 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -6582,8 +6582,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a request)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -6594,8 +6594,8 @@
      "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
-     "status": "open",
-     "detail": "1 off 6px (Copy as a request 16), 1 pills (Copy as a request 16/32)"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -6632,8 +6632,8 @@
      "detail": "no key and value share a style on one line"
     },
     "A-19": {
-     "status": "open",
-     "detail": "0 text under 12px (), 1 off weights 400 and 500 (600 Copy as a request)"
+     "status": "holds",
+     "detail": "0 text under 12px (), 0 off weights 400 and 500 ()"
     },
     "A-20": {
      "status": "holds",
@@ -6648,8 +6648,8 @@
      "detail": "0 controls under 44 ()"
     },
     "A-25": {
-     "status": "partly",
-     "detail": "1 off 6px (Copy as a request 16), 0 pills ()"
+     "status": "holds",
+     "detail": "0 off 6px (), 0 pills ()"
     },
     "A-23": {
      "status": "holds",
@@ -7395,7 +7395,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_7_), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_9_), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
