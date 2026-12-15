@@ -207,11 +207,11 @@ function buttonHover(variant: ButtonVariant): CSSProperties {
 
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
-/** Synth 06: Main/secondary/ghost/danger 36 tall radius 18, 15/600; small 32 radius 16, 13/600; large 44 radius 22, 17/600; icon 36 round. */
+/** Synth 06: Main/secondary/ghost/danger WD-02: every size but the icon button reads `--r-control` (6px), so no button is a pill; icon 36 round. */
 export const BUTTON_SHAPE: Record<ButtonSize, { radius: string; fontSize: number }> = {
-  default: { radius: "18px", fontSize: 15 },
-  sm: { radius: "16px", fontSize: 13 },
-  lg: { radius: "22px", fontSize: 17 },
+  default: { radius: "var(--r-control)", fontSize: 15 },
+  sm: { radius: "var(--r-control)", fontSize: 13 },
+  lg: { radius: "var(--r-control)", fontSize: 17 },
   icon: { radius: "999px", fontSize: 15 },
 };
 

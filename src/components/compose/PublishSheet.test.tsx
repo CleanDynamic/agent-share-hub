@@ -435,9 +435,9 @@ describe("the post sheet", () => {
     const confirm = screen.getByTestId("publish-confirm");
 
     // The kit's own button rather than a hand-rolled surface: it marks its own
-    // slot, and it is at the control radius (18px), rounded.
+    // slot, and it is at the control radius (6px), rounded.
     expect(confirm.getAttribute("data-visual-slot")).toBe("btn-primary");
-    expect(confirm.getAttribute("style") ?? "").toContain("border-radius: 18px");
+    expect(confirm.getAttribute("style") ?? "").toContain("border-radius: var(--r-control)");
 
     // Disabled, WITH THE REASON ON THE SCREEN. Never a toast: a refusal that
     // disappears after four seconds is one the reader who needed it longest

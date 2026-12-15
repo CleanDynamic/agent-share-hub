@@ -70,7 +70,7 @@ export function PromptContextFields({ id, context, phone, onSave, retired = fals
               setName(event.target.value);
               save({ fromName: event.target.value || undefined });
             }}
-            style={{ height: phone ? 44 : 32, fontFamily: FIGTREE, fontSize: phone ? 16 : textStep.meta, color: t.text, background: t.recess, border: `1px solid ${t.line}`, borderRadius: r.area }}
+            style={{ height: phone ? 44 : 32, fontFamily: FIGTREE, fontSize: phone ? 16 : textStep.meta, color: t.text, background: t.recess, border: `1px solid ${t.line}`, borderRadius: r.control }}
           >
             <option value="">Not given</option>
             {harnesses.map((harness) => (

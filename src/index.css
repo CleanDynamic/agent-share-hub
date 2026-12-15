@@ -317,7 +317,7 @@
      the dialog and side-sheet radius. */
   --r-chip: 12px;
   --r-media: 16px;
-  --r-control: 18px;
+  --r-control: 6px;
   --r-thread: 10px;
   --r-card: 10px;
   --r-panel: 12px;
@@ -597,7 +597,7 @@
      the dialog and side-sheet radius. */
   --r-chip: 12px;
   --r-media: 16px;
-  --r-control: 18px;
+  --r-control: 6px;
   --r-thread: 10px;
   --r-card: 10px;
   --r-panel: 12px;

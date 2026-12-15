@@ -292,10 +292,10 @@ describe("refined controls (UI-P84)", () => {
     expect(h(32)).toContain("padding:0 14px");
     expect(h(36)).toContain("padding:0 16px");
     expect(h(44)).toContain("padding:0 20px");
-    expect(h(32)).toContain("border-radius:16px");
-    expect(h(36)).toContain("border-radius:18px");
+    expect(h(32)).toContain("border-radius:var(--r-control)");
+    expect(h(36)).toContain("border-radius:var(--r-control)");
     expect(h(32)).toContain("font-size:13px");
-    expect(h(36)).toContain("font-weight:600");
+    expect(h(36)).toContain("font-weight:500");
   });
 
   it("Button paints primary, secondary and ghost from the recipes' tokens", () => {

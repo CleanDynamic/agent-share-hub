@@ -167,7 +167,7 @@ function AddEntry({ phone, onAdd }: { phone: boolean; onAdd: (name: string) => v
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} collisionPadding={16} style={floating}>
           <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-            <label htmlFor={`${id}-name`} style={{ fontFamily: FIGTREE, fontSize: textStep.body, fontWeight: 600 }}>
+            <label htmlFor={`${id}-name`} style={{ fontFamily: FIGTREE, fontSize: textStep.body, fontWeight: 500 }}>
               A tool or model
             </label>
             <input

@@ -34,8 +34,8 @@ describe("Rebuild this is the page's one primary", () => {
     expect(button?.textContent).toBe("Rebuild this");
     expect(styleOf(button)).toContain("background:var(--brand-accent)");
     expect(styleOf(button)).toContain("color:var(--on-brand-accent)");
-    // A control at the control radius (18px), rounded.
-    expect(styleOf(button)).toContain("border-radius:18px");
+    // A control at the control radius (6px), rounded.
+    expect(styleOf(button)).toContain("border-radius:var(--r-control)");
   });
 
   it("carries the primary slot, so a supplied surface can replace it", () => {
