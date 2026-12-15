@@ -43,3 +43,7 @@ The prompts **LC-00 to LC-08** are in `design/prompts/lc-series/`: `README.md` h
 ## CN series (Connected pages)
 
 The prompts **CN-00 to CN-13** are in `design/prompts/cn-series/`: `README.md` holds the order, the fit rules (F1 to F8, run for every addition in its own page), the words and the decisions, and each prompt is `CN-nn-<name>.md`. They run only after LC-08 has merged. When asked to run "CN-01", "cn 1" or similar, open the file with that number and follow it. The pictures it compares against are the whole-page pairs in `design/reference/connectivity/page/`.
+
+## FX series (loose ends)
+
+The prompts **FX-01 to FX-03** are in `design/prompts/fx-series/`: `README.md` holds the rules and the decisions, and each prompt is `FX-nn-<name>.md`. They run in any order. When asked to run "FX-01", "fx 1" or similar, open the file with that number and follow it.
