@@ -52,7 +52,8 @@ export function CodeEditorField({ value, onChange, id, placeholder, testId = "co
 
   const count = numberedLines(value);
   const range = rows ?? (phone ? EDITOR_ROWS.phone : EDITOR_ROWS.computer);
-  const shown = Math.min(range.max, Math.max(range.min, count));
+  /* WD-03: code scrolls sideways, never down (A-24): the editor is as tall as its lines, from its least, and the window scrolls. */
+  const shown = Math.max(range.min, count);
   const height = shown * metrics.lineHeight + CODE_PAD_Y * 2;
 
   const follow = useCallback(() => {
@@ -208,7 +209,7 @@ export function CodeEditorField({ value, onChange, id, placeholder, testId = "co
           boxSizing: "border-box",
           whiteSpace: "pre",
           overflowX: "auto",
-          overflowY: "auto",
+          overflowY: "hidden",
           resize: "none",
           tabSize: 2,
           color: t.text,

@@ -15,7 +15,7 @@ interface Row {
   "A-24": { status: Status; detail: string };
 }
 
-const FILL = "A line of text a person could check by reading one ticket. ".repeat(40).slice(0, 2000);
+const FILL = Array.from({ length: 34 }, (_, i) => `line ${String(i + 1).padStart(2, "0")}: a text a person could check by reading it`).join("\n").slice(0, 2000);
 const rows: Row[] = [];
 
 /** Runs in the page: the walk over the dialog. */
@@ -28,7 +28,7 @@ function measure(): { a08: { status: string; detail: string }; a24: { status: st
   const scrolling = vertical.filter((el) => el.scrollHeight > el.clientHeight + 1);
   // The body is the one that scrolls the window: the first vertical scroller (a window with short content has none that scrolls).
   const body = vertical[0] ?? null;
-  const others = vertical.filter((el) => el !== body && !body?.contains(el) === false ? el !== body : true).filter((el) => el !== body);
+  const others = vertical.filter((el) => el !== body);
   const areas = all.filter((el): el is HTMLTextAreaElement => el instanceof HTMLTextAreaElement);
   const badAreas = areas.filter((el) => el.scrollHeight > el.clientHeight + 1 || getComputedStyle(el).resize !== "none");
   const a08Problems = [...badAreas.map((el) => `${name(el)} scrolls or resizes`), ...others.map((el) => `${name(el)} has overflow-y ${getComputedStyle(el).overflowY}`)];
