@@ -1675,7 +1675,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "2 label not above (_r_9_; _r_d_), 0 without a visible label (), fact key widths none"
+     "detail": "2 label not above (_r_a_; _r_e_), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -1883,7 +1883,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_7_-code), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_9_-code), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -1987,7 +1987,7 @@
     },
     "A-14": {
      "status": "partly",
-     "detail": "1 label not above (_r_8_), 0 without a visible label (), fact key widths none"
+     "detail": "1 label not above (_r_b_), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -2091,7 +2091,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "3 label not above (_r_8_-key; _r_9_; _r_8_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
+     "detail": "3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -3027,7 +3027,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "2 label not above (_r_8_; _r_7_-name), 0 without a visible label (), fact key widths none"
+     "detail": "2 label not above (_r_7_; _r_6_-name), 0 without a visible label (), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -4691,7 +4691,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none"
+     "detail": "1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -4899,7 +4899,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none"
+     "detail": "1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -5315,7 +5315,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_8_), 1 without a visible label (Add a detail), fact key widths none"
+     "detail": "1 label not above (_r_9_), 1 without a visible label (Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -5523,7 +5523,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "1 label not above (_r_8_-url), 1 without a visible label (Add a detail), fact key widths none"
+     "detail": "1 label not above (_r_6_-url), 1 without a visible label (Add a detail), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -6486,8 +6486,8 @@
      "detail": "export function route(subject:"
     },
     "A-21": {
-     "status": "partly",
-     "detail": "2 controls off 32 (Build cost 16; Ongoing cost 16), 0 rows under 48"
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
      "status": "holds",
@@ -6536,12 +6536,12 @@
      "detail": "export function route(subject:"
     },
     "A-21": {
-     "status": "holds",
-     "detail": "0 controls off 32 (), 0 rows under 48"
+     "status": "partly",
+     "detail": "2 controls off 32 (Build cost 40; Ongoing cost 40), 0 rows under 48"
     },
     "A-22": {
-     "status": "holds",
-     "detail": "0 controls under 44 ()"
+     "status": "partly",
+     "detail": "2 controls under 44 (Build cost 69.4x40; Ongoing cost 89x40)"
     },
     "A-25": {
      "status": "open",
@@ -6667,7 +6667,7 @@
     },
     "A-14": {
      "status": "open",
-     "detail": "3 label not above (_r_8_-key; _r_9_; _r_8_-ins), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none"
+     "detail": "3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none"
     },
     "A-15": {
      "status": "holds",
@@ -6694,8 +6694,8 @@
      "detail": "mono only on code, names, ids and counts"
     },
     "A-21": {
-     "status": "partly",
-     "detail": "2 controls off 32 (Build cost 16; Ongoing cost 16), 0 rows under 48"
+     "status": "holds",
+     "detail": "0 controls off 32 (), 0 rows under 48"
     },
     "A-25": {
      "status": "holds",
@@ -6744,12 +6744,12 @@
      "detail": "mono only on code, names, ids and counts"
     },
     "A-21": {
-     "status": "holds",
-     "detail": "0 controls off 32 (), 0 rows under 48"
+     "status": "partly",
+     "detail": "2 controls off 32 (Build cost 40; Ongoing cost 40), 0 rows under 48"
     },
     "A-22": {
      "status": "open",
-     "detail": "4 controls under 44 (INPUT 328x36; Move option 1 44x24; Move option 2 44x24; Move option 3 44x24)"
+     "detail": "6 controls under 44 (INPUT 328x36; Move option 1 44x24; Move option 2 44x24; Move option 3 44x24)"
     },
     "A-25": {
      "status": "open",

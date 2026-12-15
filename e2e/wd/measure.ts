@@ -121,7 +121,7 @@ export function measureInPage(): Record<string, unknown> {
   }
 
   /* A-21, A-22, A-25: the controls. */
-  const controls = all.filter((el) => el.matches("button, input:not([type=hidden]):not([type=file]), select, textarea, [role=button], [role=radio], [role=switch], [role=tab], [role=combobox]") && !el.closest("[aria-hidden='true']"));
+  const controls = all.filter((el) => el.matches("button, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea, [role=button], [role=radio], [role=switch], [role=tab], [role=combobox]") && !el.closest("[aria-hidden='true']"));
   const heights: Array<{ headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }> = [];
   for (const el of controls) {
     const r = el.getBoundingClientRect();

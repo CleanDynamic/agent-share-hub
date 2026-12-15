@@ -94,7 +94,7 @@ export function CostFields({ kind, value, phone, onChange, volume, onVolume }: {
   const size = phone ? 44 : 32;
   return (
     <section aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <TextButton target={phone} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={`${uid}-body`} style={{ ...text(textStep.meta, 500, t.text), alignSelf: "flex-start" }}>
+      <TextButton target={phone} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={`${uid}-body`} style={{ ...text(textStep.meta, 500, t.text), alignSelf: "flex-start", minHeight: 24 }}>
         {label}
         {value ? " · given" : ""}
       </TextButton>

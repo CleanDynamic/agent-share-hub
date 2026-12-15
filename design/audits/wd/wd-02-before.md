@@ -119,14 +119,14 @@ Measured in the browser by `e2e/wd/film-windows.spec.ts` (`e2e/wd/measure.ts`), 
 | `wd-agent-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
 | `wd-check-builder` | H | H | H | H | H | H | H | H | H | H | H | H |
 | `wd-check-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
-| `wd-code-builder` | O | O | H | H | H | H | H | P | P | H | H | H |
+| `wd-code-builder` | O | O | H | H | H | H | H | P | H | P | H | H |
 | `wd-code-reader` | H | H | H | H | H | H | H | P | H | H | H | H |
 | `wd-dataset-builder` | P | P | H | H | H | H | H | H | H | P | H | H |
 | `wd-dataset-new` | P | P | H | H | H | H | H | H | H | P | H | H |
 | `wd-dataset-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
 | `wd-dataset2-builder` | P | O | H | H | H | H | H | H | H | P | H | H |
 | `wd-dataset2-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
-| `wd-decision-builder` | O | O | H | H | H | H | H | H | P | O | H | H |
+| `wd-decision-builder` | O | O | H | H | H | H | H | H | H | O | H | H |
 | `wd-decision-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
 | `wd-file-reader` | H | H | H | H | H | H | H | H | H | H | H | H |
 | `wd-manual-builder` | H | H | H | H | H | H | H | H | H | H | H | H |
@@ -156,8 +156,8 @@ Totals, windows per status:
 | A-18 | 72 | 0 | 0 |
 | A-19 | 71 | 0 | 1 |
 | A-20 | 68 | 4 | 0 |
-| A-21 | 70 | 2 | 0 |
-| A-22 | 56 | 13 | 3 |
+| A-21 | 72 | 0 | 0 |
+| A-22 | 55 | 14 | 3 |
 | A-23 | 72 | 0 | 0 |
 | A-25 | 72 | 0 | 0 |
 
@@ -187,15 +187,15 @@ export
 - `builder-new-agent-first` A-14 open (at 1440): 3 label not above (_r_5_-name; _r_5_-purpose; _r_a_), 0 without a visible label (), fact key widths none
 - `builder-new-agent-first` A-22 partly (at 390): 1 controls under 44 (INPUT 358x36)
 - `builder-new-check-first` A-11 partly (at 1440): left edges at 24, 132
-- `builder-new-check-first` A-14 open (at 1440): 2 label not above (_r_9_; _r_d_), 0 without a visible label (), fact key widths none
+- `builder-new-check-first` A-14 open (at 1440): 2 label not above (_r_a_; _r_e_), 0 without a visible label (), fact key widths none
 - `builder-new-check-first` A-22 partly (at 390): 2 controls under 44 (INPUT 358x36; INPUT 358x36)
 - `builder-new-code` A-11 partly (at 1440): left edges at 24, 62
-- `builder-new-code` A-14 partly (at 1440): 1 label not above (_r_7_-code), 0 without a visible label (), fact key widths none
+- `builder-new-code` A-14 partly (at 1440): 1 label not above (_r_9_-code), 0 without a visible label (), fact key widths none
 - `builder-new-dataset` A-11 partly (at 1440): left edges at 24, 132
-- `builder-new-dataset` A-14 partly (at 1440): 1 label not above (_r_8_), 0 without a visible label (), fact key widths none
+- `builder-new-dataset` A-14 partly (at 1440): 1 label not above (_r_b_), 0 without a visible label (), fact key widths none
 - `builder-new-dataset` A-22 partly (at 390): 1 controls under 44 (INPUT 358x36)
 - `builder-new-decision` A-11 open (at 1440): left edges at 24, 39, 63, 147, 255
-- `builder-new-decision` A-14 open (at 1440): 3 label not above (_r_8_-key; _r_9_; _r_8_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none
+- `builder-new-decision` A-14 open (at 1440): 3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 3 without a visible label (Option 1; Option 2; Add a detail), fact key widths none
 - `builder-new-decision` A-22 open (at 390): 3 controls under 44 (INPUT 328x36; Move option 1 44x24; Move option 2 44x24)
 - `builder-new-prompt` A-14 partly (at 1440): 0 label not above (), 1 without a visible label (Title), fact key widths none
 - `builder-new-prompt` A-17 open (at 1440): 8 styles: 13/400 rgb(140, 147, 142); 13/400 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 11.5/400 rgb(140, 147, 142); 11.5/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165)
@@ -206,7 +206,7 @@ export
 - `builder-new-retrieval` A-11 partly (at 1440): left edges at 24, 188
 - `builder-new-retrieval` A-14 open (at 1440): 1 label not above (_r_7_-corpus), 1 without a visible label (Add a detail), fact key widths none
 - `builder-new-system-prompt` A-11 open (at 1440): left edges at 24, 132, 188
-- `builder-new-system-prompt` A-14 open (at 1440): 2 label not above (_r_8_; _r_7_-name), 0 without a visible label (), fact key widths none
+- `builder-new-system-prompt` A-14 open (at 1440): 2 label not above (_r_7_; _r_6_-name), 0 without a visible label (), fact key widths none
 - `builder-new-system-prompt` A-22 partly (at 390): 1 controls under 44 (INPUT 358x36)
 - `builder-new-team-first` A-11 partly (at 1440): left edges at 24, 188
 - `builder-new-team-first` A-14 partly (at 1440): 1 label not above (_r_4_-name), 0 without a visible label (), fact key widths none
@@ -215,7 +215,7 @@ export
 - `wd-code-builder` A-11 open (at 1440): left edges at 24, 62, 188
 - `wd-code-builder` A-14 open (at 1440): 2 label not above (w12-title; _r_6_-code), 0 without a visible label (), fact key widths none
 - `wd-code-builder` A-20 partly (at 1440): export function route(subject:
-- `wd-code-builder` A-21 partly (at 1440): 2 controls off 32 (Build cost 16; Ongoing cost 16), 0 rows under 48
+- `wd-code-builder` A-22 partly (at 390): 2 controls under 44 (Build cost 69.4x40; Ongoing cost 89x40)
 - `wd-code-reader` A-20 partly (at 1440): export function route(subject:
 - `wd-dataset-builder` A-11 partly (at 1440): left edges at 24, 132
 - `wd-dataset-builder` A-14 partly (at 1440): 1 label not above (_r_8_), 0 without a visible label (), fact key widths none
@@ -224,21 +224,20 @@ export
 - `wd-dataset-new` A-14 partly (at 1440): 1 label not above (_r_9_), 0 without a visible label (), fact key widths none
 - `wd-dataset-new` A-22 partly (at 390): 1 controls under 44 (INPUT 358x36)
 - `wd-dataset2-builder` A-11 partly (at 1440): left edges at 24, 132
-- `wd-dataset2-builder` A-14 open (at 1440): 1 label not above (_r_8_), 1 without a visible label (Add a detail), fact key widths none
+- `wd-dataset2-builder` A-14 open (at 1440): 1 label not above (_r_9_), 1 without a visible label (Add a detail), fact key widths none
 - `wd-dataset2-builder` A-22 partly (at 390): 1 controls under 44 (INPUT 358x36)
 - `wd-decision-builder` A-11 open (at 1440): left edges at 24, 39, 63, 147, 255
-- `wd-decision-builder` A-14 open (at 1440): 3 label not above (_r_8_-key; _r_9_; _r_8_-ins), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none
-- `wd-decision-builder` A-21 partly (at 1440): 2 controls off 32 (Build cost 16; Ongoing cost 16), 0 rows under 48
-- `wd-decision-builder` A-22 open (at 390): 4 controls under 44 (INPUT 328x36; Move option 1 44x24; Move option 2 44x24; Move option 3 44x24)
+- `wd-decision-builder` A-14 open (at 1440): 3 label not above (_r_7_-key; _r_8_; _r_7_-ins), 4 without a visible label (Option 1; Option 2; Option 3), fact key widths none
+- `wd-decision-builder` A-22 open (at 390): 6 controls under 44 (INPUT 328x36; Move option 1 44x24; Move option 2 44x24; Move option 3 44x24)
 - `wd-prompt-builder` A-11 partly (at 1440): left edges at 24, 132
-- `wd-prompt-builder` A-14 open (at 1440): 1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none
+- `wd-prompt-builder` A-14 open (at 1440): 1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none
 - `wd-prompt-builder` A-22 partly (at 390): 2 controls under 44 (Title 306x40; INPUT 358x36)
 - `wd-prompt-builder-long` A-11 partly (at 1440): left edges at 24, 132
-- `wd-prompt-builder-long` A-14 open (at 1440): 1 label not above (_r_6_), 1 without a visible label (Title), fact key widths none
+- `wd-prompt-builder-long` A-14 open (at 1440): 1 label not above (_r_7_), 1 without a visible label (Title), fact key widths none
 - `wd-prompt-builder-long` A-22 partly (at 390): 2 controls under 44 (Title 306x40; INPUT 358x36)
 - `wd-prompt-reader` A-17 partly (at 1440): 7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)
 - `wd-prompt-reader-long` A-17 partly (at 1440): 7 styles: 13/400 rgb(140, 147, 142); 20/500 rgb(237, 239, 236); 17/500 rgb(237, 239, 236); 13/400 mono rgb(237, 239, 236); 15/400 rgb(237, 239, 236); 13/500 rgb(164, 170, 165); 13/400 rgb(164, 170, 165)
 - `wd-repo-builder` A-11 partly (at 1440): left edges at 24, 188
-- `wd-repo-builder` A-14 open (at 1440): 1 label not above (_r_8_-url), 1 without a visible label (Add a detail), fact key widths none
+- `wd-repo-builder` A-14 open (at 1440): 1 label not above (_r_6_-url), 1 without a visible label (Add a detail), fact key widths none
 - `wd-result-builder` A-11 partly (at 1440): left edges at 24, 188
 - `wd-result-builder` A-14 partly (at 1440): 1 label not above (r1-summary), 0 without a visible label (), fact key widths none
