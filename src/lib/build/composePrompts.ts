@@ -22,6 +22,7 @@
 // does the swap: it parks both rows before placing them, because the unique
 // index on (build_id, parent_id, position) is not deferrable.
 
+import type { ReplyKind } from "./replyKind";
 import { namedFilesOf } from "./attachments";
 import type { Json } from "@/integrations/supabase/types";
 import { toolFor } from "@/lib/tools/registry";
@@ -244,6 +245,19 @@ export async function setPromptReply(node: BuildNode, reply: string | null): Pro
   const payload = { ...payloadOf(node) };
   if (said) payload.reply = said;
   else delete payload.reply;
+  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+}
+
+/**
+ * WD-05 (README Decision 11): say whether the response is the model's words or the builder's summary (`payload.reply_kind`).
+ * A prompt has no registered cleaner (WD-00 Part 0), so its key is written here, like `reply`. Null takes it off, and the prompt
+ * reads as "Response", as one saved before WD-05 does.
+ */
+export async function setPromptReplyKind(node: BuildNode, kind: ReplyKind | null): Promise<BuildNode> {
+  if (node.type !== PROMPT_TYPE) throw buildLayerError("setPromptReplyKind", new Error("Only a prompt has something that came back."));
+  const payload = { ...payloadOf(node) };
+  if (kind) payload.reply_kind = kind;
+  else delete payload.reply_kind;
   return upsertNode({ ...nodeRow(node), payload: payload as Json });
 }
 

@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
@@ -90,6 +91,8 @@ export interface SectionDef {
   /** The modal's grey line under the label. */
   hint: string;
   required: boolean;
+  /** WD-05: a label that depends on the tile ("Response summary" for a summary); absent: `label`. */
+  labelOf?: (tile: DetailsView) => string;
   /** What the tile holds for this section, or null when it holds nothing. */
   read: (tile: DetailsView, build: BuildFacts) => SectionValue | null;
 }
@@ -222,10 +225,14 @@ const textOf = (tile: DetailsView): string => ("text" in tile ? tile.text : "");
 const PROMPT: readonly SectionDef[] = [
   USES,
   S("prompt", "Prompt", "What you sent to the model", (tile) => (tile.kind === "prompt" ? prose(tile.text, wordsCount(tile.words), { copy: true, ...(tile.changes?.length ? { changes: tile.changes } : null) }) : null), true),
-  S("response", "Response", "What came back", (tile) => {
-    const reply = str(payloadOf(tile).reply);
-    return prose(reply, wordsCount(wordCount(reply)), { muted: true });
-  }),
+  {
+    ...S("response", REPLY_KIND_COPY.response, "What came back", (tile) => {
+      const reply = str(payloadOf(tile).reply);
+      return prose(reply, wordsCount(wordCount(reply)), { muted: true });
+    }),
+    /* WD-05: a summary is named for what it is, so no reader takes it for the model's words. */
+    labelOf: (tile) => replyLabelOf(replyKindOf(payloadOf(tile).reply_kind)),
+  },
   OUTPUTS,
   S("model", "Model", "The model that answered", (tile) => (tile.kind === "prompt" && tile.typed ? one("Model", tile.model) : null)),
   MODEL_RUN,
@@ -617,7 +624,7 @@ export function readSections(tile: DetailsView, build: BuildFacts): { sections: 
   const notSet: string[] = [];
   for (const def of sectionsOf(tile.kind)) {
     const value = def.read(tile, build);
-    if (value) sections.push({ key: def.key, label: def.label, value });
+    if (value) sections.push({ key: def.key, label: def.labelOf?.(tile) ?? def.label, value });
     else if (!READ_ONLY.has(def.key)) notSet.push(def.label);
   }
   return { sections, notSet };

@@ -4,6 +4,7 @@
 
    PURE. Every body takes the `Step` the graph already makes (`buildSteps`), so the maker sees what readers see. */
 
+import { replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
 import { File as FileIcon, FileCode, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
@@ -283,13 +284,13 @@ export function triggerLine(step: Pick<Step, "runs" | "changesEachRound">): stri
  * What came back. In a list tile (`lean`) it is one line: "Response" in `--label`, then the start of the reply. Elsewhere its
  * first 2 lines, indented under a 2px hairline, with "Read all" when there is more.
  */
-export function ReplyBlock({ reply, onRead, indent = 0, lean = false }: { reply: string; onRead?: () => void; indent?: number; lean?: boolean }): ReactNode {
+export function ReplyBlock({ reply, kind = null, onRead, indent = 0, lean = false }: { reply: string; /** WD-05: the label says "Response summary" for a summary. */ kind?: ReplyKind | null; onRead?: () => void; indent?: number; lean?: boolean }): ReactNode {
   /* BP-04: in a step shown in full the response line holds the whole reply, with its line breaks. */
   const full = useTileFull();
   if (lean) {
     return (
       <p data-testid="prompt-reply" style={wholeIf(full, { ...RESPONSE_LINE, marginLeft: indent, ...measure })}>
-        <span style={RESPONSE_WORD}>{TILE_COPY.response} </span>
+        <span style={RESPONSE_WORD}>{replyLabelOf(kind)} </span>
         {full ? reply.trim() : reply.replace(/\s+/g, " ").trim()}
       </p>
     );

@@ -8,6 +8,7 @@
    out, in CONNECTIVITY.md's words), then the post, then the whole build as `toMarkdown` writes it. The explanation is only
    in the file, never in Copy. */
 
+import { replyKindOf, replyLabelOf } from "./replyKind";
 import { toMarkdown, type PortableBuild, type PortableNode } from "./portable";
 import { postPlainText, type Post } from "./thread";
 
@@ -15,7 +16,7 @@ import { postPlainText, type Post } from "./thread";
 const NOT_WORDS = new Set([
   "source", "code", "language", "filename", "id", "url", "path", "repo_url", "live_url", "download", "storage_path",
   "mime", "hash", "session", "made_by", "uses", "model", "model_id", "provider", "via", "tool", "service", "connection",
-  "harness", "format", "licence", "licence_spdx", "author", "kind", "use", "usage", "scope", "version", "title", "name",
+  "harness", "format", "licence", "licence_spdx", "author", "kind", "use", "usage", "scope", "version", "title", "name", "reply_kind",
 ]);
 
 /** A string that names a place rather than says something: a URL, or a path with no space in it. */
@@ -39,7 +40,8 @@ function wordsOf(node: PortableNode): string[] {
     const values = Array.isArray(value) ? value : [value];
     for (const one of values) {
       const text = proseOf(one);
-      if (text) out.push(text);
+      /* WD-05: a summary says it is one, so no reader takes it for the model's words; a response of no kind or a verbatim one is bare, as before. */
+      if (text) out.push(key === "reply" && replyKindOf(node.payload.reply_kind) === "summary" ? `${replyLabelOf("summary")}: ${text}` : text);
     }
   }
   return out;

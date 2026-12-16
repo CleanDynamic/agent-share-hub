@@ -77,7 +77,7 @@ export function WdWindow({ state }: { state: string }) {
   if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
   else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
   else if (piece === "prompt" && mode === "builder")
-    body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+    body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onReplyKind={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   else if (piece in PIECES && mode === "reader") {
     const open = piece === "session" ? refTo({ kind: "session", id: session }) : refTo({ kind: "node", id: PIECES[piece as keyof typeof PIECES] });
     body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} open={open} onClose={none} onGo={none} audience="reader" results={readerResults(tree)} />;

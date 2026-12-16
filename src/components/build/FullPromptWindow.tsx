@@ -50,6 +50,8 @@ import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
+import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
+import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
@@ -66,7 +68,7 @@ import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
-import { Block, BlockHead, Count, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
 import { windowEyebrowOf, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
@@ -108,6 +110,8 @@ export interface FullPromptWindowProps {
   onChanges?: (id: string, ranges: ChangeRange[]) => void;
   /** CA-12 P12, maker mode: save what came back for a prompt; an empty text takes it off. */
   onReply?: (id: string, reply: string) => void;
+  /** WD-05, maker mode: say whether the response is the model's words (`verbatim`) or the builder's summary (`summary`). */
+  onReplyKind?: (id: string, kind: ReplyKind) => void;
   /** CA-15 P2, maker mode: save a prompt's model settings and variables (`payload.settings`, `payload.variables`); null takes one off. */
   onExtras?: (id: string, patch: Record<string, unknown>) => void;
   /** CA-15 P2, maker mode: replace a prompt's text ("Mark selection as a variable"). */
@@ -151,8 +155,14 @@ export const FULL_PROMPT_COPY = {
   readerChanges: "A reader changes this",
   keepAsWritten: "Keep as written",
   prompt: "Prompt",
-  response: "Response",
-  titlePlaceholder: "Add a title",
+  response: REPLY_KIND_COPY.response,
+  titlePlaceholder: "Untitled prompt",
+  /** WD-05: the body's Facts section, and the builder's last section named for what it holds. */
+  facts: "Facts",
+  harness: "Harness",
+  date: "Date",
+  moreDetails: "More details: settings, event, context, variables",
+  fromSession: (n: number) => `from Session ${n}`,
   rename: "Rename prompt",
   modelSettings: "Model settings",
   model: "Model",
@@ -310,7 +320,7 @@ function selectionIn(root: HTMLElement, text: string): ChangeRange | null {
 }
 
 /** The text, whole, in a well: scrolls and keeps its line breaks; its edge is `--selected-edge` while it has focus. */
-function RefinedTextBox({ text, changes, boxRef, phone, onPick }: { text: string; changes?: readonly ChangeRange[]; boxRef: React.RefObject<HTMLDivElement | null>; phone: boolean; onPick?: (selection: ChangeRange | null) => void }) {
+function RefinedTextBox({ text, changes, boxRef, phone, onPick, plain = false }: { /** WD-05: a reader reads the prompt as plain text, never a box. */ plain?: boolean; text: string; changes?: readonly ChangeRange[]; boxRef: React.RefObject<HTMLDivElement | null>; phone: boolean; onPick?: (selection: ChangeRange | null) => void }) {
   const [focused, setFocused] = useState(false);
   const pick = () => {
     if (boxRef.current && onPick) onPick(selectionIn(boxRef.current, text));
@@ -326,16 +336,20 @@ function RefinedTextBox({ text, changes, boxRef, phone, onPick }: { text: string
       onBlur={() => setFocused(false)}
       onMouseUp={pick}
       onKeyUp={pick}
-      style={{
-        ...areaStyle(phone, 5),
-        ...(focused ? { borderColor: t.focusRing } : null),
-        height: "auto",
-        overflow: "visible",
-        resize: "none",
-        outline: "none",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-      }}
+      style={
+        plain
+          ? { ...geist(textStep.body, 400, t.text), lineHeight: "22px", outline: "none", whiteSpace: "pre-wrap", overflowWrap: "anywhere", minWidth: 0, borderRadius: r.control, ...(focused ? { boxShadow: `0 0 0 2px ${t.focusRing}` } : null) }
+          : {
+              ...areaStyle(phone, 5),
+              ...(focused ? { borderColor: t.focusRing } : null),
+              height: "auto",
+              overflow: "visible",
+              resize: "none",
+              outline: "none",
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+            }
+      }
     >
       <ChangedText text={text} changes={changes} />
     </div>
@@ -364,30 +378,93 @@ function ShapeRead({ shape }: { shape: OutputShape }) {
   );
 }
 
-/** CA-12 P12, CA-15 P2: "Response". The maker edits it (up to 4,000 characters); a reader sees it as read-only text. */
-function ReplyField({ step, onReply, phone }: { step: Step; onReply?: (id: string, reply: string) => void; phone: boolean }) {
+/**
+ * WD-05 (README Decision 11): what a rebuilder needs about the response that wasn't recorded, or none. A prompt saved before
+ * WD-05 has no kind and says nothing here, as it never did. A summary is not the model's words, so the full response is the gap;
+ * a prompt whose builder named a kind but wrote nothing lacks the response itself.
+ */
+export function replyGapsOf(step: Pick<Step, "kind" | "reply" | "replyKind">): string[] {
+  if (step.kind !== "prompt" || !step.replyKind) return [];
+  if (!step.reply) return [REPLY_KIND_COPY.theResponse];
+  return step.replyKind === "summary" ? [REPLY_KIND_COPY.fullResponse] : [];
+}
+
+/** WD-05: the reader's gaps line, "Not recorded: the full response", at meta size on the well. Nothing when nothing is missing. */
+function GapsLine({ gaps }: { gaps: readonly string[] }) {
+  const inset = useModalInset();
+  if (gaps.length === 0) return null;
+  return (
+    <div data-testid="reply-gaps" style={{ margin: `${space[3]}px ${inset}px 0`, padding: `${space[2]}px ${space[3]}px`, background: t.well, borderRadius: r.control, ...geist(textStep.meta, 400, t.text2), lineHeight: "20px" }}>
+      {REPLY_KIND_COPY.notRecorded(gaps.join(", "))}
+    </div>
+  );
+}
+
+/**
+ * CA-12 P12, CA-15 P2, WD-05: "Response". The builder picks Verbatim or Summary, then writes it (up to 4,000 characters) in the
+ * field named for the kind; a reader sees it as text under "Response" or "Response summary", with, for a summary, whose words it is.
+ */
+function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false }: { step: Step; onReply?: (id: string, reply: string) => void; onReplyKind?: (id: string, kind: ReplyKind) => void; phone: boolean; /** The step makes an output: a summary says where the full words are. */ hasOutput?: boolean }) {
   const [draft, setDraft] = useState(step.reply ?? "");
   const save = () => {
     if (draft.trim() !== (step.reply ?? "")) onReply?.(step.id, draft);
   };
   const [expanded, setExpanded] = useState(false);
   const expand = useRef<HTMLButtonElement | null>(null);
+  const label = replyLabelOf(step.replyKind);
   if (!onReply) {
     if (!step.reply) return null;
     /* CS-04 P1: a titled Response has Expand, which opens the read-only notepad (field name, title, text, count, Copy). */
-    const title = boxTitleOf(step, FULL_PROMPT_COPY.response);
+    const title = boxTitleOf(step, FULL_PROMPT_COPY.response, REPLY_KIND_COPY.summary);
     return (
       <Block testId="reply-read">
-        <BlockHead label={FULL_PROMPT_COPY.response}>{title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}</BlockHead>
-        <p style={{ ...geist(13, 400, t.text2), margin: 0, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
-        {title ? <Notepad open={expanded} onClose={() => setExpanded(false)} field={READER_SECTION_COPY.response} value={step.reply} title={title} context={["Prompt", stepTitle(step)].join(" · ")} returnFocusTo={expand} /> : null}
+        <BlockHead label={label} heading>{title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}</BlockHead>
+        <p style={{ ...geist(textStep.body, 400, t.text), margin: 0, lineHeight: "22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
+        {step.replyKind === "summary" ? (
+          <p data-testid="reply-summary-note" style={{ ...geist(textStep.meta, 400, t.label), margin: 0, lineHeight: "20px" }}>{hasOutput ? REPLY_KIND_COPY.writtenByBuilder : REPLY_KIND_COPY.writtenByBuilderNoFile}</p>
+        ) : null}
+        {title ? <Notepad open={expanded} onClose={() => setExpanded(false)} field={label} value={step.reply} title={title} context={["Prompt", stepTitle(step)].join(" · ")} returnFocusTo={expand} /> : null}
       </Block>
     );
   }
   return (
     <Block>
-      <BlockHead label={FULL_PROMPT_COPY.response} htmlFor={`reply-${step.id}`} count={FULL_PROMPT_COPY.replyCount(draft.length)} />
-      <FieldArea phone={phone} id={`reply-${step.id}`} value={draft} maxLength={REPLY_MAX} rows={5} placeholder="Nothing added yet" onChange={(event) => setDraft(event.target.value)} onBlur={save} />
+      <BlockHead label={FULL_PROMPT_COPY.response} heading />
+      {/* With no kind stored neither button is on: an old prompt reads as "Response" until its builder says which it is. */}
+      {onReplyKind ? (
+        <SegmentedField<ReplyKind>
+          label={REPLY_KIND_COPY.choose}
+          phone={phone}
+          testId="reply-kind"
+          items={REPLY_KINDS.map((kind) => ({ value: kind, label: kind === "summary" ? REPLY_KIND_COPY.summaryChoice : REPLY_KIND_COPY.verbatim }))}
+          value={step.replyKind as ReplyKind}
+          onChange={(kind) => onReplyKind(step.id, kind)}
+        />
+      ) : null}
+      <BlockHead label={label} htmlFor={`reply-${step.id}`} count={FULL_PROMPT_COPY.replyCount(draft.length)} />
+      <FieldArea phone={phone} titled={false} id={`reply-${step.id}`} value={draft} maxLength={REPLY_MAX} rows={5} placeholder="Nothing added yet" onChange={(event) => setDraft(event.target.value)} onBlur={save} />
+    </Block>
+  );
+}
+
+/** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. */
+function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
+  const rows: { key: string; label: string; value: string }[] = [
+    ...(model ? [{ key: "model", label: READER_SECTION_COPY.model, value: [modelLabel(model), modelFromSession ? FULL_PROMPT_COPY.fromSession(modelFromSession) : null].filter(Boolean).join(" · ") }] : []),
+    ...(tool ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: tool }] : []),
+    ...(date ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
+  ];
+  if (rows.length === 0) return null;
+  return (
+    <Block testId="prompt-facts">
+      <BlockHead label={FULL_PROMPT_COPY.facts} heading />
+      <FactList>
+        {rows.map((row, index) => (
+          <FactRow key={row.key} label={row.label} first={index === 0} testId={`fact-${row.key}`}>
+            {row.value}
+          </FactRow>
+        ))}
+      </FactList>
     </Block>
   );
 }
@@ -419,7 +496,7 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   // SV-28 P3: a prompt inside an agent is a job: what it delivers, where, and whether a person approves it first.
   const agent = agentOfPrompt(props.steps, step.id);
   return (
-    <DetailRows>
+    <DetailRows heading={FULL_PROMPT_COPY.moreDetails}>
       {agent && onExtras ? (
         <OptionalField name={JOB_COPY.deliverable} summary={jobSummary(step, props.names ?? {})} phone={phone}>
           <JobBody step={step} agent={agent} names={props.names ?? {}} phone={phone} onExtras={onExtras} />
@@ -552,10 +629,10 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const mark = () => setSaved(true);
   const props: FullPromptWindowProps = {
     ...given,
-    ...saving({ onTitle: given.onTitle, onChanges: given.onChanges, onReply: given.onReply, onExtras: given.onExtras, onText: given.onText }, mark),
+    ...saving({ onTitle: given.onTitle, onChanges: given.onChanges, onReply: given.onReply, onReplyKind: given.onReplyKind, onExtras: given.onExtras, onText: given.onText }, mark),
     ...(given.handlers ? { handlers: saving(given.handlers, mark) } : null),
   };
-  const { mode, onTitle, onClose, onNavigate, onChanges, onReply, onText } = props;
+  const { mode, onTitle, onClose, onNavigate, onChanges, onReply, onReplyKind, onText } = props;
   const [said, say] = useAnnouncer();
   /** CS-04 P2: the build page's kit (credit, conversation, Suggest an edit or Edit); the composer has none. */
   const kit = useStepWindowKit();
@@ -686,6 +763,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       <EditEdges.Provider value={{ steps: props.steps, names: props.names }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
+          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <GapsLine gaps={replyGapsOf(step)} /> : null}
           {inputsBlock}
           {mode === "reader" && step.attachments?.length && step.attachmentsAt !== "after" ? (
             <Block noRule>
@@ -715,7 +793,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                 {FULL_PROMPT_COPY.copy}
               </RecipeButton>
             </BlockHead>
-            <RefinedTextBox key={step.id} text={step.text} changes={step.changes} boxRef={textRef} phone={phone} onPick={mode === "maker" && (onChanges || onText) ? setPicked : undefined} />
+            <RefinedTextBox key={step.id} plain={mode === "reader"} text={step.text} changes={step.changes} boxRef={textRef} phone={phone} onPick={mode === "maker" && (onChanges || onText) ? setPicked : undefined} />
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
@@ -733,6 +811,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
           ) : null}
           {mode === "reader" ? null : sentWithBlock}
+          {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} /> : null}
+          {mode === "reader" ? sentWithBlock : null}
+          {outputsBlock}
           {sessionLine && settings ? (
             <SessionSettingsLine
               key={`session-line-${step.id}`}
@@ -741,14 +822,13 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               storedModel={step.model}
               continuesAfter={continuesAfter}
               phone={phone}
+              facts={FULL_PROMPT_COPY.facts}
               onSettings={(next) => props.onExtras?.(step.id, { settings: next })}
               onModel={props.handlers ? (next) => props.handlers?.onModel(step.id, next) : undefined}
             />
           ) : null}
-          {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
-          {mode === "reader" ? sentWithBlock : null}
-          {outputsBlock}
-          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
+          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);

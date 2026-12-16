@@ -27,6 +27,7 @@
 // open product question, and publishing it now would foreclose the versioning
 // choices before the first fork has ever been exported.
 
+import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
 import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
@@ -598,11 +599,15 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>, step
   const lines: string[] = [];
   const payload = node.payload;
   const language = typeof payload.language === "string" ? payload.language : "";
+  /** WD-05: a prompt's `reply` is "Response", or "Response summary" when its builder said it is a summary; the rest are humanised. */
+  const nameOf = (key: string): string => (key === "reply" && node.type === "prompt" ? replyLabelOf(replyKindOf(payload.reply_kind)) : humanise(key));
 
   for (const [key, value] of Object.entries(payload)) {
     if (!isPresent(value)) continue;
     // Folded into the fence info string on the block it describes.
     if (key === "language") continue;
+    // WD-05: says which label the response takes ("Response" or "Response summary"); it is not a line of its own.
+    if (key === "reply_kind") continue;
 
     const labelled = labelledLine(node, key, value, { titleByPath, stepByPath });
     if (labelled) {
@@ -650,11 +655,11 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>, step
 
     if (blocked) {
       const marks = fence(text);
-      lines.push("", `${humanise(key)}:`, "", `${marks}${key === "source" ? language : ""}`, text, marks, "");
+      lines.push("", `${nameOf(key)}:`, "", `${marks}${key === "source" ? language : ""}`, text, marks, "");
       continue;
     }
 
-    lines.push(`- ${humanise(key)}: ${inline(text)}`);
+    lines.push(`- ${nameOf(key)}: ${inline(text)}`);
   }
 
   return lines;

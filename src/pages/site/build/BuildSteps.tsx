@@ -564,7 +564,7 @@ export function boxTextOf(step: Step, field: string): string {
   if (own) return step.boxes?.[Number(own[1])]?.text ?? "";
   const title = step.boxTitles?.find((box) => box.field === field)?.title;
   const key = field.trim().toLowerCase();
-  if (key === "response") return step.reply ?? "";
+  if (key === "response" || key === "response summary") return step.reply ?? "";
   if (key === "prompt" || key === "instructions") return step.text;
   if (key === "model settings") return step.settings?.instructions ?? "";
   return step.boxes?.find((box) => box.title === title)?.text ?? "";

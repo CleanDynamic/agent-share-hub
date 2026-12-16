@@ -4,7 +4,7 @@
 //
 //   - Step 1, "Plan the ticket router", in the words of `source/proposed.py` (`PROMPT`; `LONG` is the second state), sent with
 //     three tiles: 1.2 the dataset tickets.csv, 1.3 the repository owner/support-bot, 1.4 the image categories.png. Its response
-//     is the builder's summary (README Decision 11: `reply_kind` waits for WD-05). It made routing-plan.md (`made_by`), which
+//     is the builder's summary (`reply_kind: "summary"`, WD-05). It made routing-plan.md (`made_by`), which
 //     Steps 2 and 5 take in (`uses`).
 //   - Steps 2 to 9 give every other kind a window: a prompt, an agent, a check, a prompt sent with the second dataset, a manual
 //     step, code, a decision and a tool. The result is the build's, at the end.
@@ -113,7 +113,7 @@ export function wdTree({ long = false }: { long?: boolean } = {}): NodeTree[] {
     node(
       id.prompt,
       "prompt",
-      { text: long ? WD_PROMPT_LONG : WD_PROMPT, tool: "claude-code", model: "Opus 5.5", reply: WD_REPLY },
+      { text: long ? WD_PROMPT_LONG : WD_PROMPT, tool: "claude-code", model: "Opus 5.5", reply: WD_REPLY, reply_kind: "summary" },
       1,
       "Plan the ticket router",
       [
