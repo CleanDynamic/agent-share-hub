@@ -1,4 +1,4 @@
-// What the OpenBuilds pages read about spaces beyond UX-04's own functions (UX-05): who is in a space, which are busy, how many
+// What the OpenBuilds pages read about spaces beyond UX-04's own functions (UX-05): who runs a space, how many
 // posts are new, who a post can go to, and adding a moderator by @handle. Named columns and a limit on every list.
 
 import { currentUserId } from "@/lib/social/types";
@@ -7,13 +7,11 @@ import { PostError, SPACE_COLUMNS, db, postLayerError, signedOut, toSpace, uniqu
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const RECENT_ROWS = 1000;
-const MEMBER_ROWS = 5000;
 
 export interface SpaceCrowd {
   space: Space;
   creator: { id: string; handle: string | null };
   moderators: { id: string; handle: string | null; name: string | null; avatarUrl: string | null }[];
-  members: number;
   /** The reader's place: none, a member, or a moderator (the creator is one). */
   role: "none" | "member" | "moderator";
 }
@@ -24,24 +22,22 @@ interface MemberRow {
   profile?: { username: string | null; display_name: string | null; avatar_url: string | null } | null;
 }
 
-/** One space with its creator, moderators, member count and the reader's role. Null when there is no such space. */
+/** One space with its creator, moderators and the reader's role (CM-01: no member count). Null when there is no such space. */
 export async function getSpaceCrowd(slug: string, viewerId: string | null): Promise<SpaceCrowd | null> {
   const found = await db.from("spaces").select(SPACE_COLUMNS).eq("slug", slug.trim().toLowerCase()).limit(1).maybeSingle();
   if (found.error) throw postLayerError("getSpaceCrowd", found);
   if (!found.data) return null;
   const space = toSpace(found.data as SpaceRow);
-  const [members, count, creator] = await Promise.all([
+  const [members, creator] = await Promise.all([
     db
       .from("space_members")
       .select("user_id, role, profile:profiles(username, display_name, avatar_url)")
       .eq("space_id", space.id)
       .eq("role", "moderator")
       .limit(20),
-    db.from("space_members").select("user_id", { count: "estimated", head: true }).eq("space_id", space.id),
     db.from("profiles").select("id, username").eq("id", space.creatorId).limit(1).maybeSingle(),
   ]);
   if (members.error) throw postLayerError("getSpaceCrowd", members);
-  if (count.error) throw postLayerError("getSpaceCrowd", count);
   const moderators = ((members.data ?? []) as unknown as MemberRow[]).map((row) => ({ id: row.user_id, handle: row.profile?.username ?? null, name: row.profile?.display_name ?? null, avatarUrl: row.profile?.avatar_url ?? null }));
   let role: SpaceCrowd["role"] = "none";
   if (viewerId) {
@@ -52,7 +48,7 @@ export async function getSpaceCrowd(slug: string, viewerId: string | null): Prom
       role = mine.data ? "member" : "none";
     }
   }
-  return { space, creator: { id: space.creatorId, handle: (creator.data as { username: string | null } | null)?.username ?? null }, moderators, members: count.count ?? 0, role };
+  return { space, creator: { id: space.creatorId, handle: (creator.data as { username: string | null } | null)?.username ?? null }, moderators, role };
 }
 
 /** The post times in the last week in each of these spaces, newest first (at most a thousand rows in all). */
@@ -70,45 +66,6 @@ export async function listRecentPostTimes(spaceIds: readonly string[], now: numb
   const out: Record<string, string[]> = {};
   for (const row of (response.data ?? []) as { space_id: string; created_at: string }[]) (out[row.space_id] ??= []).push(row.created_at);
   return out;
-}
-
-export interface BusySpace {
-  space: Space;
-  creatorHandle: string | null;
-  members: number;
-  recent: number;
-}
-
-/** The spaces with the most new posts this week, most first. Two reads in turn: the week's posts, then the winners' details (with their makers). */
-export async function listBusySpaces(options: { limit?: number; now?: number } = {}): Promise<BusySpace[]> {
-  const limit = Math.max(1, Math.min(options.limit ?? 8, 20));
-  const now = options.now ?? Date.now();
-  const response = await db
-    .from("post_spaces")
-    .select("space_id")
-    .gte("created_at", new Date(now - WEEK_MS).toISOString())
-    .order("created_at", { ascending: false })
-    .limit(RECENT_ROWS);
-  if (response.error) throw postLayerError("listBusySpaces", response);
-  const tally = new Map<string, number>();
-  for (const row of (response.data ?? []) as { space_id: string }[]) tally.set(row.space_id, (tally.get(row.space_id) ?? 0) + 1);
-  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
-  if (top.length === 0) return [];
-  const ids = top.map(([id]) => id);
-  const [spaces, members] = await Promise.all([
-    db.from("spaces").select(`${SPACE_COLUMNS}, creator:profiles!spaces_creator_id_fkey(username)`).in("id", ids).limit(ids.length),
-    db.from("space_members").select("space_id").in("space_id", ids).limit(MEMBER_ROWS),
-  ]);
-  if (spaces.error) throw postLayerError("listBusySpaces", spaces);
-  if (members.error) throw postLayerError("listBusySpaces", members);
-  const rows = (spaces.data ?? []) as unknown as (SpaceRow & { creator?: { username: string | null } | null })[];
-  const handleOf = new Map(rows.map((row) => [row.id, row.creator?.username ?? null]));
-  const memberCount = new Map<string, number>();
-  for (const row of (members.data ?? []) as { space_id: string }[]) memberCount.set(row.space_id, (memberCount.get(row.space_id) ?? 0) + 1);
-  return top.flatMap(([id, recent]) => {
-    const row = rows.find((candidate) => candidate.id === id);
-    return row ? [{ space: toSpace(row), creatorHandle: handleOf.get(row.id) ?? null, members: memberCount.get(id) ?? 0, recent }] : [];
-  });
 }
 
 /** The spaces a new post can go to: the ones the reader belongs to, and those anyone can post in. The database is the judge of each post. */

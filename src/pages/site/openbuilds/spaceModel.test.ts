@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SpaceCrowd } from "@/lib/openbuilds/spacesFeed";
 import type { Space } from "@/lib/openbuilds/types";
 
-import { DEFAULT_SETTINGS, copySettings, makeRefusal, orderLine, primaryFor, readSpaceTab, spaceMeta, spaceSearch } from "./spaceModel";
+import { DEFAULT_SETTINGS, copySettings, makeRefusal, ORDER_LINE, primaryFor, readSpaceTab, spaceMeta, spaceSearch } from "./spaceModel";
 
 const space: Space = {
   id: "s1",
@@ -13,10 +13,8 @@ const space: Space = {
   rules: "Be kind.\nShow the build.",
   creatorId: "u1",
   whoCanPost: "members",
-  postOrder: "pinned_first",
+  postOrder: "newest",
   defaultView: "wall",
- 
-  reactions: ["dislike"],
   createdAt: "2026-10-01T00:00:00Z",
 };
 const crowd: SpaceCrowd = {
@@ -26,20 +24,16 @@ const crowd: SpaceCrowd = {
     { id: "u1", handle: "sam", name: "Sam", avatarUrl: null },
     { id: "u2", handle: "ola", name: "Ola", avatarUrl: null },
   ],
-  members: 412,
   role: "none",
 };
 
 describe("a space's words", () => {
-  it("says who made it and how many are in it", () => {
-    expect(spaceMeta(crowd)).toBe("Made by @sam · 412 members");
-    expect(spaceMeta({ ...crowd, members: 1 })).toBe("Made by @sam · 1 member");
-    expect(spaceMeta({ ...crowd, creator: { ...crowd.creator, handle: null } })).toBe("Made by someone · 412 members");
+  it("says who made it, and never how many are in it (CM-01)", () => {
+    expect(spaceMeta(crowd)).toBe("Made by @sam");
+    expect(spaceMeta({ ...crowd, creator: { ...crowd.creator, handle: null } })).toBe("Made by someone");
   });
-  it("says the order and who set it", () => {
-    expect(orderLine("newest", "sam")).toBe("Newest first · set by @sam");
-    expect(orderLine("most_replied", "sam")).toBe("Most replied first · set by @sam");
-    expect(orderLine("pinned_first", null)).toBe("Pinned first · set by someone");
+  it("says the one order, by when posted (CM-01)", () => {
+    expect(ORDER_LINE).toBe("Newest first, by when posted");
   });
   it("offers Join to someone outside and Post here to a member", () => {
     expect(primaryFor("none")).toBe("join");
@@ -57,12 +51,12 @@ describe("the tab and the settings", () => {
   });
   it("copies settings but never a name, description or member", () => {
     const copied = copySettings(space);
-    expect(copied).toEqual({ whoCanPost: "members", rules: "Be kind.\nShow the build.", postOrder: "pinned_first", defaultView: "wall", reactions: ["dislike"] });
+    expect(copied).toEqual({ whoCanPost: "members", rules: "Be kind.\nShow the build.", defaultView: "wall" });
     expect(Object.keys(copied)).not.toContain("name");
     expect(Object.keys(copied)).not.toContain("description");
   });
-  it("starts a new space with the defaults, extra reactions off", () => {
-    expect(DEFAULT_SETTINGS).toMatchObject({ whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", reactions: [] });
+  it("starts a new space with the defaults, and no setting for dislikes, ratings or order (CM-01)", () => {
+    expect(DEFAULT_SETTINGS).toEqual({ whoCanPost: "anyone", rules: "", defaultView: "thread" });
   });
   it("asks for a name", () => {
     expect(makeRefusal("")).toBe("Give the space a name.");

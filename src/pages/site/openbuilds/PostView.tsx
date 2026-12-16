@@ -36,8 +36,6 @@ import { threadLabel, wallLabel, type PostTab, type ReplyItem } from "./postMode
 export interface PostSideSpace {
   name: string;
   to: string;
-  /** The section's head: "412 members". */
-  members: string;
   /** "Made by @sam". Null: no maker to name. */
   madeBy: string | null;
   description: string;
@@ -62,8 +60,6 @@ export interface PostViewProps {
   crumbs: readonly { label: string; to: string }[];
   card: PostCardData;
   engagement?: RowEngagement;
-  /** UX-07 P7: the topic's reaction row, when its spaces switched one on. */
-  reactions?: ReactNode;
   /** UX-09 P8: Report in the topic's `···` menu (everyone but its author). */
   onReport?: () => void;
   /** UX-09 Q4: "Message @maya" in the topic's `···` menu (everyone but its author). */
@@ -135,7 +131,7 @@ function SideColumn({ space, builds }: PostViewProps["side"]) {
     <>
       {space ? (
         <section aria-label="Space" style={{ display: "flex", flexDirection: "column" }}>
-          <SectionHead title={space.members} headingLevel={2} />
+          <SectionHead title={space.name} headingLevel={2} />
           <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
             {space.description ? <p style={words(15, t.text2)}>{space.description}</p> : null}
             {space.madeBy ? <p style={words(13, t.label)}>{space.madeBy}</p> : null}
@@ -178,10 +174,9 @@ export function PostView(view: PostViewProps) {
       ...(view.onMessage ? [{ label: view.onMessage.label, onSelect: view.onMessage.onSelect }] : []),
       ...(view.onReport ? [{ label: "Report", tone: "danger" as const, onSelect: view.onReport }] : []),
       ...(view.onBlock ? [{ label: view.onBlock.label, tone: "danger" as const, onSelect: view.onBlock.onSelect }] : []),
-      // Prompt 20: on a phone the space's members and the join control live in More, not beside the topic.
+      // Prompt 20: on a phone the join control lives in More, not beside the topic.
       ...(phone && view.side.space
         ? [
-            { label: view.side.space.members, disabled: true },
             ...(view.side.space.joined === null ? [] : [view.side.space.joined ? { label: "Leave space", onSelect: view.side.space.onLeave } : { label: "Join space", onSelect: view.side.space.onJoin }]),
           ]
         : []),
@@ -203,7 +198,7 @@ export function PostView(view: PostViewProps) {
         </nav>
       ) : null}
 
-      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} engagement={view.engagement} renderTile={view.renderTile} reactions={view.reactions} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
+      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
 
       {phone ? <PhonePills pills={items} value={tab} onChange={view.onTab} label="Show" /> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: phone ? 0 : 16, paddingBottom: 12 }}>

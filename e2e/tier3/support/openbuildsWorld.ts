@@ -34,7 +34,7 @@ const AUTHOR = { id: ME.id, username: ME.username, display_name: ME.display_name
 const KIT = { id: "00000000-0000-4000-8000-0000000000cc", username: "kit", display_name: "Kit Ward", avatar_url: null };
 
 export function newWorld(): World {
-  const claude = { id: "s-claude", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creator_id: KIT.id, who_can_post: "anyone", post_order: "newest", default_view: "thread", rewards_allowed: true, reactions: [], created_at: "2026-10-01T00:00:00Z" };
+  const claude = { id: "s-claude", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creator_id: KIT.id, who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "2026-10-01T00:00:00Z" };
   const post = (n: number, extra: Row = {}): Row => ({
     id: `p${n}`,
     author_id: KIT.id,
@@ -43,10 +43,8 @@ export function newWorld(): World {
     body: `Post number ${n}\nSome words about number ${n}`,
     about_build_id: null,
     about_node_id: null,
-    reward_gbp: null,
     still_open: n % 2 === 0,
     tags: [],
-    closes_at: null,
     pinned_by: null,
     pinned_at: null,
     hidden_by: null,
@@ -90,10 +88,8 @@ export function addReplies(world: World, rootId: string, replies: { id: string; 
       body: entry.body,
       about_build_id: entry.aboutNodeId ? "b1" : null,
       about_node_id: entry.aboutNodeId ?? null,
-      reward_gbp: null,
       still_open: false,
       tags: [],
-      closes_at: null,
       pinned_by: null,
       pinned_at: null,
       hidden_by: null,
@@ -127,7 +123,7 @@ function feedRows(world: World): Row[] {
   const roots = world.posts.filter((post) => post.parent_id === null && post.hidden_by === null);
   const rows: Row[] = [];
   for (const root of roots) {
-    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.body, post_still_open: root.still_open, post_reward_gbp: root.reward_gbp, post_reply_count: root.reply_count };
+    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.body, post_still_open: root.still_open, post_reply_count: root.reply_count };
     rows.push({ item_kind: "post", item_at: root.created_at, ...base });
     const newest = world.posts.filter((post) => post.root_id === root.id && post.parent_id !== null).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     if (newest) rows.push({ item_kind: "reply_group", item_at: newest.created_at, ...base, reply_id: newest.id, reply_at: newest.created_at, ...person("reply_author", newest.author), reply_body: newest.body, reply_new_count: null });
@@ -230,10 +226,8 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         body: input.body,
         about_build_id: input.about_build_id ?? null,
         about_node_id: input.about_node_id ?? null,
-        reward_gbp: input.reward_gbp ?? null,
         still_open: Boolean(input.still_open),
         tags: input.tags ?? [],
-        closes_at: input.closes_at ?? null,
         pinned_by: null,
         pinned_at: null,
         hidden_by: null,
@@ -325,7 +319,7 @@ export async function installWorld(page: Page, world: World, options: { signedIn
       if (method === "POST") {
         const input = body() as Row;
         if (world.spaces.some((space) => space.slug === input.slug)) return reply(route, { code: "23505", message: "duplicate" }, 409);
-        const row = { id: `s-${++world.seq}`, description: "", rules: "", who_can_post: "anyone", post_order: "newest", default_view: "thread", rewards_allowed: true, reactions: [], created_at: new Date().toISOString(), ...input };
+        const row = { id: `s-${++world.seq}`, description: "", rules: "", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: new Date().toISOString(), ...input };
         world.spaces.push(row);
         world.created.spaces.push(row);
         world.members.push({ space_id: row.id, user_id: row.creator_id, role: "moderator" });

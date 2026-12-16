@@ -39,7 +39,6 @@ export function feedSearch(params: URLSearchParams, next: Partial<FeedAddress>, 
 export const feedKey = (scope: FeedScope, open: boolean, viewerId: string | null, spaceId?: string | null) =>
   postKey("listPostCards", "feed", scope, open, viewerId, ...(spaceId ? [spaceId] : []));
 export const mySpacesKey = (viewerId: string | null) => postKey("listMySpaces", viewerId);
-export const busySpacesKey = postKey("listBusySpaces");
 export const recentTimesKey = (ids: readonly string[]) => postKey("listRecentPostTimes", ...ids);
 
 /** Posts a page. */
@@ -47,11 +46,6 @@ export const FEED_PAGE = 20;
 
 /** "3 new", or nothing at zero. */
 export const newWords = (n: number): string | null => (n > 0 ? `${n} new` : null);
-
-/** "Made by @sam · 412 members". */
-export function busyMeta(handle: string | null, members: number): string {
-  return `Made by ${handle ? `@${handle}` : "someone"} · ${members} ${members === 1 ? "member" : "members"}`;
-}
 
 /** How many of a space's posts are newer than the reader's last visit (or the week, when there was none). */
 export function freshCount(times: readonly string[] | undefined, seenAt: string | null): number {

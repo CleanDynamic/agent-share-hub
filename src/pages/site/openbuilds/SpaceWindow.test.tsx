@@ -39,11 +39,9 @@ const space = {
   whoCanPost: "members",
   postOrder: "newest",
   defaultView: "thread",
- 
-  reactions: [],
   createdAt: "2026-10-01T00:00:00Z",
 };
-const crowd = (role: string) => ({ space, creator: { id: "u1", handle: "sam" }, moderators: [{ id: "u1", handle: "sam", name: "Sam", avatarUrl: null }], members: 3, role });
+const crowd = (role: string) => ({ space, creator: { id: "u1", handle: "sam" }, moderators: [{ id: "u1", handle: "sam", name: "Sam", avatarUrl: null }], role });
 
 let where = "";
 function Where() {
@@ -70,7 +68,7 @@ beforeEach(() => {
   getSpaceCrowd.mockReset().mockResolvedValue(crowd("moderator"));
   updateSpace.mockReset().mockResolvedValue(space);
   createSpace.mockReset().mockImplementation(async (input: { slug: string }) => ({ ...space, slug: input.slug }));
-  listSpaces.mockReset().mockResolvedValue({ spaces: [{ ...space, id: "s2", slug: "other", name: "Other space", whoCanPost: "invite", rules: "No ads.", postOrder: "pinned_first", defaultView: "wall", reactions: ["rating"] }], next: null });
+  listSpaces.mockReset().mockResolvedValue({ spaces: [{ ...space, id: "s2", slug: "other", name: "Other space", whoCanPost: "invite", rules: "No ads.", postOrder: "newest", defaultView: "wall" }], next: null });
   listMySpaces.mockReset().mockResolvedValue([]);
   addModeratorByHandle.mockReset().mockResolvedValue({ id: "u2", handle: "ola" });
 });
@@ -85,12 +83,13 @@ describe("Settings", () => {
     await waitFor(() => expect(within(who).getByRole("radio", { name: "Members" })).toBeChecked());
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("Be kind.");
-    expect(within(screen.getByRole("radiogroup", { name: "Order posts by" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Newest", "Most replied", "Pinned first"]);
+    // CM-01: nothing ranks. There is no order to choose and no extra reactions to switch on.
+    expect(screen.queryByRole("radiogroup", { name: "Order posts by" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Dislike" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Rating" })).toBeNull();
+    expect(screen.queryByText("Off unless you turn them on")).toBeNull();
     expect(within(screen.getByRole("radiogroup", { name: "Open posts in" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Thread", "Wall"]);
     expect(screen.queryByRole("switch", { name: "Allow rewards on posts" })).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "Dislike" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Rating" })).not.toBeChecked();
-    expect(screen.getByText("Off unless you turn them on")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start from another space's settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
@@ -101,10 +100,9 @@ describe("Settings", () => {
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
     fireEvent.click(screen.getByRole("radio", { name: "Invite only" }));
     fireEvent.click(screen.getByRole("radio", { name: "Wall" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Rating" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Rules" }), { target: { value: "Be kind.\nShow the build." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { whoCanPost: "invite", rules: "Be kind.\nShow the build.", postOrder: "newest", defaultView: "wall", reactions: ["rating"] }));
+    await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { whoCanPost: "invite", rules: "Be kind.\nShow the build.", defaultView: "wall" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -117,7 +115,6 @@ describe("Settings", () => {
     expect(screen.getByRole("radio", { name: "Invite only" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("No ads.");
     expect(screen.getByRole("radio", { name: "Wall" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Rating" })).toBeChecked();
   });
 
   it("adds a moderator by @handle", async () => {

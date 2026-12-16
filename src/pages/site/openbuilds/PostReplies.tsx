@@ -55,8 +55,6 @@ export interface ReplyActions {
   branchHref: (replyId: string) => string;
   /** Part 4: `Add to a draft` for an attached step. Absent: not offered. */
   renderAddToDraft?: (step: StepSource) => ReactNode;
-  /** UX-07 P7: a reply's reaction row, under its actions. Absent or null: nothing. */
-  renderReactions?: (replyId: string) => ReactNode;
   /** UX-09 P8: Report a reply (everyone but its author). Absent: not offered. */
   onReport?: (replyId: string) => void;
   /** UX-15 P5: "Block @maya" in a reply's `···` (everyone but its author). Absent: not offered. */
@@ -222,7 +220,6 @@ export function Reply({ reply, actions, last, box }: { reply: ReplyItem; actions
           {reply.step && actions.renderAddToDraft ? actions.renderAddToDraft(reply.step) : null}
           {reply.canPin || reply.canHide || (reply.canReport && (actions.onReport || actions.onBlock)) ? <ReplyMenu reply={reply} actions={actions} onAsk={() => setAsking(true)} /> : null}
         </div>
-        {actions.renderReactions?.(reply.id) ?? null}
         {asking ? (
           <HideReason
             onHide={(reason) => {

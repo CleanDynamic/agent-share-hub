@@ -117,10 +117,10 @@ describe("the export", () => {
 
   it("lists exactly these datasets, with none for a table CS-14b drops", () => {
     expect(SOURCES.map((s) => s.key)).toEqual([
-      "profile", "builds", "drafts", "topics_and_replies", "build_likes", "entry_likes", "entry_reactions", "follows", "followers",
+      "profile", "builds", "drafts", "topics_and_replies", "build_likes", "entry_likes", "follows", "followers",
       "saves", "build_saves", "collections", "comments", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
     ]);
-    const dropped = ["build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
+    const dropped = ["post_reactions", "build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
     for (const source of SOURCES) expect(dropped, source.key).not.toContain(source.table);
     expect(SOURCES.find((s) => s.key === "profile")?.columns.split(",").map((c) => c.trim())).not.toContain("level");
   });

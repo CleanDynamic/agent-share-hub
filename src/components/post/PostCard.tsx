@@ -57,8 +57,6 @@ export interface PostCardProps {
   topic?: TopicEngagementRowProps;
   /** UX-07 P4: the Library's compact card: the head, the heading and the first attachment, nothing else. */
   compact?: boolean;
-  /** UX-07 P7: the reactions the topic's spaces switched on, a row under the engagement row. Absent: nothing. */
-  reactions?: ReactNode;
   /** UX-09 P8: Report in the `···` menu, for everyone but the author. Absent: not offered. */
   onReport?: () => void;
   /** UX-09 Q4: "Message @maya" in the `···` menu: the reader's one direct thread with the author, the topic handed to it. */
@@ -221,7 +219,7 @@ function HideReason({ onHide, onCancel }: { onHide: (reason: string) => void; on
 
 export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
 
-export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, reactions, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
+export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
   const answered = usePieceState().answered.has(full.id);
   // The compact card keeps the head, the heading and the first attachment (all of a topic's pictures are one attachment there).
@@ -369,7 +367,6 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
 
         {topic && !compact ? <TopicEngagementRow {...topic} phoneFeed={Boolean(phone) && !x} x={x} style={x ? topic.style : phone ? { marginTop: 0, ...topic.style } : { marginTop: 12, maxWidth: 425, justifyContent: "space-between", ...topic.style }} /> : null}
         {!topic && !compact && engagement && card.engagementBuild ? <EngagementRow variant="card" build={card.engagementBuild} counts={engagement.counts} liked={engagement.liked} saved={engagement.saved} phoneFeed={Boolean(phone)} style={phone ? undefined : { marginTop: 12, maxWidth: 425, justifyContent: "space-between" }} /> : null}
-        {!compact && reactions ? reactions : null}
       </div>
     </article>
   );

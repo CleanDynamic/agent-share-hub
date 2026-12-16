@@ -9,18 +9,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listPostCards = vi.fn();
 const listMySpaces = vi.fn();
-const listBusySpaces = vi.fn();
 const listRecentPostTimes = vi.fn();
-const joinSpace = vi.fn();
 let user: { id: string } | null = { id: "me" };
 
 vi.mock("@/lib/openbuilds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/openbuilds")>()),
   listPostCards: (options: unknown) => listPostCards(options),
   listMySpaces: () => listMySpaces(),
-  listBusySpaces: (options: unknown) => listBusySpaces(options),
   listRecentPostTimes: (ids: unknown) => listRecentPostTimes(ids),
-  joinSpace: (id: string) => joinSpace(id),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -84,12 +80,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   listPostCards.mockReset().mockResolvedValue(cards(post("p1", "Can anyone make the scorer faster?")));
   listMySpaces.mockReset().mockResolvedValue([{ id: "s1", slug: "claude-code", name: "Claude Code", whoCanPost: "anyone", role: "member" }]);
-  listBusySpaces.mockReset().mockResolvedValue([
-    { space: { id: "s1", slug: "claude-code", name: "Claude Code", whoCanPost: "anyone" }, creatorHandle: "sam", members: 12, recent: 5 },
-    { space: { id: "s9", slug: "evals", name: "Evals", whoCanPost: "anyone" }, creatorHandle: "ola", members: 412, recent: 4 },
-  ]);
   listRecentPostTimes.mockReset().mockResolvedValue({ s1: [new Date().toISOString(), new Date().toISOString()] });
-  joinSpace.mockReset().mockResolvedValue(undefined);
   toast.mockReset();
   window.localStorage.clear();
 });
@@ -102,12 +93,11 @@ describe("OpenBuildsFeedPage", () => {
     expect(await screen.findByText("2 new")).toBeInTheDocument();
   });
 
-  it("shows Busy this week without the spaces the reader is already in", async () => {
+  it("CM-01: reads no busy spaces and draws no Join beside the feed", async () => {
     mount();
-    expect(await screen.findByRole("button", { name: "Join Evals" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Join Claude Code" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Join Evals" }));
-    await waitFor(() => expect(joinSpace).toHaveBeenCalledWith("s9"));
+    await screen.findByRole("heading", { name: "Can anyone make the scorer faster?" });
+    expect(screen.queryByRole("button", { name: /^Join / })).toBeNull();
+    expect(screen.queryByText(/members?\b/)).toBeNull();
   });
 
   it("switching to Everyone and Still open changes the address, and a default value leaves it", async () => {

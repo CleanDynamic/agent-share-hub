@@ -31,7 +31,6 @@ export const SOURCES: readonly Source[] = [
   { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, still_open, tags, created_at, updated_at" },
   { key: "build_likes", table: "build_likes", by: "user_id", columns: "build_id, created_at" },
   { key: "entry_likes", table: "post_likes", by: "user_id", columns: "post_id, created_at" },
-  { key: "entry_reactions", table: "post_reactions", by: "user_id", columns: "post_id, kind, value, created_at" },
   { key: "follows", table: "follows", by: "follower_id", columns: "following_id, created_at" },
   { key: "followers", table: "follows", by: "following_id", columns: "follower_id, created_at" },
   { key: "saves", table: "saved_items", by: "user_id", columns: "id, kind, ref, build_id, note, notify, created_at" },

@@ -32,6 +32,7 @@ async function open(browser: Browser, url: string, h = 1000) {
 const run = async (page: Page, fn: string) => {
   if (!OVERLAY) return;
   await page.addScriptTag({ content: JS() });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await page.evaluate((f) => (window as any).OB[f](), fn);
   await page.waitForTimeout(700);
 };

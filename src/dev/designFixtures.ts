@@ -28,7 +28,6 @@ export interface FixtureBuild {
   cover_sky: number;
   shape: string;
   has_open_gap: boolean;
-  open_gap_reward_gbp: number | null;
   rebuilt_from: string | null;
   change_summary: string | null;
 }

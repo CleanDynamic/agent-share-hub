@@ -1,7 +1,7 @@
 // UX-07 P8: the choice budgets the additions must keep ⟦hicks-law › Enforcing It in the Code⟧, counted in the rendered pieces.
 //
 // Home's kind filters stay at four (All, Builds, Rebuilds, Topics); a profile carries five tabs at most; and nothing UX-07 adds is a primary: Home's topics, reply
-// groups, the build page's Discussed in OpenBuilds, a profile's Topics, the Library's saved topics and the reaction row draw
+// groups, the build page's Discussed in OpenBuilds, a profile's Topics, the Library's saved topics draw
 // controls and text buttons only, so a page keeps its one primary. Opened, Home's reply box carries the view's one primary, Reply.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,11 +17,9 @@ import { DiscussedSection } from "@/components/build/DiscussedSection";
 import { PostCard } from "@/components/post/PostCard";
 import type { PostCardData } from "@/components/post/postCardModel";
 import { visionHomeProps } from "@/dev/fixtures/vision/home";
-import { NO_REACTIONS } from "@/lib/openbuilds/postPage";
 import { HomeView, type HomeViewProps } from "@/pages/site/home/HomeView";
 import { HOME_FILTERS } from "@/pages/site/home/homeModel";
 import { homePostItemOf } from "@/pages/site/home/homeTopics";
-import { ReactionRow } from "@/pages/site/openbuilds/ReactionRow";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { FEED_OPTIONS } from "@/pages/site/profile/profileFeedModel";
 
@@ -78,14 +76,13 @@ describe("UX-07 P8: one primary", () => {
     expect(found[0].textContent).toBe("Reply");
   });
 
-  it("adds no primary with Discussed in OpenBuilds, a post card, a compact card or the reaction row", () => {
+  it("adds no primary with Discussed in OpenBuilds, a post card or a compact card", () => {
     render(
       wrap(
         <>
           <DiscussedSection counts={{ topics: 1, replies: 0, started: 0 }} rows={[{ id: "t1", heading: "A post", to: "/openbuilds/topics/t1", meta: "@maya" }]} isMaker onStart={() => undefined} />
           <PostCard card={CARD} topic={{ likes: 0, liked: false, onLike: () => undefined, replies: 0, onReply: () => undefined, save: { saved: false, onSave: () => undefined } }} />
           <PostCard card={CARD} compact />
-          <ReactionRow kinds={["dislike", "rating"]} reactions={NO_REACTIONS} what="topic" onDislike={() => undefined} onRate={() => undefined} />
         </>,
       ),
     );

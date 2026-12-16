@@ -83,7 +83,6 @@ const feedRows = [
     post_author_avatar: null,
     post_body: t.body,
     post_still_open: t.id === "t-open",
-    post_reward_gbp: null,
     post_reply_count: 2,
   })),
 ].sort((a, b) => Date.parse(b.item_at) - Date.parse(a.item_at));
@@ -132,8 +131,6 @@ const SPACE = {
   who_can_post: "anyone",
   post_order: "newest",
   default_view: "thread",
-  rewards_allowed: true,
-  reactions: null,
   created_at: ago(60 * 24 * 40),
 };
 
@@ -145,10 +142,8 @@ const postRow = (id: string, who: (typeof PEOPLE)["maya"], body: string, minutes
   body,
   about_build_id: null,
   about_node_id: null,
-  reward_gbp: null,
   still_open: false,
   tags: [],
-  closes_at: null,
   pinned_by: null,
   pinned_at: null,
   hidden_by: null,

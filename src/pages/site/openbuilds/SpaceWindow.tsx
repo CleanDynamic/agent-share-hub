@@ -11,19 +11,18 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Avatar } from "@/components/brand/Avatar";
-import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { PostControl } from "@/components/post/postControls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
-import { addModeratorByHandle, createSpace, getSpaceCrowd, listMySpaces, listSpaces, slugOf, updateSpace, type Space, type SpaceReaction, type SpaceWhoCanPost } from "@/lib/openbuilds";
+import { addModeratorByHandle, createSpace, getSpaceCrowd, listMySpaces, listSpaces, slugOf, updateSpace, type Space, type SpaceWhoCanPost } from "@/lib/openbuilds";
 import { t } from "@/lib/theme/tokens";
 import { PostError } from "@/lib/openbuilds/types";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { FOOT_NOTE, FieldArea, FieldInput, HINT, RecipeButton, Row, SUBTITLE, SegmentedField } from "../compose/modalRecipes";
+import { FOOT_NOTE, FieldArea, FieldInput, RecipeButton, Row, SUBTITLE, SegmentedField } from "../compose/modalRecipes";
 import { PublishFrame } from "../compose/PublishChecklist";
 import { mySpacesKey } from "./openBuildsFeedModel";
 import { DEFAULT_SETTINGS, DESCRIPTION_MAX, NAME_MAX, RULES_MAX, copySettings, makeRefusal, settingsOf, spaceChoicesKey, spaceCrowdKey, type SettingsDraft } from "./spaceModel";
@@ -102,7 +101,6 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
   const creator = mode === "make" || !loaded || (space !== null && space.creatorId === viewerId);
   const locked = mode === "settings" && loaded && !creator;
   const set = <K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const toggleReaction = (reaction: SpaceReaction) => set("reactions", draft.reactions.includes(reaction) ? draft.reactions.filter((entry) => entry !== reaction) : [...draft.reactions, reaction]);
 
   const save = async () => {
     setError(null);
@@ -120,7 +118,7 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
         return;
       }
       if (!space) return;
-      await updateSpace(space.id, { whoCanPost: draft.whoCanPost, rules: draft.rules, postOrder: draft.postOrder, defaultView: draft.defaultView, reactions: draft.reactions });
+      await updateSpace(space.id, { whoCanPost: draft.whoCanPost, rules: draft.rules, defaultView: draft.defaultView });
       void qc.invalidateQueries({ queryKey: spaceCrowdKey(space.slug, viewerId) });
       void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
       onClose();
@@ -186,19 +184,6 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
         <Row label="Rules" id="space-rules" phone={phone} top>
           <FieldArea id="space-rules" phone={phone} rows={5} value={draft.rules} maxLength={RULES_MAX} disabled={locked} onChange={(event) => set("rules", event.target.value)} />
         </Row>
-        <Row label="Order posts by" id="space-order" group phone={phone}>
-          <SegmentedField
-            label="Order posts by"
-            items={[
-              { value: "newest", label: "Newest" },
-              { value: "most_replied", label: "Most replied" },
-              { value: "pinned_first", label: "Pinned first" },
-            ]}
-            value={draft.postOrder}
-            onChange={(value) => !locked && set("postOrder", value)}
-            phone={phone}
-          />
-        </Row>
         <Row label="Open posts in" id="space-view" group phone={phone}>
           <SegmentedField
             label="Open posts in"
@@ -210,17 +195,6 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
             onChange={(value) => !locked && set("defaultView", value)}
             phone={phone}
           />
-        </Row>
-        <Row label="Extra reactions" id="space-reactions" group phone={phone} top>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>
-            {(["dislike", "rating"] as const).map((reaction) => (
-              <label key={reaction} style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 24, fontFamily: FIGTREE, fontSize: 13, color: t.text }}>
-                <Checkbox checked={draft.reactions.includes(reaction)} disabled={locked} onChange={() => toggleReaction(reaction)} />
-                {reaction === "dislike" ? "Dislike" : "Rating"}
-              </label>
-            ))}
-          </div>
-          <span style={HINT}>Off unless you turn them on</span>
         </Row>
         {creator ? (
           <Row label="Start from another space's settings" id="space-copy" group phone={phone}>

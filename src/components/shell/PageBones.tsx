@@ -33,7 +33,7 @@ const panel: CSSProperties = { background: t.surface, borderRadius: PANEL_RADIUS
 const side: CSSProperties = { ...panel, padding: PANEL_PAD, display: "flex", flexDirection: "column", gap: 24 };
 
 /** The feed template's panels, with bones in its three slots. */
-export function FeedTemplateBones({ left, centre, right }: { left: ReactNode; centre: ReactNode; right: ReactNode }) {
+export function FeedTemplateBones({ left, centre, right }: { left: ReactNode; centre: ReactNode; right: ReactNode | null }) {
   useColumnPanels(true);
   const layout = useFeedLayout();
   const sidesFull = useMinWidth(1192);
@@ -41,7 +41,7 @@ export function FeedTemplateBones({ left, centre, right }: { left: ReactNode; ce
     return (
       <div data-layout="one" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, minWidth: 0 }}>
         <div style={{ ...panel, paddingBottom: 48 }}>{centre}</div>
-        <div style={side}>{right}</div>
+        {right === null ? null : <div style={side}>{right}</div>}
       </div>
     );
   }
@@ -50,7 +50,7 @@ export function FeedTemplateBones({ left, centre, right }: { left: ReactNode; ce
     <div data-layout={layout} style={panelColumns(three ? "three" : "two", { sidesFull, between: !three })}>
       {three ? <div style={side}>{left}</div> : null}
       <div style={{ ...panel, paddingBottom: 48 }}>{centre}</div>
-      <div style={side}>{right}</div>
+      {right === null ? <div /> : <div style={side}>{right}</div>}
     </div>
   );
 }
