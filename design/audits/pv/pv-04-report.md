@@ -13,7 +13,7 @@
 ## Differences from the prompt
 
 - **One commit for the prompt, not one per part.** The parts share one new component; PV-04 and PV-05 ran on one branch (`claude/dazzling-fermi-qhtxpt`, the branch this session may push to), with a commit each.
-- **The backdrop** is the existing `VIEWER_SCRIM` (0.92), as the house rules ask, so the page shows faintly behind the stage, more in the light theme; the reference draws it black.
+- **The backdrop** is the existing `VIEWER_SCRIM` (black at 0.92), as the house rules ask, so the page shows faintly behind the stage, more in the light theme; the reference draws it black. Miles decided: keep it slightly transparent.
 - **The counter** is `FIGTREE` 13 on `PICTURE_SHADE` (6 by 12 padding, round), as the reference draws it.
 - **The comments' heading alignment unit test** sums margins and paddings (jsdom has no layout); the walk measures it on the real page.
 - **The panel's colours** (`t.surface`, `t.hairline`) are not asserted in jsdom, which drops a `var()` style; the walk's frames show them.
@@ -21,7 +21,7 @@
 
 ## Questions
 
-- Should the desktop scrim be solid, as the reference shows? It would need a new shade in `shade.ts` (the house rules forbid a new colour), so it is left as the existing one.
+- None open. (Asked: should the desktop backdrop be solid black? Answer: no, slightly transparent; the existing scrim stays.)
 
 ## Dead code seen
 
