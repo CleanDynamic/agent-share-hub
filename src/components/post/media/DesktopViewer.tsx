@@ -45,25 +45,12 @@ import { AltSheet } from "./AltSheet";
 import { badgeStyle, tileKind, tileLabel } from "./GridTile";
 import type { ViewerBuildValue } from "./MediaViewer";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
+import { VIEWER_COPY, actionName, viewerCounter } from "./viewerCopy";
 import { useViewerActions, type ViewerActions } from "./useViewerActions";
 import { VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_ROUND, VIEWER_ROUND_ICON, VIEWER_TIMING } from "./viewerRecipe";
 import type { BuildViewerRequest } from "./viewerRequest";
 
-export const DESKTOP_VIEWER_COPY = {
-  title: "Pictures",
-  close: "Close",
-  previous: "Previous picture",
-  next: "Next picture",
-  panel: "The post",
-  actions: "Actions",
-  rebuild: "Rebuild",
-  like: "Like",
-  unlike: "Unlike",
-  save: "Save",
-  unsave: "Unsave",
-  share: "Share",
-  mapLabel: "The build's Map",
-} as const;
+export const DESKTOP_VIEWER_COPY = VIEWER_COPY;
 
 const D = VIEWER_DESKTOP;
 const noMotion = () => prefersReducedMotion();
@@ -128,7 +115,7 @@ function Picture({ item, request, index, count, onAlt }: { item: ViewerPictureIt
       {alt.trim() ? (
         <button
           type="button"
-          aria-label="Image description"
+          aria-label={VIEWER_COPY.imageDescription}
           data-badge="alt"
           onClick={(event) => onAlt(event.currentTarget, alt)}
           style={{ ...badgeStyle, position: "absolute", left: VIEWER_ALT_INSET, top: VIEWER_ALT_INSET, cursor: "pointer", zIndex: 2 }}
@@ -186,7 +173,7 @@ function Lines({ item, byline, lineRef, index }: { item: ViewerBuildItem; byline
 
 function BarButton({ label, icon, count, noun, pressed, onPress, testId }: { label: string; icon: MobileIconName; count?: number | null; noun?: readonly [string, string]; pressed?: boolean; onPress: () => void; testId: string }) {
   const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = shown !== null && noun ? `${label}, ${shown} ${shown === 1 ? noun[0] : noun[1]}` : label;
+  const name = actionName(label, count, noun);
   return (
     <button
       type="button"
@@ -211,8 +198,8 @@ function ActionBar({ actions }: { actions: ViewerActions }) {
       data-viewer-actions=""
       style={{ display: "flex", alignItems: "center", justifyContent: "space-around", marginTop: D.barBelow, marginLeft: -D.panelPadding, marginRight: -D.panelPadding, padding: `${D.barInset}px ${D.panelPadding}px`, borderTop: `${D.rule}px solid ${t.hairline}`, borderBottom: `${D.rule}px solid ${t.hairline}` }}
     >
-      <BarButton label={DESKTOP_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={["rebuild", "rebuilds"]} onPress={actions.onRebuild} testId="viewer-rebuild" />
-      <BarButton label={actions.liked ? DESKTOP_VIEWER_COPY.unlike : DESKTOP_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={["like", "likes"]} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
+      <BarButton label={DESKTOP_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={VIEWER_COPY.nouns.rebuild} onPress={actions.onRebuild} testId="viewer-rebuild" />
+      <BarButton label={actions.liked ? DESKTOP_VIEWER_COPY.unlike : DESKTOP_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={VIEWER_COPY.nouns.like} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
       <BarButton label={actions.saved ? DESKTOP_VIEWER_COPY.unsave : DESKTOP_VIEWER_COPY.save} icon={actions.saved ? "savef" : "save"} pressed={actions.saved} onPress={actions.onSave} testId="viewer-save" />
       <BarButton label={DESKTOP_VIEWER_COPY.share} icon="share" onPress={actions.onShare} testId="viewer-share" />
     </div>
@@ -397,7 +384,7 @@ export function DesktopViewer({ request, build, onClose, renderMap, registerClos
             data-viewer-count=""
             style={{ position: "absolute", top: D.counterTop, left: "50%", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: 999, background: PICTURE_SHADE, color: PICTURE_INK, fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", fontVariantNumeric: "tabular-nums", zIndex: 2 }}
           >
-            {`${index + 1} / ${count}`}
+            {viewerCounter(index, count)}
           </span>
         ) : null}
         {index > 0 ? <Round label={DESKTOP_VIEWER_COPY.previous} glyph="chevl" onPress={() => go(-1)} style={{ left: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}

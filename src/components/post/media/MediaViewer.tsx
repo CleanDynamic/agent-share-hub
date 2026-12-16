@@ -21,7 +21,6 @@ import type { ViewerBuildItem } from "@/lib/post/viewerItems";
 import type { RowEngagement } from "@/components/social/EngagementRow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 
-import { VIEWER_SCRIM } from "./shade";
 import { DesktopViewer } from "./DesktopViewer";
 import { PhoneViewer } from "./PhoneViewer";
 import type { BuildViewerRequest, OpenViewerRequest, ViewerBuild, ViewerItem } from "./viewerRequest";

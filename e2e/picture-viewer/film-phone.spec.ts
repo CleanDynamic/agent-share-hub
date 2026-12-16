@@ -4,7 +4,7 @@
 // design/reference/picture-viewer/pictures/phone-1-page.jpg to phone-7-end.jpg.
 import { expect, test, type Page } from "@playwright/test";
 
-import { ITEM_COUNT, VIEWER, frames, openBuild } from "./shared";
+import { ITEM_COUNT, VIEWER, finishFilm, frames, openBuild } from "./shared";
 
 /** PV-02 turned this on: the phone layout is drawn. */
 const PHONE_VIEWER_READY = true;
@@ -90,4 +90,5 @@ test("picture viewer, phone walk", async ({ browser }) => {
   await swipe(page, 280);
   await expect(viewer).toHaveCount(0);
   await frame("closed");
+  await finishFilm(page, "phone");
 });
