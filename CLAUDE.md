@@ -70,3 +70,7 @@ The prompts **RT-00 to RT-11** are in `design/prompts/rt-series/`: `README.md` h
 ## AG series (agents and teams)
 
 The prompts **AG-00 to AG-09** are in `design/prompts/ag-series/`: `README.md` holds the order, the rules, the decisions and the words it changes, and each prompt is `AG-nn-<name>.md`. They run only after RT-08 has merged. When asked to run "AG-01", "ag 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real composer, the measures, the overlay source and the audit behind it) is `design/reference/agents/`.
+
+## CL series (classification)
+
+The prompts **CL-00 to CL-11** are in `design/prompts/cl-series/`: `README.md` holds the order, the rules, the decisions and the words it changes, and each prompt is `CL-nn-<name>.md`. CL-00 to CL-05 can run now; CL-06 onward run only after AG-09 has merged. When asked to run "CL-01", "cl 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real screens, the measures, the merged register of every value, the rule tests, the overlay source and the two audits behind it) is `design/reference/classification/`.

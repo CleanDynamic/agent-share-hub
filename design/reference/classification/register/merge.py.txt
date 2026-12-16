@@ -1,0 +1,369 @@
+"""Merge Perplexity's two classification registers into one register keyed to the code's own ids.
+
+Inputs (in/): the technical register (08cd...), the general register (3606...), the general old-to-new map (bcbc...),
+and code-taxonomy.json / code-tools.json exported from src/lib/classify/taxonomy.ts and src/lib/tools/registry.ts.
+Outputs: out/register.csv (every value), out/migration.csv (every code id: what it becomes), out/summary.json.
+
+The seven decisions (series README) are applied here:
+ 1 one label per concept: the plain label is shown, the specialist term is a search term;
+ 2 bracketed names come from the technical register (the general one split them);
+ 3 site words: reproduction becomes "Based on" with no result status; users, revenue and scores are left out;
+ 4 where each register has its own version of a list, the general register's plainer one is taken;
+ 5 "Not stated", "Not applicable", "Not shared", "Unknown", "Not assessed" are states, not values;
+ 6 every code id is kept; only new values get ids, readable slugs that never change after;
+ 7 old age and cost-band values stay readable on old builds and are never offered.
+"""
+import csv, json, os, re
+from collections import Counter, defaultdict
+
+IN = "in"
+OUT = "out"
+os.makedirs(OUT, exist_ok=True)
+pick = lambda p: os.path.join(IN, [x for x in os.listdir(IN) if x.startswith(p)][0])
+T = list(csv.DictReader(open(pick("08cd"), encoding="utf-8")))
+R = list(csv.DictReader(open(pick("3606"), encoding="utf-8")))
+M = list(csv.DictReader(open(pick("bcbc"), encoding="utf-8")))
+CODE = json.load(open("code-taxonomy.json"))
+TOOLS = json.load(open("code-tools.json"))
+
+norm = lambda s: re.sub(r"\s+", " ", s.replace("’", "'").strip().lower())
+slug = lambda s: re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.replace("’", "").lower())).strip("-")
+split_terms = lambda s: [x.strip() for x in re.split(r"[;|]", s or "") if x.strip()]
+STATES = {"not stated", "not applicable", "not shared", "unknown", "not assessed", "other or not stated"}
+
+rows = []  # the register
+migration = []  # code id -> outcome
+seen = defaultdict(set)  # list -> ids
+labels_in = defaultdict(dict)  # list -> norm(label) -> id
+
+
+def add(lst, id_, label, *, parent="", terms=(), change="added", old_ids=(), shown="more", assigned="builder", rule="", source="", note=""):
+    if norm(label) in STATES:
+        return None
+    if id_ in seen[lst]:
+        raise SystemExit(f"duplicate id {lst}:{id_}")
+    if norm(label) in labels_in[lst] and labels_in[lst][norm(label)] != parent:
+        pass  # same label under a different parent: allowed (a browse view), checked below
+    seen[lst].add(id_)
+    labels_in[lst].setdefault(norm(label), parent)
+    t = [x for x in dict.fromkeys(terms) if norm(x) != norm(label)]
+    rows.append(dict(list=lst, id=id_, label=label, parent=parent, search_terms="; ".join(t), change=change, old_ids="; ".join(old_ids), shown=shown, assigned=assigned, rule=rule, source=source, note=note))
+    return id_
+
+
+def new_id(lst, label, parent=""):
+    base = (parent + "." if parent else "") + slug(label)
+    id_, i = base, 2
+    while id_ in seen[lst]:
+        id_ = f"{base}-{i}"; i += 1
+    return id_
+
+
+code_by = {fa: {v["id"]: v for v in vs} for fa, vs in CODE.items()}
+
+
+def code_lookup(fa, keys, pool=None):
+    """The code value whose label or synonym equals one of keys."""
+    for v in (pool if pool is not None else CODE[fa]):
+        names = [v["label"]] + v["synonyms"]
+        if any(norm(k) == norm(n) for k in keys for n in names):
+            return v
+    return None
+
+
+# ---------- Field, technical branch: the technical register ----------
+tech_code = [v for v in CODE["field"] if v.get("branch") == "technical"]
+gen_code = [v for v in CODE["field"] if v.get("branch") == "general"]
+path_id = {}  # technical parent path -> id
+used_code = set()
+FIELD_SPLITS = {"REST APIs": "REST and GraphQL APIs", "GraphQL APIs": "REST and GraphQL APIs", "Batching and scheduling": "Batching and caching", "Inference caching": "Batching and caching", "Consensus protocols": "Consensus protocols"}
+for r in [x for x in T if x["facet"] == "field"]:
+    parent_path = r["parent_path"]
+    parent = path_id.get(parent_path, "")
+    terms = split_terms(r["synonyms"])
+    v = None if r["change"] == "added" else code_lookup("field", [r["label"]] + terms + ([FIELD_SPLITS[r["label"]]] if r["label"] in FIELD_SPLITS else []), tech_code)
+    if v and r["change"] != "split" and v["id"] not in used_code:
+        id_ = v["id"]; used_code.add(id_)
+        ch = "kept" if norm(v["label"]) == norm(r["label"]) else "renamed"
+        if ch == "renamed": terms = terms + [v["label"]]
+        if (v["parent"] or "") != parent and parent: ch = ch + ", moved"
+        olds = ()
+    else:
+        id_ = new_id("field", r["label"], parent); ch = r["change"] if r["change"] in ("added", "split") else "added"
+        olds = (v["id"],) if v else ()
+    path_id[(parent_path + " > " if parent_path else "") + r["label"]] = id_
+    add("field", id_, r["label"], parent=parent, terms=terms, change=ch, old_ids=olds, shown="specialist" if parent and parent_path.count(">") >= 1 else "more", assigned="builder", rule="Chosen by the builder. Steps may suggest a subject; using a tool or technique never sets it.", source="technical")
+
+# ---------- Field, general branch: the code's own values, renamed by the general register ----------
+mig_by_old = defaultdict(list)
+for m in M:
+    mig_by_old[(m["old_facet"], norm(m["old_label"]))].append(m)
+R_by_id = {r["new_id"]: r for r in R}
+gen_id_by_label = {}
+for v in gen_code:
+    ms = mig_by_old.get(("field", norm(v["label"])), [])
+    new = None
+    for m in ms:
+        for nid in split_terms(m["new_ids"]):
+            if nid in R_by_id: new = R_by_id[nid]; break
+        if new: break
+    if any(m["change"] == "moved" for m in ms):
+        add("field", v["id"], v["label"], parent=v["parent"] or "", terms=v["synonyms"], change="moved", shown="legacy", assigned="", rule="", source="general", note="Moved to Task: " + (new["label"] if new else "")); continue
+    label = new["label"] if new else v["label"]
+    ch = "kept" if norm(label) == norm(v["label"]) else "renamed"
+    terms = v["synonyms"] + ([v["label"]] if ch == "renamed" else []) + (split_terms(new["synonyms"]) if new else [])
+    if v["id"] in seen["field"]:
+        continue
+    add("field", v["id"], label, parent=v["parent"] or "", terms=terms, change=ch, shown="first" if not v["parent"] else "more", assigned="builder", rule="Chosen by the builder.", source="general" if new else "code")
+    gen_id_by_label[norm(label)] = v["id"]
+GEN_PARENT = {"Electrical and electronic engineering": "Engineering and technology", "Chemical and process engineering": "Engineering and technology", "Aerospace engineering": "Engineering and technology", "Marine engineering": "Engineering and technology", "Biomedical engineering": "Engineering and technology", "Industrial engineering": "Engineering and technology", "Environmental engineering": "Engineering and technology", "Statistics and probability": "Mathematics and statistics", "Pure mathematics": "Mathematics and statistics", "Applied mathematics": "Mathematics and statistics", "Veterinary research": "Veterinary medicine"}
+tech_labels = {norm(r["label"]) for r in rows if r["list"] == "field" and r["source"] == "technical"}
+for r in [x for x in R if x["facet"] == "field" and x["change"] == "added"]:
+    if norm(r["label"]) in tech_labels:
+        continue  # the technical branch has it; one concept, two browse paths (README Decision 1)
+    pl = GEN_PARENT.get(r["label"], "")
+    parent = gen_id_by_label.get(norm(pl), "") if pl else ""
+    add("field", new_id("field", r["label"], parent), r["label"], parent=parent, terms=split_terms(r["synonyms"]), shown="more" if parent else "first", assigned="builder", rule="Chosen by the builder.", source="general")
+for v in CODE["field"]:
+    if v["id"] not in seen["field"]:
+        migration.append(dict(list="field", old_id=v["id"], old_label=v["label"], outcome="split or replaced", new_ids="; ".join(r["id"] for r in rows if r["list"] == "field" and v["id"] in r["old_ids"].split("; ")), action="builder review"))
+
+# ---------- Task: the general register ----------
+task_parent = {}
+for r in [x for x in R if x["facet"] == "task"]:
+    if r["label"] == "NLP":
+        continue
+    if r["label"] == "Text analysis":
+        r = dict(r, label="Analyse text", synonyms="Text analysis (NLP); NLP; text analysis")
+        add("task", "analyse.text-analysis-nlp", "Analyse text", parent=task_parent.get("analyse", "analyse"), terms=split_terms(r["synonyms"]), change="renamed", shown="more", assigned="builder", rule="Chosen by the builder, one primary. Suggested from the post and steps.", source="general", note="Decision 2: the general register split this name.")
+        continue
+    old = [m for m in M if m["old_facet"] == "task" and r["new_id"] in split_terms(m["new_ids"])]
+    v = code_by["task"].get(next((cv["id"] for m in old for cv in CODE["task"] if norm(cv["label"]) == norm(m["old_label"])), None)) if old else None
+    parent = task_parent.get(norm(r["parent_label"]), "")
+    if v and v["id"] not in seen["task"]:
+        id_ = v["id"]; ch = "kept" if norm(v["label"]) == norm(r["label"]) else "renamed"
+        terms = split_terms(r["synonyms"]) + v["synonyms"] + ([v["label"]] if ch == "renamed" else [])
+        if (v["parent"] or "") != parent and parent: ch += ", moved"
+    else:
+        id_ = new_id("task", r["label"], parent); ch = "added" if r["change"] == "added" else r["change"]; terms = split_terms(r["synonyms"])
+    task_parent[norm(r["label"])] = id_
+    add("task", id_, r["label"], parent=parent, terms=terms, change=ch, shown="more", assigned="builder", rule="Chosen by the builder, one primary. Suggested from the post and steps.", source="general", note="A heading: never chosen itself." if not parent else "")
+
+# ---------- Result (what was built) ----------
+BUILT_LABEL = {  # Decision 1: one label; the other register's wording becomes a search term
+    "Website or landing page": ("Website or landing page", ["Website or published page"]),
+    "3D asset or design file": ("3D model or design file", ["3D asset or design file"]),
+    "Agent skill or instruction pack": ("Agent skill or instruction pack", ["Agent instruction pack", "SKILL.md"]),
+    "Notebook": ("Notebook", ["Computational notebook", "Jupyter notebook"]),
+    "Library or SDK": ("Library or SDK", ["Library or software package", "package"]),
+    "Trained model": ("Trained model", ["Trained or adapted model", "fine-tuned model"]),
+    "MCP server": ("MCP server", ["Tool connection server (MCP)"]),
+}
+for r in [x for x in T if x["facet"] == "built"]:
+    if r["label"] == "Reproduction package":
+        rows.append(dict(list="built", id="", label=r["label"], parent="", search_terms="", change="left out", old_ids="", shown="left out", assigned="", rule="", source="technical", note="Decision 3: reproduction is not a site word. A notebook, dataset or trained model is the result; 'Based on' records what it follows."))
+        continue
+    label, extra = BUILT_LABEL.get(r["label"], (r["label"], []))
+    terms = split_terms(r["synonyms"]) + extra
+    v = None if r["change"] == "added" else code_lookup("built", [r["label"]] + terms)
+    if v and v["id"] not in seen["built"] and r["change"] != "split":
+        id_, ch = v["id"], ("kept" if norm(v["label"]) == norm(label) else "renamed"); olds = ()
+        if ch == "renamed": terms.append(v["label"])
+    else:
+        id_ = new_id("built", label); ch = r["change"] if r["change"] in ("added", "split") else "added"; olds = (v["id"],) if v else ()
+    add("built", id_, label, terms=terms, change=ch, old_ids=olds, shown="first", assigned="both", rule=r["predicate"], source="technical")
+add("built", "other-result", "Other result", terms=["other"], shown="first", assigned="builder", rule="Chosen by the builder with their own words.", source="general")
+if "spreadsheet-or-data-model" not in seen["built"]:
+    migration.append(dict(list="built", old_id="spreadsheet-or-data-model", old_label="Spreadsheet or data model", outcome="split", new_ids="spreadsheet; data-schema-or-analytical-model", action="builder review"))
+
+# ---------- Techniques: the technical register, with the general register's plain labels ----------
+G_TECH = [x for x in R if x["facet"] == "technique"]
+TECH_PLAIN = {  # technical label -> plain label (general register), the technical label kept as a search term
+    "System instructions": "System instructions", "Few-shot examples": "Examples in the prompt", "Examples in the prompt": "Examples in the prompt",
+    "Zero-shot prompting": "Prompting without examples", "Prompt templates and variables": "Reusable prompt fields", "Prompt chaining": "Linked prompts",
+    "Retrieval-augmented generation (RAG)": "Search-backed answers (RAG)", "Keyword retrieval": "Search using keywords", "Vector retrieval": "Search using vectors",
+    "Hybrid retrieval": "Combined keyword and vector search", "Graph retrieval": "Knowledge graph retrieval", "Reranking search results": "Reordering search results",
+    "Embedding generation": "Vector representations (embeddings)", "Documents supplied as context": "Documents supplied as context", "Persistent memory": "Stored memory",
+    "Context compaction": "Context shortening", "Tool calling": "AI tool calling", "Model Context Protocol (MCP)": "Tool connections with MCP", "Browser interaction": "Browser interaction",
+    "Desktop interaction": "Desktop interaction", "Code execution": "Running code", "Multi-agent coordination": "Coordinating AI agents", "Conditional routing": "Conditional routing",
+    "Parallel execution": "Parallel processing", "Human approval gates": "Human approval gates", "Schema-constrained output": "Fixed output format", "Model-graded evaluation": "AI-graded evaluation",
+    "Prompt-injection defence": "Checks against malicious instructions", "Input, output and action checks": "Input, output or action checks", "Self-consistency": "Compare several generated answers",
+    "Critique and revision": "Review and revise", "Reasoning-effort settings": "Reasoning budget setting", "Reasoning prompts": "Step-by-step reasoning prompt", "Task decomposition": "Task planning",
+    "Prompt optimisation": "Prompt testing and improvement", "Response caching": "Saved responses or computations", "Prefix caching": "Prompt context caching", "OCR": "Text recognition in images",
+    "Synthetic data generation": "Synthetic data generation", "Distillation": "Model distillation", "Agent skills": "Reusable agent instructions", "Agent loop": "Agent loop",
+    "Post-training quantisation": "Reduced-precision model weights", "Reasoning prompt": "Step-by-step reasoning prompt", "Reasoning effort setting": "Reasoning budget setting",
+    "Self-consistency sampling": "Compare several generated answers", "Graph-based retrieval": "Knowledge graph retrieval", "Regression evaluation": "Testing AI outputs",
+}
+CODE_TECH = {"few-shot-examples": "Examples in the prompt", "zero-shot": "Prompting without examples", "prompt-variables": "Reusable prompt fields", "prompt-chain": "Linked prompts", "system-prompt": "System instructions",
+             "retrieval-rag": "Search-backed answers (RAG)", "reranking": "Reordering search results", "long-documents": "Documents supplied as context", "memory": "Stored memory", "tool-use": "AI tool calling",
+             "mcp": "Tool connections with MCP", "browser-use": "Browser interaction", "computer-use": "Desktop interaction", "code-execution": "Running code", "multi-agent-orchestration": "Coordinating AI agents",
+             "human-approval-steps": "Human approval gates", "structured-output": "Fixed output format", "fine-tuning": "Model fine-tuning", "embeddings": "Vector representations (embeddings)",
+             "evaluations": "Testing AI outputs", "guardrails": "Input, output or action checks"}
+plain_to_code = {norm(v): k for k, v in CODE_TECH.items()}
+g_plain = {norm(x["label"]): x for x in G_TECH}
+tech_seen_plain = set()
+for r in [x for x in T if x["facet"] == "technique"]:
+    plain = TECH_PLAIN.get(r["label"], r["label"])
+    if norm(plain) in tech_seen_plain:
+        plain = r["label"]
+    tech_seen_plain.add(norm(plain))
+    terms = split_terms(r["synonyms"]) + ([r["label"]] if plain != r["label"] else [])
+    if norm(plain) in g_plain: terms += split_terms(g_plain[norm(plain)]["synonyms"])
+    cid = plain_to_code.get(norm(plain))
+    if cid and cid not in seen["technique"]:
+        cv = code_by["technique"][cid]; ch = "kept" if norm(cv["label"]) == norm(plain) else "renamed"; id_ = cid
+        if ch == "renamed": terms.append(cv["label"])
+    else:
+        id_ = new_id("technique", plain); ch = "added"
+    group = r["parent_path"]
+    add("technique", id_, plain, parent=slug(group) if group else "", terms=terms, change=ch, shown="specialist" if group in ("Training", "Training systems", "Quantisation", "Inference", "Data and composition") else "more", assigned="both", rule=r["predicate"], source="both" if norm(plain) in g_plain else "technical", note=f"Group: {group}" if group else "")
+for g in G_TECH:  # plain techniques only the general register has
+    if g["label"] == "Training with feedback or rewards":
+        r0 = next(x for x in rows if x["list"] == "technique" and x["label"] == "Preference optimisation"); r0["search_terms"] += "; Training with feedback or rewards"; continue
+    if norm(g["label"]) not in tech_seen_plain and g["label"] not in ("Retrieval", "RAG"):
+        cid = plain_to_code.get(norm(g["label"]))
+        add("technique", cid if cid and cid not in seen["technique"] else new_id("technique", g["label"]), g["label"], terms=split_terms(g["synonyms"]), change="kept" if cid else "added", shown="more", assigned="both", rule="Recorded on a step, or stated by the builder.", source="general")
+for cid in ("single-agent", "classification", "extraction"):
+    migration.append(dict(list="technique", old_id=cid, old_label=code_by["technique"][cid]["label"], outcome={"single-agent": "moved to the agents' structure (AG series), not a technique", "classification": "moved to AI function: Classification", "extraction": "moved to AI function: Information extraction"}[cid], new_ids={"single-agent": "", "classification": "ai-function:classification", "extraction": "ai-function:information-extraction"}[cid], action="recompute"))
+
+# ---------- Inputs and outputs ----------
+IO_LABEL = {"Document": "Document", "Image": "Image", "Structured data": "Structured data", "3D and spatial data": "3D or spatial data", "Actions and control signals": "Actions or control signals"}
+for side in ("input", "output"):
+    for r in [x for x in T if x["facet"] == side]:
+        label = IO_LABEL.get(r["label"], r["label"])
+        add(side, slug(label), label, terms=split_terms(r["synonyms"]) + ([r["label"]] if label != r["label"] else []), shown="more", assigned="both", rule=r["predicate"], source="both")
+for v in CODE["modality"]:
+    migration.append(dict(list="modality", old_id=v["id"], old_label=v["label"], outcome="kept readable; labels like this are worked out from linked inputs and outputs", new_ids="", action="recompute from linked inputs and outputs"))
+
+# ---------- How it was built ----------
+METHOD = [  # (label, code id it keeps or "", search terms)
+    ("Chat conversation", "chat-assistant", ["Chat assistant", "Chat-based assembly", "chat"]),
+    ("Prompt-to-app builder", "app-builder", ["App builder", "Visual app builder", "vibe coding", "Lovable", "Bolt", "v0"]),
+    ("AI-assisted coding", "ai-coding-agent", ["AI coding agent", "AI-assisted code development", "coding agent"]),
+    ("Visual workflow builder", "automation-platform", ["Automation platform", "Visual workflow assembly", "n8n", "Make", "Zapier"]),
+    ("Visual node graph", "", ["Visual node-graph assembly", "ComfyUI", "node graph"]),
+    ("Agent framework in code", "agent-framework", ["Agent framework", "Agent programming framework", "Code-based agent assembly"]),
+    ("Direct model API", "direct-api", ["Direct API", "Direct model API integration"]),
+    ("Notebook", "notebook", ["Computational notebook", "Notebook-based development", "Jupyter", "Colab"]),
+    ("From a template or repository", "", ["Template or repository adaptation", "fork a template"]),
+    ("From a design or screenshot", "", ["Design-to-code development", "screenshot to code"]),
+    ("Training or evaluation config", "", ["Training or evaluation configuration"]),
+]
+for label, cid, terms in METHOD:
+    ch = "added" if not cid else ("kept" if norm(code_by["method"][cid]["label"]) == norm(label) else "renamed")
+    add("method", cid or slug(label), label, terms=terms, change=ch, shown="more", assigned="both", rule="From how each session's steps were made; the harness only suggests. Several can apply.", source="both")
+migration.append(dict(list="method", old_id="local-models", old_label="Local models", outcome="moved to Where it ran: On your device", new_ids="execution:on-your-device", action="recompute"))
+
+# ---------- Actions without approval (autonomy) ----------
+for label, cid, terms in [("You direct each step", "you-do-each-step", ["You do each step", "Human-directed steps"]), ("Approval before each action", "ai-suggests-and-you-approve", ["AI suggests and you approve"]),
+                          ("Approval for selected actions", "ai-acts-with-approval-gates", ["AI acts with approval gates"]), ("No routine approval required", "fully-autonomous", ["Fully autonomous"]), ("Mixed controls", "", [])]:
+    add("autonomy", cid or slug(label), label, terms=terms, change="renamed" if cid else "added", shown="first", assigned="both", rule="Worked out per action from the steps that can act and the Manual steps that approve them; summarised for the build. A static result: not applicable.", source="general")
+for cid in ("you-do-each-step", "ai-suggests-and-you-approve", "ai-acts-with-approval-gates", "fully-autonomous"):
+    migration.append(dict(list="autonomy", old_id=cid, old_label=code_by["autonomy"][cid]["label"], outcome="label changes; the old rule's answer is not trusted", new_ids=cid, action="recompute from action paths"))
+
+# ---------- Lists that come from the general register as they are ----------
+SIMPLE = [  # (register list, our list, shown, assigned, rule)
+    ("creation", "ai-making", "detail", "both", "Stated, or a step made the result with AI. Nothing recorded: not stated."),
+    ("runtime-ai", "ai-when-used", "first", "both", "Stated, or the delivered result calls a model. Optional paths stay optional."),
+    ("context", "use-context", "more", "builder", "Chosen by the builder, up to two."),
+    ("audience", "audience", "more", "builder", "Chosen by the builder."),
+    ("research-context", "research-context", "more", "builder", "Chosen by the builder."),
+    ("organisation-type", "organisation-type", "more", "builder", "Chosen by the builder."),
+    ("data", "information", "more", "builder", "Chosen by the builder; steps may suggest."),
+    ("data-access", "information-sources", "detail", "builder", "Chosen by the builder."),
+    ("data-route", "information-route", "detail", "both", "From where a step sends personal information, or stated."),
+    ("oversight", "review", "more", "both", "A Manual step (a person) that reviews; a Check is an AI or automated review and never counts as a person."),
+    ("coding", "code-changes", "first", "both", "From the steps a reader must take; otherwise stated. A repository link alone says nothing."),
+    ("setup", "setup", "first", "both", "From the steps a reader must take; otherwise stated."),
+    ("payment", "payment", "first", "both", "From the paid services on the route a reader takes, with the date; several can apply."),
+    ("execution", "where-it-ran", "more", "both", "From where each model call ran on the route a reader takes; a local client calling a hosted model is hosted."),
+    ("model-access", "model-access", "specialist", "both", "From the model registry for each required model."),
+    ("deployment", "deployment", "more", "both", "Per deployable result; stated or from its link."),
+    ("reuse-status", "reuse-terms", "more", "builder", "Stated per file or result."),
+    ("rebuild-time", "rebuild-time", "detail", "builder", "The builder's estimate for the route a reader takes."),
+    ("accessibility", "accessibility", "detail", "builder", "Stated by the builder."),
+    ("content", "content-notices", "more", "builder", "Chosen by the builder; moderation is separate."),
+    ("risk-context", "sensitive-use", "more", "builder", "Chosen by the builder; steps may suggest. Shown with: OpenBuilds has not assessed it."),
+    ("maturity", "stage", "more", "builder", "Chosen by the builder. Not a measure of quality."),
+]
+for src, lst, shown, assigned, rule in SIMPLE:
+    for r in [x for x in R if x["facet"] == src]:
+        add(lst, slug(r["label"]), r["label"], terms=split_terms(r["synonyms"]), shown=shown, assigned=assigned, rule=rule, source="general")
+for v in CODE["setting"]:
+    migration.append(dict(list="setting", old_id=v["id"], old_label=v["label"], outcome="split into use context, audience, research context, organisation type", new_ids="", action="copy where one successor; builder review otherwise"))
+for fa, to in (("role", "ai-making and ai-when-used"), ("skill", "code-changes and setup"), ("data", "information"), ("oversight", "review")):
+    for v in CODE[fa]:
+        migration.append(dict(list=fa, old_id=v["id"], old_label=v["label"], outcome=f"split into {to}", new_ids="", action="recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"))
+for v in CODE["age"]:
+    migration.append(dict(list="age", old_id=v["id"], old_label=v["label"], outcome="readable on old builds only; replaced by content notices", new_ids="", action="never offered or searched (Decision 7)"))
+for v in CODE["cost"]:
+    migration.append(dict(list="cost", old_id=v["id"], old_label=v["label"], outcome="readable on old builds only; replaced by payment and a dated estimate" if "usage" in v["id"] else "maps to payment", new_ids={"free-plans-are-enough": "payment:no-paid-service-required", "needs-a-paid-plan": "payment:paid-subscription-required"}.get(v["id"], ""), action="builder review" if v["id"] in ("free-plans-are-enough", "needs-a-paid-plan") else "never offered or searched (Decision 7)"))
+
+# ---------- New lists from the technical register ----------
+TECH_LISTS = [  # (register list, our list, shown, assigned)
+    ("app-pattern", "app-pattern", "more", "builder"), ("ai-function", "ai-function", "more", "both"), ("ai-interaction", "ai-interaction", "detail", "both"),
+    ("lifecycle", "lifecycle", "specialist", "both"), ("compute", "compute", "specialist", "both"), ("backbone", "backbone", "specialist", "both"),
+    ("generative-process", "generative-process", "specialist", "both"), ("sequence-structure", "sequence-structure", "specialist", "both"),
+    ("parameter-organisation", "parameter-organisation", "specialist", "both"), ("stack-role", "tool-role", "more", "both"),
+]
+LIFECYCLE_RENAME = {"Reproduction and analysis": "Comparing with published results"}
+for src, lst, shown, assigned in TECH_LISTS:
+    for r in [x for x in T if x["facet"] == src]:
+        label = LIFECYCLE_RENAME.get(r["label"], r["label"])
+        add(lst, slug(label), label, terms=split_terms(r["synonyms"]) + ([r["label"]] if label != r["label"] else []), shown=shown, assigned=assigned, rule=r["predicate"], source="technical",
+            note="Decision 3" if label != r["label"] else "")
+for label, terms in [("A paper's method", ["Paper implementation", "implements a paper"]), ("A paper's experiment", ["Paper experiment reproduction", "paper reproduction"]),
+                     ("A model card example", ["Model-card example reproduction"]), ("A benchmark", ["Benchmark result reproduction"]), ("A method rewritten", ["Method reimplementation", "reimplementation"])]:
+    add("based-on", slug(label), label, terms=terms, change="added", shown="specialist", assigned="builder", rule="The builder names the paper, model card or benchmark and what they changed. No result status (Decision 3).", source="technical")
+
+# ---------- Tools ----------
+code_stack = defaultdict(list)
+for v in CODE["stack"]:
+    if v["parent"]: code_stack[norm(v["label"])].append(v)
+GROUP_OLD = {"Model families": "models", "AI applications and harnesses": "ai-applications"}
+group_id = {}
+for r in [x for x in T if x["facet"] == "stack"]:
+    groups = [g.strip() for g in r["parent_path"].split("|")]
+    for g in groups:
+        if g and g not in group_id:
+            group_id[g] = slug(g)
+            add("stack", group_id[g], g, change="added", shown="more", assigned="", rule="A heading: never chosen itself.", source="technical")
+    cands = [c for c in code_stack.get(norm(r["label"]), []) if c["id"] not in seen["stack"]]
+    v = next((c for c in cands if c["parent"] == GROUP_OLD.get(groups[0])), cands[0] if cands else None)
+    terms = split_terms(r["synonyms"])
+    if v:
+        id_ = v["id"]; ch = "kept" if (v["parent"] == group_id.get(groups[0])) else "regrouped"
+    else:
+        id_ = new_id("stack", r["label"], group_id.get(groups[0], "")); ch = "added"
+    add("stack", id_, r["label"], parent=group_id.get(groups[0], ""), terms=terms, change=ch, shown="first", assigned="both", rule="Resolved to a registry entry, with how it was used: mentioned, used, required, optional or made here.", source="technical",
+        note=("Also under: " + "; ".join(groups[1:])) if len(groups) > 1 else "")
+reg_names = {norm(r["label"]) for r in rows if r["list"] == "stack"}
+for t in TOOLS:
+    if norm(t["name"]) not in reg_names and not any(norm(a) in reg_names for a in t.get("aliases", [])):
+        v = next(iter(code_stack.get(norm(t["name"]), [])), None)
+        add("stack", v["id"] if v else new_id("stack", t["name"]), t["name"], parent=v["parent"] if v else "", terms=t.get("aliases", []), change="kept", shown="first", assigned="both", rule="Registry entry the tables left out.", source="registry")
+for v in CODE["stack"]:
+    if not v["parent"]:
+        migration.append(dict(list="stack", old_id=v["id"], old_label=v["label"], outcome="old heading; kept readable, its tools filed under the new headings", new_ids="", action="ids of its tools do not change (Decision 6)"))
+
+# ---------- Every code id: what it becomes ----------
+listed = {(r["list"], r["id"]) for r in rows}
+for fa, vs in CODE.items():
+    for v in vs:
+        if (fa, v["id"]) in listed:
+            r = next(x for x in rows if x["list"] == fa and x["id"] == v["id"])
+            migration.append(dict(list=fa, old_id=v["id"], old_label=v["label"], outcome=r["change"] + (f": {r['label']}" if r["change"].startswith("renamed") else ""), new_ids=v["id"], action="copy the label; recompute worked-out values"))
+seen_m = set(); mig = []
+for m in migration:
+    k = (m["list"], m["old_id"])
+    if k in seen_m: continue
+    seen_m.add(k); mig.append(m)
+missing = [(fa, v["id"]) for fa, vs in CODE.items() for v in vs if (fa, v["id"]) not in seen_m]
+
+with open(f"{OUT}/register.csv", "w", newline="", encoding="utf-8") as fh:
+    w = csv.DictWriter(fh, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+with open(f"{OUT}/migration.csv", "w", newline="", encoding="utf-8") as fh:
+    w = csv.DictWriter(fh, fieldnames=list(mig[0].keys())); w.writeheader(); w.writerows(mig)
+summary = dict(register=len(rows), by_list=Counter(r["list"] for r in rows), by_change=Counter(r["change"] for r in rows), by_shown=Counter(r["shown"] for r in rows), code_ids=sum(len(v) for v in CODE.values()), code_ids_mapped=len(seen_m), code_ids_missing=missing)
+json.dump(summary, open(f"{OUT}/summary.json", "w"), indent=1, default=dict)
+print(json.dumps(summary, indent=1, default=dict))
