@@ -15,6 +15,7 @@ import { useThreadRest } from "@/components/gallery/useThreadRest";
 import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
 import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
+import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { PostThread } from "@/components/post/PostThread";
 import { EngagementRow } from "@/components/social/EngagementRow";
 import { splitThread, threadOf, type GalleryMedia } from "@/lib/build";
@@ -93,6 +94,15 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
           {onMore ? <span style={{ flex: 1 }} /> : null}
           {onMore ? <MoreButton onPress={onMore} box={m.moreBox} hit={m.moreHit} /> : null}
         </div>
+        {/* PV-06: a picture in the rebuild's thread opens the build's viewer. */}
+        <BuildViewerScope
+          build={{ id: item.build.id, slug: item.build.slug, title: item.build.title, rebuild_count: item.build.rebuild_count, published_at: item.build.published_at }}
+          posts={posts}
+          mediaById={mediaById}
+          srcByPath={srcAll}
+          engagement={item.engagement}
+          maker={{ name: item.maker.name, handle: item.maker.handle ?? null, avatarUrl: item.maker.avatarUrl ?? null, userId: item.maker.id }}
+        >
         {threaded ? (
           <PostThread
             phone={phone}
@@ -113,6 +123,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
         ) : (
           start
         )}
+        </BuildViewerScope>
         <div style={{ marginTop: m.gap }}>
           <PlainLink to={`/b2/${item.build.slug}`} style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: "16px" }}>
             {item.build.title}

@@ -13,6 +13,7 @@ import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
 import { MoreSheet } from "@/components/shell/MoreSheet";
 import { siteUrl } from "@/lib/site";
 import type { GalleryMedia } from "@/lib/build";
+import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
@@ -30,6 +31,7 @@ import { AttachedStep } from "./AttachedStep";
 import { usePieceState } from "./pieceStateContext";
 import { PostControl } from "./postControls";
 import { repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
+import type { Post } from "@/lib/build/thread";
 
 /** What a moderator can do to a post, from its `···` menu. */
 export interface CardModeration {
@@ -126,17 +128,29 @@ function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: E
 
 /** One attachment as the card draws it. The New post window draws the same, with a way to mark a step of a build still open. */
 /** A topic's pictures and videos, exactly as a build's posts draw them: the post media grid, opening full size in the viewer. Nothing here is drawn another way. */
-export function PicturesBlock({ pictures }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[] }) {
+export function PicturesBlock({ pictures, build }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[]; /** The one build the post attaches: its Map comes last. */ build?: { slug: string; title: string } | null }) {
   const nodes = pictures.map((picture) => ({ type: "postMedia", attrs: { mediaId: picture.path, w: null, h: null, alt: "", crop: null, aspect: null, zoom: null, warn: [], width: 100, caption: "" } }));
   const mediaById = new Map(
     pictures.map((picture) => [picture.path, { id: picture.path, node_id: null, bucket: "build-media", path: picture.path, kind: picture.mediaKind, width: null, height: null, poster_path: null, duration: null, post_position: null, post_text: null } as unknown as GalleryMedia]),
   );
   const srcByPath = new Map(pictures.flatMap((picture) => (picture.src ? [[picture.path, picture.src] as const] : [])));
-  return (
-    <MediaViewerProvider>
-      <PostMediaGrid pictures={nodes} mediaById={mediaById} srcByPath={srcByPath} />
-    </MediaViewerProvider>
+  const grid = <PostMediaGrid pictures={nodes} mediaById={mediaById} srcByPath={srcByPath} />;
+  /* PV-06: the post's own pictures are its items; a post that attaches one build has that build's Map last, and one that attaches none has no Map. */
+  return build ? (
+    <BuildViewerScope build={{ id: null, slug: build.slug, title: build.title }} posts={[{ content: nodes as unknown as Post["content"] }]} mediaById={mediaById} srcByPath={srcByPath} mapOnly>
+      {grid}
+    </BuildViewerScope>
+  ) : (
+    <MediaViewerProvider>{grid}</MediaViewerProvider>
   );
+}
+
+/** The one build a card attaches, by its link, or null when it attaches none or several. */
+export function attachedBuildOf(attachments: readonly CardAttachment[]): { slug: string; title: string } | null {
+  const builds = attachments.filter((entry): entry is Extract<CardAttachment, { kind: "build" }> => entry.kind === "build");
+  if (builds.length !== 1) return null;
+  const slug = /^\/b2\/([^/?#]+)/.exec(builds[0].to ?? "")?.[1];
+  return slug ? { slug: decodeURIComponent(slug), title: builds[0].title } : null;
 }
 
 export function AttachmentView({ attachment, onPickTile, renderTile }: { attachment: CardAttachment; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
@@ -333,7 +347,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               // All of a topic's pictures are one grid, where the first of them stands.
               if (attachment.kind === "picture") {
                 const pictures = card.attachments.filter((entry): entry is Extract<CardAttachment, { kind: "picture" }> => entry.kind === "picture");
-                return pictures[0] === attachment ? <PicturesBlock key={attachment.key} pictures={pictures} /> : null;
+                return pictures[0] === attachment ? <PicturesBlock key={attachment.key} pictures={pictures} build={attachedBuildOf(card.attachments)} /> : null;
               }
               return <AttachmentView key={attachment.key} attachment={attachment} renderTile={renderTile} />;
             })}

@@ -4,7 +4,7 @@
 // design/audits/pv/films/desktop/, beside design/reference/picture-viewer/pictures/desktop-1-page.jpg to desktop-8-comments.jpg.
 import { expect, test } from "@playwright/test";
 
-import { ITEM_COUNT, VIEWER, frames, openBuild } from "./shared";
+import { ITEM_COUNT, VIEWER, finishFilm, frames, openBuild } from "./shared";
 
 
 test("picture viewer, desktop walk", async ({ browser }) => {
@@ -85,4 +85,5 @@ test("picture viewer, desktop walk", async ({ browser }) => {
   await expect(viewer).toHaveCount(0);
   await expect(first).toBeFocused();
   await frame("closed");
+  await finishFilm(page, "desktop");
 });

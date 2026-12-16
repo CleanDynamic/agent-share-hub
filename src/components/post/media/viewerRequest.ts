@@ -1,10 +1,11 @@
-// viewerRequest: what opens the picture viewer (PV-01). A build's items opened on one of them, or (until PV-06 moves every
-// caller) one grid's pictures; and the request the body draws today.
+// viewerRequest: what opens the picture viewer (PV-01, PV-06): a build's items, or a set of pictures that belong to no build,
+// opened on one of them.
 
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
-import type { ViewerBuildItem } from "@/lib/post/viewerItems";
+import type { GalleryMedia } from "@/lib/build";
+import type { PostMediaAttrs } from "@/lib/build/thread";
+import type { ViewerBuildItem, ViewerPictureItem } from "@/lib/post/viewerItems";
 
-import type { ViewerRequest } from "./MediaViewer";
 import type { ViewerLayout } from "./viewerDev";
 
 /** The build a viewer's items belong to. */
@@ -14,9 +15,16 @@ export interface ViewerBuild {
   title: string;
 }
 
-/** PV-01: a build's items, opened on one of them. */
+/** A picture to open, as a grid holds it: its attributes and its media row. */
+export interface ViewerItem {
+  attrs: PostMediaAttrs;
+  media: GalleryMedia | undefined;
+}
+
+/** What opens the viewer: a build's items (or a set of pictures that belong to no build), opened on one of them. */
 export interface BuildViewerRequest {
-  build: ViewerBuild;
+  /** The build the items belong to. Null for pictures that belong to none (a topic's, a message's): no actions, no comment box. */
+  build: ViewerBuild | null;
   /** `viewerItemsOf`: the build's pictures in the post's order, then its Map. */
   items: readonly ViewerBuildItem[];
   index: number;
@@ -27,17 +35,21 @@ export interface BuildViewerRequest {
   layout?: ViewerLayout;
 }
 
-/** What opens the viewer: a build's items, or (until PV-06 moves every caller) one grid's pictures. */
-export type OpenViewerRequest = ViewerRequest | BuildViewerRequest;
+export type OpenViewerRequest = BuildViewerRequest;
 
-export function isBuildRequest(request: OpenViewerRequest): request is BuildViewerRequest {
-  return "build" in request;
-}
-
-/** The request the body draws today: a build's pictures, its Map left out until PV-02 and PV-04 draw it. */
-export function drawnRequest(request: OpenViewerRequest): ViewerRequest {
-  if (!isBuildRequest(request)) return request;
-  const pictures = request.items.flatMap((item, at) => (item.kind === "map" ? [] : [{ at, item: { attrs: item.attrs, media: item.media } }]));
-  const shown = pictures.findIndex((one) => one.at >= request.index);
-  return { items: pictures.map((one) => one.item), index: shown < 0 ? Math.max(0, pictures.length - 1) : shown, srcByPath: request.srcByPath, returnTo: request.returnTo, layout: request.layout };
+/** PV-06: pictures that belong to no build, as viewer items: each one's ALT text is its caption, and there is no Map. */
+export function requestOfPictures(pictures: readonly ViewerItem[], index: number, srcByPath: MediaSrcMap, returnTo: HTMLElement | null): BuildViewerRequest {
+  const items = pictures.map((picture): ViewerPictureItem => {
+    const alt = picture.attrs.alt.trim();
+    return {
+      kind: picture.media?.kind === "video" ? "video" : "picture",
+      media: picture.media,
+      attrs: picture.attrs,
+      alt: picture.attrs.alt,
+      step: null,
+      caption: alt ? [{ type: "paragraph", content: [{ type: "text", text: alt }] }] : [],
+      captionFrom: alt ? "alt" : null,
+    };
+  });
+  return { build: null, items, index, srcByPath, returnTo };
 }

@@ -34,12 +34,12 @@ export function useViewerActions(request: BuildViewerRequest, build: ViewerBuild
   const navigate = useNavigate();
   const location = useLocation();
   const live = build?.engagement ?? null;
-  const own = { id: request.build.id, slug: request.build.slug, title: request.build.title };
+  const own = { id: request.build?.id ?? "", slug: request.build?.slug ?? "", title: request.build?.title ?? "" };
   const saveShare = useSaveAndShare(own, live?.saved ?? false);
   const like = useBuildLike(own, live?.counts ?? null, live?.liked ?? false, saveShare.signIn, saveShare.refused);
   return useMemo<ViewerActions | null>(
     () =>
-      live
+      live && request.build
         ? {
             commentCount: live.counts?.comments ?? null,
             rebuildCount: build?.rebuildCount ?? 0,
@@ -53,7 +53,7 @@ export function useViewerActions(request: BuildViewerRequest, build: ViewerBuild
               }
               return true;
             },
-            onRebuild: () => navigate(isLoggedIn ? `/rebuild/${request.build.slug}` : `/login?redirect=${encodeURIComponent(`/rebuild/${request.build.slug}`)}`),
+            onRebuild: () => navigate(isLoggedIn ? `/rebuild/${own.slug}` : `/login?redirect=${encodeURIComponent(`/rebuild/${own.slug}`)}`),
             onLike: () => void like.toggleLike(),
             onSave: () => void saveShare.toggleSave(),
             onShare: () => void saveShare.share(),
@@ -61,6 +61,6 @@ export function useViewerActions(request: BuildViewerRequest, build: ViewerBuild
         : null,
     // The hooks' own functions change each render; what they show is what this depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live, build?.rebuildCount, like.likes, like.liked, saveShare.saved, isLoggedIn, request.build.slug, location.key],
+    [live, build?.rebuildCount, like.likes, like.liked, saveShare.saved, isLoggedIn, own.slug, location.key],
   );
 }

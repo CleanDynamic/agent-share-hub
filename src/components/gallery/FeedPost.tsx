@@ -35,6 +35,7 @@ import type { Pattern } from "@/lib/build/patterns";
 import { RegulatedTag } from "@/components/classify/ClassificationBits";
 import { classificationFacts, classificationLines } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
+import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostThread } from "@/components/post/PostThread";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -288,7 +289,21 @@ export function FeedPost({
           onClick={buildHref ? (event) => forwardToBuild(event, overlay.current) : undefined}
         >
           {/* CA-07: the draft's pictures open full screen in Preview; a Gallery card is a link to the build instead. */}
-          {preview ? <MediaViewerProvider>{thread}</MediaViewerProvider> : thread}
+          {preview ? (
+            <MediaViewerProvider>{thread}</MediaViewerProvider>
+          ) : (
+            /* PV-06: a picture opens the build's viewer; the title and the rest of the post still go to the build page. */
+            <BuildViewerScope
+              build={{ id: build.id, slug: build.slug, title: build.title, rebuild_count: build.rebuild_count, published_at: build.published_at }}
+              posts={posts}
+              mediaById={mediaById}
+              srcByPath={srcAll}
+              engagement={engagement}
+              maker={{ name, handle: handle || null, avatarUrl: makerAvatar ?? null, userId: build.creator_id }}
+            >
+              {thread}
+            </BuildViewerScope>
+          )}
           {!threaded && !cover ? (
             <div style={{ marginTop: 12, aspectRatio: "3 / 2", borderRadius: 6, overflow: "hidden" }}>
               <CoverFallback seed={build.id} radius={0} />
@@ -372,6 +387,8 @@ const OWN_PRESS = "a, button, input, textarea, select, label, summary, [role='bu
 function forwardToBuild(event: ReactMouseEvent<HTMLDivElement>, link: HTMLAnchorElement | null) {
   if (!link || event.defaultPrevented || event.button !== 0) return;
   const target = event.target as Element | null;
+  // PV-06: the picture viewer is drawn in a portal; a press in it bubbles here through React but is not a press on the post.
+  if (target && !event.currentTarget.contains(target)) return;
   if (target?.closest(OWN_PRESS) && event.currentTarget.contains(target.closest(OWN_PRESS))) return;
   if (hasSelection()) return;
   link.dispatchEvent(

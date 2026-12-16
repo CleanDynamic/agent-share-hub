@@ -40,24 +40,10 @@ import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import { VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_PHONE, VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE, VIEWER_TIMING } from "./viewerRecipe";
 import type { BuildViewerRequest } from "./viewerRequest";
 import type { ViewerBuildValue } from "./MediaViewer";
+import { VIEWER_COPY, actionName } from "./viewerCopy";
 import { useViewerActions, type ViewerActions } from "./useViewerActions";
 
-export const PHONE_VIEWER_COPY = {
-  title: "Pictures",
-  close: "Close",
-  comment: "Comment",
-  rebuild: "Rebuild",
-  like: "Like",
-  unlike: "Unlike",
-  save: "Save",
-  unsave: "Unsave",
-  share: "Share",
-  commentBox: "Add a comment",
-  post: "Post",
-  openCaption: "Show the whole caption",
-  closeCaption: "Show less of the caption",
-  mapLabel: "The build's Map",
-} as const;
+export const PHONE_VIEWER_COPY = VIEWER_COPY;
 
 const P = VIEWER_PHONE;
 
@@ -154,7 +140,7 @@ const pillBase: CSSProperties = {
 
 function Pill({ label, icon, count, noun, pressed, onPress, round = false, testId }: { label: string; icon: MobileIconName; count?: number | null; noun?: readonly [string, string]; pressed?: boolean; onPress: () => void; round?: boolean; testId: string }) {
   const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = shown !== null && noun ? `${label}, ${shown} ${shown === 1 ? noun[0] : noun[1]}` : label;
+  const name = actionName(label, count, noun);
   return (
     <button
       type="button"
@@ -172,10 +158,10 @@ function Pill({ label, icon, count, noun, pressed, onPress, round = false, testI
 
 function PillRow({ actions, onComment }: { actions: PhoneActions; onComment: () => void }) {
   return (
-    <div role="group" aria-label="Actions" data-viewer-actions="" style={{ display: "flex", alignItems: "center", gap: P.pillGap }}>
-      <Pill label={PHONE_VIEWER_COPY.comment} icon="reply" count={actions.commentCount} noun={["comment", "comments"]} onPress={onComment} testId="viewer-comment" />
-      <Pill label={PHONE_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={["rebuild", "rebuilds"]} onPress={actions.onRebuild} testId="viewer-rebuild" />
-      <Pill label={actions.liked ? PHONE_VIEWER_COPY.unlike : PHONE_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={["like", "likes"]} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
+    <div role="group" aria-label={VIEWER_COPY.actions} data-viewer-actions="" style={{ display: "flex", alignItems: "center", gap: P.pillGap }}>
+      <Pill label={PHONE_VIEWER_COPY.comment} icon="reply" count={actions.commentCount} noun={VIEWER_COPY.nouns.comment} onPress={onComment} testId="viewer-comment" />
+      <Pill label={PHONE_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={VIEWER_COPY.nouns.rebuild} onPress={actions.onRebuild} testId="viewer-rebuild" />
+      <Pill label={actions.liked ? PHONE_VIEWER_COPY.unlike : PHONE_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={VIEWER_COPY.nouns.like} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
       <Pill round label={actions.saved ? PHONE_VIEWER_COPY.unsave : PHONE_VIEWER_COPY.save} icon={actions.saved ? "savef" : "save"} pressed={actions.saved} onPress={actions.onSave} testId="viewer-save" />
       <Pill round label={PHONE_VIEWER_COPY.share} icon="share" onPress={actions.onShare} testId="viewer-share" />
     </div>
@@ -402,9 +388,11 @@ function Item({ item, index, count, current, request, build, actions, captionOpe
             <PillRow actions={actions} onComment={() => (actions.onComment() ? box.current?.focus() : undefined)} />
           </div>
         ) : null}
-        <div style={{ marginTop: P.actionsAbove }}>
-          <CommentBox build={request.build} boxRef={setBox} />
-        </div>
+        {request.build ? (
+          <div style={{ marginTop: P.actionsAbove }}>
+            <CommentBox build={request.build} boxRef={setBox} />
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -423,7 +411,7 @@ function PictureRef({ refTo, render, onAlt, item, fill }: { refTo: React.Mutable
       {alt.trim() ? (
         <button
           type="button"
-          aria-label="Image description"
+          aria-label={VIEWER_COPY.imageDescription}
           data-badge="alt"
           onClick={(event) => {
             event.stopPropagation();

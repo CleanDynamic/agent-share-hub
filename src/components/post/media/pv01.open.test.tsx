@@ -12,7 +12,6 @@ import type { BuildThreadView } from "@/pages/site/build/buildModel";
 import { PostGroup } from "@/pages/site/build/PostGroup";
 
 import { MediaViewerProvider } from "./MediaViewer";
-import { drawnRequest } from "./viewerRequest";
 import { PostMediaGrid } from "./PostMediaGrid";
 
 // PV-04: the desktop layout draws the build's actions, which read who is signed in.
@@ -50,22 +49,17 @@ describe("opening the build's items", () => {
     expect(viewer.querySelector("[data-viewer-media]")?.getAttribute("aria-label")).toContain("The one-page summary");
   });
 
-  it("asks for index 2 of the build's items, the Map last", () => {
-    const items = viewerItemsOf(ihtBuild.read.post, ihtBuild.media, { map: { head: HEAD } });
-    const drawn = drawnRequest({ build: { ...ihtBuild.ref }, items, index: 2, srcByPath: new Map(), returnTo: null });
-    expect(drawn.index).toBe(2);
-    expect(drawn.items).toHaveLength(4);
-    // The Map (index 4) is not drawn until PV-02 and PV-04: the last picture stands in.
-    expect(drawnRequest({ build: { ...ihtBuild.ref }, items, index: 4, srcByPath: new Map(), returnTo: null }).index).toBe(3);
-  });
-
-  it("still opens a grid's own pictures where no build is given", () => {
+  it("opens a grid's own pictures, with no build, where none is given", () => {
     const media = [...ihtBuild.media.values()].slice(0, 2) as GalleryMedia[];
     const pictures = media.map((one) => ({ type: "postMedia", attrs: { mediaId: one.id, alt: "" } }));
     render(
-      <MediaViewerProvider>
-        <PostMediaGrid pictures={pictures} mediaById={new Map(media.map((one) => [one.id, one]))} srcByPath={new Map()} />
-      </MediaViewerProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <MediaViewerProvider>
+            <PostMediaGrid pictures={pictures} mediaById={new Map(media.map((one) => [one.id, one]))} srcByPath={new Map()} />
+          </MediaViewerProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     fireEvent.click(document.querySelectorAll<HTMLButtonElement>("[data-open-viewer]")[1]);
     expect(within(screen.getByTestId("media-viewer")).getByText("2 / 2")).toBeTruthy();
