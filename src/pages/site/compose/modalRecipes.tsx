@@ -720,6 +720,8 @@ export interface FieldAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextArea
   onTitleChange?: (title: string) => void;
   /** Prompt 24: on a phone a tap on the box opens the notepad at once (a system prompt's Text, What's missing). */
   tapOpens?: boolean;
+  /** WD-05: false draws no "Title · optional" row above the box (the prompt window's response); a title already kept is still carried. Default true. */
+  titled?: boolean;
 }
 
 /** The text a native control now holds, written back so a controlled field's own `onChange` runs. */
@@ -769,7 +771,7 @@ export const PHONE_TITLE_FIELD = 36;
  * The title is shared with the notepad: editing one edits the other. An untitled box shows nowhere else.
  */
 /* `placeholder` is accepted so callers compile and is not drawn: a box in a modal is empty. */
-export function FieldArea({ phone, rows, mono = false, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, ...rest }: FieldAreaProps) {
+export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
@@ -807,22 +809,24 @@ export function FieldArea({ phone, rows, mono = false, onFocus, onBlur, title, o
   const titleId = useId();
   return (
     <div data-testid="field-area" style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
-      <div style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "96px minmax(0, 1fr)", columnGap: space[3], rowGap: space[1], alignItems: "center" }}>
-        <label htmlFor={titleId} style={{ ...HINT, whiteSpace: "nowrap" }}>
-          Title · optional
-        </label>
-        <input
-          id={titleId}
-          type="text"
-          aria-label={name ? `${name} title` : undefined}
-          value={shownTitle}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => {
-            if (!collector) sink.onTitle?.(nameOf(box.current), shownTitle);
-          }}
-          style={{ ...fieldStyle(phone, { height: phone ? PHONE_TITLE_FIELD : 32, fontSize: phone ? 16 : 13 }), outline: "none" }}
-        />
-      </div>
+      {titled ? (
+        <div style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "96px minmax(0, 1fr)", columnGap: space[3], rowGap: space[1], alignItems: "center" }}>
+          <label htmlFor={titleId} style={{ ...HINT, whiteSpace: "nowrap" }}>
+            Title · optional
+          </label>
+          <input
+            id={titleId}
+            type="text"
+            aria-label={name ? `${name} title` : undefined}
+            value={shownTitle}
+            onChange={(event) => setTitle(event.target.value)}
+            onBlur={() => {
+              if (!collector) sink.onTitle?.(nameOf(box.current), shownTitle);
+            }}
+            style={{ ...fieldStyle(phone, { height: phone ? PHONE_TITLE_FIELD : 32, fontSize: phone ? 16 : 13 }), outline: "none" }}
+          />
+        </div>
+      ) : null}
       <div style={{ position: "relative", minWidth: 0 }}>
         <textarea
           rows={rows}

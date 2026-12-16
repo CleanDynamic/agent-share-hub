@@ -9,7 +9,7 @@ import type { NodeTree } from "@/lib/build/types";
 
 import { fieldNamed, fieldNames, openRow } from "@/pages/site/compose/optionalKit";
 
-import { FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
+import { FULL_PROMPT_COPY, FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: /min-width/.test(query), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -55,14 +55,14 @@ function select(word: string) {
 describe("the prompt window's Optional section (maker)", () => {
   it("has Model settings and Variables as closed rows (SW-10); a row that holds something comes first", () => {
     open({ text: "Write a welcome email." });
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
+    expect(screen.getByTestId("optional-count").textContent).toBe(FULL_PROMPT_COPY.moreDetails);
     expect(screen.queryByTestId("optional-toggle")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Reasoning effort" })).toBeNull();
     expect(fieldNames()).toEqual(["Model settings", "Started by an event", "Web search, memory and project files", "Variables"]);
     expect(["Model settings", "Variables"].map((name) => openRow(name).textContent?.includes(name))).toEqual([true, true]);
     cleanup();
     open({});
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    expect(screen.getByTestId("optional-count").textContent).toBe(FULL_PROMPT_COPY.moreDetails);
     expect(fieldNames()[0]).toBe("Variables");
   });
 
@@ -77,11 +77,11 @@ describe("the prompt window's Optional section (maker)", () => {
   it("falls back to payload.model while settings.model is empty, and prefers settings.model when it is given", () => {
     // The model alone makes the row count as filled, which puts it first; with no model and no variable nothing is filled.
     open({ text: "Write a welcome email.", model: "Fable 5.1", settings: { model: "", effort: "default", instructions: "" } });
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    expect(screen.getByTestId("optional-count").textContent).toBe(FULL_PROMPT_COPY.moreDetails);
     expect(fieldNames()[0]).toBe("Model settings");
     cleanup();
     open({ text: "Write a welcome email." });
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details");
+    expect(screen.getByTestId("optional-count").textContent).toBe(FULL_PROMPT_COPY.moreDetails);
     cleanup();
     open({ text: "Write a welcome email.", model: "Fable 5.1", settings: { model: "Opus 5.5", effort: "high", instructions: "" } });
     const area = fieldNamed("Model settings");
@@ -99,7 +99,7 @@ describe("the prompt window's Optional section (maker)", () => {
 
   it("lists the variables written in the prompt, and saves a description for one", () => {
     const props = open({});
-    expect(screen.getByTestId("optional-count").textContent).toBe("4 optional details · 1 filled");
+    expect(screen.getByTestId("optional-count").textContent).toBe(FULL_PROMPT_COPY.moreDetails);
     openRow("Variables");
     const field = screen.getByLabelText("{customer}");
     fireEvent.change(field, { target: { value: " The customer's first name " } });
@@ -141,7 +141,9 @@ describe("the prompt window's detail sections (reader, CS-04)", () => {
     expect(screen.queryByTestId("message-meta")).toBeNull();
     const settings = screen.getByTestId("reader-section-settings");
     expect(within(settings).getByRole("heading", { name: "Model settings" })).toBeTruthy();
-    expect(within(settings).getByText("Model")).toBeTruthy();
+    // WD-05: the model is a fact of the window (Facts), not a row of Model settings.
+    expect(within(settings).queryByText("Model")).toBeNull();
+    expect(within(screen.getByTestId("prompt-facts")).getByText("Model").nextElementSibling?.textContent).toContain("Fable 5.1");
     expect(within(settings).getByText("Effort").nextElementSibling?.textContent).toBe("High");
     expect(within(settings).getByText("Instructions").nextElementSibling?.textContent).toBe("Plain words only");
     const applied = screen.getByTestId("reader-section-applied");

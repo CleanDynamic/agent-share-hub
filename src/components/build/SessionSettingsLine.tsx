@@ -17,7 +17,7 @@ import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
 import { space } from "@/lib/theme/space";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
-import { Block, ELLIPSIS, HINT, SegmentedField, TextLink } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, ELLIPSIS, HINT, SegmentedField, TextLink } from "@/pages/site/compose/modalRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
 
 export const SESSION_LINE_COPY = {
@@ -58,11 +58,13 @@ export interface SessionSettingsLineProps {
   /** SW-01 P4: the step this prompt continues the chat after, in a chat harness's session. */
   continuesAfter?: string | null;
   phone: boolean;
+  /** WD-05: the body's Facts heading, drawn over the line, which is the Model fact. */
+  facts?: string;
   onSettings: (next: PromptSettings) => void;
   onModel?: (model: string | null) => void;
 }
 
-export function SessionSettingsLine({ settings, stored, storedModel, continuesAfter, phone, onSettings, onModel }: SessionSettingsLineProps) {
+export function SessionSettingsLine({ settings, stored, storedModel, continuesAfter, phone, facts, onSettings, onModel }: SessionSettingsLineProps) {
   const [open, setOpen] = useState(false);
   const own: PromptSettings = stored ?? { model: "", effort: "default", instructions: "" };
   const changedHere = settings.modelFrom === "step" || settings.effortFrom === "step";
@@ -74,6 +76,7 @@ export function SessionSettingsLine({ settings, stored, storedModel, continuesAf
   };
   return (
     <Block testId="session-settings-line">
+      {facts ? <BlockHead label={facts} heading /> : null}
       <div style={LINE}>
         <span data-testid="session-settings-label" style={{ ...HINT, color: t.label, flexShrink: 0, whiteSpace: "nowrap" }}>
           {settingsLabel(settings)}

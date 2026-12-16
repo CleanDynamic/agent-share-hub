@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FullPromptWindow } from "@/components/build/FullPromptWindow";
+import { FULL_PROMPT_COPY, FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
@@ -176,7 +176,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     const window = screen.getByTestId("full-prompt-window");
     expect(within(window).getByRole("button", { name: "Rename prompt" })).toBeTruthy();
     expect(within(window).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "4 optional details", "Done"])).toEqual([]);
+    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", FULL_PROMPT_COPY.moreDetails, "Done"])).toEqual([]);
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
       ["Started by an event", ""],

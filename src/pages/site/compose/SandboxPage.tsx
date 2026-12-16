@@ -3441,6 +3441,7 @@ function SandboxPageBody() {
         onTitle={prompts.rename}
         onChanges={prompts.setChanges}
         onReply={prompts.setReply}
+        onReplyKind={prompts.setReplyKind}
         onExtras={prompts.setExtras}
         onText={prompts.setTextOf}
         onAttach={(id, files) => void attach(id, files)}

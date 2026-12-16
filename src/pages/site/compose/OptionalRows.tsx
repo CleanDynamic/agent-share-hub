@@ -255,6 +255,8 @@ export interface DetailRowsProps {
   children: ReactNode;
   /** As `OptionalSection`'s: the body's side padding to run the rules across. */
   bleed?: number;
+  /** WD-05: the heading, named for what the rows hold ("More details: model settings, variables"); absent: "6 optional details · 2 filled". */
+  heading?: string;
 }
 
 /**
@@ -264,7 +266,7 @@ export interface DetailRowsProps {
  * filters them by label as the builder types; Escape clears it. A field an error points into (`forceOpen`) opens, and the search is
  * cleared so it shows. The heading counts them: "6 optional details · 2 filled".
  */
-export function DetailRows({ children, bleed = 0 }: DetailRowsProps) {
+export function DetailRows({ children, bleed = 0, heading }: DetailRowsProps) {
   const context = useModalInset();
   const phone = useIsPhone();
   const uid = useId();
@@ -296,7 +298,7 @@ export function DetailRows({ children, bleed = 0 }: DetailRowsProps) {
       <section aria-labelledby={headId} data-testid="detail-rows" style={OPTIONAL.sectionAt(bleed)}>
         <div style={OPTIONAL.header(inset)}>
           <h3 id={headId} data-testid="optional-count" style={OPTIONAL.heading}>
-            {OPTIONAL_COPY.detailsFilled(fields.length, filled)}
+            {heading ?? OPTIONAL_COPY.detailsFilled(fields.length, filled)}
           </h3>
         </div>
         {searching ? (

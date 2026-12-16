@@ -13,6 +13,7 @@
 // EVERY WRITE refuses bad input through buildLayerError with a message made of
 // identifiers and fixed words only, never the text the maker wrote (CONTRACT §9).
 
+import { replyKindOf, type ReplyKind } from "./replyKind";
 import { DEPLOYMENT_KIND_NAME, cleanDeployment, deploymentKindOf, moveMemoryNote, typeOfKind, type DeploymentKind } from "./deployment";
 import { agentFieldsRefusal } from "./agentFields";
 import {
@@ -239,6 +240,8 @@ export interface Step {
   lines?: string[];
   /** CA-12 P12, a prompt only: what came back (`payload.reply`). */
   reply?: string;
+  /** WD-05, a prompt only: whether `reply` is the model's words (`verbatim`) or the builder's summary (`summary`); absent on a prompt saved before. */
+  replyKind?: ReplyKind;
   /** CA-15 P2, a prompt or a system prompt: what it ran with (`payload.settings`), and the descriptions given to its `{variables}` (`payload.variables`). */
   settings?: PromptSettings;
   /** SV-30 P3, a prompt: how it was sent when not by the maker, and what the maker says it asks for. */
@@ -1154,6 +1157,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
     ...(kind === "check" && cases.length > 0 ? { cases } : null),
     ...(kind === "prompt" && stringOf(payload.reply)?.trim() ? { reply: (stringOf(payload.reply) as string).trim().slice(0, REPLY_MAX) } : null),
+    ...(kind === "prompt" && replyKindOf(payload.reply_kind) ? { replyKind: replyKindOf(payload.reply_kind) as ReplyKind } : null),
     ...(kind === "prompt" && settingsOf(payload.settings) ? { settings: settingsOf(payload.settings) as PromptSettings } : null),
     ...(kind === "prompt" && originOf(payload) ? { origin: originOf(payload) as PromptOrigin } : null),
     ...(kind === "prompt" && attachmentsAtOf(payload.attachments_at) === "after" ? { attachmentsAt: "after" as const } : null),

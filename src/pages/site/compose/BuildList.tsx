@@ -1792,7 +1792,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       </p>
       </KeyText>
       ) : null}
-      {step.reply ? <ReplyBlock reply={step.reply} indent={INDENT} lean /> : null}
+      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />

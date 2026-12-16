@@ -13,6 +13,7 @@
    A PROMPT FROM A SESSION is refused when it is already in the build, and
    while it is on its way, so a double press adds it once. */
 
+import type { ReplyKind } from "@/lib/build/replyKind";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ import {
   savePromptText,
   setPromptChanges,
   setPromptReply,
+  setPromptReplyKind,
   setPromptModel,
   takeSuggestion,
   addSentTile,
@@ -261,6 +263,8 @@ export interface ComposePrompts {
   /** CA-05 P1: say which words of a prompt a reader changes. */
   setChanges: (id: string, ranges: readonly ChangeRange[]) => void;
   setReply: (id: string, reply: string) => void;
+  /** WD-05: Verbatim or Summary. */
+  setReplyKind: (id: string, kind: ReplyKind) => void;
   /** CA-15: set or clear a tile's optional keys (a prompt's settings and variables, a tool's permissions ...); null clears one. */
   setExtras: (id: string, patch: Record<string, unknown>) => void;
   /** CA-15 P2: replace a prompt's text now (the window's "Mark selection as a variable"), keeping everything else it carries. */
@@ -724,6 +728,8 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the words. Try again.", (node) => setPromptChanges(node, ranges));
   const setReply = (id: string, reply: string) =>
     void writeStep(id, "Couldn't save the response. Try again.", (node) => setPromptReply(node, reply.trim() || null));
+  const setReplyKindOf = (id: string, kind: ReplyKind) =>
+    void writeStep(id, "Couldn't save the response. Try again.", (node) => setPromptReplyKind(node, kind));
   const setExtrasOf = (id: string, patch: Record<string, unknown>) =>
     void writeStep(id, "Couldn't save the optional fields. Try again.", (node) => setExtras(node, patch, nodes.current()));
   const setDeployment = (id: string, payload: Record<string, unknown>) =>
@@ -1156,5 +1162,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf };
 }
