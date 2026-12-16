@@ -33,6 +33,10 @@ Every prompt reads these first:
 
 After LG-04 has merged: the new products draw their logos through LG's files and `markFor`. RT-08 draws on the composer and build page as they are when it runs. If VW-01 has merged, the details panel keeps VW's measures.
 
+## The AG series
+
+The AG series (`design/prompts/ag-series/`) runs after RT-08. It builds on RT's route, subagents and custom entries. It changes how a connection is stored (AG-06), and records an agent's setup separately from its runs (AG-01). RT-04 and RT-06 leave room for both.
+
 ## How every prompt works
 
 - **One Claude Code session** on `CleanDynamic/agent-share-hub`, default branch. Pull main first: Lovable commits straight to main.
