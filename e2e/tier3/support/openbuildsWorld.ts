@@ -274,7 +274,15 @@ export async function installWorld(page: Page, world: World, options: { signedIn
       world.created.answered.push(input);
       const post = world.posts.find((entry) => entry.id === input._post_id && entry.author_id === ME.id);
       if (!post) return reply(route, { code: "42501", message: "only the person who started a post marks it Answered" }, 403);
-      post.answered_at = input._answered ? new Date().toISOString() : null;
+      if (post.kind === "discuss") return reply(route, { code: "23514", message: "a discussion is never marked answered" }, 400);
+      // CM-05: the four-argument call (supabase/migrations/20261216120000_cm05_answer_note.sql): every reply chosen is one in this post.
+      if ("_note" in input) {
+        const ids = [...new Set(((input._reply_ids as string[] | null) ?? []))];
+        if (ids.some((id) => !world.posts.some((entry) => entry.id === id && entry.root_id === post.id && entry.parent_id))) return reply(route, { code: "23514", message: "every reply chosen must be a reply in this post" }, 400);
+        post.answer_note = input._answered ? ((input._note as string | null) ?? null) : null;
+        post.answer_reply_ids = input._answered && ids.length ? ids : null;
+      }
+      post.answered_at = input._answered ? post.answered_at ?? new Date().toISOString() : null;
       return reply(route, post.answered_at);
     }
 
@@ -329,6 +337,10 @@ export async function installWorld(page: Page, world: World, options: { signedIn
       let rows = world.posts.filter((post) => post.parent_id === null);
       if (filter(url, "hidden_by") === "is.null" || !options.signedIn) rows = rows.filter((post) => post.hidden_by === null);
       if (filter(url, "still_open") === "eq.true") rows = rows.filter((post) => post.still_open);
+      // CM-04: Requests for help reads by kind, and Not answered by the answered column.
+      const kinds = listOf(filter(url, "kind"));
+      if (kinds.length) rows = rows.filter((post) => kinds.includes(post.kind));
+      if (filter(url, "answered_at") === "is.null") rows = rows.filter((post) => !post.answered_at);
       const inSpaces = listOf(filter(url, "post_spaces.space_id"));
       if (inSpaces.length) rows = rows.filter((post) => post.post_spaces.some((link: Row) => inSpaces.includes(link.space.id)));
       const offset = Number(url.searchParams.get("offset") ?? 0);
