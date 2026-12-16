@@ -62,3 +62,7 @@ The prompts **VW-00 to VW-08** are in `design/prompts/vw-series/`: `README.md` h
 ## LG series (logos)
 
 The prompts **LG-00 to LG-04** are in `design/prompts/lg-series/`: `README.md` holds the order and the rules, and each prompt is `LG-nn-<name>.md`. When asked to run "LG-01", "lg 1" or similar, open the file with that number and follow it. The reference (`logos.csv` with every tool, model maker and stack entry, the 83 new SVG files, pictures, licences and the rows still missing) is `design/reference/logos/`.
+
+## RT series (routes and custom tools)
+
+The prompts **RT-00 to RT-11** are in `design/prompts/rt-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `RT-nn-<name>.md`. They run only after LG-04 has merged. When asked to run "RT-01", "rt 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real composer and build page, the measures, the overlay source and the research tables) is `design/reference/routes/`.

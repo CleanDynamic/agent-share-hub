@@ -1,0 +1,40 @@
+import re,csv,io,json,sys
+def blocks(p):
+    t=open(p).read()
+    return [b for b in re.findall(r"```csv\n(.*?)```",t,re.S)]
+a=blocks("/mnt/user-data/uploads/7bce046a-attachment.txt")
+b=blocks("/mnt/user-data/uploads/7ba539fb-attachment.txt")
+rd=lambda s:list(csv.DictReader(io.StringIO(s)))
+known=json.load(open("/home/claude/reg/known.json"))
+norm=lambda s:re.sub(r"[^a-z0-9]","",s.lower())
+kn={norm(x) for x in known}
+# products: pass1 jobs 1..6 -> new numbering
+remap={"1":"1","2":"2","3":"5","4":"6","5":"8","6":"9"}
+prods=[]
+for r in rd(a[0]):
+    jobs=[remap[j] for j in r["jobs"].split(";") if j in remap]
+    if r["mcp_client"] in("both","y"): jobs.append("3")
+    if r["official_mcp_server"] not in("U","n/a","") and "documentation" not in r["official_mcp_server"]: jobs.append("4")
+    prods.append(dict(mark=r["mark"],name=r["name"],surface="",company=r["company"],category=r["category"],jobs=";".join(sorted(set(jobs),key=int)),models_offered=r["models_offered"],byok=r["byok"],mcp_client=r["mcp_client"],official_mcp_server=r["official_mcp_server"],other_connections="; ".join(x for x in [r["api"],r["cli"],r["plugin_or_extension"]] if x not in("U","n/a")),routes_to=r["routes_to"],runs_work="U",hosts_results=r["hosts_results"],status=r["status"],source_links=r["source_links"],checked_date=r["checked_date"],pass_="1"))
+for blk in b[:3]:
+    for r in rd(blk): r["pass_"]="2"; prods.append(r)
+for p in prods:
+    p["on_site_today"]="y" if norm(p["name"]) in kn else "n"
+models=[]
+for r in rd(a[1]):
+    models.append(dict(mark=r["mark"],exact_name=r["exact_name"],lab=r["lab"],type=r["type"],official_id=r["official_id_or_variant"],release_date=r["release_date"],status_with_date=r["status_with_date"],redirects_to="",available_on=r["verified_availability"],source_link=r["source_link"],checked_date=r["checked_date"],pass_="1"))
+for r in rd(b[3]): r["pass_"]="2"; models.append(r)
+for m in models: m["on_site_today"]="y" if norm(m["exact_name"]) in kn else "n"
+combos=[]
+for r in rd(a[2]): combos.append(dict(description=r["description"],products_and_models=r["products_and_models"],jobs_used="",evidence_kind=r["evidence_kind"],source=r["source"],checked_date=r["checked_date"],pass_="1"))
+for r in rd(b[4]): r["pass_"]="2"; combos.append(r)
+exps=[]
+for r in rd(a[3]): exps.append(dict(harness=r["harness"],how_to_export=r["how_to_export"],format=r["format"],includes_tool_calls="",includes_model_names="",source=r["source"],checked_date=r["checked_date"],notes=r["import_suitability_and_limitations"],pass_="1"))
+for r in rd(b[5]): r["pass_"]="2"; exps.append(r)
+def out(name,rows):
+    keys=list(dict.fromkeys(k for r in rows for k in r))
+    with open(name,"w",newline="") as f:
+        w=csv.DictWriter(f,keys); w.writeheader(); w.writerows(rows)
+    print(name,len(rows))
+out("products.csv",prods);out("models.csv",models);out("combinations.csv",combos);out("exports.csv",exps)
+print("products not on site:",sum(p["on_site_today"]=="n" for p in prods),"models not on site:",sum(m["on_site_today"]=="n" for m in models))
