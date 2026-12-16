@@ -109,6 +109,40 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Reply | An answer to a post. Can carry work of any size |
 | Answered | Set by the person who started the post, when they got what they asked for. They can undo it. The only state a post has |
 
+CM series (`design/prompts/cm-series/`): words the community side changes. Each is one word on screen, everywhere.
+
+| Today | Becomes |
+| --- | --- |
+| Still open (filter) | Requests for help, with Not answered |
+| Still open (on a piece) | Help requested for this step (session, part) |
+| Thread (the switch) | Replies |
+| Wall | Shared work |
+| Line up steps | Compare |
+| Your spaces / Everyone | My spaces / All posts |
+| Post (the button) | Start a post |
+| Post here | Start a post |
+| Make a space | Find spaces, and Propose a space |
+| Made by | Run by (Created by stays in About) |
+| Busy spaces | (removed) |
+| Reply with a build | Build a reply |
+| Make a step tile | Add a step |
+| Add image or file | Add a file |
+| Discussed in n posts | Discussions about this build |
+| Built something for this? | Have a step, session or build to share? |
+
+| New word | Means |
+| --- | --- |
+| Ask for help, Request a build, Ask for feedback, Discuss | The four kinds of post. The first three can be Answered; Discuss cannot |
+| Your threads | The posts the reader started or replied in, with why each is listed |
+| Waiting for a first reply | A public list of posts with no reply yet, oldest first. Not a staff queue |
+| Space information | A space's purpose, rules, who runs it and its policy, in one place |
+| Shared from a draft on <date> | The label on a piece copied from a draft when it was shared |
+| Suggested edit | A reply's edited copy of a step, shown beside the step it came from |
+| What helped? | The question asked when a post is marked Answered |
+| Report this work | Reporting a piece of shared work to the space's moderators |
+
+Nothing ranks on the community side: posts, replies, spaces and people are ordered by time or by name, never by likes, replies, members or activity. The counts shown are comments, suggestions, rebuilds, saves, likes, followers and, on a post, replies. No dislike, no rating, no member count, no "popular" or "busy".
+
 ### Words that are out
 
 proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
@@ -224,7 +258,11 @@ OpenBuilds (`/openbuilds`) is where talk that isn't about one build goes: asking
 
 - A post or reply can attach work of any size: build, part, session, step (`AttachPicker.tsx` already offers all four), or an output.
 - Attached work uses the same piece menu, so a reader can quote it, suggest an edit, add it to a draft or rebuild from it straight from the conversation.
-- Line up steps (`LineUpSteps.tsx`) stays: it compares builds replied to a post, step by step.
+- Compare starts with one pair: a suggested edit beside the step it came from, matched by its recorded origin (the suggestion's target and `source_ref`), never by position. Line up steps goes. Comparing many builds waits until correspondence is recorded and people ask for it.
+- Four kinds of post (Ask for help, Request a build, Ask for feedback, Discuss). Prompts, models, harness bugs, news, LoRAs and papers are subjects, not kinds: they are tags.
+- Requests for help replace Still open. A builder asks from a piece's menu; nothing is posted when a build is posted.
+- Marking a post answered asks "What helped?": the starter may pick replies, add a note, or neither. Replies stay in time order.
+- A reply owns its step: Add a step writes the step into the reply as a snapshot. No draft is made to hold it.
 - A post about a build links to it, and the build lists "Discussed in <n> posts".
 - A post has one state, Answered, set by the person who started it. No rewards, no closing dates, no prices.
 
