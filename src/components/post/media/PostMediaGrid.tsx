@@ -23,6 +23,7 @@ import { croppedRatio, type CropSource } from "./cropStyle";
 import { AltSheet } from "./AltSheet";
 import { GridTile, tileKind, tileLabel } from "./GridTile";
 import { useMediaViewer, useViewerBuild } from "./MediaViewer";
+import { requestOfPictures } from "./viewerRequest";
 import { viewerIndexOf } from "@/lib/post/viewerItems";
 import { PICTURE_INK, PICTURE_SHADE } from "./shade";
 
@@ -188,8 +189,8 @@ export function PostMediaGrid({ pictures, mediaById, srcByPath, compact = false,
   const open = viewer
     ? (index: number, returnTo: HTMLElement) => {
         const at = ofBuild ? viewerIndexOf(ofBuild.items, attrs[index].mediaId) : -1;
-        if (ofBuild && at >= 0) viewer({ build: ofBuild.build, items: ofBuild.items, index: at, srcByPath: ofBuild.srcByPath, returnTo });
-        else viewer({ items, index, srcByPath, returnTo });
+        if (ofBuild && at >= 0) viewer({ build: ofBuild.joinsPictures ? null : ofBuild.build, items: ofBuild.items, index: at, srcByPath: ofBuild.srcByPath, returnTo });
+        else viewer(requestOfPictures(items, index, srcByPath, returnTo));
       }
     : undefined;
   if (compact) {

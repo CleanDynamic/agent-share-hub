@@ -402,9 +402,11 @@ function Item({ item, index, count, current, request, build, actions, captionOpe
             <PillRow actions={actions} onComment={() => (actions.onComment() ? box.current?.focus() : undefined)} />
           </div>
         ) : null}
-        <div style={{ marginTop: P.actionsAbove }}>
-          <CommentBox build={request.build} boxRef={setBox} />
-        </div>
+        {request.build ? (
+          <div style={{ marginTop: P.actionsAbove }}>
+            <CommentBox build={request.build} boxRef={setBox} />
+          </div>
+        ) : null}
       </div>
     </section>
   );

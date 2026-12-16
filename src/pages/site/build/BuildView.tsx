@@ -698,7 +698,7 @@ function Hero({
  * The builder's byline, as the title block draws it: the avatar, the name, "@handle · posted 6 Oct", the contributors and Follow.
  * PV-04: one component, so the desktop picture viewer's panel draws the same line.
  */
-export function BuildByline({ maker, thread, phone, flush = false }: { maker?: BuildHeroView["maker"]; thread?: BuildThreadView; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean }) {
+export function BuildByline({ maker, thread, phone, flush = false }: { maker?: BuildHeroView["maker"]; thread?: Pick<BuildThreadView, "follow" | "published">; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean }) {
   const follow = thread?.follow;
   const handle = (maker?.handle ?? "").trim();
   const name = (maker?.name ?? "").trim() || handle || "";

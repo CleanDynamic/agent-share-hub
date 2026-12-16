@@ -9,6 +9,7 @@ import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNod
 
 import { useMediaSrc } from "@/components/build/MediaFigure";
 import { MediaViewerProvider, useMediaViewer, type ViewerItem } from "@/components/post/media/MediaViewer";
+import { requestOfPictures } from "@/components/post/media/viewerRequest";
 import { ATTACHMENT_COPY, type Attachment } from "@/lib/build/attachments";
 import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import type { BuildMedia, GalleryMedia } from "@/lib/build";
@@ -150,7 +151,7 @@ function ReaderStripBody({ attachments, side, indent, after }: { attachments: re
     const returnTo = event.currentTarget;
     void viewerItemsOf(pictures).then(({ items, srcByPath }) => {
       const index = Math.max(0, pictures.findIndex((picture) => picture.id === attachment.id));
-      if (items.length > 0) view?.({ items, index: Math.min(index, items.length - 1), srcByPath, returnTo });
+      if (items.length > 0) view?.(requestOfPictures(items, Math.min(index, items.length - 1), srcByPath, returnTo));
     });
   };
   return (
