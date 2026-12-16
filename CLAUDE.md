@@ -66,3 +66,7 @@ The prompts **LG-00 to LG-04** are in `design/prompts/lg-series/`: `README.md` h
 ## RT series (routes and custom tools)
 
 The prompts **RT-00 to RT-11** are in `design/prompts/rt-series/`: `README.md` holds the order, the rules, the decisions and the words it adds, and each prompt is `RT-nn-<name>.md`. They run only after LG-04 has merged. When asked to run "RT-01", "rt 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real composer and build page, the measures, the overlay source and the research tables) is `design/reference/routes/`.
+
+## AG series (agents and teams)
+
+The prompts **AG-00 to AG-09** are in `design/prompts/ag-series/`: `README.md` holds the order, the rules, the decisions and the words it changes, and each prompt is `AG-nn-<name>.md`. They run only after RT-08 has merged. When asked to run "AG-01", "ag 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real composer, the measures, the overlay source and the audit behind it) is `design/reference/agents/`.

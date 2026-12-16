@@ -35,6 +35,16 @@ Decide from what you find, and record which way you went:
 - The step's own models list includes each subagent's model with the role `subagent`, written once per model. The session line reads "Opus 5.5 (claude-opus-5-5) and Haiku 5.5 for 2 subagents".
 - Add Subagent to the step's options menu and to the edit window ("Add a subagent").
 
+## Part 2b: what a delegation can be
+
+- A call to Claude Code's `Agent` tool (older name `Task`) can start one of three things, depending on the harness's settings:
+  - a subagent;
+  - a fork with the conversation so far;
+  - an agent-teams teammate.
+- Subagents and forks are nested steps here.
+- A teammate is its own session. Leave room for AG-01's `teammate_session` link: never flatten a teammate's transcript into the step.
+- Subagents can start subagents. Number them one level deeper (6.3.1) and set no fixed limit on depth.
+
 ## Part 3: model switches
 
 - A session can record that its model changed from a step onwards: `model_changes: [{ from_node_id, model }]` on the session.

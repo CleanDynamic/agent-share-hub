@@ -1,0 +1,134 @@
+// Overlays for the agents and teams proposal, drawn into the real composer.
+(() => {
+  const C = { txt: "#EDEFEC", txt2: "#A4AAA5", mute: "rgb(140,147,142)", panel: "rgb(27,31,28)", line: "rgb(42,47,43)", well: "rgb(18,21,19)", btn: "rgb(36,41,37)", sel: "rgb(200,205,200)", acc: "#6BE2A0" };
+  const LOBE = "/node_modules/@lobehub/icons-static-svg/icons/";
+  const el = (tag, css, kids) => { const e = document.createElement(tag); if (css) e.style.cssText = css; for (const k of [].concat(kids ?? [])) e.append(k instanceof Node ? k : document.createTextNode(String(k))); return e; };
+  const logo = (key, size = 16) => { const i = el("img", `width:${size}px;height:${size}px;flex:none;display:inline-block;vertical-align:middle`); i.src = `${LOBE}${key}.svg`; return i; };
+  const muted = (t, css = "") => el("span", `font:400 13px/18px var(--font-ui);color:${C.mute};${css}`, t);
+  const data = (t) => el("span", `font:400 13px/18px var(--font-data);color:${C.txt}`, t);
+  const field = (t, ph) => el("div", `height:32px;display:flex;align-items:center;padding:0 12px;background:${C.well};border:1px solid ${C.line};border-radius:6px;font:400 13px var(--font-ui);color:${ph ? C.mute : C.txt};white-space:nowrap;overflow:hidden`, t);
+  const chip = (t) => el("span", `display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:6px;background:${C.btn};font:500 13px var(--font-ui);color:${C.txt}`, t);
+  const radio = (on) => el("span", `width:14px;height:14px;border-radius:50%;flex:none;margin-top:3px;border:1.5px solid ${on ? C.txt : C.mute};box-shadow:${on ? `inset 0 0 0 3px ${C.panel}` : "none"};background:${on ? C.txt : "transparent"}`);
+  const rule = () => el("div", `height:1px;background:${C.line};margin:10px 0`);
+  const head = (t) => el("div", `font:500 13px/16px var(--font-ui);color:${C.txt2};margin:14px 0 6px`, t);
+
+  function dialog(eyebrow, title, nodes, { next = "Next", skip = false, back = true } = {}) {
+    const d = document.querySelector('[role="dialog"]'); const c = d.cloneNode(true); c.id = "agclone"; d.style.visibility = "hidden"; d.after(c);
+    const leaves = [...c.querySelectorAll("*")].filter((e) => e.children.length === 0);
+    const eb = leaves.find((e) => /^Add an agent · /.test(e.textContent.trim())); if (eb) eb.textContent = eyebrow;
+    const h = c.querySelector("h2") || leaves.find((e) => /\?$/.test(e.textContent.trim())); if (h) h.textContent = title;
+    const mb = c.querySelector('[data-testid="modal-body"]'); mb.style.flex = "0 1 auto"; mb.style.overflowY = "visible";
+    mb.replaceChildren(el("div", "padding:4px 24px 14px", nodes));
+    const L = (t) => [...c.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
+    if (L("Next")) L("Next").textContent = next;
+    if (!skip && L("Skip")) L("Skip").style.visibility = "hidden";
+    if (!back && L("Back")) L("Back").style.visibility = "hidden";
+    return c;
+  }
+  const unclone = () => { document.getElementById("agclone")?.remove(); const d = document.querySelector('[role="dialog"]'); if (d) d.style.visibility = ""; };
+
+  const AG = {
+    unclone,
+    // 1. one question picks the path, each answer saying how many questions follow
+    record() {
+      const opt = (on, t, sub, n) => el("div", `display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid ${C.line}`, [radio(on), el("div", "flex:1;display:flex;flex-direction:column", [el("span", `font:400 15px/20px var(--font-ui);color:${C.txt}`, t), muted(sub)]), muted(n, "white-space:nowrap;padding-top:2px")]);
+      dialog("Add an agent", "What are you recording?", [
+        opt(false, "An agent I used", "Its setup and what it did", "4 questions"),
+        opt(true, "An agent I made", "Its setup, to share or reuse", "5 questions"),
+        opt(false, "A change to an agent", "A new version of one in this build", "2 questions"),
+        opt(false, "A run that started on its own", "On a schedule, an event or in the background", "4 questions"),
+        opt(false, "Work an agent did inside a step", "A subagent or a delegated task", "2 questions"),
+        opt(false, "A team", "Agents working together", "5 questions"),
+        rule(),
+        el("div", "display:flex;gap:12px;align-items:flex-start;padding:4px 0", [el("span", `width:16px;font:500 11px var(--font-data);color:${C.txt2};padding-top:3px`, "{ }"), el("div", "display:flex;flex-direction:column", [el("span", `font:400 15px/20px var(--font-ui);color:${C.txt}`, "Paste its file instead"), muted("From .claude/agents, .codex/agents or .cursor/agents. Read, never run.")])]),
+      ], { back: false });
+    },
+    // 2. paste the file: what it read, and only what is left
+    pasted() {
+      const md = "---\nname: estate-letter-drafter\ndescription: Drafts the client letter when a\n  calculation is saved\nmodel: haiku\ntools: Read, Write\n---\nWhen a calculation is saved, draft a one-page\nletter that explains the figures to the client…";
+      const r = (l, v) => el("div", `display:grid;grid-template-columns:110px 1fr;gap:12px;padding:6px 0;border-top:1px solid ${C.line};font:400 15px/20px var(--font-ui);color:${C.txt}`, [muted(l, "font-size:13px;line-height:20px"), v]);
+      dialog("Add an agent · An agent I made", "Paste its file", [
+        el("pre", `margin:0 0 12px;padding:10px 12px;background:${C.well};border:1px solid ${C.line};border-radius:8px;font:400 11px/17px var(--font-data);color:${C.txt2};white-space:pre;overflow:hidden`, md),
+        head("Read from the file"),
+        r("Name", "Estate letter drafter"),
+        r("Model", el("span", "display:inline-flex;gap:6px;align-items:center", [logo("claude-color", 14), "Haiku 5.5"])),
+        r("Tools", el("span", "", ["Read, Write ", muted("· built in")])),
+        r("Instructions", "35 words"),
+        head("2 left to answer"),
+        el("div", `font:400 15px/22px var(--font-ui);color:${C.txt}`, "What starts it?"),
+        el("div", `font:400 15px/22px var(--font-ui);color:${C.txt}`, "What did it produce?"),
+      ]);
+    },
+    // 3. review in four groups, each line saying where it came from
+    review() {
+      const r = (l, v, src, ask) => el("div", `display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid ${C.line}`, [muted(l, "line-height:20px"), el("span", `font:400 15px/20px var(--font-ui);color:${ask ? C.mute : C.txt}`, v), ask ? el("span", `font:500 13px var(--font-ui);color:${C.txt};text-decoration:underline;text-underline-offset:3px`, "Answer") : muted(src)]);
+      dialog("Add an agent · Review", "Review", [
+        head("Setup"), r("Source", ".claude/agents/estate-letter-drafter.md", "From the file"), r("Harness", "Claude Code", "Session 8"), r("Model", "Haiku 5.5", "From the file"),
+        head("Work"), r("Starts", "When a calculation is saved", "You said"), r("Tools", "Read, Write", "From the file"),
+        head("Access"), r("Without asking", "acceptEdits", "Session 8"), r("Account", "Not shared", "You said"),
+        head("Output"), r("Made", "Not recorded", "", true),
+      ], { next: "Save" });
+    },
+    // 4. one question a screen, in the harness's own words
+    approvals() {
+      const opt = (on, name, plain) => el("div", `display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid ${C.line}`, [radio(on), el("div", "display:flex;flex-direction:column", [data(name), el("span", `font:400 15px/20px var(--font-ui);color:${C.txt}`, plain)])]);
+      dialog("Add an agent · Question 4 of 5", "What could it do without asking?", [
+        el("div", `display:flex;align-items:center;gap:6px;margin-bottom:8px`, [logo("claudecode-color", 14), muted("Claude Code's own modes. Session 8 used acceptEdits.")]),
+        opt(false, "default", "Asks before edits and commands"),
+        opt(true, "acceptEdits", "Edits files without asking. Other actions follow your rules."),
+        opt(false, "plan", "Reads and plans. Changes nothing."),
+        opt(false, "dontAsk", "Refuses anything not already allowed"),
+        opt(false, "bypassPermissions", "Never asks"),
+        opt(false, "Not shared", "You'd rather not say"),
+      ], { skip: true });
+    },
+    // 5. the tile and the panel lead with a summary; the detail opens on demand
+    tile(card, aside) {
+      const h3 = card.querySelector("h3");
+      const line = el("div", `display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font:400 13px/18px var(--font-ui);color:${C.txt2}`, [logo("claudecode-color", 16), "Claude Code", el("span", `color:${C.mute}`, "›"), logo("claude-color", 16), "Haiku 5.5", el("span", `color:${C.mute}`, "·"), "Used tools: Read files, Write files", el("span", `color:${C.txt};text-decoration:underline;text-underline-offset:3px;margin-left:4px`, "Show calls")]);
+      h3.parentElement.append(line);
+      const eb = card.querySelector('[data-testid$="eyebrow"]') || [...card.querySelectorAll("span")].find((s) => s.textContent.trim() === "Agent · Haiku 5.5"); if (eb) eb.textContent = "Agent · v1";
+      if (aside) {
+        const box = aside.getBoundingClientRect();
+        [...aside.children].forEach((c) => { c.style.visibility = "hidden"; });
+        const sec = (title, kids, first) => el("section", `padding:${first ? 4 : 18}px 0 18px;${first ? "" : `border-top:1px solid ${C.line}`}`, [el("h4", `margin:0 0 10px;font:500 15px/20px var(--font-ui);color:${C.txt}`, title)].concat(kids));
+        const r = (l, v, src) => el("div", `display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid ${C.line}`, [muted(l, "font-size:15px;line-height:20px"), el("span", "display:flex;flex-direction:column;align-items:flex-end", [el("span", `font:400 15px/20px var(--font-ui);color:${C.txt}`, v), muted(src, "font-size:12px;line-height:16px")])]);
+        const line = (t, m) => el("div", `font:400 15px/22px var(--font-ui);color:${m ? C.mute : C.txt};padding:3px 0`, t);
+        const link = (t) => el("span", `font:500 13px var(--font-ui);color:${C.txt};text-decoration:underline;text-underline-offset:3px`, t);
+        const panel = el("div", `position:fixed;left:${box.left}px;width:${box.width}px;top:186px;padding:0 16px;z-index:5`, [
+          el("div", "display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 0 16px", [el("div", "", [el("div", `font:500 17px/22px var(--font-ui);color:${C.txt}`, "Estate letter drafter"), muted("Agent 19 · v1 · Session 8")]), el("span", `height:32px;display:inline-flex;align-items:center;padding:0 12px;border-radius:6px;background:${C.btn};font:500 13px var(--font-ui);color:${C.txt}`, "Edit")]),
+          sec("Setup", [r("Harness", "Claude Code", "From Session 8"), r("Model", "Haiku 5.5", "From the file"), r("Tools", "Read, Write", "Built in")], true),
+          sec("Access", [line("Can change files in the letters folder"), line("Edits run without asking (acceptEdits)"), line("Network access not recorded", true)]),
+          sec("Work", [r("Starts", "When a calculation is saved", "You said"), r("Instructions", "35 words", ""), el("div", "padding-top:8px", link("Show the instructions"))]),
+          sec("Output", [line("Not recorded", true), el("div", "padding-top:6px", link("Answer"))]),
+          el("div", `padding:14px 0;border-top:1px solid ${C.line}`, link("3 more: uses, used by, linked text")),
+        ]);
+        document.body.append(panel);
+      }
+    },
+    // 5b. the calls, opened
+    calls(card) {
+      const link = [...card.querySelectorAll("span")].find((x) => x.textContent === "Show calls"); if (link) link.textContent = "Hide calls";
+      const row = (tool, what) => el("div", `display:grid;grid-template-columns:56px 1fr;gap:10px;padding:5px 0;border-top:1px solid ${C.line};font:400 13px/18px var(--font-ui)`, [el("span", `font:400 13px/18px var(--font-data);color:${C.txt}`, tool), el("span", `color:${C.txt2}`, what)]);
+      const box = el("div", `margin:8px 0 0;padding:6px 12px;background:${C.well};border:1px solid ${C.line};border-radius:8px`, [row("Read", "iht-desk-calculator.html"), row("Read", "estates/C-0147.json"), row("Write", "letters/C-0147.md"), row("Write", "letters/C-0152.md"), el("div", `padding:6px 0 2px;border-top:1px solid ${C.line};font:400 13px var(--font-ui);color:${C.mute}`, "4 calls, from the imported session")]);
+      card.querySelector("h3").parentElement.append(box);
+    },
+    // 6. a team starts from a layout and reads as sentences
+    team() {
+      const lay = (t, on) => el("span", `min-height:40px;display:flex;align-items:center;padding:6px 12px;border-radius:8px;font:400 13px/17px var(--font-ui);color:${C.txt};border:1px solid ${on ? C.sel : C.line}`, t);
+      const who = (t) => el("span", `display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;background:${C.btn};font:500 13px var(--font-ui);color:${C.txt};margin:0 2px`, t);
+      const s = (...k) => el("div", `font:400 15px/30px var(--font-ui);color:${C.txt};border-top:1px solid ${C.line};padding:3px 0`, k);
+      dialog("Add a team · Question 3 of 5", "How did they work together?", [
+        el("div", "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px", [lay("One after another"), lay("Work in parallel, then combine"), lay("A coordinator assigns the work"), lay("Delegate a task and return"), lay("Review and improve", true), lay("Discuss in one conversation")]),
+        el("span", `display:block;margin:10px 2px 4px;font:400 13px var(--font-ui);color:${C.txt};text-decoration:underline;text-underline-offset:3px`, "Describe it instead"),
+        head("What happens"),
+        s(who("Letter drafter"), " sends each letter to ", who("Compliance reviewer"), "."),
+        s(who("Compliance reviewer"), " sends rejected letters back to ", who("Letter drafter"), "."),
+        s("Stops after ", who("3 review cycles"), "."),
+        s("The output is ", who("Compliance reviewer"), "'s letter."),
+        el("span", `display:block;margin-top:8px;font:400 13px var(--font-ui);color:${C.mute}`, "+ Add a sentence"),
+      ], { skip: true });
+    },
+  };
+  window.AG = AG;
+})();

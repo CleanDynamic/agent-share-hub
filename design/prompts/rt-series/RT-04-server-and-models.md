@@ -8,6 +8,10 @@ Match `02-proposed-server.jpg` and `03-proposed-models.jpg`.
 
 Plan file. Record `AddToolDialog`'s five questions and each one's answer in the review. Record how `TOOL_DIALOG_COPY.questions` and the progression count are built.
 
+## Part 0b: what comes later
+
+AG-06 (agents and teams series) splits a connection into four parts: how it was called, what it went through, where it ran and how it signed in. Keep this prompt's screen as it is. Store `server` and `models` so AG-06 can add the four fields beside them without moving them, and do not add new values to `ToolConnection`.
+
 ## Part 1: which server
 
 - On "How was it connected?", with MCP server chosen, add a "Which server" row under "Where the server ran". It is a field:
