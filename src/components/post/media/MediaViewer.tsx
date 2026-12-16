@@ -19,12 +19,14 @@ import { FIGTREE } from "@/lib/theme/type";
 import { AltSheet } from "./AltSheet";
 import { badgeStyle, tileKind, tileLabel } from "./GridTile";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
+import type { ViewerLayout } from "./viewerDev";
+import { VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE } from "./viewerRecipe";
 
 export const VIEWER_COPY = { close: "Close", previous: "Previous picture", next: "Next picture", title: "Pictures" } as const;
 
-/** A swipe moves when it goes this far sideways; down this far, it closes. */
-const SWIPE = 50;
-const ROUND = 44;
+/** A swipe moves when it goes this far sideways; down this far, it closes. PV-00: the measures live in `viewerRecipe`. */
+const SWIPE = VIEWER_SWIPE;
+const ROUND = VIEWER_ROUND;
 
 export interface ViewerItem {
   attrs: PostMediaAttrs;
@@ -37,6 +39,8 @@ export interface ViewerRequest {
   srcByPath: MediaSrcMap;
   /** Where focus goes back to. */
   returnTo: HTMLElement | null;
+  /** PV-00: the layout a development link asked for (`?viewer=`); absent, the window's width decides. */
+  layout?: ViewerLayout;
 }
 
 const ViewerContext = createContext<((request: ViewerRequest) => void) | null>(null);
@@ -99,6 +103,7 @@ export function MediaViewer({ request, onClose }: { request: ViewerRequest | nul
         <Dialog.Content
           aria-describedby={undefined}
           data-testid="media-viewer"
+          data-viewer-layout={request?.layout}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             back.current?.focus();
@@ -146,7 +151,7 @@ function Body({ request, onClose }: { request: ViewerRequest; onClose: () => voi
         const dx = event.clientX - from.x;
         const dy = event.clientY - from.y;
         if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-        else if (dy > SWIPE * 1.6 && dy > Math.abs(dx)) onClose();
+        else if (dy > VIEWER_SWIPE_CLOSE && dy > Math.abs(dx)) onClose();
       }}
       style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", touchAction: "pan-y" }}
     >

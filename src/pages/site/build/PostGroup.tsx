@@ -13,17 +13,18 @@
    head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. BP-01: the group opens by default at every width,
    and a fold lasts for this visit only: nothing is stored. */
 
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
 import { FramePieces } from "@/pages/site/compose/framePieces";
 import { WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "@/pages/site/compose/workstreamRecipes";
-import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
+import { MediaViewerProvider, useMediaViewer, type ViewerItem } from "@/components/post/media/MediaViewer";
+import { viewerDevOf } from "@/components/post/media/viewerDev";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
 import { Glyph } from "@/components/brand/Glyph";
 import { FOLD } from "@/lib/build/buildMotion";
 import type { Post, ThreadInline } from "@/lib/build/thread";
-import { postPlainText } from "@/lib/build/thread";
+import { mediaAttrsOf, postPlainText, toGrids } from "@/lib/build/thread";
 import { prefersReducedMotion, STANDARD } from "@/lib/theme/motion";
 import { size, space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
@@ -62,6 +63,31 @@ export function postTitleOf(posts: readonly Post[]): string {
   return "";
 }
 
+/** Every picture of the build's posts, in the order the post shows them. */
+function postPictures(thread: BuildThreadView): ViewerItem[] {
+  return thread.posts.flatMap((post) =>
+    toGrids({ type: "doc", content: post.content }).content.flatMap((block) =>
+      block.type === "postMediaGrid" ? block.content.map((node) => mediaAttrsOf(node)).map((attrs) => ({ attrs, media: thread.mediaById.get(attrs.mediaId) })) : [],
+    ),
+  );
+}
+
+/** PV-00 Part 3: `?viewer=phone|desktop&at=<index>`, development builds only, opens the viewer on that item as the page loads. */
+function ViewerDevOpen({ thread }: { thread: BuildThreadView }) {
+  const open = useMediaViewer();
+  useEffect(() => {
+    if (!import.meta.env.DEV || !open) return;
+    const asked = viewerDevOf(window.location.search);
+    if (!asked) return;
+    const items = postPictures(thread);
+    if (items.length === 0) return;
+    open({ items, index: Math.min(asked.at, items.length - 1), srcByPath: thread.srcByPath, returnTo: null, layout: asked.layout });
+    // Once, as the page loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  return null;
+}
+
 /** The part group's recipe with its padding as four sides (the part's: its own 13 above and below, `space[4]` at the sides), so a phone's zero replaces each one. */
 const { padding: PART_PAD, ...PART_GROUP } = WORKSTREAM_GROUP;
 const GROUP: CSSProperties = { ...PART_GROUP, gap: 0, paddingTop: PART_PAD, paddingBottom: PART_PAD, paddingLeft: space[4], paddingRight: space[4] };
@@ -89,6 +115,7 @@ export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps
   const posts = (
     <MediaViewerProvider>
       <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
+      {import.meta.env.DEV ? <ViewerDevOpen thread={thread} /> : null}
     </MediaViewerProvider>
   );
 
