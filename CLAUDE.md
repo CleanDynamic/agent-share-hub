@@ -58,3 +58,7 @@ The prompts **ST-00 to ST-05** are in `design/prompts/st-series/`: `README.md` h
 ## VW series (viewers and their one panel)
 
 The prompts **VW-00 to VW-08** are in `design/prompts/vw-series/`: `README.md` holds the order, the rules and the decisions, and each prompt is `VW-nn-<name>.md`. They run only after PV-05 and ST-03 have merged. VW-01 replaces the PV and ST panels with the one panel: where the PV or ST references describe a panel or phone block, `design/reference/viewers/` wins. When asked to run "VW-01", "vw 1" or similar, open the file with that number and follow it. The reference (the panel, the comment box, the six new viewers, films and pictures) is `design/reference/viewers/`.
+
+## LG series (logos)
+
+The prompts **LG-00 to LG-04** are in `design/prompts/lg-series/`: `README.md` holds the order and the rules, and each prompt is `LG-nn-<name>.md`. When asked to run "LG-01", "lg 1" or similar, open the file with that number and follow it. The reference (`logos.csv` with every tool, model maker and stack entry, the 83 new SVG files, pictures, licences and the rows still missing) is `design/reference/logos/`.
