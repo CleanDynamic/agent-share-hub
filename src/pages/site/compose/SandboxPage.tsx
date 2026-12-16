@@ -672,6 +672,14 @@ function SandboxPageBody() {
   }, [madeFiles, madeNames]);
   /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
   const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  /** WD-07: the files steps made, for a dataset taken from an earlier step. */
+  const earlierOutputs = useMemo(
+    () =>
+      flatten(steps).flatMap((step) =>
+        (groupOutputsByStep[step.id] ?? []).map((output) => ({ id: output.id, name: output.name, from: `${step.number} · ${step.title ?? step.defaultTitle}` })),
+      ),
+    [steps, groupOutputsByStep],
+  );
   /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
   const builtBySessionKey = useMemo(() => Object.fromEntries(builtBySession(tree, steps)), [tree, steps]);
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
@@ -3399,7 +3407,7 @@ function SandboxPageBody() {
         onAdd={(input) => void stepOf.sourceTile(ADDED.systemPrompt)((session) => prompts.addSystemPromptTile({ ...input, session }))}
       />
       <AddRetrievalDialog open={addRetrievalOpen} onOpenChange={setAddRetrievalOpen} onAdd={(input) => void stepOf.sourceTile(ADDED.retrieval)((session) => prompts.addRetrievalTile({ ...input, session }))} />
-      <AddDatasetDialog open={addDatasetOpen} onOpenChange={setAddDatasetOpen} onAdd={(input) => void stepOf.sourceTile(ADDED.dataset)((session) => prompts.addDatasetTile({ ...input, session }))} />
+      <AddDatasetDialog open={addDatasetOpen} onOpenChange={setAddDatasetOpen} earlier={earlierOutputs} onAdd={(input) => void stepOf.sourceTile(ADDED.dataset)((session) => prompts.addDatasetTile({ ...input, session }))} />
       <AddRepoDialog open={addRepoOpen} onOpenChange={setAddRepoOpen} inBuild={inBuild} onAdd={(input) => void stepOf.sourceTile(ADDED.repo)((session) => prompts.addRepoTile({ ...input, session }))} />
       <AddManualStepDialog
         open={Boolean(addManualOpen)}

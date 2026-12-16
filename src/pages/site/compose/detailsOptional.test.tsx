@@ -2,14 +2,14 @@
 // are what the modal's Edit mode saves through); the tile's own window draws the rows, closed, each saying what it holds, and
 // writes the keys each owns when Save is pressed. Details only reads them now (CA-18 P3).
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import type { DetailsHandlers } from "./DetailsPanel";
-import { agentRows, checkRows, codeRows, datasetRows, promptRows, repoRows, resultRows, systemPromptRows, toolRows } from "./detailsOptional";
+import { agentRows, checkRows, codeRows, promptRows, repoRows, resultRows, systemPromptRows, toolRows } from "./detailsOptional";
 import { resolveView } from "./detailsView";
 import { TileEditDialog } from "./TileEditDialog";
 import { fieldNames, placeNamed } from "./optionalKit";
@@ -105,18 +105,15 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(resultRows({ caption: "As printed" }).map((r) => [r.name, r.summary])).toEqual([["Caption", "As printed"]]);
   });
 
-  it("a system prompt, a dataset and a repository", () => {
+  it("a system prompt and a repository", () => {
     expect(systemPromptRows({ text: "Use {tone}", version: "v2", model: "Opus 5.5" }).map((r) => [r.name, r.summary])).toEqual([["Model", "Opus 5.5"], ["Version", "v2"], ["Variables", "{tone}"]]);
-    expect(datasetRows({ description: "d", format: "CSV", record_count: 1200, columns: ["a", "b"] }).map((r) => [r.name, r.summary]).slice(0, 3)).toEqual([["Format", "CSV"], ["Record count", "1,200"], ["Columns", "a, b"]]);
-    expect(datasetRows({ description: "d", use: "retrieval", chunk_strategy: "By paragraph", chunk_size: 512 }).map((r) => r.name)).toContain("Chunking");
-    expect(datasetRows({ description: "d", use: "training" }).map((r) => r.name)).not.toContain("Chunking");
     expect(repoRows({ url: "github.com/acme/shop", ownership: "third_party", pin: { kind: "tag", value: "v1" } }).map((r) => r.name)).toEqual(["Pinned version", "Path", "Modifications", "Key files", "How to use it"]);
     expect(repoRows({ url: "github.com/me/mine", ownership: "owned" }).map((r) => r.name)).not.toContain("Modifications");
     expect(repoRows({ url: "not a url" })).toEqual([]);
   });
 
   it("a row with nothing in it has no summary", () => {
-    for (const rows of [promptRows({}, "x"), agentRows({}, false), checkRows({}), toolRows({}), codeRows({}), resultRows({}), systemPromptRows({ text: "x" }), datasetRows({ description: "d" }), repoRows({ url: "github.com/a/b" })]) {
+    for (const rows of [promptRows({}, "x"), agentRows({}, false), checkRows({}), toolRows({}), codeRows({}), resultRows({}), systemPromptRows({ text: "x" }), repoRows({ url: "github.com/a/b" })]) {
       for (const r of rows) expect(r.summary, r.name).toBeNull();
     }
   });
@@ -246,25 +243,19 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(props.onExtras).toHaveBeenLastCalledWith("sp", { scope: "all" });
   });
 
-  it("a dataset asks Description and Use first, then Format, Record count, Columns, Source, Sample records and Licence", () => {
-    const { props } = windowFor([node("ds", "dataset", { step: true, description: "Tickets", use: "evaluation", format: "CSV" }, { title: "Tickets" })], "ds");
-    expect((screen.getByLabelText(/^Description/) as HTMLTextAreaElement).value).toBe("Tickets");
-    // SW-10: Use and Format hold values, so they come first; Source is the main input.
-    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence"]);
-    expect(within(row("Format")).getByDisplayValue("CSV")).toBeTruthy();
-    openRow("Use");
-    expect(screen.getByRole("button", { name: "Evaluation" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
-    save();
-    expect(props.onExtras).toHaveBeenCalledWith("ds", { use: "retrieval" });
+  it("a dataset asks its use, its role and what it holds, and writes each change as it is typed (WD-07)", async () => {
+    const { props } = windowFor([node("ds", "dataset", { step: true, description: "Tickets", use: "evaluation", source: "https://example.com/a.csv", format: "CSV" }, { title: "Tickets" })], "ds");
+    expect((screen.getByLabelText(/^What is this data/) as HTMLTextAreaElement).value).toBe("Tickets");
+    expect(screen.getByRole("radio", { name: "Evaluation" }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByLabelText("Format") as HTMLInputElement).value).toBe("CSV");
+    fireEvent.click(screen.getByRole("radio", { name: "Retrieval" }));
+    await waitFor(() => expect(props.onExtras).toHaveBeenCalledWith("ds", expect.objectContaining({ use: "retrieval" })));
   });
 
-  it("a dataset's record count takes digits only and is saved as a number", () => {
-    const { props } = windowFor([node("ds", "dataset", { step: true, description: "d" })], "ds");
-    openRow("Record count");
-    fireEvent.change(screen.getByRole("textbox", { name: "Record count" }), { target: { value: "1,2x00" } });
-    save();
-    expect(props.onExtras).toHaveBeenCalledWith("ds", { record_count: 1200 });
+  it("a dataset's record count takes digits only and is saved as a number", async () => {
+    const { props } = windowFor([node("ds", "dataset", { step: true, description: "d", source: "https://example.com/a.csv" })], "ds");
+    fireEvent.change(screen.getByLabelText("Record count"), { target: { value: "1,2x00" } });
+    await waitFor(() => expect(props.onExtras).toHaveBeenCalledWith("ds", expect.objectContaining({ record_count: 1200 })));
   });
 
   it("a repository asks URL, Ownership and Description first, and what GitHub said is read, not asked", () => {
@@ -307,11 +298,10 @@ describe("a system prompt, a dataset and a GitHub repository in their windows (C
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
   });
 
-  it("each is renamed from its Name field, through onRename", () => {
+  it("each is renamed from its Name field, through onRename", async () => {
     const { props } = windowFor([node("ds", "dataset", { step: true, description: "d" }, { title: "Tickets" })], "ds");
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Support tickets" } });
-    save();
-    expect(props.onRename).toHaveBeenCalledWith("ds", "Support tickets");
+    await waitFor(() => expect(props.onRename).toHaveBeenCalledWith("ds", "Support tickets"));
   });
 });
 

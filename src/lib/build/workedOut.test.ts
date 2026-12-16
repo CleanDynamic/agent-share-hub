@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countsRows, datasetFileFacts, datasetFormatOf, resultKindOfFile, tableRowCount } from "./workedOut";
+import { countsRows, datasetFileFacts, datasetFormatOf, guessColumnType, resultKindOfFile, sampleCells, tableCells, tableLine, tableRowCount } from "./workedOut";
 
 describe("workedOut (SW-10 P2)", () => {
   it("names a dataset's format from its ending, then its type, then the ending in capitals", () => {
@@ -22,8 +22,31 @@ describe("workedOut (SW-10 P2)", () => {
   });
 
   it("reads a CSV's rows, and only a format for anything else", async () => {
-    expect(await datasetFileFacts(new File(["a\n1\n2\n"], "x.csv"))).toEqual({ format: "CSV", records: 2 });
-    expect(await datasetFileFacts(new File(["{}"], "x.json"))).toEqual({ format: "JSON", records: null });
+    expect(await datasetFileFacts(new File(["a\n1\n2\n"], "x.csv"))).toEqual({ format: "CSV", records: 2, columns: ["a"], columnTypes: ["number · inferred"], sample: ["1", "2"] });
+    expect(await datasetFileFacts(new File(["{}"], "x.json"))).toEqual({ format: "JSON", records: null, columns: [], columnTypes: [], sample: [] });
+  });
+
+  it("reads a table's header, a guess at each column's type and its first three rows", async () => {
+    const rows = ["id,subject,team,opened", ...Array.from({ length: 8 }, (_, i) => `T-${i},"Refund, not received ${i}",${i % 2 ? "billing" : "delivery"},2026-11-0${i + 1}`)].join("\n");
+    const facts = await datasetFileFacts(new File([rows], "tickets.csv"));
+    expect(facts.records).toBe(8);
+    expect(facts.columns).toEqual(["id", "subject", "team", "opened"]);
+    expect(facts.columnTypes).toEqual(["text", "text", "category · inferred", "date · inferred"]);
+    expect(facts.sample).toHaveLength(3);
+    expect(sampleCells(facts.sample[0])).toEqual(["T-0", "Refund, not received 0", "delivery", "2026-11-01"]);
+  });
+
+  it("reads a TSV by its tabs and cuts a long cell", async () => {
+    const facts = await datasetFileFacts(new File([`a\tb\n1\t${"x".repeat(150)}\n`], "x.tsv"));
+    expect(facts.columns).toEqual(["a", "b"]);
+    expect(sampleCells(facts.sample[0])[1]).toHaveLength(100);
+  });
+
+  it("splits cells outside quotes, and writes them back", () => {
+    expect(tableCells('a,"b,""c""",d\n\n1,2,3', ",", 5)).toEqual([["a", 'b,"c"', "d"], ["1", "2", "3"]]);
+    expect(tableLine(["a", 'b,"c"'])).toBe('a,"b,""c"""');
+    expect(guessColumnType(["1", "2.5"])).toBe("number · inferred");
+    expect(guessColumnType([])).toBe("text");
   });
 
   it("gives a result's kind from its file", () => {

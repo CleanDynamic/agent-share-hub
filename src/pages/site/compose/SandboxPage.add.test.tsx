@@ -234,7 +234,9 @@ describe.each([
   it("a dataset added from the menu is drawn as a tile with its description", async () => {
     const dialog = await addFrom(/^Dataset/, /dataset/i);
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Tickets" } });
-    fireEvent.change(dialog.getByLabelText("Description"), { target: { value: "Support tickets from 2025" } });
+    // WD-07: a dataset needs a name and a source, never a description; this one is recorded without sharing its data.
+    fireEvent.click(dialog.getByRole("radio", { name: /Record without sharing data/ }));
+    fireEvent.change(dialog.getByLabelText("What is this data, and what did you use it for here?"), { target: { value: "Support tickets from 2025" } });
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
     const tile = await screen.findByRole("group", { name: /^Step \d+: Tickets$/ }, { timeout: 5_000 });
     expect(within(tile).getByTestId("dataset-description").textContent).toBe("Support tickets from 2025");
