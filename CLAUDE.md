@@ -74,3 +74,7 @@ The prompts **AG-00 to AG-09** are in `design/prompts/ag-series/`: `README.md` h
 ## CL series (classification)
 
 The prompts **CL-00 to CL-11** are in `design/prompts/cl-series/`: `README.md` holds the order, the rules, the decisions and the words it changes, and each prompt is `CL-nn-<name>.md`. CL-00 to CL-05 can run now; CL-06 onward run only after AG-09 has merged. When asked to run "CL-01", "cl 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real screens, the measures, the merged register of every value, the rule tests, the overlay source and the two audits behind it) is `design/reference/classification/`.
+
+## CM series (community)
+
+The prompts **CM-00 to CM-11** are in `design/prompts/cm-series/`: `README.md` holds the loop, the order, the rules, the decisions and the words it changes, and each prompt is `CM-nn-<name>.md`. They run after CS-16; the parts that read CS-07, CS-08 and CS-10's columns stay off until those migrations are applied. When asked to run "CM-01", "cm 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real community pages, the sample community, the measures, the overlay source and walk, and the report behind it) is `design/reference/community/`.
