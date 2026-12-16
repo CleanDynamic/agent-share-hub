@@ -51,7 +51,8 @@ describe("the list", () => {
     for (const label of [MANUAL_DIALOG_COPY.where, MANUAL_DIALOG_COPY.whatWasDone, MANUAL_DIALOG_COPY.picture]) has("manual", label);
     for (const label of [RESULT_DIALOG_COPY.outputType, RESULT_DIALOG_COPY.url, RESULT_DIALOG_COPY.picturesHead, RESULT_DIALOG_COPY.caption]) has("result", label);
     for (const label of [SYSTEM_PROMPT_DIALOG_COPY.name, SYSTEM_PROMPT_DIALOG_COPY.text, SYSTEM_PROMPT_DIALOG_COPY.appliesTo, SYSTEM_PROMPT_DIALOG_COPY.model, SYSTEM_PROMPT_DIALOG_COPY.version, SYSTEM_PROMPT_DIALOG_COPY.variables]) has("system_prompt", label);
-    for (const label of [DATASET_DIALOG_COPY.name, DATASET_DIALOG_COPY.description, DATASET_DIALOG_COPY.use, DATASET_DIALOG_COPY.format, DATASET_DIALOG_COPY.records, DATASET_DIALOG_COPY.columns, DATASET_DIALOG_COPY.source, DATASET_DIALOG_COPY.sample, DATASET_DIALOG_COPY.licence, DATASET_DIALOG_COPY.chunking]) has("dataset", label);
+    // WD-08: Details reads a dataset as the reader window does; its groups are the window's.
+    for (const label of [DATASET_DIALOG_COPY.groupStructure, DATASET_DIALOG_COPY.groupRebuild, DATASET_DIALOG_COPY.sample]) has("dataset", label);
     for (const label of [REPO_DIALOG_COPY.url, REPO_DIALOG_COPY.ownership, REPO_DIALOG_COPY.description, REPO_DIALOG_COPY.thirdParty, REPO_DIALOG_COPY.pinned, REPO_DIALOG_COPY.path, REPO_DIALOG_COPY.modifications, REPO_DIALOG_COPY.keyFiles, REPO_DIALOG_COPY.run]) has("repo", label);
     for (const label of [FULL_PROMPT_COPY.prompt, FULL_PROMPT_COPY.response, FULL_PROMPT_COPY.modelSettings, FULL_PROMPT_COPY.variables]) has("prompt", label);
   });

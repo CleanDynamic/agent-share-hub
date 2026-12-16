@@ -53,7 +53,9 @@ const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt"
 
 /** WD-07: Details' dataset section, and the field of the dataset window that holds it. */
 const DATASET_WINDOW_AS: Record<string, string> = {
-  Description: "What is this data, and what did you use it for here?",
+  Summary: "Role",
+  Gaps: "Rebuild and reuse",
+  "What it is and how it was used": "What is this data, and what did you use it for here?",
   Use: "Role",
   Licence: "Terms",
   "Sample records": "Publish this row",

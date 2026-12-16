@@ -12,7 +12,7 @@ Branch `wd-08-dataset-reader` (pushed as `claude/upbeat-knuth-fylwou`). Pictures
 - Unit reads "rows", not "tickets": the stored data has no unit word (the builder window says rows too).
 - Access "Not shared" is on the first line and in its row, so the gaps line leaves it out (as the picture does); Not applicable chunking draws no row.
 - The footer in the dev demo reads Done: the demo has no reader kit, so no comment count or Suggest an edit. The real build page gives both.
-- Details on the composer remains the read-only list WD-07 left; the window is the only reader surface changed.
+- Details (1024 and up) reads the same model through `tileSections.ts`'s dataset sections: Summary, Gaps, What it is and how it was used, Structure, Sample records, Rebuild and reuse. The old Format, Record count, Columns, Licence and Chunking sections are folded into those; two tests that named them were updated.
 
 ## Checks
 A-31 gaps visible: holds. A-32 prose as text: holds. A-33 values match the file: holds (read from the stored file facts; never re-derived here).
@@ -21,3 +21,5 @@ A-31 gaps visible: holds. A-32 prose as text: holds. A-33 values match the file:
 ## Follow-up
 - The text-style census (`windowType.test.tsx`) allows six styles: the structure line is 17/500 (as the builder's) and field names are 13 mono (as the sample table), in `datasetParts.tsx` too, so the builder window shares both. All three dataset-reader states pass; the dataset-builder census now passes too.
 - Still failing and not from this prompt: `windowShell.test.tsx` "'ModalShell (adding)': the title is 20/500" (the WD-07 adding window).
+
+- Failing before this change too: `readerSessions.test.tsx` (CS-02 badge), `TileOptions.test.tsx`, `wholeTile.test.tsx`, `sessionNumbers.test.ts`.
