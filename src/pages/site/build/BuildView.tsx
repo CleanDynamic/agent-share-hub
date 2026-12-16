@@ -695,14 +695,11 @@ function Hero({
 }
 
 /**
- * Synth 08: the head of the main panel. The build's title is the page's h1, Geist Serif 31/36; under it the maker ("Sun Tzu"
- * 15/600, then "@suntzu · published 19 Nov" 15 Text 3) and, for a rebuild, its source; at the right the actions, which wrap
- * under the title below 1101 and run full width on a phone, Rebuild first.
+ * The builder's byline, as the title block draws it: the avatar, the name, "@handle · posted 6 Oct", the contributors and Follow.
+ * PV-04: one component, so the desktop picture viewer's panel draws the same line.
  */
-function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHeroView; thread?: BuildThreadView; actions: BuildActionsView; phone: boolean; announce: (text: string) => void }) {
-  const { maker } = hero;
+export function BuildByline({ maker, thread, phone, flush = false }: { maker?: BuildHeroView["maker"]; thread?: BuildThreadView; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean }) {
   const follow = thread?.follow;
-  const rebuilt = Boolean(hero.credit.rebuiltFrom);
   const handle = (maker?.handle ?? "").trim();
   const name = (maker?.name ?? "").trim() || handle || "";
   const profileHref = handle ? `/profile/${encodeURIComponent(handle)}` : null;
@@ -717,6 +714,35 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
     <span data-testid="build-author-name">{name}</span>
   );
   return (
+    <>
+      {name || handle || published ? (
+        <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: flush ? 0 : 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
+          {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
+          {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
+          <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
+            {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
+            {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
+            {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
+          </span>
+          {follow ? (
+            <Button data-testid="build-follow" variant="secondary" size={phone ? 44 : 32} fontSize={13} disabled={follow.busy} onClick={follow.onToggle} style={{ marginLeft: "auto" }}>
+              {follow.following ? "Following" : "Follow"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Synth 08: the head of the main panel. The build's title is the page's h1, Geist Serif 31/36; under it the maker ("Sun Tzu"
+ * 15/600, then "@suntzu · published 19 Nov" 15 Text 3) and, for a rebuild, its source; at the right the actions, which wrap
+ * under the title below 1101 and run full width on a phone, Rebuild first.
+ */
+function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHeroView; thread?: BuildThreadView; actions: BuildActionsView; phone: boolean; announce: (text: string) => void }) {
+  const rebuilt = Boolean(hero.credit.rebuiltFrom);
+  return (
     <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: phone ? "column" : "row", flexWrap: phone ? "nowrap" : "wrap", alignItems: phone ? "stretch" : "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 320px", minWidth: 0 }}>
@@ -726,22 +752,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
           {rebuilt ? <p style={{ ...text(13, 400, t.label), margin: 0 }}><Credit credit={hero.credit} /></p> : null}
           <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
-          {name || handle || published ? (
-            <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
-              {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
-              {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
-              <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
-                {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
-                {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
-                {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
-              </span>
-              {follow ? (
-                <Button data-testid="build-follow" variant="secondary" size={phone ? 44 : 32} fontSize={13} disabled={follow.busy} onClick={follow.onToggle} style={{ marginLeft: "auto" }}>
-                  {follow.following ? "Following" : "Follow"}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <BuildByline maker={hero.maker} thread={thread} phone={phone} />
           </TitleFold>
         </div>
         <ActionDock actions={actions} phone={phone} announce={announce} inline />
@@ -907,13 +918,13 @@ function DesktopBuild(props: BuildViewProps) {
           {post && steps ? (
             <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
               {title}
-              <PostGroup thread={post} phone={false} />
+              <PostGroup thread={post} phone={false} byline={<BuildByline maker={hero.maker} thread={post} phone={false} flush />} />
               <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn />
             </div>
           ) : (
             <>
               {title}
-              {post ? <PostGroup thread={post} phone={false} /> : null}
+              {post ? <PostGroup thread={post} phone={false} byline={<BuildByline maker={hero.maker} thread={post} phone={false} flush />} /> : null}
               {steps ? <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn /> : null}
             </>
           )}

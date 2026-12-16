@@ -10,8 +10,8 @@
 // PV-01: a press can open the build's items rather than its own grid's. Where a `ViewerBuildProvider` gives a post its
 // build's items (`viewerItemsOf`: every picture the post shows, then the Map), a grid opens them on the picture pressed,
 // through `open({ build, items, index, srcByPath, returnTo })`. The old grid request still works for every caller not
-// yet moved (PV-06 moves the rest). Until PV-02 and PV-04 draw the new layouts, the body shows a build's pictures and
-// leaves its Map out.
+// yet moved (PV-06 moves the rest). A build's request draws the phone layout below 768 (PV-02, `PhoneViewer`) and the
+// desktop layout from 768 (PV-04, `DesktopViewer`); a grid's own request still draws the body below.
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -30,6 +30,7 @@ import { badgeStyle, tileKind, tileLabel } from "./GridTile";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import type { ViewerLayout } from "./viewerDev";
 import { VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE } from "./viewerRecipe";
+import { DesktopViewer } from "./DesktopViewer";
 import { PhoneViewer } from "./PhoneViewer";
 import { drawnRequest, isBuildRequest, type BuildViewerRequest, type OpenViewerRequest, type ViewerBuild } from "./viewerRequest";
 
@@ -74,6 +75,10 @@ export interface ViewerBuildValue {
   rebuildCount?: number;
   /** PV-03: draws the build's own Map, the last item. Absent: the Map's place stays empty. */
   renderMap?: (args: { phone: boolean }) => ReactNode;
+  /** PV-04: the builder's byline, the first line of the desktop panel. */
+  byline?: ReactNode;
+  /** PV-04: the build's comments section, the foot of the desktop panel. */
+  renderComments?: () => ReactNode;
 }
 
 const ViewerBuildContext = createContext<ViewerBuildValue | null>(null);
@@ -148,6 +153,12 @@ export function MediaViewer({ request, build = null, onClose }: { request: Viewe
   const live = useViewerBuild();
   /* PV-02: below 768, or where a development link asked for it, a build's request draws the phone layout. */
   const phone = Boolean(request && build && (build.layout ? build.layout === "phone" : narrow));
+  /* PV-04: from 768 a build's request draws the desktop layout, which fades out on Escape before it closes. */
+  const desktop = Boolean(request && build && !phone);
+  const fade = useRef<(() => void) | null>(null);
+  const registerClose = useCallback((close: (() => void) | null) => {
+    fade.current = close;
+  }, []);
   return (
     <Dialog.Root open={Boolean(request)} onOpenChange={(open) => (open ? undefined : onClose())}>
       <Dialog.Portal>
@@ -155,14 +166,22 @@ export function MediaViewer({ request, build = null, onClose }: { request: Viewe
           aria-describedby={undefined}
           data-testid="media-viewer"
           data-viewer-layout={request?.layout}
+          onEscapeKeyDown={(event) => {
+            if (!desktop || !fade.current) return;
+            event.preventDefault();
+            fade.current();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             back.current?.focus();
           }}
-          style={{ position: "fixed", inset: 0, zIndex: 60, background: phone ? "transparent" : VIEWER_SCRIM, outline: "none" }}
+          data-viewer-shape={phone ? "phone" : desktop ? "desktop" : undefined}
+          style={{ position: "fixed", inset: 0, zIndex: 60, background: phone || desktop ? "transparent" : VIEWER_SCRIM, outline: "none" }}
         >
           {request && build && phone ? (
             <PhoneViewer request={build} build={live} onClose={onClose} renderMap={live?.renderMap ? () => live.renderMap?.({ phone: true }) : undefined} />
+          ) : request && build ? (
+            <DesktopViewer request={build} build={live} onClose={onClose} registerClose={registerClose} renderMap={live?.renderMap ? () => live.renderMap?.({ phone: false }) : undefined} />
           ) : request ? (
             <Body key={request.index} request={request} onClose={onClose} />
           ) : null}

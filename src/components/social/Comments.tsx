@@ -125,12 +125,14 @@ export interface CommentsProps {
   request: CommentRequest | null;
   /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
   onCommentGone?: () => void;
+  /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
+  id?: string;
 }
 
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, id = "comments" }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -307,14 +309,14 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
 
   return (
     <section
-      id="comments"
+      id={id}
       ref={sectionRef}
-      aria-labelledby="comments-heading"
+      aria-labelledby={`${id}-heading`}
       data-testid="comments"
       style={{ display: "flex", flexDirection: "column", gap: SPACE.md, scrollMarginTop: SPACE.md }}
     >
       {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. */}
-      <h2 id="comments-heading" style={{ fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text, margin: 0 }}>
+      <h2 id={`${id}-heading`} style={{ fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text, margin: 0 }}>
         {pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments"}
       </h2>
 

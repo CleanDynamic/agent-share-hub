@@ -92,6 +92,11 @@ export const VIEWER_DESKTOP = {
   commentsBelow: 16,
   /** The counter "2 / 5", from the stage's top. */
   counterTop: 16,
+  /** PV-05: the Map card in the stage: this at the sides, at the top and at the bottom, and this padding inside. */
+  mapSide: 48,
+  mapTop: 72,
+  mapBottom: 32,
+  mapPadding: 16,
 } as const;
 
 /** The timings: each change 200 to 300 ms in the composer's easing (`STANDARD`); under reduced motion, none. */

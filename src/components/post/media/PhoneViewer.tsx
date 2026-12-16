@@ -11,7 +11,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Glyph } from "@/components/brand/Glyph";
@@ -22,8 +22,6 @@ import type { GalleryMedia } from "@/lib/build";
 import { PostBody, StepLine } from "@/components/post/PostBody";
 import { postType } from "@/components/post/postType";
 import { TextBox } from "@/components/social/commentControls";
-import { useBuildLike } from "@/components/social/useBuildLike";
-import { useSaveAndShare } from "@/components/social/useSaveAndShare";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendComment, bumpPartCount } from "@/hooks/useBuildComments";
 import { updateEngagement } from "@/hooks/useEngagement";
@@ -42,6 +40,7 @@ import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import { VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_PHONE, VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE, VIEWER_TIMING } from "./viewerRecipe";
 import type { BuildViewerRequest } from "./viewerRequest";
 import type { ViewerBuildValue } from "./MediaViewer";
+import { useViewerActions, type ViewerActions } from "./useViewerActions";
 
 export const PHONE_VIEWER_COPY = {
   title: "Pictures",
@@ -62,19 +61,8 @@ export const PHONE_VIEWER_COPY = {
 
 const P = VIEWER_PHONE;
 
-/** What each item needs of the build's actions: one set for the whole viewer, so a press is the same on every item. */
-export interface PhoneActions {
-  commentCount: number | null;
-  rebuildCount: number;
-  likes: number | null;
-  liked: boolean;
-  saved: boolean;
-  onComment: () => boolean;
-  onRebuild: () => void;
-  onLike: () => void;
-  onSave: () => void;
-  onShare: () => void;
-}
+/** PV-04: the actions are shared with the desktop layout (`useViewerActions`). */
+export type PhoneActions = ViewerActions;
 
 const noMotion = () => prefersReducedMotion();
 const ms = (n: number) => (noMotion() ? 0 : n);
@@ -453,9 +441,6 @@ function PictureRef({ refTo, render, onAlt, item, fill }: { refTo: React.Mutable
 /* ── The viewer ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function PhoneViewer({ request, build, onClose, renderMap }: { request: BuildViewerRequest; build: ViewerBuildValue | null; onClose: () => void; renderMap?: (item: ViewerBuildItem) => ReactNode }) {
-  const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
   const items = request.items;
   const count = items.length;
   const [index, setIndex] = useState(() => Math.max(0, Math.min(count - 1, request.index)));
@@ -469,36 +454,7 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
   const track = useRef<HTMLDivElement | null>(null);
 
   /* The build's actions, each through the hook the build page uses. */
-  const live = build?.engagement ?? null;
-  const own = { id: request.build.id, slug: request.build.slug, title: request.build.title };
-  const saveShare = useSaveAndShare(own, live?.saved ?? false);
-  const like = useBuildLike(own, live?.counts ?? null, live?.liked ?? false, saveShare.signIn, saveShare.refused);
-  const actions = useMemo<PhoneActions | null>(
-    () =>
-      live
-        ? {
-            commentCount: live.counts?.comments ?? null,
-            rebuildCount: build?.rebuildCount ?? 0,
-            likes: like.likes,
-            liked: like.liked,
-            saved: saveShare.saved,
-            onComment: () => {
-              if (!isLoggedIn) {
-                saveShare.signIn();
-                return false;
-              }
-              return true;
-            },
-            onRebuild: () => navigate(isLoggedIn ? `/rebuild/${request.build.slug}` : `/login?redirect=${encodeURIComponent(`/rebuild/${request.build.slug}`)}`),
-            onLike: () => void like.toggleLike(),
-            onSave: () => void saveShare.toggleSave(),
-            onShare: () => void saveShare.share(),
-          }
-        : null,
-    // The hooks' own functions change each render; what they show is what this depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live, build?.rebuildCount, like.likes, like.liked, saveShare.saved, isLoggedIn, request.build.slug, location.key],
-  );
+  const actions = useViewerActions(request, build);
 
   /* Opening: the scrim fades in, and the picture grows from its place on the page to its place here. */
   const opened = useRef(false);
