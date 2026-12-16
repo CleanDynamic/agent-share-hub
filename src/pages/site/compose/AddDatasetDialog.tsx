@@ -39,6 +39,9 @@ import {
   DATASET_USES_OFFERED,
   DATASET_USE_LABEL,
   DATASET_VERSION_MAX,
+  datasetFieldsWord,
+  datasetRowsWord,
+  structureLineOf,
   type DatasetAccess,
   type DatasetFactKey,
   type DatasetSourceKind,
@@ -149,8 +152,8 @@ export const DATASET_DIALOG_COPY = {
   reasonPlaceholder: "e.g. Customer data",
   noSource: "Choose a source and its format, size and fields are read from it.",
   readFromFile: "Read from the file",
-  rowsWord: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "row" : "rows"}`,
-  fieldsWord: (n: number) => `${n} ${n === 1 ? "field" : "fields"}`,
+  rowsWord: datasetRowsWord,
+  fieldsWord: datasetFieldsWord,
   editStructure: "Change what was read",
   doneStructure: "Close",
   publish: (n: number, on: boolean) => `Publish ${n === 1 ? "this row" : `these ${n} rows`} · ${on ? "on" : "off"}`,
@@ -412,7 +415,7 @@ function Form({
 
   /* The structure: what is read, then what is typed. */
   const rows = draft.records === "" ? null : Number(draft.records);
-  const summary = [draft.format.trim(), rows === null ? "" : DATASET_DIALOG_COPY.rowsWord(rows), draft.columns.length > 0 ? DATASET_DIALOG_COPY.fieldsWord(draft.columns.length) : ""].filter(Boolean).join(" · ");
+  const summary = structureLineOf(draft.format, rows, draft.columns.length);
   const manual = kind !== "file" || structureOpen || summary === "";
   const sample = draft.sample.map(sampleCells);
 

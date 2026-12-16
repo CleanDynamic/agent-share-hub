@@ -21,6 +21,7 @@
 // auto-placed: arranging material that already exists is a far easier first
 // act than filling a blank form, and it is the creator's act, not the parser's.
 
+import { importedDatasetPayload } from "./sourceTiles";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { updateBuild } from "./builds";
@@ -443,7 +444,7 @@ export async function materialiseProposal(
       type: node.type,
       title: node.title,
       note: node.note,
-      payload: (node.payload ?? {}) as Json,
+      payload: (node.type === "dataset" ? importedDatasetPayload((node.payload ?? {}) as Record<string, unknown>) : (node.payload ?? {})) as Json,
       // local_id rides along on source_ref: it is what a second submission
       // recognises, and it costs nothing next to the provenance already here.
       source_ref: {

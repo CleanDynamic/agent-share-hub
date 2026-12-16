@@ -99,7 +99,7 @@ describe("Part 1: Show all and Show less", () => {
     expect(within(card("d1")).getByTestId("dataset-description").style.whiteSpace).toBe("nowrap");
     fireEvent.click(showAll("d1"));
     expect(within(card("d1")).getByTestId("dataset-description").style.whiteSpace).toBe("pre-wrap");
-    expect(within(card("d1")).getByTestId("dataset-columns").style.textOverflow).toBe("clip");
+    expect(within(card("d1")).getByTestId("dataset-structure").style.textOverflow).toBe("clip");
   });
 
   it("shows code in full: every line, and no Show all <n> lines", () => {

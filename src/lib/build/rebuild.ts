@@ -1099,6 +1099,14 @@ const NEW_KEY_TEXT: Readonly<Record<string, (name: string) => string>> = {
   who: (name) => `Changed who did ${name}`,
   outcome: (name) => `Changed what came of ${name}`,
   tests: (name) => `Changed what ${name} tested`,
+  // WD-09: a dataset's new facts. Keys another kind also uses (version, states) fall to the general line.
+  source_kind: () => "Changed where the dataset came from",
+  access: () => "Changed the dataset's access",
+  access_note: () => "Changed the dataset's access",
+  terms: () => "Changed the dataset's terms",
+  gaps: () => "Changed the dataset's known gaps",
+  preparation: () => "Changed how the dataset was prepared",
+  sample_public: () => "Changed whether the dataset's sample rows are shown",
 };
 
 /** "2" for "2.3". */

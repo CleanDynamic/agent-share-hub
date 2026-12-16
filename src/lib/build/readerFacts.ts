@@ -7,7 +7,7 @@ import { modelLabel } from "@/lib/models/registry";
 import { toolName } from "@/lib/tools/registry";
 
 import type { Step } from "./graph";
-import { datasetOf, datasetSampleShown, licenceLine, repoOf, repoDay, REPO_PIN_LABEL, systemPromptOf } from "./sourceTiles";
+import { DATASET_USE_LABEL, datasetAccessLine, datasetOf, datasetSampleShown, datasetStructureLine, licenceLine, repoOf, repoDay, REPO_PIN_LABEL, systemPromptOf } from "./sourceTiles";
 import { evidenceText } from "./evidenceKinds";
 import {
   AGENT_PATTERN_LABEL,
@@ -95,9 +95,10 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     }) });
   } else if (step.kind === "dataset") {
     const facts = datasetOf(raw);
-    add({ label: "Format", text: facts.format ?? "" });
-    add({ label: "Record count", text: facts.recordCount === null ? "" : facts.recordCount.toLocaleString("en-GB") });
-    add({ label: "Columns", lines: facts.columns, mono: true });
+    add({ label: "Role", text: facts.use ? DATASET_USE_LABEL[facts.use] : "" });
+    add({ label: "Structure", text: datasetStructureLine(facts) });
+    add({ label: "Fields", lines: facts.columns, mono: true });
+    add({ label: "Access", text: datasetAccessLine(facts) ?? "" });
     add({ label: "Source", text: facts.source ?? "" });
     add({ label: "Sample records", lines: datasetSampleShown(facts) ? facts.sample : [], mono: true });
     add({ label: "Licence", text: facts.licence ?? "" });

@@ -106,7 +106,7 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(typeLineOf(of("tm"))).toBe("Multi-agent team · Parallel then merged");
     expect(footerFactsOf(of("tm"))[0]).toBe("2 agents");
     expect(typeLineOf(of("ds"))).toBe("Dataset · Evaluation");
-    expect(footerFactsOf(of("ds")).slice(0, 2)).toEqual(["CSV", "4 columns"]);
+    expect(footerFactsOf(of("ds"))).toEqual([]); // WD-09: structure and access are on the tile's second line
     expect(typeLineOf(of("rp"))).toBe("GitHub repository · Third-party");
     expect(footerFactsOf(of("rp"))).toEqual(["TypeScript", "MIT", "Author ueberdosis"]);
   });
@@ -164,9 +164,9 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(agents[1].textContent).not.toMatch(/Lead/);
   });
 
-  it("a dataset: its columns in the data face, joined by ' · '", () => {
+  it("a dataset: its structure in the data face, the columns no longer on the tile (WD-09)", () => {
     show(boardTiles());
-    expect(within(tile("dataset")).getByTestId("dataset-columns").textContent).toBe("input · expected · actual · score");
+    expect(within(tile("dataset")).queryByTestId("dataset-columns")).toBeNull();
   });
 
   it("a repository: the mark before its name, then Open on GitHub in the foot", () => {

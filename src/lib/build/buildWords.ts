@@ -37,6 +37,8 @@ function wordsOf(node: PortableNode): string[] {
   if (note) out.push(note);
   for (const [key, value] of Object.entries(node.payload)) {
     if (NOT_WORDS.has(key)) continue;
+    /* WD-09: sample rows stay out of Copy until the builder publishes them. */
+    if (node.type === "dataset" && key === "sample" && node.payload.sample_public === false) continue;
     const values = Array.isArray(value) ? value : [value];
     for (const one of values) {
       const text = proseOf(one);
