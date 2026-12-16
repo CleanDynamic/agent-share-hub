@@ -56,6 +56,14 @@ describe("PostCard", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
+  it("CM-02: the author's own post, sent and not yet through the check, says Checking; a written post does not", () => {
+    draw({ id: "pending-1790000000000" });
+    expect(screen.getByTestId("post-checking")).toHaveTextContent("Checking");
+    cleanup();
+    draw({ id: "7f1c" });
+    expect(screen.queryByTestId("post-checking")).toBeNull();
+  });
+
   it("draws the head: name, handle, age, and the spaces as links", () => {
     draw();
     const article = screen.getByRole("article");

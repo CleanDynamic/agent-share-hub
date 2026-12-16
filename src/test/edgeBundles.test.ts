@@ -38,7 +38,7 @@ import { describe, expect, it } from "vitest";
 
 const FUNCTIONS = "supabase/functions";
 // SW-09: describe-step and generate-build-layers both import _shared/model/, so they are held to the same rule.
-const SCANNED = ["mcp", "_shared", "describe-step", "generate-build-layers"] as const;
+const SCANNED = ["mcp", "_shared", "describe-step", "generate-build-layers", "check-post"] as const;
 
 const REMOTE = /^(npm|jsr|https|node):/;
 const COMPUTED = "<computed>";

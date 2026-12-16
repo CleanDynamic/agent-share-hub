@@ -186,6 +186,11 @@ export function ReplyAnatomy({ reply, children, phone = false }: { reply: ReplyI
         </div>
         {reply.body ? <p style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reply.body}</p> : null}
         <Attachments attachments={reply.attachments} />
+        {reply.checking ? (
+          <div data-testid="reply-checking" role="status" style={{ ...plain, marginTop: 8, fontSize: 13, lineHeight: "20px", color: t.label }}>
+            Checking
+          </div>
+        ) : null}
         {children}
       </div>
     </div>

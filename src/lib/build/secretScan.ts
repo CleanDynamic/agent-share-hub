@@ -108,6 +108,8 @@ export const POSTING_COPY = {
   goToStep: (secret: Pick<StepSecret, "stepNumber">): string => (secret.stepNumber ? `Go to step ${secret.stepNumber}` : "Go to the tile"),
   /** A file with a key in it, refused before it is attached to a post or comment. */
   fileHasSecret: (name: string, preview: string): string => `${name} contains something that looks like a key: ${preview}. Remove it before attaching.`,
+  /** CM-02: the same, by kind only. A kind is "an Anthropic or OpenAI key": never a value, and never part of one. */
+  fileHasKind: (name: string, kind: string): string => `${name} looks like it has ${kind} in it. It hasn't been attached.`,
   /** The words of a post with a key in them. */
   postHasSecret: (preview: string): string => `Your post contains something that looks like a key: ${preview}. Remove it before posting.`,
   /** Under the button row of the Post step (CONNECTIVITY.md 4). */

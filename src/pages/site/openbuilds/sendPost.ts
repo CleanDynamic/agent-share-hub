@@ -8,7 +8,7 @@ import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner";
 
 import type { AttachmentInput, CardsPage, LabelledWork, Post, PostAttachment, Space } from "@/lib/openbuilds";
-import { createPost, resolveMentionIds } from "@/lib/openbuilds";
+import { PENDING_ID_PREFIX, PostCheckError, createPost, resolveMentionIds } from "@/lib/openbuilds";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
 import { reportError } from "@/lib/errors/report";
 
@@ -23,6 +23,8 @@ export interface NewPostDraft {
   /** The step of an attached build that is still open. */
   openNodeId: string | null;
   tags: string;
+  /** CM-02: what the check found when this draft came back, one thing per line. The window says it under the box. */
+  checkNotes?: string[];
 }
 
 export const EMPTY_DRAFT: NewPostDraft = { body: "", spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "" };
@@ -74,10 +76,10 @@ export function pendingPost(draft: NewPostDraft, spaces: readonly Space[], sende
   const fields = fieldsOf(draft);
   const buildInput = draft.attachments.find((attachment) => "buildId" in attachment.input)?.input;
   return {
-    id: `pending-${now.getTime()}`,
+    id: `${PENDING_ID_PREFIX}${now.getTime()}`,
     authorId: sender.id,
     parentId: null,
-    rootId: `pending-${now.getTime()}`,
+    rootId: `${PENDING_ID_PREFIX}${now.getTime()}`,
     body: draft.body.trim(),
     aboutBuildId: fields.aboutNodeId && buildInput && "buildId" in buildInput ? buildInput.buildId : null,
     aboutNodeId: fields.aboutNodeId,
@@ -124,7 +126,17 @@ export interface SendOptions {
   reopen: (draft: NewPostDraft) => void;
 }
 
-/** Show the post at once; ask the database after. */
+/** The names of the files a draft attaches, by their stored path: the check reads each file's name with the file. */
+export function fileNamesOf(draft: NewPostDraft): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const attachment of draft.attachments) if (attachment.input.kind === "media" && attachment.name) names[attachment.input.mediaPath] = attachment.name;
+  return names;
+}
+
+/**
+ * Show the post at once, marked Checking (it is the author's only: nothing is written until the check has passed); then check it and
+ * ask the database. A refusal puts the lists back and hands the window its content, with what the check found.
+ */
 export async function sendPost({ qc, draft, spaces, sender, work, reopen }: SendOptions): Promise<void> {
   const post = pendingPost(draft, spaces, sender);
   const before = qc.getQueriesData<InfiniteData<CardsPage, number>>({ queryKey: ["posts", "listPostCards"] });
@@ -139,14 +151,21 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
       attachments: draft.attachments.map((attachment) => attachment.input),
       aboutBuildId: post.aboutBuildId,
       aboutNodeId: fields.aboutNodeId,
-        stillOpen: fields.stillOpen,
+      stillOpen: fields.stillOpen,
       tags: fields.tags,
-        mentionIds: await resolveMentionIds(draft.body),
+      mentionIds: await resolveMentionIds(draft.body),
+      fileNames: fileNamesOf(draft),
     });
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });
   } catch (error) {
     for (const [key, data] of before) qc.setQueryData(key, data);
+    if (error instanceof PostCheckError) {
+      // Nothing was written. The window returns with every word and attachment, and says what was found. The kinds only are reported.
+      reportError(new Error(error.unfinished ? "post check unfinished" : "post check found something"), { source: "openbuilds", context: "checkPost" });
+      reopen({ ...draft, checkNotes: error.lines });
+      return;
+    }
     reportError(error, { source: "openbuilds", context: "createPost" });
     toast.error("Your post didn't send. Try again.");
     reopen(draft);

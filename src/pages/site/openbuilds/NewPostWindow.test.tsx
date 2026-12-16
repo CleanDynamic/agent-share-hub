@@ -28,6 +28,7 @@ vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
+import { PostCheckError } from "@/lib/openbuilds";
 import { NewPostWindow } from "./NewPostWindow";
 import type { NewPostDraft } from "./sendPost";
 
@@ -77,14 +78,57 @@ describe("NewPostWindow", () => {
     expect(screen.getByRole("button", { name: "Post" })).toBeInTheDocument();
   });
 
-  it("refuses a post whose words hold a key, and keeps the window open", async () => {
-    const { onClose } = draw();
-    const box = (await screen.findByRole("textbox", { name: "Post" })) as HTMLTextAreaElement;
-    fireEvent.change(box, { target: { value: "Deploy with NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a" } });
+  it("CM-02: a post the check stops is put back, and the window returns with every word, attachment and the kinds found", async () => {
+    const key = ["sk", "ant", "api03", "Zq8w".repeat(10)].join("-");
+    createPost.mockRejectedValue(new PostCheckError("createPost", ["Your post hasn't been shared. We found:", "An Anthropic API key in your post."], false));
+    const { client, onReopen, onClose } = draw({ spaceSlug: "claude-code" });
+    await screen.findByRole("button", { name: "Post to: Claude Code" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Post" }), { target: { value: `Deploy with ANTHROPIC_API_KEY=${key}` } });
+    fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Scorer/ }));
+    await screen.findByRole("group", { name: "Step 2 · Prompt" });
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
-    expect(await screen.findByText(/looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a/)).toBeInTheDocument();
-    expect(createPost).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
+    // Written ahead of the answer, for its author, until the check says no.
+    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onReopen).toHaveBeenCalled());
+    expect(bodies(client)).toEqual(["An older post"]);
+    const back = onReopen.mock.calls[0][0] as NewPostDraft;
+    expect(back.body).toBe(`Deploy with ANTHROPIC_API_KEY=${key}`);
+    expect(back.spaceIds).toEqual(["s1"]);
+    expect(back.attachments).toHaveLength(1);
+    expect(back.checkNotes).toEqual(["Your post hasn't been shared. We found:", "An Anthropic API key in your post."]);
+    // No toast for it: the window says it. And nothing found is in any of the words.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(JSON.stringify(back.checkNotes)).not.toContain(key);
+  });
+
+  it("CM-02: a draft that came back from the check shows what was found under the box, and an edit clears it", async () => {
+    draw({ draft: { body: "Kept words", spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "", checkNotes: ["Your post hasn't been shared. We found:", "A GitHub token in your post."] } });
+    const notes = await screen.findByTestId("check-notes");
+    expect(notes).toHaveTextContent("Your post hasn't been shared. We found:");
+    expect(notes).toHaveTextContent("A GitHub token in your post.");
+    expect(screen.getByRole("textbox", { name: "Post" })).toHaveValue("Kept words");
+    fireEvent.change(screen.getByRole("textbox", { name: "Post" }), { target: { value: "Kept words, edited" } });
+    expect(screen.queryByTestId("check-notes")).toBeNull();
+  });
+
+  it("CM-02: says the one reminder line under the box", async () => {
+    draw();
+    expect(await screen.findByTestId("check-reminder")).toHaveTextContent("Check for private data and material you don't have permission to share. Scanning can't find everything.");
+  });
+
+  it("CM-02: a text file with a key is not uploaded, and the kind is named without any part of the value", async () => {
+    const key = ["sk", "ant", "api03", "Zq8w".repeat(10)].join("-");
+    draw();
+    await screen.findByRole("dialog");
+    const input = screen.getByLabelText("Choose an image or file") as HTMLInputElement;
+    const file = new File([`OPENAI_API_KEY=${key}`], "env.txt", { type: "text/plain" });
+    Object.defineProperty(file, "text", { value: async () => `OPENAI_API_KEY=${key}` });
+    fireEvent.change(input, { target: { files: [file] } });
+    const notice = await screen.findByText(/env\.txt looks like it has .* in it\. It hasn't been attached\./);
+    expect(notice.textContent).not.toContain(key.slice(0, 14));
+    expect(notice.textContent).not.toContain("…");
+    expect(uploadEntryMedia).not.toHaveBeenCalled();
   });
 
   it("says Write something or attach work at once, under the box, and sends nothing", async () => {

@@ -7,7 +7,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { reportError } from "@/lib/errors/report";
-import { createReply, resolveMentionIds, type AttachmentInput, type PostAttachment, type PostThread } from "@/lib/openbuilds";
+import { PENDING_ID_PREFIX, PostCheckError, createReply, resolveMentionIds, type AttachmentInput, type PostAttachment, type PostThread } from "@/lib/openbuilds";
 
 import { attachmentOf, type Sender } from "./sendPost";
 import { postPageKey } from "./postModel";
@@ -32,7 +32,7 @@ export const replyHasContent = (draft: ReplyDraft): boolean => draft.body.trim()
 export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string, sender: Sender, now: Date = new Date(), snapshot: Record<string, unknown> | null = null): PostThread {
   const attachments: PostAttachment[] = draft.attachment ? [{ ...attachmentOf(draft.attachment.input, 0), ...(snapshot ? { snapshot } : null) }] : [];
   return {
-    id: `pending-${now.getTime()}`,
+    id: `${PENDING_ID_PREFIX}${now.getTime()}`,
     authorId: sender.id,
     parentId,
     rootId,
@@ -99,6 +99,7 @@ export async function sendReply({ qc, pageId, parentId, rootId, draft, sender, s
       aboutBuildId: draft.about?.buildId ?? null,
       aboutNodeId: draft.about?.nodeId ?? null,
       mentionIds: await resolveMentionIds(draft.body),
+      fileNames: draft.attachment?.input.kind === "media" && draft.attachment.name ? { [draft.attachment.input.mediaPath]: draft.attachment.name } : undefined,
     });
     void qc.invalidateQueries({ queryKey: key });
     void qc.invalidateQueries({ queryKey: ["posts", "readPostExtras", pageId] });
@@ -106,6 +107,11 @@ export async function sendReply({ qc, pageId, parentId, rootId, draft, sender, s
     return null;
   } catch (error) {
     qc.setQueryData(key, before);
+    // CM-02: nothing was written. The words are the check's own (a kind and a place, never a value), and the box keeps the reply.
+    if (error instanceof PostCheckError) {
+      reportError(new Error(error.unfinished ? "reply check unfinished" : "reply check found something"), { source: "openbuilds", context: "checkPost" });
+      return error.lines.join(" ");
+    }
     reportError(error, { source: "openbuilds", context: "createReply" });
     // The database's own refusal (a raised exception) is read into our words (G4); anything else is REPLY_FAILED.
     return screenError(error, REPLY_FAILED, false);

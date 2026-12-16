@@ -5,6 +5,7 @@
 
 import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
+import { checkBeforeSending } from "./postCheck";
 import {
   ATTACHMENTS_EMBED,
   AUTHOR_EMBED,
@@ -157,6 +158,8 @@ export interface PostInput {
   stillOpen?: boolean;
   tags?: string[];
   mentionIds?: string[];
+  /** CM-02: the names of attached files, by their stored path: scanned with the file. */
+  fileNames?: Record<string, string>;
 }
 
 export interface ReplyInput {
@@ -166,12 +169,22 @@ export interface ReplyInput {
   aboutBuildId?: string | null;
   aboutNodeId?: string | null;
   mentionIds?: string[];
+  fileNames?: Record<string, string>;
 }
 
-async function write(operation: string, payload: Record<string, unknown>, attachments: AttachmentInput[] | undefined): Promise<string> {
+/**
+ * CM-02: the one place a post or reply is written, so the one place it is checked. The check runs on exactly what `create_post` will
+ * be given (a draft piece's copy included), and a post it stops is never created: it is in no feed, for anyone, until it has passed.
+ */
+async function write(operation: string, payload: Record<string, unknown>, attachments: AttachmentInput[] | undefined, fileNames: Record<string, string> = {}): Promise<string> {
   const userId = await currentUserId();
   if (!userId) throw signedOut(operation);
   const body = { ...payload, attachments: await Promise.all((attachments ?? []).map(attachmentPayload)) };
+  // The words and the tags are both public text.
+  const words = typeof payload.body === "string" ? payload.body : "";
+  const tags = Array.isArray(payload.tags) ? (payload.tags as unknown[]).filter((tag): tag is string => typeof tag === "string") : [];
+  const text = [words, ...tags].join("\n");
+  await checkBeforeSending(operation, operation === "createReply" ? "reply" : "post", text, body.attachments, fileNames);
   const response = await db.rpc("create_post", { p: body });
   if (response.error) throw postLayerError(operation, response, operation === "createReply" ? "You can't reply there." : "You can't start a post there.");
   return response.data as string;
@@ -191,6 +204,7 @@ export function createPost(input: PostInput): Promise<string> {
       mention_ids: unique(input.mentionIds ?? []),
     },
     input.attachments,
+    input.fileNames,
   );
 }
 
@@ -206,6 +220,7 @@ export function createReply(input: ReplyInput): Promise<string> {
       mention_ids: unique(input.mentionIds ?? []),
     },
     input.attachments,
+    input.fileNames,
   );
 }
 

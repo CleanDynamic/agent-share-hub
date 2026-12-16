@@ -12,6 +12,7 @@ import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSt
 import { REF_KIND } from "@/lib/build/postRefs";
 import { nestedNumberOf } from "@/lib/build/stepGroups";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
+import { isChecking } from "@/lib/openbuilds/pending";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
 import type { LineStepRow, PostPageExtras, WallBuildFacts } from "@/lib/openbuilds/postPage";
 import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
@@ -166,6 +167,8 @@ export interface ReplyItem {
   canHide: boolean;
   /** UX-09 P8: Report, for everyone but the reply's author. */
   canReport: boolean;
+  /** CM-02: the author's own reply, sent and not yet through the check. Nobody else has it. */
+  checking?: boolean;
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
@@ -225,6 +228,7 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
     canPin: context.canPin,
     canHide: context.canHide,
     canReport: context.viewerId !== undefined && reply.authorId !== context.viewerId,
+    ...(isChecking(reply) ? { checking: true } : null),
   };
 }
 

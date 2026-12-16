@@ -20,6 +20,7 @@ import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngage
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DashedSlot } from "@/components/vision/DashedSlot";
 import { StepStripTiles, tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
+import { isChecking } from "@/lib/openbuilds/pending";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -349,6 +350,12 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               }
               return <AttachmentView key={attachment.key} attachment={attachment} renderTile={renderTile} />;
             })}
+          </div>
+        ) : null}
+
+        {isChecking(card) ? (
+          <div data-testid="post-checking" role="status" style={{ ...plain, fontSize: 13, lineHeight: "20px", color: label, marginTop: 12 }}>
+            Checking
           </div>
         ) : null}
 

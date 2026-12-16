@@ -30,7 +30,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" },
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
 
-import { PostError } from "@/lib/openbuilds";
+import { PostCheckError, PostError } from "@/lib/openbuilds";
 import { DM_MONO } from "@/lib/theme/type";
 
 import { entry } from "./postModel.fixtures";
@@ -95,6 +95,24 @@ describe("the reply box", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A reply can attach only your own work.");
     expect(box().value).toBe("Look at this one");
     expect((client.getQueryData(postPageKey("p1")) as PostThread).replies).toHaveLength(0);
+  });
+
+  it("CM-02: a reply the check stops comes back with its words and the kinds found under the box, and is taken out of the thread", async () => {
+    const key = ["sk", "ant", "api03", "Zq8w".repeat(10)].join("-");
+    createReply.mockRejectedValue(new PostCheckError("createReply", ["Your reply hasn't been shared. We found:", "An Anthropic API key in your reply."], false));
+    draw();
+    fireEvent.change(box(), { target: { value: `Use ${key}` } });
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("Your reply hasn't been shared. We found: An Anthropic API key in your reply.");
+    expect(notice.textContent).not.toContain(key.slice(0, 12));
+    expect(box().value).toBe(`Use ${key}`);
+    expect((client.getQueryData(postPageKey("p1")) as PostThread).replies).toHaveLength(0);
+  });
+
+  it("CM-02: says the one reminder line under the reply box", () => {
+    draw();
+    expect(screen.getByText("Check for private data and material you don't have permission to share. Scanning can't find everything.")).toBeInTheDocument();
   });
 
   it("says a reply is about a step, with Remove, and saves the step", async () => {

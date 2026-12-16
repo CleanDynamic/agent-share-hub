@@ -21,6 +21,8 @@ let rpcAnswer: Answer = { data: "post-1", error: null };
 let session: { user: { id: string } } | null = { user: { id: "me" } };
 let header: Record<string, unknown> | null = null;
 let tree: unknown[] = [];
+/** CM-02: what check-post answers. */
+let checkAnswer: { data?: unknown; error?: unknown } = { data: { ok: true }, error: null };
 
 function builder(table: string) {
   const id = (builders += 1);
@@ -47,6 +49,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       return rpcAnswer;
     }),
     auth: { getSession: vi.fn(async () => ({ data: { session } })) },
+    functions: {
+      invoke: vi.fn(async (name: string, options: unknown) => {
+        calls.push({ table: "functions", method: name, args: [options], builder: 0 });
+        return checkAnswer;
+      }),
+    },
   },
 }));
 vi.mock("@/lib/build/builds", () => ({ getBuildHeader: vi.fn(async () => header) }));
@@ -54,6 +62,7 @@ vi.mock("@/lib/build/nodes", () => ({ getNodeTree: vi.fn(async () => tree) }));
 
 import {
   ABOUT_POSTS_LIMIT,
+  PostCheckError,
   PostError,
   countPostsStartedFrom,
   createPost,
@@ -108,6 +117,7 @@ beforeEach(() => {
   tree = [];
   answer = () => ({ data: [], error: null });
   rpcAnswer = { data: "post-1", error: null };
+  checkAnswer = { data: { ok: true }, error: null };
 });
 
 describe("query keys", () => {
@@ -365,6 +375,64 @@ describe("writing posts", () => {
     answer = () => ({ data: [], error: null });
     await unlikePost("p1");
     expect(of("post_likes", "delete")).toHaveLength(1);
+  });
+});
+
+describe("CM-02: checked before it is written", () => {
+  const keyed = () => ["sk", "ant", "api03", "Zq8w".repeat(10)].join("-");
+  const checked = () => of("functions", "check-post");
+
+  it("checks exactly what create_post will be given, before create_post, for a post and a reply", async () => {
+    await createPost({ body: "Help", tags: ["mail"], spaceIds: ["s1"] });
+    await createReply({ parentId: "p1", body: "Try a label" });
+    expect(checked()).toHaveLength(2);
+    expect((checked()[0].args[0] as { body: unknown }).body).toMatchObject({ kind: "post", text: "Help\nmail", attachments: [] });
+    expect((checked()[1].args[0] as { body: unknown }).body).toMatchObject({ kind: "reply", text: "Try a label" });
+    expect(calls.findIndex((call) => call.table === "functions")).toBeLessThan(calls.findIndex((call) => call.table === "rpc"));
+  });
+
+  it("sends a draft piece's copy and a file's name with it", async () => {
+    header = { id: "b2", status: "draft", creator_id: "me", title: "Draft", slug: "draft", making: {} };
+    tree = [{ id: "n1", type: "prompt", title: "Triage", note: null, payload: { text: "hi" }, children: [] }];
+    await createReply({
+      parentId: "p1",
+      attachments: [{ kind: "step", buildId: "b2", nodeId: "n1" }, { kind: "media", mediaPath: "entries/me/a.txt", mediaKind: "file" }],
+      fileNames: { "entries/me/a.txt": "notes.txt" },
+    });
+    const sent = (checked()[0].args[0] as { body: { attachments: { snapshot?: { title: string } }[]; names: Record<string, string> } }).body;
+    expect(sent.attachments[0].snapshot?.title).toBe("Triage");
+    expect(sent.names).toEqual({ "entries/me/a.txt": "notes.txt" });
+  });
+
+  it("writes nothing when the check found a key, and says the kind and the place, never the value", async () => {
+    const key = keyed();
+    checkAnswer = { data: { ok: false, found: [{ kind: "anthropic_key", message: "An Anthropic API key in your post" }], unchecked: [] }, error: null };
+    const error = await createPost({ body: `KEY=${key}` }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(PostCheckError);
+    expect(error.lines).toEqual(["Your post hasn't been shared. We found:", "An Anthropic API key in your post."]);
+    expect(error.unfinished).toBe(false);
+    expect(JSON.stringify(error.lines)).not.toContain(key);
+    expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+
+  it("writes nothing when a file can't be checked, in the words for it", async () => {
+    checkAnswer = { data: { ok: false, found: [], unchecked: [{ message: "We couldn't finish checking this file. It hasn't been shared." }] }, error: null };
+    const error = await createReply({ parentId: "p1", body: "see file" }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(PostCheckError);
+    expect(error.lines).toEqual(["We couldn't finish checking this file. It hasn't been shared."]);
+    expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+
+  it("fails closed: an unreachable check, an error or an answer that is not a clear ok writes nothing", async () => {
+    for (const answer of [{ data: null, error: { message: "boom" } }, { data: null, error: null }, { data: { ok: "yes" }, error: null }, { data: {}, error: null }]) {
+      checkAnswer = answer;
+      const error = await createPost({ body: "hello" }).catch((caught) => caught);
+      expect(error).toBeInstanceOf(PostCheckError);
+      expect(error.lines).toEqual(["We couldn't finish checking your post. It hasn't been shared."]);
+    }
+    checkAnswer = { data: null, error: { context: { status: 429 } } };
+    expect((await createReply({ parentId: "p1", body: "x" }).catch((caught) => caught)).lines).toEqual(["You're posting quickly. Try again in a little while."]);
+    expect(of("rpc", "create_post")).toHaveLength(0);
   });
 });
 

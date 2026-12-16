@@ -8,6 +8,7 @@
 
 import type { Page, Route } from "@playwright/test";
 
+import { checkPost } from "../../../supabase/functions/check-post/core";
 import { ME, projectRef } from "../../tier2/support/supabaseStub";
 
 type Row = Record<string, any>;
@@ -22,7 +23,11 @@ export interface World {
   posts: Row[];
   /** UX-07: the signed-in reader's notifications, as rc_notify writes them. */
   notifications: Row[];
-  created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[] };
+  created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[]; /** CM-02: what check-post was asked, in order. */ checks: Row[] };
+  /** CM-02: objects in the bucket, by path, for check-post to read. */
+  files: Record<string, Uint8Array>;
+  /** CM-02: hold the next check until released, so a spec can look at the author's own post while it is Checking. */
+  checkHold: { release: (() => void) | null; armed: boolean };
   seq: number;
   /** Requests the feed made, for specs that look at what was asked. */
   asked: string[];
@@ -69,7 +74,9 @@ export function newWorld(): World {
     members: [{ space_id: claude.id, user_id: KIT.id, role: "moderator" }],
     posts: [post(1), post(2), post(3), post(4)],
     notifications: [],
-    created: { rpc: [], spaces: [], patches: [], answered: [] },
+    created: { rpc: [], spaces: [], patches: [], answered: [], checks: [] },
+    files: {},
+    checkHold: { release: null, armed: false },
     seq: 0,
     asked: [],
     hold: { release: null, armed: false },
@@ -195,6 +202,21 @@ export async function installWorld(page: Page, world: World, options: { signedIn
   await page.route(/\/auth\/v1\//, (route) => route.fulfill({ status: 401, contentType: "application/json", headers: CORS, body: '{"msg":"no session"}' }));
   await page.route(/\/storage\/v1\//, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "[]" }));
   await page.route(/\/functions\/v1\//, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "{}" }));
+  // CM-02: check-post runs the real check (supabase/functions/check-post/core.ts) over the world's own files. Registered after the
+  // catch-all above, so it answers first.
+  await page.route(/\/functions\/v1\/check-post/, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const input = JSON.parse(request.postData() || "{}");
+    world.created.checks.push(input);
+    if (world.checkHold.armed) {
+      world.checkHold.armed = false;
+      await new Promise<void>((resolve) => (world.checkHold.release = resolve));
+      world.checkHold.release = null;
+    }
+    const answer = await checkPost(input, { callerId: ME.id, readFile: async (path) => world.files[path] ?? null, withinLimit: async () => true });
+    return route.fulfill({ status: answer.status, contentType: "application/json", headers: CORS, body: JSON.stringify(answer.body) });
+  });
 
   await page.route(/\/rest\/v1\//, async (route) => {
     const request = route.request();

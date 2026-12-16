@@ -2,6 +2,7 @@
 export * from "./types";
 export * from "./spaces";
 export * from "./posts";
+export * from "./postCheck";
 export * from "./connections";
 export * from "./attachable";
 export * from "./media";

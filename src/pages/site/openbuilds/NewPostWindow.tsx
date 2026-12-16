@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { useAuth } from "@/contexts/AuthContext";
 import { fileKindFor, MEDIA_MAX_BYTES } from "@/lib/build/media";
 import { reportError } from "@/lib/errors/report";
-import { listPostableSpaces, readNamedWork, uploadEntryMedia, type AttachmentInput, type LabelledWork, type Space } from "@/lib/openbuilds";
+import { POST_CHECK_COPY, listPostableSpaces, readNamedWork, uploadEntryMedia, type AttachmentInput, type LabelledWork, type Space } from "@/lib/openbuilds";
 import { NO_CARD_WORK, workNamedBy, type CardWork } from "@/lib/openbuilds/cardWork";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -91,7 +91,8 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   const change = (patch: Partial<NewPostDraft>) => {
     setNotice(null);
     setBoxError(false);
-    setDraft((current) => ({ ...current, ...patch }));
+    // What the check found belongs to the words it read: once they change, it no longer applies.
+    setDraft((current) => ({ ...current, ...patch, checkNotes: undefined }));
   };
 
   async function readFor(inputs: readonly AttachmentInput[]) {
@@ -142,12 +143,12 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     const kind = fileKindFor(picked);
     if ("refused" in kind) return setNotice(kind.refused);
     if (picked.size > MEDIA_MAX_BYTES) return setNotice(`${picked.name} is over 25 MB.`);
-    // CS-12: a text file with a key in it can't be attached. The kind is named, never the value.
+    // CS-12, CM-02: a text file with a key in it is not even uploaded. The kind is named, never the value or any part of it.
     if (isReadableAsText(picked)) {
       const [found] = locateSecrets(await picked.text());
       if (found) {
         if (file.current) file.current.value = "";
-        return setNotice(POSTING_COPY.fileHasSecret(picked.name, found.preview));
+        return setNotice(POSTING_COPY.fileHasKind(picked.name, found.kind));
       }
     }
     setUploading(true);
@@ -176,8 +177,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
       box.current?.focus();
       return;
     }
-    const [secret] = locateSecrets(draft.body);
-    if (secret) return setNotice(POSTING_COPY.postHasSecret(secret.preview));
+    // CM-02: the words are checked with everything else, on the server, before the post is written (`createPost`).
     const sent = draft;
     onClose();
     void sendPost({
@@ -239,6 +239,18 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
             {notice}
           </p>
         ) : null}
+        {draft.checkNotes?.length ? (
+          <div data-testid="check-notes" role="alert" style={{ margin: "6px 0 0", fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.text }}>
+            {draft.checkNotes.map((line) => (
+              <p key={line} style={{ margin: 0 }}>
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        <p data-testid="check-reminder" style={{ margin: "6px 0 0", fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label }}>
+          {POST_CHECK_COPY.reminder}
+        </p>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>

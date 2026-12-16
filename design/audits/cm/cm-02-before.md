@@ -56,3 +56,46 @@ Written against `5d6cad3` (after CM-01).
 - Part 3: the reminder line under the post and reply boxes at 13 `--label` -> verified by: both window tests.
 - Playwright: `e2e/community/checked.spec.ts` (a fake key returns to the window with its text kept; a clean post appears for a second, signed-out context only after the check passes), if a browser and the world's stub can run here.
 - Checks: unit tests, lint, typecheck.
+
+## After (report)
+
+### Done
+
+- `supabase/functions/check-post/`: `core.ts` (the order of things, pure), `files.ts` (reading a file: text, JSON strings, PNG text chunks including compressed ones, readable runs in other files), `index.ts` (token, rate limit, bucket read). It uses `redactSecrets` for every match and nothing else. `config.toml` has `verify_jwt = true`; `RATE_RULES["check-post"]` is 120 an hour per person.
+- `src/lib/openbuilds/postCheck.ts`, called from `write()` in `posts.ts`, so every post and reply goes through it on exactly what `create_post` is given (a draft piece's copy, a step written in a reply, a suggested edit, the tags). A key found, a file that can't be read to the end, or a check that can't be reached each stop the write; nothing is created.
+- The author sees the post at once marked "Checking" (`--label`, 13) on the card and on a reply; it is in no one else's list because it is not written yet.
+- A refused post returns to the window with its text, attachments and spaces and the kinds found ("An Anthropic API key in your post."); a refused reply keeps its box and says the same under it.
+- One reminder line at 13 `--label` under the post box, the reply box and the phone reply bar.
+- A text file with a key is refused before it is uploaded, by kind only (no masked preview). The post window's old browser check of the words, which echoed a preview, is gone; the server's check replaces it.
+
+### Differences from the prompt
+
+- Branch is `claude/awesome-newton-w2v2bp`, the one this session was told to use, not `cm-02-checked`.
+- "Checking" is the author's own pending row. It is not a database state: a held state would be a migration and the prompt's table says none. The consequence is in Questions.
+- Archives (zip, 7z, rar, tar, gz and so on) are "can't check": the function cannot open them, and a zip of a project is the likeliest place for a `.env`. The prompt names encrypted and too large; this is the safer reading.
+- Non-PNG pictures, video and other binary files get a readable-text pass over their bytes (plain-text metadata such as XMP and EXIF comments). A PDF's compressed text is not read. The reminder line says scanning can't find everything.
+- No Playwright pictures: the prompt asks for none; CM-03 takes them.
+
+### Questions
+
+- The check is not enforced inside the database: a person who calls `create_post` by hand skips the edge function. Closing that needs a held state (a column such as `checked_at`, with the select policies reading it) or a trigger that calls the scanner. That is a migration for Miles to decide; none is written here.
+- Should comments on builds (`CommentWork.tsx`) go through the same check? The prompt says posts and replies, so they are untouched.
+
+### Dead code seen
+
+- `POSTING_COPY.postHasSecret` is no longer used by the post window (the publish checklist still uses `secretFound`).
+
+### Migrations written
+
+None.
+
+### Checks run
+
+- `npx tsc -p tsconfig.app.json --noEmit`: clean.
+- `npx eslint` on every changed folder: no errors (six warnings that were there already).
+- `npx vitest run`: 14,327 pass, 23 fail. The same 22 fail on `5d6cad3` with this change removed (gallery, sitemap, wordsOut, CompletenessPanel, Inspector, RebuildSection, sessionNumbers, readRpcs, typeSize, windowShell, ux10Migration, ux15Export, readerSessions, TileOptions, wholeTile); the 23rd (`report.test.tsx`) passes alone, so it was load.
+- `e2e/community/checked.spec.ts` at 1440 and 390: 4 pass. `nothing-ranks.spec.ts`, `openbuilds-pieces.spec.ts` pass. `openbuilds-spaces.spec.ts` and `openbuilds-post.spec.ts` have the same 4 failures with and without this change.
+
+### Pictures
+
+None.
