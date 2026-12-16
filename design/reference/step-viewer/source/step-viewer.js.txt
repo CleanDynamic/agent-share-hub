@@ -1,0 +1,352 @@
+// The step viewer, drawn on the live build page from the page's own parts. Phone: one step per screen, swiped vertically.
+// Desktop: the step on the stage, its lines and comments in the panel, arrows between steps. Driven frame by frame.
+(() => {
+  const W = innerWidth, H = innerHeight;
+  const textOf = (el) => (el.textContent || "").replace(/\s+/g, " ").trim();
+  const all = (pred, root = document.body) => { const out = []; const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT); let n; while ((n = w.nextNode())) if (pred(n)) out.push(n); return out; };
+  const up = (el, ok) => { let e = el; while (e.parentElement && ok(e.parentElement)) e = e.parentElement; return e; };
+  const clone = (el) => { const c = el.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute?.("id"); return c; };
+  const bgOf = (el) => { let e = el; while (e && ["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(e).backgroundColor)) e = e.parentElement; return e ? getComputedStyle(e).backgroundColor : "rgb(20,20,20)"; };
+  const el = (tag, style = {}, html) => { const e = document.createElement(tag); Object.assign(e.style, style); if (html !== undefined) e.innerHTML = html; return e; };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const SV = (window.SV = {});
+  const framed = (x) => { const cs = getComputedStyle(x); return parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow.includes("inset"); };
+
+  // The page's own parts: the step card, its prompt box, number badge, chips, labels and the comment box.
+  SV.collect = (kit) => {
+    SV.data = kit.data; SV.closeHTML = kit.close; SV.counts = kit.counts;
+    const heads = all((e) => textOf(e).includes("Write the engine from the rules table") && textOf(e).includes("Prompt") && e.getBoundingClientRect().height < 260 && e.getBoundingClientRect().height > 0);
+    const head = heads.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0];
+    let card = head; while (card.parentElement && !textOf(card).includes("Show all")) card = card.parentElement;
+    SV.card = card;
+    SV.surface = bgOf(card);
+    let box = all((e) => textOf(e).startsWith("In iht-engine"), card).pop();
+    while (box && box !== card && !framed(box)) box = box.parentElement;
+    SV.promptBox = clone(box); SV.promptCS = getComputedStyle(box);
+    const num = all((e) => textOf(e) === "6" && e.getBoundingClientRect().width < 40, head)[0];
+    SV.badge = clone(up(num, (p) => textOf(p) === "6" && p.getBoundingClientRect().width < 40));
+    const kindLeaf = all((e) => textOf(e) === "Prompt" && e.children.length === 0, head)[0];
+    SV.kindCS = getComputedStyle(kindLeaf);
+    const respLeaf = all((e) => textOf(e) === "Response" && e.children.length === 0, card)[0];
+    SV.respLabel = getComputedStyle(respLeaf);
+    SV.respText = getComputedStyle(respLeaf.parentElement);
+    const mono = all((e) => /^\d+ suggestion/.test(textOf(e)) && e.children.length === 0)[0];
+    SV.label = { fontFamily: getComputedStyle(mono).fontFamily, color: getComputedStyle(mono).color };
+    const body = all((e) => e.tagName === "P" && textOf(e).startsWith("A desk calculator"))[0];
+    SV.body = getComputedStyle(body);
+    // the file chips the page draws above a step, by name
+    SV.chips = {};
+    for (const leaf of all((x) => /\.(md|csv|ts|html|png)$/.test(textOf(x)) && x.children.length === 0 && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().height < 30)) {
+      const bw = framed;
+      let e = leaf; while (e && !bw(e) && e.parentElement && textOf(e.parentElement) === textOf(leaf)) e = e.parentElement;
+      if (bw(e) && !SV.chips[textOf(e)]) SV.chips[textOf(e)] = clone(e);
+    }
+    SV.chipNames = Object.keys(SV.chips);
+    SV.chipAny = Object.values(SV.chips)[0];
+    const dl = all((e) => e.tagName === "BUTTON" && textOf(e) === "Download")[0];
+    SV.control = bgOf(dl);
+    const ta = document.querySelector('textarea[placeholder="Add a comment"]');
+    SV.comment = clone(up(ta, (p) => textOf(p).length < 10 && p.getBoundingClientRect().height < 90));
+    const sug = document.querySelector("[data-sv-sugg]");
+    SV.sugg = sug ? clone(sug) : null;
+    const rule = all((e) => { const cs = getComputedStyle(e); return cs.borderTopWidth === "1px" && cs.borderTopStyle === "solid" && !/rgba\(.*, 0\)$/.test(cs.borderTopColor); })[0];
+    SV.hairline = rule ? getComputedStyle(rule).borderTopColor : "rgba(255,255,255,0.12)";
+  };
+
+  const ICON = {
+    reply: '<path d="M12 4a8 8 0 0 0-6.9 12L4 20l4-1.1A8 8 0 1 0 12 4z"/>',
+    suggest: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    rebuild: '<rect x="3" y="4" width="10" height="3" rx="1.5"/><path d="M14.5 5.5H16a3.5 3.5 0 0 1 3.5 3.5v3"/><path d="m17 10 2.5 2.5L22 10"/><rect x="11" y="17" width="10" height="3" rx="1.5"/><path d="M9.5 18.5H8A3.5 3.5 0 0 1 4.5 15v-3"/><path d="M2 14l2.5-2.5L7 14"/>',
+    heart: '<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z"/>',
+    copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    save: '<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/>',
+    share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+    chevl: '<path d="M14.5 6 8.5 12l6 6"/>', chev: '<path d="M9.5 6l6 6-6 6"/>',
+  };
+  const svg = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex-shrink:0">${ICON[k]}</svg>`;
+
+  // a chip for a file or piece: the page's own chip for that file, or its shape in the label colour
+  const chip = (name) => {
+    const c = clone(SV.chips[name] || SV.chipAny);
+    if (!SV.chips[name]) { c.style.boxShadow = `${SV.hairline} 0px 0px 0px 1px inset`; c.style.color = SV.body.color; c.style.background = "transparent"; }
+    const leaf = all((e) => e.children.length === 0 && textOf(e).length > 0, c)[0] || c;
+    leaf.textContent = name;
+    Object.assign(c.style, { margin: "0", whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", flexShrink: "1" });
+    return c;
+  };
+  const badge = (n) => { const b = clone(SV.badge); const leaf = all((e) => e.children.length === 0 && textOf(e).length > 0, b)[0] || b; leaf.textContent = String(n); Object.assign(b.style, { margin: "0", flexShrink: "0" }); return b; };
+  const lab = (t, size) => el("span", { fontFamily: SV.label.fontFamily, color: SV.label.color, fontSize: size + "px", lineHeight: "20px", whiteSpace: "nowrap" }, esc(t));
+
+  // What was sent with it, what it made, where that is used later: one line each, label then pieces.
+  const links = (s, size) => {
+    const rows = [];
+    const sent = [...s.sent.map((x) => [x.n, x.name]), ...s.uses.map((u) => [u.n, u.name])];
+    if (sent.length) rows.push(["Sent with it", sent]);
+    if (s.madeBy) rows.push(["Made by", [[s.madeBy, null]]]);
+    if (s.made.length) rows.push(["Made", s.made.map((m) => [m.n, m.name])]);
+    if (s.usedIn.length) rows.push(["Used in", s.usedIn.map((n) => [n, null])]);
+    const box = el("div", { display: "grid", gridTemplateColumns: "auto 1fr", columnGap: "12px", rowGap: "8px", alignItems: "start" });
+    for (const [t, items] of rows) {
+      const l = lab(t, size); l.style.lineHeight = "24px"; box.appendChild(l);
+      const v = el("div", { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center", minWidth: "0" });
+      for (const [n, name] of items) { const p = el("span", { display: "inline-flex", alignItems: "center", gap: "6px", minWidth: "0", maxWidth: "100%" }); p.appendChild(badge(n)); if (name) p.appendChild(chip(name)); v.appendChild(p); }
+      box.appendChild(v);
+    }
+    return box;
+  };
+
+  // The step itself, as large as the stage allows: its kind, then the prompt in full and its response, or the code, the file,
+  // the check's result.
+  const stageCard = (s, big) => {
+    const fs = big ? 17 : 15, lh = big ? 26 : 22;
+    const c = el("div", { position: "absolute", background: SV.surface, borderRadius: "12px", padding: big ? "24px 28px" : "16px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: big ? "16px" : "12px", overflow: "hidden" });
+    const head = el("div", { display: "flex", alignItems: "center", gap: "8px" });
+    head.appendChild(badge(s.n));
+    head.appendChild(el("span", { fontFamily: SV.kindCS.fontFamily, color: SV.kindCS.color, fontSize: (big ? 14 : 13) + "px" }, esc(s.kind + (s.model ? " · " + s.model : ""))));
+    c.appendChild(head);
+    const scroll = el("div", { flex: "1 1 auto", minHeight: "0", overflow: "hidden", display: "flex", flexDirection: "column", gap: big ? "16px" : "12px" });
+    c.appendChild(scroll);
+    if (s.code) {
+      const lines = s.code.replace(/\n$/, "").split("\n");
+      const pre = el("div", { fontFamily: SV.label.fontFamily, fontSize: (big ? 13 : 11) + "px", lineHeight: (big ? 20 : 17) + "px", color: SV.body.color, border: `1px solid ${SV.hairline}`, borderRadius: "8px", padding: "10px 0", whiteSpace: "pre", overflow: "hidden" });
+      pre.innerHTML = lines.map((l, i) => `<div style="display:flex"><span style="width:${big ? 40 : 30}px;text-align:right;padding-right:${big ? 14 : 10}px;color:${SV.label.color};flex-shrink:0">${i + 1}</span><span>${esc(l)}</span></div>`).join("");
+      scroll.appendChild(pre);
+    } else if (s.kind === "File") {
+      const f = el("div", { display: "flex", flexDirection: "column", gap: "10px", padding: big ? "24px" : "16px", border: `1px solid ${SV.hairline}`, borderRadius: "8px" });
+      f.appendChild(chip(s.title));
+      f.appendChild(el("div", { color: SV.body.color, fontSize: fs + "px", lineHeight: lh + "px" }, esc(s.body)));
+      f.appendChild(lab(`${Math.round(s.size / 100) / 10} KB`, big ? 13 : 12));
+      scroll.appendChild(f);
+    } else {
+      const p = clone(SV.promptBox);
+      p.textContent = s.body;
+      Object.assign(p.style, { margin: "0", fontSize: fs + "px", lineHeight: lh + "px", whiteSpace: "pre-wrap", overflow: "visible", display: "block", WebkitLineClamp: "unset", maxHeight: "none", textOverflow: "clip", padding: big ? "16px 18px" : "12px 14px", flexShrink: "0" });
+      if (s.kind !== "Prompt" && s.kind !== "System prompt") p.style.boxShadow = `${SV.hairline} 0px 0px 0px 1px inset`;
+      scroll.appendChild(p);
+      const extra = s.reply || s.outcome || s.runs;
+      if (extra) {
+        const r = el("div", { display: "flex", flexDirection: "column", gap: "4px", flexShrink: "0" });
+        r.appendChild(el("div", { fontFamily: SV.respLabel.fontFamily, color: SV.respLabel.color, fontSize: (big ? 14 : 13) + "px" }, s.reply ? "Response" : s.outcome ? "Result" : "Runs"));
+        r.appendChild(el("div", { color: SV.respText.color, fontSize: (big ? 15 : 14) + "px", lineHeight: (big ? 22 : 20) + "px" }, esc(s.reply || s.outcome || s.runs.replace(/^Runs /, ""))));
+        scroll.appendChild(r);
+      }
+    }
+    c.scroller = scroll;
+    return c;
+  };
+
+  // ---------- phone ----------
+  SV.row = (items) => {
+    const row = el("div", { display: "flex", gap: "8px", marginTop: "4px" });
+    for (const [icon, count, label, wide] of items) {
+      const b = el("button", { height: "40px", flex: wide ? "1 1 0" : "0 0 40px", minWidth: "40px", padding: "0", borderRadius: "999px", border: "0", background: SV.control, color: SV.body.color, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }, svg(icon, 20) + (count ? `<span style="font-size:16px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums">${count}</span>` : ""));
+      b.type = "button"; b.setAttribute("aria-label", label); b.dataset.svAct = label;
+      row.appendChild(b);
+    }
+    return row;
+  };
+
+  SV.buildPhone = () => {
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 80, background: "rgb(0,0,0)", opacity: "0", overflow: "hidden", fontFamily: SV.body.fontFamily });
+    root.id = "sv";
+    const track = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", willChange: "transform" });
+    root.appendChild(track); document.body.appendChild(root);
+    { const probe = clone(SV.comment); Object.assign(probe.style, { position: "absolute", left: "20px", right: "20px", visibility: "hidden" }); root.appendChild(probe); SV.footH = probe.getBoundingClientRect().height; probe.remove(); }
+    const BOTTOM = 12 + SV.footH + 12, TOP = 72;
+    const d = SV.data;
+    const items = [...d.steps, { result: true }];
+    SV.slides = items.map((s, i) => {
+      const sec = el("section", { position: "absolute", left: 0, top: i * H + "px", width: W + "px", height: H + "px" });
+      const info = el("div", { position: "absolute", left: "20px", right: "20px", bottom: BOTTOM + "px", display: "flex", flexDirection: "column", gap: "12px" });
+      let card;
+      if (s.result) {
+        info.appendChild(el("div", { color: SV.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600" }, esc(d.buildTitle)));
+        info.appendChild(lab(`End of the build · ${d.total} steps`, 13));
+        info.appendChild(SV.row([["reply", SV.counts.comments, "Comment", true], ["rebuild", null, "Rebuild", true], ["heart", null, "Like", true], ["save", null, "Save", false], ["share", null, "Share", false]]));
+        card = el("div", { position: "absolute", background: SV.surface, borderRadius: "12px", padding: "20px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "12px", justifyContent: "center" });
+        card.appendChild(el("div", { fontFamily: SV.kindCS.fontFamily, color: SV.kindCS.color, fontSize: "13px" }, "Result"));
+        card.appendChild(el("div", { color: SV.body.color, fontSize: "20px", lineHeight: "28px", fontWeight: "600" }, esc(d.result)));
+      } else {
+        info.appendChild(el("div", { color: SV.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical", overflow: "hidden" }, esc(s.title)));
+        info.appendChild(lab(`Step ${s.n} of ${d.total} · Session ${s.session} · ${s.harness}`, 13));
+        if (s.sent.length || s.uses.length || s.made.length || s.usedIn.length || s.madeBy) info.appendChild(links(s, 12));
+        info.appendChild(SV.row([["reply", s.comments || null, "Comment", true], ["suggest", s.suggestions || null, "Suggest an edit", true], ["rebuild", null, "Rebuild from here", true], ["copy", null, "Copy", false], ["save", null, "Save", false]]));
+        card = stageCard(s, false);
+      }
+      sec.appendChild(card); sec.appendChild(info); track.appendChild(sec);
+      const infoTop = H - BOTTOM - info.getBoundingClientRect().height;
+      const ch = infoTop - 16 - TOP;
+      // as tall as its content, up to the space above the lines; centred in that space, as a picture is
+      Object.assign(card.style, { left: "16px", top: TOP + "px", width: W - 32 + "px", height: "auto" });
+      const nat = s.result ? Math.min(ch, 360) : card.scrollHeight;
+      const hh = Math.min(ch, nat);
+      Object.assign(card.style, { top: TOP + (ch - hh) / 2 + "px", height: hh + "px" });
+      if (card.scroller && card.scroller.scrollHeight > card.scroller.clientHeight + 2) { card.scroller.style.webkitMaskImage = "linear-gradient(to bottom, #000 calc(100% - 40px), transparent)"; card.scroller.style.maskImage = card.scroller.style.webkitMaskImage; card.over = card.scroller.scrollHeight - card.scroller.clientHeight; }
+      return { el: sec, card, info, s };
+    });
+    const close = el("div"); close.innerHTML = SV.closeHTML; root.appendChild(close.firstElementChild);
+    const foot = clone(SV.comment);
+    Object.assign(foot.style, { position: "absolute", left: "20px", right: "20px", bottom: "12px", margin: 0 });
+    root.appendChild(foot); SV.foot = foot;
+    // the step's comments and suggestions, in a sheet over the step
+    const sheet = el("div", { position: "absolute", left: 0, right: 0, bottom: 0, height: Math.round(H * 0.72) + "px", background: SV.surface, borderRadius: "16px 16px 0 0", transform: "translateY(100%)", display: "flex", flexDirection: "column", zIndex: 3 });
+    sheet.appendChild(el("div", { width: "36px", height: "4px", borderRadius: "2px", background: SV.label.color, opacity: "0.5", margin: "8px auto 0", flexShrink: "0" }));
+    sheet.appendChild(el("div", { color: SV.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600", padding: "12px 20px 4px", flexShrink: "0" }, "1 suggestion"));
+    const sb = el("div", { flex: "1 1 auto", overflow: "hidden", padding: "8px 20px 0", minHeight: "0", webkitMaskImage: "linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 24px), transparent)", maskImage: "linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 24px), transparent)" });
+    const sbi = el("div", { willChange: "transform" });
+    if (SV.sugg) { const g = clone(SV.sugg); Object.assign(g.style, { margin: "0", width: "auto", maxWidth: "none", listStyle: "none", paddingLeft: "0" }); sbi.appendChild(g); }
+    sb.appendChild(sbi); sheet.appendChild(sb);
+    const sfoot = clone(SV.comment); Object.assign(sfoot.style, { margin: "12px 20px 12px", flexShrink: "0" });
+    sheet.appendChild(sfoot);
+    root.appendChild(sheet);
+    SV.sheet = sheet; SV.sheetInner = sbi; SV.sheetFoot = sfoot;
+    const dot = el("div", { position: "fixed", zIndex: 99, width: "44px", height: "44px", marginLeft: "-22px", marginTop: "-22px", borderRadius: "50%", background: "rgba(255,255,255,0.35)", border: "2px solid rgba(255,255,255,0.8)", opacity: 0, pointerEvents: "none" });
+    document.body.appendChild(dot);
+    SV.root = root; SV.track = track; SV.dot = dot; SV.n = SV.slides.length; SV.y = 0;
+    SV.placeholder(5);
+  };
+  SV.placeholder = (i) => { const t = SV.foot.querySelector("textarea"); const s = SV.data.steps[i]; if (t) t.setAttribute("placeholder", s ? `Comment on Step ${s.n}` : "Add a comment"); const t2 = SV.sheetFoot?.querySelector("textarea"); if (t2) t2.setAttribute("placeholder", "Comment on Step 6"); };
+  const lerp = (a, b, p) => a + (b - a) * p;
+  // 0..1 open: the tapped step card grows from where it sits on the page to the stage
+  SV.open = (p, i) => {
+    const sl = SV.slides[i];
+    const from = SV.card.getBoundingClientRect(), to = sl.card.getBoundingClientRect();
+    if (!SV.to) SV.to = { x: parseFloat(sl.card.style.left), y: parseFloat(sl.card.style.top), w: parseFloat(sl.card.style.width), h: parseFloat(sl.card.style.height) };
+    const T = SV.to;
+    SV.root.style.opacity = "1";
+    SV.root.style.background = `rgba(0,0,0,${p})`;
+    sl.card.style.transformOrigin = "0 0";
+    sl.card.style.transform = `translate(${lerp(from.left - T.x, 0, p)}px, ${lerp(from.top - T.y - SV.y + i * H, 0, p)}px) scale(${lerp(from.width / T.w, 1, p)}, ${lerp(from.height / T.h, 1, p)})`;
+    const fade = Math.max(0, (p - 0.5) * 2);
+    sl.card.firstElementChild.style.opacity = String(fade); sl.card.scroller.style.opacity = String(fade);
+    SV.slides.forEach((s) => (s.info.style.opacity = String(fade)));
+    SV.foot.style.opacity = String(fade); SV.root.children[1].style.opacity = String(fade);
+  };
+  SV.scroll = (y) => { SV.y = y; SV.track.style.transform = `translateY(${-y}px)`; SV.placeholder(Math.round(y / H)); };
+  SV.sheetAt = (p) => { SV.sheet.style.transform = `translateY(${(1 - p) * 100}%)`; };
+  SV.sheetScroll = (y) => { SV.sheetInner.style.transform = `translateY(${-y}px)`; };
+  SV.cardScroll = (i, y) => { const c = SV.slides[i].card, sc = c.scroller; [...sc.children].forEach((k) => (k.style.transform = `translateY(${-y}px)`)); if (c.over) { const m = y >= c.over - 1 ? "none" : "linear-gradient(to bottom, #000 calc(100% - 40px), transparent)"; sc.style.webkitMaskImage = m; sc.style.maskImage = m; } };
+  SV.over = (i) => SV.slides[i].card.over || 0;
+  SV.close = (p, idx) => {
+    const s = SV.slides[idx];
+    s.el.style.transform = `translateY(${p * H * 0.6}px)`;
+    SV.root.style.background = `rgba(0,0,0,${1 - p})`;
+    s.el.style.opacity = String(1 - p);
+    SV.root.children[1].style.opacity = String(1 - p); SV.foot.style.opacity = String(1 - p);
+  };
+  SV.finger = (x, y, on, down) => Object.assign(SV.dot.style, { left: x + "px", top: y + "px", opacity: on ? 1 : 0, transform: `scale(${down ? 0.85 : 1})` });
+  SV.actAt = (i, label) => { const b = SV.slides[i].info.querySelector(`[data-sv-act="${label}"]`); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+
+  // ---------- desktop ----------
+  const PANEL = 400;
+  SV.buildDesk = () => {
+    const MW = W - PANEL; SV.MW = MW;
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 44, background: "rgba(0,0,0,0)", fontFamily: SV.body.fontFamily, visibility: "hidden" });
+    root.id = "svd"; document.body.appendChild(root);
+    const stage = el("div", { position: "absolute", left: 0, top: 0, width: MW + "px", height: H + "px", overflow: "hidden" });
+    root.appendChild(stage);
+    const d = SV.data;
+    const items = [...d.steps, { result: true }];
+    const CW = Math.min(720, MW - 2 * 104), CH = H - 2 * 64;
+    SV.dslides = items.map((s) => {
+      let card;
+      if (s.result) {
+        card = el("div", { position: "absolute", background: SV.surface, borderRadius: "12px", padding: "40px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "14px", justifyContent: "center" });
+        card.appendChild(el("div", { fontFamily: SV.kindCS.fontFamily, color: SV.kindCS.color, fontSize: "14px" }, "Result"));
+        card.appendChild(el("div", { color: SV.body.color, fontSize: "26px", lineHeight: "34px", fontWeight: "600" }, esc(d.result)));
+      } else card = stageCard(s, true);
+      Object.assign(card.style, { left: (MW - CW) / 2 + "px", top: "0px", width: CW + "px", opacity: 0 });
+      stage.appendChild(card);
+      // as tall as its content, up to the stage; centred
+      card.style.height = "auto";
+      const h = Math.min(CH, Math.max(s.result ? 320 : 160, card.scrollHeight));
+      Object.assign(card.style, { height: h + "px", top: (H - h) / 2 + "px" });
+      return { card, s, rect: { x: (MW - CW) / 2, y: (H - h) / 2, w: CW, h } };
+    });
+    const tmp = el("div");
+    tmp.innerHTML = SV.closeHTML; root.appendChild(tmp.firstElementChild);
+    const round = (k) => { const b = el("button", { position: "absolute", width: "44px", height: "44px", padding: "0", borderRadius: "999px", border: "0", background: "rgba(15, 15, 16, 0.72)", color: "rgb(255,255,255)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }, svg(k, 20)); b.type = "button"; return b; };
+    SV.prev = round("chevl"); Object.assign(SV.prev.style, { left: "16px", top: H / 2 - 22 + "px" }); SV.prev.setAttribute("aria-label", "Previous step"); root.appendChild(SV.prev);
+    SV.next = round("chev"); Object.assign(SV.next.style, { left: MW - 60 + "px", top: H / 2 - 22 + "px" }); SV.next.setAttribute("aria-label", "Next step"); root.appendChild(SV.next);
+    SV.count = el("div", { position: "absolute", top: "22px", left: MW / 2 + "px", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: "999px", background: "rgba(15, 15, 16, 0.72)", color: "rgb(255,255,255)", fontFamily: SV.label.fontFamily, fontSize: "13px", lineHeight: "20px" });
+    root.appendChild(SV.count);
+    const panel = el("aside", { position: "absolute", top: 0, right: 0, width: PANEL + "px", height: H + "px", background: SV.surface, borderLeft: `1px solid ${SV.hairline}`, overflow: "hidden", boxSizing: "border-box" });
+    const scroller = el("div", { position: "absolute", inset: 0, padding: "24px", boxSizing: "border-box", willChange: "transform" });
+    const heads = el("div", { display: "grid", alignItems: "start" });
+    SV.dheads = items.map((s) => {
+      const h = el("div", { gridArea: "1 / 1", display: "none", flexDirection: "column", opacity: 0 });
+      if (s.result) {
+        h.appendChild(lab(`End of the build · ${d.total} steps`, 13));
+        h.appendChild(el("div", { marginTop: "8px", color: SV.body.color, fontSize: "17px", lineHeight: "24px", fontWeight: "600" }, esc(d.buildTitle)));
+        h.appendChild(D_row([["rebuild", "Rebuild"], ["heart", "Like"], ["save", "Save"], ["share", "Share"]]));
+        const c = el("div", { marginTop: "16px", color: SV.body.color, fontSize: "16px", fontWeight: "600" }, `${SV.counts.comments} comments`);
+        h.appendChild(c);
+      } else {
+        h.appendChild(lab(`Step ${s.n} of ${d.total} · Session ${s.session} · ${s.harness} · ${s.date}`, 13));
+        h.appendChild(el("div", { marginTop: "8px", color: SV.body.color, fontSize: "17px", lineHeight: "24px", fontWeight: "600" }, esc(s.title)));
+        if (s.sent.length || s.uses.length || s.made.length || s.usedIn.length || s.madeBy) { const l = links(s, 13); l.style.marginTop = "16px"; h.appendChild(l); }
+        h.appendChild(D_row([["suggest", "Suggest an edit", s.suggestions], ["rebuild", "Rebuild from here"], ["copy", "Copy"], ["save", "Save"]]));
+        const n = (s.comments || 0) + (s.suggestions || 0);
+        h.appendChild(el("div", { marginTop: "16px", color: SV.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600" }, n ? `${s.suggestions} suggestion` : "No comments"));
+        if (s.suggestions && SV.sugg) { const g = clone(SV.sugg); Object.assign(g.style, { margin: "12px 0 0", width: "auto", maxWidth: "none", listStyle: "none", paddingLeft: "0" }); h.appendChild(g); }
+        const box = clone(SV.comment); Object.assign(box.style, { margin: "12px 0 0" }); const t = box.querySelector("textarea"); if (t) t.setAttribute("placeholder", `Comment on Step ${s.n}`); h.appendChild(box);
+      }
+      heads.appendChild(h); return h;
+    });
+    scroller.appendChild(heads); panel.appendChild(scroller); root.appendChild(panel);
+    const cur = el("div", { position: "fixed", zIndex: 99, left: "-50px", top: "-50px", pointerEvents: "none" }, '<svg width="22" height="28" viewBox="0 0 22 28"><path d="M2 2v20l5.5-5 3.6 8.2 3.3-1.4-3.6-8H18z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>');
+    document.body.appendChild(cur);
+    Object.assign(SV, { droot: root, panel, scroller, cur, dn: items.length });
+    Object.assign(root.style, { display: "none", visibility: "visible" });
+  };
+  // the actions, spread across the panel between two hairlines, straight above the comments
+  function D_row(items) {
+    const row = el("div", { display: "flex", justifyContent: "space-around", alignItems: "center", borderTop: `1px solid ${SV.hairline}`, borderBottom: `1px solid ${SV.hairline}`, margin: "16px -24px 0", padding: "4px 24px" });
+    for (const [k, label, n] of items) {
+      const b = el("button", { display: "flex", alignItems: "center", gap: "6px", minHeight: "44px", minWidth: "44px", justifyContent: "center", padding: "0 8px", border: "0", background: "transparent", color: SV.label.color }, svg(k, 22) + (n ? `<span style="font-family:${SV.label.fontFamily};font-size:15px;line-height:20px">${n}</span>` : ""));
+      b.type = "button"; b.setAttribute("aria-label", label); row.appendChild(b);
+    }
+    return row;
+  }
+  SV.pointer = (x, y, down) => Object.assign(SV.cur.style, { left: x + "px", top: y + "px", transform: `scale(${down ? 0.88 : 1})` });
+  SV.chrome = (i, o) => {
+    SV.prev.style.display = i > 0 ? "flex" : "none";
+    SV.next.style.display = i < SV.dn - 1 ? "flex" : "none";
+    SV.count.textContent = i < SV.dn - 1 ? `${i + 1} / ${SV.data.total}` : "End";
+    for (const e of [SV.prev, SV.next, SV.count, SV.droot.children[1]]) e.style.opacity = String(o);
+  };
+  SV.dshow = (i, o) => SV.dheads.forEach((h, k) => { if (k === i) { h.style.display = "flex"; h.style.opacity = String(o); } else if (o >= 1) h.style.display = "none"; });
+  SV.dopen = (p, i) => {
+    SV.droot.style.display = "block";
+    SV.droot.style.background = `rgba(0,0,0,${p})`;
+    const s = SV.dslides[i], from = SV.card.getBoundingClientRect(), to = s.rect;
+    s.card.style.opacity = "1"; s.card.style.transformOrigin = "0 0";
+    s.card.style.transform = `translate(${lerp(from.left - to.x, 0, p)}px, ${lerp(from.top - to.y, 0, p)}px) scale(${lerp(from.width / to.w, 1, p)}, ${lerp(from.height / to.h, 1, p)})`;
+    const fade = String(Math.max(0, p * 2 - 1));
+    s.card.firstElementChild.style.opacity = fade; s.card.scroller && (s.card.scroller.style.opacity = fade);
+    SV.panel.style.transform = `translateX(${(1 - p) * 40}px)`; SV.panel.style.opacity = String(p);
+    SV.dshow(i, 1); SV.chrome(i, Math.max(0, p * 2 - 1));
+  };
+  // from step i to i+1: the card slides left, the next comes in from the right, the panel's lines cross-fade and ease in height
+  SV.dgo = (i, p) => {
+    const a = SV.dslides[i], b = SV.dslides[i + 1];
+    a.card.style.transform = `translateX(${-p * SV.MW * 0.35}px)`; a.card.style.opacity = String(1 - p);
+    b.card.style.transform = `translateX(${(1 - p) * SV.MW * 0.35}px)`; b.card.style.opacity = String(p);
+    const box = SV.dheads[i].parentElement;
+    if (SV.tr !== i) {
+      box.style.height = "auto";
+      SV.dheads.forEach((h, k) => (h.style.display = k === i ? "flex" : "none")); SV.hA = box.getBoundingClientRect().height;
+      SV.dheads.forEach((h, k) => (h.style.display = k === i + 1 ? "flex" : "none")); SV.hB = box.getBoundingClientRect().height;
+      SV.tr = i;
+    }
+    SV.dheads[i].style.display = "flex"; SV.dheads[i + 1].style.display = "flex";
+    SV.dheads[i].style.opacity = String(Math.max(0, 1 - 2 * p)); SV.dheads[i + 1].style.opacity = String(Math.max(0, 2 * p - 1));
+    box.style.overflow = "hidden"; box.style.height = SV.hA + (SV.hB - SV.hA) * p + "px";
+    if (p >= 1) { SV.dheads[i].style.display = "none"; box.style.height = "auto"; box.style.overflow = "visible"; }
+    SV.chrome(p < 0.5 ? i : i + 1, 1);
+  };
+  SV.dScrollPanel = (y) => { SV.scroller.style.transform = `translateY(${-y}px)`; };
+  SV.dCardScroll = (i, y) => { const sc = SV.dslides[i].card.scroller; if (sc) [...sc.children].forEach((c) => (c.style.transform = `translateY(${-y}px)`)); };
+  SV.dclose = (p) => { SV.droot.style.opacity = String(1 - p); };
+  SV.W = W; SV.H = H;
+})();

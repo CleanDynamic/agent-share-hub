@@ -1,0 +1,46 @@
+# Writes steps.json from e2e/build-page/build.ts: dump the fixture to nodes.json first (npx tsx, importing nodes, COMMENTS and making), then run this beside it.
+import json
+d=json.load(open('nodes.json')); nodes=d['nodes']
+N={i+1:n for i,n in enumerate(nodes)}
+idof={n['id']:i for i,n in N.items()}
+page={1:1,2:2,3:3,6:4,7:5,9:6,10:7,11:8,12:9,13:10,14:11,15:12,16:13,17:14,18:15,19:16,20:17,21:18,22:19,23:20,24:21,25:22}
+sess=[(1,3,1,"Gemini","24 Nov"),(4,5,2,"Claude","24 Nov"),(6,9,3,"Claude Code","25 Nov"),(10,11,4,"Cursor","26 Nov"),(12,13,5,"Codex","26 Nov"),(14,16,6,"Claude","27 Nov"),(17,18,7,"ChatGPT","27 Nov"),(19,22,8,"Claude Code","1 Dec")]
+def sof(p):
+  for a,b,s,h,dt in sess:
+    if a<=p<=b: return s,h,dt,p-a+1,b-a+1
+kinds={"prompt":"Prompt","system_prompt":"System prompt","document":"File","code":"Code","eval_run":"Check","integration":"Connection","agent_config":"Agent","decision":"Decision","manual_step":"Done by hand","dataset":"Dataset","repo":"GitHub repository"}
+def name(i):
+  n=N[i]; p=n['payload']
+  return p.get('title') or p.get('filename') or n['title'] or p.get('service') or (p.get('url') or '').replace('github.com/','')
+def out_step(u): return page[idof[u['node_id']]]
+steps=[]
+for i,ps in sorted(page.items(), key=lambda x:x[1]):
+  n=N[i]; p=n['payload']; s,h,dt,k,of=sof(ps)
+  st={"n":ps,"kind":kinds[n['type']],"title":name(i),"session":s,"harness":h,"date":dt,"k":k,"of":of,"model":p.get('model')}
+  if n['type'] in('prompt','system_prompt'): st['body']=p['text']; st['reply']=p.get('reply')
+  elif n['type']=='code': st['code']=p['source']
+  elif n['type']=='document': st['body']=p.get('summary'); st['size']=p.get('size')
+  elif n['type']=='eval_run': st['body']=p['tested']+'. '+p['passing']+'.'; st['outcome']=f"{p['passed']} of {p['total']} pass"
+  elif n['type']=='integration': st['body']=p['scopes']+'.'
+  elif n['type']=='agent_config': st['body']=p['system_prompt']; st['runs']='Runs when '+p['runs']['detail']
+  elif n['type']=='decision': st['body']=p['questions'][0]['instructions']; st['reply']='Answer: '+p['answer']['reviewer']['value']+' ('+str(p['answer']['reviewer']['sure'])+'% sure)'
+  elif n['type']=='manual_step': st['body']=p['text']
+  st['sent']=[]
+  for c,(pi,at) in {4:(6,2),5:(6,3),8:(9,2)}.items():
+    if pi==i: st['sent'].append({"n":f"{ps}.{at}","name":name(c),"kind":kinds[N[c]['type']]})
+  for a in p.get('attachments',[]): pass
+  st['uses']=[{"n":out_step(u),"name":name(idof[u['node_id']])} for u in p.get('uses',[])]
+  mb=p.get('made_by')
+  if mb: st['madeBy']=page[idof[mb]]
+  made=[j for j,m in N.items() if m['payload'].get('made_by')==n['id']]
+  st['made']=[{"n":page[j],"name":name(j)} for j in made]
+  steps.append(st)
+# used in: who uses each step's output
+for st in steps:
+  target=[st['n']]+[m['n'] for m in st['made']]
+  st['usedIn']=sorted({o['n'] for o in steps for u in o['uses'] if u['n'] in target})
+cm=[c for c in d['comments'] if c['node_id']]
+steps[5]['comments']=0; steps[5]['suggestions']=1
+res=N[26]['payload']
+json.dump({"steps":steps,"result":res['summary'],"total":len(steps)},open('data.json','w'),indent=1)
+for s in steps: print(s['n'],s['kind'],s['title'],'uses',[u['n'] for u in s['uses']],'made',[m['n'] for m in s['made']],'usedIn',s['usedIn'],'sent',[x['n'] for x in s['sent']])
