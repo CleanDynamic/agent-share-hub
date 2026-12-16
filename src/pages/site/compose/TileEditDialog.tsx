@@ -94,14 +94,14 @@ const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "
 
 /** WD-01: an edit window's header: the tile's name as its title, "1.2 · Dataset · Part of Step 1" above it, the place line under it,
     and the tiles either side in List order. */
-function useEditHead(view: DetailsView): { title: string; eyebrow: string; place?: string; nav?: WindowNav | null } {
+function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: string; place?: string; nav?: WindowNav | null } {
   const { steps, groups, onNavigate } = useContext(EditPlace);
   const id = "id" in view ? view.id : null;
   const step = steps && id ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
   const place = step && groups ? windowPlaceLineOf(step, groups) || undefined : undefined;
   const near = steps && id && step && onNavigate ? windowNeighboursOf(steps, id) : null;
   const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => onNavigate?.(to.id) } : null);
-  return { title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
+  return { id: id ?? undefined, title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
 }
 
 /** The kinds this window takes. */

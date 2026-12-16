@@ -120,7 +120,7 @@ function Form({ onAdd, onCancel, phone, prompts, session, current, edit }: Pick<
         <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={SYSTEM_PROMPT_DIALOG_COPY.namePlaceholder} onChange={(event) => setName(event.target.value)} />
       </Row>
 
-      <DetailRows>
+      <DetailRows scopeKey={edit?.id}>
         <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.appliesTo} summary={applies === "all" ? SYSTEM_PROMPT_DIALOG_COPY.all : applies === "session" ? SYSTEM_PROMPT_DIALOG_COPY.session : summaryOf(prompts.filter((prompt) => picked.includes(prompt.id)).map((prompt) => prompt.label)) ?? SYSTEM_PROMPT_DIALOG_COPY.selected} phone={phone}>
           <SegmentedField<Applies>
             label={SYSTEM_PROMPT_DIALOG_COPY.appliesTo}

@@ -76,6 +76,7 @@ import { r } from "@/lib/theme/radius";
 import { TEXT_LINK_BOX } from "./tileRecipes";
 import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
 export { GrowArea, useGrowingArea } from "./growingArea";
+export { useOptionalSections } from "./useOptionalSections";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
 import { SHEET_TOP_GAP } from "@/components/phone/BottomSheet";
 

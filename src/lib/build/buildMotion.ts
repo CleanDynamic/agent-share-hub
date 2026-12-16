@@ -137,3 +137,11 @@ export const SHAKE_MS = BASE;
 export const SHAKE_STEPS = [-3, 3, -2, 2, 0] as const;
 /** The shake's keyframes: from rest, through `SHAKE_STEPS`, back to rest. */
 export const shakeFrames = (): Keyframe[] => [{ transform: "none" }, ...SHAKE_STEPS.map((x) => ({ transform: x === 0 ? "none" : `translateX(${x}px)` }))];
+
+/* WD-10 (Decision 16): hiding and bringing back optional sections. The content fades over the first half of the time, then the
+   height closes; bringing back is the same in reverse. `REVEAL` (450) is the site's value nearest to the 420 of the pictures. Moving
+   above the button has no site value near 550, so it is added here once. Each hide in "Hide n optional" starts 90 after the last,
+   each one brought back by Show all 70. */
+export const HIDE_MOVE = 550;
+export const HIDE_ALL_STAGGER = 90;
+export const SHOW_ALL_STAGGER = 70;

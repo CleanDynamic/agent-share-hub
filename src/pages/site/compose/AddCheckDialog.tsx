@@ -464,6 +464,7 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
       eyebrow={edit?.eyebrow}
       place={edit?.place}
       nav={edit?.nav}
+      scopeKey={edit?.id}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

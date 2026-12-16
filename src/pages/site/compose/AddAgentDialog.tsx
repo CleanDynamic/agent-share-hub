@@ -803,6 +803,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       eyebrow={edit?.eyebrow}
       place={edit?.place}
       nav={edit?.nav}
+      scopeKey={edit?.id}
       questions={questions}
       answers={{ starts, isTeam }}
       held={Boolean(edit)}

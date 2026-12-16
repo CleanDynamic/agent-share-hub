@@ -440,6 +440,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       eyebrow={edit?.eyebrow}
       place={edit?.place}
       nav={edit?.nav}
+      scopeKey={edit?.id}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

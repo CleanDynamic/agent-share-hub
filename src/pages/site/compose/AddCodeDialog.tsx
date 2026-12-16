@@ -169,7 +169,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit }: Pic
       </Block>
       </MainInput>
 
-      <DetailRows>
+      <DetailRows scopeKey={edit?.id}>
         <OptionalField name={CODE_DIALOG_COPY.language} summary={chosen || typed ? CODE_DIALOG_COPY.languages[language] : null} worked={worked} phone={phone}>
           <PickMenu
             id={`${uid}-language`}

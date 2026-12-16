@@ -202,7 +202,6 @@ describe("Save writes through the same handlers with the same arguments", () => 
 
   it("an agent's inside rows and a team's: Remove is onRemoveInside", () => {
     const { h } = open(tileView("agent", "full"));
-    fireEvent.click(within(dialog()).getByTestId("optional-toggle"));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Remove 5.2 · Prompt 5.2" }));
     save();
     expect(h.onRemoveInside).toHaveBeenCalledWith("a5:p");
