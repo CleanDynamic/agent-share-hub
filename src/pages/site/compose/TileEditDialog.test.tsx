@@ -1,6 +1,6 @@
 // CA-18 P2: every tile's window, opened on a tile that is there.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tileView } from "@/dev/fixtures/detailsKinds";
@@ -38,7 +38,8 @@ const KINDS = ["manual", "code", "check", "decision", "tool", "agent", "team", "
 const PROGRESSIONS: readonly string[] = ["tool", "agent", "team", "manual", "check"];
 
 describe("every kind opens in edit mode, filled in", () => {
-  it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind)))("%s: its number and kind above its name (WD-01), Save unfilled, no Cancel", (kind) => {
+  // WD-07: the dataset window saves as you type and ends in Done (AddDatasetDialog.test.tsx).
+  it.each(KINDS.filter((kind) => !PROGRESSIONS.includes(kind) && kind !== "dataset"))("%s: its number and kind above its name (WD-01), Save unfilled, no Cancel", (kind) => {
     const view = tileView(kind, "full");
     open(view);
     expect(screen.getByTestId("modal-eyebrow").textContent).toBe(editEyebrow(view));
@@ -114,7 +115,7 @@ describe("Save writes through the same handlers with the same arguments", () => 
     for (const kind of KINDS) {
       cleanup();
       const view = tileView(kind, "full");
-      if (kind === "decision") continue;
+      if (kind === "decision" || kind === "dataset") continue;
       const { h } = open(view);
       const button = within(dialog()).getByRole("button", { name: "Save" }) as HTMLButtonElement;
       if (button.disabled) continue;
@@ -224,11 +225,19 @@ describe("Save writes through the same handlers with the same arguments", () => 
     expect(callsOf(h)).toEqual([["onRename", "sp1", "House voice"]]);
   });
 
-  it("a dataset: its description is onExtras", () => {
+  it("a dataset: it saves as you type, its description through onExtras and no Save", async () => {
     const { h } = open(tileView("dataset", "full"));
-    fireEvent.change(within(dialog()).getByRole("textbox", { name: /^Description/ }), { target: { value: "2,000 tickets" } });
-    save();
-    expect(callsOf(h)).toEqual([["onExtras", "ds1", { description: "2,000 tickets" }]]);
+    expect(within(dialog()).queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.change(within(dialog()).getByRole("textbox", { name: /^What is this data/ }), { target: { value: "2,000 tickets" } });
+    // The fixture is a dataset saved before WD-06: its first change also records its source kind, which marks it as recorded.
+    await waitFor(() => expect(callsOf(h)).toEqual([["onExtras", "ds1", expect.objectContaining({ description: "2,000 tickets", source_kind: expect.any(String) })]]));
+  });
+
+  it("a dataset: Escape loses nothing, and nothing changed writes nothing", () => {
+    const { h, onClose } = open(tileView("dataset", "full"));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Done" }));
+    expect(callsOf(h)).toEqual([]);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("a repository: its description is onExtras", () => {

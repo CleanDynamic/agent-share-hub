@@ -68,6 +68,8 @@ export const MODAL_COPY = {
   add: "Add",
   /** CA-18: a window that changes a tile that is there. */
   save: "Save",
+  /** WD-07: a window that saves as you type ends in Done: unfilled, as Save is. */
+  done: "Done",
   edit: "Edit",
   allComplete: "Required fields complete",
 } as const;
@@ -231,12 +233,14 @@ export interface ModalFormProps {
   status?: string | null;
   /** Prompt 24: on a phone, a line 13 Text 3 just above the footer (Mark still open's note). */
   note?: string;
+  /** WD-07: the footer asks before the window closes on what was typed, as a progression's does: the question, then Discard and Keep going. */
+  confirm?: { question: string; yes: string; keep: string; onYes: () => void; onKeep: () => void } | null;
 }
 
-export function ModalForm({ phone, onSubmit, missing, blocked = false, addLabel = MODAL_COPY.add, alert, status, note, children }: ModalFormProps) {
+export function ModalForm({ phone, onSubmit, missing, blocked = false, addLabel = MODAL_COPY.add, alert, status, note, confirm, children }: ModalFormProps) {
   const ready = missing === null && !blocked;
   /** WD-01 (Decision 4): only a window that adds something new has a filled button; Save, on a tile that is there, is not filled. */
-  const variant = addLabel === MODAL_COPY.save ? "secondary" : "primary";
+  const variant = addLabel === MODAL_COPY.save || addLabel === MODAL_COPY.done ? "secondary" : "primary";
   /* Synth 09: every box's title, by its name, handed to whoever opened the window when it is saved. */
   const sink = useContext(BoxTitleSinkContext);
   const titles = useRef(new Map<string, string>());
@@ -278,10 +282,19 @@ export function ModalForm({ phone, onSubmit, missing, blocked = false, addLabel 
         </p>
       ) : null}
       <div data-testid="modal-footer" style={phone ? PHONE_FOOTER : footerStyle(phone)}>
-        <span data-testid="modal-status" role="status" style={FOOT_NOTE}>
-          {status ?? requiredLine(missing)}
+        <span data-testid={confirm ? "window-discard" : "modal-status"} role="status" style={FOOT_NOTE}>
+          {confirm ? confirm.question : (status ?? requiredLine(missing))}
         </span>
-        {phone ? (
+        {confirm ? (
+          <>
+            <RecipeButton small phone={phone} data-testid="window-discard-yes" onClick={confirm.onYes}>
+              {confirm.yes}
+            </RecipeButton>
+            <RecipeButton small phone={phone} autoFocus data-testid="window-discard-keep" onClick={confirm.onKeep}>
+              {confirm.keep}
+            </RecipeButton>
+          </>
+        ) : phone ? (
           /* Prompt 24: on a phone a missing field leaves the action looking disabled (45%) but it still answers: a tap takes the
              reader to the first missing field, focuses it and shakes it once. */
           <RecipeButton

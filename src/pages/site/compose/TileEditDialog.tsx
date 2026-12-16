@@ -7,7 +7,7 @@
 
    A prompt opens in `FullPromptWindow`; a session is `SessionDialog`; this takes every other kind that has a window. */
 
-import { createContext, lazy, Suspense, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { asksHowRun } from "@/lib/build/modelRun";
@@ -19,6 +19,7 @@ import { AddTeamDialog } from "./AddTeamDialog";
 import { AddCheckDialog } from "./AddCheckDialog";
 import { AddCodeDialog } from "./AddCodeDialog";
 import { AddDatasetDialog } from "./AddDatasetDialog";
+import type { DatasetPatch } from "./datasetDraft";
 import { AddRetrievalDialog } from "./AddRetrievalDialog";
 import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddManualStepDialog } from "./AddManualStepDialog";
@@ -44,7 +45,7 @@ import {
   agentCurrent,
   checkCurrent,
   codeCurrent,
-  datasetCurrent,
+  datasetDraftOf,
   editEyebrow,
   editName,
   editTitle,
@@ -57,7 +58,7 @@ import {
   saveTeam,
   teamCurrent,
   saveCode,
-  saveDataset,
+  saveDatasetPatch,
   saveManual,
   saveRepo,
   saveResult,
@@ -481,23 +482,36 @@ function RetrievalEdit({ view, handlers, onClose }: TileEditDialogProps & { view
   );
 }
 
+/** WD-07: the dataset window saves as you type, so it writes through the page's own handlers, one step of the build's history for each
+    pause, and nothing waits for a Save: Escape loses nothing. What only the tile's window has (its inputs and outputs) writes the same way. */
 function DatasetEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"dataset"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
-  const { h, flush, discard } = useEditing(handlers, onClose, view);
+  const history = useBuildHistoryContext();
+  const live = useRef({ view, handlers, history });
+  live.current = { view, handlers, history };
+  const write = useCallback((patch: DatasetPatch) => {
+    const { view: now, handlers: page, history: track } = live.current;
+    const buffer = new WriteBuffer();
+    saveDatasetPatch(now, patch, bufferedHandlers(page, buffer));
+    const writes = buffer.drain();
+    if (writes.length === 0) return;
+    if (!track) {
+      for (const run of writes) run();
+      return;
+    }
+    void track.track(`Saved ${editTitle(now)}`, async () => {
+      for (const run of writes) run();
+    });
+  }, []);
   return (
     <AddDatasetDialog
       open
-      onOpenChange={discard}
-      current={datasetCurrent(view)}
-      edit={{
-        ...head,
-        onSave: (input) => {
-          saveDataset(view, input, h);
-          flush();
-        },
-        after: () => inputs(view, h, phone, false),
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      current={datasetDraftOf(view)}
+      edit={{ ...head, onChange: write, after: () => inputs(view, handlers, phone, false) }}
     />
   );
 }

@@ -63,7 +63,6 @@ import {
   systemPromptOf,
 } from "@/lib/build/sourceTiles";
 import { AGENT_DIALOG_COPY } from "./AddAgentDialog";
-import { DATASET_DIALOG_COPY } from "./AddDatasetDialog";
 import { REPO_DIALOG_COPY } from "./AddRepoDialog";
 import { SYSTEM_PROMPT_DIALOG_COPY } from "./AddSystemPromptDialog";
 import { CHECK_DIALOG_COPY } from "./AddCheckDialog";
@@ -497,77 +496,6 @@ export function systemPromptRows(payload: Raw): ExtraRow[] {
       ...(names.length === 0 ? { note: SYSTEM_PROMPT_DIALOG_COPY.noVariables } : null),
     },
   ];
-}
-
-/** A dataset: format, record count, columns, source, sample records, licence and, for retrieval, how it was chunked. */
-export function datasetRows(payload: Raw): ExtraRow[] {
-  const facts = datasetOf(payload);
-  const rows: ExtraRow[] = [
-    {
-      name: DATASET_DIALOG_COPY.format,
-      description: "",
-      summary: summaryOf(facts.format),
-      fields: [{ key: "format", label: DATASET_DIALOG_COPY.format, kind: "line", max: DATASET_FORMAT_MAX, placeholder: DATASET_DIALOG_COPY.formatPlaceholder }],
-      values: { format: facts.format ?? "" },
-      toPatch: (v) => ({ format: v.format ?? "" }),
-    },
-    {
-      name: DATASET_DIALOG_COPY.records,
-      description: "",
-      summary: summaryOf(facts.recordCount === null ? null : facts.recordCount.toLocaleString("en-GB")),
-      fields: [{ key: "records", label: DATASET_DIALOG_COPY.records, kind: "count", max: 12 }],
-      values: { records: facts.recordCount === null ? "" : String(facts.recordCount) },
-      toPatch: (v) => ({ record_count: v.records ? Number(v.records) : null }),
-    },
-    {
-      name: DATASET_DIALOG_COPY.columns,
-      description: DATASET_DIALOG_COPY.columnsLine,
-      summary: summaryOf(facts.columns),
-      fields: [{ key: "columns", label: DATASET_DIALOG_COPY.columns, kind: "lines", rows: 4, placeholder: DATASET_DIALOG_COPY.columnsPlaceholder }],
-      values: { columns: facts.columns.join("\n") },
-      toPatch: (v) => ({ columns: linesOf(v.columns ?? "").slice(0, DATASET_COLUMNS_MAX + 1).map((line) => line.slice(0, DATASET_COLUMN_MAX + 1)) }),
-    },
-    {
-      name: DATASET_DIALOG_COPY.source,
-      description: "",
-      summary: summaryOf(facts.source),
-      fields: [{ key: "source", label: DATASET_DIALOG_COPY.source, kind: "line", max: DATASET_SOURCE_MAX, placeholder: DATASET_DIALOG_COPY.sourcePlaceholder }],
-      values: { source: facts.source ?? "" },
-      toPatch: (v) => ({ source: v.source ?? "" }),
-    },
-    {
-      name: DATASET_DIALOG_COPY.sample,
-      description: DATASET_DIALOG_COPY.sampleLine,
-      summary: summaryOf(facts.sample),
-      fields: [{ key: "sample", label: DATASET_DIALOG_COPY.sample, kind: "lines", rows: 5, placeholder: DATASET_DIALOG_COPY.samplePlaceholder }],
-      values: { sample: facts.sample.join("\n") },
-      toPatch: (v) => ({ sample: linesOf(v.sample ?? "").slice(0, DATASET_SAMPLE_MAX + 1).map((line) => line.slice(0, DATASET_SAMPLE_LINE_MAX + 1)) }),
-    },
-    {
-      name: DATASET_DIALOG_COPY.licence,
-      description: "",
-      summary: summaryOf(facts.licence),
-      fields: [{ key: "licence", label: DATASET_DIALOG_COPY.licence, kind: "line", max: DATASET_LICENCE_MAX, placeholder: DATASET_DIALOG_COPY.licencePlaceholder }],
-      values: { licence: facts.licence ?? "" },
-      toPatch: (v) => ({ licence: v.licence ?? "" }),
-    },
-  ];
-  if (facts.use === "retrieval") {
-    rows.push({
-      name: DATASET_DIALOG_COPY.chunking,
-      description: DATASET_DIALOG_COPY.chunkingLine,
-      summary: summaryOf(facts.chunkStrategy, facts.chunkSize === null ? null : `size ${facts.chunkSize}`, facts.chunkOverlap === null ? null : `overlap ${facts.chunkOverlap}`, facts.embeddingModel),
-      fields: [
-        { key: "strategy", label: DATASET_DIALOG_COPY.strategy, kind: "line", max: DATASET_CHUNK_STRATEGY_MAX, placeholder: DATASET_DIALOG_COPY.strategyPlaceholder },
-        { key: "size", label: DATASET_DIALOG_COPY.size, kind: "count", max: 7, placeholder: "512" },
-        { key: "overlap", label: DATASET_DIALOG_COPY.overlap, kind: "count", max: 7, placeholder: "64" },
-        { key: "embedding", label: DATASET_DIALOG_COPY.embedding, kind: "line", max: DATASET_EMBEDDING_MAX, placeholder: DATASET_DIALOG_COPY.embeddingPlaceholder },
-      ],
-      values: { strategy: facts.chunkStrategy ?? "", size: facts.chunkSize === null ? "" : String(facts.chunkSize), overlap: facts.chunkOverlap === null ? "" : String(facts.chunkOverlap), embedding: facts.embeddingModel ?? "" },
-      toPatch: (v) => ({ chunk_strategy: v.strategy ?? "", chunk_size: v.size ? Number(v.size) : null, chunk_overlap: v.overlap ? Number(v.overlap) : null, embedding_model: v.embedding ?? "" }),
-    });
-  }
-  return rows;
 }
 
 /** A GitHub repository: the pinned version, the path used, what was changed, the key files and how to run it. */

@@ -51,6 +51,8 @@ describe("each list window opens on its main input, with focus in it (SW-10 P1)"
       expect(main, label).toBeTruthy();
       await waitFor(() => expect(main?.contains(document.activeElement), label).toBe(true));
       expect(screen.queryByTestId("optional-toggle")).toBeNull();
+      // WD-07: the dataset window has its own rows (Rebuild and reuse), tested in AddDatasetDialog.test.tsx.
+      if (label === "Dataset") return;
       expect(screen.getByTestId("detail-rows")).toBeTruthy();
       // Every row starts closed.
       for (const row of screen.getAllByTestId("optional-field")) expect(row.querySelector(":scope > button")?.getAttribute("aria-expanded")).toBe("false");
@@ -183,24 +185,4 @@ describe("worked-out values (SW-10 P2): marked until changed, saved only with Ad
     expect(screen.getByTestId("worked-out").textContent).toBe(WORKED_OUT_COPY.link);
   });
 
-  it("Dataset: a chosen file gives its format and, for a CSV, its row count; a value typed by hand stays and loses the mark", async () => {
-    const onAdd = vi.fn();
-    mount(<AddDatasetDialog {...base} onAdd={onAdd} />);
-    const csv = new File(['name,note\nAda,"two\nlines"\nBo,x\n'], "people.csv", { type: "text/csv" });
-    fireEvent.change(screen.getByTestId("dataset-file"), { target: { files: [csv] } });
-    await waitFor(() => expect(markOf("Format")).toBe(WORKED_OUT_COPY.file));
-    expect(headOf("Format").textContent).toContain("CSV");
-    expect(markOf("Record count")).toBe(WORKED_OUT_COPY.file);
-    expect(headOf("Record count").textContent).toContain("2");
-    expect(onAdd).not.toHaveBeenCalled();
-    openRow("Format");
-    fireEvent.change(screen.getByLabelText("Format"), { target: { value: "CSV, UTF-8" } });
-    expect(markOf("Format")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "People" } });
-    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Who came" } });
-    fireEvent.click(add());
-    const input = onAdd.mock.calls[0][0];
-    expect(input.format).toBe("CSV, UTF-8");
-    expect(input.recordCount).toBe("2");
-  });
 });

@@ -49,7 +49,20 @@ const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it 
 
 /** SW-07: the kinds whose window is a progression are held by their review, below. */
 const PROGRESSION_KINDS: readonly TileKind[] = ["tool", "agent", "team", "manual", "check"];
-const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", ...PROGRESSION_KINDS].includes(kind));
+const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", "dataset", ...PROGRESSION_KINDS].includes(kind));
+
+/** WD-07: Details' dataset section, and the field of the dataset window that holds it. */
+const DATASET_WINDOW_AS: Record<string, string> = {
+  Description: "What is this data, and what did you use it for here?",
+  Use: "Role",
+  Licence: "Terms",
+  "Sample records": "Publish this row",
+  "Chunk strategy": "Chunking",
+  "Chunk size": "Chunking",
+  "Chunk overlap": "Chunking",
+  "Embedding model": "Chunking",
+  Chunking: "Chunking",
+};
 
 /** SW-07: Details' section, and the question of a progression that asks it. */
 /** SW-08 P1: the Team progression: a team's agents are its first question (an agent's Inside is its prompts, under More detail). */
@@ -119,6 +132,19 @@ describe("a tile's window and its Details share their sections (CA-18)", () => {
     expect(missing, `${kind}: in Details but not in its window`).toEqual([]);
     const found = at.filter((position): position is number => position !== null);
     expect(found, `${kind}: the order differs`).toEqual([...found].sort((a, b) => a - b));
+  });
+
+  it("dataset (WD-07): every section Details draws is in the window, which asks in the order of its four groups, not Details'", () => {
+    const view = tileView("dataset", "full");
+    render(<DetailsPanel phone={false} view={view} build={buildFacts} {...handlers()} />);
+    const drawn = detailsLabels();
+    expect(drawn.length).toBeGreaterThan(0);
+    cleanup();
+    render(<TileEditDialog view={view} handlers={handlers()} inBuild={[]} onClose={vi.fn()} />);
+    const body = screen.getByRole("dialog");
+    // The window shows what it holds as the label of a field, a fact of its structure or a row of Rebuild and reuse.
+    const words = [...body.querySelectorAll("label, h3, button, dt, span, p")].map((element) => element.textContent ?? "").join("\n");
+    expect(drawn.filter((label) => !words.includes(DATASET_WINDOW_AS[label] ?? label))).toEqual([]);
   });
 
   it("session (SW-06): every section Details draws is on the progression's review, a question or a field under More detail", () => {

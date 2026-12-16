@@ -10,7 +10,7 @@ import type { AgentSetupValue } from "./AgentSetupFields";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
 import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
-import type { AddDatasetInput, DatasetCurrent } from "./AddDatasetDialog";
+import { draftOf, type DatasetDraft, type DatasetPatch } from "./datasetDraft";
 import type { AddManualStepInput, ManualSeed } from "./AddManualStepDialog";
 import { REPO_DIALOG_COPY, type AddRepoInput, type RepoCurrent } from "./AddRepoDialog";
 import type { AddRetrievalInput, RetrievalCurrent } from "./AddRetrievalDialog";
@@ -20,12 +20,12 @@ import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromp
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
-import { agentRows, checkRows, codeRows, datasetRows, repoRows, resultRows, systemPromptRows, toolRows, type ExtraRow } from "./detailsOptional";
+import { agentRows, checkRows, codeRows, repoRows, resultRows, systemPromptRows, toolRows, type ExtraRow } from "./detailsOptional";
 import { keptCases } from "./CheckCasesField";
 import { isCodeLanguage } from "./codeModel";
 import type { CodeLanguage } from "@/lib/build/graph";
 import { toolName } from "@/lib/tools/registry";
-import { scopeOf, scopeValue, datasetOf, readFromFileAfter, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
+import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
@@ -252,24 +252,8 @@ export function retrievalCurrent(view: V<"retrieval">): RetrievalCurrent {
   };
 }
 
-export function datasetCurrent(view: V<"dataset">): DatasetCurrent {
-  const facts = datasetOf(view.payload);
-  return {
-    name: view.title ?? view.defaultTitle,
-    description: facts.description,
-    use: facts.use,
-    format: facts.format ?? "",
-    records: facts.recordCount === null ? "" : String(facts.recordCount),
-    columns: facts.columns,
-    source: facts.source ?? "",
-    sample: facts.sample,
-    licence: facts.licence ?? "",
-    strategy: facts.chunkStrategy ?? "",
-    size: facts.chunkSize === null ? "" : String(facts.chunkSize),
-    overlap: facts.chunkOverlap === null ? "" : String(facts.chunkOverlap),
-    embedding: facts.embeddingModel ?? "",
-  };
-}
+/** WD-07: what the dataset window holds for this tile. */
+export const datasetDraftOf = (view: V<"dataset">): DatasetDraft => draftOf(view.payload, view.title ?? view.defaultTitle);
 
 export function repoCurrent(view: V<"repo">): RepoCurrent | null {
   const facts = repoOf(view.payload);
@@ -523,27 +507,10 @@ export function saveRetrieval(view: V<"retrieval">, input: AddRetrievalInput, h:
   if (Object.keys(changed).length > 0) h.onExtras?.(id, changed);
 }
 
-export function saveDataset(view: V<"dataset">, input: AddDatasetInput, h: H): void {
-  const id = view.id;
-  const now = datasetCurrent(view);
-  if (input.name !== now.name && input.name !== (view.title ?? "")) h.onRename(id, input.name);
-  if (input.description !== now.description) h.onExtras?.(id, { description: input.description });
-  if ((input.use ?? null) !== now.use) h.onExtras?.(id, { use: input.use });
-  // A value the builder changes is no longer read from the file.
-  const typed = [(input.format ?? "") !== now.format ? "format" : "", String(input.recordCount ?? "") !== now.records ? "record_count" : "", listText(input.columns) !== now.columns.join("\n") ? "columns" : ""].filter(Boolean);
-  if (typed.length > 0) {
-    const kept = readFromFileAfter(view.payload, typed);
-    if (kept.length !== datasetOf(view.payload).readFromFile.length) h.onExtras?.(id, { read_from_file: kept });
-  }
-  saveRows(h, id, datasetRows({ ...view.payload, use: input.use ?? undefined }), {
-    Format: { format: input.format ?? "" },
-    "Record count": { records: input.recordCount ? String(input.recordCount) : "" },
-    Columns: { columns: listText(input.columns) },
-    Source: { source: input.source ?? "" },
-    "Sample records": { sample: listText(input.sample) },
-    Licence: { licence: input.licence ?? "" },
-    Chunking: { strategy: input.chunkStrategy ?? "", size: input.chunkSize ? String(input.chunkSize) : "", overlap: input.chunkOverlap ? String(input.chunkOverlap) : "", embedding: input.embeddingModel ?? "" },
-  });
+/** WD-07: one patch of the dataset window, as it saves while the builder types: the new name, and the payload keys that changed. */
+export function saveDatasetPatch(view: V<"dataset">, patch: DatasetPatch, h: H): void {
+  if (patch.rename !== null) h.onRename(view.id, patch.rename);
+  if (Object.keys(patch.extras).length > 0) h.onExtras?.(view.id, patch.extras);
 }
 
 export function saveRepo(view: V<"repo">, input: AddRepoInput, h: H): void {

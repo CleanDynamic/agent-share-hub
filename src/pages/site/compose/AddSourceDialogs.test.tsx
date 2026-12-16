@@ -3,7 +3,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AddDatasetDialog, DATASET_DIALOG_COPY } from "./AddDatasetDialog";
 import { AddRepoDialog, REPO_DIALOG_COPY } from "./AddRepoDialog";
 import { AddSystemPromptDialog, SYSTEM_PROMPT_DIALOG_COPY } from "./AddSystemPromptDialog";
 import { fieldNames, fieldNamed } from "./optionalKit";
@@ -130,86 +129,6 @@ describe("Add › System prompt", () => {
   });
 });
 
-describe("Add › Dataset", () => {
-  const open = () => {
-    const props = { open: true, onOpenChange: vi.fn(), onAdd: vi.fn() };
-    render(<AddDatasetDialog {...props} />);
-    return props;
-  };
-
-  it("is a 440-wide dialog that asks for a name and a description", () => {
-    open();
-    expect(screen.getByRole("dialog", { name: DATASET_DIALOG_COPY.title })).toBeTruthy();
-    expect(screen.getByTestId("add-dataset-dialog").style.width).toBe("440px");
-    expect(status()).toBe("Required: Name, Description");
-    type("Name", "Tickets");
-    expect(status()).toBe("Required: Description");
-    type("Description", "Support tickets");
-    expect(status()).toBe("Required fields complete");
-  });
-
-  it("shows Use as five choices, none chosen, and a second press takes the choice off", () => {
-    open();
-    openRow("Use");
-    const use = screen.getAllByRole("button").filter((button) => ["Training", "Fine-tuning", "Evaluation", "Retrieval", "Testing"].includes(button.textContent ?? ""));
-    expect(use.map((button) => button.textContent)).toEqual(["Training", "Fine-tuning", "Evaluation", "Retrieval", "Testing"]);
-    expect(use.map((button) => button.getAttribute("aria-pressed"))).toEqual(Array(5).fill("false"));
-    fireEvent.click(use[2]);
-    expect(use[2].getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(use[2]);
-    expect(use[2].getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("lists its optional rows in order, and adds the Chunking row only for retrieval", () => {
-    open();
-    // SW-10: Source is the main input now, and Use a closed row at the head of the rest.
-    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence"]);
-    openRow("Use");
-    fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
-    expect(rowNames()).toEqual(["Use", "Format", "Record count", "Columns", "Sample records", "Licence", "Chunking"]);
-  });
-
-  it("sends only what was given, with the record count as typed digits and columns one per line", () => {
-    const props = open();
-    type("Name", "Tickets");
-    type("Description", "Support tickets");
-    openRow("Use");
-    fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
-    openRow("Record count");
-    type("Record count", "1,2x00");
-    openRow("Columns");
-    type("Columns", "id\n\n total ");
-    fireEvent.click(add());
-    expect(props.onAdd).toHaveBeenCalledWith({ name: "Tickets", description: "Support tickets", sourceKind: "not_shared", use: "evaluation", recordCount: "1200", columns: ["id", "total"] });
-  });
-
-  it("sends the chunking only for retrieval, and drops it when the use is changed", () => {
-    const props = open();
-    type("Name", "Docs");
-    type("Description", "Handbook");
-    openRow("Use");
-    fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
-    openRow("Chunking");
-    type("Chunk strategy", "By paragraph");
-    type("Chunk size", "512");
-    type("Embedding model", "text-embedding-3-small");
-    openRow("Use");
-    fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
-    fireEvent.click(add());
-    expect(props.onAdd).toHaveBeenCalledWith({ name: "Docs", description: "Handbook", sourceKind: "not_shared", use: null });
-  });
-
-  it("will not add more than five sample records, saying why", () => {
-    open();
-    type("Name", "n");
-    type("Description", "d");
-    openRow("Sample records");
-    type("Sample records", "1\n2\n3\n4\n5\n6");
-    expect(add().disabled).toBe(true);
-    expect(screen.getByRole("alert").textContent).toBe("Sample records: 5 max, one per line");
-  });
-});
-
 describe("Add › GitHub repository", () => {
   const facts = { stars: 12, defaultBranch: "main", language: "TypeScript", licenceSpdx: "MIT", licenceName: "MIT License", pushedAt: "2026-09-01T00:00:00Z", fetchedAt: "2026-10-07T09:00:00Z" };
   const open = (fetchRepo = vi.fn().mockResolvedValue(facts)) => {
@@ -331,48 +250,5 @@ describe("Add › GitHub repository", () => {
     type("Pinned value", "v1.4.2");
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ pin: { kind: "tag", value: "v1.4.2" } }));
-  });
-});
-
-describe("F31, F33 and F34 · Add a dataset's form conventions", () => {
-  const renderDataset = () => render(<AddDatasetDialog open onOpenChange={vi.fn()} onAdd={vi.fn()} />);
-  it("F31: every example says e.g., placeholders sit in --label, and the number fields have a unit instead", () => {
-    renderDataset();
-    // Synth 06: a text box in a modal is empty, so Description has no example; the one-line fields keep theirs.
-    expect((screen.getByLabelText("Description") as HTMLTextAreaElement).placeholder).toBe("");
-    for (const name of ["Name", "Format", "Source", "Licence"]) {
-      if (["Format", "Licence"].includes(name)) openRow(name);
-      const field = screen.getByLabelText(name) as HTMLInputElement;
-      expect(field.placeholder, name).toMatch(/^e\.g\. /);
-      expect(field.className).toContain("placeholder:text-[color:var(--label)]");
-    }
-    openRow("Record count");
-    const records = screen.getByLabelText("Record count") as HTMLInputElement;
-    expect(records.placeholder).toBe("");
-    expect(records.parentElement?.textContent).toBe("records");
-  });
-
-  it("F33: the Name label sits above its field, as Description's does", () => {
-    renderDataset();
-    const name = screen.getByLabelText("Name");
-    const label = screen.getByText("Name", { selector: "label" });
-    expect(label.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(label.parentElement?.parentElement).toBe(name.parentElement);
-    expect(screen.queryByTestId("field-row")).toBeNull();
-  });
-
-  it("F34: each Use option is a toggle with aria-pressed, and the chosen one is filled, not a well", () => {
-    renderDataset();
-    openRow("Use");
-    const option = screen.getByRole("button", { name: "Evaluation" });
-    expect(option.getAttribute("aria-pressed")).toBe("false");
-    expect(option.style.boxShadow).toBe("");
-    fireEvent.click(option);
-    expect(option.getAttribute("aria-pressed")).toBe("true");
-    // The selected recipe is the selected edge alone (no ring), never the well a text field sits in. jsdom keeps shadows, not a var() edge.
-    expect(option.style.boxShadow).not.toBe("var(--selected-ring)");
-    expect(option.style.boxShadow).not.toBe("var(--well-shadow)");
-    // A text field is the field recipe: its edge (or, focused, its ring) is a 1px inset shadow, which an option never takes.
-    expect((screen.getByLabelText("Name") as HTMLInputElement).style.boxShadow).toMatch(/^inset 0 0 0 1px var\(--(field-edge|focus-ring)\)$/);
   });
 });
