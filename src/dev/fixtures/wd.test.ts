@@ -5,6 +5,7 @@ import { allParts } from "@/components/build/PartWindow";
 import { cleanExtras } from "@/lib/build/tileExtras";
 import "@/lib/build/sourceTiles";
 
+import { datasetSampleShown, datasetStateOf } from "@/lib/build/sourceTiles";
 import { WD_DATASET_LATER, WD_IDS, WD_PROMPT, WD_PROMPT_LONG, wdBuild, wdTree } from "./wd";
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -44,7 +45,7 @@ describe("the WD fixture", () => {
     expect(takers.map((node) => find(node.id)?.number)).toEqual(["2", "5"]);
   });
 
-  it("draws tickets.csv in today's keys, and keeps the rest for WD-06", () => {
+  it("draws tickets.csv from a file, with its private sample and states", () => {
     const facts = find(WD_IDS.dataset)?.dataset;
     expect(facts).toMatchObject({ format: "CSV", recordCount: 240, columns: ["id", "subject", "body", "team"] });
     expect(facts?.sample).toHaveLength(3);
@@ -53,11 +54,17 @@ describe("the WD fixture", () => {
       expect(() => cleanExtras("dataset", stored)).not.toThrow();
     }
     expect(Object.keys(WD_DATASET_LATER)).toEqual(["version", "preparation", "access", "role"]);
+    expect(facts).toMatchObject({ sourceKind: "file", fileName: "tickets.csv", use: "examples", version: "Export of 1 Nov 2026 · 240 of 1,212", preparation: "Removed names and emails", access: "not_shared", samplePublic: false });
+    expect(datasetSampleShown(facts!)).toBe(false);
+    expect(datasetStateOf(facts!, "terms")).toBe("not_shared");
+    expect(datasetStateOf(facts!, "gaps")).toBe("not_recorded");
+    expect(datasetStateOf(facts!, "chunking")).toBe("not_applicable");
   });
 
   it("has a second dataset with a link for its source and a licence, used for retrieval", () => {
     const step = find(WD_IDS.dataset2);
     expect(step?.number).toBe("5.2");
     expect(step?.dataset).toMatchObject({ use: "retrieval", source: "https://example.com/help/export.json", licence: "CC BY 4.0" });
+    expect(step?.dataset).toMatchObject({ sourceKind: "link", access: "public", terms: "CC BY 4.0", chunkStrategy: "By heading" });
   });
 });

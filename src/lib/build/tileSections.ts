@@ -40,7 +40,7 @@ import {
   variablesOf,
 } from "@/lib/build/tileExtras";
 import { RETRIEVAL_COPY, corpusText, recallSource, recallText, retrievalOf } from "@/lib/build/retrieval";
-import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, REPO_PIN_LABEL, REPO_USAGE_LABEL, datasetOf, repoOf, scopeOf, systemPromptOf } from "@/lib/build/sourceTiles";
+import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, REPO_PIN_LABEL, REPO_USAGE_LABEL, datasetOf, datasetSampleShown, repoOf, scopeOf, systemPromptOf } from "@/lib/build/sourceTiles";
 import { EVIDENCE_KIND_LABEL, STATED_NO_ARTEFACT, measurementLine } from "@/lib/build/evidenceKinds";
 
 export type TileKind = DetailsView["kind"];
@@ -510,7 +510,7 @@ const DATASET: readonly SectionDef[] = [
     return count === null ? null : one("Record count", count.toLocaleString("en-GB"));
   }),
   S("columns", "Columns", "One per line", (tile) => (tile.kind === "dataset" ? chips(datasetOf(tile.payload).columns, noun(datasetOf(tile.payload).columns.length, "column")) : null)),
-  S("sample", "Sample records", "5 max, one per line", (tile) => (tile.kind === "dataset" ? numbered(datasetOf(tile.payload).sample, "record") : null)),
+  S("sample", "Sample records", "5 max, one per line", (tile) => (tile.kind === "dataset" ? numbered(datasetSampleShown(datasetOf(tile.payload)) ? datasetOf(tile.payload).sample : [], "record") : null)),
   S("licence", "Licence", "", (tile) => (tile.kind === "dataset" ? one("Licence", datasetOf(tile.payload).licence) : null)),
   S("chunking", "Chunking", "Split method and embedding model", (tile) => {
     if (tile.kind !== "dataset") return null;

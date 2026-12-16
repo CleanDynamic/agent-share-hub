@@ -25,7 +25,7 @@ import { keptCases } from "./CheckCasesField";
 import { isCodeLanguage } from "./codeModel";
 import type { CodeLanguage } from "@/lib/build/graph";
 import { toolName } from "@/lib/tools/registry";
-import { scopeOf, scopeValue, datasetOf, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
+import { scopeOf, scopeValue, datasetOf, readFromFileAfter, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
@@ -529,6 +529,12 @@ export function saveDataset(view: V<"dataset">, input: AddDatasetInput, h: H): v
   if (input.name !== now.name && input.name !== (view.title ?? "")) h.onRename(id, input.name);
   if (input.description !== now.description) h.onExtras?.(id, { description: input.description });
   if ((input.use ?? null) !== now.use) h.onExtras?.(id, { use: input.use });
+  // A value the builder changes is no longer read from the file.
+  const typed = [(input.format ?? "") !== now.format ? "format" : "", String(input.recordCount ?? "") !== now.records ? "record_count" : "", listText(input.columns) !== now.columns.join("\n") ? "columns" : ""].filter(Boolean);
+  if (typed.length > 0) {
+    const kept = readFromFileAfter(view.payload, typed);
+    if (kept.length !== datasetOf(view.payload).readFromFile.length) h.onExtras?.(id, { read_from_file: kept });
+  }
   saveRows(h, id, datasetRows({ ...view.payload, use: input.use ?? undefined }), {
     Format: { format: input.format ?? "" },
     "Record count": { records: input.recordCount ? String(input.recordCount) : "" },

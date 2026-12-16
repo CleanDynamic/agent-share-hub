@@ -7,7 +7,7 @@ import { modelLabel } from "@/lib/models/registry";
 import { toolName } from "@/lib/tools/registry";
 
 import type { Step } from "./graph";
-import { datasetOf, licenceLine, repoOf, repoDay, REPO_PIN_LABEL, systemPromptOf } from "./sourceTiles";
+import { datasetOf, datasetSampleShown, licenceLine, repoOf, repoDay, REPO_PIN_LABEL, systemPromptOf } from "./sourceTiles";
 import { evidenceText } from "./evidenceKinds";
 import {
   AGENT_PATTERN_LABEL,
@@ -99,7 +99,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Record count", text: facts.recordCount === null ? "" : facts.recordCount.toLocaleString("en-GB") });
     add({ label: "Columns", lines: facts.columns, mono: true });
     add({ label: "Source", text: facts.source ?? "" });
-    add({ label: "Sample records", lines: facts.sample, mono: true });
+    add({ label: "Sample records", lines: datasetSampleShown(facts) ? facts.sample : [], mono: true });
     add({ label: "Licence", text: facts.licence ?? "" });
     if (facts.use === "retrieval") add({ label: "Chunking", text: joined(facts.chunkStrategy, facts.chunkSize === null ? null : `size ${facts.chunkSize}`, facts.chunkOverlap === null ? null : `overlap ${facts.chunkOverlap}`, facts.embeddingModel) });
   } else if (step.kind === "repo") {

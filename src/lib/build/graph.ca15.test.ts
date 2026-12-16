@@ -270,17 +270,20 @@ describe("the three source tiles (CA-15 P9)", () => {
   });
 
   it("a dataset keeps its description and what it is given, and the chunking keys only for retrieval", async () => {
-    await addDatasetTile(BUILD, [], { name: "Orders", description: " Last year's orders ", use: "evaluation", format: "CSV", recordCount: "1,200", columns: "id\ntotal", chunkStrategy: "paragraph", chunkSize: 512 });
-    expect(written()).toEqual({ step: true, description: "Last year's orders", use: "evaluation", format: "CSV", record_count: 1200, columns: ["id", "total"] });
-    await addDatasetTile(BUILD, [], { name: "Docs", description: "d", use: "retrieval", chunkStrategy: "paragraph", chunkSize: 512, chunkOverlap: 64, embeddingModel: "text-embedding" });
+    await addDatasetTile(BUILD, [], { name: "Orders", sourceKind: "file", description: " Last year's orders ", use: "evaluation", format: "CSV", recordCount: "1,200", columns: "id\ntotal", chunkStrategy: "paragraph", chunkSize: 512 });
+    expect(written()).toEqual({ step: true, description: "Last year's orders", source_kind: "file", sample_public: false, use: "evaluation", format: "CSV", record_count: 1200, columns: ["id", "total"] });
+    await addDatasetTile(BUILD, [], { name: "Docs", sourceKind: "link", description: "d", use: "retrieval", chunkStrategy: "paragraph", chunkSize: 512, chunkOverlap: 64, embeddingModel: "text-embedding" });
     expect(written()).toMatchObject({ use: "retrieval", chunk_strategy: "paragraph", chunk_size: 512, chunk_overlap: 64, embedding_model: "text-embedding" });
   });
 
-  it("a dataset is refused without a name or a description, or with a record count that is not a whole number", async () => {
-    await expect(addDatasetTile(BUILD, [], { name: "", description: "d" })).rejects.toThrow("A dataset needs its name.");
-    await expect(addDatasetTile(BUILD, [], { name: "n", description: " " })).rejects.toThrow("A dataset needs its description.");
-    await expect(addDatasetTile(BUILD, [], { name: "n", description: "d", recordCount: "1.5" })).rejects.toThrow("The record count is a whole number, 0 or more.");
+  it("a dataset is refused without a name or a source, or with a record count that is not a whole number; a description is optional", async () => {
+    await expect(addDatasetTile(BUILD, [], { name: "", sourceKind: "link" })).rejects.toThrow("A dataset needs its name.");
+    await expect(addDatasetTile(BUILD, [], { name: "n", description: "d" })).rejects.toThrow("A dataset needs its source.");
+    await expect(addDatasetTile(BUILD, [], { name: "n", sourceKind: "link", recordCount: "1.5" })).rejects.toThrow("The record count is a whole number, 0 or more.");
+    await expect(addDatasetTile(BUILD, [], { name: "n", sourceKind: "teleport" as never })).rejects.toThrow("The source is one of");
     expect(upsertNode).not.toHaveBeenCalled();
+    await addDatasetTile(BUILD, [], { name: "n", sourceKind: "not_shared", states: { gaps: "unknown" }, access: "restricted" });
+    expect(written()).toEqual({ step: true, source_kind: "not_shared", access: "restricted", states: { gaps: "unknown" }, sample_public: false });
   });
 
   it("a repository needs only a URL: it is stored in its plain form, with the third party's author defaulting to the owner", async () => {

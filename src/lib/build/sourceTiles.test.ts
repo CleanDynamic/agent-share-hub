@@ -3,7 +3,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  DATASET_FACT_KEYS,
+  DATASET_USES_OFFERED,
+  DATASET_USE_LABEL,
   datasetOf,
+  datasetSampleShown,
+  datasetStateOf,
+  readFromFileAfter,
   fetchRepoFacts,
   firstSecretLine,
   forgetRetrieved,
@@ -40,7 +46,10 @@ describe("a system prompt's scope", () => {
 
 describe("a dataset read from its payload", () => {
   it("reads what is given and leaves the rest null or empty", () => {
-    expect(datasetOf({ description: "Orders" })).toEqual({ description: "Orders", use: null, format: null, recordCount: null, columns: [], source: null, sample: [], licence: null, chunkStrategy: null, chunkSize: null, chunkOverlap: null, embeddingModel: null });
+    expect(datasetOf({ description: "Orders" })).toEqual({
+      description: "Orders", use: null, format: null, recordCount: null, columns: [], source: null, sample: [], licence: null, chunkStrategy: null, chunkSize: null, chunkOverlap: null, embeddingModel: null,
+      sourceKind: null, sourceStep: null, fileName: null, fileSize: null, readFromFile: [], columnTypes: [], version: null, preparation: null, access: null, accessNote: null, terms: null, gaps: null, states: {}, samplePublic: null, recorded: false,
+    });
   });
 
   it("reads a known use, a whole record count, columns and a sample, and drops what is not valid", () => {
@@ -152,5 +161,80 @@ describe("fetchRepoFacts", () => {
     expect(await fetchRepoFacts("a", "missing", reply({}, false) as unknown as typeof fetch)).toBeNull();
     expect(await fetchRepoFacts("a", "down", vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch)).toBeNull();
     expect(await fetchRepoFacts("a", "odd", reply([1]) as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+describe("WD-06: a dataset's new keys", () => {
+  const OLD = { description: "Last year's orders", use: "finetuning", format: "CSV", record_count: 1200, columns: ["id", "total"], source: "https://example.com/o.csv", sample: ["1,20", "2,30"], licence: "MIT", chunk_size: 512 };
+
+  it("reads an old dataset exactly as before, with no state and its sample shown", () => {
+    const facts = datasetOf(OLD);
+    expect(facts).toMatchObject({ description: "Last year's orders", use: "finetuning", format: "CSV", recordCount: 1200, columns: ["id", "total"], source: "https://example.com/o.csv", sample: ["1,20", "2,30"], licence: "MIT", chunkSize: 512 });
+    expect(facts.recorded).toBe(false);
+    for (const key of DATASET_FACT_KEYS) expect(datasetStateOf(facts, key)).toBeNull();
+    expect(datasetSampleShown(facts)).toBe(true);
+    expect(DATASET_USE_LABEL.finetuning).toBe("Fine-tuning");
+    expect(DATASET_USES_OFFERED).toEqual(["evaluation", "retrieval", "examples", "training", "analysis", "other"]);
+  });
+
+  it("reads every new key, and the licence as the terms when there are none", () => {
+    const facts = datasetOf({ ...OLD, source_kind: "file", file_name: "o.csv", file_size: 2048, read_from_file: ["format", "columns", "nonsense"], column_types: ["number", "bogus", "category · inferred"], version: "v2", preparation: "Deduplicated", access: "on_request", access_note: "Ask the owner", gaps: "No 2023", sample_public: true });
+    expect(facts).toMatchObject({ sourceKind: "file", fileName: "o.csv", fileSize: 2048, readFromFile: ["format", "columns"], columnTypes: ["number", "category · inferred"], version: "v2", preparation: "Deduplicated", access: "on_request", accessNote: "Ask the owner", terms: "MIT", gaps: "No 2023", samplePublic: true, recorded: true });
+    expect(datasetOf({ ...OLD, terms: "CC BY 4.0" }).terms).toBe("CC BY 4.0");
+    expect(datasetOf({ source_kind: "teleport", access: "secret", sample_public: "yes" })).toMatchObject({ sourceKind: null, access: null, samplePublic: null });
+  });
+
+  it("gives each fact one value or one state", () => {
+    const facts = datasetOf({ source_kind: "link", version: "v1", states: { version: "unknown", gaps: "unknown", terms: "not_shared", bogus: "unknown", sample: "nope" } });
+    expect(facts.states).toEqual({ gaps: "unknown", terms: "not_shared" });
+    expect(datasetStateOf(facts, "version")).toBeNull();
+    expect(datasetStateOf(facts, "gaps")).toBe("unknown");
+    expect(datasetStateOf(facts, "preparation")).toBe("not_recorded");
+    expect(datasetStateOf(facts, "chunking")).toBeNull();
+    expect(datasetStateOf(datasetOf({ source_kind: "link", use: "retrieval" }), "chunking")).toBe("not_recorded");
+    expect(datasetStateOf(datasetOf({ source_kind: "file", access: "not_shared" }), "access")).toBe("not_shared");
+  });
+
+  it("shows a state only for a dataset saved with this shape", () => {
+    expect(datasetStateOf(datasetOf({ description: "d" }), "version")).toBeNull();
+    expect(datasetStateOf(datasetOf({ description: "d", states: { gaps: "unknown" } }), "version")).toBe("not_recorded");
+  });
+
+  it("publishes the sample unless the builder turned it off", () => {
+    expect(datasetSampleShown(datasetOf({ sample: ["a"] }))).toBe(true);
+    expect(datasetSampleShown(datasetOf({ sample: ["a"], sample_public: true }))).toBe(true);
+    expect(datasetSampleShown(datasetOf({ sample: ["a"], sample_public: false }))).toBe(false);
+    expect(datasetSampleShown(datasetOf({ sample_public: true }))).toBe(false);
+  });
+
+  it("drops a key from read_from_file when the builder changes it", () => {
+    expect(readFromFileAfter({ read_from_file: ["format", "record_count", "columns"] }, ["record_count"])).toEqual(["format", "columns"]);
+    expect(readFromFileAfter({}, ["format"])).toEqual([]);
+  });
+
+  it("refuses an out-of-range value with a plain sentence, and takes an empty one off", () => {
+    const refuse = (patch: Record<string, unknown>) => () => cleanExtras("dataset", patch);
+    expect(refuse({ source_kind: "teleport" })).toThrow("The source is one of: link, step, file, not_shared.");
+    expect(refuse({ access: "secret" })).toThrow("Access is one of");
+    expect(refuse({ read_from_file: ["size"] })).toThrow("Read from the file is a list of");
+    expect(refuse({ column_types: "text\nweird" })).toThrow("A column type is one of");
+    expect(refuse({ states: { bogus: "unknown" } })).toThrow("bogus is not a fact that can have a state.");
+    expect(refuse({ states: { gaps: "maybe" } })).toThrow("A state is one of: Not recorded, Unknown, Not applicable, Not shared.");
+    expect(refuse({ sample_public: "yes" })).toThrow("Publish these rows is on or off.");
+    expect(refuse({ file_size: -1 })).toThrow("The file size is a whole number, 0 or more.");
+    expect(refuse({ version: "x".repeat(121) })).toThrow("The version: 120 characters max");
+    expect(refuse({ gaps: "x".repeat(601) })).toThrow("characters max");
+    expect(cleanExtras("dataset", { source_kind: "", access: null, states: {}, read_from_file: [], column_types: "" })).toEqual({ source_kind: null, access: null, states: null, read_from_file: null, column_types: null });
+  });
+
+  it("round-trips states, the access and a private sample through the cleaners", () => {
+    const cleaned = cleanExtras("dataset", { states: { terms: "not_shared", gaps: "not_recorded" }, access: "public", sample_public: false, source_kind: "step", source_step: "w5", file_size: "2048" });
+    expect(cleaned).toEqual({ states: { terms: "not_shared", gaps: "not_recorded" }, access: "public", sample_public: false, source_kind: "step", source_step: "w5", file_size: 2048 });
+    expect(datasetOf(cleaned as Record<string, unknown>)).toMatchObject({ states: { terms: "not_shared", gaps: "not_recorded" }, access: "public", samplePublic: false, sourceKind: "step", sourceStep: "w5", fileSize: 2048 });
+  });
+
+  it("does not need a description", () => {
+    expect(cleanExtras("dataset", { description: " " })).toEqual({ description: null });
+    expect(() => cleanExtras("dataset", { description: "x".repeat(601) })).toThrow("Description: 600 characters max");
   });
 });

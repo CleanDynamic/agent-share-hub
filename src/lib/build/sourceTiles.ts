@@ -56,9 +56,43 @@ export function systemPromptOf(payload: Raw): SystemPromptFacts {
 
 /* ── a dataset ── */
 
-export const DATASET_USES = ["training", "finetuning", "evaluation", "retrieval", "testing"] as const;
+export const DATASET_USES = ["training", "finetuning", "evaluation", "retrieval", "testing", "examples", "analysis", "other"] as const;
 export type DatasetUse = (typeof DATASET_USES)[number];
-export const DATASET_USE_LABEL: Record<DatasetUse, string> = { training: "Training", finetuning: "Fine-tuning", evaluation: "Evaluation", retrieval: "Retrieval", testing: "Testing" };
+export const DATASET_USE_LABEL: Record<DatasetUse, string> = {
+  training: "Training",
+  finetuning: "Fine-tuning",
+  evaluation: "Evaluation",
+  retrieval: "Retrieval",
+  testing: "Testing",
+  examples: "Examples",
+  analysis: "Analysis",
+  other: "Other",
+};
+/** WD-06: the roles a builder is offered, in order. `finetuning` and `testing` still read, with their labels, on old builds. */
+export const DATASET_USES_OFFERED: readonly DatasetUse[] = ["evaluation", "retrieval", "examples", "training", "analysis", "other"];
+
+/** WD-06: where a dataset came from. */
+export const DATASET_SOURCE_KINDS = ["link", "step", "file", "not_shared"] as const;
+export type DatasetSourceKind = (typeof DATASET_SOURCE_KINDS)[number];
+
+/** WD-06: who may fetch it. */
+export const DATASET_ACCESSES = ["public", "on_request", "restricted", "not_shared"] as const;
+export type DatasetAccess = (typeof DATASET_ACCESSES)[number];
+
+/** WD-06: a fact's four states (WD Decision 9). A fact shows a value or one of these, never both. */
+export const DATASET_STATES = ["not_recorded", "unknown", "not_applicable", "not_shared"] as const;
+export type DatasetState = (typeof DATASET_STATES)[number];
+export const DATASET_STATE_LABEL: Record<DatasetState, string> = { not_recorded: "Not recorded", unknown: "Unknown", not_applicable: "Not applicable", not_shared: "Not shared" };
+
+/** WD-06: the facts that can hold a state. */
+export const DATASET_FACT_KEYS = ["description", "use", "format", "record_count", "columns", "source", "sample", "version", "preparation", "access", "terms", "gaps", "chunking"] as const;
+export type DatasetFactKey = (typeof DATASET_FACT_KEYS)[number];
+
+/** WD-06: the facts the browser can read from a dataset's file. */
+export const DATASET_READ_KEYS = ["format", "record_count", "columns"] as const;
+export type DatasetReadKey = (typeof DATASET_READ_KEYS)[number];
+
+export const DATASET_COLUMN_TYPES = ["text", "number", "date", "category"] as const;
 
 export const DATASET_DESCRIPTION_MAX = 600;
 export const DATASET_FORMAT_MAX = 40;
@@ -70,6 +104,13 @@ export const DATASET_SAMPLE_MAX = 5;
 export const DATASET_SAMPLE_LINE_MAX = 600;
 export const DATASET_EMBEDDING_MAX = 80;
 export const DATASET_CHUNK_STRATEGY_MAX = 60;
+export const DATASET_FILE_NAME_MAX = 200;
+export const DATASET_STEP_ID_MAX = 80;
+export const DATASET_VERSION_MAX = 120;
+export const DATASET_TERMS_MAX = 80;
+export const DATASET_ACCESS_NOTE_MAX = 200;
+export const DATASET_PREPARATION_MAX = 600;
+export const DATASET_GAPS_MAX = 600;
 
 export interface DatasetFacts {
   description: string;
@@ -85,6 +126,28 @@ export interface DatasetFacts {
   chunkSize: number | null;
   chunkOverlap: number | null;
   embeddingModel: string | null;
+  /** WD-06. Every key below is optional in the payload; absent reads as null, [] or {}. */
+  sourceKind: DatasetSourceKind | null;
+  sourceStep: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  /** The keys whose values were read from the file. */
+  readFromFile: DatasetReadKey[];
+  /** One per column, same order as `columns`, such as `category · inferred`. */
+  columnTypes: string[];
+  version: string | null;
+  preparation: string | null;
+  access: DatasetAccess | null;
+  accessNote: string | null;
+  /** The terms, or the old `licence` when there are none. */
+  terms: string | null;
+  gaps: string | null;
+  /** A state for each fact that has no value. A fact with a value has no state here. */
+  states: Partial<Record<DatasetFactKey, DatasetState>>;
+  /** `true` or `false` as stored; null when absent, which publishes the sample (Decision 10). */
+  samplePublic: boolean | null;
+  /** True for a dataset saved with this shape: it has a source kind or states. An older one shows no state rows. */
+  recorded: boolean;
 }
 
 const wholeOrNull = (value: unknown): number | null => {
@@ -92,13 +155,23 @@ const wholeOrNull = (value: unknown): number | null => {
   return n !== null && Number.isInteger(n) && n >= 0 ? n : null;
 };
 
+const COLUMN_TYPE_PATTERN = new RegExp(`^(?:${DATASET_COLUMN_TYPES.join("|")})(?: · inferred)?$`);
+
+function statesOf(raw: unknown): Partial<Record<DatasetFactKey, DatasetState>> {
+  const out: Partial<Record<DatasetFactKey, DatasetState>> = {};
+  if (!isRecord(raw)) return out;
+  for (const key of DATASET_FACT_KEYS) if (DATASET_STATES.includes(raw[key] as DatasetState)) out[key] = raw[key] as DatasetState;
+  return out;
+}
+
 export function datasetOf(payload: Raw): DatasetFacts {
-  return {
+  const columns = cleanList(payload.columns, DATASET_COLUMN_MAX, DATASET_COLUMNS_MAX);
+  const facts: DatasetFacts = {
     description: clean(payload.description, DATASET_DESCRIPTION_MAX),
     use: DATASET_USES.includes(payload.use as DatasetUse) ? (payload.use as DatasetUse) : null,
     format: clean(payload.format, DATASET_FORMAT_MAX) || null,
     recordCount: wholeOrNull(payload.record_count),
-    columns: cleanList(payload.columns, DATASET_COLUMN_MAX, DATASET_COLUMNS_MAX),
+    columns,
     source: clean(payload.source, DATASET_SOURCE_MAX) || null,
     sample: cleanList(payload.sample, DATASET_SAMPLE_LINE_MAX, DATASET_SAMPLE_MAX),
     licence: clean(payload.licence, DATASET_LICENCE_MAX) || null,
@@ -106,7 +179,83 @@ export function datasetOf(payload: Raw): DatasetFacts {
     chunkSize: wholeOrNull(payload.chunk_size),
     chunkOverlap: wholeOrNull(payload.chunk_overlap),
     embeddingModel: clean(payload.embedding_model, DATASET_EMBEDDING_MAX) || null,
+    sourceKind: DATASET_SOURCE_KINDS.includes(payload.source_kind as DatasetSourceKind) ? (payload.source_kind as DatasetSourceKind) : null,
+    sourceStep: clean(payload.source_step, DATASET_STEP_ID_MAX) || null,
+    fileName: clean(payload.file_name, DATASET_FILE_NAME_MAX) || null,
+    fileSize: wholeOrNull(payload.file_size),
+    readFromFile: Array.isArray(payload.read_from_file) ? DATASET_READ_KEYS.filter((key) => (payload.read_from_file as unknown[]).includes(key)) : [],
+    columnTypes: cleanList(payload.column_types, 40, DATASET_COLUMNS_MAX).filter((type) => COLUMN_TYPE_PATTERN.test(type)),
+    version: clean(payload.version, DATASET_VERSION_MAX) || null,
+    preparation: clean(payload.preparation, DATASET_PREPARATION_MAX) || null,
+    access: DATASET_ACCESSES.includes(payload.access as DatasetAccess) ? (payload.access as DatasetAccess) : null,
+    accessNote: clean(payload.access_note, DATASET_ACCESS_NOTE_MAX) || null,
+    terms: clean(payload.terms, DATASET_TERMS_MAX) || clean(payload.licence, DATASET_LICENCE_MAX) || null,
+    gaps: clean(payload.gaps, DATASET_GAPS_MAX) || null,
+    states: statesOf(payload.states),
+    samplePublic: typeof payload.sample_public === "boolean" ? payload.sample_public : null,
+    recorded: false,
   };
+  facts.recorded = facts.sourceKind !== null || Object.keys(facts.states).length > 0;
+  // One value or one state: a fact that has a value shows it, and a state kept beside it is dropped.
+  for (const key of DATASET_FACT_KEYS) if (datasetHasValue(facts, key)) delete facts.states[key];
+  return facts;
+}
+
+/** Whether a fact has a value of its own (a state does not count). */
+export function datasetHasValue(facts: DatasetFacts, key: DatasetFactKey): boolean {
+  switch (key) {
+    case "description":
+      return facts.description.length > 0;
+    case "use":
+      return facts.use !== null;
+    case "format":
+      return facts.format !== null;
+    case "record_count":
+      return facts.recordCount !== null;
+    case "columns":
+      return facts.columns.length > 0;
+    case "source":
+      return facts.source !== null || facts.fileName !== null || facts.sourceStep !== null;
+    case "sample":
+      return facts.sample.length > 0;
+    case "version":
+      return facts.version !== null;
+    case "preparation":
+      return facts.preparation !== null;
+    case "access":
+      return facts.access !== null && facts.access !== "not_shared";
+    case "terms":
+      return facts.terms !== null;
+    case "gaps":
+      return facts.gaps !== null;
+    case "chunking":
+      return facts.chunkStrategy !== null || facts.chunkSize !== null || facts.chunkOverlap !== null || facts.embeddingModel !== null;
+  }
+}
+
+/**
+ * The state a fact shows, or null when it shows its value. A builder's own state wins when the fact has no value. Otherwise an
+ * empty fact is "Not recorded", but only for a dataset saved with this shape, and never for chunking on data that is not
+ * retrieval: a build saved before WD-06 shows no state for a question that did not exist (Decision 9).
+ */
+export function datasetStateOf(facts: DatasetFacts, key: DatasetFactKey): DatasetState | null {
+  if (datasetHasValue(facts, key)) return null;
+  if (key === "access" && facts.access === "not_shared") return "not_shared";
+  const said = facts.states[key];
+  if (said) return said;
+  if (!facts.recorded) return null;
+  if (key === "chunking" && facts.use !== "retrieval") return null;
+  return "not_recorded";
+}
+
+/** Whether the sample rows are published: yes unless the builder turned them off (Decision 10). */
+export function datasetSampleShown(facts: DatasetFacts): boolean {
+  return facts.sample.length > 0 && facts.samplePublic !== false;
+}
+
+/** The keys still read from the file once the builder has changed these. */
+export function readFromFileAfter(payload: Raw, changed: readonly string[]): DatasetReadKey[] {
+  return datasetOf(payload).readFromFile.filter((key) => !changed.includes(key));
 }
 
 /* ── a GitHub repository ── */
@@ -344,12 +493,20 @@ registerCleaners("system_prompt", {
   variables: (value) => cleanVariablesValue(value),
 });
 
+/** One of a fixed set of words; empty takes the key off, anything else is refused with the choices named. */
+const choiceValue =
+  <T extends string>(what: string, choices: readonly T[]) =>
+  (value: unknown): Json | null => {
+    if (value === null || value === undefined || value === "") return null;
+    if (!choices.includes(value as T)) throw new Error(`${what} is one of: ${choices.join(", ")}.`);
+    return value as T;
+  };
+
 registerCleaners("dataset", {
   description: (value) => {
     const said = clean(value);
-    if (!said) throw new Error("A dataset needs its description.");
     if (said.length > DATASET_DESCRIPTION_MAX) throw new Error(`Description: ${DATASET_DESCRIPTION_MAX} characters max`);
-    return said;
+    return said || null;
   },
   use: (value) => (DATASET_USES.includes(value as DatasetUse) ? (value as DatasetUse) : null),
   format: lineValue("The format", DATASET_FORMAT_MAX),
@@ -368,6 +525,42 @@ registerCleaners("dataset", {
   chunk_size: countValue("The chunk size"),
   chunk_overlap: countValue("The chunk overlap"),
   embedding_model: lineValue("The embedding model", DATASET_EMBEDDING_MAX),
+  source_kind: choiceValue("The source", DATASET_SOURCE_KINDS),
+  source_step: lineValue("The earlier step", DATASET_STEP_ID_MAX),
+  file_name: lineValue("The file name", DATASET_FILE_NAME_MAX),
+  file_size: countValue("The file size"),
+  read_from_file: (value) => {
+    if (value === null || value === undefined) return null;
+    if (!Array.isArray(value) || value.some((key) => !DATASET_READ_KEYS.includes(key as DatasetReadKey))) throw new Error(`Read from the file is a list of: ${DATASET_READ_KEYS.join(", ")}.`);
+    return value.length > 0 ? [...new Set(value as string[])] : null;
+  },
+  column_types: (value) => {
+    const lines = linesValue(value, DATASET_COLUMNS_MAX, DATASET_COLUMN_MAX, "Column types");
+    if (lines.some((line) => !COLUMN_TYPE_PATTERN.test(line))) throw new Error(`A column type is one of: ${DATASET_COLUMN_TYPES.join(", ")}, with "· inferred" when it was read.`);
+    return lines.length > 0 ? lines : null;
+  },
+  version: lineValue("The version", DATASET_VERSION_MAX),
+  preparation: lineValue("The preparation", DATASET_PREPARATION_MAX),
+  access: choiceValue("Access", DATASET_ACCESSES),
+  access_note: lineValue("The access note", DATASET_ACCESS_NOTE_MAX),
+  terms: lineValue("The terms", DATASET_TERMS_MAX),
+  gaps: lineValue("The known gaps", DATASET_GAPS_MAX),
+  states: (value) => {
+    if (value === null || value === undefined) return null;
+    if (!isRecord(value)) throw new Error("States are a fact and its state.");
+    const out: Record<string, Json> = {};
+    for (const [key, state] of Object.entries(value)) {
+      if (!DATASET_FACT_KEYS.includes(key as DatasetFactKey)) throw new Error(`${key} is not a fact that can have a state.`);
+      if (!DATASET_STATES.includes(state as DatasetState)) throw new Error(`A state is one of: ${DATASET_STATES.map((one) => DATASET_STATE_LABEL[one]).join(", ")}.`);
+      out[key] = state as DatasetState;
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  },
+  sample_public: (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "boolean") throw new Error("Publish these rows is on or off.");
+    return value;
+  },
 });
 
 registerCleaners("repo", {
