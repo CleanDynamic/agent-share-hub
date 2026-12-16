@@ -54,7 +54,6 @@ const props = (extra: Partial<OpenBuildsFeedViewProps> = {}): OpenBuildsFeedView
     ],
   },
   posts: { read: readOf("ready"), items: [{ card: card("p1") }, { card: card("p2") }] },
-  busy: [{ id: "b1", slug: "evals", name: "Evals", meta: "Made by @sam · 412 members", onJoin: vi.fn() }],
   ...extra,
 });
 
@@ -97,8 +96,8 @@ describe("OpenBuildsFeedView", () => {
   it("heads the reader's spaces by their count, each space with n new at the right, hidden at zero", () => {
     atWidth(1440);
     draw();
-    const column = screen.getByRole("region", { name: "Your spaces" });
-    expect(within(column).getByRole("heading", { level: 2, name: "2 spaces" })).toBeInTheDocument();
+    const column = screen.getByRole("region", { name: "My spaces" });
+    expect(within(column).getByRole("heading", { level: 2, name: "My spaces" })).toBeInTheDocument();
     const links = within(column).getAllByRole("link");
     // Synth 11: the "All your spaces" row is gone; the Your spaces tab does that job.
     expect(links.map((link) => link.textContent)).toEqual(["Claude Code3 new", "Hiring tools"]);
@@ -191,31 +190,26 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
-  it("Most new posts this week: the heading states it, the meta in Text 3, a small Join, hidden when empty", () => {
+  it("CM-01: nothing ranks. No busy-spaces panel, no member count, and no count in the left panel's head", () => {
     atWidth(1440);
-    const { unmount } = draw();
-    const column = screen.getByRole("region", { name: "Most new posts this week" });
-    expect(within(column).getByRole("heading", { level: 2, name: "Most new posts this week" })).toBeInTheDocument();
-    expect(within(column).getByText("Made by @sam · 412 members")).toBeInTheDocument();
-    const join = within(column).getByRole("button", { name: "Join Evals" });
-    expect(join).toHaveTextContent("Join");
-    unmount();
-    draw({ busy: [] });
+    draw();
     expect(screen.queryByRole("region", { name: "Most new posts this week" })).toBeNull();
+    expect(screen.queryByText(/members?\b/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Join / })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /\d+ spaces?/ })).toBeNull();
   });
 
   it("from 761 to 1100: the left panel goes, All your spaces is a menu above the feed", () => {
     atWidth(1024);
     draw();
-    expect(screen.queryByRole("region", { name: "Your spaces" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "My spaces" })).toBeNull();
     expect(screen.getByRole("button", { name: "All your spaces" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Most new posts this week" })).toBeInTheDocument();
   });
 
   it("on a phone (prompt 20): the tabs, the spaces as pills after All with Make a space last, the posts, and no round button of its own (29d: the frame's create button is the one)", () => {
     atWidth(390);
     draw();
-    expect(screen.queryByRole("region", { name: "Your spaces" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "My spaces" })).toBeNull();
     expect(screen.queryByRole("button", { name: "All your spaces" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Most new posts this week" })).toBeNull();
     const pills = within(screen.getByRole("group", { name: "Show" })).getAllByRole("button");
@@ -239,7 +233,7 @@ describe("OpenBuildsFeedView", () => {
   it("draws the Make a space control with a plus and its label as its name", () => {
     atWidth(1440);
     draw();
-    const make = within(screen.getByRole("region", { name: "Your spaces" })).getByRole("button", { name: "Make a space" });
+    const make = within(screen.getByRole("region", { name: "My spaces" })).getByRole("button", { name: "Make a space" });
     expect(make.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 

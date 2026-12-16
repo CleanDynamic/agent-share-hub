@@ -11,8 +11,6 @@ import {
   signedOut,
   toSpace,
   type Space,
-  type SpaceOrder,
-  type SpaceReaction,
   type SpaceRole,
   type SpaceRow,
   type SpaceView,
@@ -67,9 +65,7 @@ export interface SpaceInput {
   description?: string;
   rules?: string;
   whoCanPost?: SpaceWhoCanPost;
-  postOrder?: SpaceOrder;
   defaultView?: SpaceView;
-  reactions?: SpaceReaction[];
 }
 
 const columnsOf = (input: Partial<SpaceInput>): Record<string, unknown> => ({
@@ -78,9 +74,7 @@ const columnsOf = (input: Partial<SpaceInput>): Record<string, unknown> => ({
   ...(input.description !== undefined ? { description: input.description } : null),
   ...(input.rules !== undefined ? { rules: input.rules } : null),
   ...(input.whoCanPost !== undefined ? { who_can_post: input.whoCanPost } : null),
-  ...(input.postOrder !== undefined ? { post_order: input.postOrder } : null),
   ...(input.defaultView !== undefined ? { default_view: input.defaultView } : null),
-  ...(input.reactions !== undefined ? { reactions: input.reactions } : null),
 });
 
 /** Make a space as the signed-in user. They become its first moderator (the database does that). */

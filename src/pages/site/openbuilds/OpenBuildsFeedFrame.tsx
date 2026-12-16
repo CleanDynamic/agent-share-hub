@@ -1,7 +1,7 @@
 /* Synth 11: the feed's loading view: the route table's Placeholder for /openbuilds and the space page, and the page's own
    loading state, sized like the layout. The feed: the page's h1 for screen readers, then the feed template's panels
    (`FeedTemplateBones`): the left panel's head and rows, the centre's line and Post (shown, not yet working), the tabs row,
-   the pills row with "Newest first", then posts 8 apart; the right panel's head and rows. A space's address shares this
+   the pills row with "Newest first", then posts 8 apart; no right panel (CM-01). A space's address shares this
    view, and the space's name is not known yet, so there it is the space's one 680 panel with its head as bones. The error
    line and the empty line are in OpenBuildsFeedParts. */
 
@@ -115,12 +115,7 @@ export function OpenBuildsFeedLoadingView() {
                   <PostsBones />
                 </>
               }
-              right={
-                <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <HeadBones />
-                  <RowBones count={3} height={56} what="busy spaces" />
-                </section>
-              }
+              right={null}
             />
           </>
         )}

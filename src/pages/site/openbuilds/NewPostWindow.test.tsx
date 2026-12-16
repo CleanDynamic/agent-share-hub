@@ -31,7 +31,7 @@ vi.mock("sonner", () => ({ toast }));
 import { NewPostWindow } from "./NewPostWindow";
 import type { NewPostDraft } from "./sendPost";
 
-const space = (id: string, name: string, rewardsAllowed = true) => ({ id, slug: name.toLowerCase().replace(/\s+/g, "-"), name, description: "", rules: "", creatorId: "x", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", rewardsAllowed, reactions: [], createdAt: "2026-10-01T00:00:00Z" });
+const space = (id: string, name: string) => ({ id, slug: name.toLowerCase().replace(/\s+/g, "-"), name, description: "", rules: "", creatorId: "x", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", createdAt: "2026-10-01T00:00:00Z" });
 const nodes = ["a", "b", "c"].map((id, index) => ({ id, build_id: "b1", parent_id: null, type: "prompt", title: `Step ${id}`, position: index, is_gap: false, tested: null, setup: null, step: null, text: `Text ${id}`, session: null }));
 const feedKey = ["posts", "listPostCards", "feed", "everyone", false, "me"];
 const extras = { work: { builds: new Map(), nodes: new Map() }, digests: new Map(), signed: new Map() };
@@ -56,7 +56,7 @@ const bodies = (client: QueryClient) => (client.getQueryData(feedKey) as { pages
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  listPostableSpaces.mockReset().mockResolvedValue([space("s1", "Claude Code"), space("s2", "Hiring tools", false)]);
+  listPostableSpaces.mockReset().mockResolvedValue([space("s1", "Claude Code"), space("s2", "Hiring tools")]);
   listAttachableWork.mockReset().mockResolvedValue([{ size: "step", origin: "published", buildId: "b1", buildTitle: "Resume screener", nodeId: "b", partKey: null, sessionKey: null, title: "Scorer", makerId: "me" }]);
   readNamedWork.mockReset().mockResolvedValue({ builds: new Map([["b1", { id: "b1", slug: "resume", title: "Resume screener", madeWith: "Claude Code", status: "published", reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: "2026-10-01T00:00:00Z" }]]), nodes: new Map([["b1", nodes]]) });
   createPost.mockReset().mockResolvedValue("new-id");

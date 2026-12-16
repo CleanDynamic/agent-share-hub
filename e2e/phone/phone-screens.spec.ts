@@ -69,16 +69,13 @@ test.describe("phone checks at 390", () => {
     await expect(page.getByRole("button", { name: "Attach work" })).toBeHidden();
   });
 
-  test("search shows the busy spaces with the field empty", async ({ page }) => {
+  test("search shows no busy spaces with the field empty (CM-01: nothing ranks)", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("searchbox", { name: "Search builds" })).toBeVisible();
-    const busy = page.getByTestId("search-busy-spaces");
-    await expect(busy).toBeVisible();
-    await expect(busy.getByText("3 new posts this week")).toBeVisible();
-    await page.getByRole("searchbox", { name: "Search builds" }).fill("calls");
-    await expect(busy).toBeHidden();
+    await expect(page.getByTestId("search-busy-spaces")).toHaveCount(0);
+    await expect(page.getByText("new posts this week")).toHaveCount(0);
   });
 });
 

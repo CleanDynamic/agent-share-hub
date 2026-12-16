@@ -33,8 +33,8 @@ vi.mock("./PostingWindows", () => ({ default: ({ window: win }: { window: { kind
 
 import SpacePage from "./SpacePage";
 
-const space = { id: "s1", slug: "evals", name: "Evals", description: "Scoring work", rules: "Be kind.", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", reactions: [], createdAt: "2026-10-01T00:00:00Z" };
-const crowd = (role: string) => ({ space, creator: { id: "sam", handle: "sam" }, moderators: [{ id: "mod", handle: "ola", name: "Ola", avatarUrl: null }], members: 3, role });
+const space = { id: "s1", slug: "evals", name: "Evals", description: "Scoring work", rules: "Be kind.", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", createdAt: "2026-10-01T00:00:00Z" };
+const crowd = (role: string) => ({ space, creator: { id: "sam", handle: "sam" }, moderators: [{ id: "mod", handle: "ola", name: "Ola", avatarUrl: null }], role });
 const post = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   authorId: "u1",
@@ -95,9 +95,9 @@ describe("SpacePage", () => {
     mount();
     expect(await screen.findByRole("heading", { level: 1, name: "Evals" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Heading p1" });
-    expect(listPostCards).toHaveBeenCalledWith({ scope: "everyone", spaceId: "s1", order: "newest", includeHidden: true, offset: 0, limit: 20 });
+    expect(listPostCards).toHaveBeenCalledWith({ scope: "everyone", spaceId: "s1", includeHidden: true, offset: 0, limit: 20 });
     expect(await screen.findByText("Hidden by @ola · only moderators see this")).toBeInTheDocument();
-    expect(screen.getByText("Newest first · set by @sam")).toBeInTheDocument();
+    expect(screen.getByText("Newest first, by when posted")).toBeInTheDocument();
   });
 
   it("does not ask for hidden posts for a reader who does not moderate, and shows no moderation", async () => {

@@ -74,7 +74,7 @@ const props = (extra: Partial<PostViewProps> = {}): PostViewProps => ({
   },
   actions,
   side: {
-    space: { name: "Claude Code", to: "/openbuilds/spaces/claude-code", members: "412 members", madeBy: "Made by @sam", description: "Work made with Claude Code", joined: false, onJoin: vi.fn(), onLeave: vi.fn() },
+    space: { name: "Claude Code", to: "/openbuilds/spaces/claude-code", madeBy: "Made by @sam", description: "Work made with Claude Code", joined: false, onJoin: vi.fn(), onLeave: vi.fn() },
     builds: [
       { key: "r1", name: "Kit's screener", meta: "@kit · Rebuilt from @maya", to: "/b2/kits" },
       { key: "r2", name: "Ana's screener", meta: "@ana · In progress · 2 sessions", to: null },
@@ -184,7 +184,7 @@ describe("the post page's anatomy", () => {
     draw();
     const side = screen.getByRole("complementary", { name: "About this post" });
     const space = within(side).getByRole("region", { name: "Space" });
-    expect(within(space).getByRole("heading", { level: 2, name: "412 members" })).toBeInTheDocument();
+    expect(within(space).getByRole("heading", { level: 2, name: "Claude Code" })).toBeInTheDocument();
     expect(within(space).getByText("Work made with Claude Code")).toBeInTheDocument();
     expect(within(space).getByText("Made by @sam")).toBeInTheDocument();
     expect(within(space).getByRole("button", { name: "Join Claude Code" })).toHaveTextContent("Join space");

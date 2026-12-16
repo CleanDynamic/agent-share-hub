@@ -25,9 +25,9 @@ export const POSTS_MAX = 50;
 export const postKey = (fn: string, ...args: readonly unknown[]) => ["posts", fn, ...args] as const;
 
 export type SpaceWhoCanPost = "anyone" | "members" | "invite";
-export type SpaceOrder = "newest" | "most_replied" | "pinned_first";
+/** CM-01: nothing ranks. A space's posts are newest first, by when they were posted. The column can still hold `most_replied` or `pinned_first` (UX-04's check allows them); both read as newest. */
+export type SpaceOrder = "newest";
 export type SpaceView = "thread" | "wall";
-export type SpaceReaction = "dislike" | "rating";
 export type SpaceRole = "member" | "moderator";
 
 export interface Space {
@@ -40,7 +40,6 @@ export interface Space {
   whoCanPost: SpaceWhoCanPost;
   postOrder: SpaceOrder;
   defaultView: SpaceView;
-  reactions: SpaceReaction[];
   createdAt: string;
 }
 
@@ -52,14 +51,13 @@ export interface SpaceRow {
   rules: string;
   creator_id: string;
   who_can_post: SpaceWhoCanPost;
-  post_order: SpaceOrder;
+  post_order: string;
   default_view: SpaceView;
-  reactions: SpaceReaction[] | null;
   created_at: string;
 }
 
 export const SPACE_COLUMNS =
-  "id, slug, name, description, rules, creator_id, who_can_post, post_order, default_view, reactions, created_at";
+  "id, slug, name, description, rules, creator_id, who_can_post, post_order, default_view, created_at";
 
 export const toSpace = (row: SpaceRow): Space => ({
   id: row.id,
@@ -69,9 +67,8 @@ export const toSpace = (row: SpaceRow): Space => ({
   rules: row.rules,
   creatorId: row.creator_id,
   whoCanPost: row.who_can_post,
-  postOrder: row.post_order,
+  postOrder: "newest",
   defaultView: row.default_view,
-  reactions: row.reactions ?? [],
   createdAt: row.created_at,
 });
 

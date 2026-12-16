@@ -30,10 +30,10 @@ import { useIsPhone, useMinWidth } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
-import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, reactToPost, removeReaction, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
+import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { NO_PIECE_STATE, readPieceState, setPostAnswered, type PieceState } from "@/lib/openbuilds/pieceState";
-import { NO_REACTIONS, readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
+import { readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { openTopicThread, type TopicShareState } from "@/lib/messaging/topics";
 import { siteHiddenPostsOf } from "@/lib/moderation/siteHidden";
@@ -44,7 +44,6 @@ import { PostPieceActions } from "./PostPieceActions";
 import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
-import { ReactionRow } from "./ReactionRow";
 import { groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
 import { topicSeo } from "./openBuildsSeo";
@@ -208,42 +207,6 @@ export default function PostPage() {
       refused(error, "likePost", SAVE_FAILED);
     }
   };
-
-  /* UX-07 P7: a dislike or a rating changes the row at once and asks the database after; a refusal puts it back and says the
-     database's words (a space that switched the kind off says so). */
-  const react = async (postId: string, change: { kind: "dislike"; on: boolean } | { kind: "rating"; value: 1 | 2 | 3 | 4 | 5 }) => {
-    if (!viewerId) return signIn();
-    const key = postExtrasKey(id, viewerId);
-    const was = qc.getQueryData<PostPageExtras>(key);
-    if (was) {
-      const reactions = new Map(was.reactions ?? []);
-      const entry = reactions.get(postId) ?? NO_REACTIONS;
-      if (change.kind === "dislike") reactions.set(postId, { ...entry, disliked: change.on, dislikes: Math.max(0, entry.dislikes + (change.on === entry.disliked ? 0 : change.on ? 1 : -1)) });
-      else {
-        const total = (entry.average ?? 0) * entry.ratings - (entry.mine ?? 0) + change.value;
-        const ratings = entry.ratings + (entry.mine === null ? 1 : 0);
-        reactions.set(postId, { ...entry, mine: change.value, ratings, average: total / ratings });
-      }
-      qc.setQueryData(key, { ...was, reactions });
-    }
-    try {
-      if (change.kind === "rating") await reactToPost(postId, { kind: "rating", value: change.value });
-      else await (change.on ? reactToPost(postId, { kind: "dislike" }) : removeReaction(postId, "dislike"));
-    } catch (error) {
-      if (was) qc.setQueryData(key, was);
-      refused(error, "reactToPost", SAVE_FAILED);
-    }
-  };
-  const reactionRow = (postId: string, what: "topic" | "reply") =>
-    data.reactionKinds?.length ? (
-      <ReactionRow
-        kinds={data.reactionKinds}
-        reactions={data.reactions?.get(postId) ?? NO_REACTIONS}
-        what={what}
-        onDislike={(on) => void react(postId, { kind: "dislike", on })}
-        onRate={(value) => void react(postId, { kind: "rating", value })}
-      />
-    ) : null;
 
   const moderate = async (postId: string, change: (entry: PostThread) => PostThread, write: () => Promise<void>) => {
     const undo = patch(postId, change);
@@ -443,7 +406,6 @@ export default function PostPage() {
     ? {
         name: crowd.space.name,
         to: `/openbuilds/spaces/${crowd.space.slug}`,
-        members: `${crowd.members} ${crowd.members === 1 ? "member" : "members"}`,
         madeBy: crowd.creator.handle ? `Made by @${crowd.creator.handle}` : null,
         description: crowd.space.description,
         joined: crowd.role !== "none" ? true : crowd.space.whoCanPost === "invite" ? null : false,
@@ -468,7 +430,6 @@ export default function PostPage() {
               card={card}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
               renderTile={renderTile}
-              reactions={reactionRow(shown.id, shown.parentId ? "reply" : "topic")}
               onReport={shown.authorId === viewerId ? undefined : () => report(shown.id, shown.parentId ? "reply" : "topic")}
               onMessage={shown.parentId !== null || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: `Message @${shown.author.handle}`, onSelect: () => void messageAuthor(shown) }}
               onBlock={!viewerId || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: BLOCK_COPY.action(shown.author.handle), onSelect: () => setBlocking({ id: shown.authorId, handle: shown.author!.handle! }) }}
@@ -506,7 +467,6 @@ export default function PostPage() {
                 onUnpin: (replyId) => void moderate(replyId, (entry) => ({ ...entry, pinnedBy: null, pinnedAt: null }), () => unpinPost(replyId)),
                 onHide: (replyId, reason) => void moderate(replyId, (entry) => ({ ...entry, hiddenBy: viewerId, hiddenReason: reason || null }), () => hidePost(replyId, reason || undefined)),
                 renderAddToDraft: (step) => <AddToDraftButton step={step} />,
-                renderReactions: (replyId) => reactionRow(replyId, "reply"),
                 onReport: (replyId) => report(replyId, "reply"),
                 onBlock: viewerId
                   ? (replyId) => {

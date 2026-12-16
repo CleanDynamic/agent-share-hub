@@ -78,7 +78,6 @@ import {
   listSpaces,
   pinPost,
   postKey,
-  reactToPost,
   setModerator,
   unhidePost,
   unlikePost,
@@ -90,7 +89,7 @@ const of = (table: string, method: string) => calls.filter((call) => call.table 
 const requests = () => calls.filter((call) => call.method === "request").length;
 const spaceRow = (over: Record<string, unknown> = {}) => ({
   id: "s1", slug: "support", name: "Support", description: "", rules: "", creator_id: "u1", who_can_post: "anyone",
-  post_order: "newest", default_view: "thread", reactions: ["rating"], created_at: "2026-11-01T00:00:00Z", ...over,
+  post_order: "newest", default_view: "thread", created_at: "2026-11-01T00:00:00Z", ...over,
 });
 const postRow = (over: Record<string, unknown> = {}) => ({
   id: "p1", author_id: "u1", parent_id: null, root_id: "p1", body: "How?", about_build_id: null, about_node_id: null, 
@@ -123,7 +122,7 @@ describe("spaces", () => {
     const page = await listSpaces({ limit: 1 });
     expect(of("spaces", "select")[0].args[0]).not.toBe("*");
     expect(of("spaces", "range")[0].args).toEqual([0, 0]);
-    expect(page.spaces[0]).toMatchObject({ slug: "support", whoCanPost: "anyone", reactions: ["rating"], creatorId: "u1" });
+    expect(page.spaces[0]).toMatchObject({ slug: "support", whoCanPost: "anyone", postOrder: "newest", creatorId: "u1" });
     expect(page.next).toBe(1);
     answer = () => ({ data: [], error: null });
     expect((await listSpaces({ limit: 5 })).next).toBeNull();
@@ -150,8 +149,8 @@ describe("spaces", () => {
 
   it("creates a space as the signed-in user, and says a taken address in words", async () => {
     answer = () => ({ data: spaceRow(), error: null });
-    await createSpace({ slug: "Support", name: " Support ", reactions: ["rating"] });
-    expect(of("spaces", "insert")[0].args[0]).toEqual({ slug: "support", name: "Support", reactions: ["rating"], creator_id: "me" });
+    await createSpace({ slug: "Support", name: " Support " });
+    expect(of("spaces", "insert")[0].args[0]).toEqual({ slug: "support", name: "Support", creator_id: "me" });
     answer = () => ({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } });
     await expect(createSpace({ slug: "support", name: "Support" })).rejects.toThrow("That address is taken.");
   });
@@ -203,9 +202,24 @@ describe("reading posts", () => {
     expect(page.next).toBe(21);
   });
 
-  it("orders a space that pins first by pin, then by time", async () => {
-    await listPosts({ scope: "everyone", spaceId: "s1", order: "pinned_first" });
-    expect(of("openbuild_posts", "order").map((call) => call.args[0])).toEqual(["pinned_at", "created_at"]);
+  it("CM-01: lists a space's posts by when they were posted and nothing else; a pin or a reply moves none", async () => {
+    await listPosts({ scope: "everyone", spaceId: "s1" });
+    expect(of("openbuild_posts", "order").map((call) => call.args[0])).toEqual(["created_at"]);
+  });
+
+  it("CM-01: a space stored as most_replied or pinned_first reads as newest first", async () => {
+    answer = () => ({ data: [spaceRow({ post_order: "most_replied" }), spaceRow({ id: "s2", post_order: "pinned_first" })], error: null });
+    const page = await listSpaces({ limit: 5 });
+    expect(page.spaces.map((space) => space.postOrder)).toEqual(["newest", "newest"]);
+  });
+
+  it("CM-01: no read names the columns that rank or reward", async () => {
+    answer = () => ({ data: [spaceRow()], error: null });
+    await listSpaces({ limit: 1 });
+    const named = String(of("spaces", "select")[0].args[0]);
+    expect(named).not.toContain("reactions");
+    expect(named).not.toContain("rewards_allowed");
+    expect(of("post_reactions", "select")).toHaveLength(0);
   });
 
   it("lists every post for Everyone, in a space or in none", async () => {
@@ -234,11 +248,6 @@ describe("reading posts", () => {
     expect(of("openbuild_posts", "in")[0].args).toEqual(["author_id", ["me", "u2"]]);
     session = null;
     await expect(listPosts({ scope: "following" })).rejects.toThrow("Sign in to post.");
-  });
-
-  it("sorts a space that is most replied by the stored reply count, then by time", async () => {
-    await listPosts({ scope: "everyone", spaceId: "s1", order: "most_replied" });
-    expect(of("openbuild_posts", "order").map((call) => call.args[0])).toEqual(["reply_count", "created_at"]);
   });
 
   it("reads a thread in two requests: two levels of replies with counts at every depth", async () => {
@@ -356,17 +365,6 @@ describe("writing posts", () => {
     answer = () => ({ data: [], error: null });
     await unlikePost("p1");
     expect(of("post_likes", "delete")).toHaveLength(1);
-  });
-
-  it("reacts with a dislike or a rating, and lets the space's refusal through unchanged", async () => {
-    await reactToPost("p1", { kind: "rating", value: 4 });
-    await reactToPost("p1", { kind: "dislike" });
-    expect(of("post_reactions", "upsert").map((call) => call.args[0])).toEqual([
-      { post_id: "p1", user_id: "me", kind: "rating", value: 4 },
-      { post_id: "p1", user_id: "me", kind: "dislike", value: null },
-    ]);
-    answer = () => refusal("Ratings are not switched on here.");
-    await expect(reactToPost("p1", { kind: "rating", value: 3 })).rejects.toThrow("Ratings are not switched on here.");
   });
 });
 

@@ -31,7 +31,7 @@ import { primaryFor, type SpaceTab } from "./spaceModel";
 export interface SpaceViewProps {
   name: string;
   description: string;
-  /** "Made by @sam · 412 members". */
+  /** "Made by @sam". */
   meta: string;
   /** "Newest first · set by @sam". */
   orderLine: string;

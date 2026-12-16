@@ -153,6 +153,14 @@ describe("posts and reply groups in the feed (UX-04)", () => {
     expect(page.nextBefore).toBe("2026-11-01T10:00:00.000Z");
   });
 
+  it("CM-01: maps a post row that has no reward column, and the item names none", async () => {
+    const { post_reward_gbp: _gone, ...without } = postRow() as BuildFeedRow & { post_reward_gbp?: number | null };
+    rpc.mockResolvedValue({ data: [without], error: null });
+    const page = await getBuildFeed({ pageSize: 1 });
+    expect(page.postItems).toHaveLength(1);
+    expect(Object.keys(page.postItems[0]).filter((key) => /reward/i.test(key))).toEqual([]);
+  });
+
   it("carries no count of new replies for the Everyone scope, which is the same for everybody", async () => {
     rpc.mockResolvedValue({ data: [groupRow({ reply_new_count: null })], error: null });
     const page = await getBuildFeed({ pageSize: 20 });

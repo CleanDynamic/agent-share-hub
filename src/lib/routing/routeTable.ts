@@ -159,7 +159,6 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
           pages: 1,
         }),
         userId ? queryClient.prefetchQuery({ queryKey: model.mySpacesKey(userId), queryFn: lib.listMySpaces, staleTime: LIST_STALE_MS }) : undefined,
-        queryClient.prefetchQuery({ queryKey: model.busySpacesKey, queryFn: () => lib.listBusySpaces({ limit: 8 }), staleTime: SLOW_STALE_MS }),
       ]);
     },
     Placeholder: OpenBuildsFeedPlaceholder,

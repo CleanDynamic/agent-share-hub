@@ -21,7 +21,6 @@ import {
   type Post,
   type PostRow,
   type PostThread,
-  type SpaceOrder,
 } from "./types";
 
 export type PostScope = "everyone" | "following" | "spaces";
@@ -33,8 +32,6 @@ export interface ListPostsOptions {
   scope: PostScope;
   /** Only posts still waiting for an answer. */
   stillOpen?: boolean;
-  /** The space's order setting, read by the caller with getSpace. most_replied sorts by the topic's stored reply count. */
-  order?: SpaceOrder;
   /** UX-05: a moderator's read of a space: hidden topics come too (the database lets only moderators read them). */
   includeHidden?: boolean;
   offset?: number;
@@ -96,8 +93,6 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
   if (mySpaceIds) query = query.in("post_spaces.space_id", mySpaceIds);
   if (authors) query = inMySpaces.length ? query.or(`author_id.in.(${authors.join(",")}),id.in.(${inMySpaces.join(",")})`) : query.in("author_id", authors);
   if (options.stillOpen) query = query.eq("still_open", true);
-  if (options.order === "pinned_first") query = query.order("pinned_at", { ascending: false, nullsFirst: false });
-  if (options.order === "most_replied") query = query.order("reply_count", { ascending: false });
   query = query.order("created_at", { ascending: false });
 
   const response = await query.range(from, from + limit - 1);
@@ -252,7 +247,7 @@ export const hidePost = (postId: string, reason?: string) =>
   moderate("hidePost", postId, (userId) => ({ hidden_by: userId, hidden_reason: reason?.trim() || null }));
 export const unhidePost = (postId: string) => moderate("unhidePost", postId, () => ({ hidden_by: null }));
 
-/* ── liking and reacting ── */
+/* ── liking ── (CM-01: a like is a plain acknowledgement; dislikes and ratings are gone) */
 
 /** Like as the signed-in user. Liking twice is not an error. */
 export async function likePost(postId: string): Promise<void> {
@@ -267,26 +262,6 @@ export async function unlikePost(postId: string): Promise<void> {
   if (!userId) throw signedOut("unlikePost");
   const response = await db.from("post_likes").delete().eq("post_id", postId).eq("user_id", userId);
   if (response.error) throw postLayerError("unlikePost", response);
-}
-
-export type PostReaction = { kind: "dislike" } | { kind: "rating"; value: 1 | 2 | 3 | 4 | 5 };
-
-/** React as the signed-in user, replacing their earlier reaction of that kind. Refused in words where the space has not switched it on. */
-export async function reactToPost(postId: string, reaction: PostReaction): Promise<void> {
-  const userId = await currentUserId();
-  if (!userId) throw signedOut("reactToPost");
-  const response = await db
-    .from("post_reactions")
-    .upsert({ post_id: postId, user_id: userId, kind: reaction.kind, value: reaction.kind === "rating" ? reaction.value : null }, { onConflict: "post_id,user_id,kind" });
-  if (response.error) throw postLayerError("reactToPost", response);
-}
-
-/** UX-07 P7: take back the signed-in user's own reaction of a kind. Taking back one that is not there is not an error. */
-export async function removeReaction(postId: string, kind: PostReaction["kind"]): Promise<void> {
-  const userId = await currentUserId();
-  if (!userId) throw signedOut("removeReaction");
-  const response = await db.from("post_reactions").delete().eq("post_id", postId).eq("user_id", userId).eq("kind", kind);
-  if (response.error) throw postLayerError("removeReaction", response);
 }
 
 export { POSTS_PAGE_SIZE };

@@ -25,7 +25,7 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { FEED_PAGE, markSeen, mySpacesKey } from "./openBuildsFeedModel";
 import type { FeedItem } from "./OpenBuildsFeedView";
 import type { PostingWindow } from "./PostingWindows";
-import { orderLine, readSpaceTab, spaceCrowdKey, spaceMeta, spacePostsKey, spaceSearch } from "./spaceModel";
+import { ORDER_LINE, readSpaceTab, spaceCrowdKey, spaceMeta, spacePostsKey, spaceSearch } from "./spaceModel";
 import { SpaceView } from "./SpaceView";
 import { PostControl } from "@/components/post/postControls";
 import { screenError } from "@/lib/auth/authMessages";
@@ -53,9 +53,9 @@ export default function SpacePage() {
   const moderator = crowd.data?.role === "moderator";
 
   const feed = useInfiniteQuery({
-    queryKey: spacePostsKey(space?.id ?? "", space?.postOrder ?? "newest", moderator),
+    queryKey: spacePostsKey(space?.id ?? "", moderator),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => listPostCards({ scope: "everyone", spaceId: space!.id, order: space!.postOrder, includeHidden: moderator, offset: pageParam, limit: FEED_PAGE }),
+    queryFn: ({ pageParam }) => listPostCards({ scope: "everyone", spaceId: space!.id, includeHidden: moderator, offset: pageParam, limit: FEED_PAGE }),
     getNextPageParam: (last) => last.next ?? undefined,
     placeholderData: keepPreviousData,
     enabled: space !== null,
@@ -90,7 +90,7 @@ export default function SpacePage() {
 
   /* ── moderation: shown at once, put back if refused ── */
 
-  const key = spacePostsKey(space?.id ?? "", space?.postOrder ?? "newest", moderator);
+  const key = spacePostsKey(space?.id ?? "", moderator);
   const change = (postId: string, patch: Patch) =>
     qc.setQueryData<InfiniteData<CardsPage, number>>(key, (data) =>
       data && {
@@ -167,7 +167,7 @@ export default function SpacePage() {
           name={space.name}
           description={space.description}
           meta={spaceMeta(crowd.data)}
-          orderLine={orderLine(space.postOrder, crowd.data.creator.handle)}
+          orderLine={ORDER_LINE}
           rules={space.rules}
           role={crowd.data.role}
           tab={tab}

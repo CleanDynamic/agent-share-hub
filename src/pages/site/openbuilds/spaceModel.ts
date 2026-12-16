@@ -1,13 +1,13 @@
 // UX-05 Part 3: a space's words, keys and settings. Pure.
 
 import type { SpaceCrowd } from "@/lib/openbuilds/spacesFeed";
-import type { Space, SpaceOrder, SpaceReaction, SpaceView, SpaceWhoCanPost } from "@/lib/openbuilds/types";
+import type { Space, SpaceView, SpaceWhoCanPost } from "@/lib/openbuilds/types";
 import { postKey } from "@/lib/openbuilds/types";
 
 export type SpaceTab = "posts" | "rules";
 
 export const spaceCrowdKey = (slug: string, viewerId: string | null) => postKey("getSpaceCrowd", slug, viewerId);
-export const spacePostsKey = (spaceId: string, order: SpaceOrder, moderator: boolean) => postKey("listPostCards", "space", spaceId, order, moderator);
+export const spacePostsKey = (spaceId: string, moderator: boolean) => postKey("listPostCards", "space", spaceId, moderator);
 export const postableKey = (viewerId: string | null) => postKey("listPostableSpaces", viewerId);
 export const spaceChoicesKey = postKey("listSpaces", "choices");
 
@@ -22,17 +22,13 @@ export function spaceSearch(params: URLSearchParams, tab: SpaceTab): URLSearchPa
 }
 
 export const WHO_WORDS: Record<SpaceWhoCanPost, string> = { anyone: "anyone can post", members: "members can post", invite: "invite only" };
-export const ORDER_WORDS: Record<SpaceOrder, string> = { newest: "Newest first", most_replied: "Most replied first", pinned_first: "Pinned first" };
+/** CM-01: nothing ranks. Every space lists its posts the one way, and says so. */
+export const ORDER_LINE = "Newest first, by when posted";
 
-export const membersWords = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
-
-/** Synth 11: "Made by @sam · 412 members". */
+/** "Made by @sam". CM-01: no member count. */
 export function spaceMeta(crowd: SpaceCrowd): string {
-  return [`Made by ${crowd.creator.handle ? `@${crowd.creator.handle}` : "someone"}`, membersWords(crowd.members)].join(" · ");
+  return `Made by ${crowd.creator.handle ? `@${crowd.creator.handle}` : "someone"}`;
 }
-
-/** "Newest first · set by @sam". */
-export const orderLine = (order: SpaceOrder, handle: string | null): string => `${ORDER_WORDS[order]} · set by ${handle ? `@${handle}` : "someone"}`;
 
 /** What the primary says for this reader: Join to someone outside the space, Post here to a member (the database decides each post). */
 export const primaryFor = (role: SpaceCrowd["role"]): "join" | "post" => (role === "none" ? "join" : "post");
@@ -42,19 +38,15 @@ export const primaryFor = (role: SpaceCrowd["role"]): "join" | "post" => (role =
 export interface SettingsDraft {
   whoCanPost: SpaceWhoCanPost;
   rules: string;
-  postOrder: SpaceOrder;
   defaultView: SpaceView;
-  reactions: SpaceReaction[];
 }
 
-export const DEFAULT_SETTINGS: SettingsDraft = { whoCanPost: "anyone", rules: "", postOrder: "newest", defaultView: "thread", reactions: [] };
+export const DEFAULT_SETTINGS: SettingsDraft = { whoCanPost: "anyone", rules: "", defaultView: "thread" };
 
 export const settingsOf = (space: Space): SettingsDraft => ({
   whoCanPost: space.whoCanPost,
   rules: space.rules,
-  postOrder: space.postOrder,
   defaultView: space.defaultView,
-  reactions: [...space.reactions],
 });
 
 /** Copy another space's settings: not its name, description or members. */

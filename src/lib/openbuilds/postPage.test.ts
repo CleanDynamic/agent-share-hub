@@ -100,9 +100,7 @@ describe("the post page's second round", () => {
       inFlight += 1;
       most = Math.max(most, inFlight);
       queueMicrotask(() => (inFlight -= 1));
-      // UX-07 P7: the spaces' switched-on reactions are a list read beside the crowd's one space.
-      if (table === "spaces" && !own.some((call) => call.method === "maybeSingle")) return { data: [{ id: "s1", reactions: [] }], error: null };
-      if (table === "spaces") return { data: { id: "s1", slug: "claude-code", name: "Claude Code", description: "", rules: "", creator_id: "sam", who_can_post: "anyone", post_order: "newest", default_view: "thread", reactions: [], created_at: "2026-10-01T00:00:00Z" }, error: null };
+      if (table === "spaces") return { data: { id: "s1", slug: "claude-code", name: "Claude Code", description: "", rules: "", creator_id: "sam", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "2026-10-01T00:00:00Z" }, error: null };
       if (table === "builds") return { data: [{ id: "b-kit", slug: "kits", title: "Kit's", status: "published", creator_id: "kit", parent_build_id: "b-post", source_handle_at_fork: "sam" }], error: null };
       return { data: [], error: null };
     };
@@ -145,19 +143,20 @@ describe("the post's space", () => {
       started += 1;
       if (answered === 0) startedBeforeAnyAnswer = started;
       queueMicrotask(() => (answered += 1));
-      if (table === "spaces") return { data: { id: "s1", slug: "claude-code", name: "Claude Code", description: "", rules: "", creator_id: "sam", who_can_post: "anyone", post_order: "newest", default_view: "wall", reactions: [], created_at: "", creator: { username: "sam" } }, error: null };
+      if (table === "spaces") return { data: { id: "s1", slug: "claude-code", name: "Claude Code", description: "", rules: "", creator_id: "sam", who_can_post: "anyone", post_order: "newest", default_view: "wall", created_at: "", creator: { username: "sam" } }, error: null };
       if (own.some((call) => call.method === "eq" && call.args[0] === "role")) return { data: [{ user_id: "ola", role: "moderator", profile: { username: "ola", display_name: "Ola", avatar_url: null } }], error: null };
       if (own.some((call) => call.method === "eq" && call.args[0] === "user_id")) return { data: { user_id: "me" }, error: null };
-      return { data: null, error: null, count: 412 } as never;
+      return { data: null, error: null };
     };
     const crowd = await readSpaceCrowd("s1", "me");
-    expect(startedBeforeAnyAnswer).toBe(4);
-    expect(crowd).toMatchObject({ space: { slug: "claude-code", defaultView: "wall" }, creator: { handle: "sam" }, moderators: [{ id: "ola", handle: "ola" }], members: 412, role: "member" });
+    expect(startedBeforeAnyAnswer).toBe(3);
+    expect(crowd).toMatchObject({ space: { slug: "claude-code", defaultView: "wall" }, creator: { handle: "sam" }, moderators: [{ id: "ola", handle: "ola" }], role: "member" });
+    expect(crowd).not.toHaveProperty("members");
     expect(calls.filter((call) => call.table === "spaces" && call.method === "eq").map((call) => call.args)).toEqual([["id", "s1"]]);
   });
 
   it("makes the space's maker and its moderators moderators, and nobody signed in a reader", async () => {
-    answer = (table) => (table === "spaces" ? { data: { id: "s1", slug: "s", name: "S", description: "", rules: "", creator_id: "me", who_can_post: "anyone", post_order: "newest", default_view: "thread", reactions: [], created_at: "", creator: { username: "me" } }, error: null } : { data: [], error: null });
+    answer = (table) => (table === "spaces" ? { data: { id: "s1", slug: "s", name: "S", description: "", rules: "", creator_id: "me", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "", creator: { username: "me" } }, error: null } : { data: [], error: null });
     expect((await readSpaceCrowd("s1", "me"))?.role).toBe("moderator");
     expect((await readSpaceCrowd("s1", null))?.role).toBe("none");
   });

@@ -245,10 +245,8 @@ export const RULES: Rule[] = [
  * in that file for that rule.
  */
 export const ALLOW: Record<string, Record<string, string>> = {
-  // Synth 11 gives this word: the small Join on each row of "Most new posts this week", beside the space's name. Its
-  // accessible name is "Join <space>", so to a screen reader it is never bare.
+  // The phone space head's small Join is named "Join <space>", so to a screen reader it is never bare.
   "bare-join": {
-    "src/pages/site/openbuilds/OpenBuildsFeedView.tsx|Join": "the row's small Join beside the space's name (Synth 11); named \"Join <space>\" for screen readers",
     "src/pages/site/openbuilds/SpaceView.tsx|Join": "prompt 20 Part C: the phone space head's small Join; named \"Join <space>\" for screen readers",
   },
   "empty-stop": {

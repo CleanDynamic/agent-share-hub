@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { busyMeta, feedKey, feedSearch, freshCount, newWords, readFeedAddress } from "./openBuildsFeedModel";
+import { feedKey, feedSearch, freshCount, newWords, readFeedAddress } from "./openBuildsFeedModel";
 
 describe("the feed's address", () => {
   it("defaults to Your spaces signed in, and to Everyone signed out whatever the address says", () => {
@@ -20,10 +20,6 @@ describe("the feed's words", () => {
   it("hides n new at zero", () => {
     expect(newWords(0)).toBeNull();
     expect(newWords(3)).toBe("3 new");
-  });
-  it("says who made a busy space and how many are in it", () => {
-    expect(busyMeta("sam", 412)).toBe("Made by @sam · 412 members");
-    expect(busyMeta(null, 1)).toBe("Made by someone · 1 member");
   });
   it("counts the posts since the reader last looked, or all of the week's when they never did", () => {
     const times = ["2026-11-03T10:00:00Z", "2026-11-02T10:00:00Z", "2026-11-01T10:00:00Z"];

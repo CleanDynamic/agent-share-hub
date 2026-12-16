@@ -1,11 +1,10 @@
 /* Synth 11: /openbuilds, the feed. PURE: typed props, no fetching, no `useAuth()`, no router hooks but `Link`.
 
    The header carries OpenBuilds as the current item, so the page's h1 is for screen readers only. Three panels
-   (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed by their count; in the
+   (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed "My spaces"; in the
    centre the one line and Post, the Your spaces / Everyone tabs, the All / Still open pills with "Newest first" at the right,
-   then the topic cards 8 apart; on the right, the spaces with the most new posts this week. From 761 to 1100 the left panel
-   goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column, the right panel's section
-   after the feed. */
+   then the topic cards 8 apart; the right panel is empty until CM-09. From 761 to 1100 the left panel
+   goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column. */
 
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
 import type { ReadLike } from "@/components/pagestate/pageStateModel";
@@ -50,15 +49,6 @@ export interface FeedSpaceRow {
   fresh: number;
 }
 
-export interface BusyRow {
-  id: string;
-  slug: string;
-  name: string;
-  /** "Made by @sam · 412 members". */
-  meta: string;
-  onJoin: () => void;
-}
-
 export interface FeedItem {
   card: PostCardData;
   engagement?: RowEngagement;
@@ -84,7 +74,6 @@ export interface OpenBuildsFeedViewProps {
   spaces: { read: ReadLike; rows: FeedSpaceRow[] };
   /** G4: the feed read; PageState draws its failed and empty states. */
   posts: { read: ReadLike; items: FeedItem[]; more?: { loading: boolean; onMore: () => void } };
-  busy: BusyRow[];
   /** G9: every region failed, these being its reads: the page shows one failed state. */
   pageFailed?: readonly ReadLike[];
 }
@@ -94,8 +83,8 @@ export interface OpenBuildsFeedViewProps {
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, ...extra });
 const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-/** "4 spaces": the left panel's head states what it holds. */
-const spacesHeading = (count: number): string => `${count} ${count === 1 ? "space" : "spaces"}`;
+/** CM-01: the left panel is headed by its name, never by a count. */
+const SPACES_HEADING = "My spaces";
 
 /** One of the reader's spaces: the name 15/600, "3 new" 13 in Text 2 at the right (hidden at zero); a Card fill under a fine pointer. */
 function SpaceLink({ to, children, fresh }: { to: string; children: string; fresh?: number }) {
@@ -126,8 +115,8 @@ function YourSpaces({ view }: { view: OpenBuildsFeedViewProps }) {
   const { spaces } = view;
   if (!view.signedIn) {
     return (
-      <section aria-label="Your spaces" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <SectionHead title="Your spaces" headingLevel={2} />
+      <section aria-label={SPACES_HEADING} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <SectionHead title={SPACES_HEADING} headingLevel={2} />
         <p style={{ ...words(15, t.text2), padding: "0 16px" }}>{signInSentence("joinSpaces")}</p>
         <div style={{ padding: "0 16px" }}>
           <PostControl to={view.signInTo}>Sign in</PostControl>
@@ -135,10 +124,9 @@ function YourSpaces({ view }: { view: OpenBuildsFeedViewProps }) {
       </section>
     );
   }
-  const ready = spaces.read.status === "success" || spaces.rows.length > 0;
   return (
-    <section aria-label="Your spaces" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <SectionHead title={ready ? spacesHeading(spaces.rows.length) : "Your spaces"} headingLevel={2} />
+    <section aria-label={SPACES_HEADING} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <SectionHead title={SPACES_HEADING} headingLevel={2} />
       <PageState read={spaces.read} thing="your spaces" region="Your spaces" skeleton={null} style={{ padding: "0 16px" }}>
         {() => (
           <div>
@@ -154,32 +142,6 @@ function YourSpaces({ view }: { view: OpenBuildsFeedViewProps }) {
         <PostControl onClick={view.onMakeSpace}>
           <WithPlus>Make a space</WithPlus>
         </PostControl>
-      </div>
-    </section>
-  );
-}
-
-const BUSY_HEADING = "Most new posts this week";
-
-function BusyThisWeek({ rows }: { rows: BusyRow[] }) {
-  if (rows.length === 0) return null;
-  return (
-    <section aria-label={BUSY_HEADING} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <SectionHead title={BUSY_HEADING} headingLevel={2} />
-      <div>
-        {rows.map((row) => (
-          <div key={row.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, padding: "6px 16px", boxSizing: "border-box" }}>
-            <div style={{ minWidth: 0 }}>
-              <Link to={`/openbuilds/spaces/${row.slug}`} style={{ ...words(15, t.text, { fontWeight: 600 }), ...ellipsis, display: "block", textDecoration: "none" }}>
-                {row.name}
-              </Link>
-              <div style={{ ...words(13, t.label), ...ellipsis }}>{row.meta}</div>
-            </div>
-            <PostControl onClick={row.onJoin} aria-label={`Join ${row.name}`}>
-              Join
-            </PostControl>
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -375,7 +337,7 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
       {view.pageFailed ? (
         <HomeColumns flush omitEmptyRight layout={layout} left={null} centre={<PageFailed reads={view.pageFailed} region="OpenBuilds" style={{ padding: "16px" }} />} right={null} />
       ) : (
-        <HomeColumns flush omitEmptyRight layout={layout} left={<YourSpaces view={view} />} centre={centre} right={view.busy.length > 0 ? <BusyThisWeek rows={view.busy} /> : null} />
+        <HomeColumns flush omitEmptyRight layout={layout} left={<YourSpaces view={view} />} centre={centre} right={null} />
       )}
     </div>
   );
