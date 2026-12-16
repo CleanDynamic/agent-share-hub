@@ -1227,6 +1227,7 @@ function BuildPageBody() {
                 build: { id: build.id, slug: build.slug, title: build.title, rebuild_count: build.rebuild_count },
                 engagement: engagementFor(engagement, build.id),
                 map: viewerMapOf(reader),
+                mapView: stepsView,
                 ...(postLinks ? { refs: { lookup: postLinks.lookup, onGo: postLinks.onGo } } : null),
                 follow: canFollow
                   ? {

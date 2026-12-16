@@ -58,6 +58,8 @@ export interface PostBodyProps {
   feed?: boolean;
   /** Prompt 29a: Home's post at X's proportions (the phone's or desktop's): its type and its pictures. */
   x?: XSize;
+  /** PV-02: the picture viewer's caption sets the post's words in its own type scale and ink. Absent: the page's. */
+  scale?: PostTypeScale;
 }
 
 // The wire format is untrusted, so every read goes through these.
@@ -256,7 +258,7 @@ function renderBlock(node: Loose, ctx: Ctx, key: number, inset: number, firstHea
  * CA-07 P6: "From step 4.2 Build agent" under a grid whose pictures come from a step, linked to it through the build
  * page's #node- address. Only on the build page (inside its PostRefsProvider), and only while the step is in the build.
  */
-function StepLine({ step, phone }: { step: unknown; phone: boolean }) {
+export function StepLine({ step, phone, ink }: { step: unknown; phone: boolean; ink?: string }) {
   const refs = usePostRefs();
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
   const entry = linkedStep(step, refs?.lookup);
@@ -280,7 +282,7 @@ function StepLine({ step, phone }: { step: unknown; phone: boolean }) {
         fontFamily: FIGTREE,
         fontSize: 13,
         lineHeight: 1.4,
-        color: state.hovered ? t.text : t.text2,
+        color: ink ?? (state.hovered ? t.text : t.text2),
         textDecoration: "none",
         borderRadius: 4,
         ...ring(state.focusVisible),
@@ -296,7 +298,7 @@ const TEXT_BLOCKS = new Set(["paragraph", "heading"]);
 
 export function PostBody(props: PostBodyProps) {
   const base = props.x ? xFeedType(X_FEED[props.x].text, X_FEED[props.x].line) : props.feed ? feedType() : postType(Boolean(props.phone));
-  const scale = props.compact ? { ...base, body: { ...base.body, fontSize: 13, lineHeight: "22px" }, small: { ...base.small, fontSize: 13, lineHeight: "20px" } } : base;
+  const scale = props.scale ? props.scale : props.compact ? { ...base, body: { ...base.body, fontSize: 13, lineHeight: "22px" }, small: { ...base.small, fontSize: 13, lineHeight: "20px" } } : base;
   const ctx: Ctx = { scale, props };
   // CA-07: an old post's pictures, between the lines or in rows, are read as one grid at its end. Nothing is saved.
   const content = Array.isArray(props.post?.content) ? props.post.content : [];

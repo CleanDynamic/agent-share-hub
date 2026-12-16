@@ -21,6 +21,8 @@ import { stillFor, type MediaSrcMap } from "@/components/gallery/cardMedia";
 import type { GalleryMedia } from "@/lib/build";
 import type { PostMediaAttrs } from "@/lib/build/thread";
 import type { ViewerBuildItem } from "@/lib/post/viewerItems";
+import type { RowEngagement } from "@/components/social/EngagementRow";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { AltSheet } from "./AltSheet";
@@ -28,7 +30,8 @@ import { badgeStyle, tileKind, tileLabel } from "./GridTile";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import type { ViewerLayout } from "./viewerDev";
 import { VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE } from "./viewerRecipe";
-import { drawnRequest, type OpenViewerRequest, type ViewerBuild } from "./viewerRequest";
+import { PhoneViewer } from "./PhoneViewer";
+import { drawnRequest, isBuildRequest, type BuildViewerRequest, type OpenViewerRequest, type ViewerBuild } from "./viewerRequest";
 
 export const VIEWER_COPY = { close: "Close", previous: "Previous picture", next: "Next picture", title: "Pictures" } as const;
 
@@ -65,6 +68,12 @@ export interface ViewerBuildValue {
   build: ViewerBuild;
   items: readonly ViewerBuildItem[];
   srcByPath: MediaSrcMap;
+  /** PV-02: the build's counts and what this reader has done to it, live, for the viewer's actions. Absent: no action row. */
+  engagement?: RowEngagement;
+  /** PV-02: the build's rebuild count, for Rebuild's pill. */
+  rebuildCount?: number;
+  /** PV-03: draws the build's own Map, the last item. Absent: the Map's place stays empty. */
+  renderMap?: (args: { phone: boolean }) => ReactNode;
 }
 
 const ViewerBuildContext = createContext<ViewerBuildValue | null>(null);
@@ -81,11 +90,20 @@ export function useViewerBuild(): ViewerBuildValue | null {
 
 export function MediaViewerProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<ViewerRequest | null>(null);
-  const open = useCallback((next: OpenViewerRequest) => setRequest(drawnRequest(next)), []);
+  /* PV-02: a build's own request, whole, for the layouts that draw its Map and actions (the phone's, PV-02). */
+  const [build, setBuild] = useState<BuildViewerRequest | null>(null);
+  const open = useCallback((next: OpenViewerRequest) => {
+    setBuild(isBuildRequest(next) ? next : null);
+    setRequest(drawnRequest(next));
+  }, []);
+  const close = useCallback(() => {
+    setRequest(null);
+    setBuild(null);
+  }, []);
   return (
     <ViewerContext.Provider value={open}>
       {children}
-      <MediaViewer request={request} onClose={() => setRequest(null)} />
+      <MediaViewer request={request} build={build} onClose={close} />
     </ViewerContext.Provider>
   );
 }
@@ -123,9 +141,13 @@ function RoundButton({ label, glyph, onPress, style }: { label: string; glyph: G
   );
 }
 
-export function MediaViewer({ request, onClose }: { request: ViewerRequest | null; onClose: () => void }) {
+export function MediaViewer({ request, build = null, onClose }: { request: ViewerRequest | null; build?: BuildViewerRequest | null; onClose: () => void }) {
   const back = useRef<HTMLElement | null>(null);
   if (request) back.current = request.returnTo;
+  const narrow = useIsPhone();
+  const live = useViewerBuild();
+  /* PV-02: below 768, or where a development link asked for it, a build's request draws the phone layout. */
+  const phone = Boolean(request && build && (build.layout ? build.layout === "phone" : narrow));
   return (
     <Dialog.Root open={Boolean(request)} onOpenChange={(open) => (open ? undefined : onClose())}>
       <Dialog.Portal>
@@ -137,9 +159,13 @@ export function MediaViewer({ request, onClose }: { request: ViewerRequest | nul
             event.preventDefault();
             back.current?.focus();
           }}
-          style={{ position: "fixed", inset: 0, zIndex: 60, background: VIEWER_SCRIM, outline: "none" }}
+          style={{ position: "fixed", inset: 0, zIndex: 60, background: phone ? "transparent" : VIEWER_SCRIM, outline: "none" }}
         >
-          {request ? <Body key={request.index} request={request} onClose={onClose} /> : null}
+          {request && build && phone ? (
+            <PhoneViewer request={build} build={live} onClose={onClose} renderMap={live?.renderMap ? () => live.renderMap?.({ phone: true }) : undefined} />
+          ) : request ? (
+            <Body key={request.index} request={request} onClose={onClose} />
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
