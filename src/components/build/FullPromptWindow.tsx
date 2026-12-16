@@ -33,7 +33,7 @@
 
 import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 
@@ -66,6 +66,8 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
+import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
+import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
 import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
@@ -496,7 +498,7 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   // SV-28 P3: a prompt inside an agent is a job: what it delivers, where, and whether a person approves it first.
   const agent = agentOfPrompt(props.steps, step.id);
   return (
-    <DetailRows heading={FULL_PROMPT_COPY.moreDetails}>
+    <DetailRows heading={FULL_PROMPT_COPY.moreDetails} as={{ id: "details", name: "More details" }}>
       {agent && onExtras ? (
         <OptionalField name={JOB_COPY.deliverable} summary={jobSummary(step, props.names ?? {})} phone={phone}>
           <JobBody step={step} agent={agent} names={props.names ?? {}} phone={phone} onExtras={onExtras} />
@@ -623,6 +625,24 @@ function StepProgress({ at, total }: { at: number; total: number }) {
   );
 }
 
+/** A section of the window's scope when the window draws it as one; its content as it is otherwise. */
+function Sec({ scoped, id, children }: { scoped: boolean; id: string; children: ReactNode }) {
+  return scoped ? <HideSection id={id}>{children}</HideSection> : <>{children}</>;
+}
+
+/** WD-10: the maker's prompt window, its sections in the order the body draws them. The prompt itself can't be saved without; the
+    rest can. "More details" rows join this list (`DetailRows`), so the window has one button and one Hidden row. */
+export const PROMPT_SECTIONS: readonly OptionalSectionSpec[] = [
+  { id: "inputs", name: "Inputs" },
+  { id: "prompt", name: "Prompt", needed: true },
+  { id: "attached", name: "Attached", needed: true },
+  { id: "partof", name: "Part of", needed: true },
+  { id: "response", name: "Response" },
+  { id: "outputs", name: "Outputs" },
+  { id: "facts", name: "Facts" },
+  { id: "extras", name: "Output shape", needed: true },
+];
+
 function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: FullPromptWindowProps; step: Step; prompts: readonly Step[]; phone: boolean; leaving: React.RefObject<boolean> }) {
   /* F30: every write (the title, the text, the reply, a change, the extras, the edits) marks the window saved. */
   const [saved, setSaved] = useState(false);
@@ -699,6 +719,27 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
     ) : null
   ) : null;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length;
+  /* WD-10: what each section holds now. A value read from the session (the model line) counts as filled; so does what the tile's tabs carry. */
+  const hideOn = maker && step.kind === "prompt" && !isInstructions(step);
+  const inputsHeld = Boolean(edges && edges.inputs.length > 0);
+  const outputsHeld = Boolean(edges && edges.outputs.length > 0);
+  const responseHeld = Boolean(step.reply && step.reply.trim());
+  const factsHeld = sessionLine || Boolean(step.settings?.model);
+  const held = useMemo(() => ({ inputs: inputsHeld, response: responseHeld, outputs: outputsHeld, facts: factsHeld }), [inputsHeld, responseHeld, outputsHeld, factsHeld]);
+  /* Only what the window draws is a section: one that draws nothing here (no Response box without a handler, no Facts without a
+     session or details) is neither counted by "Hide n optional" nor listed as hidden. */
+  const drawn: Record<string, boolean> = {
+    inputs: Boolean(inputsBlock),
+    prompt: true,
+    attached: attachable,
+    partof: Boolean(sentWithBlock) && mode !== "reader",
+    response: Boolean(onReply) && step.kind === "prompt" && !isInstructions(step),
+    outputs: Boolean(outputsBlock),
+    facts: Boolean(sessionLine && settings) || Boolean(editsDetails && editView),
+    extras: Boolean(extras),
+  };
+  const drawnKey = PROMPT_SECTIONS.filter((section) => drawn[section.id]).map((section) => section.id).join("|");
+  const sectionsDrawn = useMemo(() => PROMPT_SECTIONS.filter((section) => drawnKey.split("|").includes(section.id)), [drawnKey]);
 
   return (
     /* The global field rule makes a field inherit its size on a computer, so the window sets the fields' 13 here. */
@@ -762,14 +803,16 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       </WindowHeader>
       <EditEdges.Provider value={{ steps: props.steps, names: props.names }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
+        <HideScope sections={sectionsDrawn} values={held} scopeKey={step.id} enabled={hideOn}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
           {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <GapsLine gaps={replyGapsOf(step)} /> : null}
-          {inputsBlock}
+          {inputsBlock ? <HideSection id="inputs">{inputsBlock}</HideSection> : null}
           {mode === "reader" && step.attachments?.length && step.attachmentsAt !== "after" ? (
             <Block noRule>
               <ReaderAttachmentStrip attachments={step.attachments} phone={phone} />
             </Block>
           ) : null}
+          <HideSection id="prompt">
           <Block noRule>
             <BlockHead label={FULL_PROMPT_COPY.prompt} heading id={`prompt-label-${step.id}`} count={FULL_PROMPT_COPY.wordCount(step.words)}>
               {markable ? (
@@ -797,7 +840,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && step.attachments?.length && step.attachmentsAt === "after" ? <ReaderAttachmentStrip attachments={step.attachments} phone={phone} /> : null}
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
+          </HideSection>
           {attachable ? (
+            <HideSection id="attached">
             <AttachedSection
               attachments={step.attachments ?? []}
               at={step.attachmentsAt ?? "before"}
@@ -809,11 +854,17 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               onAt={(at) => props.onExtras?.(step.id, { attachments_at: at === "after" ? "after" : null })}
               onEditPicture={props.onEditPicture}
             />
+            </HideSection>
           ) : null}
-          {mode === "reader" ? null : sentWithBlock}
-          {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} /> : null}
+          {mode === "reader" ? null : sentWithBlock ? <HideSection id="partof">{sentWithBlock}</HideSection> : null}
+          {!isInstructions(step) && step.kind === "prompt" ? (
+            <Sec scoped={drawn.response} id="response">
+              <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} />
+            </Sec>
+          ) : null}
           {mode === "reader" ? sentWithBlock : null}
-          {outputsBlock}
+          {outputsBlock ? <HideSection id="outputs">{outputsBlock}</HideSection> : null}
+          <Sec scoped={drawn.facts} id="facts">
           {sessionLine && settings ? (
             <SessionSettingsLine
               key={`session-line-${step.id}`}
@@ -837,7 +888,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
             })()
           ) : null}
+          </Sec>
           {extras ? (
+            <HideSection id="extras">
             <Block>
               {!isInstructions(step) && step.kind === "prompt" && step.outputShape ? <ShapeRead shape={step.outputShape} /> : null}
               {step.changes?.length ? (
@@ -846,6 +899,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                 </p>
               ) : null}
             </Block>
+            </HideSection>
           ) : null}
           {mode === "reader" && props.renderBefore ? <Block>{props.renderBefore(step)}</Block> : null}
           {mode === "reader" && !props.renderBefore && before.length > 0 ? (
@@ -862,7 +916,10 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} inSession={sessionLine} /> : null}
+          <HideButton />
+          <HiddenRow />
         </div>
+        </HideScope>
       </ModalInset.Provider>
       </EditEdges.Provider>
       {/* WD-01 (Decision 4): left, "Saved" for the builder or the comment count for a reader; right, one unfilled action: Done for

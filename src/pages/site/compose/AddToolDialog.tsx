@@ -345,6 +345,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
       eyebrow={edit?.eyebrow}
       place={edit?.place}
       nav={edit?.nav}
+      scopeKey={edit?.id}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

@@ -286,7 +286,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
         <SegmentedField<RepoOwnership> label={REPO_DIALOG_COPY.ownership} phone={phone} items={REPO_OWNERSHIPS.map((value) => ({ value, label: REPO_OWNERSHIP_LABEL[value] }))} value={ownership} onChange={setOwnership} />
       </Block>
 
-      <DetailRows>
+      <DetailRows scopeKey={edit?.id}>
         <OptionalField name={REPO_DIALOG_COPY.description} summary={summaryOf(description)} worked={describedBy && description.trim() ? WORKED_OUT_COPY.link : null} phone={phone}>
           {/* Labelled by its id, as before, so it stays a plain text box with no title of its own. */}
           <label htmlFor={`${uid}-description`} style={VISUALLY_HIDDEN}>

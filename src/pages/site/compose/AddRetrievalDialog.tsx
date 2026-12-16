@@ -109,7 +109,7 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddRetrievalDialog
         </Row>
       </MainInput>
 
-      <DetailRows>
+      <DetailRows scopeKey={edit?.id}>
         <OptionalField name={RETRIEVAL_COPY.embeddingModel} summary={summaryOf(embedding)} phone={phone}>
           <FieldInput phone={phone} mono aria-label={RETRIEVAL_COPY.embeddingModel} value={embedding} maxLength={EMBEDDING_MODEL_MAX} placeholder={RETRIEVAL_DIALOG_COPY.embeddingPlaceholder} onChange={(event) => setEmbedding(event.target.value)} />
         </OptionalField>

@@ -909,7 +909,6 @@ export const CA03_FILES: readonly string[] = [
   // CA-28 P4
   "src/lib/build/buildMotion.ts",
   "src/pages/site/compose/OptionalRows.tsx",
-  "src/pages/site/compose/OptionalSection.motion.test.tsx",
   "src/pages/site/compose/optionalKit.ts",
 
   // SV-02 P2 to P4

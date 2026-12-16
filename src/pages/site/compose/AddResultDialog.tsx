@@ -399,7 +399,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
         </Block>
       ) : null}
 
-      <DetailRows>
+      <DetailRows scopeKey={edit?.id}>
         {kind === "metric" ? (
           <OptionalField name={RESULT_DIALOG_COPY.unit} summary={summaryOf(unit)} phone={phone}>
             <FieldInput phone={phone} aria-label={RESULT_DIALOG_COPY.unit} width={NARROW.value} maxLength={METRIC_UNIT_MAX} value={unit} placeholder={RESULT_DIALOG_COPY.unitPlaceholder} onChange={(event) => setUnit(event.target.value)} />

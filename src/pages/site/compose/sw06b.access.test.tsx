@@ -12,7 +12,7 @@ import { sessionReaderSections } from "@/lib/build/sessionReader";
 import type { DetailsHandlers, SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
 import { accessHeld } from "./SessionExtrasFields";
-import { openOptional } from "./optionalKit";
+import { openRow } from "./optionalKit";
 import { next, questionTitle, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ describe("access names in sentence case", () => {
     const h = { onSessionMeta: vi.fn(), onSessionExtras: vi.fn(), onSessionGoal: vi.fn(), onToggleSessionPrompt: vi.fn() } as unknown as DetailsHandlers & { onSessionExtras: ReturnType<typeof vi.fn> };
     const view = { ...(tileView("session", "full") as SessionView), editable: { tool: "claude-code", date: "2026-10-08" }, model: "", extras: undefined, goal: undefined, setup: undefined };
     render(<SessionDialog view={view} handlers={h} inBuild={[]} onClose={vi.fn()} start="approvals" />);
-    openOptional();
+    openRow("Access");
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Code: write" }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Production logs: read" }));

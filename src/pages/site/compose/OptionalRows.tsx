@@ -16,7 +16,7 @@
    description ("Not set") and, beside it, its first suggestion as a dashed chip, "Suggested: <label>"; Accept (and, once accepted,
    Undo) is a text button laid over a fixed space between the count and the chevron, so nothing shifts. */
 
-import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -27,6 +27,8 @@ import { BASE, move } from "@/lib/theme/motion";
 import { dropIn, motionOn } from "./buildMotion";
 import { ELLIPSIS, FieldInput, Hint, ModalInset, OPTIONAL, useModalInset } from "./modalRecipes";
 import { OPTIONAL_COPY, type OptionalFieldProps } from "./OptionalSection";
+import { HideButton, HiddenRow, HideScope, HideSection, NoRowHide, useHideControl, useHideScope, useJoinScope } from "./HideOptional";
+import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 
@@ -93,6 +95,8 @@ export function OptionalRow({ name, description, summary, forceOpen = false, pho
   }, [open]);
 
   const inset = useModalInset();
+  /* WD-10: Hide is laid over the row's right side, left of the chevron, as Accept is (a button cannot sit inside the row's own button). */
+  const hideControl = useHideControl();
   const offer = accept && !filled && !open ? accept : null;
   /* F22: Undo is a closed-row affordance, as Accept is. */
   const undoable = undo && !open ? undo : null;
@@ -160,6 +164,7 @@ export function OptionalRow({ name, description, summary, forceOpen = false, pho
         </span>
       </button>
       {action ? <AcceptButton action={action} right={inset + CHEVRON_ROOM} phone={phone} /> : null}
+      {hideControl ? <span style={{ position: "absolute", right: inset + CHEVRON_ROOM, top: space[2], zIndex: 1 }}>{hideControl}</span> : null}
       {open ? (
         /* SW-10: a list window's row is no landmark of its own (its button controls it); a field inside keeps its own label. */
         <div ref={region} id={`${uid}-region`} role={drop ? undefined : "region"} aria-labelledby={drop ? undefined : `${uid}-head`} style={OPTIONAL.body(inset)}>
@@ -257,6 +262,13 @@ export interface DetailRowsProps {
   bleed?: number;
   /** WD-05: the heading, named for what the rows hold ("More details: model settings, variables"); absent: "6 optional details · 2 filled". */
   heading?: string;
+  /** WD-10: what the hidden rows are kept under for the visit: the tile's id. */
+  scopeKey?: string | null;
+  /**
+   * WD-10: the whole list is one section of the window's own scope ("More details" in the prompt window): it has one Hide, filled
+   * when any row holds a value, and its rows have none of their own.
+   */
+  as?: { id: string; name: string };
 }
 
 /**
@@ -266,11 +278,12 @@ export interface DetailRowsProps {
  * filters them by label as the builder types; Escape clears it. A field an error points into (`forceOpen`) opens, and the search is
  * cleared so it shows. The heading counts them: "6 optional details · 2 filled".
  */
-export function DetailRows({ children, bleed = 0, heading }: DetailRowsProps) {
+export function DetailRows({ children, bleed = 0, heading, scopeKey, as }: DetailRowsProps) {
   const context = useModalInset();
   const phone = useIsPhone();
   const uid = useId();
-  const fields = Children.toArray(children).filter((child): child is ReactElement<OptionalFieldProps> => isValidElement(child));
+  const items = elementsOf(children);
+  const fields = items.filter(isField);
   const filledIn = (field: ReactElement<OptionalFieldProps>) => Boolean(field.props.summary && field.props.summary.trim());
   /** The rows that held a value when the window opened, by name. */
   const [first] = useState(() => new Set(fields.filter(filledIn).map((field) => field.props.name)));
@@ -284,7 +297,12 @@ export function DetailRows({ children, bleed = 0, heading }: DetailRowsProps) {
     setOpen(forced);
   }, [forced]);
 
-  if (fields.length === 0) return null;
+  /* WD-10: each row is a section the builder can hide while it is empty. Inside a window that has a scope of its own the rows join
+     it (one button, one Hidden row); alone, the rows draw them. */
+  const specs: OptionalSectionSpec[] = items.map((item, index) => (isField(item) ? { id: item.props.name, name: item.props.name } : { id: `content-${index}`, name: `content-${index}`, needed: true }));
+  const held: Record<string, boolean> = Object.fromEntries(fields.map((field) => [field.props.name, filledIn(field)]));
+  const joined = useJoinScope(as ? [{ id: as.id, name: as.name }] : specs, as ? { [as.id]: fields.some(filledIn) } : held) && !as;
+  if (items.length === 0) return null;
   const inset = bleed || context;
   const filled = fields.filter(filledIn).length;
   const ordered = [...fields.filter((field) => first.has(field.props.name)), ...fields.filter((field) => !first.has(field.props.name))];
@@ -293,62 +311,126 @@ export function DetailRows({ children, bleed = 0, heading }: DetailRowsProps) {
   const shown = typed ? ordered.filter((field) => field.props.name.toLowerCase().includes(typed)) : ordered;
   const headId = `${uid}-head`;
 
+  /* What is not a field is content the window always has: it is a section that is needed, in its place among the rows. */
+  const contentOf = items.map((item, index) => (isField(item) ? null : as ? <Fragment key={item.key ?? `content-${index}`}>{item}</Fragment> : (
+    <HideSection key={item.key ?? `content-${index}`} id={`content-${index}`} inline>
+      {item}
+    </HideSection>
+  )));
+  const rowsOf = [...contentOf.filter(Boolean), ...shown.map((field) => {
+    const { name, description, summary, titleCount, worked, children: body } = field.props;
+    const row = (
+        <OptionalRow
+          name={name}
+          summary={summary}
+          filledText
+          titleCount={titleCount}
+          mark={worked}
+          phone={phone}
+          drop
+          open={open === name}
+          onOpenChange={(next) => setOpen(next ? name : null)}
+        >
+          {description ? <Hint testId="optional-hint">{description}</Hint> : null}
+          {body}
+        </OptionalRow>
+    );
+    return as ? <Fragment key={field.key ?? name}>{row}</Fragment> : (
+      <HideSection key={field.key ?? name} id={name} inline>
+        {row}
+      </HideSection>
+    );
+  })];
+  // Inside a window's own scope the rows are that window's sections: they flow in its list, and it draws the button and the row.
+  if (joined) return <ModalInset.Provider value={inset}>{rowsOf}</ModalInset.Provider>;
+
+  if (as) {
+    return (
+      <HideSection id={as.id} headTop={space[2]}>
+        <ModalInset.Provider value={inset}>
+          <section aria-labelledby={headId} data-testid="detail-rows" style={OPTIONAL.sectionAt(bleed)}>
+            <DetailHead id={headId} inset={inset} total={fields.length} filled={filled} heading={heading} forced={null} names={fields.map((field) => field.props.name)} />
+            {searching ? (
+              <div style={{ padding: `0 ${inset}px ${space[2]}px` }}>
+                <FieldInput phone={phone} type="search" data-testid="detail-search" data-escape-clears="" aria-label={DETAIL_ROWS_COPY.search} placeholder={DETAIL_ROWS_COPY.search} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </div>
+            ) : null}
+            <NoRowHide>{rowsOf}</NoRowHide>
+          </section>
+        </ModalInset.Provider>
+      </HideSection>
+    );
+  }
+
   return (
-    <ModalInset.Provider value={inset}>
-      <section aria-labelledby={headId} data-testid="detail-rows" style={OPTIONAL.sectionAt(bleed)}>
-        <div style={OPTIONAL.header(inset)}>
-          <h3 id={headId} data-testid="optional-count" style={OPTIONAL.heading}>
-            {heading ?? OPTIONAL_COPY.detailsFilled(fields.length, filled)}
-          </h3>
-        </div>
-        {searching ? (
-          <div style={{ padding: `0 ${inset}px ${space[2]}px` }}>
-            <FieldInput
-              phone={phone}
-              type="search"
-              data-testid="detail-search"
-              data-escape-clears=""
-              aria-label={DETAIL_ROWS_COPY.search}
-              placeholder={DETAIL_ROWS_COPY.search}
-              autoComplete="off"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || !query) return;
-                event.preventDefault();
-                event.stopPropagation();
-                setQuery("");
-              }}
-            />
-          </div>
-        ) : null}
-        {shown.map((field) => {
-          const { name, description, summary, titleCount, worked, children: body } = field.props;
-          return (
-            <OptionalRow
-              key={field.key ?? name}
-              name={name}
-              summary={summary}
-              filledText
-              titleCount={titleCount}
-              mark={worked}
-              phone={phone}
-              drop
-              open={open === name}
-              onOpenChange={(next) => setOpen(next ? name : null)}
-            >
-              {description ? <Hint testId="optional-hint">{description}</Hint> : null}
-              {body}
-            </OptionalRow>
-          );
-        })}
-        {typed && shown.length === 0 ? (
-          <p role="status" style={{ ...OPTIONAL.hint, margin: 0, padding: `${space[2]}px ${inset}px` }}>
-            {DETAIL_ROWS_COPY.none(query.trim())}
-          </p>
-        ) : null}
-      </section>
-    </ModalInset.Provider>
+    <HideScope sections={specs} values={held} scopeKey={scopeKey}>
+      <ModalInset.Provider value={inset}>
+        <section aria-labelledby={headId} data-testid="detail-rows" style={OPTIONAL.sectionAt(bleed)}>
+          <DetailHead id={headId} inset={inset} total={fields.length} filled={filled} heading={heading} forced={forced} names={fields.map((field) => field.props.name)} />
+          {searching ? (
+            <div style={{ padding: `0 ${inset}px ${space[2]}px` }}>
+              <FieldInput
+                phone={phone}
+                type="search"
+                data-testid="detail-search"
+                data-escape-clears=""
+                aria-label={DETAIL_ROWS_COPY.search}
+                placeholder={DETAIL_ROWS_COPY.search}
+                autoComplete="off"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !query) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setQuery("");
+                }}
+              />
+            </div>
+          ) : null}
+          {rowsOf}
+          {typed && shown.length === 0 ? (
+            <p role="status" style={{ ...OPTIONAL.hint, margin: 0, padding: `${space[2]}px ${inset}px` }}>
+              {DETAIL_ROWS_COPY.none(query.trim())}
+            </p>
+          ) : null}
+          <HideButton />
+          <HiddenRow />
+        </section>
+      </ModalInset.Provider>
+    </HideScope>
+  );
+}
+
+/** What a window passed, looking inside fragments (a window may group its rows in one), in order. */
+function elementsOf(children: ReactNode): ReactElement[] {
+  return Children.toArray(children).flatMap((child): ReactElement[] => {
+    if (!isValidElement(child)) return [];
+    if (child.type === Fragment) return elementsOf((child.props as { children?: ReactNode }).children);
+    return [child];
+  });
+}
+/** An `OptionalField`: it names itself. Anything else a window passes is content that is always there (a title, a list of inputs). */
+const isField = (element: ReactElement): element is ReactElement<OptionalFieldProps> => typeof (element.props as { name?: unknown }).name === "string";
+
+/** The heading over the rows: how many are showing and how many of those are filled. Gone when every row is hidden. */
+function DetailHead({ id, inset, total, filled, heading, forced, names }: { id: string; inset: number; total: number; filled: number; heading?: string; forced: string | null; names: readonly string[] }) {
+  const scope = useHideScope();
+  const hiddenIds = scope?.hidden.map((section) => section.id).filter((hiddenId) => names.includes(hiddenId)) ?? [];
+  const bringBack = scope?.bringBack;
+  const forcedHidden = forced !== null && hiddenIds.includes(forced);
+  // A row an error points into is shown, hidden or not.
+  useEffect(() => {
+    if (forced && forcedHidden) bringBack?.(forced);
+  }, [forced, forcedHidden, bringBack]);
+  const showing = total - hiddenIds.length;
+  if (showing <= 0) return null;
+  return (
+    <div style={OPTIONAL.header(inset)}>
+      <h3 id={id} data-testid="optional-count" style={OPTIONAL.heading}>
+        {heading ?? OPTIONAL_COPY.detailsFilled(showing, filled)}
+      </h3>
+    </div>
   );
 }
 

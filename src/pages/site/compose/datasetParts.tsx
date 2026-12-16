@@ -15,6 +15,7 @@ import { size, space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 
+import { useHideControl } from "./HideOptional";
 import { FACT_KEY, HINT, SECTION_TITLE, TextLink, useModalInset } from "./modalRecipes";
 
 const face = (px: number, weight: 400 | 500, color: string, line: number): CSSProperties => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color });
@@ -286,11 +287,14 @@ export interface RebuildRowProps {
 }
 
 /** A row of key and value with a chevron; it opens its own field in place. */
-export function RebuildRow({ label, value, stated, open, onToggle, first = false, children }: RebuildRowProps) {
+export function RebuildRow({ label, value, stated, open, onToggle, first: _first = false, children }: RebuildRowProps) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({});
   const body = useId();
+  /* WD-10: Hide, laid over the row's right side left of the chevron (a button cannot sit inside the row's own button), while the
+     fact is Not recorded. Each row closes with its own rule, so the rows can change places and no rule is doubled or missing. */
+  const hide = useHideControl();
   return (
-    <div data-testid="rebuild-row" data-open={open || undefined} style={{ minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
+    <div data-testid="rebuild-row" data-open={open || undefined} style={{ position: "relative", minWidth: 0, borderBottom: `1px solid ${t.hairline}` }}>
       <button
         type="button"
         aria-expanded={open}
@@ -307,6 +311,7 @@ export function RebuildRow({ label, value, stated, open, onToggle, first = false
           <Glyph name="chev" size={size.icon} />
         </span>
       </button>
+      {hide ? <span style={{ position: "absolute", right: 28, top: space[2], zIndex: 1 }}>{hide}</span> : null}
       {open ? (
         <div id={body} data-testid="rebuild-field" style={{ display: "flex", flexDirection: "column", gap: space[3], padding: `${space[1]}px 0 ${space[3]}px`, minWidth: 0 }}>
           {children}

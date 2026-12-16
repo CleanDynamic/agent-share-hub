@@ -105,7 +105,7 @@ describe("closed rows (SW-10 P1)", () => {
     expect(fieldNames()).toEqual(["Sample records", "Record count"]);
     fireEvent.change(search, { target: { value: "zebra" } });
     expect(fieldNames()).toEqual([]);
-    expect(screen.getByRole("status").textContent).toContain("zebra");
+    expect(screen.getAllByRole("status").map((node) => node.textContent).join(" ")).toContain("zebra");
     fireEvent.keyDown(search, { key: "Escape" });
     expect(search.value).toBe("");
     expect(fieldNames()).toHaveLength(7);

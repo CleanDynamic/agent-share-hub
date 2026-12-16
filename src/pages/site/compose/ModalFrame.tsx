@@ -94,6 +94,8 @@ export const missingLabels = (checks: readonly (readonly [boolean, string])[]): 
  * tile's own window has (its inputs, what it makes, how it runs), given the same.
  */
 export interface EditMode<Input> {
+  /** WD-10: the tile's id; what a builder hid in its window is kept under it for the visit. */
+  id?: string;
   /** WD-01: the tile's name, the window's title. */
   title: string;
   /** WD-01: line 1, "1.2 · Dataset · Part of Step 1". */

@@ -369,6 +369,7 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
       eyebrow={edit?.eyebrow}
       place={edit?.place}
       nav={edit?.nav}
+      scopeKey={edit?.id}
       questions={questions}
       answers={null}
       held={Boolean(edit)}

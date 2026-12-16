@@ -32,7 +32,7 @@
 
 import { GrowArea } from "./growingArea";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { LiveRegion, useAnnouncer } from "@/components/brand/LiveRegion";
 import { KEY_REMOVED_LINE } from "@/lib/build/decisionImport";
@@ -77,6 +77,8 @@ import {
   type WindowNav,
 } from "./modalRecipes";
 import { OptionalSection } from "./OptionalSection";
+import { HideButton, HiddenRow, HideScope, HideSection, useHideControl } from "./HideOptional";
+import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { KEY_TEXT_LAYER } from "./tileRecipes";
 import { PROGRESSION_COPY, REVIEW, canGoOn, nextScreen, positionOf, previousScreen, reviewRows, shareDone, shownQuestions, startScreen, type ProgressionQuestion } from "./progressionModel";
 
@@ -140,12 +142,14 @@ export interface ProgressionWindowProps<A, S> {
   testId: string;
   /** SW-09: Describe it, shown only when the flag is on and the step is being added. */
   describe?: DescribeIt;
+  /** WD-10: what the questions hidden in the review are kept under for the visit: the tile's id. Absent: for this window only. */
+  scopeKey?: string | null;
 }
 
 /** A control that takes Enter itself, or a text box of several lines: Enter there is not Next. */
 const OWN_ENTER = 'textarea, button, a[href], select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"]';
 
-export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe }: ProgressionWindowProps<A, S>) {
+export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe, scopeKey }: ProgressionWindowProps<A, S>) {
   const phone = useIsPhone();
   const keyboard = useKeyboardInset();
   /** SW-09: Describe it is offered once, on a step being added, with the flag on. */
@@ -163,6 +167,9 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   /** The screen was opened from the review's Edit: Next goes back there. */
   const [fromReview, setFromReview] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  /* WD-10: a question hidden in the review is skipped when the progression is walked again, and the counter counts what is left. */
+  const [hiddenQs, setHiddenQs] = useState<ReadonlySet<string>>(new Set());
+  const live = useMemo(() => questions.map((candidate) => (hiddenQs.has(candidate.id) ? { ...candidate, shownWhen: () => false } : candidate)), [questions, hiddenQs]);
   const [said, say] = useAnnouncer();
   const title = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -177,10 +184,10 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   const opened = useRef<S | null>(null);
 
   const question = screen === REVIEW ? undefined : questions.find((candidate) => candidate.id === screen);
-  const { at, total } = positionOf(questions, answers, screen);
+  const { at, total } = positionOf(live, answers, screen);
   const onDescribe = screen === DESCRIBE || screen === FOUND;
   const queued = queue && question ? queue.indexOf(question.id) : -1;
-  const last = screen !== REVIEW && !onDescribe && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(questions, answers, screen) === REVIEW);
+  const last = screen !== REVIEW && !onDescribe && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
   // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
   const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
@@ -227,7 +234,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   /** After `screen`: the next queued question when going through what the description left, else the model's next screen. */
   const after = (): string => {
     if (queue && !fromReview && queued >= 0) return queue[queued + 1] ?? REVIEW;
-    return nextScreen(questions, answers, screen, fromReview);
+    return nextScreen(live, answers, screen, fromReview);
   };
   const next = () => {
     leaveField();
@@ -236,7 +243,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   };
   const back = () => {
     leaveField();
-    const before = previousScreen(questions, answers, screen);
+    const before = previousScreen(live, answers, screen);
     if (fromReview) go(REVIEW);
     else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : FOUND);
     else if (before) go(before);
@@ -244,7 +251,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     else requestClose();
   };
   /** WD-01: the first screen has no Back: nothing comes before it. */
-  const firstScreen = screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(questions, answers, screen) === null;
+  const firstScreen = screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(live, answers, screen) === null;
   const skip = () => {
     leaveField();
     if (opened.current !== null) latest.current.restore(opened.current);
@@ -297,7 +304,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     setFilled(new Map(ids.map((id) => [id, questions.find((candidate) => candidate.id === id)?.answer ?? null])));
   });
   /** The required questions asked that hold no answer yet, in order. */
-  const stillToAnswer = shownQuestions(questions, answers).filter((candidate) => {
+  const stillToAnswer = shownQuestions(live, answers).filter((candidate) => {
     const full = questions.find((one) => one.id === candidate.id);
     return Boolean(full?.required) && !(full?.answered ?? full?.answer !== null);
   });
@@ -352,32 +359,39 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   const bar = (
     <div style={progressRow(phone)}>
       <div role="progressbar" aria-label={eyebrow} aria-valuemin={0} aria-valuemax={total} aria-valuenow={screen === REVIEW ? total : at - 1} style={PROGRESS_TRACK}>
-        <div data-testid="progression-bar-fill" style={progressFill(shareDone(questions, answers, screen))} />
+        <div data-testid="progression-bar-fill" style={progressFill(shareDone(live, answers, screen))} />
       </div>
     </div>
   );
 
+  /* WD-10: each question the review lists is a section. A required one can't be hidden; an optional one that holds an answer can't
+     either; an empty optional one has Hide. What `more` brings (OptionalFields) joins the same list. */
+  const reviewSections: OptionalSectionSpec[] = shownQuestions(questions, answers).map((candidate) => ({ id: candidate.id, name: candidate.title, needed: Boolean(questions.find((one) => one.id === candidate.id)?.required) }));
+  const reviewHeld: Record<string, boolean> = Object.fromEntries(rows.map((row) => [row.id, row.answer !== null]));
   const review = (
-    <div data-testid="progression-review">
-      {rows.map((row, index) => (
-        <Row key={row.id} id={`progression-${row.id}`} label={row.title} phone={phone} noRule={index === 0} testId="review-row">
-          <div style={REVIEW_LINE}>
-            <span style={REVIEW_ANSWER}>
-              {row.answer ?? <span style={REVIEW_NOTE}>{PROGRESSION_COPY.notRecorded}</span>}
-              {row.answer && row.source ? <span style={REVIEW_NOTE}>{` · ${row.source}`}</span> : null}
-            </span>
-            <TextLink phone={phone} aria-label={PROGRESSION_COPY.editOne(row.title)} onClick={() => go(row.id, true)}>
-              {PROGRESSION_COPY.edit}
-            </TextLink>
-          </div>
-        </Row>
-      ))}
-      {more ? (
-        <OptionalSection heading={moreLabel} folded>
-          {more}
-        </OptionalSection>
-      ) : null}
-    </div>
+    <HideScope sections={reviewSections} values={reviewHeld} scopeKey={scopeKey} onHidden={setHiddenQs}>
+      <div data-testid="progression-review" style={{ display: "flex", flexDirection: "column" }}>
+        {rows.map((row, index) => (
+          <HideSection key={row.id} id={row.id} inline>
+            <Row id={`progression-${row.id}`} label={row.title} phone={phone} noRule={index === 0} testId="review-row">
+              <div style={REVIEW_LINE}>
+                <span style={REVIEW_ANSWER}>
+                  {row.answer ?? <span style={REVIEW_NOTE}>{PROGRESSION_COPY.notRecorded}</span>}
+                  {row.answer && row.source ? <span style={REVIEW_NOTE}>{` · ${row.source}`}</span> : null}
+                </span>
+                <ReviewHide />
+                <TextLink phone={phone} aria-label={PROGRESSION_COPY.editOne(row.title)} onClick={() => go(row.id, true)}>
+                  {PROGRESSION_COPY.edit}
+                </TextLink>
+              </div>
+            </Row>
+          </HideSection>
+        ))}
+        {more ? <OptionalSection heading={moreLabel}>{more}</OptionalSection> : null}
+        <HideButton />
+        <HiddenRow />
+      </div>
+    </HideScope>
   );
 
   /* SW-09: Describe it. One text box on the notepad layer; under it, what the window says about it. */
@@ -461,7 +475,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
         <>
           {phone ? privacy : null}
           <div style={FOOT_SPLIT}>
-            <RecipeButton variant="ghost" small phone={phone} data-testid="describe-instead" onClick={() => go(shownQuestions(questions, answers)[0]?.id ?? REVIEW)}>
+            <RecipeButton variant="ghost" small phone={phone} data-testid="describe-instead" onClick={() => go(shownQuestions(live, answers)[0]?.id ?? REVIEW)}>
               {DESCRIBE_IT_COPY.instead}
             </RecipeButton>
             <div style={FOOT_SIDE}>
@@ -559,3 +573,8 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
 }
 
 export default ProgressionWindow;
+
+/** Hide on a review row, left of its Edit; nothing when the question is required or holds an answer. */
+function ReviewHide() {
+  return <>{useHideControl()}</>;
+}

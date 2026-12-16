@@ -1,8 +1,9 @@
-// Test helpers for the Optional section (CA-28 P4): its fields are not drawn until the toggle row is pressed.
+// Test helpers for the Optional section. Since WD-10 its fields are closed rows (each opens on its own press, one at a time) with Hide on
+// each empty one; the CA-28 toggle row is gone, so `openOptional` has nothing to press and is kept for the tests that still call it.
 
 import { fireEvent, screen } from "@testing-library/react";
 
-/** Press every closed toggle row, with a pointer, and leave it open. */
+/** CA-28's toggle row no longer exists (WD-10): the rows are already there. Presses a toggle only where a window still has one. */
 export function openOptional(): void {
   for (const toggle of screen.queryAllByTestId("optional-toggle")) {
     if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle, { detail: 1 });

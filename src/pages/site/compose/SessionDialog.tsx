@@ -500,7 +500,7 @@ function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<Se
             />
           </Block>
           {/* SW-06a P3: every build can say what it could reach, folded. A build with none yet reads "Add access details". */}
-          <OptionalSection heading={view.extras?.access?.length ? SESSION_DIALOG_COPY.moreDetail : SESSION_DIALOG_COPY.addAccess} folded>
+          <OptionalSection heading={view.extras?.access?.length ? SESSION_DIALOG_COPY.moreDetail : SESSION_DIALOG_COPY.addAccess} folded scopeKey={`session-access-${key}`}>
             <OptionalField name={SESSION_DIALOG_COPY.access} summary={accessHeld(extras)} phone={phone}>
               <AccessControl id={key} extras={extras} proposed={proposedAccess(setup.filter((row) => row.kind === SETUP_KIND_LABEL.server).map((row) => row.name))} phone={phone} onChange={saveExtras} />
             </OptionalField>
@@ -793,6 +793,7 @@ function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<Se
   return (
     <ProgressionWindow<SessionExtras, Held>
       where={SESSION_DIALOG_COPY.title(view.number)}
+      scopeKey={`session-${key}`}
       questions={questions}
       answers={extras}
       held={held}

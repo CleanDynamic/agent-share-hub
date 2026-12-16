@@ -91,6 +91,8 @@ import {
   useOpenRow,
 } from "./datasetParts";
 import { MODAL_COPY, ModalForm, ModalShell, type EditMode } from "./ModalFrame";
+import { HideButton, HiddenRow, HideScope, HideSection } from "./HideOptional";
+import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { FieldArea, FieldInput, FileButton, Inline, LabelText, MODAL_WIDTH, NARROW, OptionGrid, SegmentedField, TextLink } from "./modalRecipes";
 
 export const DATASET_DIALOG_COPY = {
@@ -433,12 +435,29 @@ function Form({
   const factRow = (key: DatasetFactKey, label: string, field: ReactNode, first = false) => {
     const shown = rowValue(draft, key);
     return (
-      <RebuildRow key={key} label={label} value={shown.text} stated={shown.stated} open={open === key} onToggle={() => toggle(key)} first={first}>
-        {field}
-        {stateMenu(key, label)}
-      </RebuildRow>
+      <HideSection key={key} id={key} inline>
+        <RebuildRow label={label} value={shown.text} stated={shown.stated} open={open === key} onToggle={() => toggle(key)} first={first}>
+          {field}
+          {stateMenu(key, label)}
+        </RebuildRow>
+      </HideSection>
     );
   };
+
+  /* WD-10: Version, Preparation, Access, Terms and Known gaps (and Chunking for retrieval) are the optional sections. A fact that shows
+     a value or says Unknown, Not applicable or Not shared is answered, so it can't be hidden; only Not recorded can. */
+  const rebuildSections = useMemo<OptionalSectionSpec[]>(
+    () => [
+      { id: "version", name: DATASET_DIALOG_COPY.version },
+      { id: "preparation", name: DATASET_DIALOG_COPY.preparation },
+      { id: "access", name: DATASET_DIALOG_COPY.access },
+      { id: "terms", name: DATASET_DIALOG_COPY.terms },
+      { id: "gaps", name: DATASET_DIALOG_COPY.gaps },
+      ...(retrieval ? [{ id: "chunking", name: DATASET_DIALOG_COPY.chunking }] : []),
+    ],
+    [retrieval],
+  );
+  const rebuildHeld = Object.fromEntries(rebuildSections.map((section) => [section.id, stateOfFact(draft, section.id as DatasetFactKey) !== "not_recorded"]));
 
   const line = (key: "version" | "terms", label: string, max: number, placeholder: string) => (
     <FieldInput phone={phone} aria-label={label} maxLength={max} value={draft[key]} placeholder={placeholder} onChange={(event) => set((was) => ({ ...withoutState(was, key), [key]: event.target.value }))} />
@@ -586,6 +605,7 @@ function Form({
       </DatasetGroup>
 
       <DatasetGroup title={DATASET_DIALOG_COPY.groupRebuild} testId="dataset-group-rebuild">
+        <HideScope sections={rebuildSections} values={rebuildHeld} scopeKey={edit?.id}>
         <RebuildList>
           {factRow("version", DATASET_DIALOG_COPY.version, line("version", DATASET_DIALOG_COPY.version, DATASET_VERSION_MAX, DATASET_DIALOG_COPY.versionPlaceholder), true)}
           {factRow("preparation", DATASET_DIALOG_COPY.preparation, area("preparation", DATASET_DIALOG_COPY.preparation, DATASET_PREPARATION_MAX))}
@@ -633,7 +653,10 @@ function Form({
                 </Stack>,
               )
             : null}
+          <HideButton inset={0} />
+          <HiddenRow inset={0} />
         </RebuildList>
+        </HideScope>
       </DatasetGroup>
       {edit?.after ? edit.after() : null}
     </ModalForm>

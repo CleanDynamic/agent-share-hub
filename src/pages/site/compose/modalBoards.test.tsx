@@ -176,7 +176,9 @@ describe("each modal as its board (CA-15b P2)", () => {
     const window = screen.getByTestId("full-prompt-window");
     expect(within(window).getByRole("button", { name: "Rename prompt" })).toBeTruthy();
     expect(within(window).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", FULL_PROMPT_COPY.moreDetails, "Done"])).toEqual([]);
+    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "Done"])).toEqual([]);
+    // WD-10: the window's optional sections (Inputs, Response, Outputs, Facts and the More details rows) have one button between them and the filled ones.
+    expect(screen.getByTestId("hide-optional").textContent).toMatch(/^Hide \d+ optional$/);
     expect(optionalRows()).toEqual([
       ["Model settings", ""],
       ["Started by an event", ""],

@@ -65,7 +65,7 @@ const openEditing = (payload: Record<string, unknown> = saved, over: Partial<Dat
 };
 
 const rowFor = (name: string) => screen.getAllByTestId("rebuild-row").find((row) => within(row).queryByText(name, { selector: "span" })) as HTMLElement;
-const openRow = (name: string) => fireEvent.click(within(rowFor(name)).getByRole("button", { name: new RegExp(name) }));
+const openRow = (name: string) => fireEvent.click(within(rowFor(name)).getByRole("button", { name: new RegExp(`^${name}`) }));
 
 describe("adding", () => {
   it("is a 440-wide window with four groups, in order, and four ways to give a source", () => {
@@ -401,5 +401,29 @@ describe("a window that reads a long wait", () => {
     change("Version", "v9");
     await act(async () => view.unmount());
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WD-10: hiding the rebuild rows that are Not recorded", () => {
+  const hideLabels = () => screen.getAllByTestId("hide-section").filter((button) => !(button as HTMLButtonElement).disabled).map((button) => button.getAttribute("aria-label"));
+
+  it("offers Hide on every row that is Not recorded, and counts them in one button", () => {
+    openAdding();
+    expect(hideLabels()).toEqual(["Hide Version", "Hide Preparation", "Hide Access", "Hide Terms", "Hide Known gaps"]);
+    expect(screen.getByTestId("hide-optional").textContent).toBe("Hide 5 optional");
+  });
+
+  it("hides the rows, lists them by name, and brings one back", () => {
+    openAdding();
+    fireEvent.click(screen.getByTestId("hide-optional"));
+    expect(screen.getByTestId("hidden-head").textContent).toBe("Hidden · 5");
+    fireEvent.click(screen.getByRole("button", { name: "Bring back Terms" }));
+    expect(screen.getByTestId("hide-optional").textContent).toBe("Hide 1 optional");
+  });
+
+  it("does not offer Hide on a row that says Unknown, Not applicable or Not shared, or holds a value", () => {
+    openEditing({ ...saved, access: undefined, access_note: undefined, version: "v2", preparation: undefined, states: { terms: "unknown", gaps: "not_applicable" } });
+    expect(hideLabels()).toEqual(["Hide Preparation", "Hide Access"]);
+    expect(screen.getByTestId("hide-optional").textContent).toBe("Hide 2 optional");
   });
 });

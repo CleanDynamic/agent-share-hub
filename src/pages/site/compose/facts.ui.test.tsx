@@ -14,7 +14,7 @@ import { BuildList } from "./BuildList";
 import { dividers } from "./buildListModel";
 import type { SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
-import { openOptional } from "./optionalKit";
+import { openRow } from "./optionalKit";
 import { openQuestion, saveProgression } from "./progressionKit";
 import { openSessions } from "@/test/openSessions";
 
@@ -92,7 +92,7 @@ describe("Session window › What it cost, Show readers and How did you work?", 
 
   it("asks How did you work? and saves In the background", () => {
     const onSessionExtras = mount(session());
-    openOptional();
+    openRow("Method");
     expect((screen.getByRole("radio", { name: "Supervised" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Ran in the background" }));
     save();

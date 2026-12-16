@@ -8,7 +8,7 @@ import { tileView } from "@/dev/fixtures/detailsKinds";
 
 import type { DetailsHandlers, SessionView } from "./DetailsPanel";
 import { SessionDialog } from "./SessionDialog";
-import { openOptional } from "./optionalKit";
+import { openOptional, openRow } from "./optionalKit";
 import { next, openQuestion, questionTitle, saveProgression } from "./progressionKit";
 
 beforeEach(() => {
@@ -95,7 +95,7 @@ describe("the Session progression", () => {
     fireEvent.change(cost, { target: { value: "3.40" } });
     fireEvent.blur(cost);
     next();
-    openOptional();
+    openRow("Started with");
     const started = within(dialog()).getByRole("textbox", { name: "Started with" });
     fireEvent.change(started, { target: { value: "claude -p" } });
     fireEvent.blur(started);
@@ -157,13 +157,13 @@ describe("the Session progression", () => {
     openQuestion("What could it do without asking?");
     expect(within(dialog()).getByText("More detail")).toBeTruthy();
     expect(within(dialog()).queryByTestId("access-control")).toBeNull();
-    openOptional();
+    openRow("Access");
     expect(within(dialog()).getByTestId("access-control")).toBeTruthy();
   });
 
   it("writes the date, under More detail, through onSessionMeta", () => {
     const { h } = open();
-    openOptional();
+    openRow("Date");
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "2026-10-09" } });
     fireEvent.blur(field);
@@ -174,7 +174,7 @@ describe("the Session progression", () => {
 
   it("says a day that is not one, and does not write it", () => {
     const { h } = open();
-    openOptional();
+    openRow("Date");
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "9 October" } });
     fireEvent.blur(field);
@@ -196,7 +196,7 @@ describe("the Session progression", () => {
     openQuestion("What was set up first?");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Keep private: Brand skill" }));
     next();
-    openOptional();
+    openRow("Prompts shared");
     fireEvent.click(within(within(dialog()).getByRole("group", { name: "Prompts in this session" })).getAllByRole("checkbox")[1]);
     save();
     expect(calls(h)).toEqual(
@@ -224,7 +224,7 @@ describe("the Session progression", () => {
 
   it("Escape with answers not saved asks in the footer: Keep going stays, Discard closes and writes nothing", () => {
     const { h, onClose } = open();
-    openOptional();
+    openRow("Date");
     const field = within(dialog()).getByPlaceholderText("2026-10-12");
     fireEvent.change(field, { target: { value: "2026-10-09" } });
     fireEvent.blur(field);
@@ -333,7 +333,8 @@ describe("SW-06a: the session's model is a choice", () => {
 });
 
 describe("SW-06a: access for every build", () => {
-  const toggle = () => within(dialog()).getByTestId("optional-toggle");
+  /** The words over the rows ("More detail", "Add access details"): WD-10 drew them over closed rows in place of the CA-28 toggle. */
+  const toggle = () => within(dialog()).getByTestId("optional-count");
   const reviewFields = () => {
     openOptional();
     return within(dialog()).getAllByTestId("optional-title").map((title) => title.textContent);
@@ -343,7 +344,7 @@ describe("SW-06a: access for every build", () => {
     const { h } = open({ ...fresh, editable: { tool: "claude-code", date: "2026-10-08" } }, handlers(), "approvals");
     expect(toggle().textContent).toBe("Add access details");
     expect(within(dialog()).queryByTestId("access-control")).toBeNull();
-    openOptional();
+    openRow("Access");
     fireEvent.click(within(dialog()).getByRole("checkbox", { name: "Code: write" }));
     for (let i = 0; i < 4; i++) next();
     expect(questionTitle()).toBe("Review");

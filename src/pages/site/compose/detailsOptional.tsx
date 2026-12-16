@@ -192,7 +192,7 @@ function RowBody({ id, row, phone, inBuild, onExtras }: { id: string; row: Extra
 export function ExtraRows({ id, rows, phone, inBuild = [], onExtras }: { id: string; rows: readonly ExtraRow[]; phone: boolean; inBuild?: readonly string[]; onExtras?: (id: string, patch: Record<string, unknown>) => void }): ReactNode {
   if (!onExtras || rows.length === 0) return null;
   return (
-    <OptionalSection>
+    <OptionalSection scopeKey={id}>
       {rows.map((row) => (
         <OptionalField key={row.name} name={row.name} description={row.description} summary={row.summary} phone={phone}>
           <RowBody key={JSON.stringify(row.values)} id={id} row={row} phone={phone} inBuild={inBuild} onExtras={onExtras} />
