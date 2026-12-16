@@ -4697,6 +4697,7 @@ export type Database = {
           hidden_by: string | null
           hidden_reason: string | null
           id: string
+          kind: string | null
           like_count: number
           parent_id: string | null
           pinned_at: string | null
@@ -4707,6 +4708,7 @@ export type Database = {
           root_id: string
           still_open: boolean
           tags: string[]
+          title: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -4721,6 +4723,7 @@ export type Database = {
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
+          kind?: string | null
           like_count?: number
           parent_id?: string | null
           pinned_at?: string | null
@@ -4731,6 +4734,7 @@ export type Database = {
           root_id: string
           still_open?: boolean
           tags?: string[]
+          title?: string | null
           updated_at?: string
         }
         Update: {
@@ -4744,6 +4748,7 @@ export type Database = {
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
+          kind?: string | null
           like_count?: number
           parent_id?: string | null
           pinned_at?: string | null
@@ -4754,6 +4759,7 @@ export type Database = {
           root_id?: string
           still_open?: boolean
           tags?: string[]
+          title?: string | null
           updated_at?: string
         }
         Relationships: [
