@@ -133,7 +133,7 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(counted(variableNamesIn(step.text).length, "variable"), step.systemPrompt?.version ?? null);
       break;
     case "dataset":
-      facts.push(step.dataset?.format ?? null, counted(step.dataset?.columns.length ?? 0, "column"), counted(step.dataset?.recordCount ?? 0, "record"));
+      // WD-09: the tile's second line carries the structure and the access; the footer repeats none of it.
       break;
     case "repo": {
       const repo = step.repo;

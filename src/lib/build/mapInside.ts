@@ -10,6 +10,7 @@ import { CONNECTION_LABEL } from "./graph";
 import { slotsOf, type MapGeometry, type Measure } from "./mapGeometry";
 import { boxOfTile, MAP_LAYOUT_COPY, MAP_LIMITS, MAP_TILE_PARTS, updateBox, type MapBox, type MapLayout, type MapTilePart, type TreeOptions, type TreeResult } from "./mapLayout";
 import { allowedTileSlots, type OrderFacts } from "./mapOrder";
+import { DATASET_USE_LABEL, datasetAccessLine, datasetStructureLine } from "./sourceTiles";
 import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, EFFORT_LABEL } from "./tileExtras";
 
 /** The deepest a tile can be indented. */
@@ -224,8 +225,9 @@ export function settingsRowsOf(step: Step): { label: string; value: string }[] {
       add("Version", step.systemPrompt?.version);
       break;
     case "dataset":
-      add("Format", step.dataset?.format);
-      add("Records", step.dataset?.recordCount);
+      add("Role", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null);
+      add("Structure", step.dataset ? datasetStructureLine(step.dataset) : null);
+      add("Access", step.dataset ? datasetAccessLine(step.dataset) : null);
       break;
     case "repo":
       add("Address", step.repo?.url);

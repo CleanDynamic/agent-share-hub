@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
 import { buildSteps } from "@/lib/build/graph";
+import { DATASET_DIALOG_COPY } from "./AddDatasetDialog";
 import type { NodeTree } from "@/lib/build/types";
 
 import { BuildList, type BuildListProps } from "./BuildList";
@@ -78,20 +79,29 @@ describe("a system prompt tile", () => {
 });
 
 describe("a dataset tile", () => {
-  it("shows what it is on one line, its columns on another, and its format, columns and records in the footer", () => {
+  it("shows what it is on one line, then its structure and access on another, and no footer (WD-09)", () => {
     show([node({ id: "ds", type: "dataset", title: "Tickets", payload: { step: true, description: "Support tickets from 2025", use: "evaluation", format: "CSV", columns: ["id", "subject", "team"], record_count: 1200 } })]);
     const tile = card("dataset");
     expect(within(tile).getByTestId("dataset-eyebrow").textContent).toBe("Dataset · Evaluation");
     expect(within(tile).getByTestId("dataset-description").textContent).toBe("Support tickets from 2025");
-    expect(within(tile).getByTestId("dataset-columns").textContent).toBe("id · subject · team");
-    expect(within(tile).getByTestId("tile-footer-facts").textContent).toBe("CSV · 3 columns · 1,200 records");
+    expect(within(tile).getByTestId("dataset-structure").textContent).toBe("CSV · 1,200 rows · 3 fields");
+    expect(within(tile).queryByTestId("dataset-columns")).toBeNull();
+    expect(within(tile).queryByTestId("dataset-access")).toBeNull();
+    expect(within(tile).queryByTestId("tile-footer")).toBeNull();
   });
 
   it("draws no empty line and no footer for a dataset that gives only its description", () => {
     show([node({ id: "ds", type: "dataset", title: "Tickets", payload: { step: true, description: "Support tickets" } })]);
     const tile = card("dataset");
-    expect(within(tile).queryByTestId("dataset-columns")).toBeNull();
+    expect(within(tile).queryByTestId("dataset-structure")).toBeNull();
     expect(within(tile).queryByTestId("tile-footer")).toBeNull();
+  });
+
+  it("shows the access on the right of line 2, equal to the window's Access, and Public with its terms (WD-09)", () => {
+    show([node({ id: "ds", type: "dataset", title: "Tickets", payload: { step: true, description: "d", source_kind: "link", format: "CSV", record_count: 240, columns: ["a", "b", "c", "d"], access: "public", terms: "CC BY 4.0" } })]);
+    const tile = card("dataset");
+    expect(within(tile).getByTestId("dataset-structure").textContent).toBe("CSV · 240 rows · 4 fields");
+    expect(within(tile).getByTestId("dataset-access").textContent).toBe(`${DATASET_DIALOG_COPY.accesses.public} · CC BY 4.0`);
   });
 });
 

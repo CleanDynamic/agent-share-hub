@@ -17,7 +17,7 @@ import { decisionPipelineLines } from "@/lib/build/pipelineFields";
 import { recallSource, retrievalDetails, retrievalLine } from "@/lib/build/retrieval";
 import { formatSize } from "@/lib/build/readerSteps";
 import { fileSize } from "@/pages/site/compose/detailsModel";
-import { REPO_USAGE_LABEL } from "@/lib/build/sourceTiles";
+import { REPO_USAGE_LABEL, datasetAccessLine, datasetStructureLine } from "@/lib/build/sourceTiles";
 import { splitVariables } from "@/lib/build/tileExtras";
 import type { ReaderFact } from "@/lib/build/readerFacts";
 import { typeLineOf } from "@/lib/build/tileLines";
@@ -506,12 +506,14 @@ export function SystemPromptTileBody({ step, indent = 0, full: whole = false }: 
 
 /* ── a dataset (CA-15 P9) ── */
 
-/** What it is on one line, then its columns in mono on one line. */
+/** WD-09: the description on one line, then in mono the structure ("CSV · 240 rows · 4 fields") with the access on the right. */
 export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: number }) {
   const facts = step.dataset;
-  /* BP-04: a step shown in full has its description and its columns uncut. */
+  /* BP-04: a step shown in full has its description and its structure uncut. */
   const full = useTileFull();
   if (!facts) return null;
+  const structure = datasetStructureLine(facts);
+  const access = datasetAccessLine(facts);
   return (
     <div data-testid="dataset-tile" style={{ display: "flex", flexDirection: "column", gap: space[1], paddingLeft: indent, minWidth: 0 }}>
       {facts.description ? (
@@ -519,10 +521,17 @@ export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: num
           {facts.description}
         </span>
       ) : null}
-      {facts.columns.length > 0 ? (
-        <span data-testid="dataset-columns" style={wholeIf(full, DATA_LINE)}>
-          {facts.columns.join(" · ")}
-        </span>
+      {structure || access ? (
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[2], minWidth: 0 }}>
+          <span data-testid="dataset-structure" style={wholeIf(full, { ...DATA_LINE, minWidth: 0, flex: "1 1 auto" })}>
+            {structure}
+          </span>
+          {access ? (
+            <span data-testid="dataset-access" style={{ ...text(textStep.meta, 400, t.label), flex: "0 0 auto", whiteSpace: "nowrap" }}>
+              {access}
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

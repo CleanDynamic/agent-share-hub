@@ -38,6 +38,7 @@ import { pieceLabel, sessionNumbersOf } from "./placement";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { EFFORT_LABEL } from "./tileExtras";
+import { DATASET_FACT_KEYS, DATASET_STATE_LABEL, datasetOf, datasetStateOf } from "./sourceTiles";
 import { SESSION_TESTED, STEP_ANSWERS_COPY, onFinishLabel, onFinishOf, outcomeLabel, outcomeOf, whoLabel, whoOf } from "./stepAnswers";
 import type {
   Build,
@@ -608,6 +609,8 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>, step
     if (key === "language") continue;
     // WD-05: says which label the response takes ("Response" or "Response summary"); it is not a line of its own.
     if (key === "reply_kind") continue;
+    // WD-09: a dataset's sample rows are private until the builder publishes them, and its states are written out below.
+    if (node.type === "dataset" && (key === "states" || (key === "sample" && payload.sample_public === false))) continue;
 
     const labelled = labelledLine(node, key, value, { titleByPath, stepByPath });
     if (labelled) {
@@ -660,6 +663,15 @@ function payloadLines(node: PortableNode, titleByPath: Map<string, string>, step
     }
 
     lines.push(`- ${nameOf(key)}: ${inline(text)}`);
+  }
+
+  // WD-09: a dataset's facts that hold a state, written as "- Version: Not recorded".
+  if (node.type === "dataset") {
+    const facts = datasetOf(payload);
+    for (const key of DATASET_FACT_KEYS) {
+      const state = datasetStateOf(facts, key);
+      if (state && !(key === "sample" && payload.sample_public === false && facts.sample.length > 0)) lines.push(`- ${humanise(key)}: ${DATASET_STATE_LABEL[state]}`);
+    }
   }
 
   return lines;

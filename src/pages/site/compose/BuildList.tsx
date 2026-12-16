@@ -59,6 +59,7 @@ import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
 import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
+import { DATASET_USE_LABEL } from "@/lib/build/sourceTiles";
 import { MANUAL_LEAN_LINES, DatasetTileBody, FileTileBody, ManualTileBody, OpenOnGitHub, ReplyBlock, RepoTileBody, ResultTileBody, SystemPromptTileBody, TILE_COPY, TileFooter, DecisionTileBody, RetrievalTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { SUMMARY_COPY } from "@/lib/build/summaryTurn";
@@ -885,6 +886,9 @@ const insideWords = (step: Step): string => {
   return parent ? NEST_LIST_COPY.sentWith(parent) : `Part of ${step.inside?.label ?? "the step above"}`;
 };
 
+/** WD-09: "Dataset · Evaluation · Part of Step 1"; with no role, no role word. */
+const datasetTypeLine = (step: Step, place: string): string => ["Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null, place].filter(Boolean).join(" · ");
+
 /** SW-02: a number inside a step ("1.2", "3.1"), in the inner tile's number style. */
 function InnerNumber({ number }: { number: string }) {
   return <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>;
@@ -947,7 +951,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
         {step.number ? <InnerNumber number={step.number} /> : null}
-        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{insideWords(step)}</Quiet>
+        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : insideWords(step)}</Quiet>
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -956,9 +960,12 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         ) : null}
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
-        {[kind === KIND_NAME.prompt ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
+        {[kind === KIND_NAME.prompt || step.kind === "dataset" ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
       </span>
-      {step.kind === "code" ? (
+      {step.kind === "dataset" ? (
+        /* WD-09: a dataset sent with a prompt reads as its tile does everywhere: the description, then its structure and access. */
+        <DatasetTileBody step={step} />
+      ) : step.kind === "code" ? (
         <>
           <CodePartLine step={step} />
           <div data-no-drag="" style={{ display: "contents" }}>

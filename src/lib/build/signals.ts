@@ -105,8 +105,8 @@ export const SHAPE_RULES: Record<BuildShape, ShapeRequirement[]> = {
   // A prompt is the artefact. There is nothing to deploy, nothing to stand up
   // first, and no monthly bill.
   prompt: [...CORE, ...AUDIENCE],
-  // The dataset node is the thing itself; without it the record describes
-  // something the reader cannot get hold of.
+  // WD-09: the dataset node says where the data came from, whether as a link, an earlier
+  // step, a file or "not shared"; without it the record describes something unplaced.
   dataset: [...CORE, ...AUDIENCE, { key: "dataset" }],
   // A study is its comparison. The finding without the run behind it is a
   // claim.
@@ -176,7 +176,7 @@ const REQUIREMENTS: Record<RequirementKey, Requirement> = {
       present.types.has("comparison_table") || present.types.has("eval_run"),
   },
   dataset: {
-    copy: "add the dataset itself, not only a description of it",
+    copy: "say where the data came from",
     met: (_build, present) => present.types.has("dataset"),
   },
 };

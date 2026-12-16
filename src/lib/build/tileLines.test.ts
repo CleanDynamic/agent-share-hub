@@ -66,9 +66,8 @@ describe("the footer facts", () => {
     expect(footerFactsOf(step({ type: "system_prompt", payload: { step: true, text: "Plain" } }))).toEqual([]);
   });
 
-  it("give a dataset its format, columns and records, leaving out what is not known", () => {
-    expect(footerFactsOf(step({ type: "dataset", payload: { step: true, description: "d", format: "CSV", columns: ["a", "b"], record_count: 1200 } }))).toEqual(["CSV", "2 columns", "1,200 records"]);
-    expect(footerFactsOf(step({ type: "dataset", payload: { step: true, description: "d", record_count: 0 } }))).toEqual([]);
+  it("give a dataset no footer facts: its structure and access are on the tile's second line (WD-09)", () => {
+    expect(footerFactsOf(step({ type: "dataset", payload: { step: true, description: "d", format: "CSV", columns: ["a", "b"], record_count: 1200 } }))).toEqual([]);
   });
 
   it("give a repository its language, licence and, for a third party, its author, with no 'reuse not granted' tail", () => {

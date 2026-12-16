@@ -248,6 +248,46 @@ export function datasetStateOf(facts: DatasetFacts, key: DatasetFactKey): Datase
   return "not_recorded";
 }
 
+/** WD-09: the words for a dataset's size and fields, one place for the tile, the window and the readers. */
+export const datasetRowsWord = (n: number): string => `${n.toLocaleString("en-GB")} ${n === 1 ? "row" : "rows"}`;
+export const datasetFieldsWord = (n: number): string => `${n} ${n === 1 ? "field" : "fields"}`;
+
+/** WD-09: "CSV · 240 rows · 4 fields", each part only when it is known. The tile's line 2 and the window's Structure line. */
+export function structureLineOf(format: string | null, records: number | null, fields: number): string {
+  return [format?.trim() ?? "", records === null ? "" : datasetRowsWord(records), fields > 0 ? datasetFieldsWord(fields) : ""].filter(Boolean).join(" · ");
+}
+
+export function datasetStructureLine(facts: DatasetFacts): string {
+  return structureLineOf(facts.format, facts.recordCount, facts.columns.length);
+}
+
+/** WD-09: the access words, as the window's Access choices say them. */
+export const DATASET_ACCESS_LABEL: Record<DatasetAccess, string> = { public: "Public", on_request: "On request", restricted: "Restricted", not_shared: "Not shared" };
+
+/** WD-09: the tile's access label: "Public · CC BY 4.0" when public with terms. Null for a dataset with no access (an older one). */
+export function datasetAccessLine(facts: DatasetFacts): string | null {
+  if (facts.access === null) return null;
+  if (facts.access === "public" && facts.terms) return `${DATASET_ACCESS_LABEL.public} · ${facts.terms}`;
+  return DATASET_ACCESS_LABEL[facts.access];
+}
+
+/**
+ * WD-09: a dataset that arrives by import. Its source kind is what the import knows (an address is a link, a file name a file, an
+ * earlier step a step) and is left out when it knows nothing; its sample rows stay private until the builder publishes them.
+ */
+export function importedDatasetPayload(payload: Raw): Raw {
+  const out: Raw = { ...payload };
+  if (!DATASET_SOURCE_KINDS.includes(out.source_kind as DatasetSourceKind)) {
+    const source = clean(out.source);
+    if (clean(out.source_step)) out.source_kind = "step";
+    else if (clean(out.file_name)) out.source_kind = "file";
+    else if (/^(?:https?:\/\/|www\.)\S+$/i.test(source)) out.source_kind = "link";
+    else delete out.source_kind;
+  }
+  out.sample_public = false;
+  return out;
+}
+
 /** Whether the sample rows are published: yes unless the builder turned them off (Decision 10). */
 export function datasetSampleShown(facts: DatasetFacts): boolean {
   return facts.sample.length > 0 && facts.samplePublic !== false;
