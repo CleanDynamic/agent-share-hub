@@ -26,7 +26,8 @@ import type { ReaderResult } from "@/lib/build/readerSteps";
 import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
-import { ResultTileBody, DatasetTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
+import { DatasetReader } from "@/components/build/DatasetReader";
+import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
 import { countsLine } from "@/lib/social";
@@ -376,7 +377,7 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
     case "system_prompt":
       return <SystemPromptTileBody step={step} full />;
     case "dataset":
-      return <DatasetTileBody step={step} />;
+      return <DatasetReader step={step} />;
     case "repo":
       return <RepoTileBody step={step} />;
     case "retrieval":
