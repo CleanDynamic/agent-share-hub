@@ -22,7 +22,8 @@ import { FIGTREE } from "@/lib/theme/type";
 import { croppedRatio, type CropSource } from "./cropStyle";
 import { AltSheet } from "./AltSheet";
 import { GridTile, tileKind, tileLabel } from "./GridTile";
-import { useMediaViewer } from "./MediaViewer";
+import { useMediaViewer, useViewerBuild } from "./MediaViewer";
+import { viewerIndexOf } from "@/lib/post/viewerItems";
 import { PICTURE_INK, PICTURE_SHADE } from "./shade";
 
 /** A single picture is held between these shapes (width over height). */
@@ -178,10 +179,19 @@ const WARNING_NAMES: Record<MediaWarning, string> = { nudity: "Nudity", violence
 export function PostMediaGrid({ pictures, mediaById, srcByPath, compact = false, feed = false, x }: PostMediaGridProps) {
   const attrs = pictures.map(mediaAttrsOf);
   const viewer = useMediaViewer();
+  const ofBuild = useViewerBuild();
   const [alt, setAlt] = useState<{ index: number; from: HTMLElement } | null>(null);
   if (attrs.length === 0) return null;
   const layout = gridLayout(sourcesOf(attrs, mediaById), feed, Boolean(x));
   const items = attrs.map((one) => ({ attrs: one, media: mediaById.get(one.mediaId) }));
+  /* PV-01: inside a build, a press opens every picture the build's post shows, then its Map, on the one pressed; else this grid's own. */
+  const open = viewer
+    ? (index: number, returnTo: HTMLElement) => {
+        const at = ofBuild ? viewerIndexOf(ofBuild.items, attrs[index].mediaId) : -1;
+        if (ofBuild && at >= 0) viewer({ build: ofBuild.build, items: ofBuild.items, index: at, srcByPath: ofBuild.srcByPath, returnTo });
+        else viewer({ items, index, srcByPath, returnTo });
+      }
+    : undefined;
   if (compact) {
     return (
       <>
@@ -215,7 +225,7 @@ export function PostMediaGrid({ pictures, mediaById, srcByPath, compact = false,
                 count={attrs.length}
                 contain
                 onAlt={(from) => setAlt({ index, from })}
-                onOpen={viewer ? (from) => viewer({ items, index, srcByPath, returnTo: from }) : undefined}
+                onOpen={open ? (from) => open(index, from) : undefined}
               />
             </div>
           ))}
@@ -241,7 +251,7 @@ export function PostMediaGrid({ pictures, mediaById, srcByPath, compact = false,
               index={index}
               count={attrs.length}
               onAlt={(from) => setAlt({ index, from })}
-              onOpen={viewer ? (from) => viewer({ items, index, srcByPath, returnTo: from }) : undefined}
+              onOpen={open ? (from) => open(index, from) : undefined}
             />
           </div>
         )}

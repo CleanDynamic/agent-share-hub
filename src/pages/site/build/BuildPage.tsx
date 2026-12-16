@@ -1225,6 +1225,7 @@ function BuildPageBody() {
                 published: shortDate(build.published_at),
                 build: { id: build.id, slug: build.slug, title: build.title, rebuild_count: build.rebuild_count },
                 engagement: engagementFor(engagement, build.id),
+                map: reader ? { head: reader.counts || null } : null,
                 ...(postLinks ? { refs: { lookup: postLinks.lookup, onGo: postLinks.onGo } } : null),
                 follow: canFollow
                   ? {

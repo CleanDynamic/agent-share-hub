@@ -180,8 +180,10 @@ function ConnectedShots(_: DesignPageProps) {
       build: { ...kit.build, rebuild_count: 0 },
       engagement: { counts: { likes: 0, comments: 0 }, liked: false, saved: false },
       refs: links ? { lookup: links.lookup, onGo: links.onGo } : refs,
+      // PV-01: the viewer's Map follows the post's pictures, with the head line the page's steps draw.
+      map: { head: buildCounts(readerSteps(build.tree, making, new Map())) || null },
     }),
-    [posts, refs, links, kit],
+    [posts, refs, links, kit, build.tree, making],
   );
   /** The bakery as the build page reads it: the steps, the sessions, the parts, the Result and the Map's data. */
   const pageView = useMemo<BuildStepsView>(() => {

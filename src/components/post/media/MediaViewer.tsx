@@ -6,6 +6,12 @@
 // the ALT badge at the bottom left when the picture has a description. Esc closes; Left and Right move; on a phone a
 // sideways swipe moves and a swipe down closes. A video plays with its controls. Focus stays inside and goes back to the
 // picture. A Gallery card is a link to the build, so it has no provider and no viewer.
+//
+// PV-01: a press can open the build's items rather than its own grid's. Where a `ViewerBuildProvider` gives a post its
+// build's items (`viewerItemsOf`: every picture the post shows, then the Map), a grid opens them on the picture pressed,
+// through `open({ build, items, index, srcByPath, returnTo })`. The old grid request still works for every caller not
+// yet moved (PV-06 moves the rest). Until PV-02 and PV-04 draw the new layouts, the body shows a build's pictures and
+// leaves its Map out.
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -14,6 +20,7 @@ import { Glyph, type GlyphName } from "@/components/brand/Glyph";
 import { stillFor, type MediaSrcMap } from "@/components/gallery/cardMedia";
 import type { GalleryMedia } from "@/lib/build";
 import type { PostMediaAttrs } from "@/lib/build/thread";
+import type { ViewerBuildItem } from "@/lib/post/viewerItems";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { AltSheet } from "./AltSheet";
@@ -21,6 +28,7 @@ import { badgeStyle, tileKind, tileLabel } from "./GridTile";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import type { ViewerLayout } from "./viewerDev";
 import { VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE } from "./viewerRecipe";
+import { drawnRequest, type OpenViewerRequest, type ViewerBuild } from "./viewerRequest";
 
 export const VIEWER_COPY = { close: "Close", previous: "Previous picture", next: "Next picture", title: "Pictures" } as const;
 
@@ -43,16 +51,37 @@ export interface ViewerRequest {
   layout?: ViewerLayout;
 }
 
-const ViewerContext = createContext<((request: ViewerRequest) => void) | null>(null);
+export type { BuildViewerRequest, OpenViewerRequest, ViewerBuild } from "./viewerRequest";
+
+const ViewerContext = createContext<((request: OpenViewerRequest) => void) | null>(null);
 
 /** Opens the viewer, inside a MediaViewerProvider; null anywhere else. */
-export function useMediaViewer(): ((request: ViewerRequest) => void) | null {
+export function useMediaViewer(): ((request: OpenViewerRequest) => void) | null {
   return useContext(ViewerContext);
+}
+
+/** PV-01: the build a post belongs to and its items, for its grids to open on the picture pressed. */
+export interface ViewerBuildValue {
+  build: ViewerBuild;
+  items: readonly ViewerBuildItem[];
+  srcByPath: MediaSrcMap;
+}
+
+const ViewerBuildContext = createContext<ViewerBuildValue | null>(null);
+
+/** Gives the grids inside it their build's items. Absent, a grid opens its own pictures. */
+export function ViewerBuildProvider({ value, children }: { value: ViewerBuildValue; children: ReactNode }) {
+  return <ViewerBuildContext.Provider value={value}>{children}</ViewerBuildContext.Provider>;
+}
+
+/** The build's items, inside a ViewerBuildProvider; null anywhere else. */
+export function useViewerBuild(): ViewerBuildValue | null {
+  return useContext(ViewerBuildContext);
 }
 
 export function MediaViewerProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<ViewerRequest | null>(null);
-  const open = useCallback((next: ViewerRequest) => setRequest(next), []);
+  const open = useCallback((next: OpenViewerRequest) => setRequest(drawnRequest(next)), []);
   return (
     <ViewerContext.Provider value={open}>
       {children}

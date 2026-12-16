@@ -13,18 +13,19 @@
    head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. BP-01: the group opens by default at every width,
    and a fold lasts for this visit only: nothing is stored. */
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { FramePieces } from "@/pages/site/compose/framePieces";
 import { WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "@/pages/site/compose/workstreamRecipes";
-import { MediaViewerProvider, useMediaViewer, type ViewerItem } from "@/components/post/media/MediaViewer";
+import { MediaViewerProvider, ViewerBuildProvider, useMediaViewer, type ViewerBuildValue } from "@/components/post/media/MediaViewer";
 import { viewerDevOf } from "@/components/post/media/viewerDev";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
 import { Glyph } from "@/components/brand/Glyph";
 import { FOLD } from "@/lib/build/buildMotion";
 import type { Post, ThreadInline } from "@/lib/build/thread";
-import { mediaAttrsOf, postPlainText, toGrids } from "@/lib/build/thread";
+import { postPlainText } from "@/lib/build/thread";
+import { docOfPosts, viewerItemsOf } from "@/lib/post/viewerItems";
 import { prefersReducedMotion, STANDARD } from "@/lib/theme/motion";
 import { size, space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
@@ -63,25 +64,14 @@ export function postTitleOf(posts: readonly Post[]): string {
   return "";
 }
 
-/** Every picture of the build's posts, in the order the post shows them. */
-function postPictures(thread: BuildThreadView): ViewerItem[] {
-  return thread.posts.flatMap((post) =>
-    toGrids({ type: "doc", content: post.content }).content.flatMap((block) =>
-      block.type === "postMediaGrid" ? block.content.map((node) => mediaAttrsOf(node)).map((attrs) => ({ attrs, media: thread.mediaById.get(attrs.mediaId) })) : [],
-    ),
-  );
-}
-
 /** PV-00 Part 3: `?viewer=phone|desktop&at=<index>`, development builds only, opens the viewer on that item as the page loads. */
-function ViewerDevOpen({ thread }: { thread: BuildThreadView }) {
+function ViewerDevOpen({ value }: { value: ViewerBuildValue }) {
   const open = useMediaViewer();
   useEffect(() => {
     if (!import.meta.env.DEV || !open) return;
     const asked = viewerDevOf(window.location.search);
-    if (!asked) return;
-    const items = postPictures(thread);
-    if (items.length === 0) return;
-    open({ items, index: Math.min(asked.at, items.length - 1), srcByPath: thread.srcByPath, returnTo: null, layout: asked.layout });
+    if (!asked || value.items.length === 0) return;
+    open({ ...value, index: Math.min(asked.at, value.items.length - 1), returnTo: null, layout: asked.layout });
     // Once, as the page loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -106,6 +96,12 @@ export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const toggle = useCallback(() => setFolded((was) => !was), []);
 
+  /* PV-01: a press on any picture opens every picture the build's post shows, then its Map, on the one pressed. */
+  const viewerBuild = useMemo<ViewerBuildValue>(
+    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath }),
+    [thread.build.id, thread.build.slug, thread.build.title, thread.posts, thread.mediaById, thread.map, thread.srcByPath],
+  );
+
   if (thread.posts.length === 0) return null;
   const bodyId = `post-group-body-${buildId}`;
   const title = postTitleOf(thread.posts);
@@ -114,8 +110,10 @@ export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps
 
   const posts = (
     <MediaViewerProvider>
-      <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
-      {import.meta.env.DEV ? <ViewerDevOpen thread={thread} /> : null}
+      <ViewerBuildProvider value={viewerBuild}>
+        <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
+      </ViewerBuildProvider>
+      {import.meta.env.DEV ? <ViewerDevOpen value={viewerBuild} /> : null}
     </MediaViewerProvider>
   );
 
