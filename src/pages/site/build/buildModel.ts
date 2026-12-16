@@ -165,6 +165,8 @@ export interface BuildThreadView {
   map?: { head: string | null } | null;
   /** PV-03: the reader view the page's own Map is drawn from, for the viewer's Map item. Absent: the viewer's Map place stays empty. */
   mapView?: BuildStepsView;
+  /** PV-04: the build's comments section as the page draws it, for the desktop viewer's panel. Absent: the panel has none. */
+  comments?: () => ReactNode;
 }
 
 export interface BuildActionsView {

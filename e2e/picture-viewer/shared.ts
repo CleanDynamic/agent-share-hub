@@ -23,11 +23,11 @@ export const VIEWER = {
   close: 'button[aria-label="Close"]',
 } as const;
 
-/** The build page with the fixture, in the dark theme. */
-export async function openBuild(browser: Browser, viewport: { width: number; height: number }, phone: boolean): Promise<Page> {
-  const ctx = await browser.newContext({ viewport, colorScheme: "dark", isMobile: phone, hasTouch: phone, deviceScaleFactor: 1 });
+/** The build page with the fixture, in the dark theme (or, PV-04's width check, the light one). */
+export async function openBuild(browser: Browser, viewport: { width: number; height: number }, phone: boolean, theme: "dusk" | "noon" = "dusk"): Promise<Page> {
+  const ctx = await browser.newContext({ viewport, colorScheme: theme === "dusk" ? "dark" : "light", isMobile: phone, hasTouch: phone, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), theme);
   await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: nodes, build_sessions: buildSessions, build_media: media, build_comments: COMMENTS });
   await servePictures(page);
   await signIn(page);

@@ -6,9 +6,6 @@ import { expect, test } from "@playwright/test";
 
 import { ITEM_COUNT, VIEWER, frames, openBuild } from "./shared";
 
-/** PV-04 turns this on when the desktop layout has merged; PV-05 makes the Map steps below live. */
-const DESKTOP_VIEWER_READY = false;
-test.skip(!DESKTOP_VIEWER_READY, "Waits for PV-04: the desktop viewer is not drawn yet.");
 
 test("picture viewer, desktop walk", async ({ browser }) => {
   test.setTimeout(240_000);
@@ -40,30 +37,51 @@ test("picture viewer, desktop walk", async ({ browser }) => {
 
   // The live Map: scroll it, Expand all, select a tile, double-click it for its window, which opens above the viewer.
   const map = viewer.locator(VIEWER.current);
-  const box = await map.boundingBox();
+  // The Map card scrolls inside, by the wheel.
+  const card = viewer.locator("[data-viewer-map]");
+  const box = await card.boundingBox();
   if (box) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 80);
     await page.waitForTimeout(300);
+    // The card, or the Map's own frame inside it, has scrolled.
+    expect(await card.evaluate((el) => Math.max(el.scrollTop, ...[...el.querySelectorAll("*")].map((inner) => inner.scrollTop)))).toBeGreaterThan(0);
     await frame("map-scrolled");
   }
   await map.getByRole("button", { name: "Expand all" }).click();
   await page.waitForTimeout(500);
+  await expect(map.getByRole("button", { name: "Collapse all" })).toBeVisible();
   await frame("expand-all");
+  // A click picks the tile, which the Map rings; the viewer is still on the Map.
   const tile = map.getByText("Desk voice", { exact: true }).first();
   await tile.click();
+  await page.waitForTimeout(300);
+  await expect(viewer.locator(VIEWER.current)).toHaveAttribute("data-viewer-item", "map");
+  // A double click opens its window above the viewer.
   await tile.dblclick();
-  await page.waitForTimeout(800);
+  const stepWindow = page.getByRole("dialog", { name: /Desk voice/ });
+  await expect(stepWindow).toBeVisible();
+  await page.waitForTimeout(500);
   await frame("step-window");
+  // Escape closes the window first, then the viewer.
   await page.keyboard.press("Escape");
+  await expect(stepWindow).toHaveCount(0);
+  await expect(viewer).toBeVisible();
   await page.waitForTimeout(400);
 
   // The comments, under the action bar in the panel.
-  await expect(viewer.getByText("We run a similar desk in Edinburgh", { exact: false })).toBeVisible();
+  const panel = viewer.locator("[data-viewer-panel]");
+  const said = panel.getByText("We run a similar desk in Edinburgh", { exact: false }).first();
+  await said.scrollIntoViewIfNeeded();
+  await expect(said).toBeVisible();
+  // PV-04: the comments' heading lines up with the caption.
+  const heading = await panel.locator("#viewer-comments-heading").boundingBox();
+  const caption = await panel.locator("[data-viewer-caption]").first().boundingBox();
+  expect(heading && caption ? Math.round(heading.x - caption.x) : null).toBe(0);
   await frame("comments");
 
-  // Close: the page is where it was, and focus is back on the picture pressed.
-  await viewer.locator(VIEWER.close).first().click();
+  // Escape the second time closes the viewer: the page is where it was, and focus is back on the picture pressed.
+  await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   await expect(first).toBeFocused();
   await frame("closed");
