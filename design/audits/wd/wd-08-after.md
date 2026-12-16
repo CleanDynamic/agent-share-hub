@@ -17,3 +17,7 @@ Branch `wd-08-dataset-reader` (pushed as `claude/upbeat-knuth-fylwou`). Pictures
 ## Checks
 A-31 gaps visible: holds. A-32 prose as text: holds. A-33 values match the file: holds (read from the stored file facts; never re-derived here).
 `tsc` clean; new files lint clean. Known failures that also fail without this change: `sessionNumbers.test.ts` "only the one function hands out session numbers"; `shapes.test.ts` timed out once under load and passes alone.
+
+## Follow-up
+- The text-style census (`windowType.test.tsx`) allows six styles: the structure line is 17/500 (as the builder's) and field names are 13 mono (as the sample table), in `datasetParts.tsx` too, so the builder window shares both. All three dataset-reader states pass; the dataset-builder census now passes too.
+- Still failing and not from this prompt: `windowShell.test.tsx` "'ModalShell (adding)': the title is 20/500" (the WD-07 adding window).

@@ -205,7 +205,7 @@ export function FieldRows({ names, types }: { names: readonly string[]; types: r
     <ul data-testid="dataset-fields" style={{ listStyle: "none", margin: 0, padding: 0, minWidth: 0 }}>
       {names.map((name, at) => (
         <li key={`${at}:${name}`} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[3], padding: `${space[2]}px 0`, minWidth: 0, borderTop: `1px solid ${t.hairline}` }}>
-          <span style={{ ...face(textStep.body, 400, t.text, 20), fontFamily: DM_MONO, minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
+          <span style={{ ...face(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO, minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
           {types[at] ? <span style={{ ...face(textStep.meta, 400, t.label, 20), flexShrink: 0 }}>{types[at]}</span> : null}
         </li>
       ))}

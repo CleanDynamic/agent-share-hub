@@ -50,7 +50,7 @@ export function DatasetReader({ step }: { step: Step }) {
       ) : null}
       {model.summary || model.fields.names.length > 0 || model.sample || model.sampleHidden ? (
         <Group title={DATASET_READER_COPY.structure} testId="dataset-structure">
-          {model.summary ? <p data-testid="structure-line" style={{ ...text(textStep.body, 500, t.text), margin: 0 }}>{model.summary}</p> : null}
+          {model.summary ? <p data-testid="structure-line" style={{ ...text(textStep.section, 500, t.text), margin: 0 }}>{model.summary}</p> : null}
           {model.fields.names.length > 0 ? <FieldRows names={model.fields.names} types={model.fields.types} /> : null}
           {model.sample ? <SampleTable headers={model.fields.names} rows={model.sample.map(sampleCells)} /> : null}
           {model.sampleHidden ? <p data-testid="sample-hidden" style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{DATASET_READER_COPY.sampleHidden}</p> : null}
