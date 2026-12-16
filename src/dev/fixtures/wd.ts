@@ -11,8 +11,8 @@
 //   - The second dataset, help-articles, has a link for its source and a licence, and is used for retrieval, so WD-06 to WD-09
 //     can show Not applicable and a public dataset.
 //
-// Only today's keys are stored (`datasetOf`, `sourceTiles.ts`). The dataset's version ("Export of 1 Nov 2026 · 240 of 1,212"),
-// preparation ("Removed names and emails") and access (not shared) have no key yet: WD-06 adds them here, from `WD_DATASET_LATER`.
+// Both datasets store every WD-06 key (`datasetOf`, `sourceTiles.ts`): tickets.csv from a file, access and terms not shared, gaps
+// not recorded, sample private; help-articles from a link, public, CC BY 4.0, role retrieval with chunking.
 //
 // Written like `grouped.ts`. DEV ONLY.
 
@@ -78,7 +78,7 @@ export const WD_SAMPLE = [
   "1043,App logs me out,Every time I open the app I have to sign in again.,product",
 ];
 
-/** What the drawn dataset says that today's keys cannot hold. WD-06 stores these under its new keys. */
+/** What the drawn dataset says beyond its description; WD-06 stores these under their keys (version, preparation, access, role). */
 export const WD_DATASET_LATER = {
   version: "Export of 1 Nov 2026 · 240 of 1,212",
   preparation: "Removed names and emails",
@@ -120,7 +120,26 @@ export function wdTree({ long = false }: { long?: boolean } = {}): NodeTree[] {
         node(
           id.dataset,
           "dataset",
-          { step: true, description: "A sample of last month’s support tickets, 240 of the 1,212, with names and emails removed.", format: "CSV", record_count: 240, columns: ["id", "subject", "body", "team"], sample: WD_SAMPLE },
+          {
+            step: true,
+            description: "A sample of last month’s support tickets, 240 of the 1,212, with names and emails removed. Step 1 read it to propose which team each kind of ticket should go to.",
+            source_kind: "file",
+            file_name: "tickets.csv",
+            file_size: 96_000,
+            use: "examples",
+            format: "CSV",
+            record_count: 240,
+            columns: ["id", "subject", "body", "team"],
+            column_types: ["text", "text", "text", "category · inferred"],
+            read_from_file: ["format", "record_count", "columns"],
+            sample: WD_SAMPLE,
+            sample_public: false,
+            version: WD_DATASET_LATER.version,
+            preparation: WD_DATASET_LATER.preparation,
+            access: WD_DATASET_LATER.access,
+            access_note: "Customer data",
+            states: { terms: "not_shared", gaps: "not_recorded", chunking: "not_applicable" },
+          },
           1,
           "tickets.csv",
           [],
@@ -159,8 +178,13 @@ export function wdTree({ long = false }: { long?: boolean } = {}): NodeTree[] {
             step: true,
             description: "The public help centre: every article, split into passages for search.",
             use: "retrieval",
+            source_kind: "link",
             source: "https://example.com/help/export.json",
+            access: "public",
+            terms: "CC BY 4.0",
             licence: "CC BY 4.0",
+            sample_public: false,
+            states: { version: "unknown", preparation: "not_recorded", gaps: "not_recorded" },
             format: "JSON",
             record_count: 312,
             chunk_strategy: "By heading",

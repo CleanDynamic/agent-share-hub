@@ -180,7 +180,7 @@ describe("Add › Dataset", () => {
     openRow("Columns");
     type("Columns", "id\n\n total ");
     fireEvent.click(add());
-    expect(props.onAdd).toHaveBeenCalledWith({ name: "Tickets", description: "Support tickets", use: "evaluation", recordCount: "1200", columns: ["id", "total"] });
+    expect(props.onAdd).toHaveBeenCalledWith({ name: "Tickets", description: "Support tickets", sourceKind: "not_shared", use: "evaluation", recordCount: "1200", columns: ["id", "total"] });
   });
 
   it("sends the chunking only for retrieval, and drops it when the use is changed", () => {
@@ -196,7 +196,7 @@ describe("Add › Dataset", () => {
     openRow("Use");
     fireEvent.click(screen.getByRole("button", { name: "Retrieval" }));
     fireEvent.click(add());
-    expect(props.onAdd).toHaveBeenCalledWith({ name: "Docs", description: "Handbook", use: null });
+    expect(props.onAdd).toHaveBeenCalledWith({ name: "Docs", description: "Handbook", sourceKind: "not_shared", use: null });
   });
 
   it("will not add more than five sample records, saying why", () => {

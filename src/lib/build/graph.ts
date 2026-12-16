@@ -74,7 +74,12 @@ import {
   scopeOf,
   scopeValue,
   systemPromptOf,
+  type DatasetAccess,
+  type DatasetFactKey,
   type DatasetFacts,
+  type DatasetReadKey,
+  type DatasetSourceKind,
+  type DatasetState,
   type DatasetUse,
   type RepoFacts,
   type RepoFetched,
@@ -3225,7 +3230,23 @@ export async function addSystemPromptTile(buildId: string, tree: readonly NodeTr
 
 export interface DatasetInput {
   name: string;
-  description: string;
+  /** Optional since WD-06: the answer to "What is this data, and what did you use it for here?". */
+  description?: string;
+  /** WD-06: where the data came from. A dataset needs its name and this. */
+  sourceKind?: DatasetSourceKind | null;
+  sourceStep?: string;
+  fileName?: string;
+  fileSize?: number | string | null;
+  readFromFile?: readonly DatasetReadKey[];
+  columnTypes?: readonly string[] | string;
+  version?: string;
+  preparation?: string;
+  access?: DatasetAccess | null;
+  accessNote?: string;
+  terms?: string;
+  gaps?: string;
+  states?: Partial<Record<DatasetFactKey, DatasetState>>;
+  samplePublic?: boolean;
   use?: DatasetUse | null;
   format?: string;
   recordCount?: number | string | null;
@@ -3247,12 +3268,28 @@ export async function addDatasetTile(buildId: string, tree: readonly NodeTree[],
   const name = input.name.trim();
   if (!name) throw refuse("addDatasetTile", "A dataset needs its name.");
   if (name.length > TITLE_MAX) throw refuse("addDatasetTile", `Name: ${TITLE_MAX} characters max`);
+  if (!input.sourceKind) throw refuse("addDatasetTile", "A dataset needs its source.");
   const retrieval = input.use === "retrieval";
   const payload = sourcePayload(
     "addDatasetTile",
     DATASET_TYPE,
     {
       description: input.description,
+      source_kind: input.sourceKind,
+      source_step: input.sourceStep,
+      file_name: input.fileName,
+      file_size: input.fileSize ?? null,
+      read_from_file: input.readFromFile?.length ? [...input.readFromFile] : null,
+      column_types: input.columnTypes ?? [],
+      version: input.version,
+      preparation: input.preparation,
+      access: input.access ?? null,
+      access_note: input.accessNote,
+      terms: input.terms,
+      gaps: input.gaps,
+      states: input.states && Object.keys(input.states).length > 0 ? input.states : null,
+      // Decision 10: a new dataset publishes no sample rows until its builder turns them on.
+      sample_public: input.samplePublic ?? false,
       use: input.use ?? null,
       format: input.format,
       record_count: input.recordCount ?? null,

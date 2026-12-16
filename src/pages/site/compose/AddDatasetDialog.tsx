@@ -25,7 +25,6 @@ import {
   DATASET_SAMPLE_LINE_MAX,
   DATASET_SAMPLE_MAX,
   DATASET_SOURCE_MAX,
-  DATASET_USES,
   DATASET_USE_LABEL,
   type DatasetUse,
 } from "@/lib/build/sourceTiles";
@@ -77,6 +76,9 @@ export const DATASET_DIALOG_COPY = {
   add: "Add",
   cancel: "Cancel",
 } as const;
+
+/** The five roles this dialog draws today. WD-07 redraws it with `DATASET_USES_OFFERED`. */
+const DIALOG_USES: readonly DatasetUse[] = ["training", "finetuning", "evaluation", "retrieval", "testing"];
 
 export type AddDatasetInput = Omit<DatasetInput, "session">;
 
@@ -155,6 +157,8 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
     (edit ? edit.onSave : (onAdd ?? (() => undefined)))({
       name: name.trim(),
       description: description.trim(),
+      // Until WD-07 draws the four ways to give a source, the text box says which: a source typed is a link, none is not shared.
+      sourceKind: source.trim() ? "link" : "not_shared",
       use,
       ...(format.trim() ? { format: format.trim() } : null),
       ...(records ? { recordCount: records } : null),
@@ -196,7 +200,7 @@ function Form({ onAdd, onCancel, phone, current, edit }: Pick<AddDatasetDialogPr
 
       <DetailRows>
         <OptionalField name={DATASET_DIALOG_COPY.use} summary={use ? DATASET_USE_LABEL[use] : null} phone={phone}>
-          <ChoiceGrid<DatasetUse> bare label={DATASET_DIALOG_COPY.use} items={DATASET_USES.map((value) => ({ value, label: DATASET_USE_LABEL[value] }))} value={use} onChange={setUse} phone={phone} allowClear />
+          <ChoiceGrid<DatasetUse> bare label={DATASET_DIALOG_COPY.use} items={[...DIALOG_USES, ...(use && !DIALOG_USES.includes(use) ? [use] : [])].map((value) => ({ value, label: DATASET_USE_LABEL[value] }))} value={use} onChange={setUse} phone={phone} allowClear />
         </OptionalField>
 
         <OptionalField name={DATASET_DIALOG_COPY.format} summary={summaryOf(format)} worked={worked.format ? WORKED_OUT_COPY.file : null} phone={phone}>
