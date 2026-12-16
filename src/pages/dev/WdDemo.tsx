@@ -9,6 +9,8 @@
      `TileEditDialog` over `resolveView` for every other piece, as SandboxPage resolves it).
    - `prompt-reader-long`, `prompt-builder-long`: Step 1 holding its 149 words (`WD_PROMPT_LONG`).
    - `dataset-new`: the dataset's adding window, empty.
+   - `dataset-old-reader`: tickets.csv as a build saved before WD-06 stored it: description, role, format, count, columns, a sample
+     and a licence, none of the newer keys (WD-08 Part 3).
 
    `file-builder` is not a state, because main has no such window (`design/audits/wd/wd-00-before.md`, Part 0 step 3):
    `TileEditDialog` has no file case; a file is edited in Details. `result-reader` is the result's window, given the build's
@@ -23,6 +25,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { WD_IDS, WD_NAMES, wdBuild, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
+import type { NodeTree } from "@/lib/build/types";
 import { readerResults } from "@/lib/build/readerSteps";
 import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { refTo } from "@/lib/build/thread";
@@ -54,6 +57,20 @@ const PIECES = {
   session: "session",
 } as const;
 
+/** The WD-06 keys: a dataset saved before WD-06 has none of them. */
+const WD06_KEYS = ["source_kind", "source_step", "file_name", "file_size", "read_from_file", "column_types", "version", "preparation", "access", "access_note", "terms", "gaps", "states", "sample_public"];
+
+/** The tree with the first dataset as it was stored before WD-06: its sample was public, its licence was its terms. */
+function beforeWd06(tree: NodeTree[]): NodeTree[] {
+  return tree.map((node) => {
+    const children = node.children ? beforeWd06(node.children) : node.children;
+    if (node.id !== WD_IDS.dataset) return children === node.children ? node : { ...node, children };
+    const payload = { ...(node.payload as Record<string, unknown>), licence: "CC BY 4.0" };
+    for (const key of WD06_KEYS) delete payload[key];
+    return { ...node, payload, children };
+  });
+}
+
 /** Every window state the page opens, in the order the plan lists them. */
 export const WD_WINDOW_STATES = [
   "prompt-reader",
@@ -63,16 +80,18 @@ export const WD_WINDOW_STATES = [
   // A file has no builder window (`TileEditDialog` has no file case: Details edits it).
   ...Object.keys(PIECES).flatMap((piece) => [`${piece}-reader`, piece === "file" ? null : `${piece}-builder`]).filter((state): state is string => state !== null),
   "dataset-new",
+  "dataset-old-reader",
 ] as const;
 
 /** One window of the WD build, by its state; null for a state it does not know. */
 export function WdWindow({ state }: { state: string }) {
   const long = state.endsWith("-long");
-  const { tree, steps, groups } = useMemo(() => wdBuild(wdTree({ long })), [long]);
+  const old = state === "dataset-old-reader";
+  const { tree, steps, groups } = useMemo(() => wdBuild(old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old]);
   const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const session = groupKey(groups[0]);
-  const [piece, mode] = state.replace(/-long$/, "").split("-") as [string, string];
+  const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];
   let body: ReactNode = null;
   if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
   else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;

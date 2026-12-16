@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
@@ -494,28 +495,25 @@ const RETRIEVAL: readonly SectionDef[] = [
   OUTPUTS,
 ];
 
+/** WD-08: Details reads a dataset as the reader's window does (`datasetReaderOf`): the line, the gaps, what it is, structure, sample, rebuild rows. */
+const readerOf = (tile: DetailsView) => (tile.kind === "dataset" ? datasetReaderOf(datasetOf(tile.payload)) : null);
+
 const DATASET: readonly SectionDef[] = [
-  S("source", "Source", "Where the data came from", (tile) => (tile.kind === "dataset" ? one("Source", datasetOf(tile.payload).source) : null)),
-  S("name", "Name", "What this dataset is called", (tile) => (tile.kind === "dataset" ? one("Name", tile.title ?? tile.defaultTitle) : null), true),
-  S("description", "Description", "What it holds", (tile) => (tile.kind === "dataset" ? prose(datasetOf(tile.payload).description) : null), true),
-  S("use", "Use", "Training, evaluation or retrieval", (tile) => {
-    if (tile.kind !== "dataset") return null;
-    const use = datasetOf(tile.payload).use;
-    return use ? one("Use", DATASET_USE_LABEL[use]) : null;
-  }, true),
-  S("format", "Format", "", (tile) => (tile.kind === "dataset" ? one("Format", datasetOf(tile.payload).format) : null)),
-  S("records", "Record count", "", (tile) => {
-    if (tile.kind !== "dataset") return null;
-    const count = datasetOf(tile.payload).recordCount;
-    return count === null ? null : one("Record count", count.toLocaleString("en-GB"));
+  S("summary", "Summary", "Role, size and access", (tile) => one("Summary", readerOf(tile)?.line)),
+  S("gaps", "Gaps", "What a rebuilder cannot find here", (tile) => prose(readerOf(tile)?.gaps ?? "", null, { muted: true })),
+  S("description", DATASET_READER_COPY.what, "What it holds", (tile) => (tile.kind === "dataset" ? prose(datasetOf(tile.payload).description) : null), true),
+  S("structure", DATASET_READER_COPY.structure, "Format, size and fields", (tile) => {
+    const model = readerOf(tile);
+    return model ? rows([["Structure", model.summary], ...model.fields.names.map((name, at): [string, string] => [name, model.fields.types[at] ?? ""])]) : null;
   }),
-  S("columns", "Columns", "One per line", (tile) => (tile.kind === "dataset" ? chips(datasetOf(tile.payload).columns, noun(datasetOf(tile.payload).columns.length, "column")) : null)),
-  S("sample", "Sample records", "5 max, one per line", (tile) => (tile.kind === "dataset" ? numbered(datasetSampleShown(datasetOf(tile.payload)) ? datasetOf(tile.payload).sample : [], "record") : null)),
-  S("licence", "Licence", "", (tile) => (tile.kind === "dataset" ? one("Licence", datasetOf(tile.payload).licence) : null)),
-  S("chunking", "Chunking", "Split method and embedding model", (tile) => {
-    if (tile.kind !== "dataset") return null;
-    const facts = datasetOf(tile.payload);
-    return facts.use === "retrieval" ? rows([["Chunk strategy", facts.chunkStrategy], ["Chunk size", facts.chunkSize === null ? null : String(facts.chunkSize)], ["Chunk overlap", facts.chunkOverlap === null ? null : String(facts.chunkOverlap)], ["Embedding model", facts.embeddingModel]]) : null;
+  S("sample", "Sample records", "5 max, one per line", (tile) => {
+    const model = readerOf(tile);
+    if (!model) return null;
+    return model.sample ? numbered(model.sample, "record") : model.sampleHidden ? prose(DATASET_READER_COPY.sampleHidden, null, { muted: true }) : null;
+  }),
+  S("rebuild", DATASET_READER_COPY.rebuild, "Version, preparation, access, terms and known gaps", (tile) => {
+    const model = readerOf(tile);
+    return model ? rows(model.rows.map((row): [string, string] => [row.label, row.value])) : null;
   }),
   USES,
   OUTPUTS,
