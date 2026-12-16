@@ -8,27 +8,55 @@ import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner";
 
 import type { AttachmentInput, CardsPage, LabelledWork, Post, PostAttachment, Space } from "@/lib/openbuilds";
-import { createPost, resolveMentionIds } from "@/lib/openbuilds";
+import { KIND_COPY, PENDING_ID_PREFIX, PostCheckError, answersFromWords, bodyOf, createPost, kindTitleLive, resolveMentionIds, storedWords, type PostKind } from "@/lib/openbuilds";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
 import { reportError } from "@/lib/errors/report";
 
 /** Everything the window holds, so a failed send can give it back. */
 export interface NewPostDraft {
+  /** The words as one box, for a draft that comes from words only (a failed run). The window turns it into a title and answers (`startDraft`). */
   body: string;
+  /** CM-03: what the person is doing, their title, and an answer to each question the kind asks (by the question's key). */
+  kind?: PostKind | null;
+  title?: string;
+  answers?: Record<string, string>;
+  explainTerms?: boolean;
   spaceIds: string[];
   attachments: { key: string; input: AttachmentInput; /** A file's name, for the row that stands for it. */ name?: string }[];
-  /** The rows added from + Add, in the order they were added. */
+  /** From a draft that came from a failed run: the rows added from + Add (they are kept so the run can still say where it failed). */
   added: ("open" | "tags")[];
   stillOpen: boolean;
-  /** The step of an attached build that is still open. */
+  /** The step of an attached build the post is about. */
   openNodeId: string | null;
   tags: string;
+  /** CM-02: what the check found when this draft came back, one thing per line. The window says it under the box. */
+  checkNotes?: string[];
 }
 
-export const EMPTY_DRAFT: NewPostDraft = { body: "", spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "" };
+export const EMPTY_DRAFT: NewPostDraft = { body: "", kind: null, title: "", answers: {}, explainTerms: false, spaceIds: [], attachments: [], added: [], stillOpen: false, openNodeId: null, tags: "" };
 
-/** Whether there is anything to send: words, or one attachment. */
-export const hasContent = (draft: NewPostDraft): boolean => draft.body.trim().length > 0 || draft.attachments.length > 0;
+/**
+ * The draft as the window holds it: one with only words (a failed run, a build's Start a post) becomes a title and an answer, and a
+ * run that marked a step still open starts as Ask for help. A draft that already has a title or kind is left as it is.
+ */
+export function startDraft(draft: NewPostDraft): NewPostDraft {
+  if (draft.title !== undefined && draft.title !== "") return { ...draft, answers: draft.answers ?? {} };
+  const kind = draft.kind ?? (draft.stillOpen ? "ask_for_help" : null);
+  const parsed = draft.body.trim() ? answersFromWords(draft.body, kind ?? "ask_for_help") : { title: "", answers: {} };
+  return { ...draft, kind, body: "", title: parsed.title, answers: { ...parsed.answers, ...draft.answers }, explainTerms: draft.explainTerms ?? false };
+}
+
+/** The post's title and the words under it, from the kind's answers; a draft with no kind (one that never went through `startDraft`) is its one box. */
+export function wordsOf(draft: NewPostDraft): { title: string; body: string } {
+  if (!draft.kind) return { title: draft.title?.trim() ?? "", body: draft.body.trim() };
+  return { title: (draft.title ?? "").trim(), body: bodyOf({ kind: draft.kind, answers: draft.answers ?? {}, explainTerms: draft.explainTerms ?? false }) };
+}
+
+/** Whether there is anything to send: a title, words, or one attachment. */
+export const hasContent = (draft: NewPostDraft): boolean => {
+  const { title, body } = wordsOf(draft);
+  return title.length > 0 || body.length > 0 || draft.attachments.length > 0;
+};
 
 /** "scoring, #cv" to ["scoring", "cv"]. */
 export const tagsOf = (text: string): string[] => [...new Set(text.split(/[\s,]+/).map((tag) => tag.replace(/^#+/, "").toLowerCase()).filter(Boolean))].slice(0, 10);
@@ -36,9 +64,10 @@ export const tagsOf = (text: string): string[] => [...new Set(text.split(/[\s,]+
 /** The post's fields as the draft's added rows say them. */
 export function fieldsOf(draft: NewPostDraft) {
   return {
-    stillOpen: draft.added.includes("open") || draft.stillOpen,
+    // Ask for help, Request a build and Ask for feedback are the kinds that wait for an answer; Discuss never does (CM-03).
+    stillOpen: draft.kind ? KIND_COPY[draft.kind].answerable : draft.added.includes("open") || draft.stillOpen,
     aboutNodeId: draft.stillOpen ? draft.openNodeId : null,
-    tags: draft.added.includes("tags") ? tagsOf(draft.tags) : [],
+    tags: draft.kind || draft.added.includes("tags") ? tagsOf(draft.tags) : [],
   };
 }
 
@@ -73,12 +102,16 @@ export interface Sender {
 export function pendingPost(draft: NewPostDraft, spaces: readonly Space[], sender: Sender, now: Date = new Date()): Post {
   const fields = fieldsOf(draft);
   const buildInput = draft.attachments.find((attachment) => "buildId" in attachment.input)?.input;
+  const words = wordsOf(draft);
+  const stored = words.title ? storedWords(words.title, words.body, kindTitleLive() === true) : { title: null, body: words.body };
   return {
-    id: `pending-${now.getTime()}`,
+    id: `${PENDING_ID_PREFIX}${now.getTime()}`,
     authorId: sender.id,
     parentId: null,
-    rootId: `pending-${now.getTime()}`,
-    body: draft.body.trim(),
+    rootId: `${PENDING_ID_PREFIX}${now.getTime()}`,
+    body: stored.body,
+    kind: draft.kind ?? null,
+    title: stored.title,
     aboutBuildId: fields.aboutNodeId && buildInput && "buildId" in buildInput ? buildInput.buildId : null,
     aboutNodeId: fields.aboutNodeId,
     stillOpen: fields.stillOpen,
@@ -124,7 +157,17 @@ export interface SendOptions {
   reopen: (draft: NewPostDraft) => void;
 }
 
-/** Show the post at once; ask the database after. */
+/** The names of the files a draft attaches, by their stored path: the check reads each file's name with the file. */
+export function fileNamesOf(draft: NewPostDraft): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const attachment of draft.attachments) if (attachment.input.kind === "media" && attachment.name) names[attachment.input.mediaPath] = attachment.name;
+  return names;
+}
+
+/**
+ * Show the post at once, marked Checking (it is the author's only: nothing is written until the check has passed); then check it and
+ * ask the database. A refusal puts the lists back and hands the window its content, with what the check found.
+ */
 export async function sendPost({ qc, draft, spaces, sender, work, reopen }: SendOptions): Promise<void> {
   const post = pendingPost(draft, spaces, sender);
   const before = qc.getQueriesData<InfiniteData<CardsPage, number>>({ queryKey: ["posts", "listPostCards"] });
@@ -133,20 +176,29 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
   }
   try {
     const fields = fieldsOf(draft);
+    const words = wordsOf(draft);
     await createPost({
-      body: draft.body.trim(),
+      body: words.body,
+      ...(draft.kind && words.title ? { kind: draft.kind, title: words.title } : words.title ? { title: words.title } : null),
       spaceIds: draft.spaceIds,
       attachments: draft.attachments.map((attachment) => attachment.input),
       aboutBuildId: post.aboutBuildId,
       aboutNodeId: fields.aboutNodeId,
-        stillOpen: fields.stillOpen,
+      stillOpen: fields.stillOpen,
       tags: fields.tags,
-        mentionIds: await resolveMentionIds(draft.body),
+      mentionIds: await resolveMentionIds(`${words.title}\n${words.body}`),
+      fileNames: fileNamesOf(draft),
     });
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });
   } catch (error) {
     for (const [key, data] of before) qc.setQueryData(key, data);
+    if (error instanceof PostCheckError) {
+      // Nothing was written. The window returns with every word and attachment, and says what was found. The kinds only are reported.
+      reportError(new Error(error.unfinished ? "post check unfinished" : "post check found something"), { source: "openbuilds", context: "checkPost" });
+      reopen({ ...draft, checkNotes: error.lines });
+      return;
+    }
     reportError(error, { source: "openbuilds", context: "createPost" });
     toast.error("Your post didn't send. Try again.");
     reopen(draft);

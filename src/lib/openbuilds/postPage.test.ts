@@ -50,6 +50,8 @@ const reply = (id: string, extra: Partial<PostThread> = {}): PostThread => ({
   aboutBuildId: null,
   aboutNodeId: null,
  
+  kind: null,
+  title: null,
   stillOpen: false,
   tags: [],
  

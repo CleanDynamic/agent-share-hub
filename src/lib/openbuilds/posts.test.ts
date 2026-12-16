@@ -21,6 +21,8 @@ let rpcAnswer: Answer = { data: "post-1", error: null };
 let session: { user: { id: string } } | null = { user: { id: "me" } };
 let header: Record<string, unknown> | null = null;
 let tree: unknown[] = [];
+/** CM-02: what check-post answers. */
+let checkAnswer: { data?: unknown; error?: unknown } = { data: { ok: true }, error: null };
 
 function builder(table: string) {
   const id = (builders += 1);
@@ -47,6 +49,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       return rpcAnswer;
     }),
     auth: { getSession: vi.fn(async () => ({ data: { session } })) },
+    functions: {
+      invoke: vi.fn(async (name: string, options: unknown) => {
+        calls.push({ table: "functions", method: name, args: [options], builder: 0 });
+        return checkAnswer;
+      }),
+    },
   },
 }));
 vi.mock("@/lib/build/builds", () => ({ getBuildHeader: vi.fn(async () => header) }));
@@ -54,7 +62,10 @@ vi.mock("@/lib/build/nodes", () => ({ getNodeTree: vi.fn(async () => tree) }));
 
 import {
   ABOUT_POSTS_LIMIT,
+  PostCheckError,
   PostError,
+  forgetKindTitle,
+  kindTitleLive,
   countPostsStartedFrom,
   createPost,
   createReply,
@@ -101,6 +112,7 @@ const postRow = (over: Record<string, unknown> = {}) => ({
 const refusal = (message: string, code = "P0001") => ({ data: null, error: { code, message, details: "Failing row contains (secret words)" }, status: 400 });
 
 beforeEach(() => {
+  forgetKindTitle();
   calls = [];
   builders = 0;
   session = { user: { id: "me" } };
@@ -108,6 +120,7 @@ beforeEach(() => {
   tree = [];
   answer = () => ({ data: [], error: null });
   rpcAnswer = { data: "post-1", error: null };
+  checkAnswer = { data: { ok: true }, error: null };
 });
 
 describe("query keys", () => {
@@ -365,6 +378,123 @@ describe("writing posts", () => {
     answer = () => ({ data: [], error: null });
     await unlikePost("p1");
     expect(of("post_likes", "delete")).toHaveLength(1);
+  });
+});
+
+describe("CM-02: checked before it is written", () => {
+  const keyed = () => ["sk", "ant", "api03", "Zq8w".repeat(10)].join("-");
+  const checked = () => of("functions", "check-post");
+
+  it("checks exactly what create_post will be given, before create_post, for a post and a reply", async () => {
+    await createPost({ body: "Help", tags: ["mail"], spaceIds: ["s1"] });
+    await createReply({ parentId: "p1", body: "Try a label" });
+    expect(checked()).toHaveLength(2);
+    expect((checked()[0].args[0] as { body: unknown }).body).toMatchObject({ kind: "post", text: "Help\nmail", attachments: [] });
+    expect((checked()[1].args[0] as { body: unknown }).body).toMatchObject({ kind: "reply", text: "Try a label" });
+    expect(calls.findIndex((call) => call.table === "functions")).toBeLessThan(calls.findIndex((call) => call.table === "rpc"));
+  });
+
+  it("sends a draft piece's copy and a file's name with it", async () => {
+    header = { id: "b2", status: "draft", creator_id: "me", title: "Draft", slug: "draft", making: {} };
+    tree = [{ id: "n1", type: "prompt", title: "Triage", note: null, payload: { text: "hi" }, children: [] }];
+    await createReply({
+      parentId: "p1",
+      attachments: [{ kind: "step", buildId: "b2", nodeId: "n1" }, { kind: "media", mediaPath: "entries/me/a.txt", mediaKind: "file" }],
+      fileNames: { "entries/me/a.txt": "notes.txt" },
+    });
+    const sent = (checked()[0].args[0] as { body: { attachments: { snapshot?: { title: string } }[]; names: Record<string, string> } }).body;
+    expect(sent.attachments[0].snapshot?.title).toBe("Triage");
+    expect(sent.names).toEqual({ "entries/me/a.txt": "notes.txt" });
+  });
+
+  it("writes nothing when the check found a key, and says the kind and the place, never the value", async () => {
+    const key = keyed();
+    checkAnswer = { data: { ok: false, found: [{ kind: "anthropic_key", message: "An Anthropic API key in your post" }], unchecked: [] }, error: null };
+    const error = await createPost({ body: `KEY=${key}` }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(PostCheckError);
+    expect(error.lines).toEqual(["Your post hasn't been shared. We found:", "An Anthropic API key in your post."]);
+    expect(error.unfinished).toBe(false);
+    expect(JSON.stringify(error.lines)).not.toContain(key);
+    expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+
+  it("writes nothing when a file can't be checked, in the words for it", async () => {
+    checkAnswer = { data: { ok: false, found: [], unchecked: [{ message: "We couldn't finish checking this file. It hasn't been shared." }] }, error: null };
+    const error = await createReply({ parentId: "p1", body: "see file" }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(PostCheckError);
+    expect(error.lines).toEqual(["We couldn't finish checking this file. It hasn't been shared."]);
+    expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+
+  it("fails closed: an unreachable check, an error or an answer that is not a clear ok writes nothing", async () => {
+    for (const answer of [{ data: null, error: { message: "boom" } }, { data: null, error: null }, { data: { ok: "yes" }, error: null }, { data: {}, error: null }]) {
+      checkAnswer = answer;
+      const error = await createPost({ body: "hello" }).catch((caught) => caught);
+      expect(error).toBeInstanceOf(PostCheckError);
+      expect(error.lines).toEqual(["We couldn't finish checking your post. It hasn't been shared."]);
+    }
+    checkAnswer = { data: null, error: { context: { status: 429 } } };
+    expect((await createReply({ parentId: "p1", body: "x" }).catch((caught) => caught)).lines).toEqual(["You're posting quickly. Try again in a little while."]);
+    expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+});
+
+describe("CM-03: kind and title, whether or not the migration is applied", () => {
+  it("asks for kind and title, and a post that has them reads them", async () => {
+    answer = () => ({ data: [postRow({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." })], error: null });
+    const page = await listPosts({ scope: "everyone" });
+    expect(String(of("openbuild_posts", "select")[0].args[0])).toContain(", kind, title");
+    expect(page.posts[0]).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." });
+    expect(kindTitleLive()).toBe(true);
+  });
+
+  it("a missing column (by its code) is remembered and the read is asked again without it, never a failure", async () => {
+    let first = true;
+    answer = () => {
+      if (first) {
+        first = false;
+        return { data: null, error: { code: "42703", message: "column openbuild_posts.kind does not exist" } };
+      }
+      return { data: [postRow()], error: null };
+    };
+    const page = await listPosts({ scope: "everyone" });
+    expect(page.posts[0]).toMatchObject({ id: "p1", kind: null, title: null });
+    const selects = of("openbuild_posts", "select").map((call) => String(call.args[0]));
+    expect(selects).toHaveLength(2);
+    expect(selects[0]).toContain(", kind, title");
+    expect(selects[1]).not.toContain(", kind, title");
+    expect(kindTitleLive()).toBe(false);
+    // Every read after that leaves them out.
+    await listPosts({ scope: "everyone" });
+    expect(String(of("openbuild_posts", "select")[2].args[0])).not.toContain(", kind, title");
+  });
+
+  it("any other error is still an error", async () => {
+    answer = () => ({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    await expect(listPosts({ scope: "everyone" })).rejects.toBeInstanceOf(Error);
+    expect(of("openbuild_posts", "select")).toHaveLength(1);
+    expect(kindTitleLive()).toBeNull();
+  });
+
+  it("writes kind and title as columns once they are known to be there, and the body is the rest", async () => {
+    answer = () => ({ data: [postRow()], error: null });
+    await listPosts({ scope: "everyone" });
+    await createPost({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", stillOpen: true });
+    const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
+    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: true });
+  });
+
+  it("keeps the title as the body's first line before they are known, and sends no new field the database might not know", async () => {
+    await createPost({ kind: "discuss", title: "Which model?", body: "Opus or Sonnet." });
+    const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
+    expect(sent.body).toBe("Which model?\nOpus or Sonnet.");
+    expect(sent).not.toHaveProperty("kind");
+    expect(sent).not.toHaveProperty("title");
+  });
+
+  it("checks the title with the rest of the words", async () => {
+    await createPost({ kind: "discuss", title: "Hello there", body: "More" });
+    expect((of("functions", "check-post")[0].args[0] as { body: { text: string } }).body.text).toContain("Hello there");
   });
 });
 

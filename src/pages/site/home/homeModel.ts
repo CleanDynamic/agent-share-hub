@@ -6,7 +6,7 @@
 
 import type { PlaqueBuild } from "@/components/brand/Plaque";
 import type { RowEngagement } from "@/components/social/EngagementRow";
-import { splitBody, topicHref } from "@/components/post/postCardModel";
+import { headingOf, topicHref } from "@/components/post/postCardModel";
 import type { GalleryBuild } from "@/lib/build/gallery";
 import type { Post } from "@/lib/openbuilds";
 import type { Classification } from "@/lib/classify/types";
@@ -162,7 +162,7 @@ export function stillOpenRows(posts: readonly Post[], limit: number = STILL_OPEN
     const space = post.spaces[0]?.name;
     return {
       id: post.id,
-      title: splitBody(post.body).heading || "A post",
+      title: headingOf(post) || "A post",
       detail: [by, space ? `in ${space}` : null].filter(Boolean).join(" · "),
       href: topicHref(post.id),
     };

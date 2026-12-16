@@ -7,11 +7,12 @@
 //
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
-import { cardAttachment, splitBody, type CardAttachment } from "@/components/post/postCardModel";
+import { cardAttachment, headingOf, splitPost, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { nestedNumberOf } from "@/lib/build/stepGroups";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
+import { isChecking } from "@/lib/openbuilds/pending";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
 import type { LineStepRow, PostPageExtras, WallBuildFacts } from "@/lib/openbuilds/postPage";
 import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
@@ -166,6 +167,8 @@ export interface ReplyItem {
   canHide: boolean;
   /** UX-09 P8: Report, for everyone but the reply's author. */
   canReport: boolean;
+  /** CM-02: the author's own reply, sent and not yet through the check. Nobody else has it. */
+  checking?: boolean;
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
@@ -225,6 +228,7 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
     canPin: context.canPin,
     canHide: context.canHide,
     canReport: context.viewerId !== undefined && reply.authorId !== context.viewerId,
+    ...(isChecking(reply) ? { checking: true } : null),
   };
 }
 
@@ -581,7 +585,7 @@ export function lineUpOf(thread: PostThread, postBuildId: string | null, extras:
 /* ── the post's own words ── */
 
 /** The heading the reply's draft is named after: `Reply: <heading>`. */
-export const replyDraftTitle = (post: Pick<Post, "body">): string => `Reply: ${splitBody(post.body).heading || "a post"}`.slice(0, 140);
+export const replyDraftTitle = (post: { body: string; title?: string | null }): string => `Reply: ${headingOf(post) || "a post"}`.slice(0, 140);
 
 /** "6 replies"-style counts for the switch: `Thread · 6`, `Wall · 3 builds`. */
 export const threadLabel = (replies: number): string => `Thread ${replies}`;

@@ -1,37 +1,51 @@
-/* UX-05 Part 4: the New post window, in the composer's modal recipes (`PublishFrame`: a bottom sheet on a phone).
+/* CM-03: the Start a post window, in the WD recipe (`ModalShell`: a full sheet on a phone).
 
-   Post to (a menu of checkboxes over the spaces the reader can post in), one box whose first line is the heading, Attach work
-   and Add image or file under it, whatever was attached, the rows added from + Add, and Cancel and Post. Text or one attachment is
-   enough. Post closes the window at once and the post is written into the lists ahead of the server's answer (`sendPost`); a
-   refusal hands the window's content back, which is why the window can be opened with a draft. */
+   What would you like to do? (four kinds, nothing chosen unless the window was opened for one), Your post (a title, then the
+   questions the kind asks), Work (attach work, add a file), Where (one home space), About this work (tools and model from the work,
+   Explain terms, tags), the related posts that may already answer it, and the check's reminder. The footer says "Checked for keys
+   before anyone sees it" and ends in Post. Post closes the window at once and the post is written into the lists ahead of the
+   server's answer (`sendPost`); a refusal hands the window's content back, which is why the window can be opened with a draft. */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { AttachmentView, PicturesBlock } from "@/components/post/PostCard";
-import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
-import { PostControl, PostPrimary } from "@/components/post/postControls";
-import { cardAttachment, type CardAttachment } from "@/components/post/postCardModel";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cardAttachment, topicHref, type CardAttachment } from "@/components/post/postCardModel";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { fileKindFor, MEDIA_MAX_BYTES } from "@/lib/build/media";
 import { reportError } from "@/lib/errors/report";
-import { listPostableSpaces, readNamedWork, uploadEntryMedia, type AttachmentInput, type LabelledWork, type Space } from "@/lib/openbuilds";
+import {
+  KIND_COPY,
+  KIND_WORDS,
+  POST_CHECK_COPY,
+  POST_KINDS,
+  listPostableSpaces,
+  listRelatedCandidates,
+  missingForPost,
+  readNamedWork,
+  relatedPosts,
+  uploadEntryMedia,
+  type AttachmentInput,
+  type LabelledWork,
+  type PostKind,
+  type Space,
+} from "@/lib/openbuilds";
 import { NO_CARD_WORK, workNamedBy, type CardWork } from "@/lib/openbuilds/cardWork";
+import { shortAge } from "@/lib/social/time";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { FOOT_NOTE, FieldInput, HINT, RecipeButton, Row, areaStyle } from "../compose/modalRecipes";
-import { PublishFrame } from "../compose/PublishChecklist";
-import { AttachPicker } from "./AttachPicker";
+import { Alert, Block, BlockHead, FactList, FactRow, FieldArea, FieldInput, HINT, Hint, MODAL_WIDTH, PickerFieldButton, Tag, TextLink } from "../compose/modalRecipes";
+import { ModalForm, ModalShell, missingLabels } from "../compose/ModalFrame";
 import { POSTING_COPY } from "@/lib/build/secretScan";
 import { isReadableAsText, locateSecrets } from "@/lib/secrets/scan";
-import { EMPTY_DRAFT, attachmentOf, hasContent, inputOf, sendPost, type NewPostDraft } from "./sendPost";
+import { AttachPicker } from "./AttachPicker";
+import { EMPTY_DRAFT, attachmentOf, inputOf, sendPost, startDraft, wordsOf, type NewPostDraft } from "./sendPost";
 import { postableKey } from "./spaceModel";
-
-export const EMPTY_SEND = "Write something or attach work.";
 
 /** A menu opened from inside the window stands above it (the window is 71). */
 const MENU_Z = 80;
@@ -41,12 +55,25 @@ export { inputOf };
 
 const keyOf = (input: AttachmentInput): string => JSON.stringify(input);
 
-const ADDABLE: readonly { value: NewPostDraft["added"][number]; label: string }[] = [
-  { value: "open", label: "Still open" },
-  { value: "tags", label: "Tags" },
-];
-
 const mergeWork = (a: CardWork, b: CardWork): CardWork => ({ builds: new Map([...a.builds, ...b.builds]), nodes: new Map([...a.nodes, ...b.nodes]) });
+
+/** The tools and models the attached work names, once each. */
+export function aboutWork(draft: Pick<NewPostDraft, "attachments">, work: CardWork): { tools: string[]; models: string[] } {
+  const tools = new Set<string>();
+  const models = new Set<string>();
+  for (const attachment of draft.attachments) {
+    const input = attachment.input;
+    if (!("buildId" in input)) continue;
+    for (const tool of work.builds.get(input.buildId)?.madeWith?.split(",") ?? []) if (tool.trim()) tools.add(tool.trim());
+    for (const node of work.nodes.get(input.buildId) ?? []) {
+      if (node.tool?.trim()) tools.add(node.tool.trim());
+      if (node.model?.trim()) models.add(node.model.trim());
+    }
+  }
+  return { tools: [...tools], models: [...models] };
+}
+
+const kindName = (kind: PostKind | null): string => (kind ? KIND_COPY[kind].name : "");
 
 export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }: { spaceSlug?: string; draft?: NewPostDraft; onClose: () => void; onReopen: (draft: NewPostDraft) => void }) {
   const phone = useIsPhone();
@@ -56,13 +83,11 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   const spaces = useQuery({ queryKey: postableKey(viewerId), queryFn: listPostableSpaces, enabled: viewerId !== null });
   const postable: Space[] = spaces.data ?? [];
 
-  const [draft, setDraft] = useState<NewPostDraft>(restored ?? EMPTY_DRAFT);
+  const [draft, setDraft] = useState<NewPostDraft>(() => startDraft(restored ?? EMPTY_DRAFT));
   const [work, setWork] = useState<CardWork>(NO_CARD_WORK);
   const [notice, setNotice] = useState<string | null>(null);
-  /** G14, G15: the notice is the box's error (nothing to send): tied to the box, and focus goes there, rather than an alert. */
-  const [boxError, setBoxError] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [differs, setDiffers] = useState(false);
   // What the reader just added is shown from the file itself until it has an address of its own.
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const picked = useRef(restored !== undefined);
@@ -70,7 +95,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const file = useRef<HTMLInputElement>(null);
 
-  // Opened from a space: that space is chosen. Once, and never over a choice the reader made.
+  // Opened from a space: that space is the home. Once, and never over a choice the reader made.
   useEffect(() => {
     if (picked.current || !spaceSlug) return;
     const space = postable.find((entry) => entry.slug === spaceSlug);
@@ -87,11 +112,11 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const chosen = postable.filter((space) => draft.spaceIds.includes(space.id));
+  const home = postable.find((space) => draft.spaceIds.includes(space.id)) ?? null;
   const change = (patch: Partial<NewPostDraft>) => {
     setNotice(null);
-    setBoxError(false);
-    setDraft((current) => ({ ...current, ...patch }));
+    // What the check found belongs to the words it read: once they change, it no longer applies.
+    setDraft((current) => ({ ...current, ...patch, checkNotes: undefined }));
   };
 
   async function readFor(inputs: readonly AttachmentInput[]) {
@@ -104,6 +129,16 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     }
   }
 
+  const choose = (kind: PostKind) => {
+    // The first answer is kept when the kind changes: it is the same words, asked another way.
+    const before = draft.kind ? KIND_COPY[draft.kind].questions[0].key : null;
+    const first = before ? (draft.answers?.[before] ?? "") : "";
+    const answers = first ? { [KIND_COPY[kind].questions[0].key]: first } : {};
+    change({ kind, answers: { ...(draft.kind === kind ? draft.answers : answers) } });
+  };
+
+  const answer = (key: string, text: string) => change({ answers: { ...(draft.answers ?? {}), [key]: text } });
+
   const attach = (picked: LabelledWork) => {
     const input = inputOf(picked);
     if (draft.attachments.some((attachment) => attachment.key === keyOf(input))) return;
@@ -114,70 +149,73 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   const remove = (key: string) => {
     const gone = draft.attachments.find((attachment) => attachment.key === key);
     const lostOpen = gone !== undefined && "buildId" in gone.input && draft.openNodeId !== null && draft.stillOpen && gone.input.kind === "build";
-    change({ attachments: draft.attachments.filter((attachment) => attachment.key !== key), ...(lostOpen ? { stillOpen: draft.added.includes("open"), openNodeId: null } : null) });
+    change({ attachments: draft.attachments.filter((attachment) => attachment.key !== key), ...(lostOpen ? { stillOpen: false, openNodeId: null } : null) });
   };
 
   const toggleStep = (nodeId: string) => {
-    if (draft.openNodeId === nodeId && draft.stillOpen) change({ openNodeId: null, stillOpen: false, added: draft.added.filter((row) => row !== "open") });
-    else change({ openNodeId: nodeId, stillOpen: true, added: draft.added.includes("open") ? draft.added : [...draft.added, "open"] });
+    if (draft.openNodeId === nodeId && draft.stillOpen) change({ openNodeId: null, stillOpen: false });
+    else change({ openNodeId: nodeId, stillOpen: true });
   };
 
-  const addRow = (row: NewPostDraft["added"][number]) => change({ added: draft.added.includes(row) ? draft.added : [...draft.added, row], ...(row === "open" ? { stillOpen: true } : null) });
-  const dropRow = (row: NewPostDraft["added"][number]) =>
-    change({
-      added: draft.added.filter((entry) => entry !== row),
-      ...(row === "tags" ? { tags: "" } : null),
-      ...(row === "open" ? { stillOpen: false, openNodeId: null } : null),
-    });
-
-  const toggleSpace = (id: string) => {
+  const chooseSpace = (id: string | null) => {
     picked.current = true;
-    const next = draft.spaceIds.includes(id) ? draft.spaceIds.filter((entry) => entry !== id) : [...draft.spaceIds, id];
-    change({ spaceIds: next });
+    change({ spaceIds: id ? [id] : [] });
   };
 
-  const addFile = async (picked: File | undefined) => {
-    setBoxError(false);
-    if (!picked) return;
-    const kind = fileKindFor(picked);
+  const addFile = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    const kind = fileKindFor(chosen);
     if ("refused" in kind) return setNotice(kind.refused);
-    if (picked.size > MEDIA_MAX_BYTES) return setNotice(`${picked.name} is over 25 MB.`);
-    // CS-12: a text file with a key in it can't be attached. The kind is named, never the value.
-    if (isReadableAsText(picked)) {
-      const [found] = locateSecrets(await picked.text());
+    if (chosen.size > MEDIA_MAX_BYTES) return setNotice(`${chosen.name} is over 25 MB.`);
+    // CS-12, CM-02: a text file with a key in it is not even uploaded. The kind is named, never the value or any part of it.
+    if (isReadableAsText(chosen)) {
+      const [found] = locateSecrets(await chosen.text());
       if (found) {
         if (file.current) file.current.value = "";
-        return setNotice(POSTING_COPY.fileHasSecret(picked.name, found.preview));
+        return setNotice(POSTING_COPY.fileHasKind(chosen.name, found.kind));
       }
     }
     setUploading(true);
     try {
-      const up = await uploadEntryMedia(picked);
+      const up = await uploadEntryMedia(chosen);
       const input: AttachmentInput = { kind: "media", mediaPath: up.path, mediaKind: up.mediaKind };
       if (up.mediaKind !== "file") {
-        const url = URL.createObjectURL(picked);
+        const url = URL.createObjectURL(chosen);
         urls.current.push(url);
         setPreviews((current) => ({ ...current, [up.path]: url }));
       }
-      setDraft((current) => ({ ...current, attachments: [...current.attachments, { key: keyOf(input), input, name: picked.name }] }));
+      setDraft((current) => ({ ...current, attachments: [...current.attachments, { key: keyOf(input), input, name: chosen.name }] }));
     } catch (error) {
       reportError(error, { source: "openbuilds", context: "uploadEntryMedia" });
-      setNotice(`${picked.name} didn't upload. Try again.`);
+      setNotice(`${chosen.name} didn't upload. Try again.`);
     } finally {
       setUploading(false);
       if (file.current) file.current.value = "";
     }
   };
 
+  const kind = draft.kind ?? null;
+  const info = kind ? KIND_COPY[kind] : null;
+  const title = draft.title ?? "";
+  const answers = draft.answers ?? {};
+  const first = info?.questions.find((question) => !question.optional) ?? null;
+  const missing = missingLabels([
+    [kind !== null, KIND_WORDS.choose],
+    [title.trim() !== "", KIND_WORDS.title],
+    [first === null || (answers[first.key] ?? "").trim() !== "", first?.label ?? ""],
+    [!(info?.needsWork && draft.attachments.length === 0), KIND_WORDS.work],
+  ]);
+  const about = useMemo(() => aboutWork(draft, work), [draft, work]);
+
+  const wordsForRelated = wordsOf(draft);
+  const related = useQuery({ queryKey: ["posts", "relatedCandidates"], queryFn: listRelatedCandidates, enabled: viewerId !== null && title.trim().length >= 8, staleTime: 60_000 });
+  const shown = useMemo(() => (differs || !related.data ? [] : relatedPosts(related.data, { title, text: wordsForRelated.body, tools: about.tools })), [differs, related.data, title, wordsForRelated.body, about.tools]);
+
   const post = () => {
-    if (!hasContent(draft)) {
-      setNotice(EMPTY_SEND);
-      setBoxError(true);
-      box.current?.focus();
-      return;
-    }
-    const [secret] = locateSecrets(draft.body);
-    if (secret) return setNotice(POSTING_COPY.postHasSecret(secret.preview));
+    // The window cannot be submitted until what it needs is there; this is the same rule, in words, for anything that gets past it.
+    const wanted = kind ? missingForPost({ kind, title, answers, explainTerms: draft.explainTerms ?? false, workCount: draft.attachments.length }) : KIND_WORDS.needKind;
+    if (wanted) return setNotice(wanted);
+    // CM-02: the words are checked with everything else, on the server, before the post is written (`createPost`).
     const sent = draft;
     onClose();
     void sendPost({
@@ -200,150 +238,194 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     }
     return { key: attachment.key, card: cardAttachment(open, attachmentOf(attachment.input, 0), work, new Map()), build: attachment.input.kind === "build" };
   });
-
   const pictures = drawn.flatMap(({ card }) => (card?.kind === "picture" ? [card] : []));
-  const names = chosen.map((space) => space.name).join(", ");
-  const body: ReactNode = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <PostControl aria-label={`Post to: ${names || "Everyone"}`}>{`Post to: ${names || "Everyone"}`}</PostControl>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>
-          {postable.length === 0 ? <DropdownMenuItem disabled>No spaces to post in</DropdownMenuItem> : null}
-          {postable.map((space) => (
-            <DropdownMenuCheckboxItem key={space.id} checked={draft.spaceIds.includes(space.id)} onSelect={(event) => event.preventDefault()} onCheckedChange={() => toggleSpace(space.id)}>
-              {space.name}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+  const fromDraft = draft.attachments.some((attachment) => "buildId" in attachment.input && attachment.input.kind !== "build" && work.builds.get(attachment.input.buildId)?.status === "draft");
 
-      <div>
-        <label htmlFor="new-post-box">
-          <VisuallyHidden>Post</VisuallyHidden>
-        </label>
-        <textarea
-          ref={box}
-          id="new-post-box"
-          aria-invalid={boxError || undefined}
-          aria-describedby={boxError && notice ? "new-post-notice" : undefined}
-          value={draft.body}
-          rows={6}
-          autoFocus
-          onChange={(event) => change({ body: event.target.value })}
-          style={areaStyle(phone, 6, { fontSize: phone ? 16 : 15, outline: "none" })}
-        />
-        {notice ? (
-          <p id="new-post-notice" role={boxError ? undefined : "alert"} style={{ margin: "6px 0 0", fontFamily: FIGTREE, fontSize: 13, color: t.text }}>
-            {notice}
-          </p>
-        ) : null}
-      </div>
+  const wellStyle = { display: "flex", flexDirection: "column", gap: 6, padding: 12, borderRadius: 8, background: t.well } as const;
+  const line = (words: string, color: string = t.label): ReactNode => <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color }}>{words}</span>;
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {viewerId ? <AttachPicker userId={viewerId} onPick={attach} /> : null}
-        <PostControl onClick={() => file.current?.click()} disabled={uploading}>
-          Add image or file
-        </PostControl>
-        <input ref={file} type="file" aria-label="Choose an image or file" hidden onChange={(event) => void addFile(event.target.files?.[0])} />
-      </div>
+  const form: ReactNode = (
+    <ModalForm phone={phone} onSubmit={post} missing={missing} blocked={uploading} addLabel={KIND_WORDS.post_button} status={KIND_WORDS.footNote}>
+      <Block noRule>
+        <BlockHead heading label={KIND_WORDS.choose} id="np-kind-label" />
+        <RadioGroup aria-labelledby="np-kind-label" value={kind ?? ""} onValueChange={(value) => choose(value as PostKind)} style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+          {POST_KINDS.map((value, index) => {
+            const on = kind === value;
+            return (
+              <label key={value} htmlFor={`np-kind-${value}`} style={{ display: "flex", gap: 12, padding: "8px 0", cursor: "pointer", borderTop: index ? `1px solid ${t.hairline}` : undefined }}>
+                <RadioGroupItem id={`np-kind-${value}`} value={value} style={{ marginTop: 4 }} />
+                <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                  <span style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "22px", fontWeight: on ? 500 : 400, color: on ? t.text : t.text2 }}>{KIND_COPY[value].name}</span>
+                  {line(KIND_COPY[value].line)}
+                </span>
+              </label>
+            );
+          })}
+        </RadioGroup>
+      </Block>
 
-      {pictures.length > 0 ? (
-        <div>
-          <PicturesBlock pictures={pictures} />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-            {pictures.map((picture, index) => (
-              <PostControl key={picture.key} aria-label={`Remove picture ${index + 1}`} onClick={() => remove(picture.key)}>
-                {`Remove picture ${index + 1}`}
-              </PostControl>
-            ))}
+      <Block>
+        <BlockHead heading label={KIND_WORDS.post} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <BlockHead label={KIND_WORDS.title} htmlFor="np-title" />
+            <FieldInput id="np-title" phone={phone} maxLength={140} value={title} autoFocus={kind !== null} onChange={(event) => change({ title: event.target.value })} />
           </div>
+          {info?.questions.map((question) => (
+            <div key={question.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <BlockHead label={question.label} htmlFor={`np-${question.key}`}>
+                {question.optional ? <span style={HINT}>{KIND_WORDS.optional}</span> : null}
+              </BlockHead>
+              <FieldArea id={`np-${question.key}`} phone={phone} rows={3} titled={false} value={answers[question.key] ?? ""} onChange={(event) => answer(question.key, event.target.value)} />
+              {question.hint ? <Hint>{question.hint}</Hint> : null}
+            </div>
+          ))}
+          {notice ? <Alert>{notice}</Alert> : null}
+          {draft.checkNotes?.length ? (
+            <div data-testid="check-notes" role="alert" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.text }}>
+              {draft.checkNotes.map((words) => (
+                <p key={words} style={{ margin: 0 }}>
+                  {words}
+                </p>
+              ))}
+            </div>
+          ) : null}
         </div>
+      </Block>
+
+      <Block label={KIND_WORDS.work}>
+        <BlockHead heading label={KIND_WORDS.work} count={draft.attachments.length || undefined}>
+          {viewerId ? <AttachPicker userId={viewerId} onPick={attach} /> : null}
+        </BlockHead>
+        {pictures.length > 0 ? (
+          <div>
+            <PicturesBlock pictures={pictures} />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
+              {pictures.map((picture, index) => (
+                <TextLink key={picture.key} phone={phone} aria-label={`Remove picture ${index + 1}`} onClick={() => remove(picture.key)}>
+                  {`Remove picture ${index + 1}`}
+                </TextLink>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {drawn.map(({ key, card, build }) =>
+          card && card.kind !== "picture" ? (
+            <div key={key} style={wellStyle}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <AttachmentView attachment={card} onPickTile={build ? toggleStep : undefined} />
+                </div>
+                <TextLink phone={phone} aria-label={`Remove ${card.kind === "build" ? card.title : card.kind === "file" ? card.name : card.kind === "step" ? card.head : card.kind === "line" ? card.text : "attachment"}`} onClick={() => remove(key)}>
+                  Remove
+                </TextLink>
+              </div>
+              {build && card.kind === "build" && card.tiles.length > 0 ? line("Click a step to say the post is about it") : null}
+            </div>
+          ) : null,
+        )}
+        {fromDraft ? line(KIND_WORDS.draftScope, t.text2) : null}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
+          <TextLink phone={phone} onClick={() => file.current?.click()} disabled={uploading}>
+            {KIND_WORDS.addFile}
+          </TextLink>
+          <input ref={file} type="file" aria-label="Choose an image or file" hidden onChange={(event) => void addFile(event.target.files?.[0])} />
+        </div>
+        {info?.needsWork && draft.attachments.length === 0 ? <Hint>{KIND_WORDS.needWork}</Hint> : null}
+      </Block>
+
+      <Block>
+        <BlockHead heading label={KIND_WORDS.where} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <BlockHead label={KIND_WORDS.space} htmlFor="np-space" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <PickerFieldButton id="np-space" phone={phone} value={home?.name ?? "Everyone"} placeholder="Everyone" aria-label={`${KIND_WORDS.space}: ${home?.name ?? "Everyone"}`} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>
+              <DropdownMenuItem onSelect={() => chooseSpace(null)}>Everyone</DropdownMenuItem>
+              {postable.map((space) => (
+                <DropdownMenuItem key={space.id} onSelect={() => chooseSpace(space.id)}>
+                  {space.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {home ? <Hint>{KIND_WORDS.spaceNote(home.name)}</Hint> : null}
+        </div>
+      </Block>
+
+      <Block>
+        <BlockHead heading label={KIND_WORDS.aboutWork} />
+        <FactList>
+          <FactRow label={KIND_WORDS.tools} first testId="about-tools">
+            {about.tools.length > 0 ? (
+              <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                {about.tools.join(", ")}
+                <Tag>{KIND_WORDS.fromWork}</Tag>
+              </span>
+            ) : (
+              <span style={{ color: t.label }}>{KIND_WORDS.notRecorded}</span>
+            )}
+          </FactRow>
+          <FactRow label={KIND_WORDS.model} testId="about-model">
+            {about.models.length > 0 ? (
+              <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                {about.models.join(", ")}
+                <Tag>{KIND_WORDS.fromWork}</Tag>
+              </span>
+            ) : (
+              <span style={{ color: t.label }}>{KIND_WORDS.notRecorded}</span>
+            )}
+          </FactRow>
+          <FactRow label={KIND_WORDS.explain}>
+            <label htmlFor="np-explain" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <Checkbox id="np-explain" checked={draft.explainTerms ?? false} onCheckedChange={(next) => change({ explainTerms: next === true })} />
+              <span style={{ display: "flex", flexDirection: "column" }}>
+                {KIND_WORDS.explainValue}
+                {line(KIND_WORDS.explainNote)}
+              </span>
+            </label>
+          </FactRow>
+          <FactRow label={KIND_WORDS.tags}>
+            <FieldInput id="np-tags" phone={phone} aria-label={KIND_WORDS.tags} placeholder={KIND_WORDS.tagsPlaceholder} value={draft.tags} onChange={(event) => change({ tags: event.target.value })} />
+          </FactRow>
+        </FactList>
+      </Block>
+
+      {shown.length > 0 ? (
+        <Block>
+          <div data-testid="related-posts" style={wellStyle}>
+            <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", fontWeight: 500, color: t.text2 }}>{KIND_WORDS.related}</span>
+            {shown.map((match) => (
+              <div key={match.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <a href={topicHref(match.id)} target="_blank" rel="noreferrer" style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "22px", color: t.text }}>
+                  {match.heading}
+                </a>
+                {line([kindName(match.kind), shortAge(match.createdAt, Date.now()), `matched on ${match.matched.join(", ")}`].filter(Boolean).join(" · "))}
+              </div>
+            ))}
+            <TextLink phone={phone} onClick={() => setDiffers(true)}>
+              {KIND_WORDS.different}
+            </TextLink>
+          </div>
+        </Block>
       ) : null}
 
-      {drawn.map(({ key, card, build }) =>
-        card && card.kind !== "picture" ? (
-          <div key={key}>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <AttachmentView attachment={card} onPickTile={build ? toggleStep : undefined} />
-              </div>
-              <PostControl aria-label={`Remove ${card.kind === "build" ? card.title : card.kind === "file" ? card.name : card.kind === "step" ? card.head : card.kind === "line" ? card.text : "attachment"}`} onClick={() => remove(key)}>
-                Remove
-              </PostControl>
-            </div>
-            {build && card.kind === "build" && card.tiles.length > 0 ? <p style={{ margin: "6px 0 0", fontFamily: FIGTREE, fontSize: 13, color: t.label }}>Click a step to mark it still open</p> : null}
-          </div>
-        ) : null,
-      )}
-
-      {draft.added.map((row) => (
-        <Row key={row} label={ADDABLE.find((entry) => entry.value === row)?.label ?? row} id={`np-${row}`} phone={phone} noRule>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {row === "open" ? <span style={{ ...HINT, flex: 1 }}>Marked as wanted</span> : null}
-            {row === "tags" ? <FieldInput id="np-tags" phone={phone} placeholder="scoring, cv" value={draft.tags} onChange={(event) => change({ tags: event.target.value })} /> : null}
-            <PostControl aria-label={`Remove ${ADDABLE.find((entry) => entry.value === row)?.label ?? row}`} onClick={() => dropRow(row)}>
-              Remove
-            </PostControl>
-          </div>
-        </Row>
-      ))}
-
-      <div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <PostControl>+ Add</PostControl>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>
-            {ADDABLE.filter((entry) => !draft.added.includes(entry.value)).map((entry) => (
-              <DropdownMenuItem key={entry.value} onSelect={() => addRow(entry.value)}>
-                {entry.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
+      <Block noRule>
+        <p data-testid="check-reminder" style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label }}>
+          {POST_CHECK_COPY.reminder}
+        </p>
+      </Block>
+    </ModalForm>
   );
 
-  const footer: ReactNode = (
-    <>
-      <span style={FOOT_NOTE} />
-      <RecipeButton phone={phone} onClick={onClose}>
-        Cancel
-      </RecipeButton>
-      <RecipeButton phone={phone} variant="primary" onClick={post} disabled={uploading}>
-        Post
-      </RecipeButton>
-    </>
+  return (
+    <ModalShell open onOpenChange={(next) => !next && onClose()} title={KIND_WORDS.start} eyebrow={KIND_WORDS.eyebrow} place={home ? KIND_WORDS.place(home.name) : KIND_WORDS.place("Everyone")} width={MODAL_WIDTH.standard} testId="new-post-window">
+      {form}
+    </ModalShell>
   );
-
-  // Prompt 21: on a phone the window is a full sheet: the title row with its 44 close button, the fields, and Post pinned to the
-  // foot above the keyboard. Closing with changes asks first (the sheet's "Discard changes?"). Everything above is unchanged.
-  if (phone) {
-    return (
-      <PhoneBottomSheet
-        open
-        onOpenChange={(next) => !next && onClose()}
-        title="New post"
-        height="full"
-        dirty={hasContent(draft)}
-        data-testid="new-post-window"
-        footer={{
-          actions: (
-            <PostPrimary onClick={post} disabled={uploading}>
-              Post
-            </PostPrimary>
-          ),
-        }}
-      >
-        <div style={{ padding: "0 16px 16px" }}>{body}</div>
-      </PhoneBottomSheet>
-    );
-  }
-
-  return <PublishFrame open onClose={onClose} title="New post" width={560} testId="new-post-window" body={body} footer={footer} />;
 }
 
 export default NewPostWindow;
+

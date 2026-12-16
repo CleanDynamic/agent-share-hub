@@ -20,6 +20,7 @@ import { TOUCH_MIN } from "@/lib/theme/density";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
+import { POST_CHECK_COPY } from "@/lib/openbuilds/postCheck";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { attachableKey } from "@/lib/openbuilds";
@@ -249,6 +250,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
           <PostPrimary to={props.signInTo}>Reply</PostPrimary>
         )}
       </div>
+      {props.viewerId ? <p style={{ ...small(t.label), margin: 0 }}>{POST_CHECK_COPY.reminder}</p> : null}
       {props.viewerId ? (
         <PhoneAttachSheet
           open={sheet}

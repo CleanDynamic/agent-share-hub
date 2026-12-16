@@ -11,7 +11,8 @@
 // MESSAGE WORDS NEVER REACH AN ERROR ⟦neoscale-error-monitoring › Privacy⟧, nor does a topic's body: failures are SocialErrors,
 // identifiers only.
 
-import { splitBody } from "@/components/post/postCardModel";
+import { readTitleWith } from "@/lib/openbuilds/postColumns";
+import { headingOf } from "@/components/post/postCardModel";
 import { currentUserId, db, signedOutError, socialError, uniqueIds } from "@/lib/social/types";
 import { createDirectThread } from "./createDirectThread";
 
@@ -38,6 +39,7 @@ interface TopicRow {
   id: string;
   parent_id: string | null;
   body: string;
+  title?: string | null;
   author?: { username: string | null } | { username: string | null }[] | null;
 }
 
@@ -46,16 +48,18 @@ export async function getSharedTopics(topicIds: readonly string[]): Promise<Map<
   const ids = uniqueIds(topicIds);
   const out = new Map<string, SharedTopic>();
   if (ids.length === 0) return out;
-  const response = await db
-    .from("openbuild_posts")
-    .select("id, parent_id, body, author:profiles!openbuild_posts_author_id_fkey(username)")
-    .in("id", ids)
-    .limit(ids.length);
+  const response = await readTitleWith((title) =>
+    db
+      .from("openbuild_posts")
+      .select(`id, parent_id, body${title}, author:profiles!openbuild_posts_author_id_fkey(username)`)
+      .in("id", ids)
+      .limit(ids.length),
+  );
   if (response.error) throw socialError("getSharedTopics", response);
   for (const row of (response.data ?? []) as unknown as TopicRow[]) {
     if (row.parent_id !== null) continue;
     const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    out.set(row.id, { id: row.id, heading: splitBody(row.body).heading || "A post", handle: author?.username ?? null });
+    out.set(row.id, { id: row.id, heading: headingOf(row) || "A post", handle: author?.username ?? null });
   }
   return out;
 }

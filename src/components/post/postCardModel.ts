@@ -8,6 +8,7 @@ import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
+import { kindLine } from "@/lib/openbuilds/postKind";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
@@ -27,6 +28,18 @@ export function splitBody(body: string): { heading: string; text: string } {
   const at = cut > 40 ? cut : HEADING_MAX;
   return { heading: first.slice(0, at).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
 }
+
+/**
+ * CM-03: a post's heading and the words under it, from whichever form it is stored in: the `title` column and a body that holds only
+ * the rest, or (before the migration, and for a post that has no title) a body whose first line is the heading.
+ */
+export function splitPost(post: { title?: string | null; body: string }): { heading: string; text: string } {
+  const title = post.title?.trim();
+  if (title) return { heading: title, text: post.body.trim() };
+  return splitBody(post.body);
+}
+
+export const headingOf = (post: { title?: string | null; body: string }): string => splitPost(post).heading;
 
 export const stepsWords = (n: number): string => `${n} ${n === 1 ? "step" : "steps"}`;
 export const sessionsWords = (n: number): string => `${n} ${n === 1 ? "session" : "sessions"}`;
@@ -93,6 +106,8 @@ export interface PostCardData {
   author: { id: string; name: string; handle: string | null; avatarUrl: string | null };
   age: string;
   spaces: { slug: string; name: string }[];
+  /** CM-03: "Ask for help" and the other kinds, above the title. Null when the post has no kind. */
+  kind?: string | null;
   heading: string;
   text: string;
   attachments: CardAttachment[];
@@ -268,7 +283,7 @@ export interface CardContext {
 
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
-  const { heading, text } = splitBody(post.body);
+  const { heading, text } = splitPost(post);
   const attachments = post.attachments.flatMap((attachment) => {
     const drawn = cardAttachment(post, attachment, context.work, context.signed);
     return drawn ? [drawn] : [];
@@ -283,6 +298,7 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),
+    kind: kindLine(post),
     heading,
     text,
     attachments,

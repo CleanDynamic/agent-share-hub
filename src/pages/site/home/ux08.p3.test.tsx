@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const post = (over: Partial<Post> & Pick<Post, "id" | "body">): Post => ({
-  authorId: "u1", parentId: null, rootId: over.id, aboutBuildId: null, aboutNodeId: null, stillOpen: true, tags: [], pinnedBy: null, pinnedAt: null,
+  authorId: "u1", parentId: null, rootId: over.id, aboutBuildId: null, aboutNodeId: null, kind: null, title: null, stillOpen: true, tags: [], pinnedBy: null, pinnedAt: null,
   hiddenBy: null, hiddenReason: null, likeCount: 0, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
   author: { id: "u1", handle: "maya", name: "Maya", avatarUrl: null }, attachments: [], spaces: [{ id: "s1", slug: "claude-code", name: "Claude Code" }], replyCount: 0, ...over,
 });

@@ -42,6 +42,8 @@ export const entry = (id: string, minutesAgo: number, extra: Partial<PostThread>
   body: `Words of ${id}`,
   aboutBuildId: null,
   aboutNodeId: null,
+  kind: null,
+  title: null,
   stillOpen: false,
   tags: [],
   pinnedBy: null,

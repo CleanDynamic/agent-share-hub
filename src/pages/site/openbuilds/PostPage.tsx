@@ -24,7 +24,7 @@ import { centre } from "@/components/build/partNav";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { PieceStateProvider } from "@/components/post/pieceStateContext";
 import { PostControl } from "@/components/post/postControls";
-import { splitBody, toCardData } from "@/components/post/postCardModel";
+import { headingOf, toCardData } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { useIsPhone, useMinWidth } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
@@ -166,7 +166,7 @@ export default function PostPage() {
     try {
       const threadId = await openTopicThread(entry.authorId);
       const state: TopicShareState = {
-        shareTopic: { id: entry.rootId, label: splitBody(entry.body).heading || "A post", subtitle: entry.author?.handle ? `@${entry.author.handle}` : undefined },
+        shareTopic: { id: entry.rootId, label: headingOf(entry) || "A post", subtitle: entry.author?.handle ? `@${entry.author.handle}` : undefined },
       };
       navigate(`/messages/${threadId}`, { state });
     } catch (error) {
@@ -240,7 +240,7 @@ export default function PostPage() {
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
-    shown ? crumbHeading(splitBody(shown.body).heading) || "Post" : post.isPending ? null : "Not found",
+    shown ? crumbHeading(headingOf(shown)) || "Post" : post.isPending ? null : "Not found",
     firstSpace ? { label: firstSpace.name, href: `/openbuilds/spaces/${firstSpace.slug}` } : null,
   );
 

@@ -5,11 +5,14 @@
 
 import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
+import { checkBeforeSending } from "./postCheck";
+import { kindTitleLive, readPostsWith } from "./postColumns";
+import type { PostKind } from "./postKind";
+import { storedWords } from "./kinds";
 import {
   ATTACHMENTS_EMBED,
   AUTHOR_EMBED,
   POSTS_PAGE_SIZE,
-  POST_COLUMNS,
   PostError,
   SPACES_EMBED,
   db,
@@ -45,8 +48,8 @@ export interface PostsPage {
 }
 
 /** A space's topics are the root entries in that space (an inner join); every other list includes the topics that are in none. */
-const listSelect = (inSpace: boolean) =>
-  `${POST_COLUMNS}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, post_spaces${inSpace ? "!inner" : ""}(space:spaces(id, slug, name))`;
+const listSelect = (columns: string, inSpace: boolean) =>
+  `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, post_spaces${inSpace ? "!inner" : ""}(space:spaces(id, slug, name))`;
 
 /**
  * Topics, a page at a time. Everyone is every topic that is not hidden, in a space or in none; a space is that space's topics; Following
@@ -87,22 +90,25 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
     if (mySpaceIds.length === 0) return { posts: [], next: null };
   }
 
-  let query = db.from("openbuild_posts").select(listSelect(Boolean(options.spaceId) || mySpaceIds !== null)).is("parent_id", null);
-  if (!options.includeHidden) query = query.is("hidden_by", null);
-  if (options.spaceId) query = query.eq("post_spaces.space_id", options.spaceId);
-  if (mySpaceIds) query = query.in("post_spaces.space_id", mySpaceIds);
-  if (authors) query = inMySpaces.length ? query.or(`author_id.in.(${authors.join(",")}),id.in.(${inMySpaces.join(",")})`) : query.in("author_id", authors);
-  if (options.stillOpen) query = query.eq("still_open", true);
-  query = query.order("created_at", { ascending: false });
-
-  const response = await query.range(from, from + limit - 1);
+  const inSpace = Boolean(options.spaceId) || mySpaceIds !== null;
+  const response = await readPostsWith((columns) => {
+    let query = db.from("openbuild_posts").select(listSelect(columns, inSpace)).is("parent_id", null);
+    if (!options.includeHidden) query = query.is("hidden_by", null);
+    if (options.spaceId) query = query.eq("post_spaces.space_id", options.spaceId);
+    if (mySpaceIds) query = query.in("post_spaces.space_id", mySpaceIds);
+    if (authors) query = inMySpaces.length ? query.or(`author_id.in.(${authors.join(",")}),id.in.(${inMySpaces.join(",")})`) : query.in("author_id", authors);
+    if (options.stillOpen) query = query.eq("still_open", true);
+    return query.order("created_at", { ascending: false }).range(from, from + limit - 1);
+  });
   if (response.error) throw postLayerError("listPosts", response);
   const rows = (response.data ?? []) as unknown as PostRow[];
   return { posts: rows.map(toPost), next: rows.length < limit ? null : from + rows.length };
 }
 
-const REPLY_SELECT = `${POST_COLUMNS}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`;
-const THREAD_SELECT = `${POST_COLUMNS}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${REPLY_SELECT}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${REPLY_SELECT}))`;
+const threadSelect = (columns: string) => {
+  const reply = `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`;
+  return `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${reply}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${reply}))`;
+};
 
 /** The most replies read at the first level, and under each of those. */
 export const FIRST_LEVEL_REPLIES = 50;
@@ -116,16 +122,18 @@ const THREAD_EDGES_MAX = 1000;
  * there is no such post, or the reader cannot read it.
  */
 export async function getPost(id: string): Promise<PostThread | null> {
-  const first = await db
-    .from("openbuild_posts")
-    .select(THREAD_SELECT)
-    .eq("id", id)
-    .order("created_at", { referencedTable: "replies", ascending: true })
-    .limit(FIRST_LEVEL_REPLIES, { referencedTable: "replies" })
-    .order("created_at", { referencedTable: "replies.replies", ascending: true })
-    .limit(SECOND_LEVEL_REPLIES, { referencedTable: "replies.replies" })
-    .limit(1)
-    .maybeSingle();
+  const first = await readPostsWith((columns) =>
+    db
+      .from("openbuild_posts")
+      .select(threadSelect(columns))
+      .eq("id", id)
+      .order("created_at", { referencedTable: "replies", ascending: true })
+      .limit(FIRST_LEVEL_REPLIES, { referencedTable: "replies" })
+      .order("created_at", { referencedTable: "replies.replies", ascending: true })
+      .limit(SECOND_LEVEL_REPLIES, { referencedTable: "replies.replies" })
+      .limit(1)
+      .maybeSingle(),
+  );
   if (first.error) throw postLayerError("getPost", first);
   const row = first.data as unknown as PostRow | null;
   if (!row) return null;
@@ -157,6 +165,11 @@ export interface PostInput {
   stillOpen?: boolean;
   tags?: string[];
   mentionIds?: string[];
+  /** CM-03: the kind and title. With the columns live they are written as columns and `body` is the rest; before that the title is put first in the body. */
+  kind?: PostKind;
+  title?: string;
+  /** CM-02: the names of attached files, by their stored path: scanned with the file. */
+  fileNames?: Record<string, string>;
 }
 
 export interface ReplyInput {
@@ -166,12 +179,22 @@ export interface ReplyInput {
   aboutBuildId?: string | null;
   aboutNodeId?: string | null;
   mentionIds?: string[];
+  fileNames?: Record<string, string>;
 }
 
-async function write(operation: string, payload: Record<string, unknown>, attachments: AttachmentInput[] | undefined): Promise<string> {
+/**
+ * CM-02: the one place a post or reply is written, so the one place it is checked. The check runs on exactly what `create_post` will
+ * be given (a draft piece's copy included), and a post it stops is never created: it is in no feed, for anyone, until it has passed.
+ */
+async function write(operation: string, payload: Record<string, unknown>, attachments: AttachmentInput[] | undefined, fileNames: Record<string, string> = {}): Promise<string> {
   const userId = await currentUserId();
   if (!userId) throw signedOut(operation);
   const body = { ...payload, attachments: await Promise.all((attachments ?? []).map(attachmentPayload)) };
+  // The words and the tags are both public text.
+  const words = [payload.title, payload.body].filter((one): one is string => typeof one === "string").join("\n");
+  const tags = Array.isArray(payload.tags) ? (payload.tags as unknown[]).filter((tag): tag is string => typeof tag === "string") : [];
+  const text = [words, ...tags].join("\n");
+  await checkBeforeSending(operation, operation === "createReply" ? "reply" : "post", text, body.attachments, fileNames);
   const response = await db.rpc("create_post", { p: body });
   if (response.error) throw postLayerError(operation, response, operation === "createReply" ? "You can't reply there." : "You can't start a post there.");
   return response.data as string;
@@ -179,10 +202,14 @@ async function write(operation: string, payload: Record<string, unknown>, attach
 
 /** Start a post as the signed-in user, with its spaces, attachments and mentions in one transaction. Returns its id. */
 export function createPost(input: PostInput): Promise<string> {
+  const titled = input.title !== undefined && input.title.trim() !== "";
+  const live = kindTitleLive() === true;
+  const stored = titled ? storedWords(input.title ?? "", input.body ?? "", live) : { title: null, body: input.body ?? "" };
   return write(
     "createPost",
     {
-      body: input.body ?? "",
+      body: stored.body,
+      ...(live && stored.title !== null ? { title: stored.title, ...(input.kind ? { kind: input.kind } : null) } : null),
       space_ids: unique(input.spaceIds ?? []),
       about_build_id: input.aboutBuildId ?? null,
       about_node_id: input.aboutNodeId ?? null,
@@ -191,6 +218,7 @@ export function createPost(input: PostInput): Promise<string> {
       mention_ids: unique(input.mentionIds ?? []),
     },
     input.attachments,
+    input.fileNames,
   );
 }
 
@@ -206,6 +234,7 @@ export function createReply(input: ReplyInput): Promise<string> {
       mention_ids: unique(input.mentionIds ?? []),
     },
     input.attachments,
+    input.fileNames,
   );
 }
 

@@ -31,6 +31,8 @@ export const RATE_RULES: Record<string, RateRule> = {
   "generate-ai-pdf": { limit: 30, windowSeconds: 3600 },
   // SW-09: per signed-in builder, not per address (withinLimitFor).
   "describe-step": { limit: 20, windowSeconds: 3600 },
+  // CM-02: per signed-in person (withinLimitFor). A post that is refused and sent again is a call each time.
+  "check-post": { limit: 120, windowSeconds: 3600 },
 };
 
 /** What a handler is given to check the limit: null to go on, or the answer to send. */

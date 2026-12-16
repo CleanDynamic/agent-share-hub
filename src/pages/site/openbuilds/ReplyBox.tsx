@@ -21,7 +21,7 @@ import { cardAttachment, type CardAttachment } from "@/components/post/postCardM
 import { useAuth } from "@/contexts/AuthContext";
 import { fileKindFor, MEDIA_MAX_BYTES } from "@/lib/build/media";
 import { reportError } from "@/lib/errors/report";
-import { readNamedWork, uploadEntryMedia, type AttachmentInput, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
+import { POST_CHECK_COPY, readNamedWork, uploadEntryMedia, type AttachmentInput, type LabelledWork, type WorkSize } from "@/lib/openbuilds";
 import { NO_CARD_WORK, workNamedBy, type CardWork } from "@/lib/openbuilds/cardWork";
 import { fieldStyle, ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -348,6 +348,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
             {notice}
           </p>
         ) : null}
+        {viewerId ? <p style={textLine(13, t.label)}>{POST_CHECK_COPY.reminder}</p> : null}
       </div>
     </div>
   );

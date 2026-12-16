@@ -1,7 +1,8 @@
 // Where posts travel (UX-04 Part 7): the posts about a build, the posts by a person, and how many started from a build.
 
 import { readCardExtras, type CardExtras } from "./cardWork";
-import { AUTHOR_EMBED, ATTACHMENTS_EMBED, POST_COLUMNS, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
+import { readPostsWith } from "./postColumns";
+import { AUTHOR_EMBED, ATTACHMENTS_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
 
 export interface PostsAbout {
   /** Posts and replies about the build or one of its steps, newest first. */
@@ -17,13 +18,15 @@ const ABOUT_COUNT_LIMIT = 1000;
 /** Posts and replies about a build or its steps, with counts per step: two requests, started together. */
 export async function listPostsAbout(buildId: string): Promise<PostsAbout> {
   const [list, steps] = await Promise.all([
-    db
-      .from("openbuild_posts")
-      .select(`${POST_COLUMNS}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
-      .eq("about_build_id", buildId)
-      .is("hidden_by", null)
-      .order("created_at", { ascending: false })
-      .limit(ABOUT_POSTS_LIMIT),
+    readPostsWith((columns) =>
+      db
+        .from("openbuild_posts")
+        .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
+        .eq("about_build_id", buildId)
+        .is("hidden_by", null)
+        .order("created_at", { ascending: false })
+        .limit(ABOUT_POSTS_LIMIT),
+    ),
     db.from("openbuild_posts").select("about_node_id").eq("about_build_id", buildId).not("about_node_id", "is", null).is("hidden_by", null).limit(ABOUT_COUNT_LIMIT),
   ]);
   if (list.error) throw postLayerError("listPostsAbout", list);
@@ -45,13 +48,15 @@ export interface PostsBy {
 export async function listPostsBy(userId: string, options: { offset?: number; limit?: number } = {}): Promise<PostsBy> {
   const limit = pageLimit(options.limit);
   const from = Math.max(0, options.offset ?? 0);
-  const response = await db
-    .from("openbuild_posts")
-    .select(`${POST_COLUMNS}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
-    .eq("author_id", userId)
-    .is("hidden_by", null)
-    .order("created_at", { ascending: false })
-    .range(from, from + limit - 1);
+  const response = await readPostsWith((columns) =>
+    db
+      .from("openbuild_posts")
+      .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
+      .eq("author_id", userId)
+      .is("hidden_by", null)
+      .order("created_at", { ascending: false })
+      .range(from, from + limit - 1),
+  );
   if (response.error) throw postLayerError("listPostsBy", response);
   const rows = (response.data ?? []) as unknown as PostRow[];
   return { posts: rows.map(toPost), next: rows.length < limit ? null : from + rows.length };
@@ -89,7 +94,7 @@ export interface TopicsAbout {
 }
 
 /** The started-from read: root posts attaching the build, the post embedded with what a row names. */
-const STARTED_SELECT = `post_id, post:openbuild_posts!inner(${POST_COLUMNS}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
+const startedSelect = (columns: string) => `post_id, post:openbuild_posts!inner(${columns}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
 
 /** Replies about each step, and the topic that holds most of them. */
 export function stepRepliesOf(posts: readonly Post[]): Map<string, { count: number; rootId: string }> {
@@ -126,7 +131,7 @@ export function stillOpenTopicsByNode(topics: readonly Post[]): Map<string, stri
 export async function listTopicsAbout(buildId: string): Promise<TopicsAbout> {
   const [about, started, allow] = await Promise.all([
     listPostsAbout(buildId),
-    db.from("post_attachments").select(STARTED_SELECT).eq("build_id", buildId).is("post.parent_id", null).is("post.hidden_by", null).limit(ABOUT_POSTS_LIMIT),
+    readPostsWith((columns) => db.from("post_attachments").select(startedSelect(columns)).eq("build_id", buildId).is("post.parent_id", null).is("post.hidden_by", null).limit(ABOUT_POSTS_LIMIT)),
     db.from("builds").select("allow_as_post_source").eq("id", buildId).limit(1).maybeSingle(),
   ]);
   if (started.error) throw postLayerError("listTopicsAbout", started);

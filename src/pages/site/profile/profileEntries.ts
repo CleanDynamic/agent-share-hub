@@ -4,7 +4,7 @@
    its Map card. Both drawings are mapped, so the `···` switch needs no read; the Map's drawing fills in when the Maps arrive. */
 
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
-import { replyHref, splitBody, toCardData, topicHref } from "@/components/post/postCardModel";
+import { replyHref, headingOf, toCardData, topicHref } from "@/components/post/postCardModel";
 import type { RowEngagement } from "@/components/social/EngagementRow";
 import type { BuildMap } from "@/lib/build/buildsMaps";
 import type { BuildsTableBuild, GalleryPostBuild } from "@/lib/build/gallery";
@@ -82,7 +82,7 @@ export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry
     case "reply": {
       const to = replyHref(item.post.rootId, item.post.id);
       const card = toCardData(item.post, { ...context.extras, now: context.now, hrefOf: () => to, strip: false });
-      const rootHeading = item.root ? splitBody(item.root.body).heading : "";
+      const rootHeading = item.root ? headingOf(item.root) : "";
       return {
         kind: "reply",
         key: item.key,

@@ -280,7 +280,9 @@ test.describe("G14: every field has a programmatic label", () => {
   test("the new-post window", async ({ page }) => {
     await open(page, "/openbuilds", true);
     await page.getByRole("button", { name: "Post", exact: true }).first().click();
-    await expect(page.locator("#new-post-box")).toBeVisible();
+    await expect(page.getByRole("radio", { name: /^Ask for help/ })).toBeVisible();
+    await page.getByRole("radio", { name: /^Ask for help/ }).check();
+    await expect(page.locator("#np-title")).toBeVisible();
     expect(await fieldFindings(page)).toEqual([]);
   });
 });
@@ -307,16 +309,14 @@ test.describe("G15: a submit that ends in an error", () => {
     expect(state.live, "said once: the description, not also a live region").toBe(false);
   });
 
-  test("the new-post window, sent empty: focus on the box, tied, said once", async ({ page }) => {
+  // CM-03: Start a post cannot be sent empty. Post waits, and the footer names what is missing, so there is no submit to refuse.
+  test("the start-a-post window, nothing chosen: Post waits and the footer says what is needed", async ({ page }) => {
     await open(page, "/openbuilds", true);
     await page.getByRole("button", { name: "Post", exact: true }).first().click();
-    await expect(page.locator("#new-post-box")).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Post", exact: true }).click();
-    await expect.poll(async () => (await fieldState(page)).invalid).toBe("true");
-    const state = await fieldState(page);
-    expect(state.tag).toBe("textarea");
-    expect(state.described.length).toBeGreaterThan(0);
-    expect(state.live).toBe(false);
+    const window = page.getByRole("dialog");
+    await expect(window.getByRole("radio", { name: /^Ask for help/ })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Post", exact: true })).toBeDisabled();
+    await expect(window.getByTestId("modal-status")).toContainText("Checked for keys before anyone sees it");
   });
 
   test("the sign-in dialog, a refused password: focus on the password, tied, said once", async ({ page }) => {

@@ -126,7 +126,7 @@ import { PageArrival } from "@/components/shell/PageArrival";
 import { BuildView, BuildViewSkeleton, BuildViewState } from "./BuildView";
 import { ClassificationSection } from "@/components/build/ClassificationSection";
 import { DiscussedSection, discussedRowMeta } from "@/components/build/DiscussedSection";
-import { replyHref, splitBody, topicHref } from "@/components/post/postCardModel";
+import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
 import { EMPTY_DRAFT, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { failedRunDraft } from "@/pages/site/home/runTopic";
@@ -577,7 +577,7 @@ function BuildPageBody() {
 
   /* CS-10: the posts that attach or link this build, once each, newest first, for "Discussed in 3 posts" under the rebuilds. */
   const discussedPosts = useMemo<DiscussedPostRow[]>(
-    () => (discussed.data?.topics ?? []).map((post) => ({ id: post.id, heading: splitBody(post.body).heading, to: topicHref(post.id), handle: post.author?.handle ?? null })),
+    () => (discussed.data?.topics ?? []).map((post) => ({ id: post.id, heading: headingOf(post), to: topicHref(post.id), handle: post.author?.handle ?? null })),
     [discussed.data],
   );
 
@@ -1182,7 +1182,7 @@ function BuildPageBody() {
               counts={{ topics: discussed.data.aboutCount, replies: discussed.data.replyCount, started: discussed.data.startedCount }}
               rows={discussed.data.topics.map((topic) => ({
                 id: topic.id,
-                heading: splitBody(topic.body).heading,
+                heading: headingOf(topic),
                 to: topicHref(topic.id),
                 meta: discussedRowMeta(topic.author?.handle ?? null, topic.spaces.map((space) => space.name), topic.replyCount),
               }))}

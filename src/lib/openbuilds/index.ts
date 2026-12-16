@@ -2,6 +2,7 @@
 export * from "./types";
 export * from "./spaces";
 export * from "./posts";
+export * from "./postCheck";
 export * from "./connections";
 export * from "./attachable";
 export * from "./media";
@@ -12,3 +13,6 @@ export type { AttachmentInput } from "./attach";
 export * from "./feedTopics";
 export * from "./stillOpen";
 export * from "./pieceState";
+export * from "./kinds";
+export * from "./postColumns";
+export * from "./related";

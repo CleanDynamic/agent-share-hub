@@ -51,6 +51,8 @@ const reply: Post = {
   aboutBuildId: null,
   aboutNodeId: null,
  
+  kind: null,
+  title: null,
   stillOpen: false,
   tags: [],
  

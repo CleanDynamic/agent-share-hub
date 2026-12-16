@@ -8,6 +8,7 @@
 
 import type { Page, Route } from "@playwright/test";
 
+import { checkPost } from "../../../supabase/functions/check-post/core";
 import { ME, projectRef } from "../../tier2/support/supabaseStub";
 
 type Row = Record<string, any>;
@@ -22,7 +23,11 @@ export interface World {
   posts: Row[];
   /** UX-07: the signed-in reader's notifications, as rc_notify writes them. */
   notifications: Row[];
-  created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[] };
+  created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[]; /** CM-02: what check-post was asked, in order. */ checks: Row[] };
+  /** CM-02: objects in the bucket, by path, for check-post to read. */
+  files: Record<string, Uint8Array>;
+  /** CM-02: hold the next check until released, so a spec can look at the author's own post while it is Checking. */
+  checkHold: { release: (() => void) | null; armed: boolean };
   seq: number;
   /** Requests the feed made, for specs that look at what was asked. */
   asked: string[];
@@ -69,7 +74,9 @@ export function newWorld(): World {
     members: [{ space_id: claude.id, user_id: KIT.id, role: "moderator" }],
     posts: [post(1), post(2), post(3), post(4)],
     notifications: [],
-    created: { rpc: [], spaces: [], patches: [], answered: [] },
+    created: { rpc: [], spaces: [], patches: [], answered: [], checks: [] },
+    files: {},
+    checkHold: { release: null, armed: false },
     seq: 0,
     asked: [],
     hold: { release: null, armed: false },
@@ -123,7 +130,7 @@ function feedRows(world: World): Row[] {
   const roots = world.posts.filter((post) => post.parent_id === null && post.hidden_by === null);
   const rows: Row[] = [];
   for (const root of roots) {
-    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.body, post_still_open: root.still_open, post_reply_count: root.reply_count };
+    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.title ? `${root.title}\n${root.body}` : root.body, post_still_open: root.still_open, post_reply_count: root.reply_count };
     rows.push({ item_kind: "post", item_at: root.created_at, ...base });
     const newest = world.posts.filter((post) => post.root_id === root.id && post.parent_id !== null).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     if (newest) rows.push({ item_kind: "reply_group", item_at: newest.created_at, ...base, reply_id: newest.id, reply_at: newest.created_at, ...person("reply_author", newest.author), reply_body: newest.body, reply_new_count: null });
@@ -195,6 +202,21 @@ export async function installWorld(page: Page, world: World, options: { signedIn
   await page.route(/\/auth\/v1\//, (route) => route.fulfill({ status: 401, contentType: "application/json", headers: CORS, body: '{"msg":"no session"}' }));
   await page.route(/\/storage\/v1\//, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "[]" }));
   await page.route(/\/functions\/v1\//, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "{}" }));
+  // CM-02: check-post runs the real check (supabase/functions/check-post/core.ts) over the world's own files. Registered after the
+  // catch-all above, so it answers first.
+  await page.route(/\/functions\/v1\/check-post/, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const input = JSON.parse(request.postData() || "{}");
+    world.created.checks.push(input);
+    if (world.checkHold.armed) {
+      world.checkHold.armed = false;
+      await new Promise<void>((resolve) => (world.checkHold.release = resolve));
+      world.checkHold.release = null;
+    }
+    const answer = await checkPost(input, { callerId: ME.id, readFile: async (path) => world.files[path] ?? null, withinLimit: async () => true });
+    return route.fulfill({ status: answer.status, contentType: "application/json", headers: CORS, body: JSON.stringify(answer.body) });
+  });
 
   await page.route(/\/rest\/v1\//, async (route) => {
     const request = route.request();
@@ -224,6 +246,9 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         parent_id: parent ? parent.id : null,
         root_id: parent ? parent.root_id : id,
         body: input.body,
+        // CM-03: the columns the migration adds, as create_post writes them.
+        kind: input.kind ?? null,
+        title: input.title ?? null,
         about_build_id: input.about_build_id ?? null,
         about_node_id: input.about_node_id ?? null,
         still_open: Boolean(input.still_open),
