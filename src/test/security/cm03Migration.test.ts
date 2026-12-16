@@ -10,11 +10,7 @@ const code = (file ? readFileSync(`supabase/migrations/${file}`, "utf8") : "").r
 const at = (needle: RegExp) => code.search(needle);
 
 describe("the CM-03 migration", () => {
-  it("exists, and runs after CM-01", () => {
-    expect(file).toBeTruthy();
-    const cm01 = readdirSync("supabase/migrations").find((name) => name.endsWith("_cm01_drop_rewards.sql")) ?? "";
-    expect((file ?? "") > cm01).toBe(true);
-  });
+  it("exists", () => expect(file).toBeTruthy());
 
   it("adds the two columns only if they are not there, and every kind the app knows is allowed", () => {
     expect(code).toMatch(/ADD COLUMN IF NOT EXISTS kind\s+text;/);
@@ -31,8 +27,10 @@ describe("the CM-03 migration", () => {
   });
 
   it("patches the guard and the feed from their live text, counted, and stops with a message when it is not what it expects", () => {
-    expect(code).toMatch(/NEW\.body, NEW\.title, NEW\.kind, NEW\.tags/);
-    expect(code).toMatch(/OLD\.body, OLD\.title, OLD\.kind, OLD\.tags/);
+    // A separate check goes in before the existing one, which is left as it is: CM-01 can be applied before or after this file.
+    expect(code).toMatch(/IF \(NEW\.title, NEW\.kind\) IS DISTINCT FROM \(OLD\.title, OLD\.kind\) AND _uid <> OLD\.author_id THEN/);
+    expect(code).toContain("_old := $o$  IF (NEW.body, NEW.tags, NEW.about_build_id, NEW.about_node_id,$o$;");
+    expect(code).not.toMatch(/NEW\.reward_gbp|NEW\.closes_at/);
     expect(code).toContain("left(pr.body, 1000) AS post_body,");
     expect(code).toMatch(/pr\.title \|\| E'\\n' \|\| pr\.body/);
     expect(code.match(/RAISE EXCEPTION 'CM-03:/g)?.length).toBeGreaterThanOrEqual(4);
