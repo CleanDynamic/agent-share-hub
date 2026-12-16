@@ -11,7 +11,8 @@
 --
 -- It recreates, so the new columns are written and read:
 --   1. posts_need_body_or_attachment()  a title counts as words (a post may have a title and no more);
---   2. posts_guard_update()             the author-only edit check also guards title and kind (patched from its live text);
+--   2. posts_guard_update()             a check that only the author changes title or kind, put before the existing edit check
+--                                       (patched from its live text; works whether or not CM-01 has been applied);
 --   3. create_post(jsonb)               also writes kind and title (the CM-01 text, plus the two);
 --   4. get_build_feed                   post_body is the title, a new line and the body, so Home draws what it always drew
 --                                       (patched from its live text).
@@ -19,6 +20,9 @@
 -- It fills the columns for the posts there are: the first line of a root post's body becomes its title and is taken out of the body
 -- (cut at a space at 140 characters, as the app cuts it); the kind is Ask for help where the post was marked still open, and Discuss
 -- where it was not. Replies are left alone. Backfilling a post's body can move its updated_at where a trigger keeps that column.
+--
+-- ORDER. It applies on a database where CM-01 has not been applied (the guard patch does not depend on it). But CM-01's file replaces
+-- create_post with a version that has no kind or title, so if CM-01 is applied AFTER this file, run step 4 of this file again.
 --
 -- Where a patch's exact text is not what the live function has, the file stops with a message and changes nothing: it is one
 -- transaction.
@@ -73,14 +77,18 @@ BEGIN
     RAISE EXCEPTION 'CM-03: public.posts_guard_update() was not found; nothing was changed';
   END IF;
   _def := pg_get_functiondef(_fn);
-  _old := $o$  IF (NEW.body, NEW.tags, NEW.about_build_id, NEW.about_node_id, NEW.still_open)
-     IS DISTINCT FROM (OLD.body, OLD.tags, OLD.about_build_id, OLD.about_node_id, OLD.still_open) THEN$o$;
-  _new := $n$  IF (NEW.body, NEW.title, NEW.kind, NEW.tags, NEW.about_build_id, NEW.about_node_id, NEW.still_open)
-     IS DISTINCT FROM (OLD.body, OLD.title, OLD.kind, OLD.tags, OLD.about_build_id, OLD.about_node_id, OLD.still_open) THEN$n$;
+  -- Anchor: the start of the author-only edit check. It is the same line whether or not CM-01 has been applied, and this adds a
+  -- separate check before it, so the text CM-01 patches is left exactly as it was and the two files apply in either order.
+  _old := $o$  IF (NEW.body, NEW.tags, NEW.about_build_id, NEW.about_node_id,$o$;
+  _new := $n$  IF (NEW.title, NEW.kind) IS DISTINCT FROM (OLD.title, OLD.kind) AND _uid <> OLD.author_id THEN
+    RAISE EXCEPTION 'Only the author can edit a topic or reply.';
+  END IF;
+
+$n$ || _old;
   IF position('NEW.title' in _def) = 0 THEN
     _n := (length(_def) - length(replace(_def, _old, ''))) / length(_old);
     IF _n <> 1 THEN
-      RAISE EXCEPTION 'CM-03: posts_guard_update does not have the text this file patches (found % times, expected 1; apply CM-01 first); nothing was changed', _n;
+      RAISE EXCEPTION 'CM-03: posts_guard_update does not have the text this file patches (found % times, expected 1); nothing was changed', _n;
     END IF;
     EXECUTE replace(_def, _old, _new);
   END IF;
