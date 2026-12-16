@@ -6,8 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { ITEM_COUNT, VIEWER, frames, openBuild } from "./shared";
 
-/** PV-02 turns this on when the phone layout has merged. */
-const PHONE_VIEWER_READY = false;
+/** PV-02 turned this on: the phone layout is drawn. */
+const PHONE_VIEWER_READY = true;
 test.skip(!PHONE_VIEWER_READY, "Waits for PV-02: the phone viewer is not drawn yet.");
 
 /** One vertical swipe with a finger, `dy` up (negative) or down (positive), from the screen's middle. */

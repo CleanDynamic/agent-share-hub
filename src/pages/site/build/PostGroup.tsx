@@ -98,8 +98,8 @@ export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps
 
   /* PV-01: a press on any picture opens every picture the build's post shows, then its Map, on the one pressed. */
   const viewerBuild = useMemo<ViewerBuildValue>(
-    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath }),
-    [thread.build.id, thread.build.slug, thread.build.title, thread.posts, thread.mediaById, thread.map, thread.srcByPath],
+    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath, engagement: thread.engagement, rebuildCount: thread.build.rebuild_count ?? 0 }),
+    [thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
   );
 
   if (thread.posts.length === 0) return null;
@@ -109,12 +109,12 @@ export function PostGroup({ thread, phone, startFolded = false }: PostGroupProps
   const hide = prefersReducedMotion() ? "none" : `visibility 0s linear ${folded ? FOLD : 0}ms`;
 
   const posts = (
-    <MediaViewerProvider>
-      <ViewerBuildProvider value={viewerBuild}>
+    <ViewerBuildProvider value={viewerBuild}>
+      <MediaViewerProvider>
         <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
-      </ViewerBuildProvider>
-      {import.meta.env.DEV ? <ViewerDevOpen value={viewerBuild} /> : null}
-    </MediaViewerProvider>
+        {import.meta.env.DEV ? <ViewerDevOpen value={viewerBuild} /> : null}
+      </MediaViewerProvider>
+    </ViewerBuildProvider>
   );
 
   return (

@@ -47,13 +47,12 @@
 // build; a press on this row must not follow it, so the row stops the click
 // from reaching the link and cancels the link's own navigation.
 
-import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
+import { type CSSProperties, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { updateEngagement } from "@/hooks/useEngagement";
-import { likeBuild, unlikeBuild, type EngagementCounts } from "@/lib/social";
+import type { EngagementCounts } from "@/lib/social";
 import { useSaveAndShare } from "./useSaveAndShare";
+import { useBuildLike } from "./useBuildLike";
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
@@ -133,44 +132,13 @@ export interface EngagementRowProps {
 /** One build's share of its list's engagement: what a card or header passes on. */
 export type RowEngagement = Pick<EngagementRowProps, "counts" | "liked" | "saved">;
 
-type Pending = { liked?: boolean; likes?: number };
-
 export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, style, phoneFeed = false, x }: EngagementRowProps) {
   const { isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
-  /**
-   * What the row shows ahead of the database: set on a press, cleared when the
-   * list's own answer changes (the cache now agrees) or the write fails (the
-   * row falls back to what it was).
-   */
-  const [optimistic, setOptimistic] = useState<Pending | null>(null);
-  const [busy, setBusy] = useState<{ like?: boolean }>({});
   const { saved: shownSaved, toggleSave, signIn, refused } = useSaveAndShare(build, saved);
-  const likes = counts?.likes ?? null;
-  useEffect(() => setOptimistic(null), [liked, likes]);
-
-  const shownLiked = optimistic?.liked ?? liked;
-  const shownLikes = likes === null ? null : Math.max(0, likes + (optimistic?.likes ?? 0));
-
-  const toggleLike = async () => {
-    if (!isLoggedIn) return signIn();
-    if (busy.like) return;
-    const next = !shownLiked;
-    setBusy((current) => ({ ...current, like: true }));
-    setOptimistic((current) => ({ ...current, liked: next, likes: (current?.likes ?? 0) + (next ? 1 : -1) }));
-    try {
-      await (next ? likeBuild(build.id) : unlikeBuild(build.id));
-      updateEngagement(queryClient, build.id, { liked: next, likes: next ? 1 : -1 });
-    } catch (error) {
-      setOptimistic(null);
-      refused(error);
-    } finally {
-      setBusy((current) => ({ ...current, like: false }));
-    }
-  };
+  const { liked: shownLiked, likes: shownLikes, toggleLike } = useBuildLike(build, counts, liked, signIn, refused);
 
   const comment = () => {
     if (!isLoggedIn) return signIn();

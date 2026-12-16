@@ -48,6 +48,14 @@ export const VIEWER_PHONE = {
   captionLines: 3,
   /** How far past the last item a swipe gives before it settles (the reference film's 70). */
   endGive: 70,
+  /** A finger must move this far before a press becomes a swipe. */
+  dragStart: 8,
+  /** The distance down at which the scrim has faded to its least while a swipe down closes. */
+  closeFade: 320,
+  /** The scrim's least opacity while closing. */
+  closeScrimLeast: 0.2,
+  /** A caption opened is at most this share of the screen's height; a taller one scrolls inside. */
+  captionOpenMax: 0.5,
 } as const;
 
 /** The desktop layout. */
