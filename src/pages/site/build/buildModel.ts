@@ -161,6 +161,8 @@ export interface BuildThreadView {
   follow?: { following: boolean; busy: boolean; onToggle: () => void };
   /** CA-06 P3: what the post's links point at, and what clicking one does. Absent: the words are plain. */
   refs?: PostRefsValue;
+  /** PV-01: the build page shows its Map (`mapAvailable`), so the Map follows the pictures in the viewer, with this head line ("8 sessions · …"). Absent: no Map. */
+  map?: { head: string | null } | null;
 }
 
 export interface BuildActionsView {

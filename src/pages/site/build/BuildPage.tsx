@@ -114,6 +114,7 @@ import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import type { CommentRequest } from "@/components/social/pieces";
 import { buildPieceDirectory } from "./commentPieces";
 import { readerViewOf } from "./readerView";
+import { viewerMapOf } from "@/lib/post/viewerItems";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -1225,6 +1226,7 @@ function BuildPageBody() {
                 published: shortDate(build.published_at),
                 build: { id: build.id, slug: build.slug, title: build.title, rebuild_count: build.rebuild_count },
                 engagement: engagementFor(engagement, build.id),
+                map: viewerMapOf(reader),
                 ...(postLinks ? { refs: { lookup: postLinks.lookup, onGo: postLinks.onGo } } : null),
                 follow: canFollow
                   ? {
