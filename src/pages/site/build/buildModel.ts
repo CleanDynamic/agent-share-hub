@@ -163,6 +163,8 @@ export interface BuildThreadView {
   refs?: PostRefsValue;
   /** PV-01: the build page shows its Map (`mapAvailable`), so the Map follows the pictures in the viewer, with this head line ("8 sessions · …"). Absent: no Map. */
   map?: { head: string | null } | null;
+  /** PV-03: the reader view the page's own Map is drawn from, for the viewer's Map item. Absent: the viewer's Map place stays empty. */
+  mapView?: BuildStepsView;
 }
 
 export interface BuildActionsView {

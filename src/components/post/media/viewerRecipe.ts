@@ -48,6 +48,11 @@ export const VIEWER_PHONE = {
   captionLines: 3,
   /** How far past the last item a swipe gives before it settles (the reference film's 70). */
   endGive: 70,
+  /** The Map is fitted to the screen's width less twice this, and starts at the top room. */
+  mapSide: 12,
+  /** The Map's pinch: how far it zooms in, and the scale under which it snaps back to rest. */
+  mapZoomMax: 4,
+  mapRest: 1.02,
   /** A finger must move this far before a press becomes a swipe. */
   dragStart: 8,
   /** The distance down at which the scrim has faded to its least while a swipe down closes. */

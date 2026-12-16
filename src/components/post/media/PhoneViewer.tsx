@@ -263,9 +263,98 @@ function Caption({ item, open, onToggle, mounted }: { item: ViewerPictureItem | 
 const EMPTY_MEDIA: ReadonlyMap<string, GalleryMedia> = new Map();
 const EMPTY_SRC = new Map<string, string>();
 
+/* ── The Map's touch ──────────────────────────────────────────────────────────────────────────────────────────────── */
+
+interface MapView {
+  s: number;
+  x: number;
+  y: number;
+}
+const REST: MapView = { s: 1, x: 0, y: 0 };
+
+/**
+ * The Map at the screen's width, which can be pinched and panned. At rest a vertical swipe belongs to the track, as on a
+ * picture; a second finger zooms the Map (`claim` takes the first finger's swipe back from the track), and while it is zoomed
+ * one finger pans it. Taps and double taps go through to the Map's own tiles.
+ */
+export function MapTouch({ children, onClaim }: { children: ReactNode; onClaim: () => void }) {
+  const [view, setView] = useState<MapView>(REST);
+  const root = useRef<HTMLDivElement | null>(null);
+  const content = useRef<HTMLDivElement | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; at: MapView; cx: number; cy: number } | null>(null);
+
+  const clamp = (next: MapView): MapView => {
+    const box = root.current?.getBoundingClientRect();
+    const height = content.current?.offsetHeight ?? 0;
+    const width = box?.width ?? 0;
+    const s = Math.max(1, Math.min(P.mapZoomMax, next.s));
+    const minX = Math.min(0, width - width * s);
+    const minY = Math.min(0, (box?.height ?? 0) - height * s);
+    return { s, x: Math.max(minX, Math.min(0, next.x)), y: Math.max(minY, Math.min(0, next.y)) };
+  };
+  const two = () => {
+    const [a, b] = [...pointers.current.values()];
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  };
+
+  const down = (event: ReactPointerEvent) => {
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      onClaim();
+      const box = root.current?.getBoundingClientRect();
+      const mid = two();
+      pinch.current = { distance: mid.distance, at: view, cx: mid.cx - (box?.left ?? 0), cy: mid.cy - (box?.top ?? 0) };
+      event.stopPropagation();
+    } else if (view.s > 1) {
+      onClaim();
+      event.stopPropagation();
+    }
+  };
+  const move = (event: ReactPointerEvent) => {
+    const before = pointers.current.get(event.pointerId);
+    if (!before) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.current && pointers.current.size >= 2) {
+      const from = pinch.current;
+      const s = (from.at.s * two().distance) / from.distance;
+      const ratio = Math.max(1, Math.min(P.mapZoomMax, s)) / from.at.s;
+      setView(clamp({ s: from.at.s * ratio, x: from.cx - (from.cx - from.at.x) * ratio, y: from.cy - (from.cy - from.at.y) * ratio }));
+      event.stopPropagation();
+    } else if (view.s > 1) {
+      setView((was) => clamp({ ...was, x: was.x + event.clientX - before.x, y: was.y + event.clientY - before.y }));
+      event.stopPropagation();
+    }
+  };
+  const up = (event: ReactPointerEvent) => {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (view.s > 1) event.stopPropagation();
+    if (pointers.current.size === 0 && view.s < P.mapRest) setView(REST);
+  };
+
+  return (
+    <div
+      ref={root}
+      data-viewer-media=""
+      data-viewer-map=""
+      data-zoom={view.s}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", touchAction: "none" }}
+    >
+      <div ref={content} style={{ transformOrigin: "0 0", transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, width: "100%" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /* ── One item ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function Item({ item, index, count, current, request, build, actions, captionOpen, onCaption, onAlt, stage }: { item: ViewerBuildItem; index: number; count: number; current: boolean; request: BuildViewerRequest; build: ViewerBuildValue | null; actions: PhoneActions | null; captionOpen: boolean; onCaption: () => void; onAlt: (from: HTMLElement, alt: string) => void; stage: ReactNode }) {
+function Item({ item, index, count, current, request, build, actions, captionOpen, onCaption, onAlt, stage, mapStage }: { item: ViewerBuildItem; index: number; count: number; current: boolean; request: BuildViewerRequest; build: ViewerBuildValue | null; actions: PhoneActions | null; captionOpen: boolean; onCaption: () => void; onAlt: (from: HTMLElement, alt: string) => void; stage: ReactNode; mapStage: boolean }) {
   const box = useRef<HTMLTextAreaElement | null>(null);
   const setBox = useCallback((el: HTMLTextAreaElement | null) => {
     box.current = el;
@@ -302,8 +391,12 @@ function Item({ item, index, count, current, request, build, actions, captionOpe
       inert={!current}
       style={{ position: "relative", height: `${100 / count}%`, overflow: "hidden" }}
     >
-      <div data-viewer-stage="" onLoadCapture={measure} style={{ position: "absolute", inset: `${P.pictureRoom}px 0`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <PictureRef refTo={picture} render={stage} onAlt={onAlt} item={item} />
+      <div
+        data-viewer-stage=""
+        onLoadCapture={measure}
+        style={mapStage ? { position: "absolute", top: P.pictureRoom, bottom: 0, left: P.mapSide, right: P.mapSide } : { position: "absolute", inset: `${P.pictureRoom}px 0`, display: "flex", alignItems: "center", justifyContent: "center" }}
+      >
+        <PictureRef refTo={picture} render={stage} onAlt={onAlt} item={item} fill={mapStage} />
       </div>
       <div
         ref={block}
@@ -330,14 +423,14 @@ function Item({ item, index, count, current, request, build, actions, captionOpe
 }
 
 /** The item's picture area: hands its element up for the shade's measure. */
-function PictureRef({ refTo, render, onAlt, item }: { refTo: React.MutableRefObject<HTMLElement | null>; render: ReactNode; onAlt: (from: HTMLElement, alt: string) => void; item: ViewerBuildItem }) {
+function PictureRef({ refTo, render, onAlt, item, fill }: { refTo: React.MutableRefObject<HTMLElement | null>; render: ReactNode; onAlt: (from: HTMLElement, alt: string) => void; item: ViewerBuildItem; fill: boolean }) {
   const wrap = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     refTo.current = (wrap.current?.querySelector("[data-viewer-media]") as HTMLElement | null) ?? wrap.current;
   });
   const alt = item.kind === "map" ? "" : item.attrs.alt;
   return (
-    <div ref={wrap} data-viewer-picture="" style={{ position: "relative", display: "flex", maxWidth: "100%", maxHeight: "100%" }}>
+    <div ref={wrap} data-viewer-picture="" style={fill ? { position: "relative", width: "100%", height: "100%" } : { position: "relative", display: "flex", maxWidth: "100%", maxHeight: "100%" }}>
       {render}
       {alt.trim() ? (
         <button
@@ -475,6 +568,12 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
     if (dy < -VIEWER_SWIPE && index < count - 1) go(1);
     settle();
   };
+  /** The Map has taken the finger: a pinch or a pan is the Map's, so the track lets go. */
+  const claim = useCallback(() => {
+    press.current = null;
+    setDragging(false);
+    setOffset(0);
+  }, []);
   const onPointerCancel = () => {
     press.current = null;
     settle();
@@ -527,7 +626,8 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
               captionOpen={captionOpen}
               onCaption={() => setCaptionOpen((was) => !was)}
               onAlt={(el, alt) => setAltFrom({ el, alt })}
-              stage={item.kind === "map" ? (renderMap?.(item) ?? <span role="img" aria-label={PHONE_VIEWER_COPY.mapLabel} data-viewer-media="" />) : <Media item={item} request={request} index={at} count={count} />}
+              mapStage={item.kind === "map"}
+              stage={item.kind === "map" ? <MapTouch onClaim={claim}>{renderMap?.(item)}</MapTouch> : <Media item={item} request={request} index={at} count={count} />}
             />
           ))}
         </div>

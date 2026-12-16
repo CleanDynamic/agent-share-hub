@@ -1,6 +1,6 @@
 // PV-00 Part 2: the phone walk of design/reference/picture-viewer/openbuilds-picture-viewer-phone.mp4, on the real viewer.
 // 390 × 844, dark: the page, press the first picture, open and close its caption, swipe up through the build's pictures to
-// the Map, pinch the Map, try past the end, swipe down to close. Its frames go to design/audits/pv/films/phone/, beside
+// the Map, pinch the Map and press a tile (its step window opens above the viewer), try past the end, swipe down to close. Its frames go to design/audits/pv/films/phone/, beside
 // design/reference/picture-viewer/pictures/phone-1-page.jpg to phone-7-end.jpg.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -58,6 +58,33 @@ test("picture viewer, phone walk", async ({ browser }) => {
   await swipe(page, -300);
   await expect(viewer.locator(VIEWER.current)).toHaveAttribute("data-viewer-current", String(ITEM_COUNT - 1));
   await frame("end");
+
+  // PV-03: pinch the Map, then press a tile: its step's window opens above the viewer, and closing it returns to the viewer.
+  const map = viewer.locator("[data-viewer-map]");
+  await expect(map).toHaveAttribute("data-zoom", "1");
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number; id: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : points.map((point) => ({ x: point.x, y: point.y, id: point.id })) });
+  const spread = async (from: number, to: number) => {
+    const at = (gap: number) => [{ x: 195 - gap / 2, y: 330, id: 1 }, { x: 195 + gap / 2, y: 330, id: 2 }];
+    await touch("touchStart", at(from));
+    for (let i = 1; i <= 8; i++) await touch("touchMove", at(from + ((to - from) * i) / 8));
+    await touch("touchEnd", []);
+    await page.waitForTimeout(250);
+  };
+  await spread(80, 240);
+  expect(Number(await map.getAttribute("data-zoom"))).toBeGreaterThan(1.5);
+  await frame("map-zoomed");
+  await spread(240, 60);
+  await expect(map).toHaveAttribute("data-zoom", "1");
+  await viewer.locator("[data-tile-id]").first().click();
+  const window = page.locator('[data-testid="full-prompt-window"], [data-testid="part-window"]').first();
+  await expect(window).toBeVisible();
+  await page.waitForTimeout(400);
+  await frame("map-step-window");
+  await page.keyboard.press("Escape");
+  await expect(window).toHaveCount(0);
+  await expect(viewer).toBeVisible();
 
   // Swipe down to close; focus goes back to the picture pressed.
   await swipe(page, 280);
