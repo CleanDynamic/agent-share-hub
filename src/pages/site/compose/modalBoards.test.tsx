@@ -65,7 +65,7 @@ describe("each modal as its board (CA-15b P2)", () => {
   it("Add a result", () => {
     mount(<AddResultDialog open onOpenChange={() => {}} onAdd={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Image or video" }));
-    header("Add a result", "Output of this prompt");
+    header("Add a result", "What this prompt gave");
     const body = screen.getByTestId("modal-body").textContent ?? "";
     expect(inOrder(body, ["Output type", "12 types", "Link", "Image or video", "File", "Model", "Text", "Audio", "Deployed app or website", "Data table", "Sent message", "Change in an external app", "Metric", "Offline outcome", "Images and videos", "0 files", "Drop images or videos", "Select files", "1 optional detail"])).toEqual([]);
     expect(optionalRows()).toEqual([["Caption", "One line"]]);

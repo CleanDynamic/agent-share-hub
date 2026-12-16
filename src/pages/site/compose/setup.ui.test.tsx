@@ -118,7 +118,7 @@ describe("Session window › Setup", () => {
     const { steps, base } = ctx();
     expect(steps.map((step) => step.id)).toEqual(["p1", "p2"]);
     const prompt = resolveView({ ...base, selectedId: "p2" });
-    expect(prompt && "options" in prompt ? prompt.options.map((option) => option.label) : []).toEqual(["Output of 1"]);
+    expect(prompt && "options" in prompt ? prompt.options.map((option) => option.label) : []).toEqual(["Step 1"]);
   });
 });
 

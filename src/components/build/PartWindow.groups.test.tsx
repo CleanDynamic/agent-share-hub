@@ -41,9 +41,9 @@ function open(id: string, nodes: NodeTree[] = tree()) {
 describe("the windows of a group (SW-02 P4)", () => {
   it("lists the tiles sent with a step, each opening its own window", () => {
     const onGo = open("c1");
-    const rows = within(screen.getByTestId("sent-with-rows")).getAllByTestId("part-row");
+    const rows = within(screen.getByTestId("edge-inputs")).getAllByTestId("edge-row");
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
-    expect(screen.getByText("Sent with it")).toBeTruthy();
+    expect(screen.queryByText("Sent with it")).toBeNull();
     fireEvent.click(rows[1]);
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "r1" }));
   });
@@ -57,8 +57,8 @@ describe("the windows of a group (SW-02 P4)", () => {
 
   it("calls a check's files its test cases, numbered inside it", () => {
     open("k1", [node("k1", "eval_run", { tested: "Routes right", passing: "38 of 40" }, 1, null, [node("f1", "document", { step: true, title: "cases.csv" }, 1, "k1")], "Accuracy")]);
-    expect(screen.getByText("Test cases")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByTestId("edge-row").textContent).toContain("test case");
     expect(screen.queryByText("Sent with it")).toBeNull();
-    expect(within(screen.getByTestId("sent-with-rows")).getByTestId("part-row").textContent).toContain("1.2");
+    expect(within(screen.getByTestId("edge-inputs")).getByTestId("edge-row").textContent).toContain("1.2");
   });
 });

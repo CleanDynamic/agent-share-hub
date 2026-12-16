@@ -65,7 +65,7 @@ describe("SW-03a P6: a tile's address", () => {
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Back to Step 1" })));
     const group = await screen.findByRole("dialog");
     expect(group.textContent).toContain("Plan the ticket router");
-    expect(group.textContent).toContain("Sent with it");
+    expect(within(group).getByTestId("edge-inputs").textContent).toContain("sent with the prompt");
     expect(within(group).queryByTestId("back-to-step")).toBeNull();
   });
 

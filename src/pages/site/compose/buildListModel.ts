@@ -15,7 +15,7 @@ import { sourceSessions, type SourceSession } from "./sourcesModel";
 export interface ListSuggestion {
   stepId: string;
   use: Use;
-  /** "Output of 1 · Brand brief". */
+  /** "Step 1 · Brand brief". */
   label: string;
   /** "38 words match". */
   reason: string;

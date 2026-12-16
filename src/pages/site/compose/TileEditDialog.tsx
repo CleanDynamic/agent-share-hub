@@ -33,6 +33,8 @@ import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
+import { EditEdges } from "./editEdges";
+import { EDGES_COPY } from "@/lib/build/stepEdges";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
 import { Block, type WindowNav } from "./modalRecipes";
@@ -80,6 +82,8 @@ export interface TileEditDialogProps {
   /** WD-01: the build's steps and sessions, for the place line and the neighbours. Absent: the header has neither. */
   steps?: readonly Step[];
   groups?: readonly SessionGroup[];
+  /** WD-04: file and tool names by node id, so Inputs and Outputs read the pieces as the tile's tabs do. */
+  names?: Readonly<Record<string, string>>;
   /** WD-01: previous or next: open that tile's window. Absent: no arrows. */
   onNavigate?: (id: string) => void;
 }
@@ -156,8 +160,7 @@ function inputs(view: Extract<DetailsView, { uses: readonly unknown[] }>, h: Det
   return (
     <>
       <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={h} />
-      {makes ? <MakesBlock id={view.id} rows={"makes" in view ? view.makes : []} phone={phone} handlers={h} /> : null}
-      <GoesBlock rows={view.goesInto} />
+      {makes ? <MakesBlock id={view.id} rows={"makes" in view ? view.makes : []} phone={phone} handlers={h} /> : <GoesBlock id={view.id} rows={view.goesInto} />}
     </>
   );
 }
@@ -182,7 +185,7 @@ function ToolEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
         after: () => (
           <>
             <ToolsUsedBlock toolsUsed={view.toolsUsed ?? []} />
-            <GoesBlock rows={view.usedBy} label="Used by" />
+            <GoesBlock rows={view.usedBy} label={EDGES_COPY.outputs} />
             <RuntimeBlocks view={view} phone={phone} handlers={h} />
           </>
         ),
@@ -274,7 +277,7 @@ function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<
         after: () => (
           <>
             <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={h} />
-            <GoesBlock rows={view.goesInto} />
+            <GoesBlock id={view.id} rows={view.goesInto} />
           </>
         ),
       }}
@@ -525,12 +528,15 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 
 /** The window for the selected tile, in edit mode. */
 export function TileEditDialog(props: TileEditDialogProps) {
-  const { view, steps, groups, onNavigate } = props;
+  const { view, steps, groups, names, onNavigate } = props;
   const place = useMemo(() => ({ steps, groups, onNavigate }), [steps, groups, onNavigate]);
+  const edges = useMemo(() => ({ steps, names }), [steps, names]);
   if (!view) return null;
   return (
     <EditPlace.Provider value={place}>
-      <TileEditWindow {...props} view={view} />
+      <EditEdges.Provider value={edges}>
+        <TileEditWindow {...props} view={view} />
+      </EditEdges.Provider>
     </EditPlace.Provider>
   );
 }

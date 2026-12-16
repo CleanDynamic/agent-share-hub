@@ -931,10 +931,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session }];
     return out;
   }, [view.built]);
+  const windowOutputs = view.map ? outputsOfFiles(raw, view.map.files) : undefined;
   const listProps: BuildListProps = {
     reader: true,
     // SW-02 P2: the files each step made, under it, numbered in its group.
-    outputs: view.map ? outputsOfFiles(raw, view.map.files) : undefined,
+    outputs: windowOutputs,
     // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
     built: builtList,
     setupEntries: view.setup,
@@ -1071,6 +1072,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         openId={open}
         mode="reader"
         names={names}
+        outputs={windowOutputs}
         renderBefore={(step) => {
           const entry = flat.get(step.id);
           return entry && hasBeforeYouSend(entry) ? <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={setOpen} /> : null;
@@ -1091,6 +1093,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         steps={raw}
         groups={view.groups ?? []}
         names={names}
+        outputs={windowOutputs}
         open={part}
         fromPost={fromPost}
         onBackToPost={back}

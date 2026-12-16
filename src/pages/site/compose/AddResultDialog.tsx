@@ -52,7 +52,7 @@ import { ToolPicker } from "./ToolPicker";
 
 export const RESULT_DIALOG_COPY = {
   title: "Add a result",
-  subtitle: "Output of this prompt",
+  subtitle: "What this prompt gave",
   outputType: "Output type",
   types: (n: number) => `${n} types`,
   files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`,

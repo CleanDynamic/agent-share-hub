@@ -101,11 +101,13 @@ describe("read", () => {
     const { sections } = readSections(tileView("prompt", "full"), buildFacts);
     const uses = sections.find((section) => section.key === "uses")?.value;
     expect(uses).toMatchObject({ type: "links", count: "2 steps" });
+    expect(sections.find((section) => section.key === "uses")?.label).toBe("Inputs");
     if (uses?.type !== "links") throw new Error("links");
     expect(uses.items[0]).toMatchObject({ id: "p2", badge: "2", name: "Write the menu", kind: "Prompt", value: "Session 1" });
-    const goes = sections.find((section) => section.key === "goesInto")?.value;
+    // WD-04: the files it makes and the steps that take it in are one section, Outputs.
+    const goes = sections.find((section) => section.key === "outputs")?.value;
     if (goes?.type !== "links") throw new Error("links");
-    expect(goes.items.map((item) => item.name)).toEqual(["Check the prices", "Result"]);
+    expect(goes.items.slice(-2).map((item) => item.name)).toEqual(["Check the prices", "Result"]);
   });
 
   it("reads a tool's permission and a team's pattern", () => {

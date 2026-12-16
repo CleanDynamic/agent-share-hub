@@ -5,6 +5,8 @@
 
 import { useState } from "react";
 
+import { linkRow, stepOfTab } from "@/components/build/edgeLink";
+
 import { MAX_ROWS, TAB_HEIGHT, TAB_OUTSIDE, TAB_STEP, tabRows, type EdgeTab } from "@/lib/build/edgeStack";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO } from "@/lib/theme/type";
@@ -65,10 +67,26 @@ function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void 
       data-open={open ? "true" : "false"}
       title={full}
       aria-label={full}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={(event) => {
+        setOpen(true);
+        const step = stepOfTab(event.currentTarget);
+        if (step) linkRow(step, tab.key, true);
+      }}
+      onMouseLeave={(event) => {
+        setOpen(false);
+        const step = stepOfTab(event.currentTarget);
+        if (step) linkRow(step, tab.key, false);
+      }}
+      onFocus={(event) => {
+        setOpen(true);
+        const step = stepOfTab(event.currentTarget);
+        if (step) linkRow(step, tab.key, true);
+      }}
+      onBlur={(event) => {
+        setOpen(false);
+        const step = stepOfTab(event.currentTarget);
+        if (step) linkRow(step, tab.key, false);
+      }}
       onClick={(event) => {
         event.stopPropagation();
         if (selects && tab.open) onSelect?.(tab.open);

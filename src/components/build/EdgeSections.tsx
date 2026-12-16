@@ -1,0 +1,150 @@
+/* WD-04 Part 2: Inputs and Outputs, the tabs on a tile's top and bottom edges as sections of its window (WD README Decisions 6
+   and 7). Both read `stepEdgesOf`, the one function the tile's tabs read, so a row and its tab never disagree. A row is the tab at
+   its larger size (20px high, 12px mono, in its colour), then the place ("1.2 · Dataset") at meta size under it. A reader's row
+   opens that piece and ends in a chevron; a builder's has Remove. */
+
+import { useId, type ReactNode } from "react";
+
+import { useResolvedTheme } from "@/contexts/ThemeContext";
+import { EDGES_COPY, stepsWords, type EdgeRow } from "@/lib/build/stepEdges";
+import { ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
+import { r } from "@/lib/theme/radius";
+import { t } from "@/lib/theme/tokens";
+import { DM_MONO, textStep } from "@/lib/theme/type";
+import { fileInk } from "@/pages/site/compose/canvasRecipes";
+import { SECTION_TITLE, TextLink } from "@/pages/site/compose/modalRecipes";
+import { text } from "@/pages/site/compose/refinedStyles";
+
+import { linkTab } from "./edgeLink";
+
+const TAB_HIGH = 20;
+
+/** The tab at its larger size: the name in its colour, outlined in it. */
+export function RowTab({ name, ink }: { name: string; ink: string }) {
+  return (
+    <span
+      data-tag=""
+      style={{ display: "inline-flex", alignItems: "center", height: TAB_HIGH, padding: "0 8px", borderRadius: r.control, boxShadow: `inset 0 0 0 1px ${ink}`, fontFamily: DM_MONO, fontSize: 12, lineHeight: `${TAB_HIGH}px`, color: ink, whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", alignSelf: "flex-start" }}
+    >
+      {name}
+    </span>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flexShrink: 0, color: t.label }}>
+      <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+interface RowProps {
+  stepId: string;
+  row: EdgeRow;
+  line: string;
+  phone: boolean;
+  /** A reader's row opens the piece. */
+  onOpen?: (id: string) => void;
+  /** A builder's row has Remove. */
+  onRemove?: (row: EdgeRow) => void;
+}
+
+function Row({ stepId, row, line, phone, onOpen, onRemove }: RowProps) {
+  const theme = useResolvedTheme();
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  const ink = fileInk(row.order, theme);
+  const body = (
+    <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flexGrow: 1, alignItems: "flex-start" }}>
+      <RowTab name={row.name} ink={ink} />
+      <span style={text(textStep.meta, 400, t.label)}>{line}</span>
+    </span>
+  );
+  const link = { onMouseEnter: () => linkTab(stepId, row.key, true), onMouseLeave: () => linkTab(stepId, row.key, false), onFocus: () => linkTab(stepId, row.key, true), onBlur: () => linkTab(stepId, row.key, false) };
+  const frame = { minHeight: phone ? 48 : 44, padding: "8px 0", display: "flex", alignItems: "center", gap: 12, borderBottom: `1px solid ${t.hairlineModule}` } as const;
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        data-edge-row={row.key}
+        data-edge-of={stepId}
+        data-testid="edge-row"
+        onClick={() => onOpen(row.open)}
+        {...handlers}
+        {...link}
+        style={{ ...frame, width: "100%", border: "none", borderBottom: frame.borderBottom, background: state.pressed ? t.well : state.hovered ? t.tile : "transparent", textAlign: "left", cursor: "pointer", borderRadius: 0, ...ring(state.focusVisible) }}
+      >
+        {body}
+        <Chevron />
+      </button>
+    );
+  }
+  return (
+    <div data-edge-row={row.key} data-edge-of={stepId} data-testid="edge-row" tabIndex={-1} onMouseEnter={link.onMouseEnter} onMouseLeave={link.onMouseLeave} onFocus={link.onFocus} onBlur={link.onBlur} style={frame}>
+      {body}
+      {onRemove && row.use ? (
+        <TextLink phone={phone} aria-label={`${EDGES_COPY.remove} ${row.name}`} onClick={() => onRemove(row)}>
+          {EDGES_COPY.remove}
+        </TextLink>
+      ) : null}
+    </div>
+  );
+}
+
+function Head({ label, count, id, action }: { label: string; count: number; id: string; action?: ReactNode }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 28 }}>
+      <h3 id={id} data-section-head="" style={{ ...SECTION_TITLE, flexGrow: 1, minWidth: 0 }}>
+        {label}
+        <span>{` · ${count}`}</span>
+      </h3>
+      {action}
+    </div>
+  );
+}
+
+export interface InputsProps {
+  stepId: string;
+  rows: readonly EdgeRow[];
+  phone: boolean;
+  onOpen?: (id: string) => void;
+  onRemove?: (row: EdgeRow) => void;
+  /** A builder's "Add an input": the control that picks one, drawn on the head's right. */
+  add?: ReactNode;
+}
+
+/** "Inputs · 3", one row per top tab, in the tab's order. Left out when there are none and nothing can be added. */
+export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add }: InputsProps) {
+  const id = useId();
+  if (rows.length === 0 && !add) return null;
+  return (
+    <section data-testid="edge-inputs" aria-labelledby={id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <Head id={id} label={EDGES_COPY.inputs} count={rows.length} action={add} />
+      {rows.map((row) => (
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={row.sent ? [row.place, row.how ?? EDGES_COPY.sentWith].join(" · ") : row.place} />
+      ))}
+    </section>
+  );
+}
+
+export interface OutputsProps {
+  stepId: string;
+  rows: readonly EdgeRow[];
+  phone: boolean;
+  onOpen?: (id: string) => void;
+}
+
+/** "Outputs · 2", one row per bottom tab: where it is used, or "Made here" when nothing takes it in. */
+export function OutputsSection({ stepId, rows, phone, onOpen }: OutputsProps) {
+  const id = useId();
+  if (rows.length === 0) return null;
+  return (
+    <section data-testid="edge-outputs" aria-labelledby={id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <Head id={id} label={EDGES_COPY.outputs} count={rows.length} />
+      {rows.map((row) => (
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={row.usedIn.length > 0 ? onOpen : undefined} line={row.usedIn.length > 0 ? `${row.place} · ${EDGES_COPY.usedIn(stepsWords(row.usedIn))}` : `${row.place} · ${EDGES_COPY.madeHere}`} />
+      ))}
+    </section>
+  );
+}

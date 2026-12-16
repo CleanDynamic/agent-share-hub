@@ -74,7 +74,11 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 
 import { JOB_COPY } from "@/lib/build/teamFields";
 import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
-import { BackToNote, FromPostNote, PartOfSection, SentWithSection } from "./PartWindow";
+import { InputsSection, OutputsSection } from "./EdgeSections";
+import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
+import { stepEdgesOf } from "@/lib/build/stepEdges";
+import { refTo } from "@/lib/build/thread";
+import { EditEdges } from "@/pages/site/compose/editEdges";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
@@ -96,8 +100,10 @@ export interface FullPromptWindowProps {
   onGo?: (to: string) => void;
   /** The build's sessions, for the "Session {n} · {tool}" chips. */
   groups?: readonly SessionGroup[];
-  /** File and tool names, by node id, for the Uses chips. */
+  /** File and tool names, by node id, for the Inputs rows. */
   names?: Readonly<Record<string, string>>;
+  /** WD-04: the files each step made, by step id, as the List draws them under it: the window's Outputs say "Made here" or where they are used. */
+  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
   /** CA-05 P1, maker mode: save the words a reader changes in a prompt; an empty list takes them off. */
   onChanges?: (id: string, ranges: ChangeRange[]) => void;
   /** CA-12 P12, maker mode: save what came back for a prompt; an empty text takes it off. */
@@ -213,18 +219,17 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const uses = step.uses.filter((use) => !(use.kind === "file" && attached.has(use.node_id))).flatMap((use) => {
     if (use.kind === "output") {
       const from = all.find((candidate) => candidate.id === use.node_id);
-      return from ? [{ key: `${use.kind}:${use.node_id}`, label: `Output of ${from.number} · ${stepTitle(from)}`, paste: `Paste in: what step ${from.number} gave you` }] : [];
+      return from ? [{ key: `${use.kind}:${use.node_id}`, label: stepTitle(from), paste: `Paste in: what step ${from.number} gave you` }] : [];
     }
     const name = names[use.node_id];
     return name ? [{ key: `${use.kind}:${use.node_id}`, label: name, paste: use.kind === "file" ? `Attach ${name}` : null }] : [];
   });
-  const goesInto = all.filter((candidate) => candidate.id !== step.id && candidate.uses.some((use) => use.kind === "output" && use.node_id === step.id));
   const before = uses.flatMap((use) => (use.paste ? [use.paste] : []));
   // SW-01 P4: in a chat harness's session, a prompt continues the chat after the prompt before it.
   const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
   const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
   const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
-  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, goesInto, before, group, inSession, sessionTotal: sessionPrompts.length };
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, before, group, inSession, sessionTotal: sessionPrompts.length };
 }
 
 /* ── the refined look (UI-P94) ── */
@@ -233,23 +238,6 @@ const geist = (size: number, weight: 400 | 500, color: string): CSSProperties =>
 
 
 /** A reference: the tile's fill and edge, 22 high, radius 4, 11.5. */
-const refChip: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: space[2],
-  height: size.tag,
-  padding: `0 ${space[2]}px`,
-  boxSizing: "border-box",
-  borderRadius: r.chip,
-  background: t.tile,
-  border: `1px solid ${t.tileBorder}`,
-  ...geist(11.5, 400, t.text),
-  whiteSpace: "nowrap",
-  maxWidth: "100%",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-};
-
 /**
  * The global field rule paints every input with `--recess` and a border, marked important; the title's input sits in
  * a well of its own, so it is drawn bare the only way that outranks the rule: an important inline declaration.
@@ -582,7 +570,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
   const markable = mode === "maker" && onChanges && !isInstructions(step) && picked !== null && (existing !== null || picked.end > picked.start);
   const textRef = useRef<HTMLDivElement>(null);
-  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, goesInto, before, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
+  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, before, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
 
   // Opening puts focus on the text box.
   useEffect(() => {
@@ -604,13 +592,36 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
   /** SW-10: Sent with it and Part of. A builder reads them under the words; a reader where CS-04 put them, under the response. */
   const sentWithBlock =
-    step.sentWith?.length || (step.inside && step.number.includes(".")) ? (
+    step.inside && step.number.includes(".") ? (
       <Block>
-        <SentWithSection step={step} onGo={props.onGo} />
         <PartOfSection step={step} steps={props.steps} onGo={props.onGo} />
       </Block>
     ) : null;
-  const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length || ((uses.length > 0 || goesInto.length > 0) && !(maker && props.details));
+  /* WD-04: Inputs and Outputs are the tile's tabs, read by `stepEdgesOf`. A tile sent with the prompt is an input row, so "Sent with
+     it" is not a section of its own; "Part of Step n" stays, because Inputs does not say which step a nested tile belongs to. */
+  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []);
+  const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo({ kind: "node", id })) : undefined;
+  const editsDetails = maker && step.kind === "prompt" && props.details && props.handlers;
+  const editView = editsDetails ? props.details?.(step.id) : null;
+  const inputsBlock = edges ? (
+    editsDetails && editView ? (
+      <PromptEdits key={`inputs-${step.id}`} part="inputs" view={editView} handlers={props.handlers as PromptEditHandlers} phone={phone} />
+    ) : edges.inputs.length > 0 ? (
+      <Block noRule>
+        <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={mode === "reader" ? openPiece : undefined} />
+      </Block>
+    ) : null
+  ) : null;
+  const outputsBlock = edges ? (
+    editsDetails && editView ? (
+      <PromptEdits key={`outputs-${step.id}`} part="outputs" view={editView} handlers={props.handlers as PromptEditHandlers} phone={phone} />
+    ) : edges.outputs.length > 0 ? (
+      <Block>
+        <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} />
+      </Block>
+    ) : null
+  ) : null;
+  const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length;
 
   return (
     /* The global field rule makes a field inherit its size on a computer, so the window sets the fields' 13 here. */
@@ -672,8 +683,10 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         {readerKit ? <CreditLine credit={step.credit} /> : null}
         {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
       </WindowHeader>
+      <EditEdges.Provider value={{ steps: props.steps, names: props.names }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
+          {inputsBlock}
           {mode === "reader" && step.attachments?.length && step.attachmentsAt !== "after" ? (
             <Block noRule>
               <ReaderAttachmentStrip attachments={step.attachments} phone={phone} />
@@ -734,13 +747,14 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} phone={phone} /> : null}
           {mode === "reader" ? sentWithBlock : null}
+          {outputsBlock}
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);
               // F37: the session the prompt sits in, so Model can read the session's model; a legacy group of typed prompts is no session.
               const session = group && groupKind(group) !== "legacy" ? { tool: group.tool ?? null, model: group.model ?? null } : null;
-              return view ? <PromptEdits key={`edits-${step.id}`} view={view} handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
+              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
             })()
           ) : null}
           {extras ? (
@@ -750,22 +764,6 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                 <p data-testid="changes-line" style={{ ...quiet, margin: 0 }}>
                   {changesLine(step.changes.length)}
                 </p>
-              ) : null}
-              {(uses.length > 0 || goesInto.length > 0) && !(maker && props.details) ? (
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                  {uses.length > 0 ? <span style={quiet}>Uses</span> : null}
-                  {uses.map((use) => (
-                    <span key={use.key} style={refChip}>
-                      {use.label}
-                    </span>
-                  ))}
-                  {goesInto.length > 0 ? <span style={{ ...quiet, marginLeft: uses.length > 0 ? 8 : 0 }}>Used by</span> : null}
-                  {goesInto.map((to) => (
-                    <span key={to.id} style={refChip}>
-                      {to.number} · {stepTitle(to)}
-                    </span>
-                  ))}
-                </div>
               ) : null}
             </Block>
           ) : null}
@@ -786,6 +784,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} inSession={sessionLine} /> : null}
         </div>
       </ModalInset.Provider>
+      </EditEdges.Provider>
       {/* WD-01 (Decision 4): left, "Saved" for the builder or the comment count for a reader; right, one unfilled action: Done for
           the builder, Suggest an edit (Edit for the build's builder) for a reader. On a phone Back and Next stay. */}
       <WindowFooter

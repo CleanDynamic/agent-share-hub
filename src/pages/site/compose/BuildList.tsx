@@ -49,7 +49,7 @@ import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { tabsReach, type EdgeTab } from "@/lib/build/edgeStack";
 import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
-import { stepsNote } from "@/lib/build/stepsNote";
+import { stepEdgesOf, topTabsOf, bottomTabsOf } from "@/lib/build/stepEdges";
 import { EdgeTabs } from "@/pages/site/build/EdgeTabs";
 import { MOMENT_MAP } from "@/pages/site/build/momentMapRecipes";
 import { fileInk } from "./canvasRecipes";
@@ -1291,7 +1291,7 @@ function UsesRow({
 function GoesInto() {
   return (
     <>
-      <Quiet>Used by</Quiet>
+      <Quiet>Outputs</Quiet>
       <Pill tone="evidence">Result</Pill>
     </>
   );
@@ -2812,31 +2812,7 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
   );
 }
 
-/* ── MV-03: what a step takes in, on its edges ── */
-
-const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
-
-/** Where one use stands as a tab: the name of what it takes and the step that made it. An attachment is drawn in the prompt's strip, so it gets none. */
-function tabOfUse(use: Step["uses"][number], user: Step, props: Pick<BuildListProps, "steps" | "names">): { name: string; maker: Step | null } | null {
-  if (use.kind === "file" && (user.attachments ?? []).some((attachment) => attachment.id === use.node_id)) return null;
-  const maker = everyStep(props.steps).find((one) => one.id === use.node_id) ?? null;
-  const name = use.kind === "output" ? (maker ? stepTitle(maker) : null) : (props.names[use.node_id] ?? null);
-  return name ? { name, maker } : null;
-}
-
-/** Each thing taken in, by its place in the order the List first takes it in: its colour, the same as the Map's for one build. */
-const takenOrders = new WeakMap<readonly Step[], Map<string, number>>();
-function takenOrderOf(props: Pick<BuildListProps, "steps" | "names">): Map<string, number> {
-  const known = takenOrders.get(props.steps);
-  if (known) return known;
-  const order = new Map<string, number>();
-  for (const one of everyStep(props.steps)) for (const use of one.uses) if (!order.has(use.node_id) && tabOfUse(use, one, props)) order.set(use.node_id, order.size);
-  takenOrders.set(props.steps, order);
-  return order;
-}
-
-/** "Steps 4–6 and 9" where the numbers are whole; a nested step's number ("3.1") as it is. */
-const stepsWords = (numbers: readonly string[]) => (numbers.every((n) => /^\d+$/.test(n)) ? stepsNote(numbers.map(Number)) : `Step${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}`);
+/* ── MV-03: what a step takes in, on its edges. WD-04: read by `stepEdgesOf`, the one function the windows read too. ── */
 
 /**
  * A step's inputs as tabs centred on its top edge, each naming the file or the step it came from. A step whose output a later
@@ -2846,35 +2822,17 @@ const stepsWords = (numbers: readonly string[]) => (numbers.every((n) => /^\d+$/
 function UsesTabs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
   const onMap = useOnMap();
   const theme = useResolvedTheme();
-  const top: EdgeTab[] = [];
-  const bottom: EdgeTab[] = [];
+  let top: EdgeTab[] = [];
+  let bottom: EdgeTab[] = [];
   if (!onMap) {
-    const order = takenOrderOf(props);
-    const ink = (id: string) => fileInk(order.get(id) ?? 0, theme);
-    for (const use of step.uses) {
-      const tab = tabOfUse(use, step, props);
-      if (tab) top.push({ key: `u-${use.node_id}`, name: tab.name, note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null, colour: ink(use.node_id), open: use.node_id });
-    }
-    const users = new Map<string, { name: string; numbers: string[]; ids: string[] }>();
-    for (const user of everyStep(props.steps)) {
-      if (user.id === step.id) continue;
-      for (const use of user.uses) {
-        if (use.node_id !== step.id) continue;
-        const tab = tabOfUse(use, user, props);
-        if (!tab) continue;
-        const got = users.get(use.node_id) ?? { name: tab.name, numbers: [], ids: [] };
-        if (!got.numbers.includes(user.number)) {
-          got.numbers.push(user.number);
-          got.ids.push(user.id);
-        }
-        users.set(use.node_id, got);
-      }
-    }
-    for (const [id, got] of users) bottom.push({ key: `m-${id}`, name: got.name, note: MOMENT_MAP_COPY.usedInSteps(stepsWords(got.numbers)), colour: ink(id), open: got.ids[0] });
+    const ink = (order: number) => fileInk(order, theme);
+    const edges = stepEdgesOf(step, props);
+    top = topTabsOf(edges.inputs, ink);
+    bottom = bottomTabsOf(edges.outputs, ink);
   }
   if (top.length === 0 && bottom.length === 0) return <>{children}</>;
   return (
-    <div data-uses-tabs-wrap="" style={{ position: "relative", marginTop: tabsReach(top.length) + (top.length > 0 ? 2 : 0), marginBottom: tabsReach(bottom.length) + (bottom.length > 0 ? 4 : 0) }}>
+    <div data-uses-tabs-wrap="" data-edge-step={step.id} style={{ position: "relative", marginTop: tabsReach(top.length) + (top.length > 0 ? 2 : 0), marginBottom: tabsReach(bottom.length) + (bottom.length > 0 ? 4 : 0) }}>
       {top.length > 0 ? <EdgeTabs edge="top" label={MOMENT_MAP_COPY.uses} inset={MOMENT_MAP.tab.listInset} tabs={top} onSelect={props.onSelect} /> : null}
       {children}
       {bottom.length > 0 ? <EdgeTabs edge="bottom" label={MOMENT_MAP_COPY.usedIn} inset={MOMENT_MAP.tab.listInset} tabs={bottom} onSelect={props.onSelect} /> : null}
