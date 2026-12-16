@@ -1,0 +1,178 @@
+// Overlays for the route and custom-tools proposal, drawn into the real composer and build page.
+(() => {
+  const C = { txt: "#EDEFEC", txt2: "#A4AAA5", mute: "rgb(140,147,142)", panel: "rgb(27,31,28)", line: "rgb(42,47,43)", well: "rgb(18,21,19)", btn: "rgb(36,41,37)", sel: "rgb(200,205,200)", acc: "#6BE2A0" };
+  const LOBE = "/node_modules/@lobehub/icons-static-svg/icons/";
+  const FILES = { higgsfield: "/src/assets/tool-logos/higgsfield.svg" };
+  const el = (tag, css, kids) => { const e = document.createElement(tag); if (css) e.style.cssText = css; for (const k of [].concat(kids || [])) e.append(k instanceof Node ? k : document.createTextNode(String(k))); return e; };
+  const logo = (key, size = 16) => {
+    if (!key) return el("span", `display:inline-block;width:${size}px;height:${size}px`);
+    if (key.startsWith("@")) return el("span", `display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:4px;background:${C.btn};color:${C.txt2};font:500 ${Math.round(size * 0.5)}px var(--font-ui);flex:none`, key.slice(1));
+    const url = FILES[key] || `${LOBE}${key}.svg`;
+    if (key.endsWith("-color")) { const i = el("img", `width:${size}px;height:${size}px;flex:none;display:block`); i.src = url; return i; }
+    return el("span", `display:inline-block;width:${size}px;height:${size}px;flex:none;background:currentColor;-webkit-mask:url(${url}) center/contain no-repeat;mask:url(${url}) center/contain no-repeat`);
+  };
+  const tag = (t) => el("span", `font:500 11px/15px var(--font-data);color:${C.txt2};border:1px solid ${C.line};border-radius:4px;padding:0 4px;letter-spacing:.02em`, t);
+  const chev = () => el("span", `color:${C.mute};margin:0 2px`, "›");
+  const piece = (k, name, extra) => el("span", "display:inline-flex;align-items:center;gap:6px", [logo(k, 16), el("span", "", name)].concat(extra || []));
+  const route = (parts, css = "") => { const r = el("div", `display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:400 13px/18px var(--font-ui);color:${C.txt2};${css}`); parts.forEach((p, i) => { r.append(i ? el("span", "display:inline-flex;align-items:center;gap:6px;white-space:nowrap", [chev(), p]) : el("span", "white-space:nowrap;display:inline-flex", [p])); }); return r; };
+  const leaf = (t, root = document) => [...root.querySelectorAll("*")].find((e) => e.children.length === 0 && (e.textContent || "").trim() === t);
+  const setText = (from, to, root) => { const e = leaf(from, root); if (e) e.textContent = to; return e; };
+  const lca = (a, b) => { let x = a; while (x && !x.contains(b)) x = x.parentElement; return x; };
+  const field = (txt, opts = {}) => el("div", `height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;background:${C.well};border:1px solid ${opts.focus ? C.sel : C.line};border-radius:6px;font:400 13px var(--font-ui);color:${opts.ph ? C.mute : C.txt};min-width:0;overflow:hidden;white-space:nowrap`, [].concat(opts.logo ? [logo(opts.logo, 16)] : []).concat([txt]));
+  const seg = (items, on) => el("div", "display:flex;gap:8px;flex-wrap:wrap", items.map((t) => el("span", `height:32px;display:inline-flex;align-items:center;padding:0 12px;border-radius:6px;font:500 13px var(--font-ui);color:${C.txt};background:${t === on ? "transparent" : C.btn};border:1px solid ${t === on ? C.sel : "transparent"}`, t)));
+  const row = (label, ctl, top) => el("div", `display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:${top ? "start" : "center"};padding:10px 0`, [el("span", `font:400 15px/20px var(--font-ui);color:${C.txt};${top ? "padding-top:6px" : ""}`, label), ctl]);
+  const plus = () => el("span", `width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:${C.txt2};font:400 18px/1 var(--font-ui)`, "+");
+
+  // the dialog's question screen: eyebrow, title, body and footer
+  function dialogParts() {
+    const d = document.getElementById("rtclone") || document.querySelector('[role="dialog"]');
+    const eyebrow = [...d.querySelectorAll("*")].find((e) => e.children.length === 0 && /^Add a tool · Question/.test((e.textContent || "").trim()));
+    const title = d.querySelector("h2") || [...d.querySelectorAll("*")].find((e) => e.children.length === 0 && /\?$/.test((e.textContent || "").trim()));
+    return { d, eyebrow, title };
+  }
+  // replace the body of the connection screen (between title and footer) with new rows
+  function replaceBody(nodes) {
+    const { d } = dialogParts();
+    const a = leaf("Connection method", d), b = leaf("Where the server ran", d);
+    const body = lca(a, b);
+    body.replaceChildren(el("div", "padding:4px 24px 12px", nodes));
+    return body;
+  }
+
+  const RT = {
+    clone() { const d = document.querySelector('[role="dialog"]'); const c = d.cloneNode(true); c.id = "rtclone"; d.style.visibility = "hidden"; d.after(c); const mb = c.querySelector('[data-testid="modal-body"]'); if (mb) { mb.style.flex = "0 1 auto"; mb.style.overflowY = "visible"; } },
+    unclone() { document.getElementById("rtclone")?.remove(); const d = document.querySelector('[role="dialog"]'); if (d) d.style.visibility = ""; },
+    C, el, logo, tag, route, piece, leaf,
+    // 1. the picker takes Higgsfield and offers servers that are not listed
+    picker() {
+      const { d } = dialogParts();
+      setText("Which app?", "Which tool?", d); setText("App", "Tool", d); setText("Select an app", "Select a tool", d); setText("Add a tool · Question 1 of 5", "Add a tool · Question 1 of 6", d);
+      const note = leaf("Higgsfield is an AI tool. Add it to a session or a prompt.");
+      const box = note.parentElement; note.style.display = "none";
+      const opt = (k, name, sub, on) => el("div", `display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;${on ? `background:${C.btn};` : ""}`, [typeof k === "string" ? logo(k, 20) : k, el("div", "display:flex;flex-direction:column", [el("span", `font:400 15px/20px var(--font-ui);color:${C.txt}`, name)].concat(sub ? [el("span", `font:400 13px/16px var(--font-ui);color:${C.mute}`, sub)] : []))]);
+      box.append(
+        opt("higgsfield", "Higgsfield", "Video and image · MCP, API, CLI", true),
+        el("div", `height:1px;background:${C.line};margin:4px 6px`),
+        opt(plus(), "Add another MCP server"),
+        opt(el("span", `width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:${C.txt2};font:500 11px var(--font-data)`, "{ }"), "Paste an MCP config"),
+      );
+    },
+    // 2. how it was connected, with the server named
+    connection() {
+      const { eyebrow } = dialogParts(); eyebrow.textContent = "Add a tool · Question 2 of 6";
+      const d = dialogParts().d;
+      const remote = leaf("Remote (HTTP)", d); const rb = remote.closest("button") || remote.parentElement; rb.style.background = "transparent"; rb.style.border = `1px solid ${C.sel}`;
+      const body = lca(leaf("Connection method", d), leaf("Where the server ran", d));
+      body.append(el("div", "padding:0 24px 8px", row("Which server", el("div", "display:flex;flex-direction:column;gap:6px", [field("Higgsfield's own · mcp.higgsfield.ai", { logo: "higgsfield" }), el("span", `font:400 13px var(--font-ui);color:${C.mute}`, "Or another: paste its link, npm package or repo")]))));
+    },
+    // 3. which models the tool ran
+    models() {
+      const { eyebrow, title } = dialogParts(); eyebrow.textContent = "Add a tool · Question 3 of 6"; title.textContent = "Which models did it run?";
+      const chip = (k, n, on) => el("span", `height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;font:400 13px var(--font-ui);color:${C.txt};border:1px solid ${on ? C.sel : C.line};white-space:nowrap;overflow:hidden`, [logo(k, 16), n]);
+      replaceBody([
+        el("div", `font:500 13px/16px var(--font-ui);color:${C.txt2};margin:4px 0 10px`, "Higgsfield runs 15 models"),
+        el("div", "display:grid;grid-template-columns:repeat(2,1fr);gap:8px", [chip("bytedance-color", "Seedance 2.5", true), chip("kling-color", "Kling 3.0 Omni"), chip("google-color", "Nano Banana Pro"), chip("deepmind-color", "Veo 3.1"), chip("higgsfield", "Soul 2.0"), chip("bytedance-color", "Seedream 5.0 Pro")]),
+        el("span", `display:block;margin:10px 4px 4px;font:400 13px var(--font-ui);color:${C.txt};text-decoration:underline;text-underline-offset:3px`, "Show all 15"),
+        row("Another model", field("Type a model name", { ph: true })),
+      ]);
+    },
+    // 4. a server that is not listed
+    customServer() {
+      const { eyebrow, title } = dialogParts(); eyebrow.textContent = "Add a tool · Question 1 of 6"; title.textContent = "Which MCP server?";
+      replaceBody([
+        row("Name", field("Blender MCP", { logo: "@BL" })),
+        row("Link", field("github.com/ahujasid/blender-mcp")),
+        row("Where it ran", seg(["Local (stdio)", "Remote (HTTP)"], "Local (stdio)")),
+        row("Made by", seg(["Blender", "Someone else"], "Someone else")),
+      ]);
+      const d = dialogParts().d; const skip = leaf("Skip", d); if (skip) (skip.closest("button") || skip).style.visibility = "hidden";
+    },
+    // 5. a pasted config, keys removed
+    pasteConfig() {
+      const { eyebrow, title } = dialogParts(); eyebrow.textContent = "Add a tool"; title.textContent = "Paste an MCP config";
+      const json = `{ "mcpServers": {\n  "higgsfield": {\n    "url": "https://mcp.higgsfield.ai" },\n  "blender": {\n    "command": "uvx", "args": ["blender-mcp"] },\n  "replicate": {\n    "command": "npx", "args": ["-y", "replicate-mcp"],\n    "env": { "REPLICATE_API_TOKEN": "r8_9fKq…" } }\n} }`;
+      const found = (k, n, how) => el("div", `display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid ${C.line}`, [logo(k, 18), el("span", `font:400 15px/20px var(--font-ui);color:${C.txt};min-width:110px`, n), el("span", `font:400 13px var(--font-ui);color:${C.mute}`, how)]);
+      replaceBody([
+        el("pre", `margin:0 0 14px;padding:12px 14px;background:${C.well};border:1px solid ${C.line};border-radius:8px;font:400 11px/17px var(--font-data);color:${C.txt2};white-space:pre;overflow:hidden`, json),
+        el("div", `font:500 13px/16px var(--font-ui);color:${C.txt2};margin-bottom:4px`, "3 servers"),
+        found("higgsfield", "Higgsfield", "Remote (HTTP) · listed"),
+        found("@BL", "blender", "Local (stdio) · uvx blender-mcp"),
+        found("replicate", "Replicate", "Local (stdio) · npx replicate-mcp · listed"),
+        el("div", `font:400 13px/18px var(--font-ui);color:${C.mute};padding-top:10px;border-top:1px solid ${C.line}`, "Not saved: the value of REPLICATE_API_TOKEN."),
+      ]);
+      const d = dialogParts().d; setText("Next", "Add 3", d); const skip = leaf("Skip", d); if (skip) (skip.closest("button") || skip).style.visibility = "hidden";
+    },
+    // 6. the step in the composer and its details: the route, the models and the subagents
+    step(card, aside, head) {
+      const h3 = card.querySelector("h3");
+      h3.parentElement.append(route([piece("claudecode-color", "Claude Code"), piece("github", "GitHub", [tag("MCP")]), piece("claude-color", "Opus 5.5"), el("span", "", "+ Haiku 5.5 · 2 subagents")], "margin-top:6px"));
+      const nest = card.querySelector('[data-testid="sent-with-tile"]');
+      if (nest) {
+        const mk = (n, t, p) => { const c = nest.cloneNode(true); c.querySelector('[data-testid="inner-card-number"]').textContent = n; const spans = [...c.children[0].children].filter((x) => x.tagName === "SPAN"); spans[spans.length - 1].replaceChildren(el("span", "display:inline-flex;align-items:center;gap:6px", [logo("claude-color", 14), "Subagent · Haiku 5.5"])); const s = [...c.children].find((x) => x.tagName === "SPAN" && x !== c.children[0]); s.textContent = t; c.querySelector("p").textContent = p; c.querySelector('[data-testid="nest-control"]')?.parentElement?.remove(); c.style.marginTop = "8px"; return c; };
+        nest.after(mk("6.3", "Read the rules table into named constants", "Its own conversation: 9 messages. Returned five constants."), mk("6.4", "Work five estates by hand", "Its own conversation: 14 messages. Returned five worked estates."));
+      }
+      if (aside) {
+        const model = aside.querySelector('[data-section="model"]');
+        const rows = model.querySelector('[role="list"]'); const proto = rows.querySelector('[role="listitem"]');
+        const r = (l, v) => { const x = proto.cloneNode(true); x.children[0].textContent = l; x.children[1].replaceChildren(v); return x; };
+        model.querySelector("h4").textContent = "Route";
+        aside.querySelector('[data-testid="details-head"]').after(model); model.style.marginTop = "16px";
+        rows.replaceChildren(
+          r("Harness", piece("claudecode-color", "Claude Code")),
+          r("Through", piece("github", "GitHub", [tag("MCP"), el("span", `color:${C.mute}`, "Remote")])),
+          r("Model", piece("claude-color", "Opus 5.5")),
+          r("Subagents", piece("claude-color", "Haiku 5.5 × 2")),
+        );
+        [...rows.children].forEach((x) => { x.children[1].style.display = "inline-flex"; });
+        let sc = model.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+        if (sc && sc !== document.documentElement && sc !== document.body) sc.scrollTop = model.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 120;
+        const line = aside.querySelector('[data-testid="details-line"] span'); if (line) line.textContent = "Step 6 · Session 3 · Claude Code · Opus 5.5 and Haiku 5.5 · 25 Nov";
+      }
+      if (head) {
+        const hn = leaf("Claude Code", head); if (hn) hn.after(el("span", `display:inline-flex;align-items:center;gap:5px;margin-left:8px;color:${C.txt2};vertical-align:middle`, [logo("github", 14), tag("MCP")]));
+        const det = [...document.querySelectorAll('[data-testid="session-detail-line"], *')].find((e) => e.children.length === 0 && /Reasoning effort: high/.test(e.textContent || "") && head.parentElement.contains(e));
+        if (det) det.textContent = det.textContent.replace("Opus 5.5 (claude-opus-5-5)", "Opus 5.5 (claude-opus-5-5) and Haiku 5.5 for 2 subagents");
+      }
+    },
+    // 7. the model field opened: the harness's models, the tool's, retired ones and another
+    modelPicker(aside) {
+      const model = aside.querySelector('[data-section="model"]');
+      const b = model.getBoundingClientRect();
+      const grp = (t) => el("div", `font:500 13px/16px var(--font-ui);color:${C.mute};padding:10px 10px 4px`, t);
+      const o = (k, n, sub, on) => el("div", `display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;${on ? `background:${C.btn};` : ""}font:400 15px/20px var(--font-ui);color:${sub === "retired" ? C.mute : C.txt}`, [logo(k, 16), el("span", "flex:1", n)].concat(sub ? [el("span", `font:400 13px var(--font-ui);color:${C.mute}`, sub === "retired" ? "Retired 24 Sep 2026" : sub)] : []));
+      const pop = el("div", `position:fixed;left:${b.left - 8}px;top:${Math.max(90, Math.min(b.top + 40, innerHeight - 450))}px;width:${Math.max(b.width + 16, 330)}px;background:${C.panel};border:1px solid ${C.line};border-radius:16px;padding:4px;box-shadow:rgb(42,47,43) 0 0 0 1px, rgba(0,0,0,.55) 0 24px 64px;z-index:9999`, [
+        el("div", `margin:4px;`, field("Search models", { ph: true })),
+        grp("Claude Code runs"), o("claude-color", "Opus 5.5", "main", true), o("claude-color", "Haiku 5.5", "subagents"), o("claude-color", "Sonnet 5.5"), o("claude-color", "Fable 5.2"),
+        el("div", `height:1px;background:${C.line};margin:4px 6px`),
+        el("div", `display:flex;align-items:center;gap:10px;padding:8px 10px;font:400 15px/20px var(--font-ui);color:${C.txt}`, [plus(), "Another model"]),
+      ]);
+      document.body.append(pop);
+    },
+    // 8. another model: a LoRA on an open model, run locally
+    anotherModel() {
+      const { eyebrow, title } = dialogParts(); eyebrow.textContent = "Add a model"; title.textContent = "Which model?";
+      replaceBody([
+        row("Name", field("Desk chart style")),
+        row("Kind", seg(["Hosted", "Checkpoint", "Fine-tune", "LoRA"], "LoRA")),
+        row("Built on", field("FLUX.2 [klein] 9B", { logo: "bfl" })),
+        row("Ran in", field("ComfyUI · on my computer", { logo: "comfyui-color" })),
+        row("Link", field("Optional: where others can get it", { ph: true })),
+      ]);
+      const d = dialogParts().d; setText("Next", "Add", d); const skip = leaf("Skip", d); if (skip) (skip.closest("button") || skip).style.visibility = "hidden";
+    },
+    // 9. the build page: the route under the title, the subagents as parts of the step
+    reader(card) {
+      const h3 = [...card.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === "Write the engine from the rules table");
+      h3.after(route([piece("claudecode-color", "Claude Code"), piece("github", "GitHub", [tag("MCP")]), piece("claude-color", "Opus 5.5"), el("span", "", "+ Haiku 5.5 · 2 subagents")], "margin-top:6px"));
+      const n = [...card.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === "6.2");
+      let nest = n; while (nest && !(nest.textContent || "").includes("The desk's calculation engine")) nest = nest.parentElement;
+      while (nest.parentElement && (nest.parentElement.textContent || "").trim() === (nest.textContent || "").trim()) nest = nest.parentElement;
+      const mk = (num, t, p) => { const c = nest.cloneNode(true); const L = (x) => [...c.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === x); L("6.2").textContent = num; L("Part of Step 6").replaceWith(el("span", `flex:1;display:inline-flex;align-items:center;gap:6px;color:${C.txt2}`, [logo("claude-color", 14), "Subagent · Haiku 5.5"])); L("GitHub repository · planning-desk/iht-engine").textContent = t; L("The desk's calculation engine and its tests.").textContent = p; c.style.marginTop = "8px"; return c; };
+      nest.after(mk("6.3", "Read the rules table into named constants", "Its own conversation: 9 messages. Returned five constants."), mk("6.4", "Work five estates by hand", "Its own conversation: 14 messages. Returned five worked estates."));
+      [...document.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() === "Opus 5.5 · 25 Nov · 4 steps").forEach((e) => { e.textContent = "Opus 5.5 and Haiku 5.5 · 25 Nov · 4 steps"; });
+      [...document.querySelectorAll("*")].filter((e) => e.children.length === 0 && /^Opus 5\.5 \(claude-opus-5-5\) · Reasoning/.test(e.textContent.trim())).forEach((e) => { e.textContent = e.textContent.replace("Opus 5.5 (claude-opus-5-5)", "Opus 5.5 (claude-opus-5-5) and Haiku 5.5 for 2 subagents"); });
+      const cc = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === "Claude Code" && e.closest("main")); if (cc) cc.after(el("span", `display:inline-flex;align-items:center;gap:5px;margin-left:8px;color:${C.txt2};vertical-align:middle`, [logo("github", 14), tag("MCP")]));
+    },
+  };
+  window.RT = RT;
+})();
