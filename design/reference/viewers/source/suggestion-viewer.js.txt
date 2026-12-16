@@ -1,0 +1,340 @@
+// The suggestion viewer, drawn on the live build page from the page's own parts. Phone: one suggestion per screen, its versions
+// side by side in a sideways track, Use this at the foot, its replies in a sheet. Desktop: the versions in the stage, Use this
+// under them, the suggestion's note and its replies in the panel. Driven frame by frame.
+(() => {
+  const W = innerWidth, H = innerHeight;
+  const textOf = (el) => (el.textContent || "").replace(/\s+/g, " ").trim();
+  const all = (pred, root = document.body) => { const out = []; const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT); let n; while ((n = w.nextNode())) if (pred(n)) out.push(n); return out; };
+  const up = (el, ok) => { let e = el; while (e.parentElement && ok(e.parentElement)) e = e.parentElement; return e; };
+  const clone = (el) => { const c = el.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute?.("id"); return c; };
+  const bgOf = (el) => { let e = el; while (e && ["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(e).backgroundColor)) e = e.parentElement; return e ? getComputedStyle(e).backgroundColor : "rgb(20,20,20)"; };
+  const framed = (x) => { const cs = getComputedStyle(x); return parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow.includes("inset"); };
+  const el = (tag, style = {}, html) => { const e = document.createElement(tag); Object.assign(e.style, style); if (html !== undefined) e.innerHTML = html; return e; };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const G = (window.SG = {});
+
+  // markChanges (src/lib/social/work.ts): words of `b` against `a`, same, added or removed
+  const marks = (a0, b0) => {
+    const a = a0.match(/\s+|\S+/g) || [], b = b0.match(/\s+|\S+/g) || [];
+    const w = b.length + 1, t = new Uint16Array((a.length + 1) * w);
+    for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i * w + j] = a[i] === b[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+    const out = []; const push = (x, m) => { const l = out[out.length - 1]; if (l && l.m === m) l.t += x; else out.push({ t: x, m }); };
+    let i = 0, j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) { push(a[i], "same"); i++; j++; }
+      else if (i < a.length && (j >= b.length || t[(i + 1) * w + j] >= t[i * w + j + 1])) { push(a[i], "removed"); i++; }
+      else { push(b[j], "added"); j++; }
+    }
+    return out;
+  };
+  const marked = (a, b) => marks(a, b).map((p) => {
+    if (p.m === "same") return esc(p.t);
+    const s = p.m === "added" ? G.ins : G.del;
+    return `<${p.m === "added" ? "ins" : "del"} style="background:${s.bg};color:${s.color};text-decoration:${s.td};border-radius:3px">${esc(p.t)}</${p.m === "added" ? "ins" : "del"}>`;
+  }).join("");
+
+  G.collect = (kit) => {
+    G.items = kit.items; G.closeHTML = kit.close;
+    const ins = all((e) => e.tagName === "INS" && textOf(e).startsWith("Add a check"))[0];
+    const del = all((e) => e.tagName === "DEL")[0];
+    const cs = (e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, color: c.color, td: c.textDecorationLine === "none" ? "none" : `${c.textDecorationLine} ${c.textDecorationColor}` }; };
+    G.ins = cs(ins); G.del = del ? cs(del) : { bg: "transparent", color: "inherit", td: "line-through" };
+    // the suggestion tiles in the comments, by step
+    G.tiles = {};
+    for (const lab of all((e) => textOf(e) === "Step · Suggestion" && e.children.length === 0)) {
+      let t = lab; while (t.parentElement && t.getBoundingClientRect().height < 120) t = t.parentElement;
+      const step = (textOf(t).match(/Step (\d+)/) || [])[1];
+      if (step && !G.tiles[step]) G.tiles[step] = t;
+    }
+    const t6 = G.tiles["6"];
+    let box = all((e) => textOf(e).startsWith("In iht-engine"), t6).pop();
+    while (box && box !== t6 && !framed(box)) box = box.parentElement;
+    G.box = clone(box); G.boxCS = getComputedStyle(box);
+    const num = all((e) => textOf(e) === "6" && e.getBoundingClientRect().width < 40, t6)[0];
+    G.badge = clone(up(num, (p) => textOf(p) === "6" && p.getBoundingClientRect().width < 40));
+    const kind = all((e) => textOf(e) === "Step · Suggestion" && e.children.length === 0, t6)[0];
+    G.kindCS = getComputedStyle(kind);
+    G.surface = bgOf(t6);
+    // a comment's head (avatar, name, time), its replies, and the comment box
+    G.replies = {};
+    for (const [k, starts] of Object.entries(kit.replies)) G.replies[k] = starts.map((s) => {
+      const leaf = all((e) => textOf(e).startsWith(s) && e.children.length === 0)[0];
+      let e = leaf; while (e.parentElement && all((x) => x.children.length === 0 && /^(Edit|Report)$/.test(textOf(x)), e.parentElement).length < 1) e = e.parentElement;
+      e = e.parentElement; // the reply's own block: head, words and its actions
+      while (e.parentElement && textOf(e.parentElement).length - textOf(e).length < 3) e = e.parentElement;
+      return clone(e);
+    });
+    G.heads = {};
+    for (const [k, name] of Object.entries(kit.heads)) {
+      const n = all((e) => textOf(e) === name.name && e.children.length === 0).find((e) => { let p = e; for (let i = 0; i < 4 && p; i++, p = p.parentElement) if (textOf(p).includes(name.time)) return true; return false; });
+      let h = n; while (h.parentElement && !textOf(h).includes(name.time)) h = h.parentElement;
+      while (h.parentElement && textOf(h.parentElement) === textOf(h)) h = h.parentElement;
+      // the avatar sits beside the name: take the row that holds both
+      let row = h; while (row.parentElement && textOf(row.parentElement).length <= textOf(h).length + 2) row = row.parentElement;
+      G.heads[k] = clone(row);
+    }
+    const body = all((e) => e.tagName === "P" && textOf(e).startsWith("A desk calculator"))[0];
+    G.body = getComputedStyle(body);
+    const mono = all((e) => /^\d+ comments$/.test(textOf(e)) && e.children.length === 0)[0];
+    const monoLeaf = all((e) => /^\d+ suggestion/.test(textOf(e)) && e.children.length === 0)[0] || mono;
+    G.label = { fontFamily: getComputedStyle(monoLeaf).fontFamily, color: getComputedStyle(monoLeaf).color };
+    const dl = all((e) => e.tagName === "BUTTON" && textOf(e) === "Download")[0];
+    G.control = bgOf(dl);
+    const rb = all((e) => e.tagName === "BUTTON" && textOf(e) === "Rebuild" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)")[0];
+    const rcs = getComputedStyle(rb);
+    G.primary = { bg: rcs.backgroundColor, color: rcs.color, weight: rcs.fontWeight, family: rcs.fontFamily };
+    const ta = document.querySelector('textarea[placeholder="Add a comment"]');
+    G.comment = clone(up(ta, (p) => textOf(p).length < 10 && p.getBoundingClientRect().height < 90));
+    const rule = all((e) => { const c = getComputedStyle(e); return c.borderTopWidth === "1px" && c.borderTopStyle === "solid" && !/rgba\(.*, 0\)$/.test(c.borderTopColor); })[0];
+    G.hairline = rule ? getComputedStyle(rule).borderTopColor : "rgba(255,255,255,0.12)";
+  };
+
+  const ICON = {
+    reply: '<path d="M12 4a8 8 0 0 0-6.9 12L4 20l4-1.1A8 8 0 1 0 12 4z"/>',
+    open: '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+    copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+    flag: '<path d="M5 21V4.5"/><path d="M5 4.5h11l-2 4 2 4H5"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    chevl: '<path d="M14.5 6 8.5 12l6 6"/>', chev: '<path d="M9.5 6l6 6-6 6"/>',
+  };
+  const svg = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex-shrink:0">${ICON[k]}</svg>`;
+  const lab = (t, size, extra = {}) => el("span", { fontFamily: G.label.fontFamily, color: G.label.color, fontSize: size + "px", lineHeight: "20px", ...extra }, esc(t));
+  const badge = (n) => { const b = clone(G.badge); const leaf = all((e) => e.children.length === 0 && textOf(e).length > 0, b)[0] || b; leaf.textContent = String(n); Object.assign(b.style, { margin: "0", flexShrink: "0" }); return b; };
+
+  // One version of the step: its badge and name, then its words, marked against the step as it was
+  const version = (it, which, big) => {
+    const fs = big ? 14 : 15, lh = big ? 21 : 22;
+    const c = el("div", { background: G.surface, borderRadius: "12px", padding: big ? "16px" : "16px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "12px" });
+    const head = el("div", { display: "flex", alignItems: "center", gap: "8px" });
+    head.appendChild(badge(it.step));
+    head.appendChild(el("span", { fontFamily: G.kindCS.fontFamily, color: G.kindCS.color, fontSize: "13px" }, esc(`Step ${it.step} · Prompt`)));
+    if (!big) c.appendChild(head); // on desktop the column names and the panel's "Suggestion on Step n" say it once
+    const b = clone(G.box);
+    const text = which === "was" ? esc(it.was) : which === "sugg" ? marked(it.was, it.sugg) : marked(it.was, it.now);
+    b.innerHTML = text;
+    Object.assign(b.style, { margin: "0", fontSize: fs + "px", lineHeight: lh + "px", whiteSpace: "pre-wrap", display: "block", WebkitLineClamp: "unset", maxHeight: "none", overflow: "visible", padding: "12px 14px" });
+    if (which !== "sugg") b.style.boxShadow = `${G.hairline} 0px 0px 0px 1px inset`;
+    c.appendChild(b);
+    return c;
+  };
+  // Two versions: the step as it is now, and the suggestion. Each is marked against the step as it was when suggested.
+  const versionsOf = () => [["now", "Current"], ["sugg", "Suggested"]];
+  const threeLine = (it) => `Step ${it.step} changed after @${it.who} suggested this.`;
+
+  const pill = (inner, style = {}) => { const b = el("button", { height: "40px", padding: "0 14px", borderRadius: "999px", border: "0", background: G.control, color: G.body.color, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontFamily: G.body.fontFamily, fontSize: "15px", fontWeight: "600", whiteSpace: "nowrap", ...style }, inner); b.type = "button"; return b; };
+  const useThis = (style = {}) => pill("Use this", { background: G.primary.bg, color: G.primary.color, fontFamily: G.primary.family, ...style });
+  // "Keep my later edit": both edits together; off, the suggestion only. Shown only when the two edits touch different words.
+  const keepEdit = (on, style = {}) => { const b = pill(`<span data-tick style="width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px ${G.label.color};${on ? `background:${G.primary.bg};color:${G.primary.color};box-shadow:none` : ""}">${on ? svg("check", 14) : ""}</span><span style="font-weight:500">Keep my later edit</span>`, style); b.dataset.on = on ? "1" : ""; b.setAttribute("role", "checkbox"); b.setAttribute("aria-checked", String(on)); return b; };
+  G.toggle = (btn, on) => { const t = btn.querySelector("[data-tick]"); Object.assign(t.style, on ? { background: G.primary.bg, color: G.primary.color, boxShadow: "none" } : { background: "transparent", color: "inherit", boxShadow: `inset 0 0 0 1.5px ${G.label.color}` }); t.innerHTML = on ? svg("check", 14) : ""; btn.setAttribute("aria-checked", String(on)); };
+
+  // ---------- phone ----------
+  G.buildPhone = () => {
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 80, background: "rgb(0,0,0)", opacity: "0", overflow: "hidden", fontFamily: G.body.fontFamily });
+    const track = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", willChange: "transform" });
+    root.appendChild(track); document.body.appendChild(root);
+    { const p = clone(G.comment); Object.assign(p.style, { position: "absolute", left: "20px", right: "20px", visibility: "hidden" }); root.appendChild(p); G.footH = p.getBoundingClientRect().height; p.remove(); }
+    const BOTTOM = 12 + G.footH + 12, TOP = 72;
+    G.slides = G.items.map((it, i) => {
+      const sec = el("section", { position: "absolute", left: 0, top: i * H + "px", width: W + "px", height: H + "px" });
+      const info = el("div", { position: "absolute", left: "20px", right: "20px", bottom: BOTTOM + "px", display: "flex", flexDirection: "column", gap: "12px" });
+      info.appendChild(el("div", { color: G.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600", display: "-webkit-box", WebkitLineClamp: "3", WebkitBoxOrient: "vertical", overflow: "hidden" }, esc(it.note)));
+      info.appendChild(lab(`@${it.who} · Suggestion on Step ${it.step} · ${it.time}`, 13, { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }));
+      if (it.kind === "three") info.appendChild(lab(threeLine(it), 13, { lineHeight: "18px" }));
+      const r1 = el("div", { display: "flex", gap: "8px" });
+      const rep = pill(svg("reply", 20) + (it.replies ? `<span style="font-size:16px;line-height:20px;font-weight:600">${it.replies}</span>` : ""), { padding: "0 16px" }); rep.dataset.sgAct = "replies"; rep.setAttribute("aria-label", `Replies, ${it.replies}`);
+      r1.appendChild(rep);
+      if (it.kind === "three" && it.merges) { const k = keepEdit(true, { flex: "1 1 0", justifyContent: "flex-start" }); k.dataset.sgAct = "keep"; r1.appendChild(k); }
+      const u = useThis({ flex: "1 1 0" }); u.dataset.sgAct = "use";
+      if (it.kind !== "three") r1.appendChild(u);
+      info.appendChild(r1);
+      if (it.kind === "three") { const r2 = el("div", { display: "flex", gap: "8px" }); r2.appendChild(u); const km = pill("Keep mine", { padding: "0 18px" }); km.dataset.sgAct = "mine"; r2.appendChild(km); info.appendChild(r2); }
+      sec.appendChild(info); track.appendChild(sec);
+      const infoTop = H - BOTTOM - info.getBoundingClientRect().height;
+      // the versions: a row of tabs, then the versions in a sideways track, centred in the space above the lines
+      const vs = versionsOf(it);
+      const group = el("div", { position: "absolute", left: "16px", right: "16px", display: "flex", flexDirection: "column", gap: "12px" });
+      const tabs = el("div", { display: "flex", padding: "3px", borderRadius: "999px", background: G.control, position: "relative" });
+      const thumb = el("div", { position: "absolute", top: "3px", bottom: "3px", left: "3px", width: `calc((100% - 6px) / ${vs.length})`, borderRadius: "999px", background: G.surface, boxShadow: `inset 0 0 0 1px ${G.hairline}`, transition: "none" });
+      tabs.appendChild(thumb);
+      vs.forEach(([, name]) => tabs.appendChild(el("div", { flex: "1 1 0", height: "32px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", fontWeight: "600", color: G.body.color, position: "relative" }, esc(name))));
+      group.appendChild(tabs);
+      const view = el("div", { overflow: "hidden", borderRadius: "12px" });
+      const row = el("div", { display: "flex", width: `${vs.length * 100}%`, alignItems: "flex-start", willChange: "transform" });
+      const cards = vs.map(([w]) => { const c = version(it, w, false); c.style.width = `${100 / vs.length}%`; c.style.flexShrink = "0"; row.appendChild(c); return c; });
+      view.appendChild(row); group.appendChild(view); sec.appendChild(group);
+      const space = infoTop - 16 - TOP;
+      const gh = Math.min(space, group.getBoundingClientRect().height);
+      group.style.top = TOP + Math.max(0, (space - gh) / 2) + "px";
+      const start = vs.findIndex(([w]) => w === "sugg");
+      const sl = { el: sec, info, group, tabs, thumb, row, cards, n: vs.length, at: start, it };
+      G.side(sl, start);
+      return sl;
+    });
+    const close = el("div"); close.innerHTML = G.closeHTML; root.appendChild(close.firstElementChild);
+    const foot = clone(G.comment); Object.assign(foot.style, { position: "absolute", left: "20px", right: "20px", bottom: "12px", margin: 0 }); root.appendChild(foot); G.foot = foot;
+    // the replies, in a sheet over the suggestion
+    const sheet = el("div", { position: "absolute", left: 0, right: 0, bottom: 0, height: Math.round(H * 0.62) + "px", background: G.surface, borderRadius: "16px 16px 0 0", transform: "translateY(100%)", display: "flex", flexDirection: "column", zIndex: 3 });
+    sheet.appendChild(el("div", { width: "36px", height: "4px", borderRadius: "2px", background: G.label.color, opacity: "0.5", margin: "8px auto 0", flexShrink: "0" }));
+    G.sheetHead = el("div", { color: G.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600", padding: "12px 20px 4px", flexShrink: "0" });
+    sheet.appendChild(G.sheetHead);
+    G.sheetBody = el("div", { flex: "1 1 auto", overflow: "hidden", padding: "8px 20px 0", minHeight: "0" });
+    sheet.appendChild(G.sheetBody);
+    G.sheetFoot = clone(G.comment); Object.assign(G.sheetFoot.style, { margin: "12px 20px 12px", flexShrink: "0" }); sheet.appendChild(G.sheetFoot);
+    root.appendChild(sheet); G.sheet = sheet;
+    const dot = el("div", { position: "fixed", zIndex: 99, width: "44px", height: "44px", marginLeft: "-22px", marginTop: "-22px", borderRadius: "50%", background: "rgba(255,255,255,0.35)", border: "2px solid rgba(255,255,255,0.8)", opacity: 0, pointerEvents: "none" });
+    document.body.appendChild(dot);
+    Object.assign(G, { root, track, dot, n: G.slides.length, y: 0 });
+    G.placeholder(0);
+  };
+  G.placeholder = (i) => { const it = G.items[i]; for (const f of [G.foot, G.sheetFoot]) { const t = f?.querySelector("textarea"); if (t) t.setAttribute("placeholder", `Reply to @${it.who}`); } };
+  // sideways, between the versions: p is a position 0..n-1, fractions in between
+  G.side = (sl, p) => {
+    sl.row.style.transform = `translateX(${-(p * 100) / sl.n}%)`;
+    sl.thumb.style.transform = `translateX(${p * 100}%)`;
+    [...sl.tabs.children].slice(1).forEach((t, k) => (t.style.opacity = String(0.55 + 0.45 * Math.max(0, 1 - Math.abs(k - p)))));
+    // the view is as tall as the version shown
+    const a = Math.floor(p), b = Math.min(sl.n - 1, a + 1), f = p - a;
+    const h = sl.cards[a].getBoundingClientRect().height * (1 - f) + sl.cards[b].getBoundingClientRect().height * f;
+    sl.row.parentElement.style.height = h + "px";
+  };
+  G.sideAt = (i, p) => G.side(G.slides[i], p);
+  const lerp = (a, b, p) => a + (b - a) * p;
+  G.open = (p, i) => {
+    const sl = G.slides[i];
+    const from = G.tiles[String(sl.it.step)].getBoundingClientRect();
+    if (!sl.to) { const r = sl.group.getBoundingClientRect(); const v = sl.row.parentElement.getBoundingClientRect(); sl.to = { x: v.left, y: v.top, w: v.width, h: v.height }; }
+    const T = sl.to;
+    G.root.style.opacity = "1"; G.root.style.background = `rgba(0,0,0,${p})`;
+    const v = sl.row.parentElement; v.style.transformOrigin = "0 0";
+    v.style.transform = `translate(${lerp(from.left - T.x, 0, p)}px, ${lerp(from.top - T.y, 0, p)}px) scale(${lerp(from.width / T.w, 1, p)}, ${lerp(from.height / T.h, 1, p)})`;
+    const fade = String(Math.max(0, (p - 0.5) * 2));
+    sl.tabs.style.opacity = fade; sl.info.style.opacity = fade; G.foot.style.opacity = fade; G.root.children[1].style.opacity = fade;
+    sl.cards.forEach((c) => [...c.children].forEach((k) => (k.style.opacity = fade)));
+  };
+  G.scroll = (y) => { G.y = y; G.track.style.transform = `translateY(${-y}px)`; G.placeholder(Math.min(G.n - 1, Math.round(y / H))); };
+  G.sheetFor = (i) => {
+    const it = G.items[i];
+    G.sheetHead.textContent = it.replies ? `${it.replies} replies` : "No replies";
+    G.sheetBody.innerHTML = "";
+    const inner = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
+    (G.replies[it.key] || []).forEach((r) => { const c = clone(r); Object.assign(c.style, { margin: "0", paddingLeft: "0", marginLeft: "0", listStyle: "none" }); inner.appendChild(c); });
+    G.sheetBody.appendChild(inner);
+  };
+  G.sheetAt = (p) => { G.sheet.style.transform = `translateY(${(1 - p) * 100}%)`; };
+  G.close = (p, idx) => {
+    const s = G.slides[idx];
+    s.el.style.transform = `translateY(${p * H * 0.6}px)`; s.el.style.opacity = String(1 - p);
+    G.root.style.background = `rgba(0,0,0,${1 - p})`;
+    G.root.children[1].style.opacity = String(1 - p); G.foot.style.opacity = String(1 - p);
+  };
+  G.finger = (x, y, on, down) => Object.assign(G.dot.style, { left: x + "px", top: y + "px", opacity: on ? 1 : 0, transform: `scale(${down ? 0.85 : 1})` });
+  G.actAt = (i, a) => { const b = G.slides[i].info.querySelector(`[data-sg-act="${a}"]`); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  G.press = (i, a, on) => { const b = G.slides[i].info.querySelector(`[data-sg-act="${a}"]`); b.style.filter = on ? "brightness(0.85)" : "none"; };
+  G.keep = (i, on) => G.toggle(G.slides[i].info.querySelector('[data-sg-act="keep"]'), on);
+
+  // ---------- desktop ----------
+  const PANEL = 400;
+  G.buildDesk = () => {
+    const MW = W - PANEL; G.MW = MW;
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 44, background: "rgba(0,0,0,0)", fontFamily: G.body.fontFamily, visibility: "hidden" });
+    document.body.appendChild(root);
+    const stage = el("div", { position: "absolute", left: 0, top: 0, width: MW + "px", height: H + "px", overflow: "hidden" });
+    root.appendChild(stage);
+    G.dslides = G.items.map((it) => {
+      const vs = versionsOf(it);
+      const colW = Math.min(400, (MW - 2 * 88 - 16) / 2);
+      const g = el("div", { position: "absolute", display: "flex", flexDirection: "column", gap: "20px", opacity: 0 });
+      const cols = el("div", { display: "flex", gap: "16px", alignItems: "stretch" });
+      vs.forEach(([w, name]) => {
+        const col = el("div", { width: colW + "px", display: "flex", flexDirection: "column", gap: "8px" });
+        col.appendChild(lab(name, 13));
+        const c = version(it, w, true); c.style.flex = "1 1 auto"; col.appendChild(c);
+        cols.appendChild(col);
+      });
+      g.appendChild(cols);
+      // Use this, under the versions
+      const bar = el("div", { display: "flex", alignItems: "center", gap: "12px", padding: "12px 12px 12px 20px", borderRadius: "999px", background: G.surface });
+      bar.appendChild(lab(it.kind === "three" ? threeLine(it) : `Use @${it.who}'s suggestion on Step ${it.step}`, 13, { flex: "1 1 auto", lineHeight: "18px" }));
+      if (it.kind === "three" && it.merges) { const k = keepEdit(true, { background: "transparent", padding: "0 6px" }); k.dataset.sgAct = "keep"; bar.appendChild(k); }
+      if (it.kind === "three") { const km = pill("Keep mine"); km.dataset.sgAct = "mine"; bar.appendChild(km); }
+      const u = useThis({ padding: "0 22px" }); u.dataset.sgAct = "use"; bar.appendChild(u);
+      g.appendChild(bar);
+      stage.appendChild(g);
+      const r = g.getBoundingClientRect();
+      Object.assign(g.style, { left: (MW - r.width) / 2 + "px", top: Math.max(64, (H - r.height) / 2) + "px" });
+      return { g, it, bar };
+    });
+    const tmp = el("div"); tmp.innerHTML = G.closeHTML; root.appendChild(tmp.firstElementChild);
+    const round = (k) => { const b = el("button", { position: "absolute", width: "44px", height: "44px", padding: "0", borderRadius: "999px", border: "0", background: "rgba(15, 15, 16, 0.72)", color: "rgb(255,255,255)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }, svg(k, 20)); b.type = "button"; return b; };
+    G.prev = round("chevl"); Object.assign(G.prev.style, { left: "16px", top: H / 2 - 22 + "px" }); root.appendChild(G.prev);
+    G.next = round("chev"); Object.assign(G.next.style, { left: MW - 60 + "px", top: H / 2 - 22 + "px" }); root.appendChild(G.next);
+    G.count = el("div", { position: "absolute", top: "22px", left: MW / 2 + "px", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: "999px", background: "rgba(15, 15, 16, 0.72)", color: "rgb(255,255,255)", fontFamily: G.label.fontFamily, fontSize: "13px", lineHeight: "20px" });
+    root.appendChild(G.count);
+    const panel = el("aside", { position: "absolute", top: 0, right: 0, width: PANEL + "px", height: H + "px", background: G.surface, borderLeft: `1px solid ${G.hairline}`, overflow: "hidden", boxSizing: "border-box" });
+    const scroller = el("div", { position: "absolute", inset: 0, padding: "24px", boxSizing: "border-box", willChange: "transform" });
+    const heads = el("div", { display: "grid", alignItems: "start" });
+    G.dheads = G.items.map((it) => {
+      const h = el("div", { gridArea: "1 / 1", display: "none", flexDirection: "column", opacity: 0 });
+      const by = clone(G.heads[it.key]); Object.assign(by.style, { margin: "0" }); h.appendChild(by);
+      h.appendChild(el("div", { marginTop: "12px", color: G.body.color, fontSize: "17px", lineHeight: "24px" }, esc(it.note)));
+      const place = el("div", { marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }); place.appendChild(badge(it.step)); place.appendChild(lab(`Suggestion on Step ${it.step}`, 13)); h.appendChild(place);
+      const row = el("div", { display: "flex", justifyContent: "space-around", alignItems: "center", borderTop: `1px solid ${G.hairline}`, borderBottom: `1px solid ${G.hairline}`, margin: "16px -24px 0", padding: "4px 24px" });
+      for (const [k, label] of [["open", `Open Step ${it.step}`], ["copy", "Copy"], ["share", "Copy link"], ["flag", "Report"]]) { const b = el("button", { display: "flex", alignItems: "center", minHeight: "44px", minWidth: "44px", justifyContent: "center", border: "0", background: "transparent", color: G.label.color }, svg(k, 22)); b.setAttribute("aria-label", label); row.appendChild(b); }
+      h.appendChild(row);
+      h.appendChild(el("div", { marginTop: "16px", color: G.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600" }, it.replies ? `${it.replies} replies` : "No replies"));
+      (G.replies[it.key] || []).forEach((r) => { const c = clone(r); Object.assign(c.style, { margin: "12px 0 0", paddingLeft: "0", marginLeft: "0", listStyle: "none" }); h.appendChild(c); });
+      const box = clone(G.comment); Object.assign(box.style, { margin: "12px 0 0" }); const t = box.querySelector("textarea"); if (t) t.setAttribute("placeholder", `Reply to @${it.who}`); h.appendChild(box);
+      heads.appendChild(h); return h;
+    });
+    scroller.appendChild(heads); panel.appendChild(scroller); root.appendChild(panel);
+    const cur = el("div", { position: "fixed", zIndex: 99, left: "-50px", top: "-50px", pointerEvents: "none" }, '<svg width="22" height="28" viewBox="0 0 22 28"><path d="M2 2v20l5.5-5 3.6 8.2 3.3-1.4-3.6-8H18z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>');
+    document.body.appendChild(cur);
+    Object.assign(G, { droot: root, panel, scroller, cur, dn: G.items.length });
+    Object.assign(root.style, { display: "none", visibility: "visible" });
+  };
+  G.pointer = (x, y, down) => Object.assign(G.cur.style, { left: x + "px", top: y + "px", transform: `scale(${down ? 0.88 : 1})` });
+  G.chrome = (i, o) => {
+    G.prev.style.display = i > 0 ? "flex" : "none"; G.next.style.display = i < G.dn - 1 ? "flex" : "none";
+    G.count.textContent = `${i + 1} / ${G.dn}`;
+    for (const e of [G.prev, G.next, G.count, G.droot.children[1]]) e.style.opacity = String(o);
+  };
+  G.dshow = (i, o) => G.dheads.forEach((h, k) => { if (k === i) { h.style.display = "flex"; h.style.opacity = String(o); } else if (o >= 1) h.style.display = "none"; });
+  G.dopen = (p, i) => {
+    G.droot.style.display = "block"; G.droot.style.background = `rgba(0,0,0,${p})`;
+    const s = G.dslides[i], from = G.tiles[String(s.it.step)].getBoundingClientRect();
+    const sug = s.g.firstElementChild.children[1];
+    if (!s.to) { const r = sug.getBoundingClientRect(); s.to = { x: r.left, y: r.top, w: r.width, h: r.height }; }
+    s.g.style.opacity = "1";
+    const fade = String(Math.max(0, p * 2 - 1));
+    [...s.g.firstElementChild.children].forEach((c) => { if (c !== sug) c.style.opacity = fade; });
+    s.bar.style.opacity = fade;
+    sug.style.transformOrigin = "0 0";
+    sug.style.transform = `translate(${lerp(from.left - s.to.x, 0, p)}px, ${lerp(from.top - s.to.y, 0, p)}px) scale(${lerp(from.width / s.to.w, 1, p)}, ${lerp(from.height / s.to.h, 1, p)})`;
+    G.panel.style.transform = `translateX(${(1 - p) * 40}px)`; G.panel.style.opacity = String(p);
+    G.dshow(i, 1); G.chrome(i, Math.max(0, p * 2 - 1));
+  };
+  G.dgo = (i, p) => {
+    const a = G.dslides[i], b = G.dslides[i + 1];
+    a.g.style.transform = `translateX(${-p * G.MW * 0.35}px)`; a.g.style.opacity = String(1 - p);
+    b.g.style.transform = `translateX(${(1 - p) * G.MW * 0.35}px)`; b.g.style.opacity = String(p);
+    const box = G.dheads[i].parentElement;
+    if (G.tr !== i) {
+      box.style.height = "auto";
+      G.dheads.forEach((h, k) => (h.style.display = k === i ? "flex" : "none")); G.hA = box.getBoundingClientRect().height;
+      G.dheads.forEach((h, k) => (h.style.display = k === i + 1 ? "flex" : "none")); G.hB = box.getBoundingClientRect().height;
+      G.tr = i;
+    }
+    G.dheads[i].style.display = "flex"; G.dheads[i + 1].style.display = "flex";
+    G.dheads[i].style.opacity = String(Math.max(0, 1 - 2 * p)); G.dheads[i + 1].style.opacity = String(Math.max(0, 2 * p - 1));
+    box.style.overflow = "hidden"; box.style.height = G.hA + (G.hB - G.hA) * p + "px";
+    if (p >= 1) { G.dheads[i].style.display = "none"; box.style.height = "auto"; box.style.overflow = "visible"; }
+    G.chrome(p < 0.5 ? i : i + 1, 1);
+  };
+  G.dAct = (i, a) => { const b = G.dslides[i].bar.querySelector(`[data-sg-act="${a}"]`); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  G.dkeep = (i, on) => G.toggle(G.dslides[i].bar.querySelector('[data-sg-act="keep"]'), on);
+  G.dpress = (i, a, on) => { const b = G.dslides[i].bar.querySelector(`[data-sg-act="${a}"]`); b.style.filter = on ? "brightness(0.85)" : "none"; };
+  G.dScrollPanel = (y) => { G.scroller.style.transform = `translateY(${-y}px)`; };
+  G.dclose = (p) => { G.droot.style.opacity = String(1 - p); };
+  G.W = W; G.H = H;
+})();

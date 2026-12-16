@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inheritance tax desk calculator</title>
+<style>
+  :root { --navy: #1f2d4d; --ink: #1d2433; --stone: #b9b2a5; --stone2: #e9e5de; --line: #dcd7ce; --muted: #6b6f78; --bg: #ffffff; --tint: #f6f4f0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .ref { color: var(--muted); font-size: 13px; margin-left: 10px; font-weight: 500; }
+  button { font: inherit; cursor: pointer; }
+  .print { border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 600; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 24px; padding: 20px 24px 28px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: #fff; }
+  h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--stone2); font-size: 13px; }
+  label:last-child { border-bottom: 0; }
+  input, select { width: 130px; text-align: right; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--tint); color: var(--ink); }
+  .toggle { display: flex; background: var(--tint); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+  .toggle button { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 7px 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .toggle button.on { background: var(--navy); color: #fff; }
+  .bill { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .bill .n { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .bill .sub { color: var(--muted); font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  svg text { font-family: inherit; }
+  .rows { font-variant-numeric: tabular-nums; }
+  .rows div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--stone2); font-size: 13px; }
+  .rows div.b { font-weight: 700; }
+  .gift { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 0; }
+  .bar { height: 8px; background: var(--stone2); border-radius: 4px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--navy); border-radius: 4px; }
+  @media (max-width: 720px) {
+    header { padding: 12px 16px; }
+    main { grid-template-columns: 1fr; padding: 14px 16px 24px; gap: 14px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .bill .n { font-size: 38px; }
+    input, select { width: 120px; }
+  }
+</style>
+</head>
+<body>
+<header><h1>Inheritance tax <span class="ref">Client ref C-0147</span></h1><button class="print" type="button">Print</button></header>
+<main>
+  <section class="card">
+    <h2>The estate</h2>
+    <label>Residence <input data-k="residence" value="2,850,000"></label>
+    <label>Investments <input data-k="investments" value="4,100,000"></label>
+    <label>Pension (defined contribution) <input data-k="pension" value="1,650,000"></label>
+    <label>AIM shares <input data-k="aim" value="600,000"></label>
+    <label>Farmland <input data-k="farmland" value="0"></label>
+    <label>Marital status <select data-k="status"><option>Widowed</option><option>Married</option><option>Single</option></select></label>
+    <label>Transferred bands <input data-k="transferred" value="100%"></label>
+    <label>Charity share <input data-k="charity" value="10%"></label>
+    <label>Residence to descendants <select data-k="desc"><option>Yes</option><option>No</option></select></label>
+  </section>
+  <section>
+    <div class="toggle" role="group" aria-label="Date of death">
+      <button type="button" data-d="before">Death before 6 April 2027</button>
+      <button type="button" data-d="after" class="on">Death from 6 April 2027</button>
+    </div>
+    <div class="card">
+      <div class="bill"><div><div class="sub">Inheritance tax</div><div class="n" id="tax">£0</div></div><div class="sub" id="rate"></div></div>
+      <svg id="wf" viewBox="0 0 640 210" width="100%" style="margin-top:10px" aria-label="Waterfall from gross estate to tax"></svg>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>From gross estate to tax</h2><div class="rows" id="rows"></div></div>
+      <div class="card"><h2>Residence band taper</h2><svg id="taper" viewBox="0 0 300 150" width="100%"></svg>
+        <h2 style="margin-top:12px">Gift timeline</h2>
+        <div class="gift"><span>£120,000 · 2022</span><div class="bar"><i style="width:57%"></i></div><span>falls out 2029</span></div>
+        <div class="gift"><span>£40,000 · 2024</span><div class="bar"><i style="width:29%"></i></div><span>falls out 2031</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const gbp = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+  const num = (s) => Number(String(s).replace(/[^0-9.]/g, "")) || 0;
+  let after = true;
+  const get = (k) => document.querySelector(`[data-k="${k}"]`).value;
+  function calc() {
+    const v = { residence: num(get("residence")), investments: num(get("investments")), pension: num(get("pension")), aim: num(get("aim")), farmland: num(get("farmland")), transferred: num(get("transferred")), charity: num(get("charity")) };
+    const gross = v.residence + v.investments + (after ? v.pension : 0) + v.aim + v.farmland;
+    const qualifying = v.aim + v.farmland, full = Math.min(qualifying, 2500000), relief = full + (qualifying - full) * 0.5;
+    const nrb = 325000 * (1 + v.transferred / 100);
+    const maxR = get("desc") === "Yes" ? 175000 * (1 + v.transferred / 100) : 0;
+    const rnrb = Math.min(v.residence, Math.max(0, maxR - Math.max(0, gross - 2000000) / 2));
+    const baseline = Math.max(0, gross - relief - nrb - rnrb);
+    const charity = baseline * v.charity / 100;
+    const rate = v.charity >= 10 ? 0.36 : 0.4;
+    const taxable = baseline - charity, tax = taxable * rate;
+    document.getElementById("tax").textContent = gbp(tax);
+    document.getElementById("rate").textContent = `${Math.round(rate * 100)}% on ${gbp(taxable)}`;
+    const rows = [["Gross estate", gross, 1], ["Business relief", -relief], ["Nil-rate band", -nrb], ["Residence band", -rnrb], ["Charity", -charity], ["Taxable", taxable, 1], ["Tax", tax, 1]];
+    document.getElementById("rows").innerHTML = rows.map(([a, b, bold]) => `<div class="${bold ? "b" : ""}"><span>${a}</span><span>${b < -0.5 ? "−" + gbp(-b) : gbp(Math.abs(b))}</span></div>`).join("");
+    // the waterfall
+    const max = 9500000, H = 150, top = 20, w = 70, gap = 18;
+    let x = 10, level = gross, out = "";
+    const y = (n) => top + H - (n / max) * H;
+    const bars = [["Gross", 0, gross, "#1f2d4d"], ["Relief", gross - relief, gross, "#b9b2a5"], ["Nil-rate", gross - relief - nrb, gross - relief, "#b9b2a5"], ["Residence", gross - relief - nrb - rnrb, gross - relief - nrb, "#b9b2a5"], ["Charity", taxable, baseline, "#b9b2a5"], ["Taxable", 0, taxable, "#1f2d4d"], ["Tax", 0, tax, "#1f2d4d"]];
+    for (const [lab, a, b, c] of bars) {
+      const h = Math.max(1.5, y(a) - y(b));
+      out += `<rect x="${x}" y="${y(b)}" width="${w}" height="${h}" fill="${c}" rx="2"/><text x="${x + w / 2}" y="${top + H + 16}" font-size="12" text-anchor="middle" fill="#6b6f78">${lab}</text><text x="${x + w / 2}" y="${y(b) - 5}" font-size="11.5" text-anchor="middle" fill="#1d2433" font-weight="600">${(Math.abs(b - a) / 1e6).toFixed(2)}m</text>`;
+      x += w + gap;
+    }
+    document.getElementById("wf").innerHTML = out;
+    // the taper: band against estate size, the estate marked
+    const tx = (e) => 20 + ((Math.min(e, 3000000) - 1500000) / 1500000) * 260, ty = (r) => 120 - (r / 350000) * 100;
+    const pt = (e) => `${tx(e)},${ty(Math.max(0, maxR - Math.max(0, e - 2000000) / 2))}`;
+    document.getElementById("taper").innerHTML = `<polyline points="${[1500000, 2000000, 2350000, 2700000, 3000000].map(pt).join(" ")}" fill="none" stroke="#1f2d4d" stroke-width="2.5"/><line x1="20" y1="120" x2="280" y2="120" stroke="#dcd7ce"/><text x="${tx(2000000)}" y="138" font-size="11" text-anchor="middle" fill="#6b6f78">£2m</text><text x="${tx(2700000)}" y="138" font-size="11" text-anchor="middle" fill="#6b6f78">£2.7m</text><circle cx="${tx(gross)}" cy="${ty(rnrb)}" r="5" fill="#b9b2a5" stroke="#1f2d4d" stroke-width="2"/><text x="${tx(gross) - 10}" y="${ty(rnrb) - 12}" font-size="11" text-anchor="end" fill="#1d2433">This estate: ${gbp(rnrb)}</text>`;
+  }
+  document.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => { after = b.dataset.d === "after"; document.querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b)); calc(); }));
+  document.querySelectorAll("input, select").forEach((i) => i.addEventListener("input", calc));
+  window.setDeath = (a) => document.querySelector(`[data-d="${a ? "after" : "before"}"]`).click();
+  calc();
+</script>
+</body>
+</html>

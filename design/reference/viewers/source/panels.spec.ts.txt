@@ -1,0 +1,190 @@
+import { test, type Page } from "@playwright/test";
+import { readFileSync, mkdirSync, readdirSync, existsSync } from "node:fs";
+import { installFakeDb } from "./a11y/fakeDb";
+import { signIn } from "./pagestate/network";
+import { servePictures } from "./build-page/storage";
+import { AMARA, PRIYA, TOM, buildSessions, media, nodeTypes, posted } from "./build-page/build";
+import { SG, sgComments, sgNodes } from "./fixture-suggestions";
+// The one panel (desktop) and bottom block (phone) in all seven viewers, and the comment box growing. Phone by default; SV_DESK=1.
+const DESK = !!process.env.SV_DESK;
+const OUT = "design/audits/vw/panels";
+const FILM = process.env.PK_FILM;
+const rebuild = { ...posted, id: "10000000-0000-4000-8000-000000000099", slug: "iht-desk-calculator-edinburgh", title: "Inheritance tax desk calculator, Edinburgh desk", creator_id: PRIYA.id, parent_build_id: posted.id, rebuild_note: "Same rules; our desk's Excel export, sign-off and house colours." };
+const RESULT = "The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.";
+
+test("pk", async ({ browser }) => {
+  test.setTimeout(1_800_000);
+  mkdirSync(OUT, { recursive: true });
+  const [VW, VH] = DESK ? [1440, 900] : [390, 844];
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, colorScheme: "dark", isMobile: !DESK, hasTouch: !DESK, deviceScaleFactor: DESK ? 1 : 2 });
+  const page: Page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [{ ...posted, rebuild_count: 1 }, rebuild], build_nodes: sgNodes, build_sessions: buildSessions, build_media: media, build_comments: sgComments });
+  await servePictures(page); await signIn(page);
+  await page.route("**/ovasset/**", (route) => { const p = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^.*\/ovasset\//, "")); const f = `design/reference/viewers/source/assets/${p}`; if (!existsSync(f)) return route.fulfill({ status: 404, body: "" }); return route.fulfill({ status: 200, body: readFileSync(f), contentType: p.endsWith(".html") ? "text/html" : p.endsWith(".png") ? "image/png" : "image/jpeg" }); });
+  await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
+  await page.waitForSelector('[data-testid="build-phone-head"], [data-testid="build-title-block"]', { timeout: 90_000 }); await page.waitForTimeout(2500);
+  await page.locator("[data-open-viewer]").first().click(); await page.waitForTimeout(800);
+  const close = await page.evaluate(() => document.querySelector('[data-testid="media-viewer"] button[aria-label="Close"]')!.outerHTML);
+  const alt = await page.evaluate(() => document.querySelector('[data-testid="media-viewer"] [data-badge="alt"]')!.outerHTML);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(3000);
+  await page.getByText(/^\d+ comments$/).first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(3000);
+  // Tom's suggestion as the page draws it, for the step's conversation
+  await page.evaluate(() => { const leaf = [...document.querySelectorAll("*")].filter((e) => (e.textContent || "").startsWith("Estates just over") && e.children.length === 0)[0]; let e: Element = leaf; while (e.parentElement && !(e.parentElement.textContent || "").includes("Priya")) e = e.parentElement; e.setAttribute("data-sv-sugg", ""); });
+  const eng = page.locator("#step-w2").getByText("The engine", { exact: true }).first();
+  await eng.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await eng.click(); await page.waitForTimeout(1500);
+  for (const b of await page.locator("[data-open-viewer]").all()) { await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(250); }
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+  for (const f of ["design/reference/picture-viewer/source/phone-viewer.js.txt", "design/reference/picture-viewer/source/desktop-viewer.js.txt", "design/reference/step-viewer/source/step-viewer.js.txt", "design/reference/viewers/source/suggestion-viewer.js.txt", "design/reference/viewers/source/five-viewers.js.txt", "design/reference/viewers/source/panel-kit.js.txt"]) await page.addScriptTag({ content: readFileSync(f, "utf8") });
+  const svData = JSON.parse(readFileSync("design/reference/step-viewer/source/steps.json", "utf8")); svData.buildTitle = posted.title;
+  svData.steps[5].body = svData.steps[5].body.replace("show me five estates", "show me ten estates");
+  const ovData = JSON.parse(readFileSync("design/reference/viewers/source/assets/five-viewers-data.json", "utf8"));
+  const frames = readdirSync("design/audits/vw/walk").sort().map((f) => `/ovasset/walk/${f}`);
+  const items = [
+    { key: "tom", who: "tom", step: 6, kind: "three", merges: true, was: SG.STEP9, sugg: `${SG.STEP9} Add a check that the taper never takes the residence band below zero.`, now: SG.STEP9_NOW, note: "Estates just over £2m hit an edge case in our tests. One extra line in the prompt caught it.", time: "11 days ago", replies: 2 },
+    { key: "priya", who: "priya", step: 14, kind: "two", merges: false, was: SG.s17, sugg: SG.S17, now: SG.s17, note: "Our bankers always ask where the band runs out. Marking both points answers it on the page.", time: "9 days ago", replies: 0 },
+  ];
+  const nComments = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => /^\d+ comments$/.test((e.textContent || "").trim()) && e.children.length === 0); return (h?.textContent || "").trim(); });
+  await page.evaluate((a) => { (window as any).__alt = a; }, alt);
+  await page.evaluate(([sv, ov, its, cl, fr, res, note, n]) => {
+    const w = window as any;
+    w.SV.collect({ data: sv, close: cl, counts: { comments: n } });
+    w.SG.collect({ items: its, close: cl, replies: { tom: ["Good catch.", "That works."] }, heads: { tom: { name: "Tom Okafor", time: "11 days ago" }, priya: { name: "Priya Shah", time: "9 days ago" } } });
+    w.OV.collect({ ...ov, close: cl, picture: { src: "", w: 1, h: 1 }, frames: fr, comments: n, result: res, rebuildNote: note });
+    w.PK.collect();
+    if (innerWidth < 700) { w.XV.collect({ counts: { comments: n, rebuilds: 0, likes: 0 }, close: cl, alt: (window as any).__alt }); w.XV.useMapImage("data:image/gif;base64,R0lGODlhAQABAAAAACw=", { w: 300, h: 300 }, "8 sessions", "500"); }
+    else w.XD.collect({ counts: { comments: n, rebuilds: 0, likes: 0 }, close: cl, alt: (window as any).__alt, mapHead: "8 sessions" });
+    // the build's comments without the page's own comment box, for the live result's conversation
+    const c = w.OV.T.comments.cloneNode(true) as HTMLElement;
+    const t = (e: Element) => (e.textContent || "").replace(/\s+/g, " ").trim();
+    const ta = c.querySelector("textarea"); if (ta) { let x: Element = ta; while (x.parentElement && t(x.parentElement).length < 30) x = x.parentElement; x.remove(); }
+    [...c.querySelectorAll("*")].filter((e) => t(e) === "Image File Text" || /^\d+ comments$/.test(t(e))).forEach((e) => e.remove());
+    w.__buildComments = c;
+  }, [svData, ovData, items, close, frames, RESULT, rebuild.rebuild_note, 6] as const);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(async () => { const f = document.querySelector("iframe"); void f; });
+
+  // the seven, each as (build the viewer, its panel or block)
+  const SPEC = (k: string, w: any) => {
+    const sugg = document.querySelector("[data-sv-sugg]");
+    const X = innerWidth < 700 ? w.XV : w.XD, first = X.items[0];
+    const stepText = first.step ? (first.step.textContent || "").replace(/\s+/g, " ").trim() : "";
+    const sn = (stepText.match(/step (\d+)/i) || [])[1];
+    const S: Record<string, any> = {
+      picture: { context: { badge: sn ? Number(sn) : undefined, text: stepText.replace(/^From step (\d+)\s*/i, "From Step $1 · ") }, title: "Inheritance tax desk calculator", meta: `Amara Bennett · 2 Dec · picture 1 of ${X.items.filter((i: any) => i.kind === "picture").length}`, text: [...first.caption.children].map((p: any) => (p.textContent || "").replace(/\s+/g, " ").trim()).join(" "), actions: [["rebuild", "Rebuild"], ["heart", "Like"], ["save", "Save"], ["share", "Share"]], count: "6 comments", items: [w.__buildComments], placeholder: "Add a comment", pills: [["reply", "Comment", 6], ["rebuild", "Rebuild"], ["heart", "Like"], ["save", "Save"]] },
+      step: { context: { badge: 6, text: "Step 6 of 22 · Session 3 · Claude Code" }, title: "Write the engine from the rules table", meta: "25 Nov · 70 words", rows: [["Sent with it", [["6.2", "planning-desk/iht-engine"], [3, "iht-rules-2026-27.md"], [5, "estates-clean.csv"]]], ["Made", [[7, "src/engine/iht.ts"]]], ["Used in", [8, 9, 10, 12, 14]]], actions: [["suggest", "Suggest an edit", 1], ["rebuild", "Rebuild"], ["copy", "Copy"], ["save", "Save"]], count: "1 suggestion", items: sugg ? [sugg] : [], placeholder: "Comment on Step 6", pills: [["reply", "Comment"], ["suggest", "Suggest", 1], ["rebuild", "Rebuild"], ["save", "Save"]] },
+      suggestion: { context: { badge: 6, text: "Suggestion on Step 6" }, title: "Tom Okafor", meta: "11 days ago · Step 6 changed since", text: "Estates just over £2m hit an edge case in our tests. One extra line in the prompt caught it.", actions: [["open", "Open Step 6"], ["copy", "Copy"], ["link", "Copy link"], ["flag", "Report"]], count: "2 replies", items: w.SG.replies.tom, placeholder: "Reply to @tom", pills: null },
+      output: { context: { badge: 15, text: "Step 15 · made by Step 14" }, title: "iht-desk-calculator.html", meta: "HTML artifact · 96 KB · runs here", actions: [["download", "Download"], ["save", "Save"], ["share", "Share"], ["link", "Copy link"]], count: "No comments", items: [], placeholder: "Comment on Step 15", pills: [["reply", "Comment"], ["download", "Download"], ["share", "Share"], ["save", "Save"]] },
+      result: { context: { badge: 15, text: "Deployed by Step 15" }, title: "Inheritance tax desk calculator", meta: "Live · iht-desk-calculator.html", text: "The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.", actions: [["open", "Open"], ["link", "Copy link"], ["rebuild", "Rebuild"], ["save", "Save"]], count: "6 comments", items: [w.__buildComments], placeholder: "Add a comment", pills: [["reply", "Comment", 6], ["rebuild", "Rebuild"], ["open", "Open"], ["save", "Save"]] },
+      code: { context: { badge: 7, text: "Step 7 · Session 3 · Claude Code" }, title: "src/engine/iht.ts", meta: "TypeScript · 25 lines · +2 −2", rows: [["Made by", [6]], ["Changed by", [10]], ["Used in", [8, 9, 10, 12, 14]]], actions: [["copy", "Copy"], ["download", "Download"], ["save", "Save"], ["share", "Share"]], count: "No comments", items: [], placeholder: "Comment on Step 7", pills: [["reply", "Comment"], ["copy", "Copy"], ["download", "Download"], ["save", "Save"]] },
+      rebuild: { context: { text: "Rebuilt from @amara's build" }, title: "Inheritance tax desk calculator, Edinburgh desk", meta: "Priya Shah · 9 Dec · 3 of 22 steps changed", text: "Same rules; our desk's Excel export, sign-off and house colours.", list: [[14, 'Changed the prompt "Build the desk calculator as an artifact"', true], [17, 'Changed the prompt "A waterfall chart style the client can read"'], [19, 'Changed the agent "Estate letter drafter"']], actions: [["open", "Open"], ["compare", "Compare"], ["save", "Save"], ["share", "Share"]], count: "No comments", items: [], placeholder: "Comment on the rebuild", pills: [["reply", "Comment"], ["open", "Open"], ["compare", "Compare"], ["save", "Save"]] },
+      dataset: { context: { badge: "4.2", text: "Sent with Step 4" }, title: "Client estates (hypothetical)", meta: "CSV · 240 rows · 12 columns", text: "240 made-up client estates in the shape the desk's planning sheet uses. No real client is in it.", rows: [["Source", "Synthetic, written for this build"], ["Terms", "Internal"], ["Use", "Testing"]], actions: [["download", "Download"], ["copy", "Copy"], ["save", "Save"], ["share", "Share"]], count: "No comments", items: [], placeholder: "Comment on Step 4", pills: [["reply", "Comment"], ["download", "Download"], ["copy", "Copy"], ["save", "Save"]] },
+    };
+    return S[k];
+  };
+  await page.evaluate((fn) => { (window as any).SPEC = eval(`(${fn})`); }, SPEC.toString());
+
+  // Desktop: open the viewer on the item, then give its panel the one layout
+  const showDesk = async (k: string) => page.evaluate((k) => {
+    const w = window as any, s = w.SPEC(k, w);
+    let aside: HTMLElement, done: () => void;
+    if (k === "picture") { w.XD.build(); w.XD.open(1); aside = w.XD.panel; done = () => { w.XD.root.remove(); w.XD.cur?.remove(); }; }
+    else if (k === "step") { w.SV.buildDesk(); w.SV.dopen(1, 5); aside = w.SV.panel; done = () => { w.SV.droot.remove(); w.SV.cur?.remove(); }; }
+    else if (k === "suggestion") { w.SG.buildDesk(); w.SG.dopen(1, 0); aside = w.SG.panel; done = () => { w.SG.droot.remove(); w.SG.cur?.remove(); }; }
+    else {
+      const list = { output: "outputs", result: "result", code: "code", rebuild: "rebuilds", dataset: "dataset" }[k]!;
+      const at = k === "output" ? 1 : 0;
+      const V = w.OV.desk(w.OV[list]());
+      if (k === "result") { const g = V.slides[0].e; g.mode("desktop", 1); g.toggle.later(); }
+      const r = V.slides[at].rect; V.open(1, at, { left: r.x, top: r.y, width: r.w, height: r.h }); V.show(at); V.chrome(at, 1);
+      aside = V.panel; done = () => V.remove();
+    }
+    w.__p = w.PK.panel(aside, s); w.__done = done;
+    // the build's comments sit on the panel itself, as every other conversation does
+    if (k === "result") aside.querySelectorAll("*").forEach((e) => { const r = e.getBoundingClientRect(); if (r.height > 240 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") (e as HTMLElement).style.background = "transparent"; });
+  }, k);
+  // Phone: the same viewer, its bottom block given the one layout, and the comment box pinned to the foot
+  const showPhone = async (k: string) => page.evaluate((k) => {
+    const w = window as any, s = w.SPEC(k, w), H = innerHeight;
+    let root: HTMLElement, info: HTMLElement, stage: HTMLElement, done: () => void, oldFoot: HTMLElement | null;
+    if (k === "picture") { w.XV.build(); w.XV.open(1); const sl = w.XV.slides[0]; root = w.XV.root; info = sl.info; stage = sl.media; oldFoot = root.children[2] as HTMLElement; done = () => { root.remove(); w.XV.dot?.remove(); }; }
+    else if (k === "step") { w.SV.buildPhone(); w.SV.scroll(5 * H); w.SV.open(1, 5); const sl = w.SV.slides[5]; root = w.SV.root; info = sl.info; stage = sl.card; oldFoot = w.SV.foot; done = () => { root.remove(); }; }
+    else if (k === "suggestion") {
+      w.SG.buildPhone(); w.SG.open(1, 0); const sl = w.SG.slides[0]; root = w.SG.root; info = sl.info; stage = sl.group; oldFoot = w.SG.foot; done = () => root.remove();
+      // the decision stays: the replies and Keep my later edit, then Use this and Keep mine
+      s.after = [...info.children].slice(-2);
+    } else {
+      const list = { output: "outputs", result: "result", code: "code", rebuild: "rebuilds", dataset: "dataset" }[k]!;
+      const at = k === "output" ? 1 : 0;
+      const V = w.OV.phone(w.OV[list]());
+      if (k === "result") { const g = V.slides[0].e; g.mode("phone", 1); g.toggle.later(); }
+      if (k === "rebuild") V.slides[0].e.side(1);
+      V.scroll(at * H); const r = V.slides[at].rect; V.open(1, at, { left: r.x, top: r.y, width: r.w, height: r.h });
+      root = V.root; info = V.slides[at].info; stage = V.slides[at].e; oldFoot = root.children[root.children.length - 1] as HTMLElement; done = () => V.remove();
+    }
+    if (oldFoot) oldFoot.style.display = "none";
+    const c = w.PK.foot(root, s.placeholder);
+    const footH = (c.parentElement as HTMLElement).getBoundingClientRect().height;
+    w.PK.block(info, s);
+    info.style.bottom = footH + 12 + "px";
+    // the item sits centred in the space left above the block
+    const ir = info.getBoundingClientRect(), space = ir.top - 16 - 72;
+    stage.style.transform = "none";
+    let h = stage.getBoundingClientRect().height;
+    if (h > space) { stage.style.height = space + "px"; stage.style.overflow = "hidden"; h = space; }
+    const secTop = (stage.offsetParent as HTMLElement).getBoundingClientRect().top;
+    stage.style.top = 72 + Math.max(0, (space - h) / 2) - 0 + (0 * secTop) + "px";
+    if (k === "result") info.parentElement!.querySelectorAll("*").forEach(() => 0);
+    w.__c = c; w.__done = done;
+  }, k);
+
+  const keys = ["picture", "step", "suggestion", "output", "result", "code", "rebuild", "dataset"];
+  if (!FILM) {
+    for (const [i, k] of keys.entries()) {
+      if (DESK) await showDesk(k); else await showPhone(k);
+      await page.waitForTimeout(k === "result" || k === "output" ? 1800 : 600);
+      await page.screenshot({ path: `${OUT}/${DESK ? "desk" : "phone"}-${i}-${k}.jpg`, type: "jpeg", quality: 92 });
+      if (k === "step") {
+        // the comment box grown: words, then a pasted run; it stops at the window's height and scrolls inside
+        const typed = "Ran this on our desk's 40 worked cases after the taper fix. Two came out different from the specialist's figures, both second deaths with a transferred residence band. The outputs are below.";
+        const rows = Array.from({ length: 40 }, (_, i) => `${String(i + 1).padStart(2, "0")} ${["C-0147", "C-0212", "C-0389", "C-0455", "C-0500", "C-0537", "C-0574", "C-0611"][i % 8]} ${i === 13 || i === 27 ? "expected £132,000, got £167,000" : "matches to the pound"}`);
+        const C = DESK ? "window.__p.composer" : "window.__c";
+        await page.evaluate(`${C}.type(${JSON.stringify(typed)})`); await page.waitForTimeout(200);
+        await page.screenshot({ path: `${OUT}/${DESK ? "desk" : "phone"}-8-typing.jpg`, type: "jpeg", quality: 92 });
+        await page.evaluate(`${C}.type(${JSON.stringify(typed + "\n\n" + rows.join("\n"))})`); await page.waitForTimeout(200);
+        await page.screenshot({ path: `${OUT}/${DESK ? "desk" : "phone"}-9-full.jpg`, type: "jpeg", quality: 92 });
+      }
+      await page.evaluate(() => (window as any).__done());
+    }
+    return;
+  }
+  // the film: typing into the comment box on a step; it grows, then scrolls once it would pass the window
+  const OUTF = `design/audits/vw/films/${DESK ? "desk" : "phone"}`; mkdirSync(OUTF, { recursive: true });
+  let f = 0;
+  const frame = async (js = "0") => { if (js !== "0") await page.evaluate(js); await page.screenshot({ path: `${OUTF}/${String(f++).padStart(5, "0")}.jpg`, type: "jpeg", quality: 90 }); };
+  if (DESK) await showDesk("step"); else await showPhone("step");
+  await page.waitForTimeout(600);
+  const box = await page.evaluate((d) => { const w = window as any; const c = d ? w.__p.composer : w.__c; const r = c.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }, DESK);
+  const C = DESK ? "window.__p.composer" : "window.__c";
+  const ptr = DESK ? `(() => { let p = document.getElementById("pkcur"); if (!p) { p = document.createElement("div"); p.id = "pkcur"; p.style.cssText = "position:fixed;z-index:999;pointer-events:none"; p.innerHTML = '<svg width="22" height="28" viewBox="0 0 22 28"><path d="M2 2v20l5.5-5 3.6 8.2 3.3-1.4-3.6-8H18z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>'; document.body.appendChild(p); } p.style.left = "${box.x}px"; p.style.top = "${box.y}px"; })()` : `(() => { let p = document.getElementById("pkcur"); if (!p) { p = document.createElement("div"); p.id = "pkcur"; p.style.cssText = "position:fixed;z-index:999;pointer-events:none;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.8)"; document.body.appendChild(p); } p.style.left = "${box.x}px"; p.style.top = "${box.y}px"; })()`;
+  for (let i = 0; i < 30; i++) await frame();
+  for (let i = 0; i < 10; i++) await frame(ptr);
+  await frame(`document.getElementById("pkcur").style.display = "none"; ${C}.ta.focus()`);
+  const typed = "Ran this on our desk's 40 worked cases after the taper fix. Two came out different from the specialist's figures, both second deaths with a transferred residence band. The outputs are below.";
+  let v = "";
+  for (let i = 0; i < typed.length; i += 3) { v = typed.slice(0, i + 3); await frame(`${C}.type(${JSON.stringify(v)})`); }
+  for (let i = 0; i < 30; i++) await frame();
+  // a paste of the run's output: the box grows to the height the window allows, then scrolls inside
+  const rows = Array.from({ length: 40 }, (_, i) => { const ref = ["C-0147", "C-0212", "C-0389", "C-0455", "C-0500", "C-0537", "C-0574", "C-0611"][i % 8]; const diff = i === 13 || i === 27; return `${String(i + 1).padStart(2, "0")} ${ref} ${diff ? "expected £132,000, got £167,000" : "matches to the pound"}`; });
+  const steps = 14;
+  for (let k = 1; k <= steps; k++) await frame(`${C}.type(${JSON.stringify(v + "\n\n" + rows.slice(0, Math.round((rows.length * k) / steps)).join("\n"))})`);
+  for (let i = 0; i < 45; i++) await frame();
+  // scrolling inside the box, back up to the words
+  for (let i = 1; i <= 30; i++) await frame(`${C}.ta.scrollTop = ${C}.ta.scrollHeight * ${1 - i / 30}`);
+  for (let i = 0; i < 30; i++) await frame();
+  // cleared after posting: back to one line
+  for (let i = 0; i < 6; i++) await frame(`${C}.type("")`);
+  for (let i = 0; i < 30; i++) await frame();
+  console.log("frames", f);
+});

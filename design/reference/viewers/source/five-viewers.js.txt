@@ -1,0 +1,429 @@
+// Five full-screen viewers on the live build page, in the picture viewer's frame, built from the page's own parts:
+// every output (text, HTML artifact, picture, document, audio, video), the live result, code, rebuilds and dataset samples.
+// Phone (below 700): one item per screen, swiped vertically, the item's lines and pills at the foot. Desktop: the item on the
+// stage, its lines, actions and conversation in a 400 panel, arrows between items. Driven frame by frame.
+(() => {
+  const W = innerWidth, H = innerHeight, PHONE = W < 700;
+  const textOf = (e) => (e.textContent || "").replace(/\s+/g, " ").trim();
+  const all = (pred, root = document.body) => { const out = []; const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT); let n; while ((n = w.nextNode())) if (pred(n)) out.push(n); return out; };
+  const up = (e, ok) => { let x = e; while (x.parentElement && ok(x.parentElement)) x = x.parentElement; return x; };
+  const clone = (e) => { const c = e.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute?.("id"); return c; };
+  const bgOf = (e) => { let x = e; while (x && ["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(x).backgroundColor)) x = x.parentElement; return x ? getComputedStyle(x).backgroundColor : "rgb(20,20,20)"; };
+  const framed = (x) => { const cs = getComputedStyle(x); return parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow.includes("inset"); };
+  const el = (tag, style = {}, html) => { const e = document.createElement(tag); Object.assign(e.style, style); if (html !== undefined) e.innerHTML = html; return e; };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const O = (window.OV = { W, H, PHONE });
+  let T; // the page's parts
+
+  O.collect = (kit) => {
+    O.kit = kit;
+    const heads = all((e) => textOf(e).includes("Write the engine from the rules table") && textOf(e).includes("Prompt") && e.getBoundingClientRect().height < 260 && e.getBoundingClientRect().height > 0);
+    const head = heads.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0];
+    let card = head; while (card.parentElement && !textOf(card).includes("Show all")) card = card.parentElement;
+    let box = all((e) => textOf(e).startsWith("In iht-engine"), card).pop(); while (box && box !== card && !framed(box)) box = box.parentElement;
+    const num = all((e) => textOf(e) === "6" && e.getBoundingClientRect().width < 40, head)[0];
+    const mono = all((e) => /^\d+ suggestion/.test(textOf(e)) && e.children.length === 0)[0];
+    const body = all((e) => e.tagName === "P" && textOf(e).startsWith("A desk calculator"))[0];
+    const dl = all((e) => e.tagName === "BUTTON" && textOf(e) === "Download")[0];
+    const rb = all((e) => e.tagName === "BUTTON" && textOf(e) === "Rebuild" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)")[0];
+    const ta = document.querySelector('textarea[placeholder="Add a comment"]');
+    const ins = all((e) => e.tagName === "INS")[0];
+    const rule = all((e) => { const c = getComputedStyle(e); return c.borderTopWidth === "1px" && c.borderTopStyle === "solid" && !/rgba\(.*, 0\)$/.test(c.borderTopColor); })[0];
+    const kindLeaf = all((e) => textOf(e) === "Prompt" && e.children.length === 0, head)[0];
+    const by = all((e) => textOf(e).includes("Builder") && textOf(e).includes("posted 2 Dec"));
+    const minLen = Math.min(...by.map((e) => textOf(e).length));
+    const ch = {};
+    for (const leaf of all((x) => /\.(md|csv|ts|html|png)$/.test(textOf(x)) && x.children.length === 0 && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().height < 30)) { let e = leaf; while (e && !framed(e) && e.parentElement && textOf(e.parentElement) === textOf(leaf)) e = e.parentElement; if (framed(e) && !ch[textOf(e)]) ch[textOf(e)] = clone(e); }
+    const ic = ins ? getComputedStyle(ins) : null;
+    T = {
+      surface: bgOf(card), box: clone(box), badge: clone(up(num, (p) => textOf(p) === "6" && p.getBoundingClientRect().width < 40)), kind: getComputedStyle(kindLeaf),
+      label: { fontFamily: getComputedStyle(mono).fontFamily, color: getComputedStyle(mono).color }, body: getComputedStyle(body), control: bgOf(dl),
+      primary: { bg: getComputedStyle(rb).backgroundColor, color: getComputedStyle(rb).color }, comment: clone(up(ta, (p) => textOf(p).length < 10 && p.getBoundingClientRect().height < 90)),
+      hairline: rule ? getComputedStyle(rule).borderTopColor : "rgba(255,255,255,0.12)", ins: ic ? { bg: ic.backgroundColor, color: ic.color } : { bg: "rgba(134,209,147,.12)", color: "rgb(134,209,147)" },
+      byline: clone(by.filter((e) => textOf(e).length === minLen).pop()), chips: ch, chipAny: Object.values(ch)[0], close: kit.close,
+    };
+    // the build's comments, as the page draws them, for the live result's panel
+    const hd = all((e) => /^\d+ comments$/.test(textOf(e)) && e.children.length === 0)[0];
+    if (hd) T.comments = clone(up(hd, (p) => p.getBoundingClientRect().width < W - 40 && !p.querySelector("[data-open-viewer]") && !textOf(p).includes("Steps")));
+    T.byline.style.margin = "0";
+    O.T = T;
+  };
+
+  // ---------- parts ----------
+  const ICON = {
+    reply: '<path d="M12 4a8 8 0 0 0-6.9 12L4 20l4-1.1A8 8 0 1 0 12 4z"/>',
+    rebuild: '<rect x="3" y="4" width="10" height="3" rx="1.5"/><path d="M14.5 5.5H16a3.5 3.5 0 0 1 3.5 3.5v3"/><path d="m17 10 2.5 2.5L22 10"/><rect x="11" y="17" width="10" height="3" rx="1.5"/><path d="M9.5 18.5H8A3.5 3.5 0 0 1 4.5 15v-3"/><path d="M2 14l2.5-2.5L7 14"/>',
+    heart: '<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z"/>',
+    save: '<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/>',
+    share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+    download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+    copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    open: '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+    chevl: '<path d="M14.5 6 8.5 12l6 6"/>', chev: '<path d="M9.5 6l6 6-6 6"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    compare: '<rect x="3.5" y="4" width="7" height="16" rx="1.5"/><rect x="13.5" y="4" width="7" height="16" rx="1.5"/>',
+  };
+  const svg = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;flex-shrink:0">${ICON[k]}</svg>`;
+  const lab = (t, size = 13, extra = {}) => el("div", { fontFamily: T.label.fontFamily, color: T.label.color, fontSize: size + "px", lineHeight: "20px", ...extra }, esc(t));
+  const badge = (n) => { const b = clone(T.badge); const leaf = all((e) => e.children.length === 0 && textOf(e).length > 0, b)[0] || b; leaf.textContent = String(n); Object.assign(b.style, { margin: "0", flexShrink: "0" }); return b; };
+  const chip = (name) => { const c = clone(T.chips[name] || T.chipAny); if (!T.chips[name]) Object.assign(c.style, { boxShadow: `${T.hairline} 0px 0px 0px 1px inset`, color: T.body.color, background: "transparent" }); const leaf = all((e) => e.children.length === 0 && textOf(e).length > 0, c)[0] || c; leaf.textContent = name; Object.assign(c.style, { margin: "0", whiteSpace: "nowrap" }); return c; };
+  const stepLine = (n, text, size = 13) => { const r = el("div", { display: "flex", alignItems: "center", gap: "8px", minWidth: "0" }); r.appendChild(badge(n)); r.appendChild(lab(text, size, { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" })); return r; };
+  const card = (style = {}) => el("div", { background: T.surface, borderRadius: "12px", boxSizing: "border-box", overflow: "hidden", ...style });
+  const seg = (names, at) => { const s = el("div", { display: "inline-flex", padding: "3px", borderRadius: "999px", background: T.control, position: "relative" }); const th = el("div", { position: "absolute", top: "3px", bottom: "3px", left: "3px", borderRadius: "999px", background: T.surface, boxShadow: `inset 0 0 0 1px ${T.hairline}` }); s.appendChild(th); const bs = names.map((n) => { const b = el("div", { padding: "0 16px", height: "32px", display: "flex", alignItems: "center", fontSize: "14px", fontWeight: "600", color: T.body.color, position: "relative", whiteSpace: "nowrap" }, esc(n)); s.appendChild(b); return b; }); s.set = (p) => { const a = Math.floor(p), b = Math.min(names.length - 1, a + 1), f = p - a; const x = (k) => bs[k].offsetLeft, w = (k) => bs[k].offsetWidth; th.style.left = lerp(x(a), x(b), f) + "px"; th.style.width = lerp(w(a), w(b), f) + "px"; bs.forEach((x2, k) => (x2.style.opacity = String(0.55 + 0.45 * Math.max(0, 1 - Math.abs(k - p))))); }; s.later = () => s.set(at); return s; };
+  const pillRow = (items) => { const row = el("div", { display: "flex", gap: "8px", marginTop: "4px" }); for (const [icon, count, label, wide] of items) { const b = el("button", { height: "40px", flex: wide ? "1 1 0" : "0 0 40px", minWidth: "40px", padding: "0", borderRadius: "999px", border: "0", background: T.control, color: T.body.color, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }, svg(icon, 20) + (count ? `<span style="font-size:16px;line-height:20px;font-weight:600">${count}</span>` : "")); b.setAttribute("aria-label", label); row.appendChild(b); } return row; };
+  const bar = (items) => { const row = el("div", { display: "flex", justifyContent: "space-around", alignItems: "center", borderTop: `1px solid ${T.hairline}`, borderBottom: `1px solid ${T.hairline}`, margin: "16px -24px 0", padding: "4px 24px" }); for (const [k, label, n] of items) { const b = el("button", { display: "flex", alignItems: "center", gap: "6px", minHeight: "44px", minWidth: "44px", justifyContent: "center", padding: "0 8px", border: "0", background: "transparent", color: T.label.color }, svg(k, 22) + (n ? `<span style="font-family:${T.label.fontFamily};font-size:15px">${n}</span>` : "")); b.setAttribute("aria-label", label); row.appendChild(b); } return row; };
+  const box = (placeholder) => { const b = clone(T.comment); const t = b.querySelector("textarea"); if (t) t.setAttribute("placeholder", placeholder); return b; };
+  const fact = (t, size = 16) => el("div", { marginTop: "16px", color: T.body.color, fontSize: size + "px", lineHeight: "22px", fontWeight: "600" }, esc(t));
+  const title = (t, size = 17, lh = 24) => el("div", { color: T.body.color, fontSize: size + "px", lineHeight: lh + "px", fontWeight: "600", overflowWrap: "anywhere" }, esc(t));
+  const caption = (t) => el("div", { color: T.body.color, fontSize: "17px", lineHeight: "24px" }, esc(t));
+
+  // words marked against another version (markChanges)
+  const marks = (a0, b0) => { const a = a0.match(/\s+|\S+/g) || [], b = b0.match(/\s+|\S+/g) || []; const w = b.length + 1, t = new Uint16Array((a.length + 1) * w); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i * w + j] = a[i] === b[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]); const out = []; const push = (x, m) => { const l = out[out.length - 1]; if (l && l.m === m) l.t += x; else out.push({ t: x, m }); }; let i = 0, j = 0; while (i < a.length || j < b.length) { if (i < a.length && j < b.length && a[i] === b[j]) { push(a[i], "same"); i++; j++; } else if (i < a.length && (j >= b.length || t[(i + 1) * w + j] >= t[i * w + j + 1])) { push(a[i], "removed"); i++; } else { push(b[j], "added"); j++; } } return out; };
+  const DEL = () => ({ bg: "rgba(232, 150, 120, 0.12)", color: "rgb(232, 150, 120)" });
+  const marked = (a, b, side) => marks(a, b).map((p) => { if (p.m === "same") return esc(p.t); if (side === "was" && p.m === "added") return ""; if (side === "now" && p.m === "removed") return ""; const s = p.m === "added" ? T.ins : DEL(); return `<span style="background:${s.bg};color:${s.color};border-radius:3px;${p.m === "removed" ? "text-decoration:line-through" : ""}">${esc(p.t)}</span>`; }).join("");
+
+  // ---------- what each item shows on the stage ----------
+  const S = {};
+  // a text output reads full width
+  S.text = (it, bx, big) => {
+    const c = card({ width: Math.min(big ? 820 : bx.w, bx.w) + "px", height: bx.h + "px", padding: big ? "28px 32px" : "16px" });
+    const inner = el("div", { willChange: "transform" });
+    inner.appendChild(title(it.heading, big ? 20 : 16, big ? 28 : 22));
+    const tb = el("table", { width: "100%", borderCollapse: "collapse", marginTop: "16px", fontSize: (big ? 14 : 12.5) + "px", lineHeight: big ? "20px" : "17px", color: T.body.color });
+    tb.innerHTML = `<tr>${["Rule", "Figure", "When", "gov.uk page"].map((h) => `<th style="text-align:left;font-family:${T.label.fontFamily};color:${T.label.color};font-weight:400;font-size:${big ? 12 : 11}px;padding:0 10px 8px 0;border-bottom:1px solid ${T.hairline}">${h}</th>`).join("")}</tr>` + it.rows.map((r) => `<tr>${r.map((x, k) => `<td style="padding:8px 10px 8px 0;border-bottom:1px solid ${T.hairline};vertical-align:top;${k === 0 ? "font-weight:600" : ""}${k === 3 ? `;color:${T.label.color}` : ""}">${esc(x)}</td>`).join("")}</tr>`).join("");
+    if (!big) tb.querySelectorAll("tr").forEach((r) => r.lastElementChild.remove());
+    inner.appendChild(tb);
+    inner.appendChild(el("div", { marginTop: "16px", color: T.label.color, fontSize: (big ? 14 : 13) + "px", lineHeight: "20px" }, esc(it.note)));
+    c.appendChild(inner); c.inner = inner; c.over = () => Math.max(0, inner.scrollHeight - (bx.h - (big ? 56 : 32)));
+    return c;
+  };
+  // an HTML artifact runs live: the page itself, in a frame
+  S.html = (it, bx, big, natural = big ? 1180 : 390) => {
+    const scale = Math.min(1, bx.w / natural);
+    const c = card({ width: natural * scale + "px", height: bx.h + "px", background: "#fff" });
+    const f = el("iframe", { width: natural + "px", height: bx.h / scale + "px", border: "0", transform: `scale(${scale})`, transformOrigin: "0 0", display: "block", pointerEvents: "auto" });
+    f.src = it.src; c.appendChild(f); c.frame = f;
+    return c;
+  };
+  S.picture = (it, bx) => { const s = Math.min(bx.w / it.w, bx.h / it.h); const c = el("div", { width: it.w * s + "px", height: it.h * s + "px", overflow: "hidden" }); const i = el("img", { width: "100%", height: "100%", display: "block" }); i.src = it.src; c.appendChild(i); return c; };
+  // a document pages through
+  S.pdf = (it, bx, big) => {
+    const ph = big ? bx.h - 24 : bx.h, pw = Math.min(bx.w, ph * 794 / 1123), ph2 = pw * 1123 / 794;
+    const c = el("div", { width: pw + "px", height: bx.h + "px", overflow: "hidden", position: "relative", borderRadius: "4px" });
+    const strip = el("div", { display: "flex", flexDirection: "column", gap: "16px", willChange: "transform" });
+    it.pages.forEach((p) => { const i = el("img", { width: pw + "px", height: ph2 + "px", display: "block", background: "#fff" }); i.src = p; strip.appendChild(i); });
+    c.appendChild(strip);
+    const pill = el("div", { position: "absolute", bottom: "12px", left: "50%", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: "999px", background: "rgba(15, 15, 16, 0.72)", color: "#fff", fontFamily: T.label.fontFamily, fontSize: "13px" }, `Page 1 of ${it.pages.length}`);
+    c.appendChild(pill);
+    c.page = (p) => { strip.style.transform = `translateY(${-p * (ph2 + 16)}px)`; pill.textContent = `Page ${Math.min(it.pages.length, Math.round(p) + 1)} of ${it.pages.length}`; };
+    return c;
+  };
+  // audio shows its waveform
+  S.audio = (it, bx, big) => {
+    const w = Math.min(big ? 760 : bx.w, bx.w);
+    const c = card({ width: w + "px", padding: big ? "28px" : "18px", display: "flex", flexDirection: "column", gap: "18px" });
+    const top = el("div", { display: "flex", alignItems: "center", gap: "14px" });
+    const play = el("div", { width: "48px", height: "48px", borderRadius: "999px", background: T.primary.bg, color: T.primary.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0" }, svg("play", 22));
+    top.appendChild(play);
+    const tt = el("div", { display: "flex", flexDirection: "column" }); tt.appendChild(title(it.heading, 15, 20)); const time = lab("0:00 / 4:12", 13); tt.appendChild(time); top.appendChild(tt);
+    c.appendChild(top);
+    const n = big ? it.wave.length : 72, ww = w - (big ? 56 : 36), bw = ww / n;
+    const s = el("div", { display: "flex", alignItems: "center", height: (big ? 120 : 84) + "px", gap: "0" });
+    const bars = (big ? it.wave : it.wave.filter((_, k) => k % 3 === 0).slice(0, n)).map((v) => { const b = el("div", { width: Math.max(1, bw - (big ? 1.6 : 2)) + "px", marginRight: (big ? 1.6 : 2) + "px", height: Math.round(v * (big ? 120 : 84)) + "px", borderRadius: "2px", background: T.label.color, opacity: "0.55" }); s.appendChild(b); return b; });
+    c.appendChild(s);
+    c.at = (p, playing) => { const k = Math.round(p * bars.length); bars.forEach((b, i) => { b.style.background = i < k ? T.primary.bg : T.label.color; b.style.opacity = i < k ? "1" : "0.55"; }); const sec = Math.round(p * 252); time.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} / 4:12`; play.innerHTML = svg(playing ? "pause" : "play", 22); };
+    return c;
+  };
+  // a video plays
+  S.video = (it, bx) => {
+    const s = Math.min(bx.w / 1280, bx.h / 720), w = 1280 * s, h = 720 * s;
+    const c = el("div", { width: w + "px", height: h + "px", position: "relative", overflow: "hidden", borderRadius: "8px", background: "#000" });
+    const img = el("img", { width: "100%", height: "100%", display: "block" }); img.src = it.frames[0]; c.appendChild(img);
+    const ctl = el("div", { position: "absolute", left: 0, right: 0, bottom: 0, padding: "28px 14px 12px", background: "linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0))", display: "flex", alignItems: "center", gap: "12px", color: "#fff" });
+    const pl = el("div", {}, svg("play", 20)); ctl.appendChild(pl);
+    const track = el("div", { flex: "1 1 auto", height: "4px", borderRadius: "2px", background: "rgba(255,255,255,0.3)", position: "relative" }); const fill = el("div", { position: "absolute", left: 0, top: 0, bottom: 0, width: "0%", borderRadius: "2px", background: "#fff" }); track.appendChild(fill); ctl.appendChild(track);
+    const tm = el("div", { fontFamily: T.label.fontFamily, fontSize: "12px" }, "0:00 / 0:08"); ctl.appendChild(tm);
+    c.appendChild(ctl);
+    c.at = (k, playing) => { img.src = it.frames[Math.min(it.frames.length - 1, k)]; const p = k / (it.frames.length - 1); fill.style.width = p * 100 + "%"; tm.textContent = `0:${String(Math.floor(p * 8)).padStart(2, "0")} / 0:08`; pl.innerHTML = svg(playing ? "pause" : "play", 20); };
+    return c;
+  };
+  // the live result: the app itself, on a phone or a desktop
+  S.live = (it, bx, big) => {
+    const g = el("div", { width: bx.w + "px", height: bx.h + "px", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" });
+    const tg = seg(big ? ["Desktop", "Phone"] : ["Phone", "Desktop"], 0); g.appendChild(tg);
+    const area = el("div", { flex: "1 1 auto", width: "100%", position: "relative", minHeight: "0" }); g.appendChild(area);
+    const f = el("iframe", { border: "0", display: "block", position: "absolute", transformOrigin: "0 0", background: "#fff", pointerEvents: "auto" }); f.src = it.src; area.appendChild(f);
+    g.frame = f; g.toggle = tg;
+    g.mode = (m, p = 1) => { // m: "desktop" | "phone"; p eases between the two
+      const ah = bx.h - 46, aw = bx.w;
+      const d = { w: 1280, h: 800 }, ph = { w: 390, h: Math.min(844, (ah - 8)) };
+      const sd = Math.min(aw / d.w, ah / d.h), sp = Math.min(1, ah / ph.h, aw / ph.w);
+      const from = m === "phone" ? { s: sd, w: d.w, h: ah / sd, r: 10 } : { s: sp, w: ph.w, h: ph.h, r: 28 };
+      const to = m === "phone" ? { s: sp, w: ph.w, h: ph.h, r: 28 } : { s: sd, w: d.w, h: ah / sd, r: 10 };
+      const s = lerp(from.s, to.s, p), w = lerp(from.w, to.w, p), h = lerp(from.h, to.h, p);
+      Object.assign(f.style, { width: w + "px", height: h + "px", transform: `scale(${s})`, left: (aw - w * s) / 2 + "px", top: "0px", borderRadius: lerp(from.r, to.r, p) / s + "px", boxShadow: `0 0 0 ${8 / s}px ${T.control}` });
+    };
+    return g;
+  };
+  // code: file tabs, the file with its change against the earlier version, Copy
+  const diffLines = (a, b) => { const A = a.split("\n"), B = b.split("\n"); const w = B.length + 1, t = new Uint16Array((A.length + 1) * w); for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) t[i * w + j] = A[i] === B[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]); const out = []; let i = 0, j = 0, n = 1; while (i < A.length || j < B.length) { if (i < A.length && j < B.length && A[i] === B[j]) { out.push([" ", A[i], n++]); i++; j++; } else if (i < A.length && (j >= B.length || t[(i + 1) * w + j] >= t[i * w + j + 1])) { out.push(["-", A[i], ""]); i++; } else { out.push(["+", B[j], n++]); j++; } } return out; };
+  S.code = (it, bx, big) => {
+    const c = card({ width: Math.min(big ? 940 : bx.w, bx.w) + "px", height: bx.h + "px", display: "flex", flexDirection: "column" });
+    const tabs = el("div", { display: "flex", gap: "2px", padding: big ? "10px 12px 0" : "8px 8px 0", borderBottom: `1px solid ${T.hairline}`, overflow: "hidden", flexShrink: "0" });
+    const tbs = it.files.map((f, k) => { const t = el("div", { display: "flex", alignItems: "center", gap: "6px", padding: big ? "8px 12px 10px" : "6px 10px 8px", fontFamily: T.label.fontFamily, fontSize: (big ? 13 : 12) + "px", color: T.body.color, whiteSpace: "nowrap", borderBottom: "2px solid transparent", marginBottom: "-1px" }, esc(big ? f.path : f.path.split("/").pop())); tabs.appendChild(t); return t; });
+    c.appendChild(tabs);
+    const head = el("div", { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: big ? "12px 16px" : "10px 12px", flexShrink: "0" });
+    const hl = lab("", big ? 13 : 12); head.appendChild(hl);
+    const cp = el("div", { display: "flex", alignItems: "center", gap: "6px", height: "32px", padding: "0 12px", borderRadius: "999px", background: T.control, color: T.body.color, fontSize: "13px", fontWeight: "600", flexShrink: "0" }, svg("copy", 16) + "Copy"); head.appendChild(cp);
+    c.appendChild(head);
+    const view = el("div", { flex: "1 1 auto", overflow: "hidden", minHeight: "0" }); c.appendChild(view);
+    c.show = (k) => {
+      tbs.forEach((t, i) => { t.style.borderBottomColor = i === k ? T.body.color : "transparent"; t.style.opacity = i === k ? "1" : "0.6"; });
+      const f = it.files[k];
+      const lines = f.earlier ? diffLines(f.earlier.replace(/\n$/, ""), f.source.replace(/\n$/, "")) : f.source.replace(/\n$/, "").split("\n").map((l, i) => [" ", l, i + 1]);
+      const add = lines.filter((l) => l[0] === "+").length, rem = lines.filter((l) => l[0] === "-").length;
+      hl.textContent = f.earlier ? `Changed by Step ${f.changed} against the version Step ${f.made} made · +${add} −${rem}` : `${lines.length} lines`;
+      view.innerHTML = "";
+      const pre = el("div", { fontFamily: T.label.fontFamily, fontSize: (big ? 13 : 10.5) + "px", lineHeight: (big ? 20 : 16) + "px", whiteSpace: "pre", padding: "4px 0 12px", willChange: "transform" });
+      pre.innerHTML = lines.map(([m, l, n]) => { const bg = m === "+" ? T.ins.bg : m === "-" ? DEL().bg : "transparent", col = m === "+" ? T.ins.color : m === "-" ? DEL().color : T.body.color; return `<div style="display:flex;background:${bg}"><span style="width:${big ? 44 : 30}px;text-align:right;padding-right:8px;color:${T.label.color};flex-shrink:0">${n}</span><span style="width:${big ? 18 : 12}px;color:${col};flex-shrink:0">${m === " " ? "" : m === "-" ? "−" : "+"}</span><span style="color:${col}">${esc(l)}</span></div>`; }).join("");
+      view.appendChild(pre); c.pre = pre;
+    };
+    c.show(it.at || 0);
+    return c;
+  };
+  // rebuilds: one changed step, the original and the rebuild side by side
+  S.rebuild = (it, bx, big) => {
+    const g = el("div", { width: bx.w + "px", display: "flex", flexDirection: "column", gap: "12px" });
+    if (big) {
+      const cols = el("div", { display: "flex", gap: "16px" });
+      for (const [side, name] of [["was", "Original · @amara"], ["now", "Rebuild · @priya"]]) {
+        const col = el("div", { flex: "1 1 0", display: "flex", flexDirection: "column", gap: "8px", minWidth: "0" });
+        col.appendChild(lab(name, 13));
+        const cd = card({ padding: "16px", flex: "1 1 auto" });
+        const b = clone(T.box); b.innerHTML = marked(it.was, it.now, side);
+        Object.assign(b.style, { margin: "0", fontSize: "14px", lineHeight: "21px", whiteSpace: "pre-wrap", display: "block", WebkitLineClamp: "unset", maxHeight: "none", overflow: "visible", padding: "12px 14px" });
+        if (it.stepKind !== "Prompt") b.style.boxShadow = `${T.hairline} 0px 0px 0px 1px inset`;
+        cd.appendChild(b); col.appendChild(cd); cols.appendChild(col);
+      }
+      g.appendChild(cols);
+    } else {
+      const tg = seg(["Original", "Rebuild"], 1); tg.style.alignSelf = "stretch"; [...tg.children].slice(1).forEach((x) => { x.style.flex = "1 1 0"; x.style.justifyContent = "center"; }); g.appendChild(tg);
+      const view = el("div", { overflow: "hidden", borderRadius: "12px" }); const row = el("div", { display: "flex", width: "200%", alignItems: "flex-start" });
+      const cards = ["was", "now"].map((side) => { const cd = card({ padding: "14px", width: "50%", flexShrink: "0" }); const b = clone(T.box); b.innerHTML = marked(it.was, it.now, side); Object.assign(b.style, { margin: "0", fontSize: "14.5px", lineHeight: "21px", whiteSpace: "pre-wrap", display: "block", WebkitLineClamp: "unset", maxHeight: "none", overflow: "visible", padding: "12px 14px" }); if (it.stepKind !== "Prompt") b.style.boxShadow = `${T.hairline} 0px 0px 0px 1px inset`; cd.appendChild(b); row.appendChild(cd); return cd; });
+      view.appendChild(row); g.appendChild(view);
+      g.side = (p) => { row.style.transform = `translateX(${-p * 50}%)`; tg.set(p); const h = cards[0].getBoundingClientRect().height * (1 - p) + cards[1].getBoundingClientRect().height * p; view.style.height = h + "px"; };
+      g.toggle = tg;
+    }
+    return g;
+  };
+  // a dataset sample: the table, headers, nothing wrapped, sideways
+  S.table = (it, bx, big) => {
+    const c = card({ width: bx.w + "px", height: bx.h + "px", position: "relative" });
+    const inner = el("div", { willChange: "transform", display: "inline-block" });
+    const tb = el("table", { borderCollapse: "collapse", fontFamily: T.label.fontFamily, fontSize: (big ? 13 : 12) + "px", lineHeight: "18px", color: T.body.color, whiteSpace: "nowrap" });
+    const num = (h) => /_gbp|_pct|age/.test(h);
+    const fmt = (h, v) => (/_gbp/.test(h) && v !== "0" ? Number(v).toLocaleString("en-GB") : v);
+    tb.innerHTML = `<tr><th style="padding:10px 12px;color:${T.label.color};font-weight:400;text-align:right;border-bottom:1px solid ${T.hairline};position:sticky;left:0;background:${T.surface}"></th>${it.cols.map((h) => `<th style="padding:10px 14px;text-align:${num(h) ? "right" : "left"};color:${T.label.color};font-weight:400;border-bottom:1px solid ${T.hairline}">${h}</th>`).join("")}</tr>` + it.rows.map((r, i) => `<tr><td style="padding:7px 12px;color:${T.label.color};text-align:right;border-bottom:1px solid ${T.hairline}">${i + 1}</td>${r.map((v, k) => `<td style="padding:7px 14px;text-align:${num(it.cols[k]) ? "right" : "left"};border-bottom:1px solid ${T.hairline};font-variant-numeric:tabular-nums">${esc(fmt(it.cols[k], v))}</td>`).join("")}</tr>`).join("");
+    inner.appendChild(tb); c.appendChild(inner);
+    c.inner = inner; c.overX = () => Math.max(0, tb.scrollWidth - bx.w + 8); c.overY = () => Math.max(0, tb.scrollHeight - bx.h + 8);
+    c.at = (x, y = 0) => { inner.style.transform = `translate(${-x}px, ${-y}px)`; };
+    return c;
+  };
+
+  // ---------- desktop frame ----------
+  const PANEL = 400;
+  O.desk = (items, opts = {}) => {
+    const MW = W - PANEL;
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 44, background: "rgba(0,0,0,0)", fontFamily: T.body.fontFamily, visibility: "hidden" });
+    document.body.appendChild(root);
+    const stage = el("div", { position: "absolute", left: 0, top: 0, width: MW + "px", height: H + "px", overflow: "hidden" });
+    root.appendChild(stage);
+    const V = { root, items, MW, n: items.length };
+    V.slides = items.map((it) => {
+      const bx = { w: MW - 2 * (it.padX ?? 96), h: H - 2 * (it.padY ?? 64) };
+      const e = S[it.kind](it, bx, true);
+      Object.assign(e.style, { position: "absolute", opacity: 0 });
+      stage.appendChild(e);
+      const r = e.getBoundingClientRect();
+      Object.assign(e.style, { left: (MW - r.width) / 2 + "px", top: (H - r.height) / 2 + "px" });
+      return { e, it, rect: { x: (MW - r.width) / 2, y: (H - r.height) / 2, w: r.width, h: r.height } };
+    });
+    const tmp = el("div"); tmp.innerHTML = T.close; root.appendChild(tmp.firstElementChild);
+    const round = (k) => { const b = el("button", { position: "absolute", width: "44px", height: "44px", padding: "0", borderRadius: "999px", border: "0", background: "rgba(15, 15, 16, 0.72)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }, svg(k, 20)); b.type = "button"; return b; };
+    V.prev = round("chevl"); Object.assign(V.prev.style, { left: "16px", top: H / 2 - 22 + "px" }); root.appendChild(V.prev);
+    V.next = round("chev"); Object.assign(V.next.style, { left: MW - 60 + "px", top: H / 2 - 22 + "px" }); root.appendChild(V.next);
+    V.count = el("div", { position: "absolute", top: "22px", left: MW / 2 + "px", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: "999px", background: "rgba(15, 15, 16, 0.72)", color: "#fff", fontFamily: T.label.fontFamily, fontSize: "13px", lineHeight: "20px", zIndex: 2 });
+    root.appendChild(V.count);
+    const panel = el("aside", { position: "absolute", top: 0, right: 0, width: PANEL + "px", height: H + "px", background: T.surface, borderLeft: `1px solid ${T.hairline}`, overflow: "hidden", boxSizing: "border-box" });
+    const scroller = el("div", { position: "absolute", inset: 0, padding: "24px", boxSizing: "border-box", willChange: "transform" });
+    const heads = el("div", { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", width: "100%" });
+    V.heads = items.map((it) => { const h = el("div", { gridArea: "1 / 1", display: "none", flexDirection: "column", opacity: 0 }); it.panel(h); heads.appendChild(h); return h; });
+    scroller.appendChild(heads); panel.appendChild(scroller); root.appendChild(panel);
+    Object.assign(V, { panel, scroller });
+    V.chrome = (i, o) => { V.prev.style.display = i > 0 ? "flex" : "none"; V.next.style.display = i < V.n - 1 ? "flex" : "none"; V.count.style.display = V.n > 1 ? "block" : "none"; V.count.textContent = `${i + 1} / ${V.n}`; for (const x of [V.prev, V.next, V.count, root.children[1]]) x.style.opacity = String(o); };
+    V.show = (i) => V.heads.forEach((h, k) => { h.style.display = k === i ? "flex" : "none"; h.style.opacity = k === i ? "1" : "0"; });
+    V.open = (p, i, from) => {
+      root.style.display = "block"; root.style.background = `rgba(0,0,0,${p})`;
+      const s = V.slides[i], to = s.rect;
+      s.e.style.opacity = String(Math.min(1, p * 1.6)); s.e.style.transformOrigin = "0 0";
+      s.e.style.transform = `translate(${lerp(from.left - to.x, 0, p)}px, ${lerp(from.top - to.y, 0, p)}px) scale(${lerp(from.width / to.w, 1, p)}, ${lerp(from.height / to.h, 1, p)})`;
+      panel.style.transform = `translateX(${(1 - p) * 40}px)`; panel.style.opacity = String(p);
+      V.show(i); V.chrome(i, Math.max(0, p * 2 - 1));
+    };
+    V.go = (i, p, dir = 1) => {
+      const a = V.slides[i], b = V.slides[i + dir];
+      a.e.style.transform = `translateX(${-dir * p * MW * 0.35}px)`; a.e.style.opacity = String(1 - p);
+      b.e.style.transform = `translateX(${dir * (1 - p) * MW * 0.35}px)`; b.e.style.opacity = String(p);
+      const bx = V.heads[i].parentElement;
+      if (V.tr !== `${i}:${dir}`) { bx.style.height = "auto"; V.heads.forEach((h, k) => (h.style.display = k === i ? "flex" : "none")); V.hA = bx.getBoundingClientRect().height; V.heads.forEach((h, k) => (h.style.display = k === i + dir ? "flex" : "none")); V.hB = bx.getBoundingClientRect().height; V.tr = `${i}:${dir}`; }
+      V.heads[i].style.display = "flex"; V.heads[i + dir].style.display = "flex";
+      V.heads[i].style.opacity = String(Math.max(0, 1 - 2 * p)); V.heads[i + dir].style.opacity = String(Math.max(0, 2 * p - 1));
+      bx.style.overflow = "hidden"; bx.style.height = V.hA + (V.hB - V.hA) * p + "px";
+      if (p >= 1) { V.heads[i].style.display = "none"; bx.style.height = "auto"; bx.style.overflow = "visible"; V.tr = null; }
+      V.chrome(p < 0.5 ? i : i + dir, 1);
+    };
+    V.scrollPanel = (y) => (scroller.style.transform = `translateY(${-y}px)`);
+    V.panelOver = () => Math.max(0, scroller.scrollHeight - H);
+    V.close = (p) => { root.style.opacity = String(1 - p); };
+    V.remove = () => root.remove();
+    Object.assign(root.style, { display: "none", visibility: "visible" });
+    return V;
+  };
+
+  // ---------- phone frame ----------
+  O.phone = (items) => {
+    const root = el("div", { position: "fixed", inset: "0", zIndex: 80, background: "rgb(0,0,0)", opacity: "0", overflow: "hidden", fontFamily: T.body.fontFamily });
+    const track = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", willChange: "transform" });
+    root.appendChild(track); document.body.appendChild(root);
+    const probe = clone(T.comment); Object.assign(probe.style, { position: "absolute", left: "20px", right: "20px", visibility: "hidden" }); root.appendChild(probe); const footH = probe.getBoundingClientRect().height; probe.remove();
+    const BOTTOM = 12 + footH + 12, TOP = 72;
+    const V = { root, items, n: items.length, y: 0 };
+    V.slides = items.map((it, i) => {
+      const sec = el("section", { position: "absolute", left: 0, top: i * H + "px", width: W + "px", height: H + "px" });
+      const info = el("div", { position: "absolute", left: "20px", right: "20px", bottom: BOTTOM + "px", display: "flex", flexDirection: "column", gap: "12px" });
+      it.info(info);
+      sec.appendChild(info); track.appendChild(sec);
+      const infoTop = H - BOTTOM - info.getBoundingClientRect().height;
+      const bx = { w: W - 2 * (it.phonePadX ?? 16), h: infoTop - 16 - TOP };
+      const e = S[it.kind](it, bx, false);
+      Object.assign(e.style, { position: "absolute" });
+      sec.appendChild(e);
+      const r = e.getBoundingClientRect();
+      Object.assign(e.style, { left: (W - r.width) / 2 + "px", top: TOP + Math.max(0, (bx.h - r.height) / 2) + "px" });
+      return { e, it, info, sec, rect: { x: (W - r.width) / 2, y: TOP + Math.max(0, (bx.h - r.height) / 2), w: r.width, h: r.height } };
+    });
+    const close = el("div"); close.innerHTML = T.close; root.appendChild(close.firstElementChild);
+    const foot = box(""); Object.assign(foot.style, { position: "absolute", left: "20px", right: "20px", bottom: "12px", margin: 0 }); root.appendChild(foot);
+    V.ph = (i) => { const t = foot.querySelector("textarea"); if (t) t.setAttribute("placeholder", items[Math.max(0, Math.min(V.n - 1, i))].placeholder); };
+    V.ph(0);
+    V.open = (p, i, from) => {
+      const s = V.slides[i], to = s.rect;
+      root.style.opacity = "1"; root.style.background = `rgba(0,0,0,${p})`;
+      s.e.style.transformOrigin = "0 0";
+      s.e.style.transform = `translate(${lerp(from.left - to.x, 0, p)}px, ${lerp(from.top - to.y, 0, p)}px) scale(${lerp(from.width / to.w, 1, p)}, ${lerp(from.height / to.h, 1, p)})`;
+      s.e.style.opacity = String(Math.min(1, p * 1.6));
+      const fade = String(Math.max(0, (p - 0.5) * 2));
+      V.slides.forEach((x) => (x.info.style.opacity = fade)); foot.style.opacity = fade; root.children[1].style.opacity = fade;
+    };
+    V.scroll = (y) => { V.y = y; track.style.transform = `translateY(${-y}px)`; V.ph(Math.round(y / H)); };
+    V.close = (p, idx) => { const s = V.slides[idx]; s.sec.style.transform = `translateY(${p * H * 0.6}px)`; s.sec.style.opacity = String(1 - p); root.style.background = `rgba(0,0,0,${1 - p})`; root.children[1].style.opacity = String(1 - p); foot.style.opacity = String(1 - p); };
+    V.remove = () => root.remove();
+    return V;
+  };
+
+  // ---------- the five viewers' items ----------
+  const K = () => O.kit;
+  O.outputs = () => {
+    const k = K();
+    const commentsNone = (h, n) => { h.appendChild(fact("No comments")); const b = box(`Comment on Step ${n}`); b.style.marginTop = "12px"; h.appendChild(b); };
+    const out = (o) => ({
+      ...o,
+      panel: (h) => { h.appendChild(stepLine(o.step, o.stepTitle)); const t = title(o.name); t.style.marginTop = "10px"; h.appendChild(t); h.appendChild(lab(o.meta, 13, { marginTop: "4px" })); h.appendChild(bar([["download", "Download"], ["save", "Save"], ["share", "Share"], ["link", "Copy link"]])); commentsNone(h, o.step); },
+      info: (b) => { b.appendChild(title(o.name, 16, 22)); b.appendChild(stepLine(o.step, o.stepTitle)); b.appendChild(pillRow([["reply", null, "Comment", true], ["download", null, "Download", true], ["save", null, "Save", false], ["share", null, "Share", false]])); },
+      placeholder: `Comment on Step ${o.step}`,
+    });
+    return [
+      out({ kind: "text", name: "iht-rules-2026-27.md", step: 3, stepTitle: "Made by Step 2", meta: "Markdown · 18 KB", heading: "Every inheritance tax rule a 2026/27 estate can meet", rows: k.rules, note: "Flagged as uncertain: how the nil-rate band is shared between the free estate and a pension." }),
+      out({ kind: "html", name: "iht-desk-calculator.html", step: 15, stepTitle: "Made by Step 14", meta: "HTML artifact · 96 KB · runs here", src: "/ovasset/iht-desk-calculator.html", padX: 40, padY: 72 }),
+      out({ kind: "picture", name: "waterfall-style-3.png", step: 18, stepTitle: "Made by Step 17", meta: "Picture · 412 KB", src: "/ovasset/waterfall-style-3.png", w: 1520, h: 802, padX: 120 }),
+      out({ kind: "pdf", name: "estate-letter-C-0147.pdf", step: 19, stepTitle: "Estate letter drafter", meta: "PDF · 2 pages · 148 KB", pages: ["/ovasset/letter/page-1.png", "/ovasset/letter/page-2.png"], padY: 40 }),
+      out({ kind: "audio", name: "sign-off-call.m4a", step: 22, stepTitle: "Second-line review with the tax team", meta: "Audio · 4:12", heading: "Sign-off call with the tax specialist", wave: k.wave }),
+      out({ kind: "video", name: "desk-walkthrough.mp4", step: 22, stepTitle: "Second-line review with the tax team", meta: "Video · 0:08 · 1280 × 720", frames: k.frames, padX: 72 }),
+    ];
+  };
+  O.result = () => {
+    const k = K();
+    return [{
+      kind: "live", src: "/ovasset/iht-desk-calculator.html", padX: 48, padY: 48, phonePadX: 0,
+      panel: (h) => { h.appendChild(caption(k.result)); const l = stepLine(15, "Deployed by Step 15 · iht-desk-calculator.html"); l.style.marginTop = "12px"; h.appendChild(l); h.appendChild(bar([["open", "Open in a new tab"], ["link", "Copy link"], ["rebuild", "Rebuild"], ["save", "Save"]])); if (T.comments) { const c = clone(T.comments); Object.assign(c.style, { margin: "16px 0 0", padding: "0", width: "auto", maxWidth: "none", background: "transparent" }); h.appendChild(c); } },
+      info: (b) => { b.appendChild(el("div", { color: T.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600" }, esc(k.result))); b.appendChild(stepLine(15, "Deployed by Step 15 · iht-desk-calculator.html")); b.appendChild(pillRow([["reply", k.comments, "Comment", true], ["rebuild", null, "Rebuild", true], ["open", null, "Open in a new tab", true], ["save", null, "Save", false], ["share", null, "Share", false]])); },
+      placeholder: "Add a comment",
+    }];
+  };
+  O.code = () => {
+    const k = K();
+    const files = [
+      { path: "src/engine/iht.ts", step: 7, source: k.engine, earlier: k.earlier, earlierStep: 7, made: 6, changed: 10, used: [8, 9, 10, 12, 14] },
+      { path: "src/engine/gifts.ts", step: 13, source: k.gifts, made: 12, used: [14] },
+      { path: "tests/edge-cases.test.ts", step: 11, source: k.edge, made: 10, used: [14] },
+    ];
+    return files.map((f, i) => ({
+      kind: "code", files, at: i, padX: 72, padY: 56,
+      panel: (h) => {
+        h.appendChild(title(f.path)); const m = el("div", { display: "grid", gridTemplateColumns: "auto 1fr", columnGap: "12px", rowGap: "8px", alignItems: "center", marginTop: "14px" });
+        const row = (t, ns) => { m.appendChild(lab(t, 13)); const v = el("div", { display: "flex", gap: "6px", flexWrap: "wrap" }); ns.forEach((n) => v.appendChild(badge(n))); m.appendChild(v); };
+        row("Made by", [f.made]); if (f.changed) row("Changed by", [f.changed]); row("Used in", f.used); h.appendChild(m);
+        h.appendChild(bar([["copy", "Copy"], ["download", "Download"], ["save", "Save"], ["share", "Share"]])); h.appendChild(fact("No comments")); const b = box(`Comment on Step ${f.step}`); b.style.marginTop = "12px"; h.appendChild(b);
+      },
+      info: (b) => { b.appendChild(title(f.path, 16, 22)); b.appendChild(lab(`Made by Step ${f.made}${f.changed ? ` · changed by Step ${f.changed}` : ""} · used in ${f.used.length === 1 ? "Step" : "Steps"} ${f.used.join(", ")}`, 13)); b.appendChild(pillRow([["reply", null, "Comment", true], ["copy", null, "Copy", true], ["download", null, "Download", true], ["save", null, "Save", false]])); },
+      placeholder: `Comment on Step ${f.step}`,
+    }));
+  };
+  O.rebuilds = () => {
+    const k = K(), n = k.rebuild.length;
+    return k.rebuild.map((r, i) => ({
+      ...r, stepKind: r.kind, kind: "rebuild", padX: 72,
+      panel: (h) => {
+        const by = el("div", { display: "flex", alignItems: "center", gap: "8px" }); by.appendChild(title("Priya Shah", 15, 20)); by.appendChild(lab("rebuilt 9 Dec", 13)); h.appendChild(by);
+        const c = caption(k.rebuildNote); c.style.marginTop = "10px"; h.appendChild(c);
+        h.appendChild(lab("Rebuilt from Inheritance tax desk calculator by @amara", 13, { marginTop: "8px" }));
+        h.appendChild(bar([["open", "Open the rebuild"], ["compare", "Compare all steps"], ["save", "Save"], ["share", "Share"]]));
+        h.appendChild(fact(`${n} steps changed · ${22 - n} the same`));
+        const list = el("div", { display: "flex", flexDirection: "column", gap: "4px", marginTop: "10px" });
+        k.rebuild.forEach((x, j) => { const row = el("div", { display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px", borderRadius: "10px", background: j === i ? T.control : "transparent" }); row.appendChild(badge(x.step)); row.appendChild(el("div", { color: T.body.color, fontSize: "14px", lineHeight: "20px", opacity: j === i ? "1" : "0.7" }, esc(`Changed the ${x.kind.toLowerCase()} "${x.title}"`))); list.appendChild(row); });
+        h.appendChild(list);
+        h.appendChild(fact("No comments")); const b = box("Comment on the rebuild"); b.style.marginTop = "12px"; h.appendChild(b);
+      },
+      info: (b) => { b.appendChild(el("div", { color: T.body.color, fontSize: "16px", lineHeight: "22px", fontWeight: "600" }, esc(k.rebuildNote))); b.appendChild(stepLine(r.step, `Change ${i + 1} of ${n} · Step ${r.step} · ${r.title}`)); b.appendChild(lab("Rebuilt from Inheritance tax desk calculator by @amara", 13)); b.appendChild(pillRow([["reply", null, "Comment", true], ["open", null, "Open the rebuild", true], ["compare", null, "Compare all steps", true], ["save", null, "Save", false]])); },
+      placeholder: "Comment on the rebuild",
+    }));
+  };
+  O.dataset = () => {
+    const k = K();
+    const facts = [["Rows", "240 · sample of 20"], ["Format", "CSV · 12 columns"], ["Source", "Synthetic, written for this build"], ["Terms", "Internal"], ["Use", "Testing"]];
+    return [{
+      kind: "table", cols: k.cols, rows: k.rows, padX: 40, padY: 64, phonePadX: 0,
+      panel: (h) => {
+        h.appendChild(stepLine("4.2", "Sent with Step 4 · Check both datasets against the rules")); const t = title("Client estates (hypothetical)"); t.style.marginTop = "10px"; h.appendChild(t);
+        h.appendChild(el("div", { marginTop: "6px", color: T.body.color, fontSize: "15px", lineHeight: "22px" }, "240 made-up client estates in the shape the desk's planning sheet uses. No real client is in it."));
+        const m = el("div", { display: "grid", gridTemplateColumns: "auto 1fr", columnGap: "16px", rowGap: "8px", marginTop: "14px" }); facts.forEach(([a, b2]) => { m.appendChild(lab(a, 13)); m.appendChild(el("div", { color: T.body.color, fontSize: "14px", lineHeight: "20px" }, esc(b2))); }); h.appendChild(m);
+        h.appendChild(bar([["download", "Download the sample"], ["copy", "Copy"], ["save", "Save"], ["share", "Share"]])); h.appendChild(fact("No comments")); const b = box("Comment on Step 4"); b.style.marginTop = "12px"; h.appendChild(b);
+      },
+      info: (b) => { b.appendChild(title("Client estates (hypothetical)", 16, 22)); b.appendChild(stepLine("4.2", "Sent with Step 4 · Check both datasets against the rules")); b.appendChild(lab("240 rows · CSV · Synthetic, written for this build · Internal", 13)); b.appendChild(pillRow([["reply", null, "Comment", true], ["download", null, "Download the sample", true], ["copy", null, "Copy", false], ["save", null, "Save", false]])); },
+      placeholder: "Comment on Step 4",
+    }];
+  };
+
+  // ---------- pointer, finger and section cards ----------
+  const cur = el("div", { position: "fixed", zIndex: 99, left: "-60px", top: "-60px", pointerEvents: "none" }, PHONE ? "" : '<svg width="22" height="28" viewBox="0 0 22 28"><path d="M2 2v20l5.5-5 3.6 8.2 3.3-1.4-3.6-8H18z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>');
+  if (PHONE) Object.assign(cur.style, { width: "44px", height: "44px", marginLeft: "-22px", marginTop: "-22px", borderRadius: "50%", background: "rgba(255,255,255,0.35)", border: "2px solid rgba(255,255,255,0.8)" });
+  document.body.appendChild(cur);
+  O.pointer = (x, y, down, on = true) => Object.assign(cur.style, { left: x + "px", top: y + "px", transform: `scale(${down ? (PHONE ? 0.85 : 0.88) : 1})`, opacity: on ? 1 : 0 });
+  // a plain card naming the section, between sections
+  O.card = (name, o) => {
+    let c = document.getElementById("ov-card");
+    if (!c) { c = el("div", { position: "fixed", inset: 0, zIndex: 120, background: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: T.body.fontFamily, color: "#fff", fontWeight: "600", fontSize: PHONE ? "26px" : "34px" }); c.id = "ov-card"; document.body.appendChild(c); }
+    c.textContent = name; c.style.opacity = String(o); c.style.display = o > 0 ? "flex" : "none";
+  };
+})();
