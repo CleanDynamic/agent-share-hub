@@ -1,0 +1,120 @@
+// The walk that filmed the step viewer prototype. Phone by default; SV_DESK=1 for desktop. XV_OUT sets the frames folder, XV_ONLY a list of frames to keep.
+import { test } from "@playwright/test";
+import { readFileSync, mkdirSync, rmSync } from "node:fs";
+import { installFakeDb } from "./a11y/fakeDb";
+import { signIn } from "./pagestate/network";
+import { servePictures } from "./build-page/storage";
+import { AMARA, COMMENTS, PRIYA, TOM, buildSessions, media, nodeTypes, nodes, posted } from "./build-page/build";
+const OUT = process.env.XV_OUT ?? "design/audits/st/films/frames";
+const ONLY = process.env.XV_ONLY ? process.env.XV_ONLY.split(",").map(Number) : null;
+const DESK = !!process.env.SV_DESK;
+test("svfilm", async ({ browser }) => {
+  test.setTimeout(1_200_000);
+  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+  const [VW, VH] = DESK ? [1440, 900] : [390, 844];
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, colorScheme: "dark", isMobile: !DESK, hasTouch: !DESK, deviceScaleFactor: DESK ? 1 : 2 });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: nodes, build_sessions: buildSessions, build_media: media, build_comments: COMMENTS });
+  await servePictures(page); await signIn(page);
+  await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
+  await page.waitForSelector('[data-testid="build-phone-head"], [data-testid="build-title-block"]', { timeout: 90_000 }); await page.waitForTimeout(2500);
+  await page.locator("[data-open-viewer]").first().click(); await page.waitForTimeout(800);
+  const close = await page.evaluate(() => document.querySelector('[data-testid="media-viewer"] button[aria-label="Close"]')!.outerHTML);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(3000);
+  await page.getByText(/^\d+ comments$/).first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(4000);
+  await page.evaluate(() => { const leaf = [...document.querySelectorAll("*")].filter((e) => (e.textContent || "").startsWith("Estates just over") && e.children.length === 0)[0]; let e: Element = leaf; while (e.parentElement && !(e.parentElement.textContent || "").includes("Priya")) e = e.parentElement; e.setAttribute("data-sv-sugg", ""); });
+  const eng = page.locator("#step-w2").getByText("The engine", { exact: true }).first();
+  await eng.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await eng.click(); await page.waitForTimeout(1500);
+  await page.addScriptTag({ content: readFileSync("design/reference/step-viewer/source/step-viewer.js.txt", "utf8") });
+  const data = JSON.parse(readFileSync("design/reference/step-viewer/source/steps.json", "utf8")); data.buildTitle = (posted as any).title;
+  await page.evaluate((k) => { const S = (window as any).SV; S.collect(k); }, { data, close, counts: { comments: COMMENTS.length } });
+  // the step card a little above the middle of the window
+  const cardTop = await page.evaluate(() => { const r = (window as any).SV.card.getBoundingClientRect(); return r.top + window.scrollY; });
+  const pageY = Math.max(0, cardTop - (DESK ? 200 : 150));
+  const startY = Math.max(0, pageY - (DESK ? 500 : 420));
+  await page.evaluate((y) => window.scrollTo(0, y), startY); await page.waitForTimeout(800);
+  await page.evaluate((d) => { const S = (window as any).SV; d ? S.buildDesk() : S.buildPhone(); }, DESK);
+  await page.waitForTimeout(800);
+  const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  const out = (p: number) => 1 - Math.pow(1 - p, 3);
+  let f = 0;
+  const frame = async (js: string) => { await page.evaluate(js); if (!ONLY || ONLY.includes(f)) await page.screenshot({ path: `${OUT}/${String(f).padStart(5, "0")}.jpg`, type: "jpeg", quality: 92 }); f++; };
+  const hold = async (n: number, js = "0") => { for (let i = 0; i < n; i++) await frame(js); };
+  const S = "window.SV";
+  const I = 5; // Step 6
+  if (!DESK) {
+    const H = VH;
+    await hold(30);
+    for (let i = 1; i <= 36; i++) await frame(`window.scrollTo(0, ${startY + (pageY - startY) * ease(i / 36)})`);
+    await hold(18);
+    const t = await page.evaluate(() => { const r = (window as any).SV.card.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(110, r.height / 2) }; });
+    await page.evaluate((y) => (window as any).SV.scroll(y), I * H);
+    await hold(8, `${S}.finger(${t.x}, ${t.y}, true, false)`);
+    await hold(6, `${S}.finger(${t.x}, ${t.y}, true, true)`);
+    for (let i = 1; i <= 14; i++) await frame(`${S}.finger(${t.x}, ${t.y}, ${i < 4}, false); ${S}.open(${out(i / 14)}, ${I})`);
+    await hold(45);
+    // the prompt in full: the card scrolls to its response
+    const ov = await page.evaluate((i) => (window as any).SV.over(i), I);
+    if (ov > 0) { for (let i = 0; i <= 24; i++) await frame(`${S}.finger(195, ${400 - Math.min(200, ov) * ease(i / 24)}, ${i < 24}, true); ${S}.cardScroll(${I}, ${ov * ease(i / 24)})`); await hold(40, `${S}.finger(0,0,false,false)`); }
+    console.log("M sugg", f);
+    // its suggestion
+    const sg = await page.evaluate((i) => (window as any).SV.actAt(i, "Suggest an edit"), I);
+    await hold(8, `${S}.finger(${sg.x}, ${sg.y}, true, false)`);
+    await hold(5, `${S}.finger(${sg.x}, ${sg.y}, true, true)`);
+    for (let i = 1; i <= 14; i++) await frame(`${S}.finger(${sg.x}, ${sg.y}, ${i < 4}, false); ${S}.sheetAt(${out(i / 14)})`);
+    await hold(40);
+    for (let i = 0; i <= 30; i++) await frame(`${S}.finger(195, ${640 - 200 * ease(i / 30)}, ${i < 30}, true); ${S}.sheetScroll(${220 * ease(i / 30)})`);
+    await hold(50, `${S}.finger(0,0,false,false)`);
+    for (let i = 0; i <= 14; i++) await frame(`${S}.finger(195, ${330 + 300 * ease(i / 14)}, ${i < 13}, true); ${S}.sheetAt(${1 - ease(i / 14)})`);
+    await hold(25);
+    // swipe on through the build: a pause on what each step made and where it is used, quicker in the middle
+    const n = await page.evaluate(() => (window as any).SV.n);
+    for (let k = I + 1; k < n; k++) {
+      const from = (k - 1) * H, quick = k > 8 && k < n - 2 && ![13, 18].includes(k);
+      const a = quick ? 7 : 12, b = quick ? 7 : 10;
+      for (let i = 0; i <= a; i++) { const p = i / a; await frame(`${S}.finger(195, ${640 - 360 * p}, true, true); ${S}.scroll(${from + H * 0.42 * ease(p)})`); }
+      for (let i = 1; i <= b; i++) { const p = out(i / b); await frame(`${S}.finger(195, 280, ${i < 3}, false); ${S}.scroll(${from + H * 0.42 + H * 0.58 * p})`); }
+      await hold(quick ? 10 : k === n - 1 ? 50 : 40);
+      console.log("M step", k + 1, f - 5);
+    }
+    const last = (n - 1) * H;
+    for (let i = 0; i <= 10; i++) { const p = i / 10; await frame(`${S}.finger(195, ${640 - 300 * p}, true, true); ${S}.scroll(${last + 70 * out(p)})`); }
+    for (let i = 1; i <= 12; i++) { const p = out(i / 12); await frame(`${S}.finger(195, 340, ${i < 3}, false); ${S}.scroll(${last + 70 * (1 - p)})`); }
+    await hold(35);
+    for (let i = 0; i <= 16; i++) { const p = ease(i / 16); await frame(`${S}.finger(195, ${300 + 280 * p}, ${i < 15}, true); ${S}.close(${p}, ${n - 1})`); }
+    await frame(`${S}.root.style.display = "none"; ${S}.finger(0,0,false,false)`);
+    await hold(40);
+  } else {
+    let px = 1100, py = 600;
+    const move = async (x: number, y: number, n: number) => { const x0 = px, y0 = py; for (let i = 1; i <= n; i++) { const p = ease(i / n); await frame(`${S}.pointer(${x0 + (x - x0) * p}, ${y0 + (y - y0) * p}, false)`); } px = x; py = y; };
+    const click = async () => { await hold(4, `${S}.pointer(${px}, ${py}, true)`); await frame(`${S}.pointer(${px}, ${py}, false)`); };
+    await hold(25, `${S}.pointer(${px}, ${py}, false)`);
+    for (let i = 1; i <= 30; i++) await frame(`window.scrollTo(0, ${startY + (pageY - startY) * ease(i / 30)})`);
+    const t = await page.evaluate(() => { const r = (window as any).SV.card.getBoundingClientRect(); return { x: r.x + r.width * 0.45, y: r.y + 70 }; });
+    await move(t.x, t.y, 22); await click();
+    for (let i = 1; i <= 14; i++) await frame(`${S}.dopen(${out(i / 14)}, ${I})`);
+    await hold(50);
+    // the panel: its suggestion, under the actions
+    await move(1240, 560, 18);
+    const ph = await page.evaluate(() => { const S = (window as any).SV; return Math.max(0, S.scroller.scrollHeight - S.H); });
+    for (let i = 1; i <= 30; i++) await frame(`${S}.dScrollPanel(${ph * ease(i / 30)})`);
+    await hold(55);
+    for (let i = 1; i <= 16; i++) await frame(`${S}.dScrollPanel(${ph * (1 - ease(i / 16))})`);
+    const nx = await page.evaluate(() => (window as any).SV.MW - 38);
+    const n = await page.evaluate(() => (window as any).SV.dn);
+    for (let k = I; k < n - 1; k++) {
+      const quick = k > 7 && k < n - 3 && ![12, 17].includes(k);
+      await move(nx, 450, k === I ? 18 : 4);
+      await click();
+      for (let i = 1; i <= (quick ? 9 : 12); i++) await frame(`${S}.dgo(${k}, ${out(i / (quick ? 9 : 12))})`);
+      await hold(quick ? 10 : k === n - 2 ? 50 : 38);
+    }
+    await move(38, 38, 22); await click();
+    for (let i = 1; i <= 12; i++) await frame(`${S}.dclose(${ease(i / 12)})`);
+    await frame(`${S}.droot.style.display = "none"`);
+    await move(900, 520, 14); await hold(30);
+  }
+  console.log("frames", f);
+});

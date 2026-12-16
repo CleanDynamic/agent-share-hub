@@ -1,0 +1,535 @@
+{
+ "steps": [
+  {
+   "n": 1,
+   "kind": "System prompt",
+   "title": "Desk voice",
+   "session": 1,
+   "harness": "Gemini",
+   "date": "24 Nov",
+   "k": 1,
+   "of": 3,
+   "model": null,
+   "body": "You support a private banker on a London wealth planning desk. Write in plain British English. Quote every figure in pounds with its tax year, cite the gov.uk page it comes from, and never give a client-specific recommendation: say what the rules do, not what the client should do.",
+   "reply": null,
+   "sent": [],
+   "uses": [],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 2,
+   "kind": "Prompt",
+   "title": "Every inheritance tax rule a 2026/27 estate can meet",
+   "session": 1,
+   "harness": "Gemini",
+   "date": "24 Nov",
+   "k": 2,
+   "of": 3,
+   "model": "Gemini 3.1 Pro",
+   "body": "List every UK inheritance tax rule an estate can meet for a death between 6 April 2026 and 5 April 2028. For each: the rule, the figure, the date it starts or ends, and the gov.uk page. Cover the nil-rate band and its freeze, the residence nil-rate band and its taper above \u00a32m, transfers between spouses, the new \u00a32.5m allowance for 100% agricultural and business relief and the 50% rate above it, unused pensions coming into the estate from 6 April 2027, gifts and taper relief, the annual exemption, the 36% charity rate and the ten-year instalment option. Table first, then any rule you are unsure of.",
+   "reply": "A table of 14 rules with figures, start dates and gov.uk sources. Flagged as uncertain: how the nil-rate band is shared between the free estate and a pension.",
+   "sent": [],
+   "uses": [],
+   "made": [
+    {
+     "n": 3,
+     "name": "iht-rules-2026-27.md"
+    }
+   ],
+   "usedIn": [
+    4,
+    6
+   ]
+  },
+  {
+   "n": 3,
+   "kind": "File",
+   "title": "iht-rules-2026-27.md",
+   "session": 1,
+   "harness": "Gemini",
+   "date": "24 Nov",
+   "k": 3,
+   "of": 3,
+   "model": null,
+   "body": "The 14 rules as a table, with sources",
+   "size": 18400,
+   "sent": [],
+   "uses": [],
+   "madeBy": 2,
+   "made": [],
+   "usedIn": [
+    4,
+    6
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "Prompt",
+   "title": "Check both datasets against the rules",
+   "session": 2,
+   "harness": "Claude",
+   "date": "24 Nov",
+   "k": 1,
+   "of": 2,
+   "model": "Opus 5.5",
+   "body": "Here are two CSVs: client estates and their gift ledger, both made up for testing. Using the rules table, check every row: a residence passed to descendants needs a residence value; a transferred band can't exceed 100%; a gift older than seven years can be dropped; a CLT into a trust needs its own flag. Give me the rows you changed and why, then the cleaned files.",
+   "reply": "238 estates kept, 2 dropped (residence missing). 41 gifts older than seven years removed. 6 CLTs flagged for the trust rules.",
+   "sent": [
+    {
+     "n": "4.2",
+     "name": "Client estates (hypothetical)",
+     "kind": "Dataset"
+    },
+    {
+     "n": "4.3",
+     "name": "Gift ledger (hypothetical)",
+     "kind": "Dataset"
+    }
+   ],
+   "uses": [
+    {
+     "n": 3,
+     "name": "iht-rules-2026-27.md"
+    }
+   ],
+   "made": [
+    {
+     "n": 5,
+     "name": "estates-clean.csv"
+    }
+   ],
+   "usedIn": [
+    6,
+    12
+   ]
+  },
+  {
+   "n": 5,
+   "kind": "File",
+   "title": "estates-clean.csv",
+   "session": 2,
+   "harness": "Claude",
+   "date": "24 Nov",
+   "k": 2,
+   "of": 2,
+   "model": null,
+   "body": "238 estates, checked",
+   "size": 41200,
+   "sent": [],
+   "uses": [],
+   "madeBy": 4,
+   "made": [],
+   "usedIn": [
+    6,
+    12
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "Prompt",
+   "title": "Write the engine from the rules table",
+   "session": 3,
+   "harness": "Claude Code",
+   "date": "25 Nov",
+   "k": 1,
+   "of": 4,
+   "model": "Opus 5.5",
+   "body": "In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the \u00a32.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.",
+   "reply": "Wrote iht.ts with 5 constants and 4 functions. Ran 238 estates; C-0147 owes \u00a32,575,800 for a death after 6 April 2027 and \u00a32,041,200 before it.",
+   "sent": [
+    {
+     "n": "6.2",
+     "name": "planning-desk/iht-engine",
+     "kind": "GitHub repository"
+    }
+   ],
+   "uses": [
+    {
+     "n": 3,
+     "name": "iht-rules-2026-27.md"
+    },
+    {
+     "n": 5,
+     "name": "estates-clean.csv"
+    }
+   ],
+   "made": [
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    }
+   ],
+   "usedIn": [
+    8,
+    9,
+    10,
+    12,
+    14
+   ],
+   "comments": 0,
+   "suggestions": 1
+  },
+  {
+   "n": 7,
+   "kind": "Code",
+   "title": "src/engine/iht.ts",
+   "session": 3,
+   "harness": "Claude Code",
+   "date": "25 Nov",
+   "k": 2,
+   "of": 4,
+   "model": null,
+   "code": "// src/engine/iht.ts: UK inheritance tax for deaths from 6 April 2026\nexport const NIL_RATE_BAND = 325_000; // frozen to April 2031\nexport const RESIDENCE_BAND = 175_000;\nexport const TAPER_FROM = 2_000_000; // \u00a31 lost for every \u00a32 over\nexport const RELIEF_ALLOWANCE = 2_500_000; // 100% APR and BPR, then 50%\nexport const PENSIONS_FROM = \"2027-04-06\";\n\nexport function residenceBand(estate: number, home: number, toDescendants: boolean, transferredPct = 0): number {\n  if (!toDescendants) return 0;\n  const max = RESIDENCE_BAND * (1 + transferredPct / 100);\n  const tapered = Math.max(0, max - Math.max(0, estate - TAPER_FROM) / 2);\n  return Math.min(tapered, home);\n}\n\nexport function reliefOn(qualifying: number, allowanceLeft = RELIEF_ALLOWANCE): number {\n  const full = Math.min(qualifying, allowanceLeft);\n  return full + (qualifying - full) * 0.5;\n}\n\nexport function estateOf(c: ClientEstate, dateOfDeath: string): number {\n  const pension = dateOfDeath >= PENSIONS_FROM ? c.pensionDc : 0;\n  return c.residence + c.investments + pension + c.aimBpr + c.farmlandApr;\n}\n\nexport const rateFor = (charityShareOfBaseline: number) => (charityShareOfBaseline >= 0.1 ? 0.36 : 0.4);\n",
+   "sent": [],
+   "uses": [],
+   "madeBy": 6,
+   "made": [],
+   "usedIn": [
+    8,
+    9,
+    10,
+    12,
+    14
+   ]
+  },
+  {
+   "n": 8,
+   "kind": "Check",
+   "title": "Engine matches 40 worked cases",
+   "session": 3,
+   "harness": "Claude Code",
+   "date": "25 Nov",
+   "k": 3,
+   "of": 4,
+   "model": null,
+   "body": "Runs iht.ts over 40 estates worked by hand by the desk's tax specialist. Every tax figure matches to the pound.",
+   "outcome": "40 of 40 pass",
+   "sent": [],
+   "uses": [
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    }
+   ],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 9,
+   "kind": "Prompt",
+   "title": "Property tests for the taper",
+   "session": 3,
+   "harness": "Claude Code",
+   "date": "25 Nov",
+   "k": 4,
+   "of": 4,
+   "model": "Sonnet 5.5",
+   "body": "Add property-based tests with fast-check: the residence band never rises as the estate grows; relief is never more than the qualifying value; moving a death across 6 April 2027 changes the estate by exactly the pension value.",
+   "reply": "3 properties, 1,000 runs each, all pass.",
+   "sent": [],
+   "uses": [
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    }
+   ],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 10,
+   "kind": "Prompt",
+   "title": "Find the edge cases a banker will meet",
+   "session": 4,
+   "harness": "Cursor",
+   "date": "26 Nov",
+   "k": 1,
+   "of": 2,
+   "model": "GPT-5.5",
+   "body": "Read src/engine/iht.ts. List the estates where a banker's rough sum goes wrong: an estate over \u00a32.35m with one residence band, a second death with both bands transferred, a pension that pushes an estate past the taper, farmland over \u00a32.5m with a spouse's unused allowance. Write each as a failing test first.",
+   "reply": "7 edge cases; 2 failed first (transferred residence band, the pension date) and pass now.",
+   "sent": [],
+   "uses": [
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    }
+   ],
+   "made": [
+    {
+     "n": 11,
+     "name": "tests/edge-cases.test.ts"
+    }
+   ],
+   "usedIn": [
+    14
+   ]
+  },
+  {
+   "n": 11,
+   "kind": "Code",
+   "title": "tests/edge-cases.test.ts",
+   "session": 4,
+   "harness": "Cursor",
+   "date": "26 Nov",
+   "k": 2,
+   "of": 2,
+   "model": null,
+   "code": "// tests/edge-cases.test.ts\nit(\"loses the whole residence band at \u00a32.35m with one band\", () => {\n  expect(residenceBand(2_350_000, 900_000, true)).toBe(0);\n});\nit(\"keeps a transferred residence band on second death\", () => {\n  expect(residenceBand(1_330_000, 780_000, true, 100)).toBe(350_000);\n});\nit(\"adds a pension only for deaths from 6 April 2027\", () => {\n  expect(estateOf(C0147, \"2027-04-05\")).toBe(7_550_000);\n  expect(estateOf(C0147, \"2027-04-06\")).toBe(9_200_000);\n});\n",
+   "sent": [],
+   "uses": [],
+   "madeBy": 10,
+   "made": [],
+   "usedIn": [
+    14
+   ]
+  },
+  {
+   "n": 12,
+   "kind": "Prompt",
+   "title": "The seven-year gift timeline",
+   "session": 5,
+   "harness": "Codex",
+   "date": "26 Nov",
+   "k": 1,
+   "of": 2,
+   "model": "GPT-5.3-Codex",
+   "body": "Write src/engine/gifts.ts: taperFactor for 3 to 7 years, the \u00a33,000 annual exemption with one year carried forward, and a timeline for each client in gift-ledger.csv showing when each gift falls out of the estate.",
+   "reply": "gifts.ts with taper bands and the exemption; 612 gifts placed on 238 timelines.",
+   "sent": [],
+   "uses": [
+    {
+     "n": 5,
+     "name": "estates-clean.csv"
+    },
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    }
+   ],
+   "made": [
+    {
+     "n": 13,
+     "name": "src/engine/gifts.ts"
+    }
+   ],
+   "usedIn": [
+    14
+   ]
+  },
+  {
+   "n": 13,
+   "kind": "Code",
+   "title": "src/engine/gifts.ts",
+   "session": 5,
+   "harness": "Codex",
+   "date": "26 Nov",
+   "k": 2,
+   "of": 2,
+   "model": null,
+   "code": "// src/engine/gifts.ts: gifts in the seven years before death\nconst BANDS: [years: number, chargeable: number][] = [\n  [3, 1.0], // 40%\n  [4, 0.8], // 32%\n  [5, 0.6], // 24%\n  [6, 0.4], // 16%\n  [7, 0.2], //  8%\n];\n\nexport function taperFactor(yearsBeforeDeath: number): number {\n  for (const [upTo, factor] of BANDS) if (yearsBeforeDeath < upTo) return factor;\n  return 0;\n}\n\nexport function annualExemption(gifts: Gift[], taxYear: string): number {\n  const used = gifts.filter((g) => g.taxYear === taxYear).reduce((s, g) => s + g.amount, 0);\n  return Math.max(0, 3_000 - used);\n}\n",
+   "sent": [],
+   "uses": [],
+   "madeBy": 12,
+   "made": [],
+   "usedIn": [
+    14
+   ]
+  },
+  {
+   "n": 14,
+   "kind": "Prompt",
+   "title": "Build the desk calculator as an artifact",
+   "session": 6,
+   "harness": "Claude",
+   "date": "27 Nov",
+   "k": 1,
+   "of": 3,
+   "model": "Sonnet 5.5",
+   "body": "Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.",
+   "reply": "Built the artifact: two columns, a waterfall chart, the pension toggle and a one-page print view.",
+   "sent": [],
+   "uses": [
+    {
+     "n": 7,
+     "name": "src/engine/iht.ts"
+    },
+    {
+     "n": 13,
+     "name": "src/engine/gifts.ts"
+    },
+    {
+     "n": 11,
+     "name": "tests/edge-cases.test.ts"
+    }
+   ],
+   "made": [
+    {
+     "n": 15,
+     "name": "iht-desk-calculator.html"
+    }
+   ],
+   "usedIn": [
+    19
+   ]
+  },
+  {
+   "n": 15,
+   "kind": "File",
+   "title": "iht-desk-calculator.html",
+   "session": 6,
+   "harness": "Claude",
+   "date": "27 Nov",
+   "k": 2,
+   "of": 3,
+   "model": null,
+   "body": "The artifact, as published",
+   "size": 96000,
+   "sent": [],
+   "uses": [],
+   "madeBy": 14,
+   "made": [],
+   "usedIn": [
+    19
+   ]
+  },
+  {
+   "n": 16,
+   "kind": "Connection",
+   "title": "Microsoft 365",
+   "session": 6,
+   "harness": "Claude",
+   "date": "27 Nov",
+   "k": 3,
+   "of": 3,
+   "model": null,
+   "body": "Save the printed summary as a PDF to the desk's client folder.",
+   "sent": [],
+   "uses": [],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 17,
+   "kind": "Prompt",
+   "title": "A waterfall chart style the client can read",
+   "session": 7,
+   "harness": "ChatGPT",
+   "date": "27 Nov",
+   "k": 1,
+   "of": 2,
+   "model": "GPT Image 2",
+   "body": "Draw a waterfall chart style for an estate summary: gross estate, reliefs, nil-rate band, residence band, charity, tax. Navy and stone on white, large numerals, no gradients, labels in sentence case.",
+   "reply": "Four versions; the third chosen.",
+   "sent": [],
+   "uses": [],
+   "made": [
+    {
+     "n": 18,
+     "name": "waterfall-style-3.png"
+    }
+   ],
+   "usedIn": []
+  },
+  {
+   "n": 18,
+   "kind": "File",
+   "title": "waterfall-style-3.png",
+   "session": 7,
+   "harness": "ChatGPT",
+   "date": "27 Nov",
+   "k": 2,
+   "of": 2,
+   "model": null,
+   "body": "The chosen chart style",
+   "size": 412000,
+   "sent": [],
+   "uses": [],
+   "madeBy": 17,
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 19,
+   "kind": "Agent",
+   "title": "Estate letter drafter",
+   "session": 8,
+   "harness": "Claude Code",
+   "date": "1 Dec",
+   "k": 1,
+   "of": 4,
+   "model": "Haiku 5.5",
+   "body": "When a calculation is saved, draft a one-page letter that explains the figures to the client in plain English, lists each assumption, and ends with the line the compliance team requires. Never recommend an action.",
+   "runs": "Runs when a calculation is saved in the calculator",
+   "sent": [],
+   "uses": [
+    {
+     "n": 15,
+     "name": "iht-desk-calculator.html"
+    }
+   ],
+   "made": [],
+   "usedIn": [
+    21
+   ]
+  },
+  {
+   "n": 20,
+   "kind": "Decision",
+   "title": "Who reviews this estate",
+   "session": 8,
+   "harness": "Claude Code",
+   "date": "1 Dec",
+   "k": 2,
+   "of": 4,
+   "model": "Haiku 5.5",
+   "body": "Who must review this estate before it goes to the client?",
+   "reply": "Answer: tax specialist (88% sure)",
+   "sent": [],
+   "uses": [],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 21,
+   "kind": "Check",
+   "title": "Letters pass the compliance wording",
+   "session": 8,
+   "harness": "Claude Code",
+   "date": "1 Dec",
+   "k": 3,
+   "of": 4,
+   "model": null,
+   "body": "Twelve draft letters from the agent. Each has the required line, no recommendation, every figure sourced.",
+   "outcome": "12 of 12 pass",
+   "sent": [],
+   "uses": [
+    {
+     "n": 19,
+     "name": "Estate letter drafter"
+    }
+   ],
+   "made": [],
+   "usedIn": []
+  },
+  {
+   "n": 22,
+   "kind": "Done by hand",
+   "title": "Second-line review with the tax team",
+   "session": 8,
+   "harness": "Claude Code",
+   "date": "1 Dec",
+   "k": 4,
+   "of": 4,
+   "model": null,
+   "body": "Book thirty minutes with the tax specialist\nWalk through the 40 worked cases\nSign off the letter wording\nRecord the sign-off in the desk log",
+   "sent": [],
+   "uses": [],
+   "made": [],
+   "usedIn": []
+  }
+ ],
+ "result": "The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.",
+ "total": 22
+}
