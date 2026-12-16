@@ -82,6 +82,8 @@ export const KIND_TO_KEY: Readonly<Record<string, PreferenceKey>> = {
   post_like: "post_like",
   post_pinned: "post_pinned",
   post_started: "post_started",
+  /** CM-05: the database gives it no switch of its own; here it reads as a reply to your post. */
+  reply_helped: "post_reply",
 };
 
 /** Kinds the database no longer writes (UX-08 and UX-11). They get no switch, and their old rows still read. */

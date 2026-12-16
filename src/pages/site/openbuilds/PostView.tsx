@@ -83,7 +83,9 @@ export interface PostViewProps {
   /** The one open reply box: at the foot of the Thread, or under the reply it answers. */
   replyBox?: { at: "foot" | string; node: ReactNode };
   /** CS-10: the post's one state, set and undone by the person who started it. Absent: not theirs, or not available yet. */
-  answered?: { on: boolean; onToggle: () => void };
+  answered?: { on: boolean; onToggle: () => void; /** CM-05: "Mark answered", which opens What helped?. */ label?: string };
+  /** CM-05: the starter's note, above the replies, which stay in time order under it. */
+  answerNote?: ReactNode;
   /** Part 5: the Wall, drawn when `tab` is wall. */
   wall?: ReactNode;
   /** Part 6: what the Wall puts on the switch's row (Line up steps). */
@@ -210,7 +212,7 @@ export function PostView(view: PostViewProps) {
         <span style={{ display: "inline-flex", alignItems: "center", gap: 16, marginLeft: "auto" }}>
           {view.answered ? (
             <PostControl aria-pressed={view.answered.on} onClick={view.answered.onToggle}>
-              {view.answered.on ? ANSWERED_COPY.undo : ANSWERED_COPY.mark}
+              {view.answered.label ?? (view.answered.on ? ANSWERED_COPY.undo : ANSWERED_COPY.mark)}
             </PostControl>
           ) : null}
           {tab === "wall" ? view.wallRow : null}
@@ -224,6 +226,7 @@ export function PostView(view: PostViewProps) {
         </div>
       ) : (
         <div role="region" aria-label="Thread">
+          {view.answerNote ? <div style={{ paddingBottom: 12 }}>{view.answerNote}</div> : null}
           {view.thread.filter ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: `1px solid ${t.hairline}` }}>
               <span style={words(13, t.text2)}>{view.thread.filter.label}</span>

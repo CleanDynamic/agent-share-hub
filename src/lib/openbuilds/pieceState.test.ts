@@ -5,16 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let answer: (table: string) => { data?: unknown; error?: unknown } = () => ({ data: [], error: null });
 
+let rpcAnswer: (args: Record<string, unknown>) => { data?: unknown; error?: unknown; status?: number } = () => ({ data: null, error: null });
+const rpcCalls: Record<string, unknown>[] = [];
+
 function builder(table: string) {
   const self: Record<string, unknown> = {};
   for (const method of ["select", "in", "not", "limit", "eq", "maybeSingle"]) self[method] = () => self;
   self.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(answer(table)).then(resolve, reject);
   return self;
 }
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => builder(table), auth: { getSession: vi.fn(async () => ({ data: { session: { user: { id: "me" } } } })) } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => builder(table), rpc: async (_name: string, args: Record<string, unknown>) => (rpcCalls.push(args), rpcAnswer(args)), auth: { getSession: vi.fn(async () => ({ data: { session: { user: { id: "me" } } } })) } } }));
 
 import { attachmentPayload } from "./attach";
-import { attachmentKey, isSuggestionSnapshot, parseReplyUseId, readPieceState, replyUseId, suggestionChangesPiece, suggestionSnapshotOf } from "./pieceState";
+import { attachmentKey, isSuggestionSnapshot, parseReplyUseId, readPieceState, replyUseId, setPostAnswered, suggestionChangesPiece, suggestionSnapshotOf } from "./pieceState";
 
 const live = { type: "prompt", title: "Hero", payload: { text: "Write a hero.", model: "claude" } };
 
@@ -68,5 +71,48 @@ describe("readPieceState", () => {
   it("reads other errors as errors", async () => {
     answer = () => ({ error: { code: "57014", message: "timeout" } });
     await expect(readPieceState(["p1"])).rejects.toThrow();
+  });
+});
+
+describe("CM-05: what helped", () => {
+  beforeEach(() => {
+    rpcCalls.length = 0;
+    rpcAnswer = () => ({ data: null, error: null });
+  });
+
+  it("reads the note and the replies once the columns are there", async () => {
+    answer = (table) => (table === "openbuild_posts" ? { data: [{ id: "p1", answered_at: "2026-12-04T10:00:00Z", answer_note: "Caching did it.", answer_reply_ids: ["r2", "r1"] }], error: null } : { data: [], error: null });
+    const state = await readPieceState(["p1"]);
+    expect(state.noteReady).toBe(true);
+    expect(state.notes?.get("p1")).toMatchObject({ note: "Caching did it.", replyIds: ["r2", "r1"] });
+  });
+
+  it("falls back to Answered alone while the note's columns are missing", async () => {
+    let first = true;
+    answer = (table) => {
+      if (table !== "openbuild_posts") return { data: [], error: null };
+      if (first) {
+        first = false;
+        return { error: { code: "42703", message: "column answer_note does not exist" } };
+      }
+      return { data: [{ id: "p1", answered_at: "2026-12-04T10:00:00Z" }], error: null };
+    };
+    const state = await readPieceState(["p1"]);
+    expect(state.ready).toBe(true);
+    expect(state.noteReady).toBeFalsy();
+    expect([...state.answered]).toEqual(["p1"]);
+  });
+
+  it("asks the four-argument function first, and the two-argument one while it is not there", async () => {
+    rpcAnswer = (args) => ("_note" in args ? { error: { code: "PGRST202", message: "no function" }, status: 404 } : { data: "2026-12-04T10:00:00Z", error: null });
+    expect(await setPostAnswered("p1", true, { note: " Helped ", replyIds: ["r1"] })).toBe(true);
+    expect(rpcCalls).toEqual([{ _post_id: "p1", _answered: true, _note: "Helped", _reply_ids: ["r1"] }, { _post_id: "p1", _answered: true }]);
+  });
+
+  it("sends no replies on undo, and throws a refusal (a reply from another post)", async () => {
+    await setPostAnswered("p1", false, { replyIds: ["r1"] });
+    expect(rpcCalls[0]).toMatchObject({ _answered: false, _reply_ids: [] });
+    rpcAnswer = () => ({ error: { code: "23514", message: "every reply chosen must be a reply in this post" }, status: 400 });
+    await expect(setPostAnswered("p1", true, { replyIds: ["elsewhere"] })).rejects.toThrow();
   });
 });
