@@ -1,4 +1,4 @@
-// The prompt's attachments: the tile's strip, the reader's message, and the window's Attached section.
+// The prompt's attachments: the tile's strip, the reader's message, and the window's Files and pictures section.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -74,7 +74,7 @@ describe("the reader sees one message", () => {
   });
 });
 
-describe("the window's Attached section", () => {
+describe("the window's Files and pictures section", () => {
   it("lists them, moves one from its menu, and removes one only after asking", async () => {
     const onOrder = vi.fn();
     const onRemove = vi.fn();
@@ -90,7 +90,7 @@ describe("the window's Attached section", () => {
     expect(within(section).getByText("Remove this attachment?")).toBeTruthy();
     fireEvent.click(within(section).getByRole("button", { name: "Remove" }));
     expect(onRemove).toHaveBeenCalledWith("p1", "f2");
-    expect(within(section).getByRole("switch", { name: "Attached after the text" }).getAttribute("aria-checked")).toBe("false");
+    expect(within(section).getByRole("switch", { name: "Sent after the text" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("offers the six efforts with Not given first", () => {

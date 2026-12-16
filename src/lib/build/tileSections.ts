@@ -143,21 +143,14 @@ function usesOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   return { type: "links", items, count: tiles(items.length) };
 }
 
-function goesIntoOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
-  if (!("goesInto" in tile) || tile.goesInto.length === 0) return null;
-  const items = tile.goesInto.map((row) => (row.id === "result" ? { badge: null, name: "Result" } : refItem(build, row.id, row.label)));
-  return { type: "links", items, count: tiles(items.length) };
-}
-
-function usedByOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
-  if (!("usedBy" in tile) || tile.usedBy.length === 0) return null;
-  const items = tile.usedBy.map((row) => refItem(build, row.id, row.label));
-  return { type: "links", items, count: tiles(items.length) };
-}
-
-function makesOf(tile: DetailsView): SectionValue | null {
-  if (!("makes" in tile) || tile.makes.length === 0) return null;
-  return { type: "list", items: tile.makes.map((row, at) => ({ id: row.id, badge: String(at + 1), name: row.name, kind: "File" })), count: noun(tile.makes.length, "file") };
+function outputsOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
+  const makes = "makes" in tile ? tile.makes : [];
+  const rows = "goesInto" in tile ? tile.goesInto : "usedBy" in tile ? tile.usedBy : [];
+  if (makes.length === 0 && rows.length === 0) return null;
+  const goes = rows.map((row) => (row.id === "result" ? { badge: null, name: "Result" } : refItem(build, row.id, row.label)));
+  // A file it makes has no tile behind it: its row is plain, as the Result's is.
+  const made = makes.map((row, at) => ({ badge: String(at + 1), name: row.name, kind: "File" }));
+  return { type: "links", items: [...made, ...goes], count: noun(made.length + goes.length, "output") };
 }
 
 function modelRunOf(tile: DetailsView): SectionValue | null {
@@ -218,24 +211,24 @@ const RUNTIME = {
   runCost: S("runCost", "Ongoing cost", "Time, tokens and cost of each use", runtimeReaders.runCost),
 } as const;
 
-const USES = S("uses", "Uses", "", usesOf);
-const MAKES = S("makes", "Makes", "", (tile) => makesOf(tile));
-const GOES = S("goesInto", "Used by", "", goesIntoOf);
+/* WD-04: Details reads the same two sections as the window: Inputs (the tile's top tabs) and Outputs (its bottom tabs), where a
+   file it makes and a step that takes it in are both outputs. No "Uses", "Makes" or "Used by". */
+const USES = S("uses", "Inputs", "", usesOf);
+const OUTPUTS = S("outputs", "Outputs", "", outputsOf);
 const MODEL_RUN = S("modelRun", "How the model was set up", "Where the model was hosted, and its size", (tile) => modelRunOf(tile));
 
 const textOf = (tile: DetailsView): string => ("text" in tile ? tile.text : "");
 
 const PROMPT: readonly SectionDef[] = [
+  USES,
   S("prompt", "Prompt", "What you sent to the model", (tile) => (tile.kind === "prompt" ? prose(tile.text, wordsCount(tile.words), { copy: true, ...(tile.changes?.length ? { changes: tile.changes } : null) }) : null), true),
   S("response", "Response", "What came back", (tile) => {
     const reply = str(payloadOf(tile).reply);
     return prose(reply, wordsCount(wordCount(reply)), { muted: true });
   }),
+  OUTPUTS,
   S("model", "Model", "The model that answered", (tile) => (tile.kind === "prompt" && tile.typed ? one("Model", tile.model) : null)),
   MODEL_RUN,
-  USES,
-  MAKES,
-  GOES,
   S("settings", "Model settings", "", (tile) => {
     const settings = settingsOf(payloadOf(tile).settings);
     return settings ? rows([["Model", settings.model ? modelLabel(settings.model) : null], ["Reasoning effort", settings.effort !== "default" ? EFFORT_LABEL[settings.effort] : null], ["Custom instructions", settings.instructions]]) : null;
@@ -259,8 +252,7 @@ const MANUAL: readonly SectionDef[] = [
   }, true),
   S("picture", "Picture", "", (tile) => (tile.kind === "manual" && tile.picture ? { type: "list", items: [{ badge: "1", name: tile.picture.name }], count: noun(1, "picture") } : null)),
   USES,
-  MAKES,
-  GOES,
+  OUTPUTS,
   RUNTIME.buildCost,
 ];
 
@@ -270,8 +262,7 @@ const CODE: readonly SectionDef[] = [
   S("filename", "File path", "", (tile) => (tile.kind === "code" ? one("File path", tile.filename) : null)),
   S("writtenWith", "Generated with", "Tool and model", (tile) => (tile.kind === "code" ? rows([["Tool", tile.tool ? (toolName(tile.tool) ?? tile.tool) : null], ["Model", tile.model]]) : null)),
   USES,
-  MAKES,
-  GOES,
+  OUTPUTS,
   RUNTIME.runsWhen,
   RUNTIME.install,
   RUNTIME.buildCost,
@@ -316,7 +307,7 @@ const CHECK: readonly SectionDef[] = [
     return rows([["Kind", evidence.kind ? EVIDENCE_KIND_LABEL[evidence.kind] : null], ["File", evidence.mediaId ? (evidence.name ?? "A file") : null], ["Link", evidence.url], ["Measured", evidence.measurement ? `${evidence.measurement.metric} · ${measurementLine(evidence.measurement)}` : null], ["Output", evidence.text ? "Pasted output" : null]]);
   }),
   USES,
-  GOES,
+  OUTPUTS,
 ];
 
 const DECISION: readonly SectionDef[] = [
@@ -364,7 +355,7 @@ const FILE: readonly SectionDef[] = [
   /* F46: one section headed File: its type, its size and who added it. */
   S("file", "File", "", (tile) => (tile.kind === "file" ? rows([["Type", tile.type], ["Size", tile.size], ["Added by", tile.from]]) : null)),
   S("place", "In the build", "", (tile) => (tile.kind === "file" && tile.place ? rows([["Session", `Session ${tile.place.session}`], ["On the posted page", `Step ${tile.place.step} · File`]]) : null)),
-  S("usedBy", "Used by", "The steps that take it in", usedByOf),
+  S("outputs", "Outputs", "The steps that take it in", outputsOf),
 ];
 
 const TOOL: readonly SectionDef[] = [
@@ -383,7 +374,7 @@ const TOOL: readonly SectionDef[] = [
   S("setup", "Setup steps", "", (tile) => numbered(toolExtrasOf(payloadOf(tile)).setup ?? [], "step")),
   S("alternatives", "Alternatives", "Apps that do the same job", (tile) => chips(toolExtrasOf(payloadOf(tile)).alternatives ?? [], noun((toolExtrasOf(payloadOf(tile)).alternatives ?? []).length, "app"))),
   S("toolsUsed", "Tools it used", "The tools it was seen calling", (tile) => (tile.kind === "tool" && (tile.toolsUsed ?? []).length > 0 ? { type: "list", items: (tile.toolsUsed ?? []).map((used, at) => ({ badge: String(at + 1), name: used.name, value: String(used.count) })), count: noun(tile.toolsUsed?.length ?? 0, "tool") } : null)),
-  S("usedBy", "Used by", "The steps that take it in", usedByOf),
+  S("outputs", "Outputs", "The steps that take it in", outputsOf),
   RUNTIME.runsWhen,
   RUNTIME.runCost,
 ];
@@ -422,7 +413,7 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
     return tile.insideRows.length === 0 ? null : { type: "links", items: tile.insideRows.map((row) => ({ id: row.id, badge: row.label.split(" · ")[0] ?? null, name: row.label.split(" · ").slice(1).join(" · ") || row.label })), count: tile.inside };
   }),
   USES,
-  GOES,
+  OUTPUTS,
   RUNTIME.runsWhen,
   ...(team ? [] : [RUNTIME.definedIn, RUNTIME.trace, RUNTIME.install, RUNTIME.shape]),
   RUNTIME.buildCost,
@@ -466,7 +457,7 @@ const SYSTEM_PROMPT: readonly SectionDef[] = [
     return { type: "rows", rows: names.map((name) => ({ label: `{${name}}`, value: saved.find((entry) => entry.name === name)?.description || "No description" })), count: `${noun(names.length, "word")} a copier replaces` };
   }),
   USES,
-  GOES,
+  OUTPUTS,
 ];
 
 /** SV-29 P2: a Retrieval tile's sections, with the words of its window. */
@@ -493,7 +484,7 @@ const RETRIEVAL: readonly SectionDef[] = [
   }),
   S("hybrid", RETRIEVAL_COPY.hybrid, "", (tile) => (tile.kind === "retrieval" && retrievalOf(tile.payload).hybrid ? one(RETRIEVAL_COPY.hybrid, "Yes") : null)),
   USES,
-  GOES,
+  OUTPUTS,
 ];
 
 const DATASET: readonly SectionDef[] = [
@@ -520,7 +511,7 @@ const DATASET: readonly SectionDef[] = [
     return facts.use === "retrieval" ? rows([["Chunk strategy", facts.chunkStrategy], ["Chunk size", facts.chunkSize === null ? null : String(facts.chunkSize)], ["Chunk overlap", facts.chunkOverlap === null ? null : String(facts.chunkOverlap)], ["Embedding model", facts.embeddingModel]]) : null;
   }),
   USES,
-  GOES,
+  OUTPUTS,
 ];
 
 const REPO: readonly SectionDef[] = [
@@ -558,7 +549,7 @@ const REPO: readonly SectionDef[] = [
   S("keyFiles", "Key files", "README, CLAUDE.md, agent configuration, skills folder", (tile) => (tile.kind === "repo" ? chips(repoOf(tile.payload)?.keyFiles ?? [], noun(repoOf(tile.payload)?.keyFiles.length ?? 0, "file")) : null)),
   S("run", "How to use it", "Clone, dependencies, start command, environment variable names", (tile) => (tile.kind === "repo" ? numbered(repoOf(tile.payload)?.run ?? [], "command") : null)),
   USES,
-  GOES,
+  OUTPUTS,
 ];
 
 const SESSION: readonly SectionDef[] = [

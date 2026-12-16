@@ -1,0 +1,173 @@
+/* WD-04 Part 1: what a step takes in and what it makes, read one way. The tabs on a tile's top and bottom edges (`EdgeTabs`) and
+   the Inputs and Outputs of its window are both drawn from `stepEdgesOf`, so a tab and its row can never disagree
+   (WD README Decision 7). PURE: steps and names in, rows out; the colour is drawn by the caller from `order`
+   (`fileInk(order, theme)`), because it depends on the theme. */
+
+import type { EdgeTab } from "./edgeStack";
+import { KIND_NAME, stepLabel, stepTitle, type Step, type Use } from "./graph";
+import { MOMENT_MAP_COPY } from "./mapMoments";
+import { stepsNote } from "./stepsNote";
+
+/** The words the sections and rows say, in one place (every string in a `*_COPY` object). */
+export const EDGES_COPY = {
+  inputs: "Inputs",
+  outputs: "Outputs",
+  addInput: "Add an input",
+  remove: "Remove",
+  sentWith: "sent with the prompt",
+  testCase: "test case",
+  madeHere: "Made here",
+  usedIn: MOMENT_MAP_COPY.usedInSteps,
+  /** The row's place line: "1.2 · Dataset", or the kind alone for a file or tool that has no number. */
+  place: (number: string | null, kind: string) => (number ? `${number} · ${kind}` : kind),
+} as const;
+
+/** One piece a step takes in or makes: a tab on its tile and a row in its window. */
+export interface EdgeRow {
+  key: string;
+  /** The node: a step's id, or a file's or tool's. */
+  id: string;
+  name: string;
+  /** "1.2 · Dataset" under the name. */
+  place: string;
+  /** The step it came from, as the tab says it when it is pointed at ("Step 3"); null for a file or a tool. */
+  note: string | null;
+  /** Its place in the order the build first takes things in: the colour, as the Map's for one build. */
+  order: number;
+  /** The step a click selects. */
+  open: string;
+  /** Taken in as a tile sent with the prompt (a test case of a check), rather than passed from an earlier step. */
+  sent: boolean;
+  /** What the row says it is when it is sent: "sent with the prompt" or "test case". */
+  how?: string;
+  /** The use that carries it, so a builder's row can Remove it. Absent for a tile sent with the prompt. */
+  use?: Use;
+  /** Outputs only: the numbers of the steps that take it in, and their ids. Empty: "Made here". */
+  usedIn: string[];
+  usedInIds: string[];
+}
+
+export interface StepEdges {
+  /** The tabs on the top edge, in order. */
+  inputs: EdgeRow[];
+  /** The bottom edge: what this step made, taken in or not. Only the ones taken in are tabs. */
+  outputs: EdgeRow[];
+}
+
+export interface EdgeContext {
+  steps: readonly Step[];
+  names: Readonly<Record<string, string>>;
+}
+
+export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
+
+/** The tiles sent with a step, nested to any depth. */
+const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => [tile, ...sentOf(tile)]);
+
+/**
+ * Where one use stands as a tab: the name of what it takes and the step that made it. A file attached to the step is drawn in
+ * the prompt's own strip of files and pictures, so it gets no tab and is no row (WD-04 Part 0).
+ */
+export function tabOfUse(use: Use, user: Step, ctx: EdgeContext): { name: string; maker: Step | null } | null {
+  if (use.kind === "file" && (user.attachments ?? []).some((attachment) => attachment.id === use.node_id)) return null;
+  const maker = everyStep(ctx.steps).find((one) => one.id === use.node_id) ?? null;
+  const name = use.kind === "output" ? (maker ? stepTitle(maker) : null) : (ctx.names[use.node_id] ?? null);
+  return name ? { name, maker } : null;
+}
+
+const orders = new WeakMap<readonly Step[], Map<string, number>>();
+
+/** Each thing taken in, by its place in the order the build first takes it in: its colour. */
+export function takenOrderOf(ctx: EdgeContext): Map<string, number> {
+  const known = orders.get(ctx.steps);
+  if (known) return known;
+  const order = new Map<string, number>();
+  const take = (id: string) => {
+    if (!order.has(id)) order.set(id, order.size);
+  };
+  for (const one of everyStep(ctx.steps)) {
+    for (const use of one.uses) if (tabOfUse(use, one, ctx)) take(use.node_id);
+    for (const tile of sentOf(one)) take(tile.id);
+  }
+  orders.set(ctx.steps, order);
+  return order;
+}
+
+/** "Steps 4–6 and 9" where the numbers are whole; a nested step's number ("3.1") as it is. */
+export const stepsWords = (numbers: readonly string[]): string =>
+  numbers.every((n) => /^\d+$/.test(n)) ? stepsNote(numbers.map(Number)) : `Step${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}`;
+
+/** A file a step makes, named in its window. */
+export interface MadeFile {
+  id: string;
+  name: string;
+}
+
+/**
+ * The one reader of a step's ins and outs. Inputs: what it uses (an earlier step's output, a file, a tool), a file attached to
+ * it, and each tile sent with it. Outputs: its own result when a later step takes it in, and each file it makes.
+ */
+export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFile[] = []): StepEdges {
+  const order = takenOrderOf(ctx);
+  const all = everyStep(ctx.steps);
+  const inputs: EdgeRow[] = [];
+  for (const use of step.uses) {
+    const tab = tabOfUse(use, step, ctx);
+    if (!tab) continue;
+    inputs.push({
+      key: `u-${use.node_id}`,
+      id: use.node_id,
+      name: tab.name,
+      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? KIND_NAME[tab.maker.kind] : use.kind === "tool" ? KIND_NAME.tool : KIND_NAME.file),
+      note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null,
+      order: order.get(use.node_id) ?? 0,
+      open: use.node_id,
+      sent: false,
+      use,
+      usedIn: [],
+      usedInIds: [],
+    });
+  }
+  for (const tile of sentOf(step)) {
+    if (inputs.some((row) => row.id === tile.id)) continue;
+    inputs.push({ key: `u-${tile.id}`, id: tile.id, name: stepTitle(tile), place: EDGES_COPY.place(tile.number, KIND_NAME[tile.kind]), note: stepLabel(tile.number), order: order.get(tile.id) ?? 0, open: tile.id, sent: true, how: step.kind === "check" ? EDGES_COPY.testCase : EDGES_COPY.sentWith, usedIn: [], usedInIds: [] });
+  }
+
+  const outputs: EdgeRow[] = [];
+  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: stepTitle(step), place: EDGES_COPY.place(step.number, KIND_NAME[step.kind]), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
+  for (const piece of offered) {
+    const users = new Map<string, string>();
+    for (const user of all) {
+      if (user.id === step.id) continue;
+      for (const use of user.uses) {
+        if (use.node_id !== piece.id || !tabOfUse(use, user, ctx)) continue;
+        if (![...users.values()].includes(user.number)) users.set(user.id, user.number);
+      }
+    }
+    // A step's own result is an output only once something takes it in; a file it makes always is.
+    if (piece.maker && users.size === 0) continue;
+    outputs.push({
+      key: `m-${piece.id}`,
+      id: piece.id,
+      name: piece.name,
+      place: piece.place,
+      note: null,
+      order: order.get(piece.id) ?? 0,
+      open: [...users.keys()][0] ?? step.id,
+      sent: false,
+      usedIn: [...users.values()],
+      usedInIds: [...users.keys()],
+    });
+  }
+  return { inputs, outputs };
+}
+
+/** The tabs on a tile's top edge: every input, coloured by `ink(order)`. */
+export function topTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
+  return rows.map((row) => ({ key: row.key, name: row.name, note: row.note, colour: ink(row.order), open: row.open }));
+}
+
+/** The tabs on a tile's bottom edge: the outputs something takes in. An output nobody takes in is no tab: its row says "Made here". */
+export function bottomTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
+  return rows.filter((row) => row.usedIn.length > 0).map((row) => ({ key: row.key, name: row.name, note: EDGES_COPY.usedIn(stepsWords(row.usedIn)), colour: ink(row.order), open: row.open }));
+}

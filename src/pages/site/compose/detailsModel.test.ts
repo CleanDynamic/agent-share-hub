@@ -95,7 +95,7 @@ describe("rows", () => {
   it("reads a use as its label over the step's title and session", () => {
     const rows = inputRows(p2, [p1, p2], groups, { f1: file });
     expect(rows.map((row) => [row.label, row.sub])).toEqual([
-      ["Output of 1", "Homepage copy · Session 1"],
+      ["Step 1", "Homepage copy · Session 1"],
       ["menu.pdf", "File · added by you"],
     ]);
   });

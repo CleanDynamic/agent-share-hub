@@ -32,10 +32,10 @@ export interface Attachment {
 }
 
 export const ATTACHMENT_COPY = {
-  attached: "Attached",
+  attached: "Files and pictures",
   attach: "Attach",
   camera: "Camera",
-  after: "Attached after the text",
+  after: "Sent after the text",
   remove: (name: string) => `Remove ${name}`,
   removeAsk: "Remove this attachment?",
   removeYes: "Remove",

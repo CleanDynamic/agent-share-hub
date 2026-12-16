@@ -7,7 +7,9 @@
 
 import { useState } from "react";
 
+import { InputsSection, OutputsSection } from "@/components/build/EdgeSections";
 import { MADE_FILE_NAME_MAX, TITLE_MAX, type RuntimePatch } from "@/lib/build/graph";
+import { EDGES_COPY, type EdgeRow } from "@/lib/build/stepEdges";
 
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import type { GoesRow, InputOption, MakesRow, UseRow } from "./detailsModel";
@@ -15,6 +17,7 @@ import { Block, BlockHead, FieldInput, FileButton, FileLine, Hint, Inline, Label
 import { modelLabel } from "@/lib/models/registry";
 import { harnessTool, modelMenu } from "@/lib/tools/modelRules";
 
+import { rowFromView, useStepEdges } from "./editEdges";
 import { ModelPicker } from "./ModelPicker";
 import { ModelRunFields } from "./ModelRunFields";
 import { PairNote } from "./PairNote";
@@ -24,16 +27,16 @@ import { RuntimeFields } from "./RuntimeFields";
 import { withRuntimePatch } from "./runtimeView";
 
 export const EDIT_COPY = {
-  uses: "Uses",
-  addInput: "Add input",
+  uses: EDGES_COPY.inputs,
+  addInput: EDGES_COPY.addInput,
   /** F6: shown beside "Add input" while there is nothing it could take. */
   noInputs: "No other steps yet.",
   attach: "File from computer",
-  makes: "Makes",
+  makes: EDGES_COPY.outputs,
   nameFile: "Add file name",
   filePlaceholder: "brand-guide.md",
   taken: "Name already used by this step",
-  goesInto: "Used by",
+  goesInto: EDGES_COPY.outputs,
   runtime: "Runtime",
   count: (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`,
 } as const;
@@ -44,7 +47,6 @@ const ATTACH = "__attach__";
 export function UsesBlock({ id, rows: initial, options: initialOptions, phone, handlers }: { id: string; rows: readonly UseRow[]; options: readonly InputOption[]; phone: boolean; handlers: Pick<DetailsHandlers, "onAddUse" | "onRemoveUse" | "onAttach"> }) {
   const [rows, setRows] = useState<UseRow[]>([...initial]);
   const [options, setOptions] = useState<InputOption[]>([...initialOptions]);
-  const nameOf = (row: UseRow) => (row.sub ? `${row.label} · ${row.sub}` : row.label);
   const keyOf = (row: UseRow) => `${row.use.kind}:${row.use.node_id}`;
 
   const remove = (row: UseRow) => {
@@ -64,30 +66,30 @@ export function UsesBlock({ id, rows: initial, options: initialOptions, phone, h
     handlers.onAddUse(id, option.use);
   };
 
+  const edges = useStepEdges(id);
+  const known = edges?.inputs ?? [];
+  const shown: EdgeRow[] = [
+    ...rows.map((row, at) => known.find((edge) => edge.id === row.use.node_id) ?? rowFromView(row.use.node_id, row.label, row.sub || row.use.kind, at, row.use)),
+    // A tile sent with the prompt is an input too; it is taken out with its own tile, so it has no Remove here.
+    ...known.filter((edge) => !edge.use && !rows.some((row) => row.use.node_id === edge.id)),
+  ];
+  const addMenu =
+    options.length === 0 && !handlers.onAttach ? (
+      <Hint>{EDIT_COPY.noInputs}</Hint>
+    ) : (
+      <PickMenu<string>
+        label={EDIT_COPY.addInput}
+        placeholder={EDIT_COPY.addInput}
+        value={null}
+        phone={phone}
+        onChange={add}
+        options={[...(handlers.onAttach ? [{ value: ATTACH, label: EDIT_COPY.attach }] : []), ...options.map((option) => ({ value: option.key, label: option.sub ? `${option.label} · ${option.sub}` : option.label }))]}
+      />
+    );
+
   return (
     <Block label={EDIT_COPY.uses} testId="edit-uses">
-      <BlockHead label={EDIT_COPY.uses} count={EDIT_COPY.count(rows.length, "step", "steps")} />
-      <div style={PANEL_LIST}>
-        {rows.map((row) => (
-          <FileLine key={keyOf(row)} name={nameOf(row)} removeLabel={`Remove ${row.label}`} onRemove={() => remove(row)} phone={phone} />
-        ))}
-      </div>
-      {options.length === 0 && !handlers.onAttach ? (
-        <Inline>
-          <PickerFieldButton value={null} placeholder={EDIT_COPY.addInput} phone={phone} disabled aria-label={EDIT_COPY.addInput} />
-          <Hint>{EDIT_COPY.noInputs}</Hint>
-        </Inline>
-      ) : (
-        <PickMenu<string>
-          label={EDIT_COPY.addInput}
-          placeholder={EDIT_COPY.addInput}
-          value={null}
-          phone={phone}
-          field
-          onChange={add}
-          options={[...(handlers.onAttach ? [{ value: ATTACH, label: EDIT_COPY.attach }] : []), ...options.map((option) => ({ value: option.key, label: option.sub ? `${option.label} · ${option.sub}` : option.label }))]}
-        />
-      )}
+      <InputsSection stepId={id} rows={shown} phone={phone} onRemove={(row) => row.use && remove(rows.find((entry) => entry.use.node_id === row.use?.node_id) ?? { use: row.use, label: row.name, sub: "" })} add={addMenu} />
     </Block>
   );
 }
@@ -99,11 +101,12 @@ interface MadeRow {
 }
 
 /** Makes: the files it makes, each renamed in place and removed with Remove, and "Add file name". */
-export function MakesBlock({ id, rows: initial, phone, handlers }: { id: string; rows: readonly MakesRow[]; phone: boolean; handlers: Pick<DetailsHandlers, "onAddMade" | "onRemoveMade" | "onFields"> }) {
+export function MakesBlock({ id, rows: initial, phone, handlers, empty }: { id: string; rows: readonly MakesRow[]; phone: boolean; /** Said under the head when nothing is made and nothing takes the result in. */ empty?: string; handlers: Pick<DetailsHandlers, "onAddMade" | "onRemoveMade" | "onFields"> }) {
   const [rows, setRows] = useState<MadeRow[]>(initial.map((row) => ({ ...row, isNew: false })));
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [taken, setTaken] = useState(false);
+  const edges = useStepEdges(id, rows.filter((row) => !row.isNew).map((row) => ({ id: row.id, name: row.name })));
   if (!handlers.onAddMade) return null;
 
   const submit = () => {
@@ -128,7 +131,8 @@ export function MakesBlock({ id, rows: initial, phone, handlers }: { id: string;
 
   return (
     <Block label={EDIT_COPY.makes} testId="edit-makes">
-      <BlockHead label={EDIT_COPY.makes} count={EDIT_COPY.count(rows.length, "file", "files")} />
+      {edges && edges.outputs.length > 0 ? <OutputsSection stepId={id} rows={edges.outputs} phone={phone} /> : <BlockHead label={EDIT_COPY.makes} count={String(rows.length)} heading />}
+      {empty ? <Hint testId="edit-goes-into-empty">{empty}</Hint> : null}
       <div style={PANEL_LIST}>
         {rows.map((row) =>
           row.isNew ? (
@@ -198,12 +202,20 @@ export function MakesBlock({ id, rows: initial, phone, handlers }: { id: string;
   );
 }
 
-/** Goes into: where its work goes. Derived from the build, so it is read here, never changed. */
-export function GoesBlock({ rows, label = EDIT_COPY.goesInto, empty }: { rows: readonly GoesRow[]; label?: string; /** F36: said in the block's place when nothing uses it; absent, the block is left out. */ empty?: string }) {
+/** Outputs, for a tile that makes no named files: where its result goes, read as its tile's bottom tabs read it. Never changed here. */
+export function GoesBlock({ id, rows, label = EDIT_COPY.goesInto, empty }: { id?: string; rows: readonly GoesRow[]; label?: string; /** F36: said in the block's place when nothing uses it; absent, the block is left out. */ empty?: string }) {
+  const edges = useStepEdges(id ?? "");
+  if (edges && edges.outputs.length > 0 && id) {
+    return (
+      <Block label={label} testId="edit-goes-into">
+        <OutputsSection stepId={id} rows={edges.outputs} phone={false} />
+      </Block>
+    );
+  }
   if (rows.length === 0 && !empty) return null;
   return (
     <Block label={label} testId="edit-goes-into">
-      <BlockHead label={label} count={rows.length > 0 ? EDIT_COPY.count(rows.length, "step", "steps") : undefined} />
+      <BlockHead label={label} count={String(rows.length)} heading />
       {rows.length === 0 ? (
         <Hint testId="edit-goes-into-empty">{empty}</Hint>
       ) : (
@@ -440,11 +452,20 @@ export interface PromptSession {
  * session reads the session's until it names one, F37), How it was run (a model on the maker's own computer, or with open
  * weights), Uses, Makes and Goes into. The window saves as it goes, so these call their handlers as they are used, as Details did.
  */
-export function PromptEdits({ view, handlers, phone, session, hideModel = false }: { view: Extract<DetailsView, { kind: "prompt" }>; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null; /** SW-01 P2: the window draws the session's line (`SessionSettingsLine`) in place of Model. */ hideModel?: boolean }) {
+export function PromptEdits({ view, handlers, phone, session, hideModel = false, part = "all" }: { view: Extract<DetailsView, { kind: "prompt" }>; /** WD-04: the window puts Inputs first, then its content, Outputs, and the settings last; "all" is every part in the old order. */ part?: "all" | "inputs" | "outputs" | "settings"; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null; /** SW-01 P2: the window draws the session's line (`SessionSettingsLine`) in place of Model. */ hideModel?: boolean }) {
   const [openModel, setOpenModel] = useState(0);
   const tool = view.tool ?? session?.tool ?? null;
   const fromSession = !view.model && session?.model ? session.model : null;
   const asksModel = modelMenu(harnessTool(tool)).state !== "hidden" && modelMenu(harnessTool(tool)).state !== "none";
+  if (part === "inputs") return <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={handlers} />;
+  if (part === "outputs")
+    return (
+      <>
+        <MakesBlock id={view.id} rows={view.makes} phone={phone} handlers={handlers} empty={view.goesInto.length === 0 ? PROMPT_EDIT_COPY.notUsed : undefined} />
+        {!handlers.onAddMade ? <GoesBlock id={view.id} rows={view.goesInto} empty={PROMPT_EDIT_COPY.notUsed} /> : null}
+      </>
+    );
+  const all = part === "all";
   return (
     <>
       {/* F33: the label above the control, as every field in the window; F36: the one Model section. */}
@@ -465,9 +486,9 @@ export function PromptEdits({ view, handlers, phone, session, hideModel = false 
           <ModelRunFields id={view.id} run={view.modelRun.run} hosts={view.modelRun.hosts} phone={phone} onChange={(run) => handlers.onModelRun?.(view.id, run)} />
         </Block>
       ) : null}
-      <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={handlers} />
-      <MakesBlock id={view.id} rows={view.makes} phone={phone} handlers={handlers} />
-      <GoesBlock rows={view.goesInto} empty={PROMPT_EDIT_COPY.notUsed} />
+      {all ? <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={handlers} /> : null}
+      {all ? <MakesBlock id={view.id} rows={view.makes} phone={phone} handlers={handlers} /> : null}
+      {all ? <GoesBlock id={view.id} rows={view.goesInto} empty={PROMPT_EDIT_COPY.notUsed} /> : null}
     </>
   );
 }

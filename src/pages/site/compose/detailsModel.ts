@@ -149,13 +149,13 @@ export function sessionNumberOf(step: Step, groups: readonly SessionGroup[]): nu
   return groupOfStep(groups, step)?.number ?? null;
 }
 
-/** An input a step has, as a row: "Output of 1" over "Homepage copy · Session 2". */
+/** An input a step has, as a row: "Step 1" over "Homepage copy · Session 2". */
 export function inputRow(use: Use, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>): UseRow | null {
   if (use.kind === "output") {
     const from = flatten(steps).find((step) => step.id === use.node_id);
     if (!from) return null;
     const session = sessionNumberOf(from, groups);
-    return { use, label: `Output of ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") };
+    return { use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") };
   }
   const piece = pieces[use.node_id];
   return piece ? { use, label: piece.name, sub: piece.note } : null;
@@ -201,7 +201,7 @@ export function inputOptions(
     const use: Use = { kind: "output", node_id: from.id };
     if (taken.has(keyOf(use))) return;
     const session = sessionNumberOf(from, groups);
-    out.push({ key: keyOf(use), use, label: `Output of ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") });
+    out.push({ key: keyOf(use), use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") });
   });
   for (const file of files) {
     const use: Use = { kind: "file", node_id: file.id };

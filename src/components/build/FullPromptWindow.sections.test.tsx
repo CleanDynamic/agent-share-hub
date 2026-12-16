@@ -31,13 +31,12 @@ function open(mode: "maker" | "reader", over: Partial<PromptView> = {}, extra: {
 }
 
 describe("the prompt window's own sections (CA-18)", () => {
-  it("shows the model of a prompt typed here, what it uses and what it makes", () => {
+  it("shows the model of a prompt typed here, its inputs and its outputs", () => {
     open("maker");
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Model")).toBeTruthy();
     expect(within(dialog).getByTestId("edit-uses")).toBeTruthy();
     expect(within(dialog).getByTestId("edit-makes")).toBeTruthy();
-    expect(within(dialog).getByTestId("edit-goes-into")).toBeTruthy();
   });
 
   it("removes an input at once, through onRemoveUse", () => {
@@ -74,15 +73,15 @@ describe("F30, F36 and F37 · one Model, one way of saving, the same sections", 
     expect(screen.getByTestId("prompt-saved").textContent).toBe("Saved.");
   });
 
-  it("F36: Model appears once, Used by stays with an empty line, and the sections keep one order for a prompt with and without content", () => {
+  it("F36: Model appears once, Outputs stays with an empty line, and the sections keep one order for a prompt with and without content", () => {
     open("maker", { goesInto: [] });
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("group", { name: "Model" })).toHaveLength(1);
     // SW-10: the closed row "Model settings" is a button of its own, and is not the model.
     expect(within(dialog).getAllByRole("button", { name: /^Model( (?!settings)|$)/ })).toHaveLength(1);
-    expect(within(screen.getByTestId("edit-goes-into")).getByTestId("edit-goes-into-empty").textContent).toBe("Not used by any step yet");
-    const order = (root: HTMLElement) => ["edit-uses", "edit-makes", "edit-goes-into"].map((id) => within(root).getByTestId(id)).map((el) => el.compareDocumentPosition(within(root).getByRole("group", { name: "Model" })) & Node.DOCUMENT_POSITION_PRECEDING ? "after" : "before");
-    expect(order(dialog)).toEqual(["after", "after", "after"]);
+    expect(within(screen.getByTestId("edit-makes")).getByTestId("edit-goes-into-empty").textContent).toBe("Not used by any step yet");
+    const order = (root: HTMLElement) => ["edit-uses", "edit-makes"].map((id) => within(root).getByTestId(id)).map((el) => el.compareDocumentPosition(within(root).getByRole("group", { name: "Model" })) & Node.DOCUMENT_POSITION_PRECEDING ? "after" : "before");
+    expect(order(dialog)).toEqual(["before", "before"]);
     // Model settings no longer draws the model: effort and instructions only.
     openRow("Model settings"); // SW-10: a closed row, opened
     expect(within(dialog).getByText("Model settings")).toBeTruthy();

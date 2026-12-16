@@ -18,7 +18,7 @@ export const buildFacts: BuildFacts = { ref: (id) => (TILE_REFS[id] ? { id, ...T
 
 const inputs = {
   uses: [
-    { use: { kind: "output" as const, node_id: "p2" }, label: "Output of 2", sub: "Write the menu · Session 1" },
+    { use: { kind: "output" as const, node_id: "p2" }, label: "Step 2", sub: "Write the menu · Session 1" },
     { use: { kind: "file" as const, node_id: "f1" }, label: "menu.pdf", sub: "File" },
   ],
   options: [],

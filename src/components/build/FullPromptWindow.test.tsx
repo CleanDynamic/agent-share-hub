@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
@@ -130,7 +130,8 @@ describe("the window", () => {
     expect(screen.queryByTestId("full-prompt-line")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
-    expect(screen.getByText("Output of 2 · Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText("Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText("2 · Prompt")).toBeTruthy();
     expect(screen.getByText("menu.pdf")).toBeTruthy();
     expect(screen.queryByText("Esc Close · ← → Previous or next prompt")).toBeNull();
   });
@@ -179,13 +180,14 @@ describe("the window", () => {
 });
 
 describe("a prompt sent with tiles (SW-02 P4)", () => {
-  it("lists them after the prompt as Sent with it, each opening its window, and Back and Next move between steps", async () => {
+  it("lists them as Inputs, each opening its window, and Back and Next move between steps", async () => {
     const { groupedBuild } = await import("@/dev/fixtures/grouped");
     const { steps } = groupedBuild();
     const onGo = vi.fn();
     open("g1", { steps, mode: "reader", onGo });
-    const rows = screen.getByTestId("sent-with-rows").querySelectorAll('[data-testid="part-row"]');
+    const rows = screen.getByTestId("edge-inputs").querySelectorAll('[data-testid="edge-row"]');
     expect([...rows].map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
+    expect(rows[0].textContent).toContain("sent with the prompt");
     fireEvent.click(rows[0]);
     expect(onGo).toHaveBeenCalledWith("node:g2");
     // The next prompt is Step 2's, not a tile inside Step 1.

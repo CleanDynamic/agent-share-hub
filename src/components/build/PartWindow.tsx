@@ -42,7 +42,9 @@ import { TileCostLines } from "@/components/build/CostLines";
 import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, questionTypeLabel, sourceNote, sureOf } from "@/lib/build/decision";
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { insideLabelOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { stepEdgesOf } from "@/lib/build/stepEdges";
+import { InputsSection, OutputsSection } from "./EdgeSections";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { modelLabel } from "@/lib/models/registry";
 import { sessionReaderSections, type SessionReaderSection } from "@/lib/build/sessionReader";
@@ -91,6 +93,8 @@ export interface PartWindowProps {
   groups: readonly SessionGroup[];
   /** File and tool names by node id. */
   names?: Readonly<Record<string, string>>;
+  /** WD-04: the files each step made, by step id: Outputs says "Made here" or where they are used. */
+  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
   /** The part that is open, as a link's `to`; null keeps the window closed. */
   open: string | null;
   /** Opened from a link in the post: the footer offers Back to the post. */
@@ -623,24 +627,6 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
 /** The number of the step a tile inside it is part of: "2" for "2.3". */
 const parentNumber = (number: string): string => number.slice(0, number.lastIndexOf("."));
 
-/**
- * SW-02 P4: in the instruction's window, "Sent with it": one row per tile sent with it (kind, name, its one-line fact), each
- * opening that tile's window. Its attachments are named in the window already, so only the nested tiles are rows here.
- */
-export function SentWithSection({ step, onGo }: { step: Step; onGo?: (to: string) => void }) {
-  const tiles = step.sentWith ?? [];
-  if (tiles.length === 0) return null;
-  return (
-    <Section label={insideLabelOf(step)}>
-      <div data-testid="sent-with-rows" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
-        {tiles.map((tile) => (
-          <GoRow key={tile.id} number={tile.number} title={stepTitle(tile)} kind={REF_KIND[tile.kind] ?? "Prompt"} onGo={() => onGo?.(refTo({ kind: "node", id: tile.id }))} />
-        ))}
-      </div>
-    </Section>
-  );
-}
-
 /** SW-02 P4: in a tile's window, the row "Part of Step 2", which opens the instruction's window. */
 export function PartOfSection({ step, steps, onGo }: { step: Step; steps: readonly Step[]; onGo?: (to: string) => void }) {
   if (!step.inside || !step.number.includes(".")) return null;
@@ -780,6 +766,8 @@ export function PartWindow(props: PartWindowProps) {
           return { previous: side(props.groups[at - 1]), next: side(props.groups[at + 1]) };
         })()
       : null;
+  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []) : null;
+  const openPiece = (id: string) => props.onGo(refTo({ kind: "node", id }));
   const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
   /** WD-01 (Decision 4): the footer's one action. */
   const action = readerKit && (step || result) ? (
@@ -850,13 +838,15 @@ export function PartWindow(props: PartWindowProps) {
               {step && readerKit ? <CreditLine credit={step.credit} /> : null}
             </WindowHeader>
             <div data-testid="part-body" style={partBody(phone)}>
+              {/* WD-04: Inputs first, as the tile's top tabs read; Outputs after the content, as its bottom tabs read. */}
+              {edges && edges.inputs.length > 0 ? <InputsSection stepId={(step as Step).id} rows={edges.inputs} phone={phone} onOpen={openPiece} /> : null}
               {step?.runsWhen ? (
                 <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} />
               ) : null}
               {step ? <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> : null}
               {step ? <TileBody step={step} props={props} say={say} /> : null}
               {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
-              {step ? <SentWithSection step={step} onGo={props.onGo} /> : null}
+              {edges && edges.outputs.length > 0 ? <OutputsSection stepId={(step as Step).id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> : null}
               {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
               {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
               {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}

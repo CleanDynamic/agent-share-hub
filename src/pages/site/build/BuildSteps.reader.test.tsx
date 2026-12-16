@@ -52,7 +52,7 @@ describe("BuildList, read only (CS-02 Part 1)", () => {
       groups,
       dividers: dividers(steps, groups, {}, {}, "reader"),
       names: CONNECTED_NAMES,
-      suggestions: [{ stepId: "b4", kind: "output", node_id: "b2", label: "Output of 2" }],
+      suggestions: [{ stepId: "b4", kind: "output", node_id: "b2", label: "Step 2" }],
       intoResult: new Set<string>(),
       results: [],
       selectedId: null,

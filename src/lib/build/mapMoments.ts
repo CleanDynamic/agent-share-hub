@@ -26,8 +26,8 @@ export const MOMENT_MAP_COPY = {
   tileMore: "Show all",
   tileLess: "Show less",
   /** MV-03: a tab's two edges, as a screen reader names them, and what an open tab says under its name. */
-  uses: "Uses",
-  usedIn: "Used in",
+  uses: "Inputs",
+  usedIn: "Outputs",
   step: (n: number) => `Step ${n}`,
   usedInSteps: (steps: string) => `Used in ${steps}`,
   /** The key under the bar: two outlined tabs. */

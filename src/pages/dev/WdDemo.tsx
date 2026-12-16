@@ -24,6 +24,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { WD_IDS, WD_NAMES, wdBuild, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
 import { readerResults } from "@/lib/build/readerSteps";
+import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { refTo } from "@/lib/build/thread";
 import { AddDatasetDialog } from "@/pages/site/compose/AddDatasetDialog";
 import type { DetailsHandlers } from "@/pages/site/compose/DetailsPanel";
@@ -68,21 +69,22 @@ export const WD_WINDOW_STATES = [
 export function WdWindow({ state }: { state: string }) {
   const long = state.endsWith("-long");
   const { tree, steps, groups } = useMemo(() => wdBuild(wdTree({ long })), [long]);
+  const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const session = groupKey(groups[0]);
   const [piece, mode] = state.replace(/-long$/, "").split("-") as [string, string];
   let body: ReactNode = null;
   if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
-  else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
+  else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
   else if (piece === "prompt" && mode === "builder")
     body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   else if (piece in PIECES && mode === "reader") {
     const open = piece === "session" ? refTo({ kind: "session", id: session }) : refTo({ kind: "node", id: PIECES[piece as keyof typeof PIECES] });
-    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={open} onClose={none} onGo={none} audience="reader" results={readerResults(tree)} />;
+    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} open={open} onClose={none} onGo={none} audience="reader" results={readerResults(tree)} />;
   } else if (piece in PIECES && mode === "builder") {
     const selectedId = piece === "session" ? session : PIECES[piece as keyof typeof PIECES];
     const view = resolveView({ selectedId, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
-    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} onNavigate={none} /> : null;
+    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} names={WD_NAMES} onNavigate={none} /> : null;
   }
   return (
     <div data-testid="wd-window" data-window={state} style={{ minHeight: "100dvh" }}>

@@ -119,10 +119,11 @@ describe("the sections", () => {
   it("are the tile's, in the window's order, each a label with its count under it", () => {
     panel();
     const sections = screen.getAllByTestId("details-section");
-    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Prompt", "Response", "Model", "Uses", "Makes", "Used by", "Model settings", "Variables"]);
-    expect(within(sections[0]).getByTestId("details-count").textContent).toBe("19 words");
-    expect(within(sections[3]).getByTestId("details-count").textContent).toBe("2 steps");
-    expect(within(sections[7]).getByTestId("details-count").textContent).toBe("1 word a copier replaces");
+    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Model", "Model settings", "Variables"]);
+    expect(within(sections[0]).getByTestId("details-count").textContent).toBe("2 steps");
+    expect(within(sections[1]).getByTestId("details-count").textContent).toBe("19 words");
+    expect(within(sections[3]).getByTestId("details-count").textContent).toBe("3 outputs");
+    expect(within(sections[6]).getByTestId("details-count").textContent).toBe("1 word a copier replaces");
   });
 
   // UX-02 P9: in place of "Not set: … Edit to add them.", one Add details control that opens the window Edit opens.
@@ -205,8 +206,9 @@ describe("what it keeps: it reads or moves, it does not change", () => {
 
   it("a row with no tile behind it (Result) is plain", () => {
     panel();
-    const goes = screen.getByRole("region", { name: "Used by" });
-    expect(within(goes).getAllByRole("listitem")).toHaveLength(2);
+    const goes = screen.getByRole("region", { name: "Outputs" });
+    // The file it makes, the step that takes it in, and the Result it goes into: Outputs are one section.
+    expect(within(goes).getAllByRole("listitem")).toHaveLength(3);
     expect(within(goes).getAllByTestId("details-link")).toHaveLength(1);
   });
 
@@ -219,7 +221,7 @@ describe("what it keeps: it reads or moves, it does not change", () => {
         <DetailsPanel {...props} />
       </BuildAnnouncer>,
     );
-    fireEvent.click(within(screen.getAllByTestId("details-section")[0]).getByRole("button", { name: "Copy" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Prompt" })).getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("The menu grid overflows on a phone."));
     // The page's one announcer says it; the panel has no live region of its own.
     await waitFor(() => expect(screen.getByTestId("build-announcer").textContent).toBe("Copied."));

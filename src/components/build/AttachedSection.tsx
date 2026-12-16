@@ -1,8 +1,8 @@
-/* The prompt window's "Attached" section: the message's files and pictures at 72, in order.
+/* The prompt window's "Files and pictures" section: the message's files and pictures at 72, in order.
 
    The maker drags one to a new place (a phone: long-press, then drag), or uses its menu, Move up and Move down, from the keyboard;
    removes one with its close button, after "Remove this attachment?"; gives each a note of up to 140 characters and, on a
-   picture, the day it was captured. "Attached after the text" says where they sat. "Attach" opens the file picker for several
+   picture, the day it was captured. "Sent after the text" says where they sat. "Attach" opens the file picker for several
    files at once; on a phone "Attach" and the camera are the first two items of the row.
 
    PURE: the attachments in, intentions out. The page uploads, links, reorders and deletes. */

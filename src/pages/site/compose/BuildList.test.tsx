@@ -107,7 +107,7 @@ describe("step cards", () => {
     // MV-03: what a step takes in is a tab on its top edge: the name, and the step that made it.
     expect(screen.getAllByTitle("Prompt 2, Step 2").length).toBeGreaterThan(0);
     expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Output of 1 · Homepage copy · 38 words match/)).toBeTruthy();
+    expect(screen.getByText(/Step 1 · Homepage copy · 38 words match/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(props.onAccept).toHaveBeenCalledWith(props.suggestions[0]);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -887,6 +887,6 @@ describe("file tabs (MV-03)", () => {
     const file = p3.uses.find((use) => use.kind === "file") as Step["uses"][number];
     list({ steps: base.map((step) => (step.id === "p3" ? { ...step, attachments: [{ id: file.node_id, name: "menu.pdf", kind: "file" } as never] } : step)) });
     expect(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"] [title="menu.pdf"]')).toBeNull();
-    expect(screen.queryByText("Output of 2 · Prompt 2")).toBeNull();
+    expect(screen.queryByText("Step 2 · Prompt 2")).toBeNull();
   });
 });
