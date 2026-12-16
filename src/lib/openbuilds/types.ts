@@ -11,6 +11,7 @@
 // can quote a post's words, so the server's message is never copied for them (neoscale-error-monitoring, Privacy).
 
 import { timeoutCause } from "@/lib/query/readLimit";
+import { isPostKind, type PostKind } from "./postKind";
 import { db } from "@/lib/social/types";
 import { signInSentence } from "@/lib/copy/copy";
 
@@ -103,6 +104,10 @@ export interface PostSpaceRef {
 }
 
 export interface Post {
+  /** CM-03: a root post's kind. Null on a reply, and on every post until the CM-03 migration is applied. */
+  kind: PostKind | null;
+  /** CM-03: a root post's title. Null on a reply, and until the migration is applied (then the body's first line is the heading). */
+  title: string | null;
   id: string;
   authorId: string;
   parentId: string | null;
@@ -152,6 +157,8 @@ interface AttachmentRow {
 }
 
 export interface PostRow {
+  kind?: string | null;
+  title?: string | null;
   id: string;
   author_id: string;
   parent_id: string | null;
@@ -179,6 +186,8 @@ export interface PostRow {
 }
 
 export const toPost = (row: PostRow): Post => ({
+  kind: isPostKind(row.kind) ? row.kind : null,
+  title: typeof row.title === "string" && row.title.trim() !== "" ? row.title : null,
   id: row.id,
   authorId: row.author_id,
   parentId: row.parent_id,

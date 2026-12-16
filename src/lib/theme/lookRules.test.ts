@@ -1998,6 +1998,16 @@ export const ALLOWED: readonly { rule: string; text: string; why: string }[] = [
   },
   {
     rule: "no untouched shadcn",
+    text: `import { Checkbox } from "@/components/ui/checkbox";`,
+    why: "CM-03: Explain terms is one yes or no in Start a post's About this work, the Components table's checkbox, not a new control.",
+  },
+  {
+    rule: "no untouched shadcn",
+    text: `import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";`,
+    why: "CM-03: What would you like to do? is a choice of one from four, the Components table's radio group (the reference board draws radios), not a new control.",
+  },
+  {
+    rule: "no untouched shadcn",
     text: `import { Switch } from "@/components/ui/switch";`,
     why: "UX-05: Allow rewards on posts is the app's one switch (Upload and the bounty section use it), not a new control.",
   },

@@ -26,16 +26,19 @@ for (const size of SIZES) {
       await expect(page.getByRole("heading", { level: 1, name: "Apps and coding" })).toBeVisible({ timeout: 30_000 });
 
       await page.getByRole("button", { name: "Post here" }).first().click();
-      const window = page.getByRole("dialog", { name: "New post" });
-      const words = `Sign-in fails after deploy\nI set ANTHROPIC_API_KEY=${FAKE_KEY} on Vercel and it still redirects.`;
-      await window.getByRole("textbox", { name: "Post" }).fill(words);
+      const window = page.getByRole("dialog", { name: "Start a post" });
+      const words = `I set ANTHROPIC_API_KEY=${FAKE_KEY} on Vercel and it still redirects.`;
+      await window.getByRole("radio", { name: /^Ask for help/ }).check();
+      await window.getByRole("textbox", { name: "What is your post about?" }).fill("Sign-in fails after deploy");
+      await window.getByRole("textbox", { name: /^What are you trying to do/ }).fill(words);
       await expect(window.getByTestId("check-reminder")).toContainText("Scanning can't find everything.");
       await window.getByRole("button", { name: "Post", exact: true }).click();
 
       // The window comes back, with the words, and says what was found by name only.
-      const again = page.getByRole("dialog", { name: "New post" });
+      const again = page.getByRole("dialog", { name: "Start a post" });
       await expect(again.getByTestId("check-notes")).toContainText("An Anthropic API key in your post.", { timeout: 30_000 });
-      await expect(again.getByRole("textbox", { name: "Post" })).toHaveValue(words);
+      await expect(again.getByRole("textbox", { name: /^What are you trying to do/ })).toHaveValue(words);
+      await expect(again.getByRole("textbox", { name: "What is your post about?" })).toHaveValue("Sign-in fails after deploy");
       await expect(again.getByTestId("check-notes")).not.toContainText(FAKE_KEY.slice(0, 12));
       // Nothing was written.
       expect(world.created.rpc).toHaveLength(0);
@@ -52,8 +55,10 @@ for (const size of SIZES) {
 
       world.checkHold.armed = true;
       await page.getByRole("button", { name: "Post here" }).first().click();
-      const window = page.getByRole("dialog", { name: "New post" });
-      await window.getByRole("textbox", { name: "Post" }).fill("Where do Redirect URLs live?\nI can't find the setting in Supabase.");
+      const window = page.getByRole("dialog", { name: "Start a post" });
+      await window.getByRole("radio", { name: /^Ask for help/ }).check();
+      await window.getByRole("textbox", { name: "What is your post about?" }).fill("Where do Redirect URLs live?");
+      await window.getByRole("textbox", { name: /^What are you trying to do/ }).fill("I can't find the setting in Supabase.");
       await window.getByRole("button", { name: "Post", exact: true }).click();
 
       // The author sees it at once, marked Checking.

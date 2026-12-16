@@ -58,13 +58,15 @@ test("a reader makes a space, posts in it with a step attached, and hides the po
 
   // Post in it: words plus an attached step.
   await page.getByRole("button", { name: "Post here" }).first().click();
-  const window = page.getByRole("dialog", { name: "New post" });
-  await expect(window.getByRole("button", { name: "Post to: Hiring tools" })).toBeVisible();
-  await window.getByRole("textbox", { name: "Post" }).fill("Can anyone make the scorer faster?\nIt takes four seconds a CV.");
+  const window = page.getByRole("dialog", { name: "Start a post" });
+  await expect(window.getByRole("button", { name: "Space: Hiring tools" })).toBeVisible();
+  await window.getByRole("radio", { name: /^Ask for help/ }).check();
+  await window.getByRole("textbox", { name: "What is your post about?" }).fill("Can anyone make the scorer faster?");
+  await window.getByRole("textbox", { name: /^What are you trying to do/ }).fill("It takes four seconds a CV.");
   await window.getByRole("button", { name: "Attach work" }).click();
   await page.getByRole("button", { name: "Step" }).click();
   await page.getByRole("button", { name: /Rubric/ }).first().click();
-  await expect(window.getByText("Step 2 · Code")).toBeVisible();
+  await expect(window.getByRole("group", { name: "Step 2 · Code" })).toBeVisible();
   await window.getByRole("button", { name: "Post", exact: true }).click();
 
   // The window closes at once and the card is at the top.
@@ -73,7 +75,7 @@ test("a reader makes a space, posts in it with a step attached, and hides the po
   await expect(first.getByRole("heading", { name: "Can anyone make the scorer faster?" })).toBeVisible();
   // The window closes and the card shows before the post is written: wait for the write, then check it.
   await expect.poll(() => world.created.rpc.length).toBeGreaterThan(0);
-  expect(world.created.rpc[0]).toMatchObject({ body: "Can anyone make the scorer faster?\nIt takes four seconds a CV.", attachments: [{ kind: "step", build_id: "b1", node_id: "n2" }] });
+  expect(world.created.rpc[0]).toMatchObject({ kind: "ask_for_help", title: "Can anyone make the scorer faster?", body: "What are you trying to do, and where are you stuck?\nIt takes four seconds a CV.", attachments: [{ kind: "step", build_id: "b1", node_id: "n2" }] });
   expect(world.created.rpc[0].space_ids).toEqual([world.created.spaces[0].id]);
 
   // Hide it as a moderator: greyed for the moderator.

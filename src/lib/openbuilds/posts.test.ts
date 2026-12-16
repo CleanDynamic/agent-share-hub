@@ -64,6 +64,8 @@ import {
   ABOUT_POSTS_LIMIT,
   PostCheckError,
   PostError,
+  forgetKindTitle,
+  kindTitleLive,
   countPostsStartedFrom,
   createPost,
   createReply,
@@ -110,6 +112,7 @@ const postRow = (over: Record<string, unknown> = {}) => ({
 const refusal = (message: string, code = "P0001") => ({ data: null, error: { code, message, details: "Failing row contains (secret words)" }, status: 400 });
 
 beforeEach(() => {
+  forgetKindTitle();
   calls = [];
   builders = 0;
   session = { user: { id: "me" } };
@@ -433,6 +436,65 @@ describe("CM-02: checked before it is written", () => {
     checkAnswer = { data: null, error: { context: { status: 429 } } };
     expect((await createReply({ parentId: "p1", body: "x" }).catch((caught) => caught)).lines).toEqual(["You're posting quickly. Try again in a little while."]);
     expect(of("rpc", "create_post")).toHaveLength(0);
+  });
+});
+
+describe("CM-03: kind and title, whether or not the migration is applied", () => {
+  it("asks for kind and title, and a post that has them reads them", async () => {
+    answer = () => ({ data: [postRow({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." })], error: null });
+    const page = await listPosts({ scope: "everyone" });
+    expect(String(of("openbuild_posts", "select")[0].args[0])).toContain(", kind, title");
+    expect(page.posts[0]).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." });
+    expect(kindTitleLive()).toBe(true);
+  });
+
+  it("a missing column (by its code) is remembered and the read is asked again without it, never a failure", async () => {
+    let first = true;
+    answer = () => {
+      if (first) {
+        first = false;
+        return { data: null, error: { code: "42703", message: "column openbuild_posts.kind does not exist" } };
+      }
+      return { data: [postRow()], error: null };
+    };
+    const page = await listPosts({ scope: "everyone" });
+    expect(page.posts[0]).toMatchObject({ id: "p1", kind: null, title: null });
+    const selects = of("openbuild_posts", "select").map((call) => String(call.args[0]));
+    expect(selects).toHaveLength(2);
+    expect(selects[0]).toContain(", kind, title");
+    expect(selects[1]).not.toContain(", kind, title");
+    expect(kindTitleLive()).toBe(false);
+    // Every read after that leaves them out.
+    await listPosts({ scope: "everyone" });
+    expect(String(of("openbuild_posts", "select")[2].args[0])).not.toContain(", kind, title");
+  });
+
+  it("any other error is still an error", async () => {
+    answer = () => ({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } });
+    await expect(listPosts({ scope: "everyone" })).rejects.toBeInstanceOf(Error);
+    expect(of("openbuild_posts", "select")).toHaveLength(1);
+    expect(kindTitleLive()).toBeNull();
+  });
+
+  it("writes kind and title as columns once they are known to be there, and the body is the rest", async () => {
+    answer = () => ({ data: [postRow()], error: null });
+    await listPosts({ scope: "everyone" });
+    await createPost({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", stillOpen: true });
+    const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
+    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: true });
+  });
+
+  it("keeps the title as the body's first line before they are known, and sends no new field the database might not know", async () => {
+    await createPost({ kind: "discuss", title: "Which model?", body: "Opus or Sonnet." });
+    const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
+    expect(sent.body).toBe("Which model?\nOpus or Sonnet.");
+    expect(sent).not.toHaveProperty("kind");
+    expect(sent).not.toHaveProperty("title");
+  });
+
+  it("checks the title with the rest of the words", async () => {
+    await createPost({ kind: "discuss", title: "Hello there", body: "More" });
+    expect((of("functions", "check-post")[0].args[0] as { body: { text: string } }).body.text).toContain("Hello there");
   });
 });
 

@@ -35,6 +35,8 @@ const post = (id: string, body: string, over: Partial<Post> = {}): Post => ({
   body,
   aboutBuildId: null,
   aboutNodeId: null,
+  kind: null,
+  title: null,
   stillOpen: false,
   tags: [],
   pinnedBy: null,

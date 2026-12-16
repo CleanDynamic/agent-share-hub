@@ -52,6 +52,8 @@ export function postOfRow(entry: PostFeedEntry): Post {
     body: root.body,
     aboutBuildId: null,
     aboutNodeId: null,
+    kind: null,
+    title: null,
     stillOpen: entry.kind === "post" ? entry.stillOpen : false,
     tags: [],
     pinnedBy: null,

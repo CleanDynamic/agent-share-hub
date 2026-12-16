@@ -130,7 +130,7 @@ function feedRows(world: World): Row[] {
   const roots = world.posts.filter((post) => post.parent_id === null && post.hidden_by === null);
   const rows: Row[] = [];
   for (const root of roots) {
-    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.body, post_still_open: root.still_open, post_reply_count: root.reply_count };
+    const base = { build_id: null, slug: null, title: null, post_id: root.id, post_created_at: root.created_at, ...person("post_author", root.author), post_body: root.title ? `${root.title}\n${root.body}` : root.body, post_still_open: root.still_open, post_reply_count: root.reply_count };
     rows.push({ item_kind: "post", item_at: root.created_at, ...base });
     const newest = world.posts.filter((post) => post.root_id === root.id && post.parent_id !== null).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     if (newest) rows.push({ item_kind: "reply_group", item_at: newest.created_at, ...base, reply_id: newest.id, reply_at: newest.created_at, ...person("reply_author", newest.author), reply_body: newest.body, reply_new_count: null });
@@ -246,6 +246,9 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         parent_id: parent ? parent.id : null,
         root_id: parent ? parent.root_id : id,
         body: input.body,
+        // CM-03: the columns the migration adds, as create_post writes them.
+        kind: input.kind ?? null,
+        title: input.title ?? null,
         about_build_id: input.about_build_id ?? null,
         about_node_id: input.about_node_id ?? null,
         still_open: Boolean(input.still_open),

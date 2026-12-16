@@ -315,6 +315,12 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
           />
         ) : null}
 
+        {card.kind ? (
+          <p data-testid="post-kind" style={{ ...plain, fontSize: 13, fontWeight: 500, lineHeight: "20px", color: t.text2 }}>
+            {page && card.spaces[0] ? `${card.kind} · ${card.spaces[0].name}` : card.kind}
+          </p>
+        ) : null}
+
         {page ? (
           <h1 style={{ ...plain, fontSize: 20, fontWeight: 600, lineHeight: "24px", letterSpacing: "-0.01em", overflowWrap: "anywhere" }}>{card.heading || "Untitled post"}</h1>
         ) : (

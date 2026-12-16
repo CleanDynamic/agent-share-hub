@@ -39,6 +39,8 @@ export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string
     body: draft.body.trim(),
     aboutBuildId: draft.about?.buildId ?? null,
     aboutNodeId: draft.about?.nodeId ?? null,
+    kind: null,
+    title: null,
     stillOpen: false,
     tags: [],
     pinnedBy: null,

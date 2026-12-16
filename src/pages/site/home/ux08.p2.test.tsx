@@ -15,12 +15,20 @@ vi.mock("@/lib/openbuilds", async (original) => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, profile: { username: "maker", display_name: "Maker", avatar_url: null } }) }));
 
+// Radix's radio and checkbox measure themselves with a ResizeObserver, which jsdom does not have.
+class NoResize {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 import { NewPostWindow } from "../openbuilds/NewPostWindow";
 import { failedRunDraft, failedRunLine } from "./runTopic";
 
-beforeEach(() =>
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })),
-);
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.stubGlobal("ResizeObserver", NoResize);
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -62,9 +70,12 @@ describe("UX-08 P2 · the window opens with the attachment and the body, and wri
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const box = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
-    expect(box.value).toBe("Didn't work for me at Step 3 on Opus 5.5.\n\n");
+    const title = (await screen.findByRole("textbox", { name: "What is your post about?" })) as HTMLTextAreaElement;
+    expect(title.value).toBe("Didn't work for me at Step 3 on Opus 5.5.");
+    // A failed run that names a step starts as Ask for help: the person still says where they are stuck.
+    expect(screen.getByRole("radio", { name: /^Ask for help/ })).toBeChecked();
     expect(createPost).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: /^What are you trying to do/ }), { target: { value: "It stops at the second call." } });
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
     expect(createPost).toHaveBeenCalledWith(

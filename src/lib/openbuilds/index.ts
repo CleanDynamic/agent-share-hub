@@ -13,3 +13,6 @@ export type { AttachmentInput } from "./attach";
 export * from "./feedTopics";
 export * from "./stillOpen";
 export * from "./pieceState";
+export * from "./kinds";
+export * from "./postColumns";
+export * from "./related";

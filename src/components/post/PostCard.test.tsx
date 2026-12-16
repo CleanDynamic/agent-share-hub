@@ -56,6 +56,32 @@ describe("PostCard", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
+  it("CM-03: the kind is a line above the title in a feed, and a post with no kind has none", () => {
+    draw({ kind: "Ask for help" });
+    const line = screen.getByTestId("post-kind");
+    expect(line).toHaveTextContent("Ask for help");
+    expect(line.compareDocumentPosition(screen.getByRole("heading", { level: 3 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.style.fontSize).toBe("13px");
+    expect(line.style.fontWeight).toBe("500");
+    cleanup();
+    draw({ kind: null });
+    expect(screen.queryByTestId("post-kind")).toBeNull();
+  });
+
+  it("CM-03: on the post's own page the kind line reads the kind and the space, over the title as the page's h1", () => {
+    draw({ kind: "Request a build" }, false);
+    cleanup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PostCard card={{ ...base, kind: "Request a build" }} page />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId("post-kind")).toHaveTextContent("Request a build · Claude Code");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Can anyone make the scorer faster?");
+  });
+
   it("CM-02: the author's own post, sent and not yet through the check, says Checking; a written post does not", () => {
     draw({ id: "pending-1790000000000" });
     expect(screen.getByTestId("post-checking")).toHaveTextContent("Checking");
