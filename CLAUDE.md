@@ -54,3 +54,7 @@ The prompts **PV-00 to PV-07** are in `design/prompts/pv-series/`: `README.md` h
 ## ST series (step viewer)
 
 The prompts **ST-00 to ST-05** are in `design/prompts/st-series/`: `README.md` holds the order, the rules and the decisions, and each prompt is `ST-nn-<name>.md`. They run only after PV-05 has merged. When asked to run "ST-01", "st 1" or similar, open the file with that number and follow it. The reference (measurements, the expected items, two films and pictures) is `design/reference/step-viewer/`.
+
+## VW series (viewers and their one panel)
+
+The prompts **VW-00 to VW-08** are in `design/prompts/vw-series/`: `README.md` holds the order, the rules and the decisions, and each prompt is `VW-nn-<name>.md`. They run only after PV-05 and ST-03 have merged. VW-01 replaces the PV and ST panels with the one panel: where the PV or ST references describe a panel or phone block, `design/reference/viewers/` wins. When asked to run "VW-01", "vw 1" or similar, open the file with that number and follow it. The reference (the panel, the comment box, the six new viewers, films and pictures) is `design/reference/viewers/`.

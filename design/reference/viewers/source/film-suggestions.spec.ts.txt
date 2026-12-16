@@ -1,0 +1,123 @@
+import { test } from "@playwright/test";
+import { readFileSync, mkdirSync, rmSync } from "node:fs";
+import { installFakeDb } from "./a11y/fakeDb";
+import { signIn } from "./pagestate/network";
+import { servePictures } from "./build-page/storage";
+import { AMARA, PRIYA, TOM, buildSessions, media, nodeTypes, posted } from "./build-page/build";
+import { SG, sgComments, sgNodes } from "./fixture-suggestions";
+const OUT = process.env.XV_OUT ?? "design/audits/vw/films/suggestions";
+const ONLY = process.env.XV_ONLY ? process.env.XV_ONLY.split(",").map(Number) : null;
+const DESK = !!process.env.SV_DESK;
+const SCRIPT = process.env.SG_SCRIPT ?? "design/reference/viewers/source/suggestion-viewer.js.txt";
+test("sgfilm", async ({ browser }) => {
+  test.setTimeout(1_200_000);
+  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+  const [VW, VH] = DESK ? [1440, 900] : [390, 844];
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, colorScheme: "dark", isMobile: !DESK, hasTouch: !DESK, deviceScaleFactor: DESK ? 1 : 2 });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_nodes: sgNodes, build_sessions: buildSessions, build_media: media, build_comments: sgComments });
+  await servePictures(page); await signIn(page);
+  await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
+  await page.waitForSelector('[data-testid="build-phone-head"], [data-testid="build-title-block"]', { timeout: 90_000 }); await page.waitForTimeout(2500);
+  await page.locator("[data-open-viewer]").first().click(); await page.waitForTimeout(800);
+  const close = await page.evaluate(() => document.querySelector('[data-testid="media-viewer"] button[aria-label="Close"]')!.outerHTML);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(3000);
+  await page.getByText(/^\d+ comments$/).first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(4000);
+  await page.addScriptTag({ content: readFileSync(SCRIPT, "utf8") });
+  const items = [
+    { key: "tom", who: "tom", step: 6, kind: "three", merges: true, was: SG.STEP9, sugg: `${SG.STEP9} Add a check that the taper never takes the residence band below zero.`, now: SG.STEP9_NOW, note: "Estates just over £2m hit an edge case in our tests. One extra line in the prompt caught it.", time: "11 days ago", replies: 2 },
+    { key: "priya", who: "priya", step: 14, kind: "two", merges: false, was: SG.s17, sugg: SG.S17, now: SG.s17, note: "Our bankers always ask where the band runs out. Marking both points answers it on the page.", time: "9 days ago", replies: 0 },
+  ];
+  await page.evaluate((k) => (window as any).SG.collect(k), { items, close, replies: { tom: ["Good catch.", "That works."] }, heads: { tom: { name: "Tom Okafor", time: "11 days ago" }, priya: { name: "Priya Shah", time: "9 days ago" } } });
+  const tileTop = await page.evaluate(() => { const r = (window as any).SG.tiles["6"].getBoundingClientRect(); return r.top + window.scrollY; });
+  const pageY = Math.max(0, tileTop - (DESK ? 220 : 170));
+  const startY = Math.max(0, pageY - (DESK ? 420 : 420));
+  await page.evaluate((y) => window.scrollTo(0, y), startY); await page.waitForTimeout(800);
+  await page.evaluate((d) => { const G = (window as any).SG; d ? G.buildDesk() : G.buildPhone(); }, DESK);
+  await page.waitForTimeout(800);
+  const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  const out = (p: number) => 1 - Math.pow(1 - p, 3);
+  let f = 0;
+  const frame = async (js: string) => { await page.evaluate(js); if (!ONLY || ONLY.includes(f)) await page.screenshot({ path: `${OUT}/${String(f).padStart(5, "0")}.jpg`, type: "jpeg", quality: 92 }); f++; };
+  const hold = async (n: number, js = "0") => { for (let i = 0; i < n; i++) await frame(js); };
+  const M = (s: string) => console.log("M", s, f);
+  const S = "window.SG";
+  if (!DESK) {
+    const H = VH;
+    await hold(25);
+    for (let i = 1; i <= 34; i++) await frame(`window.scrollTo(0, ${startY + (pageY - startY) * ease(i / 34)})`);
+    await hold(15);
+    const t = await page.evaluate(() => { const r = (window as any).SG.tiles["6"].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(120, r.height / 2) }; });
+    await hold(8, `${S}.finger(${t.x}, ${t.y}, true, false)`); await hold(6, `${S}.finger(${t.x}, ${t.y}, true, true)`);
+    for (let i = 1; i <= 14; i++) await frame(`${S}.finger(${t.x}, ${t.y}, ${i < 4}, false); ${S}.open(${out(i / 14)}, 0)`);
+    M("open"); await hold(55);
+    // sideways: Now, then As it was, then back to Suggested
+    const side = async (a: number, b: number, n = 16) => { const dir = b > a ? -1 : 1; for (let i = 0; i <= n; i++) { const p = ease(i / n); await frame(`${S}.finger(${195 + dir * -110 + dir * 220 * p}, 330, ${i < n}, true); ${S}.sideAt(0, ${a + (b - a) * p})`); } await frame(`${S}.finger(0,0,false,false)`); };
+    await side(1, 0); M("current"); await hold(50);
+    await side(0, 1); await hold(30);
+    // Keep my later edit, off and on
+    const k = await page.evaluate(() => (window as any).SG.actAt(0, "keep"));
+    await hold(8, `${S}.finger(${k.x}, ${k.y}, true, false)`); await hold(4, `${S}.finger(${k.x}, ${k.y}, true, true)`);
+    await frame(`${S}.finger(${k.x}, ${k.y}, true, false); ${S}.keep(0, false)`); await hold(25, `${S}.finger(0,0,false,false)`);
+    await hold(4, `${S}.finger(${k.x}, ${k.y}, true, true)`);
+    await frame(`${S}.finger(${k.x}, ${k.y}, true, false); ${S}.keep(0, true)`); M("keep"); await hold(25, `${S}.finger(0,0,false,false)`);
+    // Use this, pointed at
+    const u = await page.evaluate(() => (window as any).SG.actAt(0, "use"));
+    await hold(12, `${S}.finger(${u.x}, ${u.y}, true, false)`); await hold(20, `${S}.finger(0,0,false,false)`);
+    // the replies
+    const r = await page.evaluate(() => (window as any).SG.actAt(0, "replies"));
+    await page.evaluate(() => (window as any).SG.sheetFor(0));
+    await hold(8, `${S}.finger(${r.x}, ${r.y}, true, false)`); await hold(5, `${S}.finger(${r.x}, ${r.y}, true, true)`);
+    for (let i = 1; i <= 14; i++) await frame(`${S}.finger(${r.x}, ${r.y}, ${i < 4}, false); ${S}.sheetAt(${out(i / 14)})`);
+    M("replies"); await hold(70);
+    for (let i = 0; i <= 14; i++) await frame(`${S}.finger(195, ${420 + 280 * ease(i / 14)}, ${i < 13}, true); ${S}.sheetAt(${1 - ease(i / 14)})`);
+    await hold(20);
+    // up to the next suggestion: two versions
+    for (let i = 0; i <= 12; i++) { const p = i / 12; await frame(`${S}.finger(195, ${640 - 360 * p}, true, true); ${S}.scroll(${H * 0.42 * ease(p)})`); }
+    for (let i = 1; i <= 10; i++) { const p = out(i / 10); await frame(`${S}.finger(195, 280, ${i < 3}, false); ${S}.scroll(${H * 0.42 + H * 0.58 * p})`); }
+    M("priya"); await hold(50);
+    const side1 = async (a: number, b: number) => { const dir = b > a ? -1 : 1; for (let i = 0; i <= 16; i++) { const p = ease(i / 16); await frame(`${S}.finger(${195 + dir * -110 + dir * 220 * p}, 330, ${i < 16}, true); ${S}.sideAt(1, ${a + (b - a) * p})`); } await frame(`${S}.finger(0,0,false,false)`); };
+    await side1(1, 0); M("priya-now"); await hold(40); await side1(0, 1); await hold(25);
+    const last = H;
+    for (let i = 0; i <= 10; i++) { const p = i / 10; await frame(`${S}.finger(195, ${640 - 300 * p}, true, true); ${S}.scroll(${last + 70 * out(p)})`); }
+    for (let i = 1; i <= 12; i++) { const p = out(i / 12); await frame(`${S}.finger(195, 340, ${i < 3}, false); ${S}.scroll(${last + 70 * (1 - p)})`); }
+    await hold(30);
+    for (let i = 0; i <= 16; i++) { const p = ease(i / 16); await frame(`${S}.finger(195, ${300 + 280 * p}, ${i < 15}, true); ${S}.close(${p}, 1)`); }
+    await frame(`${S}.root.style.display = "none"; ${S}.finger(0,0,false,false)`);
+    await hold(35);
+  } else {
+    let px = 1100, py = 600;
+    const move = async (x: number, y: number, n: number) => { const x0 = px, y0 = py; for (let i = 1; i <= n; i++) { const p = ease(i / n); await frame(`${S}.pointer(${x0 + (x - x0) * p}, ${y0 + (y - y0) * p}, false)`); } px = x; py = y; };
+    const click = async (js = "0") => { await hold(4, `${S}.pointer(${px}, ${py}, true)`); await frame(`${S}.pointer(${px}, ${py}, false); ${js}`); };
+    await hold(25, `${S}.pointer(${px}, ${py}, false)`);
+    for (let i = 1; i <= 30; i++) await frame(`window.scrollTo(0, ${startY + (pageY - startY) * ease(i / 30)})`);
+    const t = await page.evaluate(() => { const r = (window as any).SG.tiles["6"].getBoundingClientRect(); return { x: r.x + r.width * 0.5, y: r.y + 80 }; });
+    await move(t.x, t.y, 22); await click();
+    for (let i = 1; i <= 14; i++) await frame(`${S}.dopen(${out(i / 14)}, 0)`);
+    M("open"); await hold(60);
+    // read across the three versions
+    const cols = await page.evaluate(() => [...(window as any).SG.dslides[0].g.firstElementChild.children].map((c: any) => { const r = c.getBoundingClientRect(); return r.x + r.width / 2; }));
+    for (const x of cols) { await move(x, 380, 18); await hold(28); }
+    const k = await page.evaluate(() => (window as any).SG.dAct(0, "keep"));
+    await move(k.x, k.y, 20); await click(`${S}.dkeep(0, false)`); await hold(25); await click(`${S}.dkeep(0, true)`); M("keep"); await hold(20);
+    const u = await page.evaluate(() => (window as any).SG.dAct(0, "use"));
+    await move(u.x, u.y, 14); await hold(25);
+    // the thread beside it
+    await move(1240, 560, 18);
+    const ph = await page.evaluate(() => { const G = (window as any).SG; return Math.max(0, G.scroller.scrollHeight - G.H); });
+    for (let i = 1; i <= 30; i++) await frame(`${S}.dScrollPanel(${ph * ease(i / 30)})`);
+    M("thread"); await hold(55);
+    for (let i = 1; i <= 16; i++) await frame(`${S}.dScrollPanel(${ph * (1 - ease(i / 16))})`);
+    const nx = await page.evaluate(() => (window as any).SG.MW - 38);
+    await move(nx, 450, 18); await click();
+    for (let i = 1; i <= 12; i++) await frame(`${S}.dgo(0, ${out(i / 12)})`);
+    M("priya"); await hold(60);
+    await move(38, 38, 22); await click();
+    for (let i = 1; i <= 12; i++) await frame(`${S}.dclose(${ease(i / 12)})`);
+    await frame(`${S}.droot.style.display = "none"`);
+    await move(900, 520, 14); await hold(30);
+  }
+  console.log("frames", f);
+});
