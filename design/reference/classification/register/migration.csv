@@ -1,0 +1,704 @@
+list,old_id,old_label,outcome,new_ids,action
+field,software.backend-and-apis.rest-and-graphql-apis,REST and GraphQL APIs,split or replaced,software.backend-and-apis.rest-apis; software.backend-and-apis.graphql-apis,builder review
+field,ai-ml.inference.batching-and-caching,Batching and caching,split or replaced,ai-ml.inference.batching-and-scheduling; ai-ml.inference.inference-caching,builder review
+field,blockchain.consensus-and-distributed-systems,Consensus and distributed systems,split or replaced,infra.distributed-systems,builder review
+built,spreadsheet-or-data-model,Spreadsheet or data model,split,spreadsheet; data-schema-or-analytical-model,builder review
+technique,single-agent,Single agent,"moved to the agents' structure (AG series), not a technique",,recompute
+technique,classification,Classification,moved to AI function: Classification,ai-function:classification,recompute
+technique,extraction,Extraction,moved to AI function: Information extraction,ai-function:information-extraction,recompute
+modality,text-to-text,Text to text,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,text-to-code,Text to code,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,text-to-image,Text to image,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,image-to-text,Image to text,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,text-to-video,Text to video,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,speech-to-text,Speech to text,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,text-to-speech,Text to speech,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,document-to-data,Document to data,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,data-to-report,Data to report,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+modality,multimodal,Multimodal,kept readable; labels like this are worked out from linked inputs and outputs,,recompute from linked inputs and outputs
+method,local-models,Local models,moved to Where it ran: On your device,execution:on-your-device,recompute
+autonomy,you-do-each-step,You do each step,label changes; the old rule's answer is not trusted,you-do-each-step,recompute from action paths
+autonomy,ai-suggests-and-you-approve,AI suggests and you approve,label changes; the old rule's answer is not trusted,ai-suggests-and-you-approve,recompute from action paths
+autonomy,ai-acts-with-approval-gates,AI acts with approval gates,label changes; the old rule's answer is not trusted,ai-acts-with-approval-gates,recompute from action paths
+autonomy,fully-autonomous,Fully autonomous,label changes; the old rule's answer is not trusted,fully-autonomous,recompute from action paths
+setting,personal,Personal,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,personal.personal-use,Personal use,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,personal.hobby,Hobby,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,personal.family,Family,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education,Education,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.school-teacher,School teacher,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.lecturer,Lecturer,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.school-student,School student,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.undergraduate-student,Undergraduate student,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.postgraduate-student,Postgraduate student,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,education.self-taught-learner,Self-taught learner,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,research,Research,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,research.academic-research,Academic research,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,research.clinical-research,Clinical research,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,research.industry-research-and-development,Industry research and development,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,research.independent-research,Independent research,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,work,Work,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,work.sole-trader-or-freelancer,Sole trader or freelancer,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,work.small-business,Small business,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,work.large-organisation,Large organisation,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,work.agency,Agency,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,public-and-community,Public and community,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,public-and-community.public-sector,Public sector,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,public-and-community.charity,Charity,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+setting,public-and-community.community-group,Community group,"split into use context, audience, research context, organisation type",,copy where one successor; builder review otherwise
+role,made-with-ai,Made with AI,split into ai-making and ai-when-used,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+role,runs-on-ai,Runs on AI,split into ai-making and ai-when-used,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+role,both,Both,split into ai-making and ai-when-used,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+skill,no-coding,No coding,split into code-changes and setup,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+skill,some-setup,Some setup,split into code-changes and setup,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+skill,writing-code,Writing code,split into code-changes and setup,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,public-data-only,Public data only,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,anonymised-personal-data,Anonymised personal data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,personal-data,Personal data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,health-data,Health data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,student-or-child-data,Student or child data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,financial-data,Financial data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+data,confidential-business-data,Confidential business data,split into information,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+oversight,every-output-reviewed,Every output reviewed,split into review,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+oversight,spot-checks,Spot checks,split into review,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+oversight,no-review,No review,split into review,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+oversight,approved-before-continuing,Approved before continuing,split into review,,"recompute; a negative ('No review', 'No coding') becomes not stated unless the builder said it"
+age,all-ages,All ages,readable on old builds only; replaced by content notices,,never offered or searched (Decision 7)
+age,13-and-over,13 and over,readable on old builds only; replaced by content notices,,never offered or searched (Decision 7)
+age,18-and-over,18 and over,readable on old builds only; replaced by content notices,,never offered or searched (Decision 7)
+cost,free-plans-are-enough,Free plans are enough,maps to payment,payment:no-paid-service-required,builder review
+cost,needs-a-paid-plan,Needs a paid plan,maps to payment,payment:paid-subscription-required,builder review
+cost,extra-usage-under-10-a-month,Extra usage under £10 a month,readable on old builds only; replaced by payment and a dated estimate,,never offered or searched (Decision 7)
+cost,extra-usage-10-to-50-a-month,Extra usage £10 to £50 a month,readable on old builds only; replaced by payment and a dated estimate,,never offered or searched (Decision 7)
+cost,extra-usage-over-50-a-month,Extra usage over £50 a month,readable on old builds only; replaced by payment and a dated estimate,,never offered or searched (Decision 7)
+cost,cost-not-stated,Cost not stated,maps to payment,,never offered or searched (Decision 7)
+stack,ai-applications,AI applications,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,models,Models,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,languages,Languages,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,frameworks,Frameworks,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,ai-frameworks,AI frameworks,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,data-storage,Data and storage,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,cloud,Cloud and infrastructure,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+stack,applications,Applications and hardware,"old heading; kept readable, its tools filed under the new headings",,ids of its tools do not change (Decision 6)
+field,medicine,Medicine and health,kept,medicine,copy the label; recompute worked-out values
+field,medicine.clinical-practice,Clinical practice,kept,medicine.clinical-practice,copy the label; recompute worked-out values
+field,medicine.medical-research,Medical research,kept,medicine.medical-research,copy the label; recompute worked-out values
+field,medicine.medical-research.clinical-text-mining,Clinical text mining,renamed: Clinical text analysis,medicine.medical-research.clinical-text-mining,copy the label; recompute worked-out values
+field,medicine.nursing-and-care,Nursing and care,kept,medicine.nursing-and-care,copy the label; recompute worked-out values
+field,medicine.mental-health,Mental health,kept,medicine.mental-health,copy the label; recompute worked-out values
+field,medicine.public-health,Public health,kept,medicine.public-health,copy the label; recompute worked-out values
+field,medicine.pharmacy-and-drug-discovery,Pharmacy and drug discovery,kept,medicine.pharmacy-and-drug-discovery,copy the label; recompute worked-out values
+field,medicine.dentistry,Dentistry,kept,medicine.dentistry,copy the label; recompute worked-out values
+field,medicine.veterinary,Veterinary,renamed: Veterinary medicine,medicine.veterinary,copy the label; recompute worked-out values
+field,medicine.nutrition,Nutrition,kept,medicine.nutrition,copy the label; recompute worked-out values
+field,medicine.health-administration,Health administration,kept,medicine.health-administration,copy the label; recompute worked-out values
+field,science,Life and physical sciences,kept,science,copy the label; recompute worked-out values
+field,science.biology-and-genomics,Biology and genomics,kept,science.biology-and-genomics,copy the label; recompute worked-out values
+field,science.chemistry,Chemistry,kept,science.chemistry,copy the label; recompute worked-out values
+field,science.physics,Physics,kept,science.physics,copy the label; recompute worked-out values
+field,science.earth-and-climate,Earth and climate,kept,science.earth-and-climate,copy the label; recompute worked-out values
+field,science.astronomy,Astronomy,kept,science.astronomy,copy the label; recompute worked-out values
+field,science.environmental-science,Environmental science,kept,science.environmental-science,copy the label; recompute worked-out values
+field,science.materials,Materials,renamed: Materials science,science.materials,copy the label; recompute worked-out values
+field,maths-data,Mathematics and data,renamed: Mathematics and statistics,maths-data,copy the label; recompute worked-out values
+field,engineering,Engineering and technology,kept,engineering,copy the label; recompute worked-out values
+field,engineering.mechanical,Mechanical,renamed: Mechanical engineering,engineering.mechanical,copy the label; recompute worked-out values
+field,engineering.civil-and-structural,Civil and structural,renamed: Civil and structural engineering,engineering.civil-and-structural,copy the label; recompute worked-out values
+field,engineering.energy,Energy,renamed: Energy engineering,engineering.energy,copy the label; recompute worked-out values
+field,social,Social sciences,kept,social,copy the label; recompute worked-out values
+field,social.sociology,Sociology,kept,social.sociology,copy the label; recompute worked-out values
+field,social.sociology.quantitative-methods,Quantitative methods,moved,social.sociology.quantitative-methods,copy the label; recompute worked-out values
+field,social.psychology,Psychology,kept,social.psychology,copy the label; recompute worked-out values
+field,social.economics,Economics,kept,social.economics,copy the label; recompute worked-out values
+field,social.political-science,Political science,kept,social.political-science,copy the label; recompute worked-out values
+field,social.anthropology,Anthropology,kept,social.anthropology,copy the label; recompute worked-out values
+field,social.human-geography,Human geography,kept,social.human-geography,copy the label; recompute worked-out values
+field,social.criminology,Criminology,kept,social.criminology,copy the label; recompute worked-out values
+field,social.social-policy,Social policy,kept,social.social-policy,copy the label; recompute worked-out values
+field,humanities,Humanities,kept,humanities,copy the label; recompute worked-out values
+field,humanities.history,History,kept,humanities.history,copy the label; recompute worked-out values
+field,humanities.philosophy,Philosophy,kept,humanities.philosophy,copy the label; recompute worked-out values
+field,humanities.religion,Religion,kept,humanities.religion,copy the label; recompute worked-out values
+field,humanities.linguistics,Linguistics,kept,humanities.linguistics,copy the label; recompute worked-out values
+field,humanities.literature,Literature,kept,humanities.literature,copy the label; recompute worked-out values
+field,humanities.classics,Classics,kept,humanities.classics,copy the label; recompute worked-out values
+field,humanities.art-history,Art history,kept,humanities.art-history,copy the label; recompute worked-out values
+field,humanities.archaeology,Archaeology,kept,humanities.archaeology,copy the label; recompute worked-out values
+field,education,Education,kept,education,copy the label; recompute worked-out values
+field,education.early-years,Early years,kept,education.early-years,copy the label; recompute worked-out values
+field,education.primary-teaching,Primary teaching,kept,education.primary-teaching,copy the label; recompute worked-out values
+field,education.primary-teaching.lesson-planning,Lesson planning,moved,education.primary-teaching.lesson-planning,copy the label; recompute worked-out values
+field,education.secondary-teaching,Secondary teaching,kept,education.secondary-teaching,copy the label; recompute worked-out values
+field,education.secondary-teaching.assessment,Assessment,moved,education.secondary-teaching.assessment,copy the label; recompute worked-out values
+field,education.higher-education,Higher education,kept,education.higher-education,copy the label; recompute worked-out values
+field,education.special-educational-needs,Special educational needs,kept,education.special-educational-needs,copy the label; recompute worked-out values
+field,education.tutoring,Tutoring,kept,education.tutoring,copy the label; recompute worked-out values
+field,education.language-teaching,Language teaching,kept,education.language-teaching,copy the label; recompute worked-out values
+field,education.school-administration,School administration,kept,education.school-administration,copy the label; recompute worked-out values
+field,law,Law,kept,law,copy the label; recompute worked-out values
+field,law.legal-practice,Legal practice,kept,law.legal-practice,copy the label; recompute worked-out values
+field,law.contracts,Contracts,renamed: Contract law,law.contracts,copy the label; recompute worked-out values
+field,law.litigation,Litigation,kept,law.litigation,copy the label; recompute worked-out values
+field,law.compliance,Compliance,renamed: Legal compliance,law.compliance,copy the label; recompute worked-out values
+field,law.intellectual-property,Intellectual property,kept,law.intellectual-property,copy the label; recompute worked-out values
+field,law.legal-research,Legal research,kept,law.legal-research,copy the label; recompute worked-out values
+field,finance,Finance and investing,kept,finance,copy the label; recompute worked-out values
+field,finance.trading-and-investing,Trading and investing,kept,finance.trading-and-investing,copy the label; recompute worked-out values
+field,finance.trading-and-investing.algorithmic-trading,Algorithmic trading,kept,finance.trading-and-investing.algorithmic-trading,copy the label; recompute worked-out values
+field,finance.banking,Banking,kept,finance.banking,copy the label; recompute worked-out values
+field,finance.accounting-and-audit,Accounting and audit,kept,finance.accounting-and-audit,copy the label; recompute worked-out values
+field,finance.insurance,Insurance,kept,finance.insurance,copy the label; recompute worked-out values
+field,finance.financial-planning,Financial planning,kept,finance.financial-planning,copy the label; recompute worked-out values
+field,finance.digital-assets,Digital assets,kept,finance.digital-assets,copy the label; recompute worked-out values
+field,finance.tax,Tax,kept,finance.tax,copy the label; recompute worked-out values
+field,business,Business operations,kept,business,copy the label; recompute worked-out values
+field,business.strategy,Strategy,kept,business.strategy,copy the label; recompute worked-out values
+field,business.operations,Operations,kept,business.operations,copy the label; recompute worked-out values
+field,business.project-management,Project management,kept,business.project-management,copy the label; recompute worked-out values
+field,business.procurement,Procurement,kept,business.procurement,copy the label; recompute worked-out values
+field,business.supply-chain,Supply chain,kept,business.supply-chain,copy the label; recompute worked-out values
+field,business.hr-and-recruitment,HR and recruitment,kept,business.hr-and-recruitment,copy the label; recompute worked-out values
+field,business.customer-service,Customer service,kept,business.customer-service,copy the label; recompute worked-out values
+field,marketing-and-sales,Marketing and sales,kept,marketing-and-sales,copy the label; recompute worked-out values
+field,marketing-and-sales.content-marketing,Content marketing,kept,marketing-and-sales.content-marketing,copy the label; recompute worked-out values
+field,marketing-and-sales.social-media,Social media,kept,marketing-and-sales.social-media,copy the label; recompute worked-out values
+field,marketing-and-sales.user-generated-content,User-generated content,renamed: Customer and community content,marketing-and-sales.user-generated-content,copy the label; recompute worked-out values
+field,marketing-and-sales.advertising,Advertising,kept,marketing-and-sales.advertising,copy the label; recompute worked-out values
+field,marketing-and-sales.search-optimisation,Search optimisation,renamed: Search engine optimisation,marketing-and-sales.search-optimisation,copy the label; recompute worked-out values
+field,marketing-and-sales.email-marketing,Email marketing,kept,marketing-and-sales.email-marketing,copy the label; recompute worked-out values
+field,marketing-and-sales.sales-outreach,Sales outreach,kept,marketing-and-sales.sales-outreach,copy the label; recompute worked-out values
+field,marketing-and-sales.brand,Brand,renamed: Branding,marketing-and-sales.brand,copy the label; recompute worked-out values
+field,commerce,Commerce and industry,kept,commerce,copy the label; recompute worked-out values
+field,commerce.e-commerce,E-commerce,kept,commerce.e-commerce,copy the label; recompute worked-out values
+field,commerce.retail,Retail,kept,commerce.retail,copy the label; recompute worked-out values
+field,commerce.property,Property,renamed: Property and real estate,commerce.property,copy the label; recompute worked-out values
+field,commerce.construction,Construction,kept,commerce.construction,copy the label; recompute worked-out values
+field,commerce.manufacturing,Manufacturing,kept,commerce.manufacturing,copy the label; recompute worked-out values
+field,commerce.agriculture,Agriculture,kept,commerce.agriculture,copy the label; recompute worked-out values
+field,commerce.hospitality-and-tourism,Hospitality and tourism,kept,commerce.hospitality-and-tourism,copy the label; recompute worked-out values
+field,commerce.transport,Transport,kept,commerce.transport,copy the label; recompute worked-out values
+field,commerce.trades,Trades,renamed: Skilled trades,commerce.trades,copy the label; recompute worked-out values
+field,media,Media and creative arts,kept,media,copy the label; recompute worked-out values
+field,media.writing-and-publishing,Writing and publishing,kept,media.writing-and-publishing,copy the label; recompute worked-out values
+field,media.journalism,Journalism,kept,media.journalism,copy the label; recompute worked-out values
+field,media.film-and-video,Film and video,kept,media.film-and-video,copy the label; recompute worked-out values
+field,media.music-and-audio,Music and audio,kept,media.music-and-audio,copy the label; recompute worked-out values
+field,media.photography,Photography,kept,media.photography,copy the label; recompute worked-out values
+field,media.visual-art,Visual art,kept,media.visual-art,copy the label; recompute worked-out values
+field,media.graphic-design,Graphic design,kept,media.graphic-design,copy the label; recompute worked-out values
+field,media.fashion,Fashion,kept,media.fashion,copy the label; recompute worked-out values
+field,media.animation-and-3d,Animation and 3D,kept,media.animation-and-3d,copy the label; recompute worked-out values
+field,games,Games and entertainment,kept,games,copy the label; recompute worked-out values
+field,games.video-games,Video games,renamed: Video gaming,games.video-games,copy the label; recompute worked-out values
+field,games.tabletop-and-role-playing,Tabletop and role-playing,renamed: Tabletop and role-playing games,games.tabletop-and-role-playing,copy the label; recompute worked-out values
+field,games.interactive-fiction,Interactive fiction,kept,games.interactive-fiction,copy the label; recompute worked-out values
+field,games.quizzes-and-puzzles,Quizzes and puzzles,kept,games.quizzes-and-puzzles,copy the label; recompute worked-out values
+field,games.sport,Sport,kept,games.sport,copy the label; recompute worked-out values
+field,games.fan-communities,Fan communities,kept,games.fan-communities,copy the label; recompute worked-out values
+field,government,Government and public sector,kept,government,copy the label; recompute worked-out values
+field,government.public-services,Public services,kept,government.public-services,copy the label; recompute worked-out values
+field,government.policy,Policy,kept,government.policy,copy the label; recompute worked-out values
+field,government.local-government,Local government,kept,government.local-government,copy the label; recompute worked-out values
+field,government.emergency-services,Emergency services,kept,government.emergency-services,copy the label; recompute worked-out values
+field,personal,Personal life,kept,personal,copy the label; recompute worked-out values
+field,personal.productivity,Productivity,kept,personal.productivity,copy the label; recompute worked-out values
+field,personal.personal-finance,Personal finance,kept,personal.personal-finance,copy the label; recompute worked-out values
+field,personal.health-and-fitness,Health and fitness,kept,personal.health-and-fitness,copy the label; recompute worked-out values
+field,personal.food-and-cooking,Food and cooking,kept,personal.food-and-cooking,copy the label; recompute worked-out values
+field,personal.travel,Travel,kept,personal.travel,copy the label; recompute worked-out values
+field,personal.home-and-family,Home and family,kept,personal.home-and-family,copy the label; recompute worked-out values
+field,personal.learning-a-skill,Learning a skill,kept,personal.learning-a-skill,copy the label; recompute worked-out values
+field,hobbies,Hobbies and making,kept,hobbies,copy the label; recompute worked-out values
+field,hobbies.crafts,Crafts,kept,hobbies.crafts,copy the label; recompute worked-out values
+field,hobbies.diy,DIY,kept,hobbies.diy,copy the label; recompute worked-out values
+field,hobbies.gardening,Gardening,kept,hobbies.gardening,copy the label; recompute worked-out values
+field,hobbies.pets,Pets,kept,hobbies.pets,copy the label; recompute worked-out values
+field,hobbies.collecting,Collecting,kept,hobbies.collecting,copy the label; recompute worked-out values
+field,hobbies.motoring,Motoring,kept,hobbies.motoring,copy the label; recompute worked-out values
+field,hobbies.outdoors,Outdoors,kept,hobbies.outdoors,copy the label; recompute worked-out values
+field,community,Community and causes,kept,community,copy the label; recompute worked-out values
+field,community.charities,Charities,kept,community.charities,copy the label; recompute worked-out values
+field,community.volunteering,Volunteering,kept,community.volunteering,copy the label; recompute worked-out values
+field,community.campaigns,Campaigns,kept,community.campaigns,copy the label; recompute worked-out values
+field,community.faith-groups,Faith groups,renamed: Faith and religious communities,community.faith-groups,copy the label; recompute worked-out values
+field,community.accessibility-and-inclusion,Accessibility and inclusion,kept,community.accessibility-and-inclusion,copy the label; recompute worked-out values
+field,community.climate-action,Climate action,kept,community.climate-action,copy the label; recompute worked-out values
+field,software,Software engineering,renamed: Software and app development,software,copy the label; recompute worked-out values
+field,software.frontend-web,Frontend web,kept,software.frontend-web,copy the label; recompute worked-out values
+field,software.frontend-web.component-libraries,Component libraries,kept,software.frontend-web.component-libraries,copy the label; recompute worked-out values
+field,software.frontend-web.state-management,State management,kept,software.frontend-web.state-management,copy the label; recompute worked-out values
+field,software.frontend-web.rendering-and-performance,Rendering and performance,kept,software.frontend-web.rendering-and-performance,copy the label; recompute worked-out values
+field,software.frontend-web.forms-and-validation,Forms and validation,kept,software.frontend-web.forms-and-validation,copy the label; recompute worked-out values
+field,software.frontend-web.design-systems,Design systems,kept,software.frontend-web.design-systems,copy the label; recompute worked-out values
+field,software.backend-and-apis,Backend and APIs,kept,software.backend-and-apis,copy the label; recompute worked-out values
+field,software.backend-and-apis.authentication-and-authorisation,Authentication and authorisation,kept,software.backend-and-apis.authentication-and-authorisation,copy the label; recompute worked-out values
+field,software.backend-and-apis.background-jobs-and-queues,Background jobs and queues,kept,software.backend-and-apis.background-jobs-and-queues,copy the label; recompute worked-out values
+field,software.backend-and-apis.real-time-and-websockets,Real-time and websockets,kept,software.backend-and-apis.real-time-and-websockets,copy the label; recompute worked-out values
+field,software.backend-and-apis.payments,Payments,kept,software.backend-and-apis.payments,copy the label; recompute worked-out values
+field,software.mobile,Mobile,kept,software.mobile,copy the label; recompute worked-out values
+field,software.mobile.native-ios,Native iOS,kept,software.mobile.native-ios,copy the label; recompute worked-out values
+field,software.mobile.native-android,Native Android,kept,software.mobile.native-android,copy the label; recompute worked-out values
+field,software.mobile.cross-platform,Cross-platform,kept,software.mobile.cross-platform,copy the label; recompute worked-out values
+field,software.mobile.offline-sync,Offline sync,kept,software.mobile.offline-sync,copy the label; recompute worked-out values
+field,software.mobile.app-store-release,App store release,kept,software.mobile.app-store-release,copy the label; recompute worked-out values
+field,software.desktop,Desktop,kept,software.desktop,copy the label; recompute worked-out values
+field,software.desktop.native-desktop,Native desktop,kept,software.desktop.native-desktop,copy the label; recompute worked-out values
+field,software.desktop.cross-platform-desktop,Cross-platform desktop,kept,software.desktop.cross-platform-desktop,copy the label; recompute worked-out values
+field,software.testing-and-quality,Testing and quality,kept,software.testing-and-quality,copy the label; recompute worked-out values
+field,software.testing-and-quality.unit-and-integration-testing,Unit and integration testing,kept,software.testing-and-quality.unit-and-integration-testing,copy the label; recompute worked-out values
+field,software.testing-and-quality.end-to-end-testing,End-to-end testing,kept,software.testing-and-quality.end-to-end-testing,copy the label; recompute worked-out values
+field,software.testing-and-quality.test-generation,Test generation,kept,software.testing-and-quality.test-generation,copy the label; recompute worked-out values
+field,software.testing-and-quality.code-review,Code review,kept,software.testing-and-quality.code-review,copy the label; recompute worked-out values
+field,software.developer-tooling,Developer tooling,kept,software.developer-tooling,copy the label; recompute worked-out values
+field,software.developer-tooling.editor-extensions,Editor extensions,kept,software.developer-tooling.editor-extensions,copy the label; recompute worked-out values
+field,software.developer-tooling.command-line-tools,Command-line tools,kept,software.developer-tooling.command-line-tools,copy the label; recompute worked-out values
+field,software.developer-tooling.code-generation,Code generation,kept,software.developer-tooling.code-generation,copy the label; recompute worked-out values
+field,software.developer-tooling.documentation-generation,Documentation generation,kept,software.developer-tooling.documentation-generation,copy the label; recompute worked-out values
+field,software.architecture-and-modernisation,Architecture and modernisation,kept,software.architecture-and-modernisation,copy the label; recompute worked-out values
+field,software.architecture-and-modernisation.legacy-migration,Legacy migration,kept,software.architecture-and-modernisation.legacy-migration,copy the label; recompute worked-out values
+field,software.architecture-and-modernisation.refactoring,Refactoring,kept,software.architecture-and-modernisation.refactoring,copy the label; recompute worked-out values
+field,software.architecture-and-modernisation.microservices,Microservices,kept,software.architecture-and-modernisation.microservices,copy the label; recompute worked-out values
+field,software.architecture-and-modernisation.monorepos,Monorepos,kept,software.architecture-and-modernisation.monorepos,copy the label; recompute worked-out values
+field,software.game-development,Game development,kept,software.game-development,copy the label; recompute worked-out values
+field,software.game-development.gameplay-programming,Gameplay programming,kept,software.game-development.gameplay-programming,copy the label; recompute worked-out values
+field,software.game-development.procedural-generation,Procedural generation,kept,software.game-development.procedural-generation,copy the label; recompute worked-out values
+field,software.game-development.non-player-character-dialogue,Non-player character dialogue,kept,software.game-development.non-player-character-dialogue,copy the label; recompute worked-out values
+field,software.game-development.engine-tooling,Engine tooling,kept,software.game-development.engine-tooling,copy the label; recompute worked-out values
+field,ai-ml,AI and machine learning,kept,ai-ml,copy the label; recompute worked-out values
+field,ai-ml.training,Model training,kept,ai-ml.training,copy the label; recompute worked-out values
+field,ai-ml.training.pre-training,Pre-training,kept,ai-ml.training.pre-training,copy the label; recompute worked-out values
+field,ai-ml.training.fine-tuning,Fine-tuning,kept,ai-ml.training.fine-tuning,copy the label; recompute worked-out values
+field,ai-ml.training.adapters-lora,Adapters (LoRA),renamed: Low-rank adapters (LoRA),ai-ml.training.adapters-lora,copy the label; recompute worked-out values
+field,ai-ml.training.distillation,Distillation,kept,ai-ml.training.distillation,copy the label; recompute worked-out values
+field,ai-ml.training.synthetic-training-data,Synthetic training data,kept,ai-ml.training.synthetic-training-data,copy the label; recompute worked-out values
+field,ai-ml.inference,Inference and serving,kept,ai-ml.inference,copy the label; recompute worked-out values
+field,ai-ml.inference.quantisation,Quantisation,kept,ai-ml.inference.quantisation,copy the label; recompute worked-out values
+field,ai-ml.inference.on-device-models,On-device models,kept,ai-ml.inference.on-device-models,copy the label; recompute worked-out values
+field,ai-ml.inference.self-hosted-models,Self-hosted models,kept,ai-ml.inference.self-hosted-models,copy the label; recompute worked-out values
+field,ai-ml.retrieval,Retrieval systems,kept,ai-ml.retrieval,copy the label; recompute worked-out values
+field,ai-ml.retrieval.chunking-and-embedding,Chunking and embedding,renamed: Chunking and indexing,ai-ml.retrieval.chunking-and-embedding,copy the label; recompute worked-out values
+field,ai-ml.retrieval.vector-search,Vector search,kept,ai-ml.retrieval.vector-search,copy the label; recompute worked-out values
+field,ai-ml.retrieval.hybrid-search,Hybrid search,kept,ai-ml.retrieval.hybrid-search,copy the label; recompute worked-out values
+field,ai-ml.retrieval.reranking,Reranking,kept,ai-ml.retrieval.reranking,copy the label; recompute worked-out values
+field,ai-ml.retrieval.knowledge-graphs,Knowledge graphs,kept,ai-ml.retrieval.knowledge-graphs,copy the label; recompute worked-out values
+field,ai-ml.agents,Agents and orchestration,kept,ai-ml.agents,copy the label; recompute worked-out values
+field,ai-ml.agents.tool-calling,Tool calling,kept,ai-ml.agents.tool-calling,copy the label; recompute worked-out values
+field,ai-ml.agents.planning-and-memory,Planning and memory,renamed: Planning and state management,ai-ml.agents.planning-and-memory,copy the label; recompute worked-out values
+field,ai-ml.agents.multi-agent-systems,Multi-agent systems,kept,ai-ml.agents.multi-agent-systems,copy the label; recompute worked-out values
+field,ai-ml.agents.computer-and-browser-use,Computer and browser use,renamed: Browser and desktop interaction,ai-ml.agents.computer-and-browser-use,copy the label; recompute worked-out values
+field,ai-ml.agents.mcp-servers,MCP servers,kept,ai-ml.agents.mcp-servers,copy the label; recompute worked-out values
+field,ai-ml.evaluation,Evaluation,kept,ai-ml.evaluation,copy the label; recompute worked-out values
+field,ai-ml.evaluation.model-graded-evaluation,Model-graded evaluation,kept,ai-ml.evaluation.model-graded-evaluation,copy the label; recompute worked-out values
+field,ai-ml.evaluation.benchmarks,Benchmarks,kept,ai-ml.evaluation.benchmarks,copy the label; recompute worked-out values
+field,ai-ml.evaluation.regression-testing,Regression testing,kept,ai-ml.evaluation.regression-testing,copy the label; recompute worked-out values
+field,ai-ml.evaluation.human-evaluation,Human evaluation,kept,ai-ml.evaluation.human-evaluation,copy the label; recompute worked-out values
+field,ai-ml.llmops,LLM operations,renamed: AI operations and observability,ai-ml.llmops,copy the label; recompute worked-out values
+field,ai-ml.llmops.prompt-management,Prompt management,kept,ai-ml.llmops.prompt-management,copy the label; recompute worked-out values
+field,ai-ml.llmops.tracing-and-observability,Tracing and observability,kept,ai-ml.llmops.tracing-and-observability,copy the label; recompute worked-out values
+field,ai-ml.llmops.cost-and-latency,Cost and latency,kept,ai-ml.llmops.cost-and-latency,copy the label; recompute worked-out values
+field,ai-ml.llmops.model-routing,Model routing,kept,ai-ml.llmops.model-routing,copy the label; recompute worked-out values
+field,ai-ml.safety,Safety and guardrails,kept,ai-ml.safety,copy the label; recompute worked-out values
+field,ai-ml.safety.prompt-injection-defence,Prompt-injection defence,kept,ai-ml.safety.prompt-injection-defence,copy the label; recompute worked-out values
+field,ai-ml.safety.content-filtering,Content filtering,kept,ai-ml.safety.content-filtering,copy the label; recompute worked-out values
+field,ai-ml.safety.red-teaming,Red teaming,kept,ai-ml.safety.red-teaming,copy the label; recompute worked-out values
+field,ai-ml.nlp,Language (NLP),renamed: Natural language processing (NLP),ai-ml.nlp,copy the label; recompute worked-out values
+field,ai-ml.nlp.text-classification,Text classification,kept,ai-ml.nlp.text-classification,copy the label; recompute worked-out values
+field,ai-ml.nlp.entity-extraction,Entity extraction,kept,ai-ml.nlp.entity-extraction,copy the label; recompute worked-out values
+field,ai-ml.nlp.summarisation,Summarisation,kept,ai-ml.nlp.summarisation,copy the label; recompute worked-out values
+field,ai-ml.nlp.machine-translation,Machine translation,kept,ai-ml.nlp.machine-translation,copy the label; recompute worked-out values
+field,ai-ml.computer-vision,Computer vision,kept,ai-ml.computer-vision,copy the label; recompute worked-out values
+field,ai-ml.computer-vision.image-classification,Image classification,kept,ai-ml.computer-vision.image-classification,copy the label; recompute worked-out values
+field,ai-ml.computer-vision.object-detection,Object detection,kept,ai-ml.computer-vision.object-detection,copy the label; recompute worked-out values
+field,ai-ml.computer-vision.segmentation,Segmentation,kept,ai-ml.computer-vision.segmentation,copy the label; recompute worked-out values
+field,ai-ml.computer-vision.document-ai-and-ocr,Document AI and OCR,kept,ai-ml.computer-vision.document-ai-and-ocr,copy the label; recompute worked-out values
+field,ai-ml.computer-vision.image-generation,Image generation,kept,ai-ml.computer-vision.image-generation,copy the label; recompute worked-out values
+field,ai-ml.speech-and-audio,Speech and audio,kept,ai-ml.speech-and-audio,copy the label; recompute worked-out values
+field,ai-ml.speech-and-audio.speech-recognition,Speech recognition,kept,ai-ml.speech-and-audio.speech-recognition,copy the label; recompute worked-out values
+field,ai-ml.speech-and-audio.speech-synthesis,Speech synthesis,kept,ai-ml.speech-and-audio.speech-synthesis,copy the label; recompute worked-out values
+field,ai-ml.speech-and-audio.voice-agents,Voice agents,kept,ai-ml.speech-and-audio.voice-agents,copy the label; recompute worked-out values
+field,ai-ml.speech-and-audio.music-generation,Music generation,kept,ai-ml.speech-and-audio.music-generation,copy the label; recompute worked-out values
+field,ai-ml.recommender-systems,Recommender systems,kept,ai-ml.recommender-systems,copy the label; recompute worked-out values
+field,ai-ml.recommender-systems.ranking,Ranking,kept,ai-ml.recommender-systems.ranking,copy the label; recompute worked-out values
+field,ai-ml.recommender-systems.personalisation,Personalisation,kept,ai-ml.recommender-systems.personalisation,copy the label; recompute worked-out values
+field,ai-ml.reinforcement-learning,Reinforcement learning,kept,ai-ml.reinforcement-learning,copy the label; recompute worked-out values
+field,ai-ml.reinforcement-learning.learning-from-human-feedback,Learning from human feedback,renamed: Learning from human feedback (RLHF),ai-ml.reinforcement-learning.learning-from-human-feedback,copy the label; recompute worked-out values
+field,ai-ml.reinforcement-learning.game-playing-agents,Game-playing agents,kept,ai-ml.reinforcement-learning.game-playing-agents,copy the label; recompute worked-out values
+field,ai-ml.reinforcement-learning.control-policies,Control policies,kept,ai-ml.reinforcement-learning.control-policies,copy the label; recompute worked-out values
+field,data,Data engineering and analytics,kept,data,copy the label; recompute worked-out values
+field,data.pipelines,Pipelines,kept,data.pipelines,copy the label; recompute worked-out values
+field,data.pipelines.etl-and-elt,ETL and ELT,kept,data.pipelines.etl-and-elt,copy the label; recompute worked-out values
+field,data.pipelines.streaming,Streaming,kept,data.pipelines.streaming,copy the label; recompute worked-out values
+field,data.pipelines.workflow-orchestration,Workflow orchestration,kept,data.pipelines.workflow-orchestration,copy the label; recompute worked-out values
+field,data.databases,Databases,kept,data.databases,copy the label; recompute worked-out values
+field,data.databases.relational,Relational,kept,data.databases.relational,copy the label; recompute worked-out values
+field,data.databases.document,Document,kept,data.databases.document,copy the label; recompute worked-out values
+field,data.databases.graph,Graph,kept,data.databases.graph,copy the label; recompute worked-out values
+field,data.databases.vector,Vector,kept,data.databases.vector,copy the label; recompute worked-out values
+field,data.databases.time-series,Time series,kept,data.databases.time-series,copy the label; recompute worked-out values
+field,data.analytics-engineering,Analytics engineering,kept,data.analytics-engineering,copy the label; recompute worked-out values
+field,data.analytics-engineering.data-modelling,Data modelling,kept,data.analytics-engineering.data-modelling,copy the label; recompute worked-out values
+field,data.analytics-engineering.semantic-layers,Semantic layers,kept,data.analytics-engineering.semantic-layers,copy the label; recompute worked-out values
+field,data.analytics-engineering.natural-language-to-sql,Natural language to SQL,kept,data.analytics-engineering.natural-language-to-sql,copy the label; recompute worked-out values
+field,data.data-quality,Data quality,kept,data.data-quality,copy the label; recompute worked-out values
+field,data.data-quality.validation,Validation,kept,data.data-quality.validation,copy the label; recompute worked-out values
+field,data.data-quality.deduplication,Deduplication,kept,data.data-quality.deduplication,copy the label; recompute worked-out values
+field,data.data-quality.cleaning,Cleaning,kept,data.data-quality.cleaning,copy the label; recompute worked-out values
+field,data.business-intelligence,Business intelligence,kept,data.business-intelligence,copy the label; recompute worked-out values
+field,data.business-intelligence.dashboards,Dashboards,added,data.business-intelligence.dashboards,copy the label; recompute worked-out values
+field,data.business-intelligence.automated-reporting,Automated reporting,kept,data.business-intelligence.automated-reporting,copy the label; recompute worked-out values
+field,data.data-collection,Data collection,kept,data.data-collection,copy the label; recompute worked-out values
+field,data.data-collection.web-scraping,Web scraping,kept,data.data-collection.web-scraping,copy the label; recompute worked-out values
+field,data.data-collection.api-ingestion,API ingestion,kept,data.data-collection.api-ingestion,copy the label; recompute worked-out values
+field,infra,Infrastructure and operations,kept,infra,copy the label; recompute worked-out values
+field,infra.cloud-infrastructure,Cloud infrastructure,kept,infra.cloud-infrastructure,copy the label; recompute worked-out values
+field,infra.cloud-infrastructure.infrastructure-as-code,Infrastructure as code,kept,infra.cloud-infrastructure.infrastructure-as-code,copy the label; recompute worked-out values
+field,infra.cloud-infrastructure.serverless,Serverless,kept,infra.cloud-infrastructure.serverless,copy the label; recompute worked-out values
+field,infra.cloud-infrastructure.containers-and-orchestration,Containers and orchestration,kept,infra.cloud-infrastructure.containers-and-orchestration,copy the label; recompute worked-out values
+field,infra.delivery,Delivery,kept,infra.delivery,copy the label; recompute worked-out values
+field,infra.delivery.continuous-integration,Continuous integration,kept,infra.delivery.continuous-integration,copy the label; recompute worked-out values
+field,infra.delivery.continuous-deployment,Continuous deployment,kept,infra.delivery.continuous-deployment,copy the label; recompute worked-out values
+field,infra.delivery.release-automation,Release automation,kept,infra.delivery.release-automation,copy the label; recompute worked-out values
+field,infra.platform-engineering,Platform engineering,kept,infra.platform-engineering,copy the label; recompute worked-out values
+field,infra.platform-engineering.internal-developer-platforms,Internal developer platforms,kept,infra.platform-engineering.internal-developer-platforms,copy the label; recompute worked-out values
+field,infra.observability,Observability,kept,infra.observability,copy the label; recompute worked-out values
+field,infra.observability.logging,Logging,kept,infra.observability.logging,copy the label; recompute worked-out values
+field,infra.observability.monitoring-and-alerting,Monitoring and alerting,kept,infra.observability.monitoring-and-alerting,copy the label; recompute worked-out values
+field,infra.observability.incident-response,Incident response,kept,infra.observability.incident-response,copy the label; recompute worked-out values
+field,infra.site-reliability,Site reliability,kept,infra.site-reliability,copy the label; recompute worked-out values
+field,infra.site-reliability.capacity-planning,Capacity planning,kept,infra.site-reliability.capacity-planning,copy the label; recompute worked-out values
+field,infra.site-reliability.postmortems,Postmortems,kept,infra.site-reliability.postmortems,copy the label; recompute worked-out values
+field,infra.cloud-cost-management,Cloud cost management,kept,infra.cloud-cost-management,copy the label; recompute worked-out values
+field,infra.cloud-cost-management.usage-analysis,Usage analysis,kept,infra.cloud-cost-management.usage-analysis,copy the label; recompute worked-out values
+field,infra.cloud-cost-management.cost-optimisation,Cost optimisation,kept,infra.cloud-cost-management.cost-optimisation,copy the label; recompute worked-out values
+field,security,Security,kept,security,copy the label; recompute worked-out values
+field,security.application-security,Application security,kept,security.application-security,copy the label; recompute worked-out values
+field,security.application-security.code-scanning,Code scanning,kept,security.application-security.code-scanning,copy the label; recompute worked-out values
+field,security.application-security.dependency-auditing,Dependency auditing,kept,security.application-security.dependency-auditing,copy the label; recompute worked-out values
+field,security.application-security.secure-code-review,Secure code review,kept,security.application-security.secure-code-review,copy the label; recompute worked-out values
+field,security.cloud-security,Cloud security,kept,security.cloud-security,copy the label; recompute worked-out values
+field,security.cloud-security.configuration-review,Configuration review,kept,security.cloud-security.configuration-review,copy the label; recompute worked-out values
+field,security.cloud-security.secrets-management,Secrets management,kept,security.cloud-security.secrets-management,copy the label; recompute worked-out values
+field,security.offensive-security,Offensive security,kept,security.offensive-security,copy the label; recompute worked-out values
+field,security.offensive-security.penetration-testing,Penetration testing,kept,security.offensive-security.penetration-testing,copy the label; recompute worked-out values
+field,security.offensive-security.capture-the-flag,Capture the flag,kept,security.offensive-security.capture-the-flag,copy the label; recompute worked-out values
+field,security.defensive-security,Defensive security,kept,security.defensive-security,copy the label; recompute worked-out values
+field,security.defensive-security.threat-detection,Threat detection,kept,security.defensive-security.threat-detection,copy the label; recompute worked-out values
+field,security.defensive-security.log-analysis,Log analysis,kept,security.defensive-security.log-analysis,copy the label; recompute worked-out values
+field,security.defensive-security.phishing-analysis,Phishing analysis,kept,security.defensive-security.phishing-analysis,copy the label; recompute worked-out values
+field,security.defensive-security.malware-analysis,Malware analysis,kept,security.defensive-security.malware-analysis,copy the label; recompute worked-out values
+field,security.identity-and-access,Identity and access,kept,security.identity-and-access,copy the label; recompute worked-out values
+field,security.cryptography,Cryptography,kept,security.cryptography,copy the label; recompute worked-out values
+field,security.privacy-engineering,Privacy engineering,kept,security.privacy-engineering,copy the label; recompute worked-out values
+field,security.privacy-engineering.anonymisation,Anonymisation,kept,security.privacy-engineering.anonymisation,copy the label; recompute worked-out values
+field,security.privacy-engineering.data-retention,Data retention,kept,security.privacy-engineering.data-retention,copy the label; recompute worked-out values
+field,embedded,Embedded systems and hardware,kept,embedded,copy the label; recompute worked-out values
+field,embedded.microcontrollers-and-firmware,Microcontrollers and firmware,kept,embedded.microcontrollers-and-firmware,copy the label; recompute worked-out values
+field,embedded.circuit-and-pcb-design,Circuit and PCB design,kept,embedded.circuit-and-pcb-design,copy the label; recompute worked-out values
+field,embedded.fpga-and-digital-design,FPGA and digital design,kept,embedded.fpga-and-digital-design,copy the label; recompute worked-out values
+field,embedded.internet-of-things,Internet of things,kept,embedded.internet-of-things,copy the label; recompute worked-out values
+field,embedded.internet-of-things.sensor-networks,Sensor networks,kept,embedded.internet-of-things.sensor-networks,copy the label; recompute worked-out values
+field,embedded.internet-of-things.home-automation,Home automation,kept,embedded.internet-of-things.home-automation,copy the label; recompute worked-out values
+field,embedded.signal-processing,Signal processing,kept,embedded.signal-processing,copy the label; recompute worked-out values
+field,embedded.cad-and-3d-printing,CAD and 3D printing,renamed: Computer-aided design and fabrication,embedded.cad-and-3d-printing,copy the label; recompute worked-out values
+field,robotics,Robotics and autonomous systems,kept,robotics,copy the label; recompute worked-out values
+field,robotics.robot-control,Robot control,kept,robotics.robot-control,copy the label; recompute worked-out values
+field,robotics.perception,Perception,kept,robotics.perception,copy the label; recompute worked-out values
+field,robotics.motion-planning,Motion planning,kept,robotics.motion-planning,copy the label; recompute worked-out values
+field,robotics.drones,Drones,kept,robotics.drones,copy the label; recompute worked-out values
+field,robotics.simulation,Simulation,kept,robotics.simulation,copy the label; recompute worked-out values
+field,sci-computing,Scientific and research computing,kept,sci-computing,copy the label; recompute worked-out values
+field,sci-computing.bioinformatics,Bioinformatics,kept,sci-computing.bioinformatics,copy the label; recompute worked-out values
+field,sci-computing.bioinformatics.genomics,Genomics,kept,sci-computing.bioinformatics.genomics,copy the label; recompute worked-out values
+field,sci-computing.bioinformatics.protein-structure,Protein structure,kept,sci-computing.bioinformatics.protein-structure,copy the label; recompute worked-out values
+field,sci-computing.bioinformatics.single-cell-analysis,Single-cell analysis,kept,sci-computing.bioinformatics.single-cell-analysis,copy the label; recompute worked-out values
+field,sci-computing.computational-chemistry,Computational chemistry,kept,sci-computing.computational-chemistry,copy the label; recompute worked-out values
+field,sci-computing.computational-chemistry.molecular-dynamics,Molecular dynamics,kept,sci-computing.computational-chemistry.molecular-dynamics,copy the label; recompute worked-out values
+field,sci-computing.computational-chemistry.drug-discovery,Drug discovery,kept,sci-computing.computational-chemistry.drug-discovery,copy the label; recompute worked-out values
+field,sci-computing.physics-simulation,Physics simulation,kept,sci-computing.physics-simulation,copy the label; recompute worked-out values
+field,sci-computing.climate-and-earth-modelling,Climate and earth modelling,kept,sci-computing.climate-and-earth-modelling,copy the label; recompute worked-out values
+field,sci-computing.high-performance-computing,High-performance computing,kept,sci-computing.high-performance-computing,copy the label; recompute worked-out values
+field,sci-computing.statistical-computing,Statistical computing,kept,sci-computing.statistical-computing,copy the label; recompute worked-out values
+field,sci-computing.statistical-computing.survey-analysis,Survey analysis,kept,sci-computing.statistical-computing.survey-analysis,copy the label; recompute worked-out values
+field,sci-computing.statistical-computing.econometrics,Econometrics,kept,sci-computing.statistical-computing.econometrics,copy the label; recompute worked-out values
+field,sci-computing.statistical-computing.reproducible-analysis,Reproducible analysis,kept,sci-computing.statistical-computing.reproducible-analysis,copy the label; recompute worked-out values
+field,sci-computing.research-software-engineering,Research software engineering,kept,sci-computing.research-software-engineering,copy the label; recompute worked-out values
+field,sci-computing.literature-mining,Literature mining,renamed: Research literature analysis,sci-computing.literature-mining,copy the label; recompute worked-out values
+field,quant-finance,Quantitative finance,kept,quant-finance,copy the label; recompute worked-out values
+field,quant-finance.algo-trading,Algorithmic trading,kept,quant-finance.algo-trading,copy the label; recompute worked-out values
+field,quant-finance.algo-trading.signal-generation,Signal generation,kept,quant-finance.algo-trading.signal-generation,copy the label; recompute worked-out values
+field,quant-finance.algo-trading.order-execution,Order execution,kept,quant-finance.algo-trading.order-execution,copy the label; recompute worked-out values
+field,quant-finance.backtesting,Backtesting,kept,quant-finance.backtesting,copy the label; recompute worked-out values
+field,quant-finance.risk-modelling,Risk modelling,kept,quant-finance.risk-modelling,copy the label; recompute worked-out values
+field,quant-finance.market-data-engineering,Market data engineering,kept,quant-finance.market-data-engineering,copy the label; recompute worked-out values
+field,quant-finance.portfolio-optimisation,Portfolio optimisation,kept,quant-finance.portfolio-optimisation,copy the label; recompute worked-out values
+field,quant-finance.on-chain-analytics,On-chain analytics,kept,quant-finance.on-chain-analytics,copy the label; recompute worked-out values
+field,blockchain,Blockchain and distributed systems,renamed: Blockchain and decentralised applications,blockchain,copy the label; recompute worked-out values
+field,blockchain.smart-contracts,Smart contracts,kept,blockchain.smart-contracts,copy the label; recompute worked-out values
+field,blockchain.smart-contracts.contract-auditing,Contract auditing,kept,blockchain.smart-contracts.contract-auditing,copy the label; recompute worked-out values
+field,blockchain.decentralised-applications,Decentralised applications,kept,blockchain.decentralised-applications,copy the label; recompute worked-out values
+field,blockchain.wallets,Wallets,kept,blockchain.wallets,copy the label; recompute worked-out values
+field,networking,Networking,kept,networking,copy the label; recompute worked-out values
+field,networking.network-automation,Network automation,kept,networking.network-automation,copy the label; recompute worked-out values
+field,networking.protocol-analysis,Protocol analysis,kept,networking.protocol-analysis,copy the label; recompute worked-out values
+field,networking.self-hosting-and-home-labs,Self-hosting and home labs,kept,networking.self-hosting-and-home-labs,copy the label; recompute worked-out values
+field,formal,Formal methods and theory,renamed: Computer science foundations,formal,copy the label; recompute worked-out values
+field,formal.formal-verification,Formal verification,kept,formal.formal-verification,copy the label; recompute worked-out values
+field,formal.proof-assistants,Proof assistants,kept,formal.proof-assistants,copy the label; recompute worked-out values
+field,formal.algorithm-design,Algorithm design,kept,formal.algorithm-design,copy the label; recompute worked-out values
+field,formal.optimisation,Optimisation,kept,formal.optimisation,copy the label; recompute worked-out values
+field,accessibility,Accessibility engineering,renamed: Human-computer interaction and accessibility,accessibility,copy the label; recompute worked-out values
+field,accessibility.assistive-technology,Assistive technology,kept,accessibility.assistive-technology,copy the label; recompute worked-out values
+field,accessibility.accessibility-auditing,Accessibility auditing,kept,accessibility.accessibility-auditing,copy the label; recompute worked-out values
+field,accessibility.alternative-text-and-captions,Alternative text and captions,renamed: Image descriptions and captions,accessibility.alternative-text-and-captions,copy the label; recompute worked-out values
+field,web-publishing,Web publishing and content systems,kept,web-publishing,copy the label; recompute worked-out values
+field,web-publishing.content-management,Content management,kept,web-publishing.content-management,copy the label; recompute worked-out values
+field,web-publishing.static-sites,Static sites,kept,web-publishing.static-sites,copy the label; recompute worked-out values
+field,web-publishing.search-optimisation-engineering,Search optimisation engineering,renamed: Technical search engine optimisation,web-publishing.search-optimisation-engineering,copy the label; recompute worked-out values
+task,create,Create,kept,create,copy the label; recompute worked-out values
+task,create.writing,Writing,renamed: Write text,create.writing,copy the label; recompute worked-out values
+task,create.presentations,Presentations,renamed: Create presentations,create.presentations,copy the label; recompute worked-out values
+task,create.images,Images,renamed: Create images,create.images,copy the label; recompute worked-out values
+task,create.video,Video,renamed: Create video,create.video,copy the label; recompute worked-out values
+task,create.audio-and-music,Audio and music,renamed: Create audio and music,create.audio-and-music,copy the label; recompute worked-out values
+task,create.code,Code,renamed: Write code,create.code,copy the label; recompute worked-out values
+task,create.designs,Designs,renamed: Create designs,create.designs,copy the label; recompute worked-out values
+task,create.social-content,Social content,renamed: Create social media content,create.social-content,copy the label; recompute worked-out values
+task,create.synthetic-data,Synthetic data,renamed: Generate synthetic data,create.synthetic-data,copy the label; recompute worked-out values
+task,analyse,Analyse,kept,analyse,copy the label; recompute worked-out values
+task,analyse.quantitative-analysis,Quantitative analysis,renamed: Analyse numbers and statistics,analyse.quantitative-analysis,copy the label; recompute worked-out values
+task,analyse.qualitative-coding,Qualitative coding,renamed: Code qualitative research,analyse.qualitative-coding,copy the label; recompute worked-out values
+task,analyse.text-analysis-nlp,Text analysis (NLP),renamed: Analyse text,analyse.text-analysis-nlp,copy the label; recompute worked-out values
+task,analyse.image-analysis,Image analysis,renamed: Analyse images,analyse.image-analysis,copy the label; recompute worked-out values
+task,analyse.forecasting,Forecasting,renamed: Make forecasts,analyse.forecasting,copy the label; recompute worked-out values
+task,analyse.summarising,Summarising,renamed: Summarise,analyse.summarising,copy the label; recompute worked-out values
+task,assess,Assess,kept,assess,copy the label; recompute worked-out values
+task,assess.marking-and-grading,Marking and grading,renamed: Mark and grade,assess.marking-and-grading,copy the label; recompute worked-out values
+task,assess.reviewing-and-critiquing,Reviewing and critiquing,renamed: Review and critique,assess.reviewing-and-critiquing,copy the label; recompute worked-out values
+task,assess.scoring-and-ranking,Scoring and ranking,renamed: Score and rank,assess.scoring-and-ranking,copy the label; recompute worked-out values
+task,assess.compliance-checking,Compliance checking,renamed: Check compliance,assess.compliance-checking,copy the label; recompute worked-out values
+task,assess.testing,Testing,renamed: Test,assess.testing,copy the label; recompute worked-out values
+task,find,Find,kept,find,copy the label; recompute worked-out values
+task,find.research-and-search,Research and search,renamed: Search and research,find.research-and-search,copy the label; recompute worked-out values
+task,find.literature-review,Literature review,renamed: Review research literature,find.literature-review,copy the label; recompute worked-out values
+task,find.monitoring-and-alerts,Monitoring and alerts,renamed: Monitor and send alerts,find.monitoring-and-alerts,copy the label; recompute worked-out values
+task,find.data-collection,Data collection,renamed: Collect data,find.data-collection,copy the label; recompute worked-out values
+task,organise,Organise,kept,organise,copy the label; recompute worked-out values
+task,organise.classifying-and-routing,Classifying and routing,renamed: Classify and route,organise.classifying-and-routing,copy the label; recompute worked-out values
+task,organise.extracting-data,Extracting data,renamed: Extract data,organise.extracting-data,copy the label; recompute worked-out values
+task,organise.planning-and-scheduling,Planning and scheduling,renamed: Plan and schedule,organise.planning-and-scheduling,copy the label; recompute worked-out values
+task,organise.cleaning-data,Cleaning data,renamed: Clean data,organise.cleaning-data,copy the label; recompute worked-out values
+task,communicate,Communicate,kept,communicate,copy the label; recompute worked-out values
+task,communicate.answering-questions,Answering questions,renamed: Answer questions,communicate.answering-questions,copy the label; recompute worked-out values
+task,communicate.customer-conversations,Customer conversations,renamed: Handle customer conversations,communicate.customer-conversations,copy the label; recompute worked-out values
+task,communicate.translation,Translation,renamed: Translate,communicate.translation,copy the label; recompute worked-out values
+task,communicate.tutoring-and-explaining,Tutoring and explaining,renamed: Teach and explain,communicate.tutoring-and-explaining,copy the label; recompute worked-out values
+task,communicate.outreach,Outreach,renamed: Contact people,communicate.outreach,copy the label; recompute worked-out values
+task,act,Act,kept,act,copy the label; recompute worked-out values
+task,act.executing-transactions,Executing transactions,renamed: Carry out transactions,act.executing-transactions,copy the label; recompute worked-out values
+task,act.updating-other-systems,Updating other systems,renamed: Update other systems,act.updating-other-systems,copy the label; recompute worked-out values
+task,act.running-workflows-end-to-end,Running workflows end to end,renamed: Run a complete workflow,act.running-workflows-end-to-end,copy the label; recompute worked-out values
+task,act.controlling-devices,Controlling devices,renamed: Control devices,act.controlling-devices,copy the label; recompute worked-out values
+built,web-app,Web app,kept,web-app,copy the label; recompute worked-out values
+built,mobile-app,Mobile app,kept,mobile-app,copy the label; recompute worked-out values
+built,browser-extension,Browser extension,kept,browser-extension,copy the label; recompute worked-out values
+built,api-or-service,API or service,renamed: API or background service,api-or-service,copy the label; recompute worked-out values
+built,script-or-tool,Script or tool,kept,script-or-tool,copy the label; recompute worked-out values
+built,game,Game,kept,game,copy the label; recompute worked-out values
+built,chatbot-or-assistant,Chatbot or assistant,kept,chatbot-or-assistant,copy the label; recompute worked-out values
+built,configured-assistant,Configured assistant,renamed: Assistant configuration,configured-assistant,copy the label; recompute worked-out values
+built,autonomous-agent,Autonomous agent,renamed: AI agent,autonomous-agent,copy the label; recompute worked-out values
+built,multi-agent-system,Multi-agent system,kept,multi-agent-system,copy the label; recompute worked-out values
+built,ai-feature-in-a-product,AI feature in a product,renamed: Product feature,ai-feature-in-a-product,copy the label; recompute worked-out values
+built,mcp-server,MCP server,kept,mcp-server,copy the label; recompute worked-out values
+built,automation-workflow,Automation workflow,kept,automation-workflow,copy the label; recompute worked-out values
+built,fine-tuned-model,Fine-tuned model,renamed: Trained model,fine-tuned-model,copy the label; recompute worked-out values
+built,dataset,Dataset,kept,dataset,copy the label; recompute worked-out values
+built,evaluation-suite,Evaluation suite,kept,evaluation-suite,copy the label; recompute worked-out values
+built,document-or-report,Document or report,kept,document-or-report,copy the label; recompute worked-out values
+built,presentation,Presentation,kept,presentation,copy the label; recompute worked-out values
+built,image-set,Image set,renamed: Image or image collection,image-set,copy the label; recompute worked-out values
+built,video,Video,kept,video,copy the label; recompute worked-out values
+built,audio,Audio,kept,audio,copy the label; recompute worked-out values
+built,prompt-library,Prompt library,renamed: Prompt or prompt collection,prompt-library,copy the label; recompute worked-out values
+technique,prompt-chain,Prompt chain,renamed: Linked prompts,prompt-chain,copy the label; recompute worked-out values
+technique,system-prompt,System prompt,renamed: System instructions,system-prompt,copy the label; recompute worked-out values
+technique,few-shot-examples,Few-shot examples,renamed: Examples in the prompt,few-shot-examples,copy the label; recompute worked-out values
+technique,zero-shot,Zero-shot,renamed: Prompting without examples,zero-shot,copy the label; recompute worked-out values
+technique,prompt-variables,Prompt variables,renamed: Reusable prompt fields,prompt-variables,copy the label; recompute worked-out values
+technique,retrieval-rag,Retrieval (RAG),renamed: Search-backed answers (RAG),retrieval-rag,copy the label; recompute worked-out values
+technique,reranking,Reranking,renamed: Reordering search results,reranking,copy the label; recompute worked-out values
+technique,long-documents,Long documents,renamed: Documents supplied as context,long-documents,copy the label; recompute worked-out values
+technique,memory,Memory,renamed: Stored memory,memory,copy the label; recompute worked-out values
+technique,tool-use,Tool use,renamed: AI tool calling,tool-use,copy the label; recompute worked-out values
+technique,mcp,MCP,renamed: Tool connections with MCP,mcp,copy the label; recompute worked-out values
+technique,browser-use,Browser use,renamed: Browser interaction,browser-use,copy the label; recompute worked-out values
+technique,computer-use,Computer use,renamed: Desktop interaction,computer-use,copy the label; recompute worked-out values
+technique,code-execution,Code execution,renamed: Running code,code-execution,copy the label; recompute worked-out values
+technique,multi-agent-orchestration,Multi-agent orchestration,renamed: Coordinating AI agents,multi-agent-orchestration,copy the label; recompute worked-out values
+technique,human-approval-steps,Human approval steps,renamed: Human approval gates,human-approval-steps,copy the label; recompute worked-out values
+technique,structured-output,Structured output,renamed: Fixed output format,structured-output,copy the label; recompute worked-out values
+technique,fine-tuning,Fine-tuning,renamed: Model fine-tuning,fine-tuning,copy the label; recompute worked-out values
+technique,embeddings,Embeddings,renamed: Vector representations (embeddings),embeddings,copy the label; recompute worked-out values
+technique,evaluations,Evaluations,renamed: Testing AI outputs,evaluations,copy the label; recompute worked-out values
+technique,guardrails,Guardrails,"renamed: Input, output or action checks",guardrails,copy the label; recompute worked-out values
+method,chat-assistant,Chat assistant,renamed: Chat conversation,chat-assistant,copy the label; recompute worked-out values
+method,app-builder,App builder,renamed: Prompt-to-app builder,app-builder,copy the label; recompute worked-out values
+method,ai-coding-agent,AI coding agent,renamed: AI-assisted coding,ai-coding-agent,copy the label; recompute worked-out values
+method,automation-platform,Automation platform,renamed: Visual workflow builder,automation-platform,copy the label; recompute worked-out values
+method,agent-framework,Agent framework,renamed: Agent framework in code,agent-framework,copy the label; recompute worked-out values
+method,direct-api,Direct API,renamed: Direct model API,direct-api,copy the label; recompute worked-out values
+method,notebook,Notebook,kept,notebook,copy the label; recompute worked-out values
+stack,ai-applications.chatgpt,ChatGPT,regrouped,ai-applications.chatgpt,copy the label; recompute worked-out values
+stack,ai-applications.claude,Claude,regrouped,ai-applications.claude,copy the label; recompute worked-out values
+stack,ai-applications.gemini,Gemini,regrouped,ai-applications.gemini,copy the label; recompute worked-out values
+stack,ai-applications.lovable,Lovable,regrouped,ai-applications.lovable,copy the label; recompute worked-out values
+stack,ai-applications.cursor,Cursor,regrouped,ai-applications.cursor,copy the label; recompute worked-out values
+stack,ai-applications.claude-code,Claude Code,regrouped,ai-applications.claude-code,copy the label; recompute worked-out values
+stack,ai-applications.v0,v0,regrouped,ai-applications.v0,copy the label; recompute worked-out values
+stack,ai-applications.bolt,Bolt,regrouped,ai-applications.bolt,copy the label; recompute worked-out values
+stack,models.claude,Claude,regrouped,models.claude,copy the label; recompute worked-out values
+stack,models.gpt,GPT,regrouped,models.gpt,copy the label; recompute worked-out values
+stack,models.gemini,Gemini,regrouped,models.gemini,copy the label; recompute worked-out values
+stack,models.llama,Llama,regrouped,models.llama,copy the label; recompute worked-out values
+stack,models.mistral,Mistral,regrouped,models.mistral,copy the label; recompute worked-out values
+stack,models.qwen,Qwen,regrouped,models.qwen,copy the label; recompute worked-out values
+stack,models.deepseek,DeepSeek,regrouped,models.deepseek,copy the label; recompute worked-out values
+stack,models.whisper,Whisper,regrouped,models.whisper,copy the label; recompute worked-out values
+stack,models.stable-diffusion,Stable Diffusion,regrouped,models.stable-diffusion,copy the label; recompute worked-out values
+stack,models.flux,Flux,regrouped,models.flux,copy the label; recompute worked-out values
+stack,languages.python,Python,kept,languages.python,copy the label; recompute worked-out values
+stack,languages.typescript,TypeScript,kept,languages.typescript,copy the label; recompute worked-out values
+stack,languages.javascript,JavaScript,kept,languages.javascript,copy the label; recompute worked-out values
+stack,languages.rust,Rust,kept,languages.rust,copy the label; recompute worked-out values
+stack,languages.go,Go,kept,languages.go,copy the label; recompute worked-out values
+stack,languages.java,Java,kept,languages.java,copy the label; recompute worked-out values
+stack,languages.kotlin,Kotlin,kept,languages.kotlin,copy the label; recompute worked-out values
+stack,languages.swift,Swift,kept,languages.swift,copy the label; recompute worked-out values
+stack,languages.c,C,kept,languages.c,copy the label; recompute worked-out values
+stack,languages.cpp,C++,kept,languages.cpp,copy the label; recompute worked-out values
+stack,languages.csharp,C#,kept,languages.csharp,copy the label; recompute worked-out values
+stack,languages.r,R,kept,languages.r,copy the label; recompute worked-out values
+stack,languages.sql,SQL,kept,languages.sql,copy the label; recompute worked-out values
+stack,languages.julia,Julia,kept,languages.julia,copy the label; recompute worked-out values
+stack,languages.solidity,Solidity,kept,languages.solidity,copy the label; recompute worked-out values
+stack,frameworks.react,React,regrouped,frameworks.react,copy the label; recompute worked-out values
+stack,frameworks.next-js,Next.js,regrouped,frameworks.next-js,copy the label; recompute worked-out values
+stack,frameworks.vue,Vue,regrouped,frameworks.vue,copy the label; recompute worked-out values
+stack,frameworks.svelte,Svelte,regrouped,frameworks.svelte,copy the label; recompute worked-out values
+stack,frameworks.react-native,React Native,regrouped,frameworks.react-native,copy the label; recompute worked-out values
+stack,frameworks.flutter,Flutter,regrouped,frameworks.flutter,copy the label; recompute worked-out values
+stack,frameworks.django,Django,regrouped,frameworks.django,copy the label; recompute worked-out values
+stack,frameworks.fastapi,FastAPI,regrouped,frameworks.fastapi,copy the label; recompute worked-out values
+stack,frameworks.rails,Rails,regrouped,frameworks.rails,copy the label; recompute worked-out values
+stack,frameworks.laravel,Laravel,regrouped,frameworks.laravel,copy the label; recompute worked-out values
+stack,frameworks.unity,Unity,regrouped,frameworks.unity,copy the label; recompute worked-out values
+stack,frameworks.unreal-engine,Unreal Engine,regrouped,frameworks.unreal-engine,copy the label; recompute worked-out values
+stack,frameworks.godot,Godot,regrouped,frameworks.godot,copy the label; recompute worked-out values
+stack,ai-frameworks.pytorch,PyTorch,regrouped,ai-frameworks.pytorch,copy the label; recompute worked-out values
+stack,ai-frameworks.tensorflow,TensorFlow,regrouped,ai-frameworks.tensorflow,copy the label; recompute worked-out values
+stack,ai-frameworks.jax,JAX,regrouped,ai-frameworks.jax,copy the label; recompute worked-out values
+stack,ai-frameworks.transformers,Transformers,regrouped,ai-frameworks.transformers,copy the label; recompute worked-out values
+stack,ai-frameworks.langchain,LangChain,regrouped,ai-frameworks.langchain,copy the label; recompute worked-out values
+stack,ai-frameworks.langgraph,LangGraph,regrouped,ai-frameworks.langgraph,copy the label; recompute worked-out values
+stack,ai-frameworks.llamaindex,LlamaIndex,regrouped,ai-frameworks.llamaindex,copy the label; recompute worked-out values
+stack,ai-frameworks.dspy,DSPy,regrouped,ai-frameworks.dspy,copy the label; recompute worked-out values
+stack,ai-frameworks.crewai,CrewAI,regrouped,ai-frameworks.crewai,copy the label; recompute worked-out values
+stack,ai-frameworks.ollama,Ollama,regrouped,ai-frameworks.ollama,copy the label; recompute worked-out values
+stack,ai-frameworks.vllm,vLLM,regrouped,ai-frameworks.vllm,copy the label; recompute worked-out values
+stack,data-storage.postgresql,PostgreSQL,regrouped,data-storage.postgresql,copy the label; recompute worked-out values
+stack,data-storage.supabase,Supabase,regrouped,data-storage.supabase,copy the label; recompute worked-out values
+stack,data-storage.mongodb,MongoDB,regrouped,data-storage.mongodb,copy the label; recompute worked-out values
+stack,data-storage.redis,Redis,regrouped,data-storage.redis,copy the label; recompute worked-out values
+stack,data-storage.sqlite,SQLite,regrouped,data-storage.sqlite,copy the label; recompute worked-out values
+stack,data-storage.duckdb,DuckDB,regrouped,data-storage.duckdb,copy the label; recompute worked-out values
+stack,data-storage.bigquery,BigQuery,regrouped,data-storage.bigquery,copy the label; recompute worked-out values
+stack,data-storage.snowflake,Snowflake,regrouped,data-storage.snowflake,copy the label; recompute worked-out values
+stack,data-storage.pgvector,pgvector,regrouped,data-storage.pgvector,copy the label; recompute worked-out values
+stack,data-storage.pinecone,Pinecone,regrouped,data-storage.pinecone,copy the label; recompute worked-out values
+stack,data-storage.qdrant,Qdrant,regrouped,data-storage.qdrant,copy the label; recompute worked-out values
+stack,cloud.aws,AWS,regrouped,cloud.aws,copy the label; recompute worked-out values
+stack,cloud.google-cloud,Google Cloud,regrouped,cloud.google-cloud,copy the label; recompute worked-out values
+stack,cloud.azure,Azure,regrouped,cloud.azure,copy the label; recompute worked-out values
+stack,cloud.vercel,Vercel,regrouped,cloud.vercel,copy the label; recompute worked-out values
+stack,cloud.cloudflare,Cloudflare,regrouped,cloud.cloudflare,copy the label; recompute worked-out values
+stack,cloud.docker,Docker,regrouped,cloud.docker,copy the label; recompute worked-out values
+stack,cloud.kubernetes,Kubernetes,regrouped,cloud.kubernetes,copy the label; recompute worked-out values
+stack,cloud.terraform,Terraform,regrouped,cloud.terraform,copy the label; recompute worked-out values
+stack,cloud.github-actions,GitHub Actions,regrouped,cloud.github-actions,copy the label; recompute worked-out values
+stack,applications.n8n,n8n,regrouped,applications.n8n,copy the label; recompute worked-out values
+stack,applications.zapier,Zapier,regrouped,applications.zapier,copy the label; recompute worked-out values
+stack,applications.make,Make,regrouped,applications.make,copy the label; recompute worked-out values
+stack,applications.shopify,Shopify,regrouped,applications.shopify,copy the label; recompute worked-out values
+stack,applications.stata,Stata,regrouped,applications.stata,copy the label; recompute worked-out values
+stack,applications.excel,Excel,regrouped,applications.excel,copy the label; recompute worked-out values
+stack,applications.google-classroom,Google Classroom,regrouped,applications.google-classroom,copy the label; recompute worked-out values
+stack,applications.arduino,Arduino,regrouped,applications.arduino,copy the label; recompute worked-out values
+stack,applications.raspberry-pi,Raspberry Pi,regrouped,applications.raspberry-pi,copy the label; recompute worked-out values
+stack,applications.ros-2,ROS 2,regrouped,applications.ros-2,copy the label; recompute worked-out values
+stack,applications.cuda,CUDA,regrouped,applications.cuda,copy the label; recompute worked-out values
+stack,ai-applications.deepseek,DeepSeek,regrouped,ai-applications.deepseek,copy the label; recompute worked-out values
+stack,ai-applications.grok,Grok,regrouped,ai-applications.grok,copy the label; recompute worked-out values
+stack,ai-applications.perplexity,Perplexity,regrouped,ai-applications.perplexity,copy the label; recompute worked-out values
+stack,ai-applications.lm-studio,LM Studio,regrouped,ai-applications.lm-studio,copy the label; recompute worked-out values
+stack,ai-applications.character-ai,Character.AI,regrouped,ai-applications.character-ai,copy the label; recompute worked-out values
+stack,ai-applications.github-copilot,GitHub Copilot,regrouped,ai-applications.github-copilot,copy the label; recompute worked-out values
+stack,ai-applications.codex,Codex,regrouped,ai-applications.codex,copy the label; recompute worked-out values
+stack,ai-applications.devin-desktop,Devin Desktop,regrouped,ai-applications.devin-desktop,copy the label; recompute worked-out values
+stack,ai-applications.antigravity,Antigravity,regrouped,ai-applications.antigravity,copy the label; recompute worked-out values
+stack,ai-applications.muse-code,Muse Code,regrouped,ai-applications.muse-code,copy the label; recompute worked-out values
+stack,ai-applications.google-ai-studio,Google AI Studio,regrouped,ai-applications.google-ai-studio,copy the label; recompute worked-out values
+stack,ai-applications.replit,Replit,regrouped,ai-applications.replit,copy the label; recompute worked-out values
+stack,ai-applications.base44,Base44,regrouped,ai-applications.base44,copy the label; recompute worked-out values
+stack,ai-applications.manus,Manus,regrouped,ai-applications.manus,copy the label; recompute worked-out values
+stack,ai-applications.openclaw,OpenClaw,regrouped,ai-applications.openclaw,copy the label; recompute worked-out values
+stack,ai-applications.hermes-agent,Hermes Agent,regrouped,ai-applications.hermes-agent,copy the label; recompute worked-out values
+stack,ai-applications.muse,Muse,regrouped,ai-applications.muse,copy the label; recompute worked-out values
+stack,applications.comfyui,ComfyUI,regrouped,applications.comfyui,copy the label; recompute worked-out values
+stack,ai-applications.midjourney,Midjourney,regrouped,ai-applications.midjourney,copy the label; recompute worked-out values
+stack,ai-applications.nano-banana,Nano Banana,regrouped,ai-applications.nano-banana,copy the label; recompute worked-out values
+stack,ai-applications.kling,Kling,regrouped,ai-applications.kling,copy the label; recompute worked-out values
+stack,ai-applications.sora,Sora,regrouped,ai-applications.sora,copy the label; recompute worked-out values
+stack,ai-applications.higgsfield,Higgsfield,regrouped,ai-applications.higgsfield,copy the label; recompute worked-out values
+stack,ai-applications.veo,Veo,regrouped,ai-applications.veo,copy the label; recompute worked-out values
+stack,ai-applications.suno,Suno,regrouped,ai-applications.suno,copy the label; recompute worked-out values
+stack,ai-applications.elevenlabs,ElevenLabs,regrouped,ai-applications.elevenlabs,copy the label; recompute worked-out values
+stack,ai-applications.notion,Notion,regrouped,ai-applications.notion,copy the label; recompute worked-out values
+stack,ai-applications.gemini-notebook,Gemini Notebook,regrouped,ai-applications.gemini-notebook,copy the label; recompute worked-out values
+stack,ai-applications.gamma,Gamma,regrouped,ai-applications.gamma,copy the label; recompute worked-out values
+stack,ai-applications.figma,Figma,regrouped,ai-applications.figma,copy the label; recompute worked-out values
+stack,ai-applications.canva,Canva,regrouped,ai-applications.canva,copy the label; recompute worked-out values
+stack,applications.gmail,Gmail,regrouped,applications.gmail,copy the label; recompute worked-out values
+stack,applications.github,GitHub,regrouped,applications.github,copy the label; recompute worked-out values
+stack,applications.gitlab,GitLab,regrouped,applications.gitlab,copy the label; recompute worked-out values
+stack,applications.stripe,Stripe,regrouped,applications.stripe,copy the label; recompute worked-out values
+stack,applications.netlify,Netlify,regrouped,applications.netlify,copy the label; recompute worked-out values
+stack,applications.slack,Slack,regrouped,applications.slack,copy the label; recompute worked-out values
+stack,applications.google-drive,Google Drive,regrouped,applications.google-drive,copy the label; recompute worked-out values
+stack,applications.google-sheets,Google Sheets,regrouped,applications.google-sheets,copy the label; recompute worked-out values
+stack,applications.linear,Linear,regrouped,applications.linear,copy the label; recompute worked-out values
+stack,applications.jira,Jira,regrouped,applications.jira,copy the label; recompute worked-out values
+stack,applications.airtable,Airtable,regrouped,applications.airtable,copy the label; recompute worked-out values
+stack,applications.twilio,Twilio,regrouped,applications.twilio,copy the label; recompute worked-out values
+stack,applications.resend,Resend,regrouped,applications.resend,copy the label; recompute worked-out values
+stack,applications.google-calendar,Google Calendar,regrouped,applications.google-calendar,copy the label; recompute worked-out values
+stack,ai-frameworks.typesafe-jev,TypeSafe Jev,regrouped,ai-frameworks.typesafe-jev,copy the label; recompute worked-out values
+stack,ai-frameworks.scaledown-summarize,ScaleDown Summarize,regrouped,ai-frameworks.scaledown-summarize,copy the label; recompute worked-out values
+stack,ai-frameworks.scaledown-compress,ScaleDown Compress,regrouped,ai-frameworks.scaledown-compress,copy the label; recompute worked-out values
+stack,ai-frameworks.scaledown-extract,ScaleDown Extract,regrouped,ai-frameworks.scaledown-extract,copy the label; recompute worked-out values
+stack,ai-frameworks.scaledown-classify,ScaleDown Classify,regrouped,ai-frameworks.scaledown-classify,copy the label; recompute worked-out values
+stack,ai-frameworks.deep-agents,LangChain Deep Agents,regrouped,ai-frameworks.deep-agents,copy the label; recompute worked-out values
+stack,ai-frameworks.langsmith,LangSmith,regrouped,ai-frameworks.langsmith,copy the label; recompute worked-out values
+stack,applications.llama-cpp,llama.cpp,regrouped,applications.llama-cpp,copy the label; recompute worked-out values
+stack,applications.mlx,MLX,regrouped,applications.mlx,copy the label; recompute worked-out values
+stack,applications.letta,Letta,regrouped,applications.letta,copy the label; recompute worked-out values
+stack,applications.mem0,Mem0,regrouped,applications.mem0,copy the label; recompute worked-out values
+stack,applications.telegram,Telegram,regrouped,applications.telegram,copy the label; recompute worked-out values
+stack,applications.whatsapp,WhatsApp,regrouped,applications.whatsapp,copy the label; recompute worked-out values
+stack,applications.hume,Hume,regrouped,applications.hume,copy the label; recompute worked-out values
+stack,applications.claude-design,Claude Design,regrouped,applications.claude-design,copy the label; recompute worked-out values
+stack,applications.grafana,Grafana,regrouped,applications.grafana,copy the label; recompute worked-out values
+stack,applications.prometheus,Prometheus,regrouped,applications.prometheus,copy the label; recompute worked-out values
+stack,applications.langfuse,Langfuse,regrouped,applications.langfuse,copy the label; recompute worked-out values
+stack,applications.obsidian,Obsidian,regrouped,applications.obsidian,copy the label; recompute worked-out values
+stack,applications.tailscale,Tailscale,regrouped,applications.tailscale,copy the label; recompute worked-out values
+stack,applications.openrouter,OpenRouter,regrouped,applications.openrouter,copy the label; recompute worked-out values
