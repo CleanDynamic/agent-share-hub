@@ -5,7 +5,7 @@ import type { GalleryMedia } from "@/lib/build";
 import type { ThreadDoc } from "@/lib/build/thread";
 
 import { N, media, postDoc } from "../../../e2e/build-page/build";
-import { docOfPosts, viewerIndexOf, viewerItemsOf, type ViewerBuildItem, type ViewerPictureItem } from "./viewerItems";
+import { docOfPosts, viewerIndexOf, viewerItemsOf, viewerMapOf, type ViewerBuildItem, type ViewerPictureItem } from "./viewerItems";
 
 const doc = postDoc as unknown as ThreadDoc;
 const byId = new Map(media.map((one) => [one.id, one as unknown as GalleryMedia]));
@@ -93,5 +93,11 @@ describe("viewerItemsOf", () => {
   it("reads the posts back as the same document", () => {
     const posts = [{ content: doc.content.slice(0, 3) }, { content: doc.content.slice(4, 7) }] as never;
     expect(viewerItemsOf(docOfPosts(posts), byId).map((item) => (item as ViewerPictureItem).media?.id)).toEqual([media[0].id, media[1].id]);
+  });
+
+  it("offers the Map only where the build page shows it", () => {
+    expect(viewerMapOf({ counts: HEAD, mapAvailable: true })).toEqual({ head: HEAD });
+    expect(viewerMapOf({ counts: HEAD, mapAvailable: false })).toBeNull();
+    expect(viewerMapOf(null)).toBeNull();
   });
 });

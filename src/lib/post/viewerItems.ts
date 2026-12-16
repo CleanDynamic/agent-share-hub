@@ -1,7 +1,7 @@
 // viewerItems: what the picture viewer shows for a build (PV-01, README Decisions 2 and 3).
 //
 // Pure: it reads its arguments and nothing else. The items are every picture the build's post shows, in document order,
-// then the build's Map when it has steps to draw. A picture's caption is the post's own words for it: the text blocks
+// then the build's Map when the build page shows it. A picture's caption is the post's own words for it: the text blocks
 // between the previous picture and this one (for the first picture, every one before it), kept as the post's nodes so the
 // post's renderer draws them, reference links and all. A picture with no words before it takes its ALT text as its caption;
 // one with neither has none. Every picture of a grid carries the grid's step, the "From step n" the post draws under it.
@@ -35,7 +35,7 @@ export interface ViewerMapItem {
 export type ViewerBuildItem = ViewerPictureItem | ViewerMapItem;
 
 export interface ViewerItemsOptions {
-  /** The build has steps to draw: the Map comes last, with this head line. Absent or null: no Map. */
+  /** The build page shows the build's Map: it comes last, with this head line. Absent or null: no Map. */
   map?: { head: string | null } | null;
 }
 
@@ -75,6 +75,14 @@ export function viewerItemsOf(doc: ThreadDoc | null | undefined, media: Readonly
   }
   if (options.map) items.push({ kind: "map", head: options.map.head });
   return items;
+}
+
+/**
+ * The Map item's option from the build page's reader view: only when the page itself shows the Map (`mapAvailable`: two or
+ * more sessions, and the maker has it on), so the viewer never offers a Map the page does not.
+ */
+export function viewerMapOf(view: { counts: string; mapAvailable: boolean } | null | undefined): { head: string | null } | null {
+  return view?.mapAvailable ? { head: view.counts || null } : null;
 }
 
 /** The index of the picture showing `mediaId` among the items (its first, should a picture be shown twice); -1 when none. */
