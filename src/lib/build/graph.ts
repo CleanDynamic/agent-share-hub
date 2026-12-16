@@ -92,6 +92,7 @@ import {
 } from "./sourceTiles";
 import { attachmentsTitle, sentAgainOf, withLinks, type Attachment, type SentAgain } from "./attachments";
 import { creditOf, type StepCredit } from "./credit";
+import { codeRefusal } from "./codeFields";
 import { agentExtrasOf, attachmentsAtOf, checkExtrasOf, cleanExtras, contextOf, patternOf, settingsOf, toolExtrasOf, variablesOf, type PromptContext, type CheckEvidence, type CheckMethod, type CheckModelTested, type CheckReviewer, type CheckScoring, type AgentPattern, type PromptSettings, type PromptVariable, type ToolPermission } from "./tileExtras";
 import { canRunWhen, DECISION_TYPE, decisionOf, questionsRefusal, runsWhenOf, runsWhenRefusal, STATE_SAMPLE_MAX, takesOptions, type DecisionAnswer, type DecisionExample, type DecisionFacts, type DecisionQuestion, type DecisionRef, type LowConfidence, type RunsWhen } from "./decision";
 import { isSummaryPayload, SUMMARY_COPY } from "./summaryTurn";
@@ -569,11 +570,14 @@ export function madeByOf(node: Pick<BuildNode, "payload">): string | null {
   return stringOf(payloadOf(node).made_by);
 }
 
-/** Every made file of a tree, as file id to the id of the step that makes it. */
+/**
+ * Every made file of a tree, as file id to the id of the step that makes it. WD-11 (Decision 20): code a step made is read the same
+ * way, so a made piece of code is an output like a made file.
+ */
 export function madeFilesOf(tree: readonly Pick<BuildNode, "id" | "type" | "parent_id" | "payload">[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const node of tree) {
-    if (node.type !== FILE_TYPE || node.parent_id !== null) continue;
+    if ((node.type !== FILE_TYPE && node.type !== CODE_TYPE) || node.parent_id !== null) continue;
     const step = madeByOf(node);
     if (step) out.set(node.id, step);
   }
@@ -585,7 +589,7 @@ export function madeFileNamesOf(tree: readonly Pick<BuildNode, "id" | "type" | "
   const out = new Map<string, string>();
   for (const [id] of madeFilesOf(tree)) {
     const node = tree.find((candidate) => candidate.id === id);
-    const name = node ? stringOf(payloadOf(node).title) : null;
+    const name = node ? (node.type === CODE_TYPE ? stringOf(payloadOf(node).filename) : stringOf(payloadOf(node).title)) : null;
     if (name) out.set(id, name);
   }
   return out;
@@ -750,6 +754,10 @@ export const isBuiltNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payl
   return node.parent_id === null && kind !== undefined && BUILT_KINDS.has(kind) && isStepNode(node) && madeByOf(node as Pick<BuildNode, "payload">) !== null;
 };
 
+/** WD-11 (Decisions 18, 20): a top-level piece of code a step made. It is that step's output, never a step of its own. */
+export const isMadeCodeNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean =>
+  node.type === CODE_TYPE && node.parent_id === null && madeByOf(node as Pick<BuildNode, "payload">) !== null;
+
 /** SW-05 Part 2: the usages of a repository that make it part of the session's setup when no step names it. */
 export const REPO_SETUP_USAGES: ReadonlySet<string> = new Set(["dependency", "tool", "docs", "copied", "fork"]);
 
@@ -783,7 +791,8 @@ export const isContextRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & 
 };
 
 /** SW-05: a top-level node that is drawn somewhere other than among the numbered steps: built in a session, or setup. */
-export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => isBuiltNode(node) || isSetupRepoNode(node) || isContextRepoNode(node);
+export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean =>
+  isBuiltNode(node) || isMadeCodeNode(node) || isSetupRepoNode(node) || isContextRepoNode(node);
 
 const numberOf = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
@@ -928,6 +937,13 @@ export function siteNameOf(url: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * WD-11 (Decision 18): what a step is called. Code on its own at the top of a session is a "Code prompt" (the code is the
+ * instruction); code sent with a prompt, made by one or written by hand in a manual step is "Code", inside that step.
+ */
+export const CODE_PROMPT_NAME = "Code prompt";
+export const kindNameOf = (step: Pick<Step, "kind" | "inside">): string => (step.kind === "code" && !step.inside ? CODE_PROMPT_NAME : KIND_NAME[step.kind]);
 
 /**
  * CA-12 P6: what a tile is called when its maker has not named it: what it holds, never its number (the badge has it).
@@ -1317,8 +1333,10 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
   if (depth >= NEST_DEPTH_MAX) return step;
   const label = sentWithLabel(step);
   // SW-02 (README Decisions 2, 15): the step is n, its instruction n.1, and each tile sent with it n.2, n.3 in its stored order.
+  // WD-11 (Decision 19): a manual step has no instruction of its own to number, so the code it holds starts at n.1 ("6.1 · Code").
+  const first = kind === "manual" ? 1 : 2;
   const sent = byPosition((node.children ?? []).filter(isSentWithNode)).map((child, i) => ({
-    ...readStep(child, sub(number, i + 2), kindOfNode(child) as StepKind, depth + 1),
+    ...readStep(child, sub(number, i + first), kindOfNode(child) as StepKind, depth + 1),
     inside: { id: step.id, label },
   }));
   if (sent.length === 0) return step;
@@ -2546,12 +2564,41 @@ export async function addCode(
     entrypoint,
     session,
     parentId,
-  }: { source: string; language: string; filename?: string | null; tool?: string | null; model?: string | null; entrypoint?: boolean; session?: string | null; parentId?: string | null },
+    madeBy,
+    languageSet,
+    extras,
+  }: {
+    source: string;
+    language: string;
+    filename?: string | null;
+    tool?: string | null;
+    model?: string | null;
+    entrypoint?: boolean;
+    session?: string | null;
+    parentId?: string | null;
+    /** WD-11 (Decision 20): the step that made this code, so it is that step's output and never a step of its own. */
+    madeBy?: string | null;
+    /** WD-11 (Decision 24): the builder picked the language, so no guess overrides it. */
+    languageSet?: boolean;
+    /** WD-11 Part 2: the keys `codeFields.ts` cleans (`purpose`, `scope`, `based_on`, `shared`, `states` and the rest). */
+    extras?: Record<string, unknown>;
+  },
 ): Promise<BuildNode> {
-  if (!source.trim()) throw refuse("addCode", "Code needs its lines.");
+  const kept = extras ? cleanExtras(CODE_TYPE, extras) : {};
+  // With `shared: "none"` the lines may be empty and the purpose is needed (README Part 2).
+  const refused = codeRefusal({ source, ...kept });
+  if (refused) throw refuse("addCode", refused);
   if (source.length > CODE_MAX) throw refuse("addCode", "Code: 100,000 characters max");
   if (!(CODE_LANGUAGES as readonly string[]).includes(language)) throw refuse("addCode", "That is not a language the build knows.");
-  const payload: Record<string, string | boolean> = { source, language };
+  const payload: Record<string, Json> = { source, language };
+  for (const [key, value] of Object.entries(kept)) if (value !== null) payload[key] = value;
+  if (languageSet) payload.language_set = true;
+  if (madeBy) {
+    if (parentId) throw refuse("addCode", "Code a step made is its output, not a tile inside a step.");
+    const isStep = flattenSteps(buildSteps(tree)).some((step) => step.id === madeBy && !step.id.endsWith(":instructions"));
+    if (!isStep) throw refuse("addCode", "That is not a step of this build.");
+    payload.made_by = madeBy;
+  }
   const name = filename?.trim();
   if (name) {
     if (name.length > CODE_FILENAME_MAX) throw refuse("addCode", `File name: ${CODE_FILENAME_MAX} characters max`);
@@ -2742,17 +2789,20 @@ export async function setCheckText(node: BuildNode, patch: CheckTextPatch): Prom
  * CA-18: change a piece of code's lines and language, with the rules Add › Code holds them to (some code, at most `CODE_MAX`,
  * a language the build knows). Only the keys in the patch are written.
  */
-export async function setCodeSource(node: BuildNode, patch: { source?: string; language?: string }): Promise<BuildNode> {
+export async function setCodeSource(node: BuildNode, patch: { source?: string; language?: string; languageSet?: boolean }): Promise<BuildNode> {
   if (node.type !== CODE_TYPE) throw refuse("setCodeSource", "Only code has lines.");
   const payload = { ...payloadOf(node) };
   if (patch.source !== undefined) {
-    if (!patch.source.trim()) throw refuse("setCodeSource", "Code needs its lines.");
+    // WD-11: code that is not shared (`shared: "none"`) may have no lines.
+    if (!patch.source.trim() && payload.shared !== "none") throw refuse("setCodeSource", "Code needs its lines.");
     if (patch.source.length > CODE_MAX) throw refuse("setCodeSource", "Code: 100,000 characters max");
     payload.source = patch.source;
   }
   if (patch.language !== undefined) {
     if (!(CODE_LANGUAGES as readonly string[]).includes(patch.language)) throw refuse("setCodeSource", "That is not a language the build knows.");
     payload.language = patch.language;
+    // Decision 24: a language the builder picked is theirs, and no guess from a file's ending overrides it.
+    if (patch.languageSet) payload.language_set = true;
   }
   return upsertNode(withPayload(node, payload));
 }
@@ -2949,7 +2999,7 @@ export const NEST_COPY = {
   file: "Nothing goes inside a file.",
   agent: "An agent holds its own prompts only.",
   team: "A team holds its own agents only.",
-  manual: "A manual step is a step of its own.",
+  manual: "A manual step holds code only.",
   check: "A check holds only the files it was tested on.",
   depth: `Nesting: ${NEST_DEPTH_MAX} deep max`,
 } as const;
@@ -2958,7 +3008,7 @@ export const NEST_COPY = {
  * Why a tile cannot go inside `parentId` (null: its own step at the top level), or null when it can. Pure, so the
  * List can say no to a drop before anything is written. A tile never goes inside itself or anything it holds; a
  * result holds nothing; an agent and a team keep their meaning (an agent's prompts, a team's agents); a manual step holds
- * nothing and a check only its test files (SW-02); and nothing
+ * code only (WD-11) and a check only its test files (SW-02); and nothing
  * goes more than `NEST_DEPTH_MAX` deep.
  */
 export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: string | null): string | null {
@@ -2980,7 +3030,8 @@ export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: str
   if (type === AGENT_TYPE && found.node.type !== PROMPT_TYPE) return NEST_COPY.agent;
   if (type === TEAM_TYPE && found.node.type !== AGENT_TYPE) return NEST_COPY.team;
   // SW-02 (README Decision 3): a manual step and a check are never grouped. A check keeps the test files it is run on (CA-05 P7).
-  if (type === MANUAL_STEP_TYPE) return NEST_COPY.manual;
+  // WD-11 (Decision 19): a manual step holds code the builder wrote or ran by hand, and nothing else.
+  if (type === MANUAL_STEP_TYPE && found.node.type !== CODE_TYPE) return NEST_COPY.manual;
   if (type === CHECK_TYPE && found.node.type !== FILE_TYPE) return NEST_COPY.check;
   if (target.depth + heightOf(found.node) > NEST_DEPTH_MAX) return NEST_COPY.depth;
   return null;
@@ -2994,7 +3045,7 @@ function nestHomeRefusal(tree: readonly NodeTree[], parentId: string, type: stri
   if (!target || !isStepNode(target.node)) return NEST_COPY.noParent;
   if (target.node.type === AGENT_TYPE) return NEST_COPY.agent;
   if (target.node.type === TEAM_TYPE) return NEST_COPY.team;
-  if (target.node.type === MANUAL_STEP_TYPE) return NEST_COPY.manual;
+  if (target.node.type === MANUAL_STEP_TYPE && type !== CODE_TYPE) return NEST_COPY.manual;
   if (target.node.type === CHECK_TYPE && type !== FILE_TYPE) return NEST_COPY.check;
   if (target.depth + 1 > NEST_DEPTH_MAX) return NEST_COPY.depth;
   return null;

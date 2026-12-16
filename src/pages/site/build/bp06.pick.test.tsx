@@ -65,7 +65,8 @@ describe("Part 1: what each row uses", () => {
   const v = view();
   it("gives a harness every step of its sessions, each with its tiles, and its sessions' keys", () => {
     const claudeCode = row(v, "Claude Code");
-    expect(claudeCode.ids).toEqual([N[9], N[8], N[10], N[11], N[12], N[22], INSTRUCTIONS, N[23], N[24], N[25]]);
+    // WD-11: the example build's src/engine/iht.ts is code Step 6 made (`made_by`), so it is Step 6's output (6.3), not a step of its own.
+    expect(claudeCode.ids).toEqual([N[9], N[8], N[11], N[12], N[22], INSTRUCTIONS, N[23], N[24], N[25]]);
     expect(claudeCode.sessions).toEqual([S.engine, S.rollout]);
     // Nothing of Session 2 (Claude): its prompt and the two datasets sent with it.
     for (const id of [N[6], N[4], N[5], N[7]]) expect(claudeCode.ids).not.toContain(id);
@@ -96,7 +97,7 @@ describe("Parts 2 and 3: one selection, both ways, and the light", () => {
     // Folded sessions stay folded: the light is on their heads.
     expect(cards(S.engine)).toHaveLength(0);
     expect(cards(S.rollout)).toHaveLength(0);
-    expect(announce).toHaveBeenCalledWith("Claude Code: 8 steps in 2 sessions");
+    expect(announce).toHaveBeenCalledWith("Claude Code: 7 steps in 2 sessions");
   });
   it("lets go when the row is pressed again", () => {
     page(view());
@@ -181,6 +182,6 @@ describe("the phone picks", () => {
     press("Claude Code");
     expect(button("Claude Code").getAttribute("aria-pressed")).toBe("true");
     expect(light()).toContain(`[data-session-key="${S.rollout}"] [data-testid="session-head"]`);
-    await waitFor(() => expect(screen.getByTestId("build-live").textContent).toBe("Claude Code: 8 steps in 2 sessions"));
+    await waitFor(() => expect(screen.getByTestId("build-live").textContent).toBe("Claude Code: 7 steps in 2 sessions"));
   });
 });

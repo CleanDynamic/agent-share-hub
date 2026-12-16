@@ -9,7 +9,7 @@
  * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
  */
 
-import { buildSteps, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { buildSteps, CODE_TYPE, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import type { NodeTree } from "./types";
 
 /** What a piece is to its group. */
@@ -47,7 +47,7 @@ const flatNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node)
 
 const titleOf = (node: NodeTree): string => {
   const payload = node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>) : {};
-  const named = [node.title, payload.title, payload.summary, payload.url].find((value) => typeof value === "string" && value.trim());
+  const named = [node.title, payload.title, node.type === CODE_TYPE ? payload.filename : undefined, payload.summary, payload.url].find((value) => typeof value === "string" && value.trim());
   return (named as string | undefined)?.trim() ?? "Untitled";
 };
 
@@ -58,7 +58,8 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const results = new Map<string, NodeTree[]>();
   for (const node of nodes) {
     // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Built in this session, not an output: only a File is.
-    const maker = node.parent_id === null && node.type === FILE_TYPE ? madeByOf(node) : null;
+    // WD-11 (Decision 20): code a step made is its output like a file, numbered after what was sent with it.
+    const maker = node.parent_id === null && (node.type === FILE_TYPE || node.type === CODE_TYPE) ? madeByOf(node) : null;
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
     if (node.type !== RESULT_TYPE) continue;
     const from = usesOf(node).find((use) => use.kind === "output")?.node_id;
@@ -67,6 +68,9 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const byPosition = (list: NodeTree[]) => [...list].sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
   return steps.map((step) => {
     const rest: Omit<GroupPiece, "number">[] = [];
+    // WD-11 (Decision 19): a manual step groups nothing but the code written by hand inside it, "6.1 · Code".
+    const manualCode = step.kind === "manual" ? (step.sentWith ?? []).filter((tile) => tile.kind === "code") : [];
+    for (const tile of manualCode) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
     if (!NEVER_GROUPED.has(step.kind)) {
       for (const tile of step.sentWith ?? []) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
       for (const attachment of step.attachments ?? []) rest.push({ id: attachment.id, role: "sent", kind: "attachment", name: attachment.name });
@@ -74,13 +78,15 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
       for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
     }
     const alone = rest.length === 0;
-    const head: GroupPiece = { id: step.id, number: alone ? step.number : sub(step.number, 1), role: "instruction", kind: step.kind, name: stepTitle(step) };
+    // A manual step has no instruction to number: it keeps its own number and its code is 6.1, 6.2.
+    const manual = step.kind === "manual";
+    const head: GroupPiece = { id: step.id, number: alone || manual ? step.number : sub(step.number, 1), role: "instruction", kind: step.kind, name: stepTitle(step) };
     return {
       id: step.id,
       number: step.number,
       kind: step.kind,
       sessionId: step.sessionId,
-      pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, i + 2) }))],
+      pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, i + (manual ? 1 : 2)) }))],
     };
   });
 }
@@ -188,9 +194,10 @@ export function groupCountsOfRows(rows: readonly { id: string; parent_id: string
   const kind = kindOfNode(step);
   const holds = kind !== undefined && !NEVER_GROUPED.has(kind) && kind !== "check" && kind !== "agent" && kind !== "team";
   return {
-    sent: holds ? rows.filter((row) => row.parent_id === step.id).length : 0,
+    // WD-11: a manual step holds code only, so it counts the code inside it.
+    sent: holds ? rows.filter((row) => row.parent_id === step.id).length : kind === "manual" ? rows.filter((row) => row.parent_id === step.id && row.type === CODE_TYPE).length : 0,
     // SW-05: only a file a step made is its output; a piece built in the session with `made_by` is not counted here.
-    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id && row.type === FILE_TYPE).length : 0,
+    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id && (row.type === FILE_TYPE || row.type === CODE_TYPE)).length : 0,
   };
 }
 

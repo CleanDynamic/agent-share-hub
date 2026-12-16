@@ -62,55 +62,55 @@ Wrote iht.ts with 5 constants and 4 functions. Ran 238 estates; C-0147 owes £2,
 Step 6.2. planning-desk/iht-engine
 The desk's calculation engine and its tests.
 
-Step 7. src/engine/iht.ts
+Step 6.3. src/engine/iht.ts
 
-Step 8. Engine matches 40 worked cases
+Step 7. Engine matches 40 worked cases
 Runs iht.ts over 40 estates worked by hand by the desk's tax specialist
 Every tax figure matches to the pound
 
-Step 9. Property tests for the taper
+Step 8. Property tests for the taper
 Add property-based tests with fast-check: the residence band never rises as the estate grows; relief is never more than the qualifying value; moving a death across 6 April 2027 changes the estate by exactly the pension value.
 3 properties, 1,000 runs each, all pass.
 
-Step 10. Find the edge cases a banker will meet
+Step 9. Find the edge cases a banker will meet
 Read src/engine/iht.ts. List the estates where a banker's rough sum goes wrong: an estate over £2.35m with one residence band, a second death with both bands transferred, a pension that pushes an estate past the taper, farmland over £2.5m with a spouse's unused allowance. Write each as a failing test first.
 7 edge cases; 2 failed first (transferred residence band, the pension date) and pass now.
 
-Step 11. tests/edge-cases.test.ts
+Step 9.2. tests/edge-cases.test.ts
 
-Step 12. The seven-year gift timeline
+Step 10. The seven-year gift timeline
 Write src/engine/gifts.ts: taperFactor for 3 to 7 years, the £3,000 annual exemption with one year carried forward, and a timeline for each client in gift-ledger.csv showing when each gift falls out of the estate.
 gifts.ts with taper bands and the exemption; 612 gifts placed on 238 timelines.
 
-Step 13. src/engine/gifts.ts
+Step 10.2. src/engine/gifts.ts
 
-Step 14. Build the desk calculator as an artifact
+Step 11. Build the desk calculator as an artifact
 Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
 Built the artifact: two columns, a waterfall chart, the pension toggle and a one-page print view.
 
-Step 15. iht-desk-calculator.html
+Step 12. iht-desk-calculator.html
 The artifact, as published
 
-Step 16. Microsoft 365
+Step 13. Microsoft 365
 Save the printed summary as a PDF to the desk's client folder
 
-Step 17. A waterfall chart style the client can read
+Step 14. A waterfall chart style the client can read
 Draw a waterfall chart style for an estate summary: gross estate, reliefs, nil-rate band, residence band, charity, tax. Navy and stone on white, large numerals, no gradients, labels in sentence case.
 Four versions; the third chosen.
 
-Step 18. waterfall-style-3.png
+Step 15. waterfall-style-3.png
 The chosen chart style
 
-Step 19. Estate letter drafter
+Step 16. Estate letter drafter
 When a calculation is saved, draft a one-page letter that explains the figures to the client in plain English, lists each assumption, and ends with the line the compliance team requires. Never recommend an action.
 
-Step 20. Who reviews this estate
+Step 17. Who reviews this estate
 
-Step 21. Letters pass the compliance wording
+Step 18. Letters pass the compliance wording
 Twelve draft letters from the agent
 Each has the required line, no recommendation, every figure sourced
 
-Step 22. Second-line review with the tax team
+Step 19. Second-line review with the tax team
 Book thirty minutes with the tax specialist
 Walk through the 40 worked cases
 Sign off the letter wording

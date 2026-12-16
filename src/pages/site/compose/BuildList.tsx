@@ -89,7 +89,7 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, KIND_NAME, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, KIND_NAME, kindNameOf, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
@@ -904,7 +904,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const selected = props.selectedId === step.id || picked;
   const named = step.kind === "code" ? (step.filename ?? step.language ?? null) : null;
   // Every kind by its one name (`KIND_NAME`): a dataset or a repository sent with a prompt is not a "Prompt".
-  const kind = KIND_NAME[step.kind] ?? KIND_NAME.prompt;
+  const kind = (step.kind === "code" ? kindNameOf(step) : KIND_NAME[step.kind]) ?? KIND_NAME.prompt;
   /* BP-04: inside a step shown in full, this tile is shown in full too. */
   const full = useTileFull();
   return (

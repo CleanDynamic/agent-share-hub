@@ -4,7 +4,7 @@
    (`fileInk(order, theme)`), because it depends on the theme. */
 
 import type { EdgeTab } from "./edgeStack";
-import { KIND_NAME, stepLabel, stepTitle, type Step, type Use } from "./graph";
+import { KIND_NAME, kindNameOf, stepLabel, stepTitle, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
 import { stepsNote } from "./stepsNote";
 
@@ -118,7 +118,7 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
       key: `u-${use.node_id}`,
       id: use.node_id,
       name: tab.name,
-      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? KIND_NAME[tab.maker.kind] : use.kind === "tool" ? KIND_NAME.tool : KIND_NAME.file),
+      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : KIND_NAME.file),
       note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null,
       order: order.get(use.node_id) ?? 0,
       open: use.node_id,
@@ -134,7 +134,7 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   }
 
   const outputs: EdgeRow[] = [];
-  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: stepTitle(step), place: EDGES_COPY.place(step.number, KIND_NAME[step.kind]), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
+  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: stepTitle(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
   for (const piece of offered) {
     const users = new Map<string, string>();
     for (const user of all) {

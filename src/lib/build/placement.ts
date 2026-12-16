@@ -13,7 +13,7 @@
  *   Result                                           the build's result
  */
 
-import { attachmentOwners, builtSteps, buildSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
@@ -84,7 +84,7 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
       out.set(node.id, { sits: "unplaced" });
       continue;
     }
-    if (node.type === FILE_TYPE && node.parent_id === null) {
+    if ((node.type === FILE_TYPE || node.type === CODE_TYPE) && node.parent_id === null) {
       const made = madeByOf(node);
       if (made) out.set(node.id, { sits: "output", step: made });
       else if (owners.has(node.id)) out.set(node.id, { sits: "sent", step: owners.get(node.id) as string });
