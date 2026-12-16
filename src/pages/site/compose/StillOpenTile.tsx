@@ -3,6 +3,8 @@
    `Not still open`, and the tile says `Still open` in 12 `--label` under its title (the composer's tiles have no dashed treatment of
    their own for a gap, so no border is added). The mark is stored the way the disk stores a gap: `is_gap` and `payload.gap_problem`.
 
+   CM-04: marked, it also offers "Ask for help with this piece" (first), which starts a post the builder reviews; publishing posts nothing.
+
    PRESENTATIONAL. The caller writes (`onStillOpen`). The window opens from outside the menu, so closing the menu does not unmount it. */
 
 import { useState, type ReactNode } from "react";
@@ -20,6 +22,8 @@ export const STILL_OPEN_TILE_COPY = {
   edit: "Edit what's missing",
   take: "Not still open",
   line: "Still open",
+  /** CM-04: publishing no longer posts a mark; its builder asks for help with it. */
+  askHelp: "Ask for help with this piece",
 } as const;
 
 export interface StillOpenItem {
@@ -29,12 +33,13 @@ export interface StillOpenItem {
 }
 
 /** The menu items a tile offers, and the window they open. Absent `on`: no items, no window. */
-export function useStillOpenTile(step: Step, on?: (id: string, problem: string | null) => void): { items: StillOpenItem[]; dialog: ReactNode } {
+export function useStillOpenTile(step: Step, on?: (id: string, problem: string | null) => void, askHelp?: (id: string, problem: string) => void): { items: StillOpenItem[]; dialog: ReactNode } {
   const [asking, setAsking] = useState(false);
   if (!on) return { items: [], dialog: null };
   const marked = step.stillOpen !== undefined;
   const items: StillOpenItem[] = marked
     ? [
+        ...(askHelp ? [{ key: "askHelp", label: STILL_OPEN_TILE_COPY.askHelp, onSelect: () => askHelp(step.id, step.stillOpen ?? "") }] : []),
         { key: "edit", label: STILL_OPEN_TILE_COPY.edit, onSelect: () => setAsking(true) },
         { key: "take", label: STILL_OPEN_TILE_COPY.take, onSelect: () => on(step.id, null) },
       ]

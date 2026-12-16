@@ -44,9 +44,9 @@ export default function OpenBuildsFeedPage() {
   const mine = useQuery({ queryKey: mySpacesKey(viewerId), queryFn: listMySpaces, enabled: viewerId !== null });
   const pickedSpace = address.space ? (mine.data ?? []).find((space) => space.slug === address.space) ?? null : null;
   const feed = useInfiniteQuery({
-    queryKey: feedKey(address.scope, address.open, viewerId, pickedSpace?.id),
+    queryKey: feedKey(address.scope, address.open, viewerId, pickedSpace?.id, address.notAnswered),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => listPostCards({ scope: address.scope === "mine" && !pickedSpace ? "spaces" : "everyone", ...(pickedSpace ? { spaceId: pickedSpace.id } : null), stillOpen: address.open || undefined, offset: pageParam, limit: FEED_PAGE }),
+    queryFn: ({ pageParam }) => listPostCards({ scope: address.scope === "mine" && !pickedSpace ? "spaces" : "everyone", ...(pickedSpace ? { spaceId: pickedSpace.id } : null), requests: address.open || undefined, notAnswered: address.notAnswered || undefined, offset: pageParam, limit: FEED_PAGE }),
     getNextPageParam: (last) => last.next ?? undefined,
     placeholderData: keepPreviousData,
     // The key carries the reader: asked once the session is known, never once as nobody first.
@@ -102,6 +102,8 @@ export default function OpenBuildsFeedPage() {
             onScope={(scope) => move({ scope })}
             open={address.open}
             onOpen={(open) => move({ open })}
+            notAnswered={address.notAnswered}
+            onNotAnswered={(notAnswered) => move({ notAnswered })}
             space={address.space}
             onShow={(next) => move(next)}
             onPost={onPost}

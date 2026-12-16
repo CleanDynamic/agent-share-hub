@@ -23,6 +23,10 @@
 
    Mounted by `ComposeRoute` only while SANDBOX_COMPOSER_ENABLED is on. */
 
+import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
+import { createReply } from "@/lib/openbuilds/posts";
+import { listHelpRequests } from "@/lib/openbuilds/connections";
+import { helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
 import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -79,7 +83,6 @@ import { postFacts, publishChecklist, unpublishFailure, type ConfirmInput } from
 import { classificationLines } from "@/lib/classify/lines";
 import { allTiles, orderOf } from "@/lib/build/buildSelection";
 import { useComposePage } from "./ComposePage";
-import { stillOpenMarksOf } from "@/lib/openbuilds/stillOpenMarks";
 import type { PreviewMaker } from "@/components/post/PostPreview";
 import type { PostTab as PostTabImpl } from "./PostTab";
 import { useComposeThread } from "./useComposeThread";
@@ -283,8 +286,8 @@ const LeaveWindow = lazyWindow<ComponentProps<typeof LeaveWindowImpl>>(() => imp
 
 /** SV-18: the Add from Library window is its own chunk, fetched on hover or focus of Add › From Library and at idle. */
 const AddFromLibrary = lazy(() => import("./AddFromLibrary"));
+const PostingWindows = lazy(() => import("@/pages/site/openbuilds/PostingWindows"));
 /** SV-28 P7: Show setup prompt, its own chunk. */
-const StillOpenSpaces = lazy(() => import("./StillOpenSpaces").then((m) => ({ default: m.StillOpenSpaces })));
 const SetupPromptWindow = lazyWindow<ComponentProps<typeof SetupPromptWindowImpl>>(() => import("./SetupPromptWindow").then((m) => ({ default: m.SetupPromptWindow })), (p) => p.id !== null);
 
 /** SV-07 P2: what `insertSession` adds: a chat imported, an empty session started here, or a ready-made copy. */
@@ -314,7 +317,7 @@ function SandboxPageBody() {
   const announce = useAnnounce();
   /* CA-10 (CA-09 F10): the session library polls only while Sources is on screen (on a phone, while its sheet is open). */
   const [sourcesAnchor, sourcesOnScreen] = useOnScreen<HTMLDivElement>();
-  const { viewProps, missing, build, tree, ensureBuild, firstSession, nodes, sessions, prompts, compose, rebuild, buildId, rehydrate, stillOpenSpaces, flushTyped } = useComposePage({ sessionsActive: sourcesOnScreen });
+  const { viewProps, missing, build, tree, ensureBuild, firstSession, nodes, sessions, prompts, compose, rebuild, buildId, rehydrate, flushTyped } = useComposePage({ sessionsActive: sourcesOnScreen });
   usePageReady("composer", !buildId || Boolean(build));
   const navigate = useNavigate();
   /* CA-20: the build's one history: every change the maker makes is a step of it, CA-19's colour and link steps too. */
@@ -1379,6 +1382,26 @@ function SandboxPageBody() {
     prompts.setStillOpen(id, problem);
     afterWrite();
   };
+  /* CM-04: a marked tile's "Ask for help with this piece": Start a post with the step attached (a draft's step goes as a copy) and its
+     words as the first answer. Nothing is posted until the builder posts it. */
+  const [askingHelp, setAskingHelp] = useState<NewPostDraft | null>(null);
+  const onAskHelp = (id: string, problem: string) => {
+    if (buildId) setAskingHelp(helpDraftFor({ buildId, piece: { size: "step", nodeId: id }, problem }));
+  };
+  /* CM-04: the post keeps what it was given; "Share the updated version" adds a reply with the piece as it is now (a draft's, a copy). */
+  const shareUpdated = useCallback(
+    (size: "step" | "session" | "part", key: string, postId: string) => {
+      if (!buildId) return;
+      const attachment = size === "step" ? { kind: "step" as const, buildId, nodeId: key } : size === "session" ? { kind: "session" as const, buildId, sessionKey: key } : { kind: "part" as const, buildId, partKey: key };
+      void createReply({ parentId: postId, body: SHARE_UPDATED_BODY, attachments: [attachment] }).then(
+        () => toast(HELP_LINE_COPY.shared),
+        () => toast.error(HELP_LINE_COPY.shareFailed),
+      );
+    },
+    [buildId],
+  );
+  /* CM-04: the requests for help that attach this build's pieces, for the line under each. */
+  const helpRequests = useQuery({ queryKey: ["openbuilds", "listHelpRequests", buildId], queryFn: () => listHelpRequests(buildId as string), enabled: Boolean(buildId), staleTime: 60_000 });
   const [promptFor, setPromptFor] = useState<string | null>(null);
   const copySetup = (text: string) => void navigator.clipboard?.writeText(text).then(() => buildHistory.notify(DONE.setupCopied, { undo: false }), () => undefined);
   const onSetupPrompt = (id: string, how: "copy" | "show") =>
@@ -1960,10 +1983,6 @@ function SandboxPageBody() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unsent.version, unsent.entries, sourceSessionRows, steps, groups]);
-  /* UX-08 P1: the still-open marks publishing turns into topics, and the spaces the checklist's `In` control chose for them. */
-  const stillOpenCount = useMemo(() => stillOpenMarksOf(made, tree).length, [made, tree]);
-  const [stillOpenIn, setStillOpenIn] = useState<string[]>([]);
-  stillOpenSpaces.current = stillOpenIn;
   /** The pictures attached to prompts, for the publish check. */
   const attachedPictures = useMemo(() => {
     const visit = (list: readonly Step[]): Attachment[] => list.flatMap((step) => [...(step.attachments ?? []).filter((attachment) => attachment.kind === "picture" && attachment.mediaId), ...visit([...step.children, ...(step.sentWith ?? [])])]);
@@ -1990,9 +2009,8 @@ function SandboxPageBody() {
         cardFilled: !classificationCard.live || hasClassification(classificationCard.stored),
         unsent: unsentBoxes,
         empty: emptyToPublish,
-        opens: stillOpenCount,
       }),
-    [stillOpenCount, missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, secretBlockers, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
+    [missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, secretBlockers, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
   );
   /* CA-25 P2: what Confirm lists, read when it opens: the post as it stands, and the parts, sessions, tiles and files. */
   const confirmInput = useCallback(
@@ -3137,6 +3155,7 @@ function SandboxPageBody() {
         }}
       />
       <RemovedKeysProvider buildId={buildId}>
+      <HelpRequestsProvider requests={helpRequests.data} onShare={shareUpdated}>
       <PartRegistryProvider registry={registry}>
       <GroupLabelsProvider making={makingDrawn} onOpen={referenceActions.openGroup}>
       <DetailsReferencesProvider value={detailsRefs}>
@@ -3157,11 +3176,7 @@ function SandboxPageBody() {
         onPublish={onPublish}
         onUnpublish={unpublish}
         publishedAt={build?.published_at}
-        publish={{ checklist, pictures: attachedPictures, opensIn: stillOpenCount > 0 ? (
-            <Suspense fallback={null}>
-              <StillOpenSpaces selected={stillOpenIn} onChange={setStillOpenIn} />
-            </Suspense>
-          ) : undefined, prepare: preparePublish, confirm: confirmInput, onShowApps: showApps, onUnsent: onUnsentAction, onRemoveSession: (key) => void edits.onRemoveSessions([key], "keep") }}
+        publish={{ checklist, pictures: attachedPictures, prepare: preparePublish, confirm: confirmInput, onShowApps: showApps, onUnsent: onUnsentAction, onRemoveSession: (key) => void edits.onRemoveSessions([key], "keep") }}
         post={
           <PostTab
             thread={thread}
@@ -3243,6 +3258,7 @@ function SandboxPageBody() {
             onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
             onSetupPrompt={onSetupPrompt}
             onStillOpen={onStillOpen}
+            onAskHelp={onAskHelp}
             canNest={canNest}
             onMoveToSession={edits.onMoveTile}
             onKeepSentWith={(suggestion) => {
@@ -3365,6 +3381,7 @@ function SandboxPageBody() {
       </DetailsReferencesProvider>
       </GroupLabelsProvider>
       </PartRegistryProvider>
+      </HelpRequestsProvider>
       </RemovedKeysProvider>
       {library ? (
         <Suspense fallback={null}>
@@ -3517,6 +3534,18 @@ function SandboxPageBody() {
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}
       />
+      {askingHelp ? (
+        <Suspense fallback={null}>
+          <PostingWindows
+            window={{ kind: "post", draft: askingHelp }}
+            onClose={() => {
+              setAskingHelp(null);
+              void queryClient.invalidateQueries({ queryKey: ["openbuilds", "listHelpRequests", buildId] });
+            }}
+            onReopen={(win) => setAskingHelp(win.kind === "post" ? (win.draft ?? askingHelp) : askingHelp)}
+          />
+        </Suspense>
+      ) : null}
     </>
           </BuildSelectionContext.Provider>
         </BuildActionsContext.Provider>

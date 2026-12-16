@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
+import { HelpRequestLine } from "@/components/build/HelpRequestLine";
 import { PostControl } from "@/components/post/postControls";
 import { PieceView } from "@/components/build/PieceView";
 import { useAuth } from "@/contexts/AuthContext";
@@ -68,6 +69,8 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
         menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />
       </PostPieceActions>
+      {/* CM-04: the attached piece of a request for help says so, linked to the post with its state. */}
+      {piece.suggestion ? null : <HelpRequestLine size={size} id={size === "step" ? piece.nodeId : piece.pieceKey} />}
       {offerUse ? (
         <div>
           <PostControl to={`/compose/${piece.buildId}?use=${encodeURIComponent(replyUseId(piece.postId, piece.position))}`}>{USE_THIS_COPY.button}</PostControl>

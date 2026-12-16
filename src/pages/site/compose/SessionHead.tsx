@@ -8,6 +8,7 @@
    The head writes nothing. Its callbacks (`ops`) are the maker's; a reader's build page draws its own head. */
 
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { HelpRequestLine } from "@/components/build/HelpRequestLine";
 import { useRemovedKeysLine } from "./removedKeys";
 import { FindHit } from "@/components/build/FindHit";
 import { useAnnounce } from "./BuildAnnouncer";
@@ -341,6 +342,8 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
             {conversation}
           </span>
         ) : null}
+        {/* CM-04: a request for help attaches this session: the line, linked to the post with its state. */}
+        <HelpRequestLine size="session" id={session.key} />
         {/* CS-12: the connector took keys out of this session's import. */}
         {keysRemoved ? (
           <span data-testid="session-keys-removed" style={quiet(t.text2)}>

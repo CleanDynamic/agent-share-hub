@@ -6,8 +6,8 @@
 import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
 import { checkBeforeSending } from "./postCheck";
-import { kindTitleLive, readPostsWith } from "./postColumns";
-import type { PostKind } from "./postKind";
+import { carriesKind, kindTitleLive, readPostsWith } from "./postColumns";
+import { ANSWERABLE_KINDS, type PostKind } from "./postKind";
 import { storedWords } from "./kinds";
 import {
   ATTACHMENTS_EMBED,
@@ -33,8 +33,11 @@ export interface ListPostsOptions {
   spaceId?: string;
   /** everyone: every topic. following: the signed-in reader's own, the people they follow and the spaces they belong to. spaces (UX-05): only topics in the spaces the reader belongs to. */
   scope: PostScope;
-  /** Only posts still waiting for an answer. */
+  /** CM-04: Requests for help: root posts of the three kinds that ask for something (Discuss never). The old `stillOpen` is the same. */
+  requests?: boolean;
   stillOpen?: boolean;
+  /** CM-04: Not answered: requests for help the starter has not marked answered. On by itself or with `requests`. */
+  notAnswered?: boolean;
   /** UX-05: a moderator's read of a space: hidden topics come too (the database lets only moderators read them). */
   includeHidden?: boolean;
   offset?: number;
@@ -97,7 +100,10 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
     if (options.spaceId) query = query.eq("post_spaces.space_id", options.spaceId);
     if (mySpaceIds) query = query.in("post_spaces.space_id", mySpaceIds);
     if (authors) query = inMySpaces.length ? query.or(`author_id.in.(${authors.join(",")}),id.in.(${inMySpaces.join(",")})`) : query.in("author_id", authors);
-    if (options.stillOpen) query = query.eq("still_open", true);
+    // CM-04: by kind once the kinds are read; before the CM-03 migration, a request was a post marked still open.
+    const requests = Boolean(options.requests || options.stillOpen || options.notAnswered);
+    if (requests) query = carriesKind(columns) ? query.in("kind", [...ANSWERABLE_KINDS]) : query.eq("still_open", true);
+    if (options.notAnswered && carriesKind(columns)) query = query.is("answered_at", null);
     return query.order("created_at", { ascending: false }).range(from, from + limit - 1);
   });
   if (response.error) throw postLayerError("listPosts", response);
@@ -213,7 +219,8 @@ export function createPost(input: PostInput): Promise<string> {
       space_ids: unique(input.spaceIds ?? []),
       about_build_id: input.aboutBuildId ?? null,
       about_node_id: input.aboutNodeId ?? null,
-      still_open: input.stillOpen ?? false,
+      // CM-04 Part 5: with kinds live, a request is its kind and `still_open` is written false; it stays readable until CM-11.
+      still_open: live ? false : (input.stillOpen ?? false),
       tags: input.tags ?? [],
       mention_ids: unique(input.mentionIds ?? []),
     },

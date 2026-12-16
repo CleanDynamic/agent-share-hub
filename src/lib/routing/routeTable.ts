@@ -148,12 +148,12 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
     prefetch: async (_params, queryClient, { userId }) => {
       const [lib, model] = await Promise.all([import("@/lib/openbuilds"), import("@/pages/site/openbuilds/openBuildsFeedModel")]);
       const here = window.location.pathname === SITE_NAV.openbuilds ? window.location.search : "";
-      const { scope, open } = model.readFeedAddress(new URLSearchParams(here), userId !== null);
+      const { scope, open, notAnswered } = model.readFeedAddress(new URLSearchParams(here), userId !== null);
       await Promise.all([
         queryClient.prefetchInfiniteQuery({
-          queryKey: model.feedKey(scope, open, userId),
+          queryKey: model.feedKey(scope, open, userId, null, notAnswered),
           initialPageParam: 0,
-          queryFn: ({ pageParam }) => lib.listPostCards({ scope: scope === "mine" ? "spaces" : "everyone", stillOpen: open || undefined, offset: pageParam, limit: model.FEED_PAGE }),
+          queryFn: ({ pageParam }) => lib.listPostCards({ scope: scope === "mine" ? "spaces" : "everyone", requests: open || undefined, notAnswered: notAnswered || undefined, offset: pageParam, limit: model.FEED_PAGE }),
           getNextPageParam: (last) => last.next ?? undefined,
           staleTime: LIST_STALE_MS,
           pages: 1,

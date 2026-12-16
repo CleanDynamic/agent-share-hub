@@ -88,6 +88,7 @@ import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
 import { usedFooter } from "@/lib/build/useThis";
 import { checkHistoryLine, checkStatus, KIND_NAME, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
@@ -453,6 +454,8 @@ export interface BuildListProps {
   onLeaveUnplaced?: (fileId: string) => void;
   /** UX-08 P1: mark a step tile still open with what is missing, or (null) take the mark off. Absent: the menu offers neither. */
   onStillOpen?: (id: string, problem: string | null) => void;
+  /** CM-04: a tile marked still open offers "Ask for help with this piece", which starts a post with it attached. */
+  onAskHelp?: (id: string, problem: string) => void;
   /** SV-28 P7: an agent's or a team's setup prompt, copied or shown. */
   onSetupPrompt?: (id: string, how: "copy" | "show") => void;
   /** CA-04 P2: whether a tile can go inside a step (`nestRefusal` says no to none of it). */
@@ -1368,7 +1371,7 @@ function useRename(step: Step, props: BuildListProps) {
 function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun: string; index: number; last: boolean; props: BuildListProps; rename: ReturnType<typeof useRename> }) {
   const { phone } = props;
   const can = useCanMove(step.id, index, last);
-  const still = useStillOpenTile(step, props.onStillOpen);
+  const still = useStillOpenTile(step, props.onStillOpen, props.onAskHelp);
   if (props.reader) return <ReaderMenu step={step} noun={noun} phone={phone} />;
   return (
     <>
@@ -1547,6 +1550,16 @@ const STEP_USED = "Used";
 
 const withCounts = (facts: readonly string[], counts: string | null): readonly string[] => (counts ? [...facts.slice(0, 2), counts] : facts);
 
+/** CM-04: the step's help line, on a row of its own under the foot; nothing when no request attaches it. */
+function HelpStepLine({ id, indent }: { id: string; indent: number }) {
+  if (!useHelpRequest("step", id)) return null;
+  return (
+    <div style={{ display: "flex", marginTop: 4 }}>
+      <HelpRequestLine size="step" id={id} indent={indent} />
+    </div>
+  );
+}
+
 /**
  * The foot of every tile: its "Uses" chips, then one mono line of at most three counted facts with at most one link. "Send
  * with the step above" shares that line, so a tile that can take it needs no row of its own.
@@ -1569,6 +1582,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
       <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
+      {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
+      {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
     </>
   );
 }
@@ -1630,7 +1645,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const cardRef = useCardRef(step.id, nest.setRef);
   const takesDrops = Boolean(props.fine && props.onDropOnStep);
   const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
-  const still = useStillOpenTile(step, props.onStillOpen);
+  const still = useStillOpenTile(step, props.onStillOpen, props.onAskHelp);
   const showText = useShows("text");
   const titleStyle = useTitleStyle();
   /* BP-04 (BP README Decision 4): on the build page a step can be shown in full in place: every line, with its line breaks. */

@@ -8,7 +8,7 @@ import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
-import { kindLine } from "@/lib/openbuilds/postKind";
+import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
@@ -112,6 +112,11 @@ export interface PostCardData {
   text: string;
   attachments: CardAttachment[];
   stillOpen: boolean;
+  /**
+   * CM-04: the state line under a request for help: Not answered, or Answered and who marked it (the starter: only they can). Absent
+   * on Discuss, on replies, and where the card does not know (`stillOpen` then keeps its old line).
+   */
+  state?: { answered: boolean; by: string } | null;
   tags: string[];
   replies: { count: number; people: { id: string; name: string; avatarUrl: string | null }[]; detail: string; to: string } | null;
   pinned: boolean;
@@ -281,6 +286,15 @@ export interface CardContext {
   strip?: boolean;
 }
 
+/** "Maya" from "Maya Chen": the state line names the starter as the reference does. */
+export const firstName = (name: string): string => name.trim().split(/\s+/)[0] || name;
+
+/** CM-04: the state line's words. */
+export const STATE_COPY = {
+  notAnswered: "Not answered",
+  answered: (by: string) => `Answered · ${by} marked it`,
+} as const;
+
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
   const { heading, text } = splitPost(post);
@@ -303,6 +317,7 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
     text,
     attachments,
     stillOpen: post.stillOpen,
+    state: isHelpRequest(post) ? { answered: Boolean(post.answeredAt), by: firstName(name) } : null,
     tags: post.tags,
     replies: context.strip !== false && post.replyCount > 0 ? { count: post.replyCount, people: digest?.people ?? [], detail: repliesDetail(digest, context.now), to: href } : null,
     pinned: post.pinnedBy !== null,

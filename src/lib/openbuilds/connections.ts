@@ -2,6 +2,7 @@
 
 import { readCardExtras, type CardExtras } from "./cardWork";
 import { readPostsWith } from "./postColumns";
+import { isHelpRequest } from "./postKind";
 import { AUTHOR_EMBED, ATTACHMENTS_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
 
 export interface PostsAbout {
@@ -91,10 +92,51 @@ export interface TopicsAbout {
   stepReplies: Map<string, { count: number; rootId: string }>;
   /** Whether the maker lets other people start a topic from the build (builds.allow_as_post_source). */
   allowsTopics: boolean;
+  /** CM-04: the requests for help that attach each piece, by `helpKey`. */
+  helpRequests: HelpRequests;
+}
+
+/* ── CM-04: requests for help, by the piece they attach ── */
+
+export type HelpSize = "step" | "session" | "part";
+export interface HelpRequest {
+  postId: string;
+  answered: boolean;
+  createdAt: string;
+}
+/** `"step:<node id>"`, `"session:<key>"`, `"part:<key>"`, each with its request posts, oldest first. */
+export type HelpRequests = ReadonlyMap<string, readonly HelpRequest[]>;
+export const helpKey = (size: HelpSize, key: string): string => `${size}:${key}`;
+
+/** One attachment row of the started-from read: the piece it names and the post it is in. */
+export interface PieceRow {
+  kind: string;
+  node_id: string | null;
+  part_key: string | null;
+  session_key: string | null;
+  post: Post;
+}
+
+/**
+ * Each step, session and part that a request for help attaches, with those posts, once each, oldest first. A reference and a
+ * draft's snapshot both keep the piece's ids, so both count. A post of Discuss, or a reply, is not a request.
+ */
+export function helpRequestsOf(rows: readonly PieceRow[]): Map<string, HelpRequest[]> {
+  const out = new Map<string, HelpRequest[]>();
+  for (const row of rows) {
+    if (!isHelpRequest(row.post) || row.post.hiddenBy) continue;
+    const key = row.kind === "step" && row.node_id ? helpKey("step", row.node_id) : row.kind === "session" && row.session_key ? helpKey("session", row.session_key) : row.kind === "part" && row.part_key ? helpKey("part", row.part_key) : null;
+    if (!key) continue;
+    const list = out.get(key) ?? [];
+    if (!list.some((one) => one.postId === row.post.id)) list.push({ postId: row.post.id, answered: Boolean(row.post.answeredAt), createdAt: row.post.createdAt });
+    out.set(key, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return out;
 }
 
 /** The started-from read: root posts attaching the build, the post embedded with what a row names. */
-const startedSelect = (columns: string) => `post_id, post:openbuild_posts!inner(${columns}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
+const startedSelect = (columns: string) => `post_id, kind, node_id, part_key, session_key, post:openbuild_posts!inner(${columns}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
 
 /** Replies about each step, and the topic that holds most of them. */
 export function stepRepliesOf(posts: readonly Post[]): Map<string, { count: number; rootId: string }> {
@@ -122,9 +164,31 @@ export function stepRepliesOf(posts: readonly Post[]): Map<string, { count: numb
 export function stillOpenTopicsByNode(topics: readonly Post[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const topic of [...topics].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    if (topic.parentId === null && topic.stillOpen && topic.aboutNodeId && !out.has(topic.aboutNodeId)) out.set(topic.aboutNodeId, topic.id);
+    // CM-04: a request for help by its kind (`still_open` is no longer written once kinds are live).
+    if (topic.parentId === null && isHelpRequest(topic) && topic.aboutNodeId && !out.has(topic.aboutNodeId)) out.set(topic.aboutNodeId, topic.id);
   }
   return out;
+}
+
+/** CM-04: on a request's own page: each piece its root post attaches, with that post and its state (the page's own read of it). */
+export function helpRequestsOfPost(post: Pick<Post, "id" | "kind" | "parentId" | "stillOpen" | "createdAt" | "attachments">, answered: boolean): Map<string, HelpRequest[]> {
+  if (!isHelpRequest(post)) return new Map();
+  const one = { postId: post.id, answered, createdAt: post.createdAt };
+  const out = new Map<string, HelpRequest[]>();
+  for (const attachment of post.attachments) {
+    if (attachment.snapshot && (attachment.snapshot as { suggestion?: unknown }).suggestion === true) continue;
+    const key = attachment.kind === "step" && attachment.nodeId ? helpKey("step", attachment.nodeId) : attachment.kind === "session" && attachment.sessionKey ? helpKey("session", attachment.sessionKey) : attachment.kind === "part" && attachment.partKey ? helpKey("part", attachment.partKey) : null;
+    if (key) out.set(key, [one]);
+  }
+  return out;
+}
+
+/** CM-04: the composer's read: the requests for help that attach this build's pieces (a draft's included). One request. */
+export async function listHelpRequests(buildId: string): Promise<HelpRequests> {
+  const started = await readPostsWith((columns) => db.from("post_attachments").select(startedSelect(columns)).eq("build_id", buildId).is("post.parent_id", null).is("post.hidden_by", null).limit(ABOUT_POSTS_LIMIT));
+  if (started.error) throw postLayerError("listHelpRequests", started);
+  const rows = ((started.data ?? []) as unknown as (Omit<PieceRow, "post"> & { post: PostRow | null })[]).flatMap((row) => (row.post ? [{ ...row, post: toPost(row.post) }] : []));
+  return helpRequestsOf(rows);
 }
 
 /** Everything the build page says about where the build is discussed: three requests, started together, one round. */
@@ -137,7 +201,8 @@ export async function listTopicsAbout(buildId: string): Promise<TopicsAbout> {
   if (started.error) throw postLayerError("listTopicsAbout", started);
   if (allow.error) throw postLayerError("listTopicsAbout", allow);
 
-  const startedPosts = ((started.data ?? []) as unknown as { post: PostRow | null }[]).flatMap((row) => (row.post ? [toPost(row.post)] : []));
+  const startedRows = ((started.data ?? []) as unknown as (Omit<PieceRow, "post"> & { post: PostRow | null })[]).flatMap((row) => (row.post ? [{ ...row, post: toPost(row.post) }] : []));
+  const startedPosts = startedRows.map((row) => row.post);
   const roots = about.posts.filter((post) => post.parentId === null);
   const seen = new Set<string>();
   const topics = [...roots, ...startedPosts]
@@ -150,6 +215,7 @@ export async function listTopicsAbout(buildId: string): Promise<TopicsAbout> {
     startedCount: unique(startedPosts.map((post) => post.id)).length,
     stepReplies: stepRepliesOf(about.posts),
     allowsTopics: (allow.data as { allow_as_post_source?: boolean } | null)?.allow_as_post_source !== false,
+    helpRequests: helpRequestsOf(startedRows),
   };
 }
 
