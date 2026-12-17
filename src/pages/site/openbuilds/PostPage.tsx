@@ -548,6 +548,7 @@ export default function PostPage() {
         // CM-10: who runs it, not who made it.
         madeBy: spaceMeta(crowd) || null,
         description: crowd.space.description,
+        info: crowd.about?.info ?? [],
         joined: crowd.role !== "none" ? true : crowd.space.whoCanPost === "invite" ? null : false,
         onJoin: () => void join(true),
         onLeave: () => void join(false),
