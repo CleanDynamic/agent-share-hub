@@ -128,7 +128,8 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
       usedInIds: [],
     });
   }
-  for (const tile of sentOf(step)) {
+  // WD-13 (Decision 19): code in a manual step was written by hand there; it is the step's Code section, not something sent in.
+  for (const tile of step.kind === "manual" ? [] : sentOf(step)) {
     if (inputs.some((row) => row.id === tile.id)) continue;
     inputs.push({ key: `u-${tile.id}`, id: tile.id, name: stepTitle(tile), place: EDGES_COPY.place(tile.number, KIND_NAME[tile.kind]), note: stepLabel(tile.number), order: order.get(tile.id) ?? 0, open: tile.id, sent: true, how: step.kind === "check" ? EDGES_COPY.testCase : EDGES_COPY.sentWith, usedIn: [], usedInIds: [] });
   }

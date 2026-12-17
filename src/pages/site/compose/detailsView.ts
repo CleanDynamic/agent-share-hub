@@ -9,6 +9,7 @@ import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
+  CODE_TYPE,
   FILE_TYPE,
   groupKey,
   groupKind,
@@ -55,6 +56,7 @@ import { evalChoicesOf } from "@/lib/build/comparison";
 import { testsChoicesOf } from "@/lib/build/placement";
 import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
 import { lineCount } from "./codeModel";
+import { codeInsideOf, earlierChoicesOf, manualCodeOf } from "@/lib/build/codeInside";
 import type { BuildFacts } from "@/lib/build/tileSections";
 import { shortDate, type SourceFile, type SourceSession } from "./sourcesModel";
 
@@ -180,6 +182,7 @@ function manualView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
+    ...(step.kind === "manual" && manualCodeOf(ctx.tree, step.id).length > 0 ? { code: manualCodeOf(ctx.tree, step.id) } : null),
   };
 }
 
@@ -201,6 +204,34 @@ function codeView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>):
     options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
+    ...(codeInsideOf(ctx.tree, step.id) ? { inside: codeInsideOf(ctx.tree, step.id) as NonNullable<ReturnType<typeof codeInsideOf>>, earlierChoices: earlierChoicesOf(ctx.tree, step.id) } : null),
+  };
+}
+
+/** WD-13 Part 2: code a step made is its output, not a step: it opens as the code it is. */
+function madeCodeView(node: NodeTree, ctx: ViewContext): CodeView | null {
+  const inside = codeInsideOf(ctx.tree, node.id);
+  if (!inside || inside.role !== "made") return null;
+  const payload = payloadOf(node);
+  const source = typeof payload.source === "string" ? payload.source : "";
+  return {
+    kind: "code",
+    id: node.id,
+    number: inside.number,
+    title: node.title,
+    defaultTitle: inside.name,
+    language: typeof payload.language === "string" ? payload.language : null,
+    filename: typeof payload.filename === "string" ? payload.filename : null,
+    source,
+    lines: lineCount(source),
+    tool: null,
+    model: null,
+    uses: [],
+    options: [],
+    goesInto: [],
+    makes: [],
+    inside,
+    earlierChoices: earlierChoicesOf(ctx.tree, node.id),
   };
 }
 
@@ -516,6 +547,7 @@ function resolveBase(ctx: ViewContext): DetailsView | null {
   if (source) return sessionView(source, ctx);
 
   const node = ctx.tree.find((candidate) => candidate.id === id && candidate.parent_id === null);
+  if (node?.type === CODE_TYPE) return madeCodeView(node, ctx);
   if (node?.type === FILE_TYPE) return fileView(node, ctx);
   if (node?.type === TOOL_TYPE) return toolView(node, ctx);
   if (node?.type === RESULT_TYPE) return resultView(node, ctx);

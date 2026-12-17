@@ -18,6 +18,9 @@ import { AddAgentDialog } from "./AddAgentDialog";
 import { AddTeamDialog } from "./AddTeamDialog";
 import { AddCheckDialog } from "./AddCheckDialog";
 import { AddCodeDialog } from "./AddCodeDialog";
+import { CodeInsideDialog } from "./CodeInsideDialog";
+import { ManualCodeBlock } from "./ManualCodeBlock";
+import { CODE_INSIDE_COPY } from "@/lib/build/codeInside";
 import { AddDatasetDialog } from "./AddDatasetDialog";
 import type { DatasetPatch } from "./datasetDraft";
 import { AddRetrievalDialog } from "./AddRetrievalDialog";
@@ -45,6 +48,8 @@ import {
   agentCurrent,
   checkCurrent,
   codeCurrent,
+  codeInsideCurrent,
+  saveCodeInside,
   datasetDraftOf,
   editEyebrow,
   editName,
@@ -98,7 +103,9 @@ function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: 
   const { steps, groups, onNavigate } = useContext(EditPlace);
   const id = "id" in view ? view.id : null;
   const step = steps && id ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
-  const place = step && groups ? windowPlaceLineOf(step, groups) || undefined : undefined;
+  // WD-13: code a step made is its output, not a step: its place line is the step that made it.
+  const owner = !step && view.kind === "code" && view.inside?.ownerId && steps ? windowOrder(steps).find((candidate) => candidate.id === view.inside?.ownerId) : undefined;
+  const place = (step ?? owner) && groups ? windowPlaceLineOf((step ?? owner) as Step, groups) || undefined : undefined;
   const near = steps && id && step && onNavigate ? windowNeighboursOf(steps, id) : null;
   const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => onNavigate?.(to.id) } : null);
   return { id: id ?? undefined, title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
@@ -217,6 +224,7 @@ function ManualEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
         },
         after: () => (
           <>
+            <ManualCodeBlock view={view} phone={phone} handlers={h} />
             {inputs(view, h, phone, true)}
             <RuntimeBlocks view={view} phone={phone} handlers={h} />
           </>
@@ -226,7 +234,40 @@ function ManualEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & 
   );
 }
 
-function CodeEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"code"> }) {
+/** WD-13: code sent with a prompt, made by one, or written by hand. A code prompt keeps the Add code window. */
+function CodeInsideEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"code"> }) {
+  const head = useEditHead(view);
+  const { onNavigate } = useContext(EditPlace);
+  const { h, flush, discard } = useEditing(handlers, onClose, view);
+  const inside = view.inside as NonNullable<typeof view.inside>;
+  return (
+    <CodeInsideDialog
+      open
+      onOpenChange={discard}
+      inside={inside}
+      seed={codeInsideCurrent(view)}
+      earlierChoices={view.earlierChoices}
+      onOpen={onNavigate}
+      edit={{
+        ...head,
+        eyebrow: [inside.number, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
+        // Made code sits beside its step, not in the List's order: no neighbours.
+        nav: inside.role === "made" ? null : head.nav,
+        onSave: (input) => {
+          saveCodeInside(view, input, h);
+          flush();
+        },
+        after: () => <RuntimeBlocks view={view} phone={false} handlers={h} />,
+      }}
+    />
+  );
+}
+
+function CodeEdit(props: TileEditDialogProps & { view: V<"code"> }) {
+  return props.view.inside && props.view.inside.role !== "prompt" ? <CodeInsideEdit {...props} /> : <CodePromptEdit {...props} />;
+}
+
+function CodePromptEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"code"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);

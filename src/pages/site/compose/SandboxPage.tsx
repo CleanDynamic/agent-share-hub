@@ -2825,6 +2825,11 @@ function SandboxPageBody() {
       actions.removeTile(id);
       afterWrite();
     },
+    /* WD-13 Part 3: "Attach code" on a manual step's window opens Add code aimed at that step. */
+    onAttachCode: (manualId) => {
+      setCodePlace({ role: "manual", stepId: manualId, stepNumber: steps.find((candidate) => candidate.id === manualId)?.number ?? null });
+      setAddCodeOpen(true);
+    },
     onAddTeamAgent: (teamId, input) => {
       void prompts.addAgentOrTeam({ ...input, kind: "agent", parentId: teamId }).then((id) => id && afterWrite());
     },

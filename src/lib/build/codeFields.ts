@@ -75,6 +75,9 @@ registerCleaners("code", {
     return true;
   },
   repo_ref: cleanRepoRef,
+  /** WD-13: the build's own code or file this was taken from ("From an earlier step"), and which part of the file it is. */
+  from_node: lineCleaner("The step it came from", 80),
+  part_note: lineCleaner("The part of the file", CODE_LINE_MAX),
   needs: lineCleaner("What it needs", CODE_LINE_MAX),
   how_used: lineCleaner("How it was used", CODE_LINE_MAX),
   what_happened: lineCleaner("What happened", CODE_LINE_MAX),
