@@ -63,7 +63,7 @@ import {
   type HomeSinceRow,
   type HomePublished,
   STILL_OPEN_HREF,
-  STILL_OPEN_PHRASE,
+  REQUESTS_COPY,
   type StillOpenScope,
 } from "./homeModel";
 import type { HomeReplyGroup, HomeTopicPost } from "./homeTopics";
@@ -659,17 +659,17 @@ function Feed(props: HomeViewProps & { line?: ReactNode }) {
 
 /* ═════════ the right panel ═════════ */
 
-/** UX-08 P3: what is still open: the topics that are still waiting for a piece, in the reader's spaces (or all of OpenBuilds when signed out). */
+/** UX-08 P3, CM-11: Requests for help: the posts still waiting for help, in the reader's spaces (or all of OpenBuilds when signed out). */
 export function RequestsSection({ requests, scope = "spaces" }: { requests: HomeViewProps["requests"]; scope?: StillOpenScope }) {
   return (
     <PageState
       read={readOfLoadable(requests)}
       thing="posts"
-      region="Still open"
-      skeleton={<SectionBones rows={3} height={56} what="open posts" />}
-      frame={sectionFrame("Still open", <SectionHead title={requests.status === "ready" && requests.data.length > 0 ? `${requests.data.length} ${STILL_OPEN_PHRASE[scope]}` : "Still open"} to={STILL_OPEN_HREF} openName="OpenBuilds" headingLevel={2} />)}
+      region={REQUESTS_COPY.title}
+      skeleton={<SectionBones rows={3} height={56} what="requests for help" />}
+      frame={sectionFrame(REQUESTS_COPY.title, <SectionHead title={REQUESTS_COPY.row[scope]} to={STILL_OPEN_HREF} openName="OpenBuilds" headingLevel={2} />)}
       style={SECTION_NOTE}
-      empty={{ when: () => requests.status === "ready" && requests.data.length === 0, line: "Nothing is still open right now." }}
+      empty={{ when: () => requests.status === "ready" && requests.data.length === 0, line: REQUESTS_COPY.empty }}
     >
       {() =>
         requests.status === "ready" &&

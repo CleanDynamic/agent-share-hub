@@ -100,7 +100,7 @@ describe("HomeView · the three columns", () => {
 
   it("heads each section by its fact", () => {
     mount();
-    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "2 posted builds", "3 open in your spaces"]) {
+    for (const name of ["2 rebuilds of your builds", "36 drafts", "8 sessions", "2 posted builds", "Requests for help in My spaces"]) {
       expect(screen.getByRole("heading", { level: 2, name }), name).toBeTruthy();
     }
     expect(within(screen.getByRole("complementary", { name: "Your studio" })).getAllByRole("heading", { level: 2 })).toHaveLength(4);
@@ -238,7 +238,7 @@ describe("HomeView · states", () => {
   it("G9: one region failing keeps the others; every region failing is one state for the page", () => {
     const failed = { status: "error" as const, onRetry: vi.fn(), error: { message: "boom" } };
     const { unmount } = mount({ requests: failed }, "populated");
-    expect(screen.getByRole("alert", { name: "Still open" }).textContent).toContain("Couldn't load posts. Try again.");
+    expect(screen.getByRole("alert", { name: "Requests for help" }).textContent).toContain("Couldn't load posts. Try again.");
     expect(screen.getByTestId("home-feed")).toBeTruthy();
     unmount();
     mount({ pageFailed: [readOf("error"), readOf("error")] }, "populated");

@@ -90,6 +90,8 @@ export const KIND_WORDS = {
   draftScope: "You are sharing this step only. The rest of your draft stays private.",
   where: "Where",
   space: "Space",
+  /** CM-11: no home space: the post shows in All posts only (was "Everyone"). */
+  noSpace: "All posts",
   spaceNote: (name: string) => `Started from ${name}. One home space; the post can be linked from others.`,
   aboutWork: "About this work",
   tools: "Tools",
@@ -107,6 +109,8 @@ export const KIND_WORDS = {
   start: "Start a post",
   eyebrow: "OpenBuilds",
   place: (space: string) => `Posting in ${space}`,
+  /** CM-11: the place line with no home space. */
+  placeNone: "Posting to All posts",
   post_button: "Post",
   needKind: "Choose what you would like to do.",
   needTitle: "Say what your post is about.",

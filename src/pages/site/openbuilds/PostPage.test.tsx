@@ -175,7 +175,7 @@ describe("the post page", () => {
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
     expect(screen.getAllByTestId("reply-box")).toHaveLength(1);
-    const thread = screen.getByRole("region", { name: "Thread" });
+    const thread = screen.getByRole("region", { name: "Replies" });
     expect(within(thread).queryAllByTestId("reply").some((reply) => within(reply).queryByTestId("reply-box"))).toBe(false);
 
     const [kit] = screen.getAllByTestId("reply");

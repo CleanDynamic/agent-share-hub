@@ -46,7 +46,7 @@ describe("UX-07 P2: the empty rule", () => {
   it("shows the maker the control alone", () => {
     const onStart = vi.fn();
     mount(<DiscussedSection counts={{ topics: 0, replies: 0, started: 0 }} rows={[]} isMaker onStart={onStart} />);
-    const section = screen.getByRole("region", { name: "Discussed in OpenBuilds" });
+    const section = screen.getByRole("region", { name: "Discussions about this build" });
     expect(within(section).queryAllByRole("listitem")).toHaveLength(0);
     fireEvent.click(within(section).getByRole("button", { name: START_TOPIC }));
     expect(onStart).toHaveBeenCalled();
@@ -56,7 +56,7 @@ describe("UX-07 P2: the empty rule", () => {
 describe("UX-07 P2: the rows", () => {
   it("draws five rows, then Show all opens the rest in place", () => {
     mount(<DiscussedSection counts={{ topics: 7, replies: 0, started: 0 }} rows={rows(7)} isMaker={false} />);
-    const section = screen.getByRole("region", { name: "Discussed in OpenBuilds" });
+    const section = screen.getByRole("region", { name: "Discussions about this build" });
     expect(within(section).getAllByRole("listitem")).toHaveLength(DISCUSSED_ROWS);
     expect(within(section).getByRole("link", { name: "Topic 1" }).getAttribute("href")).toBe("/openbuilds/topics/t0");
     expect(within(section).getAllByText("@maya · in Claude Code · 6 replies")).toHaveLength(5);

@@ -100,10 +100,10 @@ describe("OpenBuildsFeedPage", () => {
     expect(screen.queryByText(/members?\b/)).toBeNull();
   });
 
-  it("switching to Everyone, Requests for help and Not answered changes the address, and a default value leaves it (CM-04)", async () => {
+  it("switching to All posts, Requests for help and Not answered changes the address, and a default value leaves it (CM-04)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Can anyone make the scorer faster?" });
-    fireEvent.click(screen.getByRole("tab", { name: "Everyone" }));
+    fireEvent.click(screen.getByRole("tab", { name: "All posts" }));
     await waitFor(() => expect(where).toBe("?scope=everyone"));
     fireEvent.click(screen.getByRole("button", { name: "Requests for help" }));
     await waitFor(() => expect(where).toBe("?scope=everyone&open=1"));
@@ -113,7 +113,7 @@ describe("OpenBuildsFeedPage", () => {
     await waitFor(() => expect(listPostCards).toHaveBeenLastCalledWith({ scope: "everyone", requests: true, notAnswered: true, offset: 0, limit: 20 }));
     fireEvent.click(screen.getByRole("button", { name: "All posts" }));
     await waitFor(() => expect(where).toBe("?scope=everyone"));
-    fireEvent.click(screen.getByRole("tab", { name: "Your spaces" }));
+    fireEvent.click(screen.getByRole("tab", { name: "My spaces" }));
     await waitFor(() => expect(where).toBe(""));
   });
 
@@ -122,7 +122,7 @@ describe("OpenBuildsFeedPage", () => {
     await screen.findByRole("heading", { name: "Can anyone make the scorer faster?" });
     let release: (value: unknown) => void = () => undefined;
     listPostCards.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
-    fireEvent.click(screen.getByRole("tab", { name: "Everyone" }));
+    fireEvent.click(screen.getByRole("tab", { name: "All posts" }));
     await waitFor(() => expect(listPostCards).toHaveBeenCalledTimes(2));
     expect(screen.getByRole("heading", { name: "Can anyone make the scorer faster?" })).toBeInTheDocument();
     release(cards(post("p2", "Another post")));

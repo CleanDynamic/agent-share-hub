@@ -279,7 +279,7 @@ test.describe("G14: every field has a programmatic label", () => {
 
   test("the new-post window", async ({ page }) => {
     await open(page, "/openbuilds", true);
-    await page.getByRole("button", { name: "Post", exact: true }).first().click();
+    await page.getByRole("button", { name: "Start a post", exact: true }).first().click();
     await expect(page.getByRole("radio", { name: /^Ask for help/ })).toBeVisible();
     await page.getByRole("radio", { name: /^Ask for help/ }).check();
     await expect(page.locator("#np-title")).toBeVisible();
@@ -312,7 +312,7 @@ test.describe("G15: a submit that ends in an error", () => {
   // CM-03: Start a post cannot be sent empty. Post waits, and the footer names what is missing, so there is no submit to refuse.
   test("the start-a-post window, nothing chosen: Post waits and the footer says what is needed", async ({ page }) => {
     await open(page, "/openbuilds", true);
-    await page.getByRole("button", { name: "Post", exact: true }).first().click();
+    await page.getByRole("button", { name: "Start a post", exact: true }).first().click();
     const window = page.getByRole("dialog");
     await expect(window.getByRole("radio", { name: /^Ask for help/ })).toBeVisible();
     await expect(window.getByRole("button", { name: "Post", exact: true })).toBeDisabled();

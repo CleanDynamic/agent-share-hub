@@ -227,7 +227,7 @@ export function PostView(view: PostViewProps) {
           {view.sharedWork}
         </div>
       ) : (
-        <div role="region" aria-label="Thread">
+        <div role="region" aria-label="Replies">
           {view.answerNote ? <div style={{ paddingBottom: 12 }}>{view.answerNote}</div> : null}
           {view.thread.filter ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: `1px solid ${t.hairline}` }}>

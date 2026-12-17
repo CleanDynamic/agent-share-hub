@@ -293,6 +293,8 @@ export const firstName = (name: string): string => name.trim().split(/\s+/)[0] |
 export const STATE_COPY = {
   notAnswered: "Not answered",
   answered: (by: string) => `Answered · ${by} marked it`,
+  /** CM-11: under the step a request for help is about (was "Still open"). */
+  requested: "Help requested for this step",
 } as const;
 
 /** A post as the card draws it. */

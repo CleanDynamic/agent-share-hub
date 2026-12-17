@@ -76,7 +76,7 @@ describe("OpenBuildsFeedView", () => {
     expect(container.querySelector('[data-slot="page-breadcrumb"]')).toBeNull();
   });
 
-  it("opens the centre panel with its one line at 15 in Text 2 and the one primary, Post", () => {
+  it("opens the centre panel with its one line at 15 in Text 2 and the one primary, Start a post", () => {
     atWidth(1440);
     const view = props();
     render(
@@ -85,10 +85,10 @@ describe("OpenBuildsFeedView", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { level: 1, name: "OpenBuilds" })).toBeInTheDocument();
-    const line = screen.getByText("Post anything, reply with anything. Spaces are made and run by the people in them.");
+    const line = screen.getByText("Ask for help, compare approaches and share work with other builders.");
     expect(line.style.fontSize).toBe("15px");
     expect(line.closest("section")).toHaveAttribute("aria-label", "Feed");
-    expect(within(screen.getByRole("region", { name: "Feed" })).getByText("Post")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Feed" })).getByText("Start a post")).toBeInTheDocument();
     const primary = document.querySelectorAll('[data-visual-slot="btn-primary"]');
     expect(primary).toHaveLength(1);
     fireEvent.click(primary[0] as HTMLElement);
@@ -127,7 +127,7 @@ describe("OpenBuildsFeedView", () => {
       </MemoryRouter>,
     );
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Your spaces", "Everyone"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["My spaces", "All posts"]);
     fireEvent.click(tabs[1]);
     expect(view.onScope).toHaveBeenCalledWith("everyone");
     const group = screen.getByRole("group", { name: "Show" });
@@ -137,7 +137,7 @@ describe("OpenBuildsFeedView", () => {
     expect(view.onOpen).toHaveBeenCalledWith(true);
     fireEvent.click(within(group).getByRole("button", { name: "Not answered" }));
     expect(view.onNotAnswered).toHaveBeenCalledWith(true);
-    expect(screen.getByText("Newest first")).toBeInTheDocument();
+    expect(screen.getByText("Newest first, by when posted")).toBeInTheDocument();
   });
 
   it("draws one card per post, 8 apart, and Show more when there is another page", () => {
@@ -152,7 +152,7 @@ describe("OpenBuildsFeedView", () => {
     expect(onMore).toHaveBeenCalled();
   });
 
-  it("empty Your spaces: Nothing new in your spaces, and See everyone", () => {
+  it("empty My spaces: Nothing new in My spaces, and See all posts", () => {
     atWidth(1440);
     const view = props({ posts: { read: readOf("ready"), items: [] } });
     render(
@@ -160,12 +160,12 @@ describe("OpenBuildsFeedView", () => {
         <OpenBuildsFeedView {...view} />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Nothing new in your spaces.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "See everyone" }));
+    expect(screen.getByText("Nothing new in My spaces.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See all posts" }));
     expect(view.onScope).toHaveBeenCalledWith("everyone");
   });
 
-  it("empty Everyone: No posts yet, and Post", () => {
+  it("empty All posts: No posts yet, and Start a post", () => {
     atWidth(1440);
     const view = props({ scope: "everyone", posts: { read: readOf("ready"), items: [] } });
     render(
@@ -174,7 +174,7 @@ describe("OpenBuildsFeedView", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("No posts yet.")).toBeInTheDocument();
-    fireEvent.click(within(screen.getByText("No posts yet.").parentElement as HTMLElement).getByRole("button", { name: "Post" }));
+    fireEvent.click(within(screen.getByText("No posts yet.").parentElement as HTMLElement).getByRole("button", { name: "Start a post" }));
     expect(view.onPost).toHaveBeenCalled();
   });
 
@@ -204,18 +204,18 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.queryByRole("heading", { name: /\d+ spaces?/ })).toBeNull();
   });
 
-  it("from 761 to 1100: the left panel goes, All your spaces is a menu above the feed", () => {
+  it("from 761 to 1100: the left panel goes, All my spaces is a menu above the feed", () => {
     atWidth(1024);
     draw();
     expect(screen.queryByRole("region", { name: "My spaces" })).toBeNull();
-    expect(screen.getByRole("button", { name: "All your spaces" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All my spaces" })).toBeInTheDocument();
   });
 
   it("on a phone (prompt 20): the tabs, the spaces as pills after All with Find spaces last, the posts, and no round button of its own (29d: the frame's create button is the one)", () => {
     atWidth(390);
     draw();
     expect(screen.queryByRole("region", { name: "My spaces" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "All your spaces" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "All my spaces" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Most new posts this week" })).toBeNull();
     const pills = within(screen.getByRole("group", { name: "Show" })).getAllByRole("button");
     expect(pills.slice(0, 3).map((pill) => pill.textContent)).toEqual(["All posts", "Requests for help", "Not answered"]);
@@ -223,11 +223,11 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.queryByTestId("round-post-button")).toBeNull();
   });
 
-  it("on a phone (29f): one 44 row under the header with the reader's avatar at 32 and \"Post anything\", opening the post window", () => {
+  it("on a phone (29f): one 44 row under the header with the reader's avatar at 32 and \"Start a post\", opening the post window", () => {
     atWidth(390);
     const onPost = vi.fn();
     draw({ onPost, viewer: { id: "u1", name: "Maya Okafor", avatarUrl: null } });
-    const box = screen.getByRole("button", { name: "Post anything" });
+    const box = screen.getByRole("button", { name: "Start a post" });
     expect(box.style.minHeight).toBe("44px");
     expect(box.style.fontSize).toBe("17px");
     expect((box.querySelector('[data-ui="avatar"]') as HTMLElement).style.width).toBe("32px");

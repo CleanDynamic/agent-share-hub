@@ -25,7 +25,7 @@ for (const size of SIZES) {
       await page.goto("/openbuilds/spaces/apps-and-coding");
       await expect(page.getByRole("heading", { level: 1, name: "Apps and coding" })).toBeVisible({ timeout: 30_000 });
 
-      await page.getByRole("button", { name: "Post here" }).first().click();
+      await page.getByRole("button", { name: "Start a post" }).first().click();
       const window = page.getByRole("dialog", { name: "Start a post" });
       const words = `I set ANTHROPIC_API_KEY=${FAKE_KEY} on Vercel and it still redirects.`;
       await window.getByRole("radio", { name: /^Ask for help/ }).check();
@@ -54,7 +54,7 @@ for (const size of SIZES) {
       await expect(page.getByRole("heading", { level: 1, name: "Apps and coding" })).toBeVisible({ timeout: 30_000 });
 
       world.checkHold.armed = true;
-      await page.getByRole("button", { name: "Post here" }).first().click();
+      await page.getByRole("button", { name: "Start a post" }).first().click();
       const window = page.getByRole("dialog", { name: "Start a post" });
       await window.getByRole("radio", { name: /^Ask for help/ }).check();
       await window.getByRole("textbox", { name: "What is your post about?" }).fill("Where do Redirect URLs live?");

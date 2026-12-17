@@ -197,7 +197,7 @@ export function panelSections(state: PanelState): FilterSection[] {
     const options = state.patterns.map((entry) => ({ key: entry.value, label: PATTERN_LABEL[entry.value], count: entry.count, checked: state.pattern === entry.value }));
     sections.push({ kind: "word", id: "pattern", name: "Patterns", group: "Structure", order: state.order, value: state.pattern ? PATTERN_LABEL[state.pattern] : "Any", options: inOrder(options, state.order) });
   }
-  sections.push({ kind: "word", id: "open", name: "Still open", group: "OpenBuilds", order: "az", value: state.open ? "Has one" : "Any", options: [{ key: "open", label: "Has a still-open post", count: 0, checked: state.open }] });
+  sections.push({ kind: "word", id: "open", name: "Requests for help", group: "OpenBuilds", order: "az", value: state.open ? "Has one" : "Any", options: [{ key: "open", label: "Has a request for help", count: 0, checked: state.open }] });
   /* BF-07 (A4, A5): within each group a checklist with nothing to choose follows the rest. Nothing else reorders, and nothing a
      reader does moves a filter: holding a value is not a place. */
   const empty = (section: FilterSection) => (section.kind === "word" && section.options.length === 0 ? 1 : 0);
@@ -222,7 +222,7 @@ export function activeChips(params: GalleryParams): TableChip[] {
   if (params.tool) chips.push({ key: "tool", name: HARNESS_LABEL, value: toolFor(params.tool)?.name ?? params.tool });
   for (const shape of params.shapes ?? []) chips.push({ key: `shape:${shape}`, name: "Shape", value: shapeWord(shape) });
   if (params.pattern) chips.push({ key: "pattern", name: "Patterns", value: PATTERN_LABEL[params.pattern] });
-  if (params.open) chips.push({ key: "open", name: "Still open", value: "Has one" });
+  if (params.open) chips.push({ key: "open", name: "Requests for help", value: "Has one" });
   const model = params.model ? modelById(params.model) : null;
   if (model) chips.push({ key: "model", name: "Model", value: model.name });
   for (const key of RANGE_KEYS) {
@@ -696,7 +696,7 @@ export function tableFooter(total: number | null, rows: readonly TableRowView[])
 
 /* ── the head and the lenses ── */
 
-export const LENS_LABEL: Record<GalleryLens, string> = { all: "All", rebuilt: "Rebuilt", unsolved: "Still open" };
+export const LENS_LABEL: Record<GalleryLens, string> = { all: "All", rebuilt: "Rebuilt", unsolved: "Requests for help" };
 
 /** BF-12 (B4): the Sort menu's choice: the column's first step, descending, from no sort at all. */
 export function sortedBy(params: GalleryParams, column: ColumnId, allLoaded: boolean): GalleryParams {

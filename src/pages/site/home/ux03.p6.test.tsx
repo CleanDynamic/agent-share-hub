@@ -76,13 +76,13 @@ describe("Home hides what has nothing to show", () => {
   it("with an open post, the right panel shows it and not the posted builds", () => {
     width = 1000;
     mount({ ...NOTHING, requests: { status: "ready", data: [{ id: "r1", title: "Make it work offline", detail: "@maya · in Bakery site", href: "/bounties/r1/solve" }] } });
-    expect(headings(room())).toEqual(["1 open in your spaces"]);
+    expect(headings(room())).toEqual(["Requests for help in My spaces"]);
     expect(screen.queryByRole("region", { name: "Your posted builds" })).toBeNull();
   });
 
   it("signed out, says across OpenBuilds and has no posted builds", () => {
     mount({ published: { status: "signed-out" }, onCopyLink, stillOpenScope: "everyone" }, "populated");
-    expect(headings(room())).toEqual(["3 open across OpenBuilds"]);
+    expect(headings(room())).toEqual(["Requests for help across OpenBuilds"]);
     expect(screen.queryByRole("region", { name: "Your posted builds" })).toBeNull();
   });
 });

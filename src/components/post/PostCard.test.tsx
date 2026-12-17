@@ -148,7 +148,7 @@ describe("PostCard", () => {
     expect(work.textContent).not.toContain("Claude Code");
     const open = document.querySelector('[data-ui="dashed-slot"]') as HTMLElement;
     expect(open.textContent).toContain("Step 4 · Prompt");
-    expect(open.textContent).toContain("Still open");
+    expect(open.textContent).toContain("Help requested for this step");
   });
 
   it("draws a step, a session and a part", () => {

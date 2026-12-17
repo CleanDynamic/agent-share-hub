@@ -2,7 +2,7 @@
 
    The header carries OpenBuilds as the current item, so the page's h1 is for screen readers only. Three panels
    (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed "My spaces"; in the
-   centre the one line and Post, the Your spaces / Everyone tabs, the All posts / Requests for help / Not answered chips with "Newest first" at the right,
+   centre the one line and Start a post, the My spaces / All posts tabs, the All posts / Requests for help / Not answered chips with "Newest first" at the right,
    then the topic cards 8 apart; the right panel holds Your threads and Waiting for a first reply (CM-09), once following is live. From 761 to 1100 the left panel
    goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column. */
 
@@ -90,10 +90,22 @@ export interface OpenBuildsFeedViewProps {
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, ...extra });
 const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-/** CM-01: the left panel is headed by its name, never by a count. */
-const SPACES_HEADING = "My spaces";
-/** CM-10: the way to every space, and to proposing one. */
-const FIND_SPACES = "Find spaces";
+/** CM-11: the feed's words (the CM series README's table). */
+export const FEED_COPY = {
+  /** CM-01: the left panel is headed by its name, never by a count. */
+  spaces: "My spaces",
+  /** CM-10: the way to every space, and to proposing one. */
+  findSpaces: "Find spaces",
+  start: "Start a post",
+  tabs: { mine: "My spaces", everyone: "All posts" },
+  allMine: "All my spaces",
+  quietMine: "Nothing new in My spaces.",
+  seeAll: "See all posts",
+  none: "No posts yet.",
+  order: "Newest first, by when posted",
+} as const;
+const SPACES_HEADING = FEED_COPY.spaces;
+const FIND_SPACES = FEED_COPY.findSpaces;
 
 /** One of the reader's spaces: the name 15/600, "3 new" 13 in Text 2 at the right (hidden at zero); a Card fill under a fine pointer. */
 function SpaceLink({ to, children, fresh }: { to: string; children: string; fresh?: number }) {
@@ -126,7 +138,7 @@ function YourSpaces({ view }: { view: OpenBuildsFeedViewProps }) {
   return (
     <section aria-label={SPACES_HEADING} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <SectionHead title={SPACES_HEADING} headingLevel={2} />
-      <PageState read={spaces.read} thing="your spaces" region="Your spaces" skeleton={null} style={{ padding: "0 16px" }}>
+      <PageState read={spaces.read} thing="your spaces" region={FEED_COPY.spaces} skeleton={null} style={{ padding: "0 16px" }}>
         {() => (
           <div>
             {spaces.rows.map((row) => (
@@ -178,8 +190,8 @@ function Posts({ view, phone = false }: { view: OpenBuildsFeedViewProps; phone?:
       empty={{
         when: () => posts.items.length === 0,
         ...(view.scope === "mine"
-          ? { line: "Nothing new in your spaces.", action: { label: "See everyone", onClick: () => view.onScope("everyone") } }
-          : { line: "No posts yet.", action: { label: "Post", onClick: view.onPost } }),
+          ? { line: FEED_COPY.quietMine, action: { label: FEED_COPY.seeAll, onClick: () => view.onScope("everyone") } }
+          : { line: FEED_COPY.none, action: { label: FEED_COPY.start, onClick: view.onPost } }),
       }}
     >
       {() => <PostList items={posts.items} more={posts.more} phone={phone} />}
@@ -238,7 +250,7 @@ function PhonePostBox({ onPost, viewer }: { onPost: () => void; viewer?: FeedVie
     <button
       type="button"
       data-testid="phone-post-box"
-      aria-label="Post anything"
+      aria-label={FEED_COPY.start}
       aria-haspopup="dialog"
       onClick={onPost}
       {...handlers}
@@ -251,7 +263,7 @@ function PhonePostBox({ onPost, viewer }: { onPost: () => void; viewer?: FeedVie
           <MobileIcon name="account" size={16} />
         </span>
       )}
-      <span>Post anything</span>
+      <span>{FEED_COPY.start}</span>
     </button>
   );
 }
@@ -262,8 +274,8 @@ function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
   useHideBarsOnScroll(false);
   const hidden = useBarsHidden();
   const tabs: readonly { value: FeedScope; label: string }[] = [
-    { value: "mine", label: "Your spaces" },
-    { value: "everyone", label: "Everyone" },
+    { value: "mine", label: FEED_COPY.tabs.mine },
+    { value: "everyone", label: FEED_COPY.tabs.everyone },
   ];
   const pills = [
     { value: "all", label: SHOW_COPY.all },
@@ -307,15 +319,15 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
   const phone = useIsPhone();
   if (phone) return <PhoneFeed view={view} />;
   const tabs: readonly { value: FeedScope; label: string }[] = [
-    { value: "mine", label: "Your spaces" },
-    { value: "everyone", label: "Everyone" },
+    { value: "mine", label: FEED_COPY.tabs.mine },
+    { value: "everyone", label: FEED_COPY.tabs.everyone },
   ];
 
   const menu: ReactNode =
     layout !== "three" && view.signedIn ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <PostControl>All your spaces</PostControl>
+          <PostControl>{FEED_COPY.allMine}</PostControl>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           {view.spaces.rows.map((row) => (
@@ -330,11 +342,11 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
 
   const centre = (
     <div>
-      <FeedIntro post={<PostPrimary onClick={view.onPost}>Post</PostPrimary>} />
+      <FeedIntro post={<PostPrimary onClick={view.onPost}>{FEED_COPY.start}</PostPrimary>} />
       {view.signedIn ? <TextTabs tabs={tabs} value={view.scope} onChange={view.onScope} label="Posts from" fill /> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "12px 16px" }}>
         <ShowChips view={view} phone={phone} />
-        <span style={words(13, t.label)}>Newest first</span>
+        <span style={words(13, t.label)}>{FEED_COPY.order}</span>
       </div>
       {menu ? <div style={{ padding: "0 16px 12px" }}>{menu}</div> : null}
       <Posts view={view} />

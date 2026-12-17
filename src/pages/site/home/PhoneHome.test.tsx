@@ -62,7 +62,7 @@ describe("PhoneHome", () => {
     mount({ requests: { status: "ready", data: [{ id: "a", title: "A", detail: "", href: "/x" }, { id: "b", title: "B", detail: "", href: "/y" }] } });
     const rows = screen.getAllByTestId("home-open-row");
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain("2 open in your spaces");
+    expect(rows[0].textContent).toContain("Requests for help in My spaces");
     expect(rows[0].getAttribute("href")).toBe("/openbuilds?open=1");
   });
 

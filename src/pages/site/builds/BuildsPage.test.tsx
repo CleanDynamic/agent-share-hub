@@ -632,7 +632,7 @@ describe("BF-02 one Clear all", () => {
     it(`removing a chip in ${view} drops only that filter and keeps the view`, async () => {
       renderAt(`/builds?view=${view}&f=field%3Alaw&open=1`);
       const chips = await screen.findByRole("group", { name: "Active filters" });
-      fireEvent.click(within(chips).getByRole("button", { name: /^Remove filter Still open/ }));
+      fireEvent.click(within(chips).getByRole("button", { name: /^Remove filter Requests for help/ }));
       await waitFor(() => expect(address).toBe(`/builds?view=${view}&f=field%3Alaw`));
     });
   }

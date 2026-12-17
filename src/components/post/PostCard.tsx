@@ -121,12 +121,11 @@ function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: E
       <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>Build</div>
       <div style={{ ...plain, marginTop: 2, fontSize: 15, fontWeight: 600, lineHeight: "20px", overflowWrap: "anywhere" }}>{attachment.title}</div>
       {facts ? <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>{facts}</div> : null}
-      <StepStripTiles tiles={attachment.tiles} openLabel="Still open" margin="8px 0 0" onPick={onPickTile} renderTile={renderTile} />
+      <StepStripTiles tiles={attachment.tiles} openLabel={STATE_COPY.requested} margin="8px 0 0" onPick={onPickTile} renderTile={renderTile} />
     </div>
   );
 }
 
-/** One attachment as the card draws it. The New post window draws the same, with a way to mark a step of a build still open. */
 /** A topic's pictures and videos, exactly as a build's posts draw them: the post media grid, opening full size in the viewer. Nothing here is drawn another way. */
 export function PicturesBlock({ pictures, build }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[]; /** The one build the post attaches: its Map comes last. */ build?: { slug: string; title: string } | null }) {
   const nodes = pictures.map((picture) => ({ type: "postMedia", attrs: { mediaId: picture.path, w: null, h: null, alt: "", crop: null, aspect: null, zoom: null, warn: [], width: 100, caption: "" } }));

@@ -60,8 +60,8 @@ describe("UX-08 P3 · stillOpenRows", () => {
 describe("UX-08 P3 · Home's Still open section", () => {
   it("populated: headed by its fact, the chevron to /openbuilds?open=1, a row per post", () => {
     mount({ requests: { status: "ready", data: stillOpenRows(POSTS) }, stillOpenScope: "spaces" });
-    const section = screen.getByRole("region", { name: "Still open" });
-    expect(within(section).getByRole("heading", { level: 2, name: "3 open in your spaces" })).toBeTruthy();
+    const section = screen.getByRole("region", { name: "Requests for help" });
+    expect(within(section).getByRole("heading", { level: 2, name: "Requests for help in My spaces" })).toBeTruthy();
     expect(within(section).queryByText("In your spaces")).toBeNull();
     expect(within(section).getByRole("link", { name: "Open OpenBuilds" }).getAttribute("href")).toBe(STILL_OPEN_HREF);
     expect(STILL_OPEN_HREF).toBe("/openbuilds?open=1");
@@ -76,14 +76,14 @@ describe("UX-08 P3 · Home's Still open section", () => {
 
   it("signed out: the heading says open across OpenBuilds", () => {
     mount({ requests: { status: "ready", data: stillOpenRows(POSTS) }, stillOpenScope: "everyone" });
-    const section = screen.getByRole("region", { name: "Still open" });
-    expect(within(section).getByRole("heading", { level: 2, name: "3 open across OpenBuilds" })).toBeTruthy();
+    const section = screen.getByRole("region", { name: "Requests for help" });
+    expect(within(section).getByRole("heading", { level: 2, name: "Requests for help across OpenBuilds" })).toBeTruthy();
     expect(within(section).queryByText("Across OpenBuilds")).toBeNull();
   });
 
   it("empty: the section is not drawn", () => {
     mount({ requests: { status: "ready", data: [] } });
-    expect(screen.queryByRole("region", { name: "Still open" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Still open" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Requests for help" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Requests for help" })).toBeNull();
   });
 });
