@@ -10,7 +10,6 @@ import { borderFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 
 import { ModalForm, ModalShell } from "./ModalFrame";
-import { OpenRequestDialog } from "./OpenRequestDialog";
 import { ConfirmDialog } from "./referencePieces";
 import { LAYER } from "./layers";
 import { WINDOW_TOP } from "./modalRecipes";
@@ -141,15 +140,14 @@ describe("modal pieces", () => {
 describe("where every editor window stands", () => {
   const placed = (el: HTMLElement) => el.getAttribute("style") ?? "";
 
-  it("puts a tile's window, Mark still open and a confirmation in one place, 440 wide, each on its layer", () => {
+  it("puts a tile's window and a confirmation in one place, 440 wide, each on its layer", () => {
     render(
       <ModalShell open onOpenChange={() => undefined} title="Add a tool" subtitle="External app the model used" testId="tile-window">
         <span />
       </ModalShell>,
     );
-    render(<OpenRequestDialog open title="Still open: Session 2" onClose={() => undefined} onSubmit={() => undefined} />);
     render(<ConfirmDialog open title="Clear all colours and links?" body="Removes them." action="Clear all" onConfirm={() => undefined} onCancel={() => undefined} testId="confirm-window" />);
-    const windows: [string, number][] = [["tile-window", LAYER.window], ["open-request-dialog", LAYER.window], ["confirm-window", LAYER.confirm]];
+    const windows: [string, number][] = [["tile-window", LAYER.window], ["confirm-window", LAYER.confirm]];
     for (const [id, layer] of windows) {
       const style = placed(screen.getByTestId(id));
       expect(style, id).toContain(`top: ${WINDOW_TOP}px`);
@@ -163,17 +161,6 @@ describe("where every editor window stands", () => {
   it("orders the layers: windows, the prompt window, confirmations, menus, the notepad, the notice", () => {
     const order = [LAYER.window, LAYER.promptWindow, LAYER.confirm, LAYER.floating, LAYER.floatingOver, LAYER.notepad, LAYER.notice];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-  });
-
-  it("says nothing is missing until Mark still open is pressed empty, then says what to write", () => {
-    const onSubmit = vi.fn();
-    render(<OpenRequestDialog open title="Still open: Session 2" onClose={() => undefined} onSubmit={onSubmit} />);
-    fireEvent.click(screen.getByRole("button", { name: "Mark still open" }));
-    expect(screen.getByRole("alert").textContent).toBe("Say what's missing.");
-    expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole("textbox", { name: "What's missing" }), { target: { value: "  Deploy the worker " } });
-    fireEvent.click(screen.getByRole("button", { name: "Mark still open" }));
-    expect(onSubmit).toHaveBeenCalledWith("Deploy the worker");
   });
 });
 

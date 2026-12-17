@@ -16,7 +16,6 @@ vi.mock("@/lib/openbuilds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/openbuilds")>()),
   listPostCards: (options: unknown) => listPostCards(options),
   listMySpaces: async () => [{ id: "s1", slug: "claude-code", name: "Claude Code", whoCanPost: "anyone", role: "member" }],
-  listBusySpaces: async () => [],
   listRecentPostTimes: async () => ({}),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" }, loading: false }) }));

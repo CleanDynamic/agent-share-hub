@@ -13,7 +13,8 @@ import { currentUserId } from "@/lib/social/types";
 
 import { readCardWork, type CardWork } from "./cardWork";
 import { signEntryMedia } from "./media";
-import type { SpaceCrowd } from "./spacesFeed";
+import { readSpaceStaff, readSpacesWith } from "./spaceRoles";
+import { crowdOf, type SpaceCrowd } from "./spacesFeed";
 import { SPACE_COLUMNS, db, postLayerError, toSpace, unique, type Post, type PostThread, type SpaceRow } from "./types";
 
 /** The post and every reply under it, the post first, then the replies in the order they are held. */
@@ -89,19 +90,15 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
 }
 
 
-/** A space by its id with its maker's handle, moderators and the reader's role: the same answer as getSpaceCrowd, in one round. */
+/** A space by its id with its maker's handle, who runs and moderates it and the reader's role: the same answer as getSpaceCrowd. */
 export async function readSpaceCrowd(spaceId: string, viewerId: string | null): Promise<SpaceCrowd | null> {
-  const [found, moderators, mine] = await Promise.all([
-    db.from("spaces").select(`${SPACE_COLUMNS}, creator:profiles!spaces_creator_id_fkey(username)`).eq("id", spaceId).limit(1).maybeSingle(),
-    db.from("space_members").select("user_id, role, profile:profiles(username, display_name, avatar_url)").eq("space_id", spaceId).eq("role", "moderator").limit(20),
+  const [found, staff, mine] = await Promise.all([
+    readSpacesWith((columns) => db.from("spaces").select(`${columns}, creator:profiles!spaces_creator_id_fkey(username)`).eq("id", spaceId).limit(1).maybeSingle()),
+    readSpaceStaff(spaceId),
     viewerId ? db.from("space_members").select("user_id").eq("space_id", spaceId).eq("user_id", viewerId).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const response of [found, moderators, mine]) if (response.error) throw postLayerError("readSpaceCrowd", response);
+  for (const response of [found, mine]) if (response.error) throw postLayerError("readSpaceCrowd", response);
   const row = found.data as unknown as (SpaceRow & { creator?: { username: string | null } | null }) | null;
   if (!row) return null;
-  const space = toSpace(row);
-  type MemberRow = { user_id: string; profile?: { username: string | null; display_name: string | null; avatar_url: string | null } | null };
-  const people = ((moderators.data ?? []) as unknown as MemberRow[]).map((member) => ({ id: member.user_id, handle: member.profile?.username ?? null, name: member.profile?.display_name ?? null, avatarUrl: member.profile?.avatar_url ?? null }));
-  const role: SpaceCrowd["role"] = !viewerId ? "none" : people.some((person) => person.id === viewerId) || space.creatorId === viewerId ? "moderator" : mine.data ? "member" : "none";
-  return { space, creator: { id: space.creatorId, handle: row.creator?.username ?? null }, moderators: people, role };
+  return crowdOf(row, row.creator?.username ?? null, staff, Boolean(mine.data), viewerId);
 }

@@ -16,7 +16,7 @@ import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
-import { getSpaceCrowd, hidePost, joinSpace, listPostCards, pinPost, unhidePost, unpinPost, type CardsPage } from "@/lib/openbuilds";
+import { getSpaceCrowd, hidePost, joinSpace, listFoundSpaces, listHiddenWork, listPostCards, listSpaceRedirects, movePost, pinPost, spaceExtrasLive, unhidePost, unpinPost, type CardsPage } from "@/lib/openbuilds";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { PlaceholderTitle } from "@/components/pagestate/PlaceholderTitle";
@@ -25,13 +25,16 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { FEED_PAGE, markSeen, mySpacesKey } from "./openBuildsFeedModel";
 import type { FeedItem } from "./OpenBuildsFeedView";
 import type { PostingWindow } from "./PostingWindows";
-import { ORDER_LINE, readSpaceTab, spaceCrowdKey, spaceMeta, spacePostsKey, spaceSearch } from "./spaceModel";
+import { ORDER_LINE, SPACE_COPY, foundSpacesKey, readSpaceTab, spaceCrowdKey, spaceDay, spaceMeta, spacePostsKey, spaceRedirectsKey, spaceSearch } from "./spaceModel";
+import { hiddenWorkKey, spaceSharedWorkOf } from "./sharedWork";
 import { SpaceView } from "./SpaceView";
 import { PostControl } from "@/components/post/postControls";
 import { screenError } from "@/lib/auth/authMessages";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
+/* CM-11: the Settings tab's form, loaded the first time the tab opens. */
+const SpaceSettings = lazy(() => import("./SpaceSettings"));
 
 type Patch = { pinned?: boolean; hidden?: { by: string; reason: string | null } | null };
 
@@ -60,6 +63,12 @@ export default function SpacePage() {
     placeholderData: keepPreviousData,
     enabled: space !== null,
   });
+
+  /* CM-10: the posts moved out of this space, the other spaces a moderator can move one to, and the pieces a moderator hid. */
+  const redirects = useQuery({ queryKey: spaceRedirectsKey(space?.id ?? ""), queryFn: () => listSpaceRedirects(space!.id), enabled: space !== null });
+  const others = useQuery({ queryKey: foundSpacesKey, queryFn: listFoundSpaces, enabled: moderator && crowd.data?.about != null });
+  const feedIds = (feed.data?.pages ?? []).flatMap((page) => page.posts.map((post) => post.id));
+  const hiddenWork = useQuery({ queryKey: ["posts", "listHiddenWork", ...feedIds], queryFn: () => listHiddenWork(feedIds), enabled: viewerId !== null && feedIds.length > 0 && spaceExtrasLive() === true });
 
   const arriving = authLoading || crowd.isPending || (space !== null && feed.isPending);
   useEffect(() => {
@@ -121,9 +130,21 @@ export default function SpacePage() {
     }
   };
 
+  const moveOut = async (postId: string, spaceId: string, reason: string) => {
+    try {
+      await movePost(postId, spaceId, reason);
+      void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
+      void qc.invalidateQueries({ queryKey: spaceRedirectsKey(space?.id ?? "") });
+    } catch (error) {
+      reportError(error, { source: "openbuilds", context: "movePost" });
+      toast.error(screenError(error, SAVE_FAILED, false));
+    }
+  };
+
   /* ── the view's props ── */
 
-  const handles = new Map((crowd.data?.moderators ?? []).map((person) => [person.id, person.handle]));
+  /* The people who run the space hide posts too (CM-11, Miles' answer 4): their handle is said as a moderator's is. */
+  const handles = new Map([...(crowd.data?.runners ?? []), ...(crowd.data?.moderators ?? [])].map((person) => [person.id, person.handle]));
   const pages = feed.data?.pages ?? [];
   const posts = pages.flatMap((page) => page.posts.map((post) => ({ post, extras: page.extras })));
   const view = space?.defaultView === "wall" ? ("shared" as const) : ("thread" as const);
@@ -144,10 +165,29 @@ export default function SpacePage() {
             onUnpin: () => void moderate(post.id, { pinned: false }, { pinned: true }, () => unpinPost(post.id)),
             onHide: (reason: string) => void moderate(post.id, { hidden: { by: viewerId ?? "", reason: reason || null } }, { hidden: null }, () => hidePost(post.id, reason || undefined)),
             onUnhide: () => void moderate(post.id, { hidden: null }, { hidden: { by: post.hiddenBy ?? "", reason: post.hiddenReason } }, () => unhidePost(post.id)),
+            ...(others.data && others.data.length > 1
+              ? {
+                  move: {
+                    spaces: others.data.filter((entry) => entry.space.id !== space?.id).map((entry) => ({ id: entry.space.id, name: entry.space.name })),
+                    onMove: (spaceId: string, reason: string) => void moveOut(post.id, spaceId, reason),
+                  },
+                }
+              : null),
           }
         : undefined,
     };
   });
+
+  const hiddenSet = new Set((hiddenWork.data ?? []).map((entry) => hiddenWorkKey(entry.postId, entry.position)));
+  const shared = spaceSharedWorkOf(
+    posts.filter(({ post }) => post.hiddenBy === null).map(({ post, extras }) => ({ post: { ...post, replies: [] }, extras: { work: extras.work, facts: new Map() } })),
+    now,
+    hiddenSet,
+  );
+  const about = crowd.data?.about ?? null;
+  /* CM-10: the people who run the space, and its moderators once CM-10 is applied (they keep its information). */
+  const canSettings = Boolean(crowd.data && (crowd.data.runs || (crowd.data.role === "moderator" && about !== null)));
+  const created = crowd.data ? SPACE_COPY.about.created(crowd.data.creator.handle ? `@${crowd.data.creator.handle}` : "someone", spaceDay(crowd.data.space.createdAt)) : null;
 
   /* G4, G7: failed, or not found only when the server answered that there is no such space. */
   if (!arriving && (crowd.isError || !crowd.data)) {
@@ -170,11 +210,23 @@ export default function SpacePage() {
           orderLine={ORDER_LINE}
           rules={space.rules}
           role={crowd.data.role}
-          tab={tab}
+          whoCanPost={space.whoCanPost}
+          canSettings={canSettings}
+          settingsPanel={
+            canSettings && tab === "settings" ? (
+              <Suspense fallback={null}>
+                <SpaceSettings slug={space.slug} />
+              </Suspense>
+            ) : null
+          }
+          info={about?.info ?? null}
+          about={{ examples: about?.examples ?? [], notFor: about?.notFor ?? "", created }}
+          shared={shared}
+          redirects={redirects.data ?? []}
+          tab={tab === "settings" && !canSettings ? "posts" : tab}
           onTab={(next) => setParams(spaceSearch(params, next), { replace: true })}
           onJoin={() => void join()}
           onPost={() => setWin({ kind: "post", spaceSlug: space.slug })}
-          onSettings={() => setWin({ kind: "settings", slug: space.slug })}
           posts={{ status: feed.isError ? "error" : "ready", items, onRetry: () => void feed.refetch(), read: feed, more: feed.hasNextPage ? { loading: feed.isFetchingNextPage, onMore: () => void feed.fetchNextPage() } : undefined }}
         />
       )}

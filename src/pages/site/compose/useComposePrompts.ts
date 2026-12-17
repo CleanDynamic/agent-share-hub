@@ -87,7 +87,6 @@ import {
   setExtras,
   setNodeColour,
   setNodeBoxTitles,
-  setStillOpen,
   setNodeFields,
   setInstructions,
   setManualFields,
@@ -307,8 +306,6 @@ export interface ComposePrompts {
   setColour: (id: string, colour: string | null) => void;
   /** Synth 09: the titles of a tile's text boxes, by box name, merged over what it had; a blank title takes one off. */
   setBoxTitles: (id: string, titles: Record<string, string>) => Promise<void>;
-  /** UX-08 P1: mark a step tile still open with what is missing, or (null) take the mark off. */
-  setStillOpen: (id: string, problem: string | null) => void;
   /** UI-P66: take a node out of an agent or a team. */
   removeInside: (id: string) => void;
   /** A prompt's attachments in a new order (File node ids). */
@@ -803,7 +800,6 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the fields. Try again.", (node) => setNodeFields(node, fields));
   const setColour = (id: string, colour: string | null) => void writeStep(id, "Couldn't save the colour. Try again.", (node) => setNodeColour(node, colour));
   const setBoxTitles = (id: string, titles: Record<string, string>) => writeStep(id, "Couldn't save the box titles. Try again.", (node) => setNodeBoxTitles(node, titles));
-  const setStillOpenOf = (id: string, problem: string | null) => void writeStep(id, "Couldn't save Still open. Try again.", (node) => setStillOpen(node, problem));
 
   const removeInside = (id: string) => {
     void attempt("Couldn't remove the step. Try again.", async () => {
@@ -1178,5 +1174,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, setStillOpen: setStillOpenOf, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf };
 }

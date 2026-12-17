@@ -93,7 +93,7 @@ describe("NewPostWindow", () => {
     draw();
     expect(await screen.findByRole("dialog", { name: "Start a post" })).toBeInTheDocument();
     expect(screen.getByTestId("modal-eyebrow")).toHaveTextContent("OpenBuilds");
-    expect(screen.getByTestId("modal-place")).toHaveTextContent("Posting in Everyone");
+    expect(screen.getByTestId("modal-place")).toHaveTextContent("Posting to All posts");
     const kinds = screen.getAllByRole("radio");
     expect(kinds.map((kind) => kind.closest("label")?.textContent)).toEqual([
       "Ask for helpGet unstuck on something you're making.",
@@ -213,13 +213,13 @@ describe("NewPostWindow", () => {
     expect((createPost.mock.calls[0][0] as { body: string }).body).toMatch(/\n\nPlease explain any technical terms\.$/);
   });
 
-  it("has one home space, prefilled from the space it was opened from, and Everyone is allowed", async () => {
+  it("has one home space, prefilled from the space it was opened from, and All posts is allowed", async () => {
     draw({ spaceSlug: "claude-code" });
     expect(await screen.findByRole("button", { name: "Space: Claude Code" })).toBeInTheDocument();
     expect(screen.getByText("Started from Claude Code. One home space; the post can be linked from others.")).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("button", { name: "Space: Claude Code" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Everyone" }));
-    expect(await screen.findByRole("button", { name: "Space: Everyone" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "All posts" }));
+    expect(await screen.findByRole("button", { name: "Space: All posts" })).toBeInTheDocument();
   });
 
   it("CM-02: a post the check stops is put back, and the window returns with every word, attachment and the kinds found", async () => {

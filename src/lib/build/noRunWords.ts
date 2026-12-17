@@ -30,6 +30,17 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "run Claude Code in a virtual machine",
   // ConnectorGuide.tsx: an instruction to the person at a terminal.
   "Run this in your terminal:",
+  // CM-10: people run a space (the CM series README: "Made by" becomes "Run by"). Never a tool, agent, session or step.
+  "Run by",
+  "Who will run it",
+  "anyone running it with you",
+  "You run this space",
+  "Runs this space",
+  "The people who run it",
+  "They run it from then on",
+  "runs this space now",
+  "People who run the space",
+  "spaces nobody runs",
 ];
 
 /** "Run N at the same time" (setupPrompt.ts), with any count. */

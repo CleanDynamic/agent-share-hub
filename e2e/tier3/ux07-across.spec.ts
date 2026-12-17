@@ -76,7 +76,7 @@ test("Part 8: at 390, Home, a build page, a profile and Library do not scroll si
   expect(await sideways()).toBeLessThanOrEqual(0);
 
   await page.goto("/b2/resume-screener");
-  const discussed = page.getByRole("region", { name: "Discussed in OpenBuilds" });
+  const discussed = page.getByRole("region", { name: "Discussions about this build" });
   await expect(discussed).toBeVisible();
   for (const row of await discussed.getByRole("listitem").all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await sideways()).toBeLessThanOrEqual(0);

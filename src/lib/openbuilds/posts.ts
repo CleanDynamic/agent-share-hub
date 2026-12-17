@@ -219,8 +219,8 @@ export function createPost(input: PostInput): Promise<string> {
       space_ids: unique(input.spaceIds ?? []),
       about_build_id: input.aboutBuildId ?? null,
       about_node_id: input.aboutNodeId ?? null,
-      // CM-04 Part 5: with kinds live, a request is its kind and `still_open` is written false; it stays readable until CM-11.
-      still_open: live ? false : (input.stillOpen ?? false),
+      // CM-04, CM-11: with kinds live, a request is its kind and `still_open` is not written (CM-11's migration drops it).
+      ...(live ? null : { still_open: input.stillOpen ?? false }),
       tags: input.tags ?? [],
       mention_ids: unique(input.mentionIds ?? []),
     },
@@ -260,7 +260,7 @@ export async function editPost(postId: string, edit: PostEdit): Promise<void> {
     ...(edit.tags !== undefined ? { tags: edit.tags } : null),
     ...(edit.aboutBuildId !== undefined ? { about_build_id: edit.aboutBuildId } : null),
     ...(edit.aboutNodeId !== undefined ? { about_node_id: edit.aboutNodeId } : null),
-    ...(edit.stillOpen !== undefined ? { still_open: edit.stillOpen } : null),
+    ...(edit.stillOpen !== undefined && kindTitleLive() !== true ? { still_open: edit.stillOpen } : null),
   };
   const response = await db.from("openbuild_posts").update(patch).eq("id", postId).select("id").limit(1);
   if (response.error) throw postLayerError("editPost", response, "You can't change that post.");

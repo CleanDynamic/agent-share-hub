@@ -219,8 +219,6 @@ function MapSettingsRows({ step }: { step: Step }) {
 import { AddPartRow, AddSessionRow, type AddSessionRowProps } from "./AddSessionRow";
 import { WORKSTREAM_BODY, WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "./workstreamRecipes";
 import { FramePieces } from "./framePieces";
-import { AskNextSessionRow } from "./AskNextSessionRow";
-import { StillOpenLine, useStillOpenTile } from "./StillOpenTile";
 import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type WorkstreamOps } from "./WorkstreamHead";
 import { ToolPicker } from "./ToolPicker";
 import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
@@ -452,10 +450,6 @@ export interface BuildListProps {
   /** SW-04a: a file the reader could not place, sent with a step (`number` names it) or left as its own. Absent: such files are drawn as any step. */
   onSendUnplaced?: (fileId: string, stepId: string, number: string) => void;
   onLeaveUnplaced?: (fileId: string) => void;
-  /** UX-08 P1: mark a step tile still open with what is missing, or (null) take the mark off. Absent: the menu offers neither. */
-  onStillOpen?: (id: string, problem: string | null) => void;
-  /** CM-04: a tile marked still open offers "Ask for help with this piece", which starts a post with it attached. */
-  onAskHelp?: (id: string, problem: string) => void;
   /** SV-28 P7: an agent's or a team's setup prompt, copied or shown. */
   onSetupPrompt?: (id: string, how: "copy" | "show") => void;
   /** CA-04 P2: whether a tile can go inside a step (`nestRefusal` says no to none of it). */
@@ -1369,10 +1363,8 @@ function useRename(step: Step, props: BuildListProps) {
 function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun: string; index: number; last: boolean; props: BuildListProps; rename: ReturnType<typeof useRename> }) {
   const { phone } = props;
   const can = useCanMove(step.id, index, last);
-  const still = useStillOpenTile(step, props.onStillOpen, props.onAskHelp);
   if (props.reader) return <ReaderMenu step={step} noun={noun} phone={phone} />;
   return (
-    <>
     <Menu.Root>
       <Menu.Trigger asChild>
         <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
@@ -1389,17 +1381,12 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
           <DuplicateRow step={step} phone={phone} />
           <ColourMenuRow step={step} phone={phone} anchor={() => cardOf(step.id)} />
-          {still.items.map((item) => (
-            <MenuRow key={item.key} phone={phone} onSelect={item.onSelect}>{item.label}</MenuRow>
-          ))}
           <UngroupRow step={step} phone={phone} />
           <SessionTileRows step={step} phone={phone} />
           <RemoveRow label={MENU_COPY.removeTile} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>
-    {still.dialog}
-    </>
   );
 }
 
@@ -1460,7 +1447,6 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
         </div>
         {title}
         <RebuildMark id={step.id} />
-        <StillOpenLine step={step} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
       </div>
@@ -1477,7 +1463,6 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
         {title}
         <RebuildMarkLine id={step.id} />
         <BoxRows step={step} phone={phone} />
-        <StillOpenLine step={step} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
       </div>
@@ -1643,14 +1628,12 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const cardRef = useCardRef(step.id, nest.setRef);
   const takesDrops = Boolean(props.fine && props.onDropOnStep);
   const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
-  const still = useStillOpenTile(step, props.onStillOpen, props.onAskHelp);
   const showText = useShows("text");
   const titleStyle = useTitleStyle();
   /* BP-04 (BP README Decision 4): on the build page a step can be shown in full in place: every line, with its line breaks. */
   const full = useTileFull();
 
   return (
-    <>
     <div
       ref={cardRef}
       {...nest.surface}
@@ -1774,9 +1757,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
           <DuplicateRow step={step} phone={phone} />
                 <ColourMenuRow step={step} phone={phone} anchor={() => cardOf(step.id)} />
-                {still.items.map((item) => (
-                  <MenuRow key={item.key} phone={phone} onSelect={item.onSelect}>{item.label}</MenuRow>
-                ))}
           <UngroupRow step={step} phone={phone} />
               <SessionTileRows step={step} phone={phone} />
               <RemoveRow label={MENU_COPY.removeTile} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
@@ -1833,8 +1813,6 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       />
       <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
-    {still.dialog}
-    </>
   );
 }
 
@@ -3214,7 +3192,6 @@ export function BuildList(raw: BuildListProps) {
             <>
               {mine.map((run) => drawRun(run, runs.indexOf(run), part))}
               {arrival.block && base.arriving && arrivingPart === view.key && base.arriving.key !== incomingHead?.key ? <ArrivingBlock arriving={base.arriving} rootRef={sorting.rootRef} first={mine.length === 0} /> : null}
-              {parts?.ops?.onOpen ? <AskNextSessionRow label={view.label} partKey={view.key} open={view.open} phone={props.phone} onOpen={parts.ops.onOpen} /> : null}
             </>
           ) : (
             <div data-testid="workstream-empty" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "4px 8px" }}>

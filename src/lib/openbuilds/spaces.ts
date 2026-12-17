@@ -77,26 +77,16 @@ const columnsOf = (input: Partial<SpaceInput>): Record<string, unknown> => ({
   ...(input.defaultView !== undefined ? { default_view: input.defaultView } : null),
 });
 
-/** Make a space as the signed-in user. They become its first moderator (the database does that). */
-export async function createSpace(input: SpaceInput): Promise<Space> {
-  const userId = await currentUserId();
-  if (!userId) throw signedOut("createSpace");
-  const response = await db.from("spaces").insert({ ...columnsOf(input), creator_id: userId }).select(SPACE_COLUMNS).single();
-  if (response.error) {
-    if (response.error.code === "23505") throw new PostError("createSpace", "That address is taken.", "23505");
-    throw postLayerError("createSpace", response);
-  }
-  return toSpace(response.data as SpaceRow);
-}
+/* CM-11, Miles' answer 3: no space is made at once (Decision 7). A space is proposed (Find spaces) and a site admin opens it. */
 
-/** Change a space's settings. Only its creator can; anyone else gets no row back, which is said in words. */
+/** Change a space's settings. Only the people who run it can; anyone else gets no row back, which is said in words. */
 export async function updateSpace(spaceId: string, patch: Partial<SpaceInput>): Promise<Space> {
   const response = await db.from("spaces").update(columnsOf(patch)).eq("id", spaceId).select(SPACE_COLUMNS).limit(1).maybeSingle();
   if (response.error) {
     if (response.error.code === "23505") throw new PostError("updateSpace", "That address is taken.", "23505");
     throw postLayerError("updateSpace", response);
   }
-  if (!response.data) throw new PostError("updateSpace", "Only the person who made a space can change it.");
+  if (!response.data) throw new PostError("updateSpace", "Only the people who run a space can change it.");
   return toSpace(response.data as SpaceRow);
 }
 
@@ -134,5 +124,5 @@ export async function setModerator(spaceId: string, userId: string, on: boolean)
     .select("user_id")
     .limit(1);
   if (response.error) throw postLayerError("setModerator", response);
-  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError("setModerator", "Only the person who made a space can change who moderates it.");
+  if (!((response.data as unknown[] | null) ?? []).length) throw new PostError("setModerator", "Only the people who run a space can change who moderates it.");
 }

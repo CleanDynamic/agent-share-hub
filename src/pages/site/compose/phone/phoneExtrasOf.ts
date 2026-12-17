@@ -34,6 +34,5 @@ export function phoneExtrasOf(steps: readonly Step[], groups: readonly SessionGr
     onMoveTiles: noop,
     canGroup: false,
     onColours: noop,
-    stillOpen: null,
   };
 }

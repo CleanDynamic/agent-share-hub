@@ -42,8 +42,11 @@ import PostPage from "./PostPage";
 const crowd = (role: "none" | "member" | "moderator") => ({
   space: { id: "s1", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", createdAt: "" },
   creator: { id: "sam", handle: "sam" },
-  moderators: [{ id: "sam", handle: "sam", name: "Sam", avatarUrl: null }],
+  runners: [{ id: "sam", handle: "sam", name: "Sam", avatarUrl: null }],
+  moderators: [],
   role,
+  runs: false,
+  about: null,
 });
 
 const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });
@@ -172,7 +175,7 @@ describe("the post page", () => {
     mount();
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
     expect(screen.getAllByTestId("reply-box")).toHaveLength(1);
-    const thread = screen.getByRole("region", { name: "Thread" });
+    const thread = screen.getByRole("region", { name: "Replies" });
     expect(within(thread).queryAllByTestId("reply").some((reply) => within(reply).queryByTestId("reply-box"))).toBe(false);
 
     const [kit] = screen.getAllByTestId("reply");

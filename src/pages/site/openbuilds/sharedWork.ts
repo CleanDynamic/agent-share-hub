@@ -40,6 +40,10 @@ export const SHARED_WORK_COPY = {
   rebuild: "Rebuild",
   compare: "Compare",
   empty: "Nothing shared yet. A step, session or build in a reply shows here.",
+  /** CM-10: a space's Shared work. */
+  spaceLead: "Every piece shared in this space's posts, in the order it was first shared.",
+  spaceEmpty: "Nothing shared here yet. A step, session or build in a post shows here.",
+  viewPost: "View post",
 } as const;
 
 /** "16 Dec". */
@@ -106,8 +110,11 @@ function tagOf(drawn: CardAttachment, title: string): string {
   return title;
 }
 
-/** Every piece in the post and its replies (not hidden), once each, by when it was first shared. */
-export function sharedWorkOf(thread: PostThread, extras: SharedExtras, now: number): SharedCard[] {
+/** CM-10: a piece a moderator hid, by where it was shared: "<post>:<position>". */
+export const hiddenWorkKey = (postId: string, position: number): string => `${postId}:${position}`;
+
+/** Every piece in the post and its replies (not hidden), once each, by when it was first shared. CM-10: a hidden piece is left out. */
+export function sharedWorkOf(thread: PostThread, extras: SharedExtras, now: number, hiddenWork: ReadonlySet<string> = new Set()): SharedCard[] {
   if (thread.hiddenBy) return [];
   const entries = [thread, ...allReplies(thread).filter((reply) => reply.hiddenBy === null)].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const cards = new Map<string, SharedCard>();
@@ -115,7 +122,7 @@ export function sharedWorkOf(thread: PostThread, extras: SharedExtras, now: numb
     const isReply = entry.parentId !== null;
     for (const attachment of entry.attachments) {
       const size = sizeOf(attachment);
-      if (!size) continue;
+      if (!size || hiddenWork.has(hiddenWorkKey(entry.id, attachment.position))) continue;
       const key = sharedKey(attachment);
       const held = cards.get(key);
       if (held) {
@@ -200,4 +207,13 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
     saveable: slug && attachment.buildId && attachment.kind === "step" && attachment.nodeId ? { buildId: attachment.buildId, size: "step", id: attachment.nodeId } : slug && attachment.buildId && attachment.kind === "session" && attachment.sessionKey ? { buildId: attachment.buildId, size: "session", id: attachment.sessionKey } : null,
     drawn,
   };
+}
+
+/** CM-10: a space's Shared work: every piece its posts share, the same piece once, in the order it was first shared, each with its post. */
+export function spaceSharedWorkOf(posts: readonly { post: PostThread; extras: SharedExtras }[], now: number, hiddenWork: ReadonlySet<string> = new Set()): (SharedCard & { postId: string })[] {
+  const seen = new Set<string>();
+  return [...posts]
+    .sort((a, b) => a.post.createdAt.localeCompare(b.post.createdAt))
+    .flatMap(({ post, extras }) => sharedWorkOf(post, extras, now, hiddenWork).map((card) => ({ ...card, postId: post.id })))
+    .filter((card) => (seen.has(card.key) ? false : (seen.add(card.key), true)));
 }

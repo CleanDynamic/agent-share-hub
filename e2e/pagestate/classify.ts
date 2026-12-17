@@ -65,7 +65,7 @@ export async function readState(page: Page): Promise<Reading> {
     }
     const NOT_FOUND = /Nothing at this address|No build at this address|One of those builds is not here|There is no space at this address|This post isn't available|Profile not found|Nobody here goes by that name|isn't here\b/;
     const FAILED = /didn't load|did not load|Couldn't load|didn't save/;
-    const EMPTY = /^(No [^.]{1,60} yet\.?|Nothing in progress\.|No new sessions\.|All caught up\.|Nothing new in your spaces\.|Nothing is still open right now\.|Nothing run yet this week\.|No drafts in progress\.|No sessions yet\.|No conversations yet|Nothing has changed yet\.)/;
+    const EMPTY = /^(No [^.]{1,60} yet\.?|Nothing in progress\.|No new sessions\.|All caught up\.|Nothing new in your spaces\.|Nothing new in My spaces\.|Nothing is still open right now\.|No requests for help right now\.|Nothing run yet this week\.|No drafts in progress\.|No sessions yet\.|No conversations yet|Nothing has changed yet\.)/;
 
     // Failed.
     for (const el of all('[data-ui="error-state"]')) {

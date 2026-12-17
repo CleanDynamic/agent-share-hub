@@ -26,6 +26,7 @@ import { PageLink } from "@/lib/routing/PageLink";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
+import { SPACE_COPY } from "./spaceModel";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
@@ -38,9 +39,11 @@ import { RowTab } from "@/components/build/EdgeSections";
 export interface PostSideSpace {
   name: string;
   to: string;
-  /** "Made by @sam". Null: no maker to name. */
+  /** CM-10: "Run by @kit and @maya". Null: nobody to name. */
   madeBy: string | null;
   description: string;
+  /** CM-11: the space's information lines (reference 03), shown under Run by. Empty before the CM-10 migration. */
+  info?: readonly { text: string; href: string | null }[];
   /** Null signed out of the space's reach (invite only): no control. */
   joined: boolean | null;
   onJoin: () => void;
@@ -139,6 +142,21 @@ function SideColumn({ space, shared, notifications }: PostViewProps["side"]) {
           <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
             {space.description ? <p style={words(15, t.text2)}>{space.description}</p> : null}
             {space.madeBy ? <p style={words(13, t.label)}>{space.madeBy}</p> : null}
+            {space.info && space.info.length > 0 ? (
+              <ul aria-label={SPACE_COPY.info} style={{ listStyle: "none", margin: "4px 0 0", padding: "12px 16px", borderRadius: r.control, background: t.control, display: "flex", flexDirection: "column", gap: 4 }}>
+                {space.info.map((line, index) => (
+                  <li key={index} style={{ ...words(13, t.text2), overflowWrap: "anywhere" }}>
+                    {line.href ? (
+                      <PageLink to={line.href} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                        {line.text}
+                      </PageLink>
+                    ) : (
+                      line.text
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {space.joined !== null ? (
               <div style={{ marginTop: 4 }}>
                 {space.joined ? (
@@ -227,7 +245,7 @@ export function PostView(view: PostViewProps) {
           {view.sharedWork}
         </div>
       ) : (
-        <div role="region" aria-label="Thread">
+        <div role="region" aria-label="Replies">
           {view.answerNote ? <div style={{ paddingBottom: 12 }}>{view.answerNote}</div> : null}
           {view.thread.filter ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: `1px solid ${t.hairline}` }}>

@@ -22,7 +22,8 @@ export interface PostPieceBuild {
   toCopy: (nodeId: string) => PieceToCopy | null;
 }
 
-export function PostPieceActions({ build, children }: { build: PostPieceBuild; children: ReactNode }) {
+/** CM-10: `report` and `hide` give the piece's menu Report this work and, for a moderator, Hide this work. */
+export function PostPieceActions({ build, report, hide, children }: { build: PostPieceBuild; report?: () => void; hide?: () => void; children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoggedIn } = useAuth();
@@ -41,7 +42,9 @@ export function PostPieceActions({ build, children }: { build: PostPieceBuild; c
       save: build.buildId ? (saved ? { isSaved: (size, piece) => (size === "step" || size === "session") && saved.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && saved.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") } : null) : undefined,
       signIn: isLoggedIn ? undefined : loginBack,
       draft: (size, piece) => (size === "step" && piece.id ? build.toCopy(piece.id) : null),
+      ...(report ? { report: () => report() } : null),
+      ...(hide ? { hide: () => hide() } : null),
     };
-  }, [build, saved, isLoggedIn, navigate, location.pathname, location.search]);
+  }, [build, saved, isLoggedIn, navigate, location.pathname, location.search, report, hide]);
   return <PieceActionsProvider value={value}>{children}</PieceActionsProvider>;
 }

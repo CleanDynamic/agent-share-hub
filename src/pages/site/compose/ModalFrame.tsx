@@ -233,7 +233,7 @@ export interface ModalFormProps {
   /** Synth 09: the footer's line in the window's own words ("Required: an application", "Goes after Prompt 3"), in place of
       the one `missing` makes. The fields still say "Required" under themselves from `missing`. */
   status?: string | null;
-  /** Prompt 24: on a phone, a line 13 Text 3 just above the footer (Mark still open's note). */
+  /** Prompt 24: on a phone, a line 13 Text 3 just above the footer. */
   note?: string;
   /** WD-07: the footer asks before the window closes on what was typed, as a progression's does: the question, then Discard and Keep going. */
   confirm?: { question: string; yes: string; keep: string; onYes: () => void; onKeep: () => void } | null;

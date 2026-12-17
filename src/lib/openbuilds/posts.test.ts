@@ -69,7 +69,6 @@ import {
   countPostsStartedFrom,
   createPost,
   createReply,
-  createSpace,
   editPost,
   getPost,
   getSpace,
@@ -160,20 +159,12 @@ describe("spaces", () => {
     expect(await getSpace("nope")).toBeNull();
   });
 
-  it("creates a space as the signed-in user, and says a taken address in words", async () => {
-    answer = () => ({ data: spaceRow(), error: null });
-    await createSpace({ slug: "Support", name: " Support " });
-    expect(of("spaces", "insert")[0].args[0]).toEqual({ slug: "support", name: "Support", creator_id: "me" });
-    answer = () => ({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } });
-    await expect(createSpace({ slug: "support", name: "Support" })).rejects.toThrow("That address is taken.");
-  });
-
   it("updates a space, and says it in words when someone else's update changes no row", async () => {
     answer = () => ({ data: spaceRow({ name: "New" }), error: null });
     expect((await updateSpace("s1", { name: "New" })).name).toBe("New");
     expect(of("spaces", "update")[0].args[0]).toEqual({ name: "New" });
     answer = () => ({ data: null, error: null });
-    await expect(updateSpace("s1", { name: "Mine now" })).rejects.toThrow("Only the person who made a space can change it.");
+    await expect(updateSpace("s1", { name: "Mine now" })).rejects.toThrow("Only the people who run a space can change it.");
   });
 
   it("joins as a plain member, not twice-as-an-error, and says an invite-only space in words", async () => {
@@ -199,7 +190,7 @@ describe("spaces", () => {
     await setModerator("s1", "u9", true);
     expect(of("space_members", "update")[0].args[0]).toEqual({ role: "moderator" });
     answer = () => ({ data: [], error: null });
-    await expect(setModerator("s1", "u9", true)).rejects.toThrow("Only the person who made a space can change who moderates it.");
+    await expect(setModerator("s1", "u9", true)).rejects.toThrow("Only the people who run a space can change who moderates it.");
   });
 });
 
@@ -483,8 +474,17 @@ describe("CM-03: kind and title, whether or not the migration is applied", () =>
     await listPosts({ scope: "everyone" });
     await createPost({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", stillOpen: true });
     const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
-    // CM-04 Part 5: with kinds live nothing new is written to `still_open`; the kind says it is a request.
-    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: false });
+    // CM-04, CM-11: with kinds live `still_open` is not written at all; the kind says it is a request.
+    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." });
+    expect(sent).not.toHaveProperty("still_open");
+  });
+
+  it("CM-11: once the kinds are live, reads no still_open and says a request is still open by its kind", async () => {
+    answer = () => ({ data: [postRow({ still_open: undefined, kind: "ask_for_help" }), postRow({ id: "p2", still_open: undefined, kind: "discuss" })], error: null });
+    const { posts } = await listPosts({ scope: "everyone" });
+    const selects = calls.filter((call) => call.method === "select").map((call) => String(call.args[0]));
+    expect(selects.some((columns) => /\bkind\b/.test(columns) && !/\bstill_open\b/.test(columns))).toBe(true);
+    expect(posts.map((post) => post.stillOpen)).toEqual([true, false]);
   });
 
   it("keeps the title as the body's first line before they are known, and sends no new field the database might not know", async () => {

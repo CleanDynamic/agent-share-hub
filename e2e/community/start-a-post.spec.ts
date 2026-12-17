@@ -22,7 +22,7 @@ for (const size of SIZES) {
       await page.goto("/openbuilds/spaces/apps-and-coding");
       await expect(page.getByRole("heading", { level: 1, name: "Apps and coding" })).toBeVisible({ timeout: 30_000 });
 
-      await page.getByRole("button", { name: "Post here" }).first().click();
+      await page.getByRole("button", { name: "Start a post" }).first().click();
       const window = page.getByRole("dialog", { name: "Start a post" });
       await expect(window.getByTestId("modal-eyebrow")).toHaveText("OpenBuilds");
       await expect(window.getByTestId("modal-place")).toHaveText("Posting in Apps and coding", { timeout: 30_000 });

@@ -340,10 +340,10 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
           <BlockHead label={KIND_WORDS.space} htmlFor="np-space" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <PickerFieldButton id="np-space" phone={phone} value={home?.name ?? "Everyone"} placeholder="Everyone" aria-label={`${KIND_WORDS.space}: ${home?.name ?? "Everyone"}`} />
+              <PickerFieldButton id="np-space" phone={phone} value={home?.name ?? KIND_WORDS.noSpace} placeholder={KIND_WORDS.noSpace} aria-label={`${KIND_WORDS.space}: ${home?.name ?? KIND_WORDS.noSpace}`} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" style={{ zIndex: MENU_Z }}>
-              <DropdownMenuItem onSelect={() => chooseSpace(null)}>Everyone</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => chooseSpace(null)}>{KIND_WORDS.noSpace}</DropdownMenuItem>
               {postable.map((space) => (
                 <DropdownMenuItem key={space.id} onSelect={() => chooseSpace(space.id)}>
                   {space.name}
@@ -421,7 +421,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
   );
 
   return (
-    <ModalShell open onOpenChange={(next) => !next && onClose()} title={KIND_WORDS.start} eyebrow={KIND_WORDS.eyebrow} place={home ? KIND_WORDS.place(home.name) : KIND_WORDS.place("Everyone")} width={MODAL_WIDTH.standard} testId="new-post-window">
+    <ModalShell open onOpenChange={(next) => !next && onClose()} title={KIND_WORDS.start} eyebrow={KIND_WORDS.eyebrow} place={home ? KIND_WORDS.place(home.name) : KIND_WORDS.placeNone} width={MODAL_WIDTH.standard} testId="new-post-window">
       {form}
     </ModalShell>
   );

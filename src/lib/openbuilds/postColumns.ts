@@ -5,7 +5,7 @@
 // and never by words) is remembered, asked again without them, and every read after that leaves them out. A read that succeeds with
 // them says they are live. Neither is ever a failure of the read that found it out.
 
-import { POST_COLUMNS } from "./types";
+import { POST_COLUMNS, POST_COLUMNS_LIVE } from "./types";
 
 /** null: not known yet. */
 let columnsLive: boolean | null = null;
@@ -26,10 +26,10 @@ export const forgetKindTitle = (): void => {
 };
 
 /**
- * The columns to select for a post now. CM-04: `answered_at` (CS-10's, applied before CM-03's) comes with the two, so a card can say
+ * The columns to select for a post now. CM-11: with the three, `still_open` is left out (a request is its kind). CM-04: `answered_at` (CS-10's, applied before CM-03's) comes with the two, so a card can say
  * Answered or Not answered; a database without one of the three reads without all three.
  */
-export const postColumns = (): string => (columnsLive === false ? POST_COLUMNS : `${POST_COLUMNS}, kind, title, answered_at`);
+export const postColumns = (): string => (columnsLive === false ? POST_COLUMNS : `${POST_COLUMNS_LIVE}, kind, title, answered_at`);
 
 /** Whether a column list carries the kind (and so the answered state): the filters of Requests for help read by it. */
 export const carriesKind = (columns: string): boolean => /\bkind\b/.test(columns);

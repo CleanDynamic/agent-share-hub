@@ -1,7 +1,7 @@
 /* Prompt 23: the build editor on a phone (below 768). One screen, the build list:
 
    THE TOP BAR is the shell's (back "Back to Drafts", the logo, More); this registers More's rows, in this order: Undo, Redo, Find,
-   Preview, Colours, Recently removed, Mark still open, Clear the build. Find turns the bar into its field (`PhoneFindBar`).
+   Preview, Colours, Recently removed, Classification, Clear the build. Find turns the bar into its field (`PhoneFindBar`).
    THE TITLE ROW, padding 0 16 4: the title as an editable line in Geist Serif 24/30, then "Draft · saved just now · 2 sessions / 4
    prompts / 1 file" 13 Text 3 after the save square. THE VIEW PILLS: List, Map, Sources (Sources opens its sheet and is never
    the chosen pill). THE HINT, 13 Text 3, padding 0 16 8. THE LIST (or the read-only Map). THE ROUND ADD BUTTON, 72 above the
@@ -43,9 +43,6 @@ import { ClickToEdit } from "../DetailsOverlay";
 import { NO_DRAG } from "../listNest";
 import { PUBLISHED_COPY } from "../PublishedMenu";
 import { SaveLine } from "../SaveLine";
-import { STILL_OPEN_TILE_COPY } from "../StillOpenTile";
-import { OpenRequestWindow } from "../composerWindows";
-import { OPEN_REQUEST_COPY } from "../openRequestCopy";
 import { isUntitled, UNTITLED, type SaveState } from "../composeModel";
 import type { BuildFind } from "../useBuildFind";
 import { useBuildActionsContext } from "../useBuildActions";
@@ -81,8 +78,6 @@ export interface PhoneEditorExtras {
   /** SW-02 P3: "Sent together" for these chosen tiles, or null when it is not offered. */
   sentTogether?: (ids: readonly string[]) => (() => void) | null;
   onColours: () => void;
-  /** Mark still open, for the chosen step; null with none chosen. */
-  stillOpen: { title: string; current: string | undefined; onSubmit: (problem: string | null) => void } | null;
 }
 
 export interface PhoneEditorProps {
@@ -308,7 +303,6 @@ export function PhoneEditor(props: PhoneEditorProps) {
   const [asking, setAsking] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
-  const [stillOpenAsking, setStillOpenAsking] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const choosing = Boolean(selection && (selection.choosing || selection.size > 0));
@@ -367,7 +361,6 @@ export function PhoneEditor(props: PhoneEditorProps) {
     { icon: "preview", label: PHONE_EDITOR_COPY.preview, disabled: !props.previewTo, onSelect: () => setPreviewOpen(true) },
     ...(extras ? [{ icon: "colour" as const, label: "Colours", onSelect: extras.onColours }] : []),
     ...(actions?.recentlyRemoved ? [{ icon: "restore" as const, label: actions.recentlyRemoved.count > 0 ? `${CLEAR_COPY.recentlyRemoved} (${actions.recentlyRemoved.count})` : CLEAR_COPY.recentlyRemoved, onSelect: actions.recentlyRemoved.open }] : []),
-    ...(extras ? [{ icon: "flag" as const, label: STILL_OPEN_TILE_COPY.mark, disabled: !extras.stillOpen, onSelect: () => setStillOpenAsking(true) }] : []),
     { icon: "open", label: "Classification", onSelect: props.onCard },
     ...(actions ? [{ icon: "trash" as const, label: CLEAR_COPY.menu, tone: "danger" as const, disabled: empty, onSelect: actions.clear.ask }] : []),
   ];
@@ -544,18 +537,6 @@ export function PhoneEditor(props: PhoneEditorProps) {
         />
       ) : null}
 
-      {extras?.stillOpen ? (
-        <OpenRequestWindow
-          open={stillOpenAsking}
-          title={OPEN_REQUEST_COPY.titleTile(extras.stillOpen.title)}
-          initial={extras.stillOpen.current}
-          onClose={() => setStillOpenAsking(false)}
-          onSubmit={(problem) => {
-            setStillOpenAsking(false);
-            extras.stillOpen?.onSubmit(problem);
-          }}
-        />
-      ) : null}
       {props.card}
     </div>
   );

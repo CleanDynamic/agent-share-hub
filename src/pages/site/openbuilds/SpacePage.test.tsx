@@ -12,6 +12,8 @@ const pinPost = vi.fn();
 const hidePost = vi.fn();
 const unhidePost = vi.fn();
 const joinSpace = vi.fn();
+const movePost = vi.fn();
+let found: unknown[] = [];
 let user: { id: string } | null = { id: "mod" };
 
 vi.mock("@/lib/openbuilds", async (importOriginal) => ({
@@ -22,6 +24,10 @@ vi.mock("@/lib/openbuilds", async (importOriginal) => ({
   hidePost: (id: string, reason?: string) => hidePost(id, reason),
   unhidePost: (id: string) => unhidePost(id),
   joinSpace: (id: string) => joinSpace(id),
+  listSpaceRedirects: async () => [],
+  listFoundSpaces: async () => found,
+  movePost: (id: string, to: string, reason: string) => movePost(id, to, reason),
+  listHiddenWork: async () => [],
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -30,11 +36,12 @@ vi.mock("@/hooks/useEngagement", () => ({ useEngagement: () => ({ counts: {}, li
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./PostingWindows", () => ({ default: ({ window: win }: { window: { kind: string } }) => <div data-testid="window">{win.kind}</div> }));
+vi.mock("./SpaceSettings", () => ({ default: ({ slug }: { slug: string }) => <div data-testid="space-settings-form">{slug}</div> }));
 
 import SpacePage from "./SpacePage";
 
 const space = { id: "s1", slug: "evals", name: "Evals", description: "Scoring work", rules: "Be kind.", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", createdAt: "2026-10-01T00:00:00Z" };
-const crowd = (role: string) => ({ space, creator: { id: "sam", handle: "sam" }, moderators: [{ id: "mod", handle: "ola", name: "Ola", avatarUrl: null }], role });
+const crowd = (role: string) => ({ space, creator: { id: "sam", handle: "sam" }, runners: [{ id: "sam", handle: "sam", name: null, avatarUrl: null }], moderators: [{ id: "mod", handle: "ola", name: "Ola", avatarUrl: null }], role, runs: role === "moderator", about: null });
 const post = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   authorId: "u1",
@@ -147,7 +154,8 @@ describe("SpacePage", () => {
   });
 
   it("Join joins; signed out it goes to sign in", async () => {
-    getSpaceCrowd.mockResolvedValue(crowd("none"));
+    // CM-10: a space anyone can post in needs no joining, so Join leads in a members-only space.
+    getSpaceCrowd.mockResolvedValue({ ...crowd("none"), space: { ...space, whoCanPost: "members" } });
     listPostCards.mockResolvedValue({ posts: [post("p1")], next: null, extras });
     mount();
     await screen.findByRole("heading", { name: "Heading p1" });
@@ -155,11 +163,36 @@ describe("SpacePage", () => {
     await waitFor(() => expect(joinSpace).toHaveBeenCalledWith("s1"));
   });
 
-  it("Post here and Settings open the windows", async () => {
+  it("CM-11: Settings is the space page's own tab, and ?tab=settings opens it", async () => {
+    mount("/openbuilds/spaces/evals?tab=settings");
+    expect(await screen.findByTestId("space-settings-form")).toHaveTextContent("evals");
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("window")).toBeNull();
+  });
+
+  it("CM-11: a member gets Posts at ?tab=settings, and no Settings tab", async () => {
+    getSpaceCrowd.mockResolvedValue(crowd("member"));
+    mount("/openbuilds/spaces/evals?tab=settings");
+    await screen.findByRole("heading", { name: "Heading p1" });
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(screen.queryByTestId("space-settings-form")).toBeNull();
+  });
+
+  it("CM-10: a moderator moves a post to another space, with a reason", async () => {
+    getSpaceCrowd.mockResolvedValue({ ...crowd("moderator"), about: { examples: [], notFor: "", info: [] } });
+    found = [{ space, about: null, runners: [] }, { space: { ...space, id: "s2", slug: "apps", name: "Apps and coding" }, about: null, runners: [] }];
+    movePost.mockReset().mockResolvedValue(undefined);
     mount();
     await screen.findByRole("heading", { name: "Heading p1" });
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(await screen.findByTestId("window")).toHaveTextContent("settings");
+    fireEvent.keyDown(screen.getAllByRole("button", { name: "Moderate this post" })[0], { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
+    expect(screen.getByRole("button", { name: "Move to: Apps and coding" })).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "Move" });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Reason for moving" }), { target: { value: "About apps" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(movePost).toHaveBeenCalledWith("p1", "s2", "About apps"));
+    found = [];
   });
 
   it("says so when there is no such space", async () => {

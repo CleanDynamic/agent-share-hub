@@ -38,7 +38,7 @@ test("a post opens from the feed, and the Thread and the Wall switch in the addr
 
   await page.getByRole("button", { name: /^Thread \d/ }).click();
   await expect(page).toHaveURL(/\/openbuilds\/topics\/p1$/);
-  await expect(page.getByRole("region", { name: "Thread" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Replies" })).toBeVisible();
   expect(await moving()).toBe(0);
 });
 
@@ -180,7 +180,7 @@ test("at 390 wide the page is one column with no sideways scroll, on the Thread 
   // The pills keep a 44 high hit area on a phone; the side sections come after the replies.
   const thread = page.getByRole("button", { name: /^Thread \d/ });
   expect((await thread.boundingBox())?.height).toBe(44);
-  const column = await page.getByRole("region", { name: "Thread" }).boundingBox();
+  const column = await page.getByRole("region", { name: "Replies" }).boundingBox();
   const side = await page.getByRole("complementary", { name: "About this post" }).boundingBox();
   expect(side!.y).toBeGreaterThan(column!.y + column!.height - 1);
 

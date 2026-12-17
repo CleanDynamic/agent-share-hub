@@ -11,7 +11,7 @@
 // can quote a post's words, so the server's message is never copied for them (neoscale-error-monitoring, Privacy).
 
 import { timeoutCause } from "@/lib/query/readLimit";
-import { isPostKind, type PostKind } from "./postKind";
+import { ANSWERABLE_KINDS, isPostKind, type PostKind } from "./postKind";
 import { db } from "@/lib/social/types";
 import { signInSentence } from "@/lib/copy/copy";
 
@@ -141,6 +141,9 @@ export interface PostThread extends Post {
 
 export const POST_COLUMNS =
   "id, author_id, parent_id, root_id, body, about_build_id, about_node_id, still_open, tags, pinned_by, pinned_at, hidden_by, hidden_reason, like_count, reply_count, created_at, updated_at";
+/** CM-11: the columns once the kinds are read. A request for help is its kind, so `still_open` is neither read nor written, and
+ * supabase/migrations/20261220120000_cm11_still_open.sql can drop it. Before CM-03's migration the old list above is read. */
+export const POST_COLUMNS_LIVE = POST_COLUMNS.replace(", still_open", "");
 export const AUTHOR_EMBED = "author:profiles!openbuild_posts_author_id_fkey(id, username, display_name, avatar_url)";
 export const ATTACHMENTS_EMBED =
   "attachments:post_attachments(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)";
@@ -168,7 +171,8 @@ export interface PostRow {
   body: string;
   about_build_id: string | null;
   about_node_id: string | null;
-  still_open: boolean;
+  /** Read only before CM-03's migration (and gone after CM-11's). */
+  still_open?: boolean;
   answered_at?: string | null;
   tags: string[] | null;
   pinned_by: string | null;
@@ -198,7 +202,8 @@ export const toPost = (row: PostRow): Post => ({
   body: row.body,
   aboutBuildId: row.about_build_id,
   aboutNodeId: row.about_node_id,
-  stillOpen: row.still_open,
+  // CM-11: the old column where it is still read; else a request for help by its kind.
+  stillOpen: typeof row.still_open === "boolean" ? row.still_open : isPostKind(row.kind) && ANSWERABLE_KINDS.includes(row.kind),
   answeredAt: typeof row.answered_at === "string" ? row.answered_at : null,
   tags: row.tags ?? [],
   pinnedBy: row.pinned_by,

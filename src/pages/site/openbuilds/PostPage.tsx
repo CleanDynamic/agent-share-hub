@@ -38,12 +38,13 @@ import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
 import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
-import { NO_PIECE_STATE, readPieceState, setPostAnswered, type PieceState } from "@/lib/openbuilds/pieceState";
+import { NO_PIECE_STATE, readPieceState, setPostAnswered, type PieceState, type PieceWork } from "@/lib/openbuilds/pieceState";
 import { readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { openTopicThread, type TopicShareState } from "@/lib/messaging/topics";
 import { siteHiddenPostsOf } from "@/lib/moderation/siteHidden";
 import { SiteHiddenNotice } from "./SiteHiddenNotice";
+import { spaceMeta } from "./spaceModel";
 
 import { AddToDraftButton } from "./AddToDraft";
 import { PostPieceActions } from "./PostPieceActions";
@@ -57,7 +58,12 @@ import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
 import { PostView, type PostSideShared } from "./PostView";
 import { SharedWork } from "./SharedWork";
-import { sharedWorkOf } from "./sharedWork";
+import { sharedKey, sharedWorkOf } from "./sharedWork";
+import { WorkReportWindow, type WorkWindowTarget } from "./WorkReportWindow";
+import { askWorkReview, hideWork, listHiddenWork, reportWork, spaceExtrasLive, unhideWork, type WorkReportReason } from "@/lib/openbuilds/spaceRoles";
+
+/** CM-10: what the page says once a report or a review ask is sent. */
+const WORK_COPY_SENT = { report: "Reported. The space's moderators will look at it.", review: "Review asked for. A site admin will look at it." } as const;
 import { CompareWindow } from "./CompareWindow";
 import { compareKey, compareOf, parseCompareKey } from "./compareModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
@@ -65,6 +71,7 @@ import { markPostRead, readPostFollow, setPostFollow, type FollowLevel, type Pos
 import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
 import { PostNotifications } from "./PostNotifications";
 import {
+  allReplies,
   postBuildOf,
   postExtrasKey,
   postPageKey,
@@ -255,7 +262,47 @@ export default function PostPage() {
   const pieceRead = useQuery({ queryKey: pieceKey, queryFn: () => readPieceState(idsOf(thread!)), enabled: thread !== null && !authLoading, staleTime: 30_000 });
   const pieceData: PieceState = pieceRead.data ?? NO_PIECE_STATE;
   // CM-08: "Compare with the original" opens the Compare window, by the address, so Back closes it.
-  const pieces: PieceState = { ...pieceData, compare: (postId, position) => setParams(postSearch(params, { compare: compareKey(postId, position) }, defaultView)) };
+  /* CM-10 Part 5: Report this work, a moderator's Hide this work, and the hidden pieces this reader may see. Once the migration is live. */
+  const workLive = spaceExtrasLive() === true;
+  const [workWindow, setWorkWindow] = useState<WorkWindowTarget | null>(null);
+  const hiddenKey = ["posts", "listHiddenWork", id, viewerId] as const;
+  const hiddenRead = useQuery({ queryKey: hiddenKey, queryFn: () => listHiddenWork(idsOf(thread!)), enabled: thread !== null && viewerId !== null && workLive, staleTime: 30_000 });
+  const hiddenWork = new Map((hiddenRead.data ?? []).map((entry) => [attachmentKey(entry.postId, entry.position), { reason: entry.reason, reviewAsked: entry.reviewAsked }]));
+  const moderates = crowd?.role === "moderator";
+  const authorOf = (postId: string): string | null => (thread ? ([thread, ...allReplies(thread)].find((entry) => entry.id === postId)?.authorId ?? null) : null);
+  const afterWork = () => {
+    void qc.invalidateQueries({ queryKey: hiddenKey });
+    void qc.invalidateQueries({ queryKey: ["posts", "getPost"] });
+  };
+  const work: PieceWork | undefined = workLive
+    ? {
+        hidden: hiddenWork,
+        isAuthor: (postId) => viewerId !== null && authorOf(postId) === viewerId,
+        report: viewerId ? (postId, position, name) => setWorkWindow({ mode: "report", postId, position, name }) : undefined,
+        hide: moderates ? (postId, position, name) => setWorkWindow({ mode: "hide", postId, position, name }) : undefined,
+        unhide: moderates ? (postId, position) => void unhideWork(postId, position).then(afterWork, (error) => toast.error(screenError(error, SAVE_FAILED, { source: "openbuilds", context: "unhideWork" }))) : undefined,
+        askReview: (postId, position) => void askWorkReview(postId, position).then(() => (toast(WORK_COPY_SENT.review), afterWork()), (error) => toast.error(screenError(error, SAVE_FAILED, { source: "openbuilds", context: "askWorkReview" }))),
+      }
+    : undefined;
+  const sendWork = async (what: { reason?: WorkReportReason; note?: string; hide?: string }) => {
+    const target = workWindow;
+    if (!target || !thread) return;
+    const attachment = [thread, ...allReplies(thread)].find((entry) => entry.id === target.postId)?.attachments.find((entry) => entry.position === target.position);
+    try {
+      if (target.mode === "hide" && what.hide) {
+        await hideWork(target.postId, target.position, what.hide);
+        afterWork();
+      } else if (what.reason && attachment) {
+        await reportWork({ postId: target.postId, position: target.position, kind: attachment.kind, snapshotKey: sharedKey(attachment) }, what.reason, what.note ?? "");
+        toast(WORK_COPY_SENT.report);
+      }
+      setWorkWindow(null);
+    } catch (error) {
+      reportError(error, { source: "openbuilds", context: target.mode === "hide" ? "hideWork" : "reportWork" });
+      toast.error(screenError(error, SAVE_FAILED, false));
+    }
+  };
+  const pieces: PieceState = { ...pieceData, work, compare: (postId, position) => setParams(postSearch(params, { compare: compareKey(postId, position) }, defaultView)) };
   /* CM-05: Answered is the starter's, and only on Ask for help, Request a build and Ask for feedback; never on Discuss. */
   const offersAnswer = Boolean(shown && pieces.ready && shown.parentId === null && shown.authorId === viewerId && isHelpRequest(shown));
   const [marking, setMarking] = useState(false);
@@ -292,7 +339,7 @@ export default function PostPage() {
   const buildNodes = postBuild.buildId ? (data.work.nodes.get(postBuild.buildId) ?? []) : [];
   /* SW-03a P5: a tile inside a step is labelled by its place in the group ("Step 2.4 · Dataset"). */
   const stepLabels = new Map([...postBuild.steps.map((step): [string, string] => [step.id, step.label]), ...tileLabelsOf(buildNodes)]);
-  const handles = new Map((crowd?.moderators ?? []).map((person) => [person.id, person.handle]));
+  const handles = new Map([...(crowd?.runners ?? []), ...(crowd?.moderators ?? [])].map((person) => [person.id, person.handle]));
   const moderator = crowd?.role === "moderator";
   const context: ThreadContext = {
     work: data.work,
@@ -387,7 +434,7 @@ export default function PostPage() {
   })();
 
   // CM-07: every piece shared in the post and its replies, once each, by when it was first shared; the side panel lists the same.
-  const shared = shown ? sharedWorkOf(shown, data, now) : [];
+  const shared = shown ? sharedWorkOf(shown, data, now, new Set(hiddenWork.keys())) : [];
   const sideShared: PostSideShared[] = shared.map((entry) => ({ key: entry.key, tag: entry.tag, line: entry.sideLine, replyTo: entry.replyIds[0] ? replyHref(shown!.rootId, entry.replyIds[0]) : null }));
 
   // A step of the post's build, to copy: read again from a published build, or taken from the copy a draft's build carries.
@@ -498,8 +545,10 @@ export default function PostPage() {
     ? {
         name: crowd.space.name,
         to: `/openbuilds/spaces/${crowd.space.slug}`,
-        madeBy: crowd.creator.handle ? `Made by @${crowd.creator.handle}` : null,
+        // CM-10: who runs it, not who made it.
+        madeBy: spaceMeta(crowd) || null,
         description: crowd.space.description,
+        info: crowd.about?.info ?? [],
         joined: crowd.role !== "none" ? true : crowd.space.whoCanPost === "invite" ? null : false,
         onJoin: () => void join(true),
         onLeave: () => void join(false),
@@ -600,6 +649,7 @@ export default function PostPage() {
               onClose={() => move({ compare: null })}
             />
           ) : null}
+          {workWindow ? <WorkReportWindow target={workWindow} onClose={() => setWorkWindow(null)} onReport={(reason, note) => void sendWork({ reason, note })} onHide={(reason) => void sendWork({ hide: reason })} /> : null}
           {marking && offersAnswer ? (
             <MarkAnsweredWindow
               kind={kindLine(shown) ?? KIND_NAMES.ask_for_help}

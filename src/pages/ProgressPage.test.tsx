@@ -236,7 +236,7 @@ describe("the sections", () => {
     await settled();
 
     expect(screen.queryByRole("tablist")).toBeNull();
-    for (const gone of [/skill tree/i, /daily/i, /quest/i, /streak/i, /perk/i, /ledger/i, /creator marks/i, /showcase/i, /trophies/i]) {
+    for (const gone of [/skill tree/i, /daily/i, /\bquests?\b/i, /streak/i, /perk/i, /ledger/i, /creator marks/i, /showcase/i, /trophies/i]) {
       expect(screen.queryByText(gone)).toBeNull();
     }
   });

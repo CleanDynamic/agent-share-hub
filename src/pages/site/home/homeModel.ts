@@ -126,18 +126,23 @@ export interface HomeSessionRow {
 /** UX-03 P6: how many of the maker's published builds "Your published builds" lists. Home's own; not the composer's GROUP_ROWS. */
 export const HOME_BUILD_ROWS = 5;
 
-/** UX-08 P3: where Home's Still open section goes: OpenBuilds with the Still open filter on. */
+/** UX-08 P3, CM-11: where Home's Requests for help section goes: OpenBuilds with Requests for help on. */
 export const STILL_OPEN_HREF = "/openbuilds?open=1";
 
 /** UX-08 P3: the section shows this many topics. */
 export const STILL_OPEN_SHOWN = 3;
 
 /** UX-08 P3: the section's meta line: the reader's spaces, or all of OpenBuilds when nobody is signed in. */
-export const STILL_OPEN_META = { spaces: "In your spaces", everyone: "Across OpenBuilds" } as const;
+export const STILL_OPEN_META = { spaces: "In My spaces", everyone: "Across OpenBuilds" } as const;
 export type StillOpenScope = keyof typeof STILL_OPEN_META;
 
-/** Synth 06: the heading is the fact: "3 open in your spaces", "3 open across OpenBuilds". */
-export const STILL_OPEN_PHRASE = { spaces: "open in your spaces", everyone: "open across OpenBuilds" } as const;
+/** CM-11: Home's requests, in the series' words (was "Still open"; CM-01: no count leads the heading). */
+export const REQUESTS_COPY = {
+  title: "Requests for help",
+  empty: "No requests for help right now.",
+  /** The section's heading, and the phone's row into OpenBuilds. */
+  row: { spaces: "Requests for help in My spaces", everyone: "Requests for help across OpenBuilds" },
+} as const;
 
 /** UX-03 P6: the maker's published builds, for the room when nothing else in it has anything to show. */
 export interface HomePublished {

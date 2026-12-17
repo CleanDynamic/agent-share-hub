@@ -3,7 +3,7 @@
    menus' recipe, the brand pieces) can read it without a cycle. */
 
 export const LAYER = {
-  /** A tile's window, Colours, a reference group, Library, Classification, Mark still open. */
+  /** A tile's window, Colours, a reference group, Library, Classification. */
   window: 51,
   /** The prompt window, which a tile's window can open over. */
   promptWindow: 61,

@@ -37,7 +37,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { atHandle, HOME_FILTERS, refreshedLine, STILL_OPEN_HREF, STILL_OPEN_PHRASE, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
+import { atHandle, HOME_FILTERS, refreshedLine, STILL_OPEN_HREF, REQUESTS_COPY, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
 import type { HomeScope, HomeViewProps } from "./HomeView";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
@@ -290,7 +290,7 @@ export function PhoneHome(props: HomeViewProps) {
 
   const visible = feed.items.filter((item) => filter === "all" || (filter === "builds" ? item.kind === "build" : filter === "rebuilds" ? item.kind === "rebuild" : item.kind === "topic" || item.kind === "reply_group"));
   const openRows = props.requests.status === "ready" ? props.requests.data : [];
-  const openLine = openRows.length > 0 ? `${openRows.length} ${STILL_OPEN_PHRASE[props.stillOpenScope ?? "spaces"]}` : null;
+  const openLine = openRows.length > 0 ? REQUESTS_COPY.row[props.stillOpenScope ?? "spaces"] : null;
   const moduleAt = Math.min(5, visible.length);
 
   const body =

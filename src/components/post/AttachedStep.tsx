@@ -21,6 +21,7 @@ import { PostPieceActions } from "@/pages/site/openbuilds/PostPieceActions";
 
 import type { CardAttachment } from "./postCardModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
+import { hiddenWorkLine } from "@/lib/openbuilds/spaceRoles";
 import { usePieceState } from "./pieceStateContext";
 import { pieceAddress } from "@/lib/build/addresses";
 import { PageLink } from "@/lib/routing/PageLink";
@@ -57,10 +58,28 @@ function UnderLink({ children, to, onClick }: { children: string; to?: string; o
 
 type StepAttachment = Extract<CardAttachment, { kind: "step" | "piece" }>;
 
+export const HIDDEN_WORK_COPY = { review: "Ask for a review", reviewAsked: "Review asked for", unhide: "Unhide" } as const;
+
+/** CM-10: a hidden piece, to its author and the space's moderators: "Hidden by a moderator. Reason: <reason>." Nobody else gets the row. */
+function HiddenWorkNotice({ postId, position, hidden }: { postId: string; position: number; hidden: { reason: string; reviewAsked: boolean } }) {
+  const work = usePieceState().work;
+  const author = work?.isAuthor(postId) ?? false;
+  return (
+    <div data-testid="hidden-work" style={{ display: "flex", flexDirection: "column", gap: 4, padding: "12px 16px", borderRadius: r.control, background: t.control }}>
+      <p style={line13(t.text2)}>{hiddenWorkLine(hidden.reason)}</p>
+      <div style={{ display: "flex", gap: 16 }}>
+        {author ? hidden.reviewAsked ? <span style={line13(t.label)}>{HIDDEN_WORK_COPY.reviewAsked}</span> : work?.askReview ? <UnderLink onClick={() => work.askReview?.(postId, position)}>{HIDDEN_WORK_COPY.review}</UnderLink> : null : null}
+        {work?.unhide ? <UnderLink onClick={() => work.unhide?.(postId, position)}>{HIDDEN_WORK_COPY.unhide}</UnderLink> : null}
+      </div>
+    </div>
+  );
+}
+
 export function AttachedStep({ attachment, phone = false }: { attachment: StepAttachment; phone?: boolean }) {
   const { piece } = attachment;
   const { user } = useAuth();
   const state = usePieceState();
+  const hidden = state.work?.hidden.get(attachmentKey(piece.postId, piece.position)) ?? null;
   const isBuilder = Boolean(user?.id && piece.builderId && piece.builderId === user.id);
   const used = state.used.has(attachmentKey(piece.postId, piece.position));
 
@@ -79,6 +98,9 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
   const size = piece.size ?? "step";
   const raw = (piece.raw ?? null) as { sessions?: { key?: string }[] } | null;
   const ref: PieceRef = size === "step" ? { id: piece.nodeId ?? undefined, name: piece.place } : { key: piece.pieceKey ?? undefined, name: piece.place, ...(size === "part" ? { keys: (raw?.sessions ?? []).flatMap((entry) => (entry.key ? [entry.key] : [])) } : null) };
+  if (hidden) return <HiddenWorkNotice postId={piece.postId} position={piece.position} hidden={hidden} />;
+  const report = state.work?.report ? () => state.work?.report?.(piece.postId, piece.position, piece.place) : undefined;
+  const hide = state.work?.hide ? () => state.work?.hide?.(piece.postId, piece.position, piece.place) : undefined;
   const offerUse = piece.suggestion && isBuilder && state.ready && !used && piece.buildId && piece.nodeId;
 
   // CM-06 Part 5: a suggestion says what it is and what it edits, and under it where to see the original and where it was used.
@@ -93,7 +115,7 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
           <span>{piece.badge && piece.badge !== "·" ? SUGGESTED_EDIT_COPY.to(piece.badge, piece.buildTitle ?? null) : piece.buildTitle ? `to ${piece.buildTitle}` : null}</span>
         </p>
       ) : null}
-      <PostPieceActions build={build}>
+      <PostPieceActions build={build} report={report} hide={hide}>
       <PieceView
         testId={piece.suggestion ? "attached-suggestion" : size === "step" ? "attached-step-tile" : `attached-${size}`}
         piece={size === "step" ? { kind: "step", id: piece.nodeId ?? "" } : { kind: size, key: piece.pieceKey ?? "" }}

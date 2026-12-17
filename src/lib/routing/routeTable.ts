@@ -144,7 +144,7 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
     signedIn: false,
     load: () => import("@/pages/site/openbuilds/OpenBuildsFeedPage"),
     /* UX-05 P2: the feed's first screen: the posts in the address's scope (their cards' extras are inside the read), the
-       reader's spaces and the busy spaces, started together. Same keys and functions as OpenBuildsFeedPage. */
+       reader's spaces, started together. Same keys and functions as OpenBuildsFeedPage. */
     prefetch: async (_params, queryClient, { userId }) => {
       const [lib, model] = await Promise.all([import("@/lib/openbuilds"), import("@/pages/site/openbuilds/openBuildsFeedModel")]);
       const here = window.location.pathname === SITE_NAV.openbuilds ? window.location.search : "";

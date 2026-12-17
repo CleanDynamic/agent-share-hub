@@ -1,13 +1,14 @@
-// UX-05, in a real browser: the OpenBuilds feed, a space made and posted in, and a post hidden by a moderator.
+// UX-05, in a real browser: the OpenBuilds feed, a space posted in, and a post hidden by a moderator.
 //
 // The backend is the in-memory world in support/openbuildsWorld.ts. It cannot prove a policy; it models the one rule these specs
 // lean on and leaves the client's own filters to be what is tested.
 
 import { expect, test } from "@playwright/test";
 
+import { ME } from "../tier2/support/supabaseStub";
 import { installWorld, newWorld } from "./support/openbuildsWorld";
 
-test("the feed switches to Still open, the address changes, and the old list stays until the new one arrives", async ({ page }) => {
+test("the feed switches to Requests for help, the address changes, and the old list stays until the new one arrives", async ({ page }) => {
   const world = newWorld();
   await installWorld(page, world, { signedIn: false });
   await page.goto("/openbuilds");
@@ -19,7 +20,7 @@ test("the feed switches to Still open, the address changes, and the old list sta
   await expect(page.getByRole("heading", { name: "Post number 2" })).toBeVisible();
 
   world.hold.armed = true;
-  await page.getByRole("button", { name: "Still open" }).click();
+  await page.getByRole("button", { name: "Requests for help" }).click();
   await expect(page).toHaveURL(/\/openbuilds\?open=1$/);
   // The new read is held: the old list is still drawn, and nothing is mid-fade.
   await expect(page.getByRole("heading", { name: "Post number 1" })).toBeVisible();
@@ -33,31 +34,26 @@ test("the feed switches to Still open, the address changes, and the old list sta
 
   await expect(page.getByRole("heading", { name: "Post number 1" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Post number 2" })).toBeVisible();
-  expect(world.asked.some((asked) => asked.includes("still_open=eq.true"))).toBe(true);
+  // CM-04: a request for help is read by its kind.
+  expect(world.asked.some((asked) => asked.includes("kind=in.") || asked.includes("still_open=eq.true"))).toBe(true);
 
   // A default value leaves the address.
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "All posts", exact: true }).click();
   await expect(page).toHaveURL(/\/openbuilds$/);
 });
 
-test("a reader makes a space, posts in it with a step attached, and hides the post; a signed-out reader never sees it", async ({ page, browser }) => {
+test("a reader posts in a space they run with a step attached, and hides the post; a signed-out reader never sees it", async ({ page, browser }) => {
   const world = newWorld();
+  // CM-10: a public space is proposed and reviewed, never made at once, so the reader starts in one they run.
+  const hiring = { id: "s-hiring", slug: "hiring-tools", name: "Hiring tools", description: "Screeners and scorers", rules: "", creator_id: ME.id, who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "2026-10-02T00:00:00Z" };
+  world.spaces.push(hiring);
+  world.members.push({ space_id: hiring.id, user_id: ME.id, role: "moderator" });
   await installWorld(page, world, { signedIn: true });
-  await page.goto("/openbuilds");
-
-  // Make a space.
-  await expect(page.getByRole("heading", { level: 1, name: "OpenBuilds" })).toBeVisible();
-  await page.getByRole("button", { name: "Make a space" }).click();
-  const make = page.getByRole("dialog", { name: "Make a space" });
-  await make.getByRole("textbox", { name: "Name" }).fill("Hiring tools");
-  await make.getByRole("textbox", { name: "Description" }).fill("Screeners and scorers");
-  await make.getByRole("button", { name: "Make space" }).click();
-  await expect(page).toHaveURL(/\/openbuilds\/spaces\/hiring-tools$/);
+  await page.goto("/openbuilds/spaces/hiring-tools");
   await expect(page.getByRole("heading", { level: 1, name: "Hiring tools" })).toBeVisible();
-  expect(world.created.spaces[0]).toMatchObject({ slug: "hiring-tools", name: "Hiring tools", who_can_post: "anyone" });
 
   // Post in it: words plus an attached step.
-  await page.getByRole("button", { name: "Post here" }).first().click();
+  await page.getByRole("button", { name: "Start a post" }).first().click();
   const window = page.getByRole("dialog", { name: "Start a post" });
   await expect(window.getByRole("button", { name: "Space: Hiring tools" })).toBeVisible();
   await window.getByRole("radio", { name: /^Ask for help/ }).check();
@@ -76,7 +72,7 @@ test("a reader makes a space, posts in it with a step attached, and hides the po
   // The window closes and the card shows before the post is written: wait for the write, then check it.
   await expect.poll(() => world.created.rpc.length).toBeGreaterThan(0);
   expect(world.created.rpc[0]).toMatchObject({ kind: "ask_for_help", title: "Can anyone make the scorer faster?", body: "What are you trying to do, and where are you stuck?\nIt takes four seconds a CV.", attachments: [{ kind: "step", build_id: "b1", node_id: "n2" }] });
-  expect(world.created.rpc[0].space_ids).toEqual([world.created.spaces[0].id]);
+  expect(world.created.rpc[0].space_ids).toEqual([hiring.id]);
 
   // Hide it as a moderator: greyed for the moderator.
   await first.getByRole("button", { name: "Moderate this post" }).click();

@@ -154,7 +154,8 @@ export function rebuiltFromLine(handle: string | null, title: string | null): st
 
 /* ── the side column ── */
 
-export const STANDING_LABEL = { created: "Created", moderator: "Moderator", member: "Member" } as const;
+/** Decision 9: roles written out. CM-11: the people who run a space say so. */
+export const STANDING_LABEL = { runner: "Runs this space", created: "Created", moderator: "Moderator", member: "Member" } as const;
 
 export interface OthersLine {
   key: "rebuilt";
