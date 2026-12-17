@@ -7,7 +7,7 @@
 
    UX-06: IN A REPLY (`reply`), someone else's work is still listed, since a reader looks for it there, but a reply can carry only
    the replier's own: each of those rows is `aria-disabled`, its name in `--text-disabled`, with `Mention instead` at its right,
-   which puts the maker's @handle in the box. `open` and `size` start the picker open at a size (the Wall's Reply with a build). */
+   which puts the maker's @handle in the box. `open` and `size` start the picker open at a size. */
 
 import { useRef, useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

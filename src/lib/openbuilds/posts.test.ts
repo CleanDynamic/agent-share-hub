@@ -483,8 +483,17 @@ describe("CM-03: kind and title, whether or not the migration is applied", () =>
     await listPosts({ scope: "everyone" });
     await createPost({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", stillOpen: true });
     const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
-    // CM-04 Part 5: with kinds live nothing new is written to `still_open`; the kind says it is a request.
-    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: false });
+    // CM-04, CM-11: with kinds live `still_open` is not written at all; the kind says it is a request.
+    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only." });
+    expect(sent).not.toHaveProperty("still_open");
+  });
+
+  it("CM-11: once the kinds are live, reads no still_open and says a request is still open by its kind", async () => {
+    answer = () => ({ data: [postRow({ still_open: undefined, kind: "ask_for_help" }), postRow({ id: "p2", still_open: undefined, kind: "discuss" })], error: null });
+    const { posts } = await listPosts({ scope: "everyone" });
+    const selects = calls.filter((call) => call.method === "select").map((call) => String(call.args[0]));
+    expect(selects.some((columns) => /\bkind\b/.test(columns) && !/\bstill_open\b/.test(columns))).toBe(true);
+    expect(posts.map((post) => post.stillOpen)).toEqual([true, false]);
   });
 
   it("keeps the title as the body's first line before they are known, and sends no new field the database might not know", async () => {

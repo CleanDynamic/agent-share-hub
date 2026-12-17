@@ -11,7 +11,7 @@ export * from "./attachLabels";
 export * from "./spacesFeed";
 export type { AttachmentInput } from "./attach";
 export * from "./feedTopics";
-export * from "./stillOpen";
+export * from "./stillOpenMarks";
 export * from "./pieceState";
 export * from "./kinds";
 export * from "./postColumns";

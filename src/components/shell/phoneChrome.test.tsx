@@ -34,7 +34,7 @@ vi.mock("@/lib/build/gallery", () => ({
   })),
 }));
 // Prompt 21: Search reads the busy spaces while the field is empty; these tests are about the results.
-vi.mock("@/lib/openbuilds", () => ({ listBusySpaces: vi.fn(async () => []), postKey: (...parts: unknown[]) => ["posts", ...parts] }));
+vi.mock("@/lib/openbuilds", () => ({ postKey: (...parts: unknown[]) => ["posts", ...parts] }));
 
 vi.mock("@/lib/search/phoneSearch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/search/phoneSearch")>()),
