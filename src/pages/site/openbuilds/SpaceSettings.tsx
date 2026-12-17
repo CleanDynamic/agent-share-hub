@@ -1,11 +1,13 @@
-/* UX-05 Part 3, CM-10 Part 3: a space's Settings, in the composer's modal recipes (`PublishFrame`: a bottom sheet on a phone).
+/* UX-05 Part 3, CM-10 Part 3, CM-11 (Miles' answer 5): a space's Settings, on the space's own page as its Settings tab. The publish
+   screen is for posting a build, so they no longer borrow its window (`PublishFrame`); the fields keep the modal recipes' rows.
 
    SETTINGS SHOW ONLY TO THE ROLES THAT CAN CHANGE THEM (Decision 9), and nobody sees a read-only copy:
    - moderators keep Space information (up to three lines, each with an optional link);
    - runners keep that, and what the space is for (purpose, examples, what doesn't belong), its rules, who can post, its moderators,
      and can hand the space over to another member (recorded).
    Examples, Not for, Space information and Hand over need the CM-10 migration; before it they are not drawn, and the creator runs the
-   space as the database already lets them. "Make a space" went with CM-10 Part 4: a public space is proposed (Find spaces). */
+   space as the database already lets them. "Make a space" went with CM-10 Part 4: a space is proposed (Find spaces).
+   CM-11 (Miles' answer 3): private spaces are out of scope (Decision 11), so Invite only is offered only to a space that already is. */
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +26,6 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { FOOT_NOTE, FieldArea, FieldInput, RecipeButton, Row, SUBTITLE, SegmentedField } from "../compose/modalRecipes";
-import { PublishFrame } from "../compose/PublishChecklist";
 import { DESCRIPTION_MAX, RULES_MAX, copySettings, settingsOf, spaceChoicesKey, spaceCrowdKey, type SettingsDraft } from "./spaceModel";
 import { SHARED_WORK_COPY } from "./sharedWork";
 import { screenError } from "@/lib/auth/authMessages";
@@ -33,8 +34,9 @@ import { SAVE_FAILED } from "@/lib/copy/copy";
 const WHO: readonly { value: SpaceWhoCanPost; label: string }[] = [
   { value: "anyone", label: "Anyone" },
   { value: "members", label: "Members" },
-  { value: "invite", label: "Invite only" },
 ];
+/** Only a space that is already invite only sees the choice, so it can leave it; none can take it up. */
+const INVITE = { value: "invite" as const, label: "Invite only" };
 
 export const SETTINGS_COPY = {
   title: "Settings",
@@ -55,13 +57,17 @@ export const SETTINGS_COPY = {
   handOverHint: "They run it from then on; you stay on as a moderator. It's recorded.",
   handOverDone: (handle: string) => `@${handle} runs this space now.`,
   addFailed: "Couldn't add them. Try again.",
+  saved: "Settings saved.",
+  save: "Save",
+  discard: "Discard changes",
 } as const;
 
-function WhoCanPost({ value, onChange, phone }: { value: SpaceWhoCanPost; onChange: (value: SpaceWhoCanPost) => void; phone: boolean }) {
+function WhoCanPost({ value, stored, onChange, phone }: { value: SpaceWhoCanPost; stored: SpaceWhoCanPost; onChange: (value: SpaceWhoCanPost) => void; phone: boolean }) {
+  const options = stored === "invite" ? [...WHO, INVITE] : WHO;
   return (
     <Row label="Who can post" id="space-who" group phone={phone} top>
       <RadioGroup aria-labelledby="space-who" value={value} onValueChange={(next) => onChange(next as SpaceWhoCanPost)} style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", gap: "8px 16px" }}>
-        {WHO.map((option) => (
+        {options.map((option) => (
           <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 24, fontFamily: FIGTREE, fontSize: 13, color: t.text }}>
             <RadioGroupItem value={option.value} aria-label={option.label} />
             {option.label}
@@ -76,7 +82,7 @@ const blankInfo = (): SpaceInfoLine[] => Array.from({ length: SPACE_INFO_MAX }, 
 const infoDraft = (lines: readonly SpaceInfoLine[]): SpaceInfoLine[] => blankInfo().map((blank, index) => lines[index] ?? blank);
 const examplesOf = (value: string): string[] => value.split(",").map((entry) => entry.trim()).filter(Boolean);
 
-export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => void }) {
+export function SpaceSettings({ slug }: { slug: string }) {
   const phone = useIsPhone();
   const qc = useQueryClient();
   const { user } = useAuth();
@@ -137,7 +143,7 @@ export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => vo
       if (about) await setSpaceInfo(space.id, info.map((line) => ({ text: line.text.trim(), href: line.href?.trim() || null })).filter((line) => line.text));
       refresh();
       void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
-      onClose();
+      toast(SETTINGS_COPY.saved);
     } catch (failure) {
       reportError(failure, { source: "openbuilds", context: "updateSpace" });
       setError(screenError(failure, SAVE_FAILED, false));
@@ -164,8 +170,8 @@ export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => vo
       const person = await personByHandle(heir, "handOverSpace");
       await handOverSpace(space.id, person.id);
       toast(SETTINGS_COPY.handOverDone(person.username));
+      setHeir("");
       refresh();
-      onClose();
     } catch (failure) {
       toast.error(screenError(failure, SAVE_FAILED, { source: "openbuilds", context: "handOverSpace" }));
     }
@@ -211,7 +217,7 @@ export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => vo
             <Row label="Rules" id="space-rules" phone={phone} top>
               <FieldArea id="space-rules" phone={phone} rows={5} titled={false} value={draft.rules} maxLength={RULES_MAX} onChange={(event) => set("rules", event.target.value)} />
             </Row>
-            <WhoCanPost value={draft.whoCanPost} onChange={(value) => set("whoCanPost", value)} phone={phone} />
+            <WhoCanPost value={draft.whoCanPost} stored={space?.whoCanPost ?? "anyone"} onChange={(value) => set("whoCanPost", value)} phone={phone} />
             <Row label={SETTINGS_COPY.moderators} id="space-moderators" group phone={phone} top>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                 {moderators.map((person) => (
@@ -256,7 +262,7 @@ export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => vo
                   <DropdownMenuContent align="start" style={{ zIndex: 80 }}>
                     {others.length === 0 ? <DropdownMenuItem disabled>No other spaces</DropdownMenuItem> : null}
                     {others.map((entry) => (
-                      <DropdownMenuItem key={entry.id} onSelect={() => setDraft(copySettings(entry))}>
+                      <DropdownMenuItem key={entry.id} onSelect={() => setDraft((current) => { const next = copySettings(entry); return next.whoCanPost === "invite" && space?.whoCanPost !== "invite" ? { ...next, whoCanPost: current?.whoCanPost ?? "anyone" } : next; })}>
                         {entry.name}
                       </DropdownMenuItem>
                     ))}
@@ -274,19 +280,22 @@ export function SpaceWindow({ slug, onClose }: { slug: string; onClose: () => vo
       </div>
     );
 
-  const footer: ReactNode = (
-    <>
-      <span style={FOOT_NOTE} />
-      <RecipeButton phone={phone} onClick={onClose}>
-        Cancel
-      </RecipeButton>
-      <RecipeButton phone={phone} variant="primary" onClick={() => void save()} disabled={busy || !draft}>
-        Save
-      </RecipeButton>
-    </>
+  return (
+    <div data-testid="space-settings" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {body}
+      {draft ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={FOOT_NOTE} />
+          <RecipeButton phone={phone} onClick={() => setDraft(null)} disabled={busy}>
+            {SETTINGS_COPY.discard}
+          </RecipeButton>
+          <RecipeButton phone={phone} variant="primary" onClick={() => void save()} disabled={busy}>
+            {SETTINGS_COPY.save}
+          </RecipeButton>
+        </div>
+      ) : null}
+    </div>
   );
-
-  return <PublishFrame open onClose={onClose} title={SETTINGS_COPY.title} width={560} testId="space-settings-window" body={body} footer={footer} />;
 }
 
-export default SpaceWindow;
+export default SpaceSettings;

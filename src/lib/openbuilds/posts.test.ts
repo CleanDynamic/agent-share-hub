@@ -69,7 +69,6 @@ import {
   countPostsStartedFrom,
   createPost,
   createReply,
-  createSpace,
   editPost,
   getPost,
   getSpace,
@@ -160,20 +159,12 @@ describe("spaces", () => {
     expect(await getSpace("nope")).toBeNull();
   });
 
-  it("creates a space as the signed-in user, and says a taken address in words", async () => {
-    answer = () => ({ data: spaceRow(), error: null });
-    await createSpace({ slug: "Support", name: " Support " });
-    expect(of("spaces", "insert")[0].args[0]).toEqual({ slug: "support", name: "Support", creator_id: "me" });
-    answer = () => ({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } });
-    await expect(createSpace({ slug: "support", name: "Support" })).rejects.toThrow("That address is taken.");
-  });
-
   it("updates a space, and says it in words when someone else's update changes no row", async () => {
     answer = () => ({ data: spaceRow({ name: "New" }), error: null });
     expect((await updateSpace("s1", { name: "New" })).name).toBe("New");
     expect(of("spaces", "update")[0].args[0]).toEqual({ name: "New" });
     answer = () => ({ data: null, error: null });
-    await expect(updateSpace("s1", { name: "Mine now" })).rejects.toThrow("Only the person who made a space can change it.");
+    await expect(updateSpace("s1", { name: "Mine now" })).rejects.toThrow("Only the people who run a space can change it.");
   });
 
   it("joins as a plain member, not twice-as-an-error, and says an invite-only space in words", async () => {
@@ -199,7 +190,7 @@ describe("spaces", () => {
     await setModerator("s1", "u9", true);
     expect(of("space_members", "update")[0].args[0]).toEqual({ role: "moderator" });
     answer = () => ({ data: [], error: null });
-    await expect(setModerator("s1", "u9", true)).rejects.toThrow("Only the person who made a space can change who moderates it.");
+    await expect(setModerator("s1", "u9", true)).rejects.toThrow("Only the people who run a space can change who moderates it.");
   });
 });
 

@@ -5,8 +5,9 @@ import type { SpaceCrowd } from "@/lib/openbuilds/spacesFeed";
 import type { Space, SpaceView, SpaceWhoCanPost } from "@/lib/openbuilds/types";
 import { postKey } from "@/lib/openbuilds/types";
 
-/** CM-10: Posts, Shared work and About. `?tab=rules`, the old Rules tab, reads as About. */
-export type SpaceTab = "posts" | "shared" | "about";
+/** CM-10: Posts, Shared work and About. `?tab=rules`, the old Rules tab, reads as About. CM-11: Settings, a tab only the people who
+    run or moderate the space have (the page reads it as Posts for anyone else). */
+export type SpaceTab = "posts" | "shared" | "about" | "settings";
 
 export const spaceCrowdKey = (slug: string, viewerId: string | null) => postKey("getSpaceCrowd", slug, viewerId);
 export const spacePostsKey = (spaceId: string, moderator: boolean) => postKey("listPostCards", "space", spaceId, moderator);
@@ -18,7 +19,7 @@ export const spaceChoicesKey = postKey("listSpaces", "choices");
 
 export function readSpaceTab(params: URLSearchParams): SpaceTab {
   const tab = params.get("tab");
-  return tab === "shared" ? "shared" : tab === "about" || tab === "rules" ? "about" : "posts";
+  return tab === "shared" ? "shared" : tab === "about" || tab === "rules" ? "about" : tab === "settings" ? "settings" : "posts";
 }
 
 /** The address with the tab in it; Posts, the default, leaves it. */
@@ -35,14 +36,13 @@ export const ORDER_LINE = "Newest first, by when posted";
 
 /** CM-10: every word the space page and its windows say. */
 export const SPACE_COPY = {
-  tabs: { posts: "Posts", shared: "Shared work", about: "About" } as Record<SpaceTab, string>,
+  tabs: { posts: "Posts", shared: "Shared work", about: "About", settings: "Settings" } as Record<SpaceTab, string>,
   start: "Start a post",
   join: "Join space",
   joined: "Member",
   settings: "Settings",
   info: "Space information",
   notificationsOff: "Notifications: off",
-  notificationsHint: "Joining doesn't notify you. Follow a post to hear its replies.",
   noPosts: "No posts here yet.",
   noShared: "Nothing shared here yet. A step, session or build in a post shows here.",
   moved: (to: string) => `Moved to ${to}`,

@@ -38,8 +38,11 @@ describe("the CM-10 migration", () => {
     expect(fn("space_info_ok")).toMatch(/jsonb_array_length\(info\) <= 3/);
   });
 
-  it("makes only invite-only spaces at once: public ones are proposed and reviewed by an admin", () => {
-    expect(code).toMatch(/WITH CHECK \(creator_id = \(select auth\.uid\(\)\) AND who_can_post = 'invite'\)/);
+  it("makes no space at once: every space is proposed and opened by an admin, and none becomes invite only", () => {
+    expect(code).toMatch(/DROP POLICY IF EXISTS "Readers create spaces as themselves" ON public\.spaces;/);
+    expect(code).not.toMatch(/ON public\.spaces FOR INSERT/);
+    expect(fn("spaces_guard_update")).toMatch(/NEW\.who_can_post = 'invite' AND OLD\.who_can_post IS DISTINCT FROM 'invite'/);
+    expect(fn("open_space_proposal")).toMatch(/_p\.proposer_id, 'anyone'/);
     expect(code).toMatch(/space_proposals_two_examples CHECK \(cardinality\(example_posts\) = 2/);
     expect(code).toMatch(/CREATE POLICY "Proposers and admins read proposals"[\s\S]*?is_admin/);
     expect(fn("open_space_proposal")).toMatch(/is_admin/);
@@ -76,8 +79,13 @@ describe("the CM-10 migration", () => {
     for (const table of ["space_handovers", "post_moves", "space_proposals", "work_reports"]) expect(code).toMatch(new RegExp(`${table} ENABLE ROW LEVEL SECURITY`));
   });
 
-  it("seeds the four starting spaces", () => {
+  it("seeds the four starting spaces, run by the account named by its id, and seeds none without one", () => {
     const seed = code.slice(code.lastIndexOf("INSERT INTO public.spaces"));
     expect(seed.match(/\('[a-z-]+', '[^']+'/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(seed.match(/, _runner, 'anyone'\)/g)?.length).toBe(4);
+    expect(code).toMatch(/_runner_id constant text := ''/);
+    expect(code).toMatch(/IF btrim\(_runner_id\) = '' THEN[\s\S]*?RETURN;/);
+    expect(code).toMatch(/WHERE p\.id = btrim\(_runner_id\)::uuid;\s*IF _runner IS NULL THEN[\s\S]*?RETURN;/);
+    expect(code).not.toMatch(/is_admin ORDER BY p\.created_at/);
   });
 });

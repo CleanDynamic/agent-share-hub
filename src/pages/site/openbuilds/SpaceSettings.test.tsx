@@ -1,4 +1,5 @@
-// UX-05 Part 3, CM-10 Part 3: Settings, shown only to the roles that can change them. Make a space went (Find spaces).
+// UX-05 Part 3, CM-10 Part 3, CM-11: Settings, the space page's tab for the roles that can change them. Make a space went (Find spaces);
+// Invite only is offered only to a space that already is.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -31,9 +32,10 @@ vi.mock("@/lib/openbuilds", async (importOriginal) => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
-import { SpaceWindow } from "./SpaceWindow";
+import { SpaceSettings } from "./SpaceSettings";
 
 const space = {
   id: "s1",
@@ -58,20 +60,20 @@ const crowd = (role: string, runs: boolean, live = true) => ({
   about: live ? about : null,
 });
 
-function draw(props: { slug: string }, onClose = vi.fn()) {
+function draw(props: { slug: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SpaceWindow {...props} onClose={onClose} />
+        <SpaceSettings {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return onClose;
 }
 
 beforeEach(() => {
   user = { id: "u1" };
+  toast.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   getSpaceCrowd.mockReset().mockResolvedValue(crowd("moderator", true));
   updateSpace.mockReset().mockResolvedValue(space);
@@ -94,7 +96,7 @@ describe("Settings for the people who run a space", () => {
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("Be kind.");
     expect(screen.getByRole("textbox", { name: "Line 1" })).toHaveValue("Start here");
     const who = screen.getByRole("radiogroup", { name: "Who can post" });
-    expect(within(who).getAllByRole("radio").map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent)).toEqual(["Anyone", "Members", "Invite only"]);
+    expect(within(who).getAllByRole("radio").map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent)).toEqual(["Anyone", "Members"]);
     expect(screen.getByRole("group", { name: "Hand over" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Moderators" })).toBeInTheDocument();
     // CM-01: nothing ranks.
@@ -103,7 +105,7 @@ describe("Settings for the people who run a space", () => {
   });
 
   it("saves the purpose, the rules and the information", async () => {
-    const onClose = draw({ slug: "evals" });
+    draw({ slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
     fireEvent.change(screen.getByRole("textbox", { name: "Rules" }), { target: { value: "Be kind.\nShow the build." } });
     fireEvent.change(screen.getByRole("textbox", { name: "Examples" }), { target: { value: "RAG, MCP, n8n" } });
@@ -112,7 +114,7 @@ describe("Settings for the people who run a space", () => {
     await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { description: "Scoring work", whoCanPost: "members", rules: "Be kind.\nShow the build.", defaultView: "thread" }));
     expect(updateSpacePurpose).toHaveBeenCalledWith("s1", { examples: ["RAG", "MCP", "n8n"], notFor: "Tool bug reports" });
     expect(setSpaceInfo).toHaveBeenCalledWith("s1", [{ text: "Start here", href: "/openbuilds/topics/p1" }, { text: "Remove keys before posting.", href: null }]);
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
   });
 
   it("copies another space's settings, not its name, description or members", async () => {
@@ -121,12 +123,32 @@ describe("Settings for the people who run a space", () => {
     await waitFor(() => expect(listSpaces).toHaveBeenCalled());
     fireEvent.keyDown(screen.getByRole("button", { name: "Start from another space's settings" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Other space" }));
-    expect(screen.getByRole("radio", { name: "Invite only" })).toBeChecked();
+    // Private spaces are out of scope: copying an invite-only space's settings keeps who can post as it was.
+    expect(screen.queryByRole("radio", { name: "Invite only" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Members" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("No ads.");
   });
 
+  it("offers Invite only only to a space that already is, so it can leave it", async () => {
+    getSpaceCrowd.mockResolvedValue({ ...crowd("moderator", true), space: { ...space, whoCanPost: "invite" } });
+    draw({ slug: "evals" });
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Invite only" })).toBeChecked());
+    fireEvent.click(screen.getByRole("radio", { name: "Anyone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", expect.objectContaining({ whoCanPost: "anyone" })));
+  });
+
+  it("Discard changes puts the stored settings back", async () => {
+    draw({ slug: "evals" });
+    const rules = await screen.findByRole("textbox", { name: "Rules" });
+    fireEvent.change(rules, { target: { value: "Changed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("Be kind."));
+    expect(updateSpace).not.toHaveBeenCalled();
+  });
+
   it("adds a moderator by @handle, and hands the space over", async () => {
-    const onClose = draw({ slug: "evals" });
+    draw({ slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
     fireEvent.change(screen.getByRole("textbox", { name: "Moderator handle" }), { target: { value: "@ana" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -134,7 +156,7 @@ describe("Settings for the people who run a space", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Hand over to" }), { target: { value: "@ola" } });
     fireEvent.click(within(screen.getByRole("group", { name: "Hand over" })).getByRole("button", { name: "Hand over" }));
     await waitFor(() => expect(handOverSpace).toHaveBeenCalledWith("s1", "u2"));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
   });
 
   it("before the migration: no examples, not for, information or hand over; the purpose and rules still save", async () => {
@@ -155,7 +177,7 @@ describe("Settings for a moderator", () => {
   it("keeps the space information only, and never a read-only copy of the rest", async () => {
     user = { id: "u2" };
     getSpaceCrowd.mockResolvedValue(crowd("moderator", false));
-    const onClose = draw({ slug: "evals" });
+    draw({ slug: "evals" });
     expect(await screen.findByText("You moderate this space. The people who run it keep its purpose and rules.")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Space information" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Rules" })).toBeNull();
@@ -166,6 +188,6 @@ describe("Settings for a moderator", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(setSpaceInfo).toHaveBeenCalledWith("s1", [{ text: "Start here: sign-in", href: "/openbuilds/topics/p1" }]));
     expect(updateSpace).not.toHaveBeenCalled();
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
   });
 });

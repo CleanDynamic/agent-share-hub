@@ -49,7 +49,7 @@ for (const size of SIZES) {
       const info = page.getByRole("region", { name: "Space information" });
       if (size.width >= 1024) {
         await expect(info.getByText("Remove keys before you attach a step.")).toBeVisible();
-        await expect(info.getByRole("button", { name: "Notifications: off" })).toBeVisible();
+        await expect(info.getByRole("link", { name: "Notifications: off" })).toHaveAttribute("href", "/settings/notifications");
       }
       await noCounts((await page.locator("main").textContent()) ?? "");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

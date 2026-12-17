@@ -2,9 +2,10 @@
 
    The header carries OpenBuilds as the current item. One panel, 680 wide and centred at every desktop width: a 13 Text 3
    underlined link to OpenBuilds above the h1 (the space's name, 31/36), its purpose 15 Text 2 and "Run by @kit and @maya" 13 Text 3
-   (Created by is in About), with Start a post at the right (Join space to a reader outside a space only members post in) and Settings
-   for the roles that can change something. Then the Posts, Shared work and About tabs. Under Posts: Space information in the control
-   fill (up to three lines, and "Notifications: off" as a text link: joining doesn't notify), the order line, the space's posts
+   (Created by is in About), with Start a post at the right (Join space to a reader outside a space only members post in). Then the
+   Posts, Shared work and About tabs, and Settings for the roles that can change something (CM-11: the settings live on this page, in
+   that tab). Under Posts: Space information in the control fill (up to three lines, and "Notifications: off", a link to the
+   notification settings: joining doesn't notify), the order line, the space's posts
    newest first by when posted, and the posts moved out of it. About holds the purpose, examples, what doesn't belong, the rules, who
    created it and when, and the roles written out (Decision 9). */
 
@@ -15,7 +16,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { PhoneTabs } from "@/components/phone/PhoneTabs";
 import { RoundPostButton } from "@/components/phone/RoundPostButton";
-import { PostControl, PostPrimary } from "@/components/post/postControls";
+import { PostPrimary } from "@/components/post/postControls";
 import { PANEL_GUTTER, PANEL_RADIUS, PHONE_TOPBAR } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -48,6 +49,8 @@ export interface SpaceViewProps {
   whoCanPost?: SpaceWhoCanPost;
   /** CM-10: Settings shows only to the roles that can change something. Absent: moderators. */
   canSettings?: boolean;
+  /** CM-11: what the Settings tab holds (the page's own form, so this view stays pure). */
+  settingsPanel?: ReactNode;
   /** CM-10: Space information; null or absent before the migration, or when the space has none. */
   info?: readonly SpaceInfoLine[] | null;
   /** CM-10: About's facts beyond the purpose and rules. */
@@ -56,12 +59,10 @@ export interface SpaceViewProps {
   shared?: readonly (SharedCard & { postId: string })[];
   /** CM-10: the posts moved out of this space. */
   redirects?: readonly PostMove[];
-  onNotifications?: () => void;
   tab: SpaceTab;
   onTab: (tab: SpaceTab) => void;
   onJoin: () => void;
   onPost: () => void;
-  onSettings: () => void;
   /** G4: `read` is the feed's read, for PageState's failed, retrying and empty states. */
   posts: { status: FeedStatus; items: FeedItem[]; onRetry: () => void; read?: ReadLike; more?: { loading: boolean; onMore: () => void } };
 }
@@ -71,26 +72,29 @@ const SPACE_WIDTH = 680;
 
 const spacePanel: CSSProperties = { boxSizing: "border-box", width: "100%", maxWidth: SPACE_WIDTH, margin: "0 auto", background: t.surface, borderRadius: PANEL_RADIUS, overflow: "clip", minWidth: 0 };
 
-const TABS: readonly { value: SpaceTab; label: string }[] = (["posts", "shared", "about"] as const).map((value) => ({ value, label: SPACE_COPY.tabs[value] }));
+const tabsFor = (settings: boolean): { value: SpaceTab; label: string }[] => (settings ? (["posts", "shared", "about", "settings"] as const) : (["posts", "shared", "about"] as const)).map((value) => ({ value, label: SPACE_COPY.tabs[value] }));
+
+/** CM-11 (Miles' answer 6): where "Notifications: off" goes. */
+export const NOTIFICATION_SETTINGS = "/settings/notifications";
 
 const lineStyle = (size: 13 | 15, color: string, weight = 400): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "22px" : "20px", fontWeight: weight, color });
 
-function TextButton({ children, onClick }: { children: string; onClick?: () => void }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
+function TextLink({ children, to }: { children: string; to: string }) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement>();
   return (
-    <button type="button" onClick={onClick} {...handlers} style={{ ...lineStyle(13, state.hovered ? t.text : t.text2, 500), padding: 0, background: "none", border: 0, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.control, whiteSpace: "nowrap", ...ring(state.focusVisible) }}>
+    <Link to={to} {...handlers} style={{ ...lineStyle(13, state.hovered ? t.text : t.text2, 500), textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.control, whiteSpace: "nowrap", ...ring(state.focusVisible) }}>
       {children}
-    </button>
+    </Link>
   );
 }
 
 /** Space information: the control fill, radius 8, padding 12 16; the head 13/20 500 Text 2 with Notifications at the right; the lines at 15/22, the first in Text, the rest in Text 2. */
-export function SpaceInformation({ lines, onNotifications }: { lines: readonly SpaceInfoLine[]; onNotifications?: () => void }) {
+export function SpaceInformation({ lines }: { lines: readonly SpaceInfoLine[] }) {
   return (
     <section aria-label={SPACE_COPY.info} data-testid="space-information" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 16px", borderRadius: r.control, background: t.control }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <h2 style={lineStyle(13, t.text2, 500)}>{SPACE_COPY.info}</h2>
-        <TextButton onClick={onNotifications}>{SPACE_COPY.notificationsOff}</TextButton>
+        <TextLink to={NOTIFICATION_SETTINGS}>{SPACE_COPY.notificationsOff}</TextLink>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {lines.map((line, index) =>
@@ -177,7 +181,7 @@ function PostsPanel({ view, member, phone }: { view: SpaceViewProps; member: boo
     <div role="tabpanel" aria-label={SPACE_COPY.tabs.posts}>
       {view.info && view.info.length > 0 ? (
         <div style={{ padding: phone ? "12px 16px 0" : "8px 8px 0" }}>
-          <SpaceInformation lines={view.info} onNotifications={view.onNotifications} />
+          <SpaceInformation lines={view.info} />
         </div>
       ) : null}
       <p style={{ ...words(13, t.label), padding: phone ? "12px 16px 0" : "12px 16px" }}>{view.orderLine}</p>
@@ -196,8 +200,14 @@ function PostsPanel({ view, member, phone }: { view: SpaceViewProps; member: boo
   );
 }
 
-function TabPanels({ view, member, phone }: { view: SpaceViewProps; member: boolean; phone: boolean }) {
+function TabPanels({ view, member, phone, settings }: { view: SpaceViewProps; member: boolean; phone: boolean; settings: boolean }) {
   if (view.tab === "about") return <SpaceAbout view={view} pad="16px" />;
+  if (view.tab === "settings" && settings)
+    return (
+      <div role="tabpanel" aria-label={SPACE_COPY.tabs.settings} style={{ padding: 16 }}>
+        {view.settingsPanel}
+      </div>
+    );
   if (view.tab === "shared")
     return (
       <div role="tabpanel" aria-label={SPACE_COPY.tabs.shared} style={{ padding: 16 }}>
@@ -208,7 +218,7 @@ function TabPanels({ view, member, phone }: { view: SpaceViewProps; member: bool
 }
 
 /** Prompt 20 Part C: a space on a phone. The head is not boxed: the name 24/28 600 (the title is visible here: nothing else names the space), the purpose, Run by and Join or the member state. The tabs stick under the top bar; the round button is Start a post. */
-function PhoneSpace({ view, member }: { view: SpaceViewProps; member: boolean }) {
+function PhoneSpace({ view, member, settings }: { view: SpaceViewProps; member: boolean; settings: boolean }) {
   const joined = view.role !== "none";
   return (
     <div data-testid="space-view" data-layout="phone" style={{ fontFamily: FIGTREE, color: t.text, paddingBottom: "calc(72px + env(safe-area-inset-bottom))", margin: `0 -${PANEL_GUTTER}px` }}>
@@ -227,9 +237,9 @@ function PhoneSpace({ view, member }: { view: SpaceViewProps; member: boolean })
         </div>
       </header>
       <div style={{ position: "sticky", top: `calc(env(safe-area-inset-top) + ${PHONE_TOPBAR}px)`, zIndex: 19, background: t.bg }}>
-        <PhoneTabs<SpaceTab> equal tabs={TABS} value={view.tab} onChange={view.onTab} label="Space" />
+        <PhoneTabs<SpaceTab> equal tabs={tabsFor(settings)} value={view.tab} onChange={view.onTab} label="Space" />
       </div>
-      <TabPanels view={view} member={member} phone />
+      <TabPanels view={view} member={member} phone settings={settings} />
       {member ? <RoundPostButton label={SPACE_COPY.start} icon="compose" onClick={view.onPost} /> : null}
     </div>
   );
@@ -244,7 +254,7 @@ export function SpaceView(view: SpaceViewProps) {
   useRegisterPageBar({
     more: [
       member ? { label: SPACE_COPY.start, onSelect: view.onPost } : { label: SPACE_COPY.join, onSelect: view.onJoin },
-      ...(settings ? [{ label: SPACE_COPY.settings, onSelect: view.onSettings }] : []),
+      ...(settings ? [{ label: SPACE_COPY.settings, onSelect: () => view.onTab("settings") }] : []),
     ],
   });
   const primary: ReactNode = member ? (
@@ -257,7 +267,7 @@ export function SpaceView(view: SpaceViewProps) {
     </PostPrimary>
   );
 
-  if (phone) return <PhoneSpace view={view} member={member} />;
+  if (phone) return <PhoneSpace view={view} member={member} settings={settings} />;
 
   return (
     <div data-testid="space-view" style={{ ...spacePanel, paddingBottom: 48 }}>
@@ -269,12 +279,11 @@ export function SpaceView(view: SpaceViewProps) {
           <p style={{ ...words(13, t.label), marginTop: 8 }}>{view.meta}</p>
         </div>
         <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0, paddingTop: 24 }}>
-          {settings ? <PostControl onClick={view.onSettings} block>{SPACE_COPY.settings}</PostControl> : null}
           {primary}
         </div>
       </header>
-      <TextTabs tabs={TABS} value={view.tab} onChange={view.onTab} label="Space" />
-      <TabPanels view={view} member={member} phone={false} />
+      <TextTabs tabs={tabsFor(settings)} value={view.tab} onChange={view.onTab} label="Space" />
+      <TabPanels view={view} member={member} phone={false} settings={settings} />
     </div>
   );
 }

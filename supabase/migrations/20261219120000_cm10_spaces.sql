@@ -12,15 +12,17 @@
 --      (/openbuilds/topics/<id>); the space it left keeps a redirect, a post_moves row its page reads as "Moved to <space>".
 --   5. Proposing a space: space_proposals (name, purpose, two example posts, the proposed runners, the closest spaces, the proposer),
 --      status open | opened | declined with a reason. Its proposer and site admins read it. open_space_proposal makes the space with
---      the proposer and the named runners as its runners; decline_space_proposal says why. Instant creation goes for public spaces: a
---      reader may still make an invite-only space at once.
+--      the proposer and the named runners as its runners; decline_space_proposal says why. Instant creation goes: nobody inserts a
+--      space directly, and no space becomes invite only (private spaces are out of scope, Decision 11). Spaces already invite only keep
+--      it, so their members keep their way in.
 --   6. Report this work: work_reports names the piece (post and position) and its snapshot (work_key), with a reason from five.
 --      post_attachments.work_key is the piece and its copy as one value, the way sharedKey names a card (CM-07), so hide_work hides
 --      every attachment that shows the same snapshot, and work_appearances lists where else it appears before a moderator hides it.
 --      A hidden attachment is read only by its author, the moderators and runners of its post's spaces, and site admins; the author can
 --      ask_work_review, which site admins read. Hiding never touches a build.
---   7. The four starting spaces, with their purposes and examples. Their first runner is the earliest site admin, for Miles to hand
---      over (admin_set_runner); with no admin, none is seeded.
+--   7. The starting spaces, with their purposes and examples, run by the account named by its id in section 7 (Decision 7: each space
+--      has a named person running it). Left empty, or naming no profile, nothing is seeded (Decision 8: seed fewer if there aren't
+--      people to run them).
 --
 -- Correct whether or not any of it already exists. Every function that writes for someone checks the caller first; SECURITY DEFINER
 -- functions set search_path and are granted to authenticated only.
@@ -197,6 +199,10 @@ BEGIN
   IF NEW.creator_id IS DISTINCT FROM OLD.creator_id OR NEW.slug IS DISTINCT FROM OLD.slug OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
     RAISE EXCEPTION 'A space''s creator, address and date do not change.' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  -- Private spaces are out of scope: a space can stop being invite only, never become it.
+  IF NEW.who_can_post = 'invite' AND OLD.who_can_post IS DISTINCT FROM 'invite' THEN
+    RAISE EXCEPTION 'Spaces can''t be made invite only.' USING ERRCODE = 'check_violation';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -206,12 +212,9 @@ CREATE TRIGGER trg_spaces_guard_update
 BEFORE UPDATE ON public.spaces
 FOR EACH ROW EXECUTE FUNCTION public.spaces_guard_update();
 
--- Instant creation goes for public spaces: a reader may make an invite-only space at once; a public one is proposed.
+-- Instant creation goes (Decision 7): a space is proposed, and open_space_proposal makes it. With no INSERT policy, nobody inserts a
+-- space directly.
 DROP POLICY IF EXISTS "Readers create spaces as themselves" ON public.spaces;
-CREATE POLICY "Readers create spaces as themselves"
-  ON public.spaces FOR INSERT
-  TO authenticated
-  WITH CHECK (creator_id = (select auth.uid()) AND who_can_post = 'invite');
 
 CREATE OR REPLACE FUNCTION public.set_space_info(_space uuid, _info jsonb)
 RETURNS void
@@ -700,24 +703,37 @@ BEGIN
 END;
 $$;
 
--- 7. The four starting spaces -------------------------------------------------------------------------------------------------------
--- Their first runner is the earliest site admin, for Miles to hand to the people who will run them (admin_set_runner). With no admin,
--- none is seeded. A space already at the address keeps its name; its purpose and examples are filled where they are empty.
+-- 7. The starting spaces ------------------------------------------------------------------------------------------------------------
+-- Decision 7: each space has a named person running it. MILES: before applying, put your profile id (public.profiles.id, the same as
+-- your auth.users id) between the quotes below. Left empty, or naming no profile, nothing is seeded and the rest of the migration still
+-- applies (Decision 8: seed fewer if there aren't people to run them). To seed fewer, delete their rows from the VALUES list. Whoever
+-- runs them can hand each one over later (hand_over_space), or a site admin can set its runner (admin_set_runner). A space already at
+-- the address keeps its name; its purpose and examples are filled where they are empty.
 
 DO $$
 DECLARE
-  _admin uuid;
+  _runner_id constant text := '';  -- your profile id
+  _runner uuid;
 BEGIN
-  SELECT p.id INTO _admin FROM public.profiles p WHERE p.is_admin ORDER BY p.created_at LIMIT 1;
-  IF _admin IS NULL THEN
+  IF btrim(_runner_id) = '' THEN
+    RAISE NOTICE 'CM-10: no runner id given, so no starting space is seeded.';
+    RETURN;
+  END IF;
+  IF btrim(_runner_id) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    RAISE NOTICE 'CM-10: % is not a profile id, so no starting space is seeded.', _runner_id;
+    RETURN;
+  END IF;
+  SELECT p.id INTO _runner FROM public.profiles p WHERE p.id = btrim(_runner_id)::uuid;
+  IF _runner IS NULL THEN
+    RAISE NOTICE 'CM-10: no profile has the id %, so no starting space is seeded.', _runner_id;
     RETURN;
   END IF;
   INSERT INTO public.spaces (slug, name, description, purpose_examples, creator_id, who_can_post)
   VALUES
-    ('agents-and-automation', 'Agents and automation', 'Connect models, tools, data and workflows.', ARRAY['RAG', 'MCP', 'n8n', 'Make', 'multi-agent setups', 'rate limits'], _admin, 'anyone'),
-    ('apps-and-coding', 'Apps and coding', 'Build, debug and improve apps with AI.', ARRAY['Deploys', 'sign-in', 'databases', 'UI prompts', 'coding agents'], _admin, 'anyone'),
-    ('creative-and-everyday-work', 'Creative and everyday work', 'Useful workflows that aren''t apps.', ARRAY['Images', 'video', 'audio', 'teaching', 'research', 'writing'], _admin, 'anyone'),
-    ('models-and-machine-learning', 'Models and machine learning', 'Run, adapt and test models.', ARRAY['Local inference', 'quantisation', 'LoRAs', 'datasets', 'evaluations'], _admin, 'anyone')
+    ('agents-and-automation', 'Agents and automation', 'Connect models, tools, data and workflows.', ARRAY['RAG', 'MCP', 'n8n', 'Make', 'multi-agent setups', 'rate limits'], _runner, 'anyone'),
+    ('apps-and-coding', 'Apps and coding', 'Build, debug and improve apps with AI.', ARRAY['Deploys', 'sign-in', 'databases', 'UI prompts', 'coding agents'], _runner, 'anyone'),
+    ('creative-and-everyday-work', 'Creative and everyday work', 'Useful workflows that aren''t apps.', ARRAY['Images', 'video', 'audio', 'teaching', 'research', 'writing'], _runner, 'anyone'),
+    ('models-and-machine-learning', 'Models and machine learning', 'Run, adapt and test models.', ARRAY['Local inference', 'quantisation', 'LoRAs', 'datasets', 'evaluations'], _runner, 'anyone')
   ON CONFLICT (slug) DO UPDATE
     SET description = CASE WHEN public.spaces.description = '' THEN EXCLUDED.description ELSE public.spaces.description END,
         purpose_examples = CASE WHEN cardinality(public.spaces.purpose_examples) = 0 THEN EXCLUDED.purpose_examples ELSE public.spaces.purpose_examples END;

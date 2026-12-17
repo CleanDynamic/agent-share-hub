@@ -33,6 +33,8 @@ import { screenError } from "@/lib/auth/authMessages";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
+/* CM-11: the Settings tab's form, loaded the first time the tab opens. */
+const SpaceSettings = lazy(() => import("./SpaceSettings"));
 
 type Patch = { pinned?: boolean; hidden?: { by: string; reason: string | null } | null };
 
@@ -182,6 +184,8 @@ export default function SpacePage() {
     hiddenSet,
   );
   const about = crowd.data?.about ?? null;
+  /* CM-10: the people who run the space, and its moderators once CM-10 is applied (they keep its information). */
+  const canSettings = Boolean(crowd.data && (crowd.data.runs || (crowd.data.role === "moderator" && about !== null)));
   const created = crowd.data ? SPACE_COPY.about.created(crowd.data.creator.handle ? `@${crowd.data.creator.handle}` : "someone", spaceDay(crowd.data.space.createdAt)) : null;
 
   /* G4, G7: failed, or not found only when the server answered that there is no such space. */
@@ -206,17 +210,22 @@ export default function SpacePage() {
           rules={space.rules}
           role={crowd.data.role}
           whoCanPost={space.whoCanPost}
-          canSettings={crowd.data.runs || (crowd.data.role === "moderator" && about !== null)}
+          canSettings={canSettings}
+          settingsPanel={
+            canSettings && tab === "settings" ? (
+              <Suspense fallback={null}>
+                <SpaceSettings slug={space.slug} />
+              </Suspense>
+            ) : null
+          }
           info={about?.info ?? null}
           about={{ examples: about?.examples ?? [], notFor: about?.notFor ?? "", created }}
           shared={shared}
           redirects={redirects.data ?? []}
-          onNotifications={() => toast(SPACE_COPY.notificationsHint)}
-          tab={tab}
+          tab={tab === "settings" && !canSettings ? "posts" : tab}
           onTab={(next) => setParams(spaceSearch(params, next), { replace: true })}
           onJoin={() => void join()}
           onPost={() => setWin({ kind: "post", spaceSlug: space.slug })}
-          onSettings={() => setWin({ kind: "settings", slug: space.slug })}
           posts={{ status: feed.isError ? "error" : "ready", items, onRetry: () => void feed.refetch(), read: feed, more: feed.hasNextPage ? { loading: feed.isFetchingNextPage, onMore: () => void feed.fetchNextPage() } : undefined }}
         />
       )}

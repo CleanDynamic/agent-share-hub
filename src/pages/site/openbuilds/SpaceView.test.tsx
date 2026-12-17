@@ -1,5 +1,5 @@
 // UX-05 Part 3, CM-10 Part 2: a space's page, by role. A reader outside a members space is offered Join; a member Start a post; only the
-// roles that can change something get Settings.
+// roles that can change something get the Settings tab (CM-11).
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -43,7 +43,6 @@ const props = (extra: Partial<SpaceViewProps> = {}): SpaceViewProps => ({
   onTab: vi.fn(),
   onJoin: vi.fn(),
   onPost: vi.fn(),
-  onSettings: vi.fn(),
   posts: { status: "ready", onRetry: vi.fn(), items: [{ card: card("p1") }] },
   ...extra,
 });
@@ -94,7 +93,7 @@ describe("SpaceView", () => {
     expect(primary[0]).toHaveTextContent("Join");
     fireEvent.click(primary[0] as HTMLElement);
     expect(view.onJoin).toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Moderate this post" })).toBeNull();
   });
 
@@ -110,11 +109,11 @@ describe("SpaceView", () => {
     expect(primary[0]).toHaveTextContent("Start a post");
     fireEvent.click(primary[0] as HTMLElement);
     expect(view.onPost).toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Moderate this post" })).toBeNull();
   });
 
-  it("gives a moderator Settings beside Start a post, and a ··· menu with Pin and Hide on each card", () => {
+  it("gives a moderator a Settings tab beside About, and a ··· menu with Pin and Hide on each card", () => {
     atWidth(1440);
     const mod = moderation();
     const view = props({ role: "moderator", posts: { status: "ready", onRetry: vi.fn(), items: [{ card: card("p1"), moderation: mod }] } });
@@ -123,8 +122,9 @@ describe("SpaceView", () => {
         <SpaceView {...view} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(view.onSettings).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(view.onTab).toHaveBeenCalledWith("settings");
     fireEvent.keyDown(screen.getByRole("button", { name: "Moderate this post" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
     expect(mod.onPin).toHaveBeenCalled();
@@ -194,14 +194,13 @@ describe("SpaceView", () => {
   });
   it("CM-10: Space information sits above the posts, with Notifications: off; nothing is drawn without it", () => {
     atWidth(1440);
-    const onNotifications = vi.fn();
-    const { unmount } = draw({ info: [{ text: "Start here: sign-in that works locally", href: "/openbuilds/topics/p1" }, { text: "Remove keys before posting.", href: null }], onNotifications });
+    const { unmount } = draw({ info: [{ text: "Start here: sign-in that works locally", href: "/openbuilds/topics/p1" }, { text: "Remove keys before posting.", href: null }] });
     const info = screen.getByRole("region", { name: "Space information" });
     expect(within(info).getByRole("link", { name: "Start here: sign-in that works locally" })).toHaveAttribute("href", "/openbuilds/topics/p1");
     expect(within(info).getByText("Remove keys before posting.")).toBeInTheDocument();
     expect(info.compareDocumentPosition(screen.getByText("Newest first, by when posted")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(info).getByRole("button", { name: "Notifications: off" }));
-    expect(onNotifications).toHaveBeenCalled();
+    // CM-11: it opens the notification settings, not a hint.
+    expect(within(info).getByRole("link", { name: "Notifications: off" })).toHaveAttribute("href", "/settings/notifications");
     unmount();
     draw({ info: null });
     expect(screen.queryByRole("region", { name: "Space information" })).toBeNull();
@@ -217,7 +216,17 @@ describe("SpaceView", () => {
   it("CM-10: Settings shows only where the reader can change something", () => {
     atWidth(1440);
     draw({ role: "moderator", canSettings: false });
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+  });
+
+  it("CM-11: the Settings tab holds the page's settings form; a reader who can't change anything gets Posts in its place", () => {
+    atWidth(1440);
+    const { unmount } = draw({ role: "moderator", canSettings: true, tab: "settings", settingsPanel: <p>The form</p> });
+    expect(within(screen.getByRole("tabpanel", { name: "Settings" })).getByText("The form")).toBeInTheDocument();
+    unmount();
+    draw({ role: "member", canSettings: false, tab: "settings", settingsPanel: <p>The form</p> });
+    expect(screen.queryByText("The form")).toBeNull();
+    expect(screen.getByText("Newest first, by when posted")).toBeInTheDocument();
   });
 
   it("CM-10: a post moved out leaves a redirect", () => {

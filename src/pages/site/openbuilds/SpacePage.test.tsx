@@ -36,6 +36,7 @@ vi.mock("@/hooks/useEngagement", () => ({ useEngagement: () => ({ counts: {}, li
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./PostingWindows", () => ({ default: ({ window: win }: { window: { kind: string } }) => <div data-testid="window">{win.kind}</div> }));
+vi.mock("./SpaceSettings", () => ({ default: ({ slug }: { slug: string }) => <div data-testid="space-settings-form">{slug}</div> }));
 
 import SpacePage from "./SpacePage";
 
@@ -162,11 +163,19 @@ describe("SpacePage", () => {
     await waitFor(() => expect(joinSpace).toHaveBeenCalledWith("s1"));
   });
 
-  it("Start a post and Settings open the windows", async () => {
-    mount();
+  it("CM-11: Settings is the space page's own tab, and ?tab=settings opens it", async () => {
+    mount("/openbuilds/spaces/evals?tab=settings");
+    expect(await screen.findByTestId("space-settings-form")).toHaveTextContent("evals");
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("window")).toBeNull();
+  });
+
+  it("CM-11: a member gets Posts at ?tab=settings, and no Settings tab", async () => {
+    getSpaceCrowd.mockResolvedValue(crowd("member"));
+    mount("/openbuilds/spaces/evals?tab=settings");
     await screen.findByRole("heading", { name: "Heading p1" });
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(await screen.findByTestId("window")).toHaveTextContent("settings");
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull();
+    expect(screen.queryByTestId("space-settings-form")).toBeNull();
   });
 
   it("CM-10: a moderator moves a post to another space, with a reason", async () => {
