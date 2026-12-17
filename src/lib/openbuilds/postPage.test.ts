@@ -146,7 +146,7 @@ describe("the post's space", () => {
       if (answered === 0) startedBeforeAnyAnswer = started;
       queueMicrotask(() => (answered += 1));
       if (table === "spaces") return { data: { id: "s1", slug: "claude-code", name: "Claude Code", description: "", rules: "", creator_id: "sam", who_can_post: "anyone", post_order: "newest", default_view: "wall", created_at: "", creator: { username: "sam" } }, error: null };
-      if (own.some((call) => call.method === "eq" && call.args[0] === "role")) return { data: [{ user_id: "ola", role: "moderator", profile: { username: "ola", display_name: "Ola", avatar_url: null } }], error: null };
+      if (own.some((call) => call.method === "in" && call.args[0] === "role")) return { data: [{ user_id: "ola", role: "moderator", profile: { username: "ola", display_name: "Ola", avatar_url: null } }], error: null };
       if (own.some((call) => call.method === "eq" && call.args[0] === "user_id")) return { data: { user_id: "me" }, error: null };
       return { data: null, error: null };
     };
@@ -157,8 +157,13 @@ describe("the post's space", () => {
     expect(calls.filter((call) => call.table === "spaces" && call.method === "eq").map((call) => call.args)).toEqual([["id", "s1"]]);
   });
 
-  it("makes the space's maker and its moderators moderators, and nobody signed in a reader", async () => {
-    answer = (table) => (table === "spaces" ? { data: { id: "s1", slug: "s", name: "S", description: "", rules: "", creator_id: "me", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "", creator: { username: "me" } }, error: null } : { data: [], error: null });
+  it("makes the space's runner (CM-10: the maker, at first) a moderator, and nobody signed in a reader", async () => {
+    answer = (table, own) =>
+      table === "spaces"
+        ? { data: { id: "s1", slug: "s", name: "S", description: "", rules: "", creator_id: "me", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: "", creator: { username: "me" } }, error: null }
+        : own.some((call) => call.method === "in" && call.args[0] === "role")
+          ? { data: [{ user_id: "me", role: "runner", profile: { username: "me", display_name: null, avatar_url: null } }], error: null }
+          : { data: [], error: null };
     expect((await readSpaceCrowd("s1", "me"))?.role).toBe("moderator");
     expect((await readSpaceCrowd("s1", null))?.role).toBe("none");
   });

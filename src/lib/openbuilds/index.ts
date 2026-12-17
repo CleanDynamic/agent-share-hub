@@ -16,3 +16,4 @@ export * from "./pieceState";
 export * from "./kinds";
 export * from "./postColumns";
 export * from "./related";
+export * from "./spaceRoles";
