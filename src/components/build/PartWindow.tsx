@@ -27,6 +27,7 @@ import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
+import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
@@ -42,7 +43,7 @@ import { LinkLines } from "@/components/build/LinkLines";
 import { TileCostLines } from "@/components/build/CostLines";
 import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, questionTypeLabel, sourceNote, sureOf } from "@/lib/build/decision";
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
-import { REF_KIND } from "@/lib/build/postRefs";
+import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { stepEdgesOf } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
@@ -277,9 +278,10 @@ function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionG
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
 function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
   const names = props.names ?? {};
-  const kind = REF_KIND[step.kind] ?? "Prompt";
+  const kind = refKindOf(step);
   switch (step.kind) {
     case "code":
+      if (step.codeView) return <CodeReader step={step} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           <Facts facts={[step.filename, step.language, step.entrypoint ? "start reading here" : null].filter((fact): fact is string => Boolean(fact))} />
@@ -519,7 +521,7 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
       ) : null}
       {read || facts.stateSample ? (
         <Section label={PART_WINDOW_COPY.reads}>
-          {read ? <GoRow number={read.number} title={stepTitle(read)} kind={REF_KIND[read.kind] ?? "Prompt"} onGo={() => props.onGo(refTo({ kind: "node", id: read.id }))} /> : null}
+          {read ? <GoRow number={read.number} title={stepTitle(read)} kind={refKindOf(read)} onGo={() => props.onGo(refTo({ kind: "node", id: read.id }))} /> : null}
           {facts.stateSample ? <CodeLines text={facts.stateSample} testId="decision-state" label="The state" /> : null}
         </Section>
       ) : null}
@@ -615,7 +617,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
       <Section label={PART_WINDOW_COPY.tiles}>
         <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
           {tiles.map((step) => (
-            <GoRow key={step.id} number={step.number} title={stepTitle(step)} kind={REF_KIND[step.kind] ?? "Prompt"} onGo={() => props.onGo(refTo({ kind: "node", id: step.id }))} />
+            <GoRow key={step.id} number={step.number} title={stepTitle(step)} kind={refKindOf(step)} onGo={() => props.onGo(refTo({ kind: "node", id: step.id }))} />
           ))}
         </div>
       </Section>
@@ -636,7 +638,7 @@ export function PartOfSection({ step, steps, onGo }: { step: Step; steps: readon
   return (
     <Section label={STEP_GROUP_COPY.partOf(parentNumber(step.number))}>
       <div data-testid="part-of-row" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
-        <GoRow number={parent.number} title={stepTitle(parent)} kind={REF_KIND[parent.kind] ?? "Prompt"} onGo={() => onGo?.(refTo({ kind: "node", id: parent.id }))} />
+        <GoRow number={parent.number} title={stepTitle(parent)} kind={refKindOf(parent)} onGo={() => onGo?.(refTo({ kind: "node", id: parent.id }))} />
       </div>
     </Section>
   );
@@ -689,7 +691,7 @@ function ResultBody({ result, steps, onGo }: { result: ReaderResult; steps: read
       {maker ? (
         <Section label={PLACEMENT_COPY.madeBy(maker.number)}>
           <div data-testid="result-made-by" style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
-            <GoRow number={maker.number} title={stepTitle(maker)} kind={REF_KIND[maker.kind] ?? "Prompt"} onGo={() => onGo(refTo({ kind: "node", id: maker.id }))} />
+            <GoRow number={maker.number} title={stepTitle(maker)} kind={refKindOf(maker)} onGo={() => onGo(refTo({ kind: "node", id: maker.id }))} />
           </div>
         </Section>
       ) : null}
@@ -736,7 +738,9 @@ export function PartWindow(props: PartWindowProps) {
 
   /* WD-01 (Decision 5): line 1 the number and kind, line 3 the rest of the place line. */
   const eyebrow = built
-    ? REF_KIND[built.step.kind] ?? "Prompt"
+    ? built.step.kind === "code" && built.step.number
+      ? windowEyebrowOf(built.step)
+      : refKindOf(built.step)
     : step
       ? [windowEyebrowOf(step), testsLine(step, props.steps, props.groups)].filter(Boolean).join(" · ")
       : group

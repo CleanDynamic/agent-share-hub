@@ -18,17 +18,18 @@ import { modelLabel } from "@/lib/models/registry";
 import { modelRunLine } from "./modelRun";
 import { toolName } from "@/lib/tools/registry";
 
-import { CONNECTION_LABEL, checkDay, manualWhereLabel, resultTypeLabel, type ResultFacts, type Step } from "./graph";
+import { CODE_PROMPT_NAME, CONNECTION_LABEL, checkDay, manualWhereLabel, resultTypeLabel, type ResultFacts, type Step } from "./graph";
 // F45: one formatter for a file's size, the tile's type line and the right panel alike.
 import { fileSize } from "@/pages/site/compose/detailsModel";
 import { AGENT_PATTERN_LABEL, variableNamesIn } from "./tileExtras";
 import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTiles";
 import { SUMMARY_COPY } from "./summaryTurn";
+import { codeLineOf } from "./codeReader";
+import { codeFactsOf } from "./codeFields";
 
 /** "3 test cases", "1 variable": a count with its noun, or nothing at all for none. */
 export const counted = (n: number | null | undefined, one: string, many: string = `${one}s`): string | null => (typeof n === "number" && n > 0 ? `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}` : null);
 
-const LANGUAGE_LABEL: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript (TSX)", js: "JavaScript", jsx: "JavaScript (JSX)", python: "Python", sql: "SQL", json: "JSON", yaml: "YAML", bash: "Bash", html: "HTML", css: "CSS", other: "Other" };
 const FILE_WORD = { text: "Text", code: "Code", pdf: "PDF", picture: "Picture", spreadsheet: "Spreadsheet", other: "File" } as const;
 
 const lineCount = (text: string): number => (text.trim() ? text.replace(/(\r?\n)+$/, "").split(/\r?\n/).length : 0);
@@ -59,8 +60,11 @@ export function typeLineOf(step: Step): string {
     case "tool":
       return dotted("Tool", step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null);
     case "code": {
-      const lines = counted(lineCount(step.text), "line");
-      return dotted("Code", step.language ? (LANGUAGE_LABEL[step.language] ?? step.language) : null, lines);
+      // WD-14 (Decision 18): code on its own is a Code prompt; code sent with a step or made by one says where; written by hand is Code.
+      const role = step.codeView?.role ?? (step.inside ? "sent" : "prompt");
+      if (role === "prompt") return dotted(CODE_PROMPT_NAME, step.tool ? (toolName(step.tool) ?? step.tool) : null);
+      const owner = role === "made" ? step.codeView?.madeBy?.number : role === "sent" ? step.inside?.label && step.number.includes(".") ? step.number.slice(0, step.number.lastIndexOf(".")) : null : null;
+      return dotted("Code", owner ? (role === "made" ? `Made by Step ${owner}` : `Sent with Step ${owner}`) : null);
     }
     case "check":
       return "Check";
@@ -102,7 +106,7 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(options.words === false ? null : counted(step.words, "word"), counted(variableNamesIn(step.text).length, "variable"));
       break;
     case "code":
-      facts.push(step.tool ? `Generated with ${toolName(step.tool) ?? step.tool}` : null, step.model ? modelLabel(step.model) : null);
+      // WD-14 (Decision 21): harness and model come from where the code sits; the tile's footer no longer says "Generated with".
       break;
     case "check":
       facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), lastRun(step.check?.runAt));
@@ -154,4 +158,10 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
 /** A result's type line: "Result · Metric", or just "Result" while it holds nothing yet. */
 export function resultTypeLine(facts: ResultFacts): string {
   return dotted("Result", resultTypeLabel(facts));
+}
+
+/** WD-14: the one mono line a code tile shows under its title (no code preview). The reader window opens with the same line. */
+export function codeMonoLineOf(step: Step): string {
+  if (step.codeView) return step.codeView.line;
+  return codeLineOf({ facts: codeFactsOf({}), filename: step.filename ?? null, language: step.language ?? null, lines: lineCount(step.text), earlier: null });
 }

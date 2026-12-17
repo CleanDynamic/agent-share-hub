@@ -93,6 +93,7 @@ import {
 import { attachmentsTitle, sentAgainOf, withLinks, type Attachment, type SentAgain } from "./attachments";
 import { creditOf, type StepCredit } from "./credit";
 import { codeRefusal } from "./codeFields";
+import { withCodeViews, type CodeView } from "./codeReader";
 import { agentExtrasOf, attachmentsAtOf, checkExtrasOf, cleanExtras, contextOf, patternOf, settingsOf, toolExtrasOf, variablesOf, type PromptContext, type CheckEvidence, type CheckMethod, type CheckModelTested, type CheckReviewer, type CheckScoring, type AgentPattern, type PromptSettings, type PromptVariable, type ToolPermission } from "./tileExtras";
 import { canRunWhen, DECISION_TYPE, decisionOf, questionsRefusal, runsWhenOf, runsWhenRefusal, STATE_SAMPLE_MAX, takesOptions, type DecisionAnswer, type DecisionExample, type DecisionFacts, type DecisionQuestion, type DecisionRef, type LowConfidence, type RunsWhen } from "./decision";
 import { isSummaryPayload, SUMMARY_COPY } from "./summaryTurn";
@@ -194,6 +195,8 @@ export interface Step {
   /** CA-02 P7, code only: its language (the schema's enum) and its file name. */
   language?: string | null;
   filename?: string | null;
+  /** WD-14, code only: what a reader is told of it (the mono line, Changes, Made by, Versions), worked out from the tree. */
+  codeView?: CodeView;
   /** CA-02 P7, code only: "start reading here". */
   entrypoint?: boolean;
   /** SV-30 P9, code only: what it belongs to, and where it runs. */
@@ -1355,6 +1358,14 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
  * with it in `sentWith`, recursively, numbered inside its step (SW-02: "1.2").
  */
 export function buildSteps(tree: readonly NodeTree[]): Step[] {
+  return withCodeViews(buildStepsBare(tree), tree);
+}
+
+/**
+ * The steps as `buildSteps` reads them, before the code views are worked out. The code views read step numbers, which come from the
+ * groups, which come from the steps: this is the one the groups read, so the three cannot loop.
+ */
+export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   // A File tile that is one prompt's attachment is drawn inside that prompt, not as a step of its own.
   const owners = attachmentOwners(tree);
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
@@ -1367,14 +1378,31 @@ export function buildSteps(tree: readonly NodeTree[]): Step[] {
  * with its agents), in their stored order. `madeBy` is the step its `made_by` names, or null when it names no step of the build.
  */
 export function builtSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
-  const steps = buildSteps(tree);
+  const steps = buildStepsBare(tree);
   const ids = new Set(treeNodes(tree).map((node) => node.id));
   const numbered = new Set<string>();
   const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
   visit(steps);
   return byPosition(tree.filter(isBuiltNode)).map((node) => {
     const made = madeByOf(node);
-    return { step: readStep(node, "", kindOfNode(node) as StepKind, 0), madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
+    return { step: withCodeViews([readStep(node, "", kindOfNode(node) as StepKind, 0)], tree)[0], madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
+  });
+}
+
+/**
+ * WD-14: the code each step made, read as unnumbered-by-the-List steps so a reader's window can open it (an output is no step, so the
+ * List and the Map never draw these). Each carries its code view and the number the step group gives it ("3.3").
+ */
+export function madeCodeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
+  const steps = buildStepsBare(tree);
+  const ids = new Set(treeNodes(tree).map((node) => node.id));
+  const numbered = new Set<string>();
+  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
+  visit(steps);
+  return byPosition(treeNodes(tree).filter(isMadeCodeNode)).map((node) => {
+    const made = madeByOf(node);
+    const [step] = withCodeViews([readStep(node, "", kindOfNode(node) as StepKind, 0)], tree);
+    return { step: { ...step, number: step.codeView?.number ?? "" }, madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
   });
 }
 

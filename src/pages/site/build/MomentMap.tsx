@@ -35,6 +35,7 @@
    MV-08: each change is handed to `onEdit` as one `MapEdit`, which the composer saves to the draft as one step of its history.
    The change is drawn at once, over the view, until the saved `making` comes back. Zoom is the viewer's own. */
 
+import { sameFileOf } from "@/lib/build/codeReader";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/brand/Button";
@@ -110,6 +111,8 @@ function handoffOf(placed: { list: readonly Placed[]; madeBy: ReadonlyMap<string
   const takes: Handoff["takes"] = new Map();
   const usedIn: Handoff["usedIn"] = new Map();
   const colour: Handoff["colour"] = new Map();
+  const sameFile = sameFileOf(placed.list.map((p) => p.step));
+  const places = new Map<string, number>();
   for (const p of [...placed.list].sort((a, b) => a.moment - b.moment))
     for (const id of p.inputs) {
       const maker = placed.madeBy.get(id);
@@ -117,7 +120,12 @@ function handoffOf(placed: { list: readonly Placed[]; madeBy: ReadonlyMap<string
       takes.set(p.step.id, [...(takes.get(p.step.id) ?? []), { id, name: nameOf.get(id) as string, from: momentOf.get(maker) ?? 0 }]);
       const at = usedIn.get(id) ?? [];
       if (!at.includes(p.moment)) usedIn.set(id, [...at, p.moment].sort((x, y) => x - y));
-      if (!colour.has(id)) colour.set(id, colour.size);
+      // WD-14: the versions of one file share a colour: the colour's place is the file's, not the version's.
+      if (!colour.has(id)) {
+        const root = sameFile(id);
+        if (!places.has(root)) places.set(root, places.size);
+        colour.set(id, places.get(root) as number);
+      }
     }
   return { takes, usedIn, colour };
 }

@@ -97,8 +97,8 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
   it("says the boards' eyebrows and feet", () => {
     const steps = buildSteps(boardTiles());
     const of = (id: string) => steps.find((step) => step.id === id) as (typeof steps)[number];
-    expect(typeLineOf(of("cd"))).toBe("Code · TypeScript · 4 lines");
-    expect(footerFactsOf(of("cd"))).toEqual(["Generated with Claude Code"]);
+    expect(typeLineOf(of("cd"))).toBe("Code prompt · Claude Code"); // WD-14: code on its own is a Code prompt
+    expect(footerFactsOf(of("cd"))).toEqual([]); // and its foot no longer says "Generated with"
     expect(typeLineOf(of("ck"))).toBe("Check");
     expect(footerFactsOf(of("ck"))).toEqual(["1 test case", "Last used 12 Oct 2026"]);
     expect(typeLineOf(of("tl"))).toBe("Tool · MCP server");
@@ -142,12 +142,11 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(within(tool).getByTestId("tile-footer-facts").textContent).toBe("Read and write · Free plan");
   });
 
-  it("code: three lines in the small well, then the foot", () => {
+  it("code: one mono line and no code (WD-14)", () => {
     show(boardTiles());
     const code = tile("code");
-    expect(within(code).getByTestId("code-lines").textContent).toBe("a\nb\nc");
-    expect(within(code).getByTestId("tile-footer-facts").textContent).toBe("Generated with Claude Code");
-    expect(within(code).getByRole("button", { name: "Show all 4 lines" })).toBeTruthy();
+    expect(within(code).queryByTestId("code-lines")).toBeNull();
+    expect(within(code).getByTestId("code-mono-line").textContent).toBe("TypeScript · src/editor/shortcuts.ts".replace(" · src/editor/shortcuts.ts", " · 4 lines"));
   });
 
   it("a check: 'Pass criteria:' then the criteria, then a dot line", () => {

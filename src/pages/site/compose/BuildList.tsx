@@ -73,12 +73,12 @@ import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
-import { CodePartLine } from "./CodePartLine";
+import { CodeMonoLine, CodePartLine } from "./CodePartLine";
 import { bothRefs, usePartRef } from "@/components/build/partNav";
 import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
-import { REF_KIND } from "@/lib/build/postRefs";
+import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
 import { groupCountIds, insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
@@ -652,7 +652,7 @@ const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLEl
 
 /** How a tile is named for its colour button: "Prompt 3", or by its title when it has no number ("Code order-form.tsx"). */
 export const partName = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle">): string =>
-  step.number ? stepLabel(step.number) : `${REF_KIND[step.kind] ?? "Prompt"} ${stepTitle(step)}`;
+  step.number ? stepLabel(step.number) : `${refKindOf(step)} ${stepTitle(step)}`;
 
 /** What the colour picker's head says it colours: "Step 7 · Launch email", or the name alone without a title. */
 const pickerName = (step: Step): string => (step.title && step.number ? `${partName(step)} · ${step.title}` : partName(step));
@@ -879,7 +879,7 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
-  if (step.inside) return [step.number ? stepLabel(step.number) : null, REF_KIND[step.kind] ?? "Prompt", insideWords(step)].filter(Boolean).join(" · ");
+  if (step.inside) return [step.number ? stepLabel(step.number) : null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
@@ -954,7 +954,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
         {step.number ? <InnerNumber number={step.number} /> : null}
-        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : insideWords(step)}</Quiet>
+        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : step.kind === "code" ? typeLineOf(step) : insideWords(step)}</Quiet>
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -963,17 +963,15 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         ) : null}
       </div>
       <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
-        {[kind === KIND_NAME.prompt || step.kind === "dataset" ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
+        {[kind === KIND_NAME.prompt || step.kind === "dataset" || step.kind === "code" ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
       </span>
       {step.kind === "dataset" ? (
         /* WD-09: a dataset sent with a prompt reads as its tile does everywhere: the description, then its structure and access. */
         <DatasetTileBody step={step} />
       ) : step.kind === "code" ? (
         <>
+          <CodeMonoLine step={step} />
           <CodePartLine step={step} />
-          <div data-no-drag="" style={{ display: "contents" }}>
-            <CodeLines text={step.text} compact expanded={full ? true : undefined} testId="code-lines" label={`${kind} text`} />
-          </div>
         </>
       ) : step.text ? (
         <p style={wholeIf(full, { ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>{step.text}</p>
@@ -2318,7 +2316,7 @@ function FileCard({ step, index, last, props }: { step: Step; index: number; las
   return <PlainCard step={step} index={index} last={last} props={props} noun="File" link={link} body={(indent) => <FileTileBody step={step} lean indent={indent} onPreview={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} />} />;
 }
 
-/** CA-02 P7: lines of code, as a module like a manual step's: its type line (language and length), then its first 3 lines in a mono well. */
+/** CA-02 P7, WD-14: a piece of code as a module: its type line, its title, then one mono line (scope, file, language) and no code. */
 function CodeCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
   const INDENT = useTileIndent();
   const focus = useItemRing(step.id);
@@ -2326,13 +2324,8 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   const rename = useRename(step, props);
-  const [all, setAll] = useState(false);
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
-  const lines = lineCount(step.text);
-  const showCode = useShows("text", "code");
-  /* BP-04: a step shown in full has every line of its code, and needs no "Show all <n> lines". */
-  const full = useTileFull();
   return (
     <div
       ref={cardRef}
@@ -2366,32 +2359,16 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         title={<TileTitle step={step} rename={rename} noun="Code" phone={phone} />}
         menu={<TileMenu step={step} noun="Code" index={index} last={last} props={props} rename={rename} />}
       />
-      {showCode ? (
-        <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
-          <CodePartLine step={step} />
-          <div data-no-drag="" style={{ display: "contents" }}>
-            <SmallCodeWell text={step.text} lines={all || full ? Number.POSITIVE_INFINITY : CODE_TILE_LINES} label={stepLabel(step.number)} />
-          </div>
-        </div>
-      ) : null}
+      <div style={{ paddingLeft: INDENT, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <CodeMonoLine step={step} />
+        <CodePartLine step={step} />
+      </div>
       <LinkLines lines={[...callsOf(step.id, props.steps), ...definesOf(step.id, props.steps)]} onOpen={props.onSelect} indent={INDENT} />
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
-      <TileFoot
-        step={step}
-        props={props}
-        link={
-          lines > CODE_TILE_LINES && !full ? (
-            <FooterLink phone={phone} expanded={all} onClick={() => setAll((open) => !open)}>
-              {all ? "Show fewer lines" : `Show all ${lines.toLocaleString("en-GB")} lines`}
-            </FooterLink>
-          ) : (
-            openLink(step, "Code", props)
-          )
-        }
-      />
+      <TileFoot step={step} props={props} link={openLink(step, "Code", props)} />
       <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );

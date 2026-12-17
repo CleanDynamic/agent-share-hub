@@ -27,6 +27,7 @@
 // open product question, and publishing it now would foreclose the versioning
 // choices before the first fork has ever been exported.
 
+import { lineDiff, patchOf } from "./lineDiff";
 import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
 import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
@@ -768,6 +769,13 @@ export function toMarkdown(portable: PortableBuild): string {
       }
       const payload = payloadLines(node, titleByPath, stepByPath);
       if (payload.length > 0) lines.push(...payload, "");
+      // WD-14 (Decision 22): code that changes an earlier version also gives the changes, worked out here, as a fenced patch beside the resulting code.
+      const earlier = node.type === "code" && typeof node.payload.based_on === "string" ? flat.find((other) => other.path === node.payload.based_on) : undefined;
+      if (earlier && typeof earlier.payload.source === "string" && typeof node.payload.source === "string") {
+        const patch = patchOf(lineDiff(earlier.payload.source, node.payload.source));
+        const marks = fence(patch);
+        lines.push("Changes from the earlier version:", "", `${marks}diff`, patch, marks, "");
+      }
     }
   }
 

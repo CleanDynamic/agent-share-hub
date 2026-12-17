@@ -45,7 +45,7 @@ describe("the list", () => {
     const has = (kind: TileKind, label: string) => expect(labelsOf(kind), `${kind}: ${label}`).toContain(label);
     for (const label of [TOOL_DIALOG_COPY.tool, TOOL_DIALOG_COPY.connected, TOOL_DIALOG_COPY.did, TOOL_DIALOG_COPY.permissions, TOOL_DIALOG_COPY.plan, TOOL_DIALOG_COPY.setup, TOOL_DIALOG_COPY.alternatives]) has("tool", label);
     for (const label of [CHECK_DIALOG_COPY.tested, CHECK_DIALOG_COPY.passing, CHECK_DIALOG_COPY.runs, CHECK_DIALOG_COPY.failed, CHECK_DIALOG_COPY.lastRun, CHECK_DIALOG_COPY.method, CHECK_DIALOG_COPY.reviewer, CHECK_DIALOG_COPY.scoring, CHECK_DIALOG_COPY.modelTested, CHECK_DIALOG_COPY.evidence]) has("check", label);
-    for (const label of [CODE_DIALOG_COPY.code, CODE_DIALOG_COPY.language, CODE_DIALOG_COPY.filename, CODE_DIALOG_COPY.writtenWith]) has("code", label);
+    for (const label of [CODE_DIALOG_COPY.code, CODE_DIALOG_COPY.filename, "Made by", "Versions"]) has("code", label); // WD-14: Language and Generated with are gone; Made by and Versions come in
     for (const label of [AGENT_DIALOG_COPY.instructions, AGENT_DIALOG_COPY.starts, AGENT_DIALOG_COPY.limits, AGENT_DIALOG_COPY.output, AGENT_DIALOG_COPY.sample]) has("agent", label);
     has("team", AGENT_DIALOG_COPY.pattern);
     for (const label of [MANUAL_DIALOG_COPY.where, MANUAL_DIALOG_COPY.whatWasDone, MANUAL_DIALOG_COPY.picture]) has("manual", label);

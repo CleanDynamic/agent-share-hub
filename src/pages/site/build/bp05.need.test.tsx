@@ -29,7 +29,7 @@ const listed = view.need.filter((group) => group.key === "tools" || group.key ==
 describe("needKinds", () => {
   it("groups the example build as harnesses, models, tools, files, each headed by its count", () => {
     const groups = needKinds(listed);
-    expect(groups.map((group) => group.name)).toEqual(["6 harnesses", "1 model", "1 tool", "4 files"]);
+    expect(groups.map((group) => group.name)).toEqual(["6 harnesses", "1 model", "1 tool", "7 files"]);
     expect(groups[0].rows.map((row) => row.title)).toEqual(["Gemini", "Claude", "Claude Code", "Cursor", "Codex", "ChatGPT"]);
   });
   it("leaves an empty kind out and puts Before you connect under the last group that is not files", () => {
@@ -96,7 +96,7 @@ describe("NeedPanel", () => {
       </MemoryRouter>,
     );
     const kinds = screen.getAllByTestId("need-kind");
-    expect(kinds.map((kind) => kind.getAttribute("aria-label"))).toEqual(["6 harnesses", "1 model", "1 tool", "4 files"]);
+    expect(kinds.map((kind) => kind.getAttribute("aria-label"))).toEqual(["6 harnesses", "1 model", "1 tool", "7 files"]);
     expect(within(kinds[2]).getByTestId("need-note").textContent).toMatch(/^Before you connect/);
     for (const kind of kinds) for (const row of within(kind).getAllByTestId("need-row")) expect(within(row).getByTestId("need-icon")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "What you need" })).toBeTruthy();

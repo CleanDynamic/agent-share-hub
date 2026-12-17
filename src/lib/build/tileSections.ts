@@ -266,9 +266,14 @@ const MANUAL: readonly SectionDef[] = [
 
 const CODE: readonly SectionDef[] = [
   S("code", "Code", "Source code as used", (tile) => (tile.kind === "code" ? prose(tile.source, noun(tile.lines, "line"), { copy: true, code: true }) : null), true),
-  S("language", "Language", "The language the code is written in", (tile) => (tile.kind === "code" ? one("Language", tile.language) : null)),
   S("filename", "File path", "", (tile) => (tile.kind === "code" ? one("File path", tile.filename) : null)),
-  S("writtenWith", "Generated with", "Tool and model", (tile) => (tile.kind === "code" ? rows([["Tool", tile.tool ? (toolName(tile.tool) ?? tile.tool) : null], ["Model", tile.model]]) : null)),
+  // WD-14 (Decision 21): harness, model and prompt come from where the code sits, so "Generated with" is gone; Made by and Versions come in.
+  S("madeBy", "Made by", "The step that made this code", (tile) => (tile.kind === "code" && tile.inside?.role === "made" && tile.inside.ownerNumber ? rows([["Made by", `Step ${tile.inside.ownerNumber}`]]) : null)),
+  S("versions", "Versions", "This file in earlier steps", (tile) => {
+    if (tile.kind !== "code" || !tile.inside?.earlier) return null;
+    const { earlier, version, name } = tile.inside;
+    return { type: "list", items: [{ badge: String(earlier.version), name: earlier.name, detail: earlier.stepNumber ? `Made by Step ${earlier.stepNumber}` : null }, { badge: String(version), name, detail: "This one" }], count: noun(2, "version") };
+  }),
   USES,
   OUTPUTS,
   RUNTIME.runsWhen,
@@ -654,7 +659,8 @@ export function headOf(tile: DetailsView): TileHead {
     case "manual":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Manual step ${tile.number}`, tile.tool), tool: tile.tool || null, model: null };
     case "code":
-      return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, tile.language, noun(tile.lines, "line")), tool: tile.tool, model: tile.model };
+      // WD-14: where it sits, as the window says it ("Code 3.2 · Sent with Step 3"); the language and length are the mono line's.
+      return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, tile.inside?.role === "sent" && tile.inside.ownerNumber ? `Sent with Step ${tile.inside.ownerNumber}` : tile.inside?.role === "made" && tile.inside.ownerNumber ? `Made by Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
     case "check":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null), tool: null, model: null };
     case "decision":
