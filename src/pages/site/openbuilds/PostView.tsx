@@ -247,7 +247,7 @@ export function PostView(view: PostViewProps) {
     </div>
   );
 
-  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} shared={view.side.shared} />} />;
+  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} shared={phone && tab === "shared" ? [] : view.side.shared} />} />;
 }
 
 export default PostView;
