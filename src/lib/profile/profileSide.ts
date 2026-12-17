@@ -6,7 +6,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buildLayerError } from "@/lib/build/types";
 
-export type SpaceStanding = "created" | "moderator" | "member";
+/** CM-11: "runner" once 20261221120000_cm11_runner_standing.sql is applied; before it a runner reads as created or member. */
+export type SpaceStanding = "runner" | "created" | "moderator" | "member";
 
 export interface ProfileSpace {
   slug: string;
@@ -32,7 +33,7 @@ const whole = (value: unknown): number => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 };
 
-const STANDINGS: readonly SpaceStanding[] = ["created", "moderator", "member"];
+const STANDINGS: readonly SpaceStanding[] = ["runner", "created", "moderator", "member"];
 
 /** The function's jsonb as the page reads it. */
 export function toProfileSide(raw: unknown): ProfileSideData | null {

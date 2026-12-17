@@ -4,7 +4,7 @@
    feed. Each section is headed by its fact, in the owner's order, and a section that is hidden or empty is not drawn:
 
      about        "About": the About, line breaks kept, as plain text
-     spaces       "3 spaces": each space and their standing (Created, Moderator or Member), up to 5, then Show all
+     spaces       "3 spaces": each space and their standing (Runs this space, Created, Moderator or Member), up to 5, then Show all
      others       "What others did with it": up to three lines, each a count and a link, each gone at zero
      collections  "2 collections"
 

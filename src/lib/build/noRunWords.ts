@@ -35,6 +35,7 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "Who will run it",
   "anyone running it with you",
   "You run this space",
+  "Runs this space",
   "The people who run it",
   "They run it from then on",
   "runs this space now",
