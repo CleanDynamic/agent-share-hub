@@ -43,7 +43,8 @@ describe("the CM-10 migration", () => {
     expect(code).not.toMatch(/ON public\.spaces FOR INSERT/);
     expect(fn("spaces_guard_update")).toMatch(/NEW\.who_can_post = 'invite' AND OLD\.who_can_post IS DISTINCT FROM 'invite'/);
     expect(fn("open_space_proposal")).toMatch(/_p\.proposer_id, 'anyone'/);
-    expect(code).toMatch(/space_proposals_two_examples CHECK \(cardinality\(example_posts\) = 2/);
+    expect(code).toMatch(/space_proposals_two_examples CHECK \(public\.proposal_examples_ok\(example_posts\)\)/);
+    expect(fn("proposal_examples_ok")).toMatch(/cardinality\(examples\) = 2/);
     expect(code).toMatch(/CREATE POLICY "Proposers and admins read proposals"[\s\S]*?is_admin/);
     expect(fn("open_space_proposal")).toMatch(/is_admin/);
     expect(fn("decline_space_proposal")).toMatch(/is_admin/);
@@ -87,5 +88,22 @@ describe("the CM-10 migration", () => {
     expect(code).toMatch(/IF btrim\(_runner_id\) = '' THEN[\s\S]*?RETURN;/);
     expect(code).toMatch(/WHERE p\.id = btrim\(_runner_id\)::uuid;\s*IF _runner IS NULL THEN[\s\S]*?RETURN;/);
     expect(code).not.toMatch(/is_admin ORDER BY p\.created_at/);
+  });
+
+  it("holds no subquery in a CHECK constraint (Postgres refuses one); lists are read by immutable functions", () => {
+    for (const name of readdirSync("supabase/migrations").filter((entry) => /_(cm01_drop_rewards|cm10_spaces|cm11_still_open|cm11_runner_standing)\.sql$/.test(entry))) {
+      const text = readFileSync(`supabase/migrations/${name}`, "utf8").replace(/--[^\n]*/g, "");
+      for (const match of text.matchAll(/(?<!WITH )CHECK \(/g)) {
+        let depth = 0;
+        let end = match.index! + match[0].length - 1;
+        for (; end < text.length; end++) {
+          if (text[end] === "(") depth++;
+          else if (text[end] === ")" && --depth === 0) break;
+        }
+        expect(text.slice(match.index, end + 1), name).not.toMatch(/\bSELECT\b|\bEXISTS\b/i);
+      }
+    }
+    expect(fn("purpose_examples_ok")).toMatch(/IMMUTABLE/);
+    expect(code).toMatch(/spaces_purpose_examples_check CHECK \(public\.purpose_examples_ok\(purpose_examples\)\)/);
   });
 });

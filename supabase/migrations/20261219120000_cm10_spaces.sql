@@ -175,9 +175,18 @@ ALTER TABLE public.spaces ADD CONSTRAINT spaces_space_info_check CHECK (public.s
 ALTER TABLE public.spaces DROP CONSTRAINT IF EXISTS spaces_not_for_length;
 ALTER TABLE public.spaces ADD CONSTRAINT spaces_not_for_length CHECK (char_length(not_for) <= 280);
 ALTER TABLE public.spaces DROP CONSTRAINT IF EXISTS spaces_purpose_examples_check;
-ALTER TABLE public.spaces ADD CONSTRAINT spaces_purpose_examples_check CHECK (
-  cardinality(purpose_examples) <= 8 AND NOT EXISTS (SELECT 1 FROM unnest(purpose_examples) e WHERE e IS NULL OR char_length(e) NOT BETWEEN 1 AND 40)
-);
+-- A CHECK can't hold a subquery, so each list is read by an immutable function, as space_info is.
+CREATE OR REPLACE FUNCTION public.purpose_examples_ok(examples text[])
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT cardinality(examples) <= 8
+     AND NOT EXISTS (SELECT 1 FROM unnest(examples) e WHERE e IS NULL OR char_length(e) NOT BETWEEN 1 AND 40);
+$$;
+
+ALTER TABLE public.spaces ADD CONSTRAINT spaces_purpose_examples_check CHECK (public.purpose_examples_ok(purpose_examples));
 
 -- 3. Who changes what ---------------------------------------------------------------------------------------------------------------
 
@@ -407,6 +416,17 @@ $$;
 
 -- 5. Proposing a space --------------------------------------------------------------------------------------------------------------
 
+-- Two example posts, each 1 to 200 characters once trimmed. A function, because a CHECK can't hold a subquery.
+CREATE OR REPLACE FUNCTION public.proposal_examples_ok(examples text[])
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT cardinality(examples) = 2
+     AND NOT EXISTS (SELECT 1 FROM unnest(examples) e WHERE e IS NULL OR char_length(btrim(e)) NOT BETWEEN 1 AND 200);
+$$;
+
 CREATE TABLE IF NOT EXISTS public.space_proposals (
   id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   proposer_id      uuid        NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -422,7 +442,7 @@ CREATE TABLE IF NOT EXISTS public.space_proposals (
   decided_at       timestamptz NULL,
   CONSTRAINT space_proposals_name_length CHECK (char_length(btrim(name)) BETWEEN 1 AND 60),
   CONSTRAINT space_proposals_purpose_length CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 280),
-  CONSTRAINT space_proposals_two_examples CHECK (cardinality(example_posts) = 2 AND NOT EXISTS (SELECT 1 FROM unnest(example_posts) e WHERE e IS NULL OR char_length(btrim(e)) NOT BETWEEN 1 AND 200)),
+  CONSTRAINT space_proposals_two_examples CHECK (public.proposal_examples_ok(example_posts)),
   CONSTRAINT space_proposals_runners CHECK (cardinality(runner_ids) <= 5),
   CONSTRAINT space_proposals_closest CHECK (cardinality(closest_space_ids) <= 5),
   CONSTRAINT space_proposals_status_check CHECK (status IN ('open', 'opened', 'declined')),
