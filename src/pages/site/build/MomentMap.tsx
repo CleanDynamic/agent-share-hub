@@ -45,6 +45,9 @@ import { ModelMark } from "@/components/brand/ModelMark";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
+import { SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
+import { saidByStep } from "@/lib/build/saidSources";
+import { toolName } from "@/lib/tools/registry";
 import { applyMapEdit, MAP_EDIT_COPY, smallCopyOf, type BoxPatch, type MapEdit } from "@/lib/build/mapEdits";
 import { MOMENT_MAP_COPY, layoutOf, mapBoxesOf, mapCanvasOf, moveStep, pictureSideOf, placeSteps, setMapBox, type MapBox, type MapBoxAlign, type PlacedStep } from "@/lib/build/mapMoments";
 import { signedMediaUrl } from "@/lib/build/media";
@@ -313,8 +316,17 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   };
   const boxEditing = (key: string): BoxEditing | undefined => (editing && editBox === key ? { field: editField, open: setEditField, done: endField } : undefined);
   const boxGround = (key: string) => ({ selected: editing && editBox === key, focusable: editing, name: MOMENT_MAP_COPY.session(numberOf(key)), onChoose: () => selectBox(key) });
+  /** LC-00: what the box head above a tile already says: its harness, model, date and title. */
+  const saidOfBox = (key: string): SaidAbove => {
+    const meta_ = meta[key];
+    const tool = groups.get(key)?.tool ?? meta_?.tool ?? null;
+    const model = groups.get(key)?.model ?? meta_?.model ?? null;
+    return { ...(tool ? { harness: toolName(tool) ?? tool } : null), ...(model ? { model } : null), ...(dayOf(meta_?.date) ? { date: dayOf(meta_?.date) } : null), ...(titleOf(key) ? { sessionTitle: titleOf(key) } : null) };
+  };
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
-    <MapTile key={p.step.id} placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
+    <SaidAboveProvider key={p.step.id} said={{ ...saidOfBox(p.session), ...saidByStep(p.step) }}>
+      <MapTile placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
+    </SaidAboveProvider>
   );
 
   const drawn: ReactNode[] = [];

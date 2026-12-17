@@ -5,6 +5,8 @@
    the List's menu, the colour button, the footer link, Uses chips and nest buttons, shows the map's number, and draws only
    the parts in `show`. The List's handlers the map has no use for are no-ops: nothing on the map edits a step. */
 
+import { SaidAboveProvider } from "@/lib/build/saidAbove";
+import { saidByStep } from "@/lib/build/saidSources";
 import { useMemo, type ReactNode } from "react";
 
 import type { Step } from "@/lib/build/graph";
@@ -66,7 +68,11 @@ export function StepTile({ tile, steps, names = {}, variant = "map", show, badge
   const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu, level }), [variant, show, badge, menu, level]);
   return (
     <TileVariantContext.Provider value={context}>
-      {"step" in tile ? <ListTile step={tile.step} index={0} last props={props} /> : <ListResultTile result={tile.result} selected={selected} onSelect={onSelect} />}
+      {"step" in tile ? (
+        <SaidAboveProvider said={saidByStep(tile.step)}>
+          <ListTile step={tile.step} index={0} last props={props} />
+        </SaidAboveProvider>
+      ) : <ListResultTile result={tile.result} selected={selected} onSelect={onSelect} />}
     </TileVariantContext.Provider>
   );
 }

@@ -4,6 +4,7 @@
 // "Code not shared · private project"): a tile's second line and the first line of its reader window both read it, so they cannot
 // disagree. The rest is what the window draws: the gaps line, Changes and Resulting code, Made by, Versions, key and value rows.
 
+import { repeats, type SaidAbove } from "./saidAbove";
 import { codeFactsOf, type CodeFacts } from "./codeFields";
 import { codeInsideOf, changesCounts, CODE_INSIDE_COPY } from "./codeInside";
 import { codeRoleOf, type CodeRole } from "./codeRole";
@@ -51,10 +52,13 @@ export interface CodeLineInput {
   lines: number;
   /** The earlier version it changes: its file name and the step that made it. */
   earlier: { name: string; stepNumber: string | null } | null;
+  /** LC-00: what the screen already says. Given, with every line of the code on screen, the line count is left out (R1). Absent: it stays (R2). */
+  said?: SaidAbove;
 }
 
 /** "Whole file · src/router.ts · TypeScript". A code node saved before WD-11 says what it always said: language and length. */
-export function codeLineOf({ facts, filename, language, lines, earlier }: CodeLineInput): string {
+export function codeLineOf({ facts, filename, language, lines: lineTotal, earlier, said }: CodeLineInput): string {
+  const lines = said && repeats(said, { kind: "codeLines" }) ? 0 : lineTotal;
   const lang = language ? (LANGUAGE_LABEL[language] ?? language) : null;
   if (facts.shared === "none") return dotted(CODE_READER_COPY.notShared, facts.notSharedReason ? CODE_READER_COPY.reasons[facts.notSharedReason] : null);
   if (facts.scope === "changes" || (facts.basedOn && !facts.scope)) {

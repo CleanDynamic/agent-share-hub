@@ -70,6 +70,8 @@ import { UnsentContext, useUnsentBox } from "./useUnsentPrompts";
 import { PREVIEW, WHOLE, wholeIf } from "@/lib/theme/truncate";
 import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
+import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
+import { SaidAboveProvider, saidProps, useSaidAbove } from "@/lib/build/saidAbove";
 import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -904,6 +906,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   const kind = (step.kind === "code" ? kindNameOf(step) : KIND_NAME[step.kind]) ?? KIND_NAME.prompt;
   /* BP-04: inside a step shown in full, this tile is shown in full too. */
   const full = useTileFull();
+  const said = useSaidAbove();
   return (
     <div
       ref={cardRef}
@@ -948,7 +951,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
         {step.number ? <InnerNumber number={step.number} /> : null}
-        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : step.kind === "code" ? typeLineOf(step) : insideWords(step)}</Quiet>
+        <Quiet said={step.kind !== "dataset" && step.kind !== "code" && parentNumberOf(step.number) ? saidProps(said, { kind: "partOf", stepNumber: parentNumberOf(step.number) as string }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : step.kind === "code" ? typeLineOf(step) : insideWords(step)}</Quiet>
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -1059,6 +1062,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   // A check's files are its test cases: always named so, as they are not tiles sent with an instruction.
   const check = step.kind === "check" && sent.length > 0;
   return (
+    <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
       {(both || check) && sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
       {sent.map((tile) => (
@@ -1072,6 +1076,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
         <OutputTile key={output.id} output={output} of={step} props={props} />
       ))}
     </div>
+    </SaidAboveProvider>
   );
 }
 
@@ -1082,6 +1087,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   const side = props.phone ? ATTACHMENT_SIZE.phone : ATTACHMENT_SIZE.tile;
   const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
   const full = useTileFull();
+  const said = useSaidAbove();
   return (
     <div
       role="group"
@@ -1107,7 +1113,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         {number ? <InnerNumber number={number} /> : null}
-        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+        <Quiet said={of.number ? saidProps(said, { kind: "partOf", stepNumber: of.number }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{part ?? STEP_GROUP_COPY.file}</Quiet>
         <RebuildMark id={attachment.id} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
@@ -1124,6 +1130,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
 /** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
 function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
   const selected = props.selectedId === output.id;
+  const said = useSaidAbove();
   const focus = useItemRing(output.id);
   const full = useTileFull();
   return (
@@ -1151,7 +1158,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <InnerNumber number={output.number} />
-        <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{STEP_GROUP_COPY.output}</Quiet>
+        <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{STEP_GROUP_COPY.output}</Quiet>
         <RebuildMark id={output.id} />
       </div>
       <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
@@ -1564,7 +1571,10 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
+      {/* LC-00: the check tile draws a "since" line above, which says what the foot's "Last used" says. */}
+      <SaidAboveProvider said={step.check?.runAt && step.check && checkStatus(step.check) ? SAID_SINCE : {}}>
       <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
+      </SaidAboveProvider>
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
     </>
@@ -3119,7 +3129,7 @@ export function BuildList(raw: BuildListProps) {
               />
             ) : null}
             {run.head ? (
-              <SessionTiles id={tilesId} sessionKey={run.head.key} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : props.reader && shut ? { ...RUN, display: "none" } : RUN) : undefined}>
+              <SessionTiles id={tilesId} sessionKey={run.head.key} said={saidBySession(run.head)} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : props.reader && shut ? { ...RUN, display: "none" } : RUN) : undefined}>
                 {shut ? null : (
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />

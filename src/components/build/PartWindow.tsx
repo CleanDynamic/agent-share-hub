@@ -12,6 +12,8 @@
 
    PURE. The page says which part is open (`open`, a link's `to`) and what going to another part does. */
 
+import { SaidAboveProvider } from "@/lib/build/saidAbove";
+import { saidByStep } from "@/lib/build/saidSources";
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
@@ -710,7 +712,7 @@ export function BackToNote({ label, onBack, phone }: { label: string; onBack: ()
   );
 }
 
-export function PartWindow(props: PartWindowProps) {
+function PartWindowBody(props: PartWindowProps) {
   const phone = useIsPhone();
   const [said, say] = useAnnouncer();
   const target = parseRefTo(props.open);
@@ -904,3 +906,14 @@ export function PartWindow(props: PartWindowProps) {
 }
 
 export default PartWindow;
+
+/** LC-00: the window says its step's number and title in its header; what a line inside repeats of them is left out. */
+export function PartWindow(props: PartWindowProps) {
+  const target = parseRefTo(props.open);
+  const step = target?.kind === "node" ? (allParts(props.steps).find((candidate) => candidate.id === target.id) ?? props.built?.find((piece) => piece.step.id === target.id)?.step) : undefined;
+  return (
+    <SaidAboveProvider said={step ? saidByStep(step) : {}}>
+      <PartWindowBody {...props} />
+    </SaidAboveProvider>
+  );
+}

@@ -26,6 +26,7 @@ import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTi
 import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
+import { repeats, type SaidAbove } from "./saidAbove";
 
 /** "3 test cases", "1 variable": a count with its noun, or nothing at all for none. */
 export const counted = (n: number | null | undefined, one: string, many: string = `${one}s`): string | null => (typeof n === "number" && n > 0 ? `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}` : null);
@@ -99,7 +100,7 @@ export function typeLineOf(step: Step): string {
  * where the caller knows the build (a decision's "Called from code 5"). UX-02 P10: `words: false` leaves a prompt's word count
  * out (the composer's List); the published page keeps it.
  */
-export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean } = {}): string[] {
+export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean; /** LC-00: what the screen already says. Given, a "Last used" line under a "since" line is left out (R1). Absent: every fact stays (R2). */ said?: SaidAbove } = {}): string[] {
   const facts: (string | null)[] = [];
   switch (step.kind) {
     case "prompt":
@@ -109,7 +110,7 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       // WD-14 (Decision 21): harness and model come from where the code sits; the tile's footer no longer says "Generated with".
       break;
     case "check":
-      facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), lastRun(step.check?.runAt));
+      facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
       break;
     case "agent":
       facts.push(counted(step.children.filter((child) => child.kind === "prompt").length, "prompt"), counted(step.helpers?.length ?? 0, "helper"));
