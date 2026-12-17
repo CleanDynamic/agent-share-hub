@@ -42,8 +42,11 @@ import PostPage from "./PostPage";
 const crowd = (role: "none" | "member" | "moderator") => ({
   space: { id: "s1", slug: "claude-code", name: "Claude Code", description: "Work made with Claude Code", rules: "", creatorId: "sam", whoCanPost: "anyone", postOrder: "newest", defaultView: "thread", createdAt: "" },
   creator: { id: "sam", handle: "sam" },
-  moderators: [{ id: "sam", handle: "sam", name: "Sam", avatarUrl: null }],
+  runners: [{ id: "sam", handle: "sam", name: "Sam", avatarUrl: null }],
+  moderators: [],
   role,
+  runs: false,
+  about: null,
 });
 
 const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });

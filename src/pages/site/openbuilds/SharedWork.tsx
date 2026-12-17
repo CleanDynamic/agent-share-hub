@@ -60,7 +60,7 @@ export interface SharedWorkProps {
   renderAddToDraft?: (step: StepSource) => ReactNode;
 }
 
-function Card({ card, rootId, onCompare, renderAddToDraft }: { card: SharedCard; rootId: string } & Pick<SharedWorkProps, "onCompare" | "renderAddToDraft">) {
+function Card({ card, rootId, onCompare, renderAddToDraft, postHref }: { card: SharedCard; rootId: string; postHref?: string } & Pick<SharedWorkProps, "onCompare" | "renderAddToDraft">) {
   return (
     <li data-testid="shared-card" data-size={card.size} style={{ listStyle: "none", background: t.control, borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
@@ -73,6 +73,7 @@ function Card({ card, rootId, onCompare, renderAddToDraft }: { card: SharedCard;
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 16, rowGap: 4, marginTop: 4 }}>
         {card.suggestion && onCompare ? <ActionLink onClick={() => onCompare(card.suggestion!.postId, card.suggestion!.position)}>{SHARED_WORK_COPY.compare}</ActionLink> : null}
         {card.open ? <ActionLink to={card.open}>{SHARED_WORK_COPY.open[card.size]}</ActionLink> : null}
+        {postHref ? <ActionLink to={postHref}>{SHARED_WORK_COPY.viewPost}</ActionLink> : null}
         {card.replyIds.map((id) => (
           <ActionLink key={id} to={replyHref(rootId, id)} testId="shared-view-reply">
             {SHARED_WORK_COPY.viewReply}
@@ -105,6 +106,31 @@ export function SharedWork({ cards, rootId, onAttach, onCompare, renderAddToDraf
         <p style={line(15, t.text2)}>{SHARED_WORK_COPY.wayIn}</p>
         <PostPrimary onClick={onAttach}>{SHARED_WORK_COPY.attach}</PostPrimary>
       </div>
+    </div>
+  );
+}
+
+/** CM-10: a space's Shared work, the same cards, each with View post. The way in is the space's own Start a post. */
+export function SpaceSharedWork({ cards, onStart }: { cards: readonly (SharedCard & { postId: string })[]; onStart?: () => void }) {
+  const two = useMinWidth(1024);
+  return (
+    <div data-columns={two ? 2 : 1} data-testid="space-shared-work">
+      <p style={line(13, t.label, { marginBottom: 12 })}>{SHARED_WORK_COPY.spaceLead}</p>
+      {cards.length === 0 ? (
+        <PageEmpty line={SHARED_WORK_COPY.spaceEmpty} />
+      ) : (
+        <ol aria-label="Shared work" style={{ margin: 0, padding: 0, display: "grid", gridTemplateColumns: two ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
+          {cards.map((card) => (
+            <Card key={card.key} card={card} rootId={card.postId} postHref={`/openbuilds/topics/${card.postId}`} />
+          ))}
+        </ol>
+      )}
+      {onStart ? (
+        <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.line}`, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <p style={line(15, t.text2)}>{SHARED_WORK_COPY.wayIn}</p>
+          <PostPrimary onClick={onStart}>Start a post</PostPrimary>
+        </div>
+      ) : null}
     </div>
   );
 }

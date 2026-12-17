@@ -39,6 +39,8 @@ export interface CardModeration {
   onUnpin: () => void;
   onHide: (reason: string) => void;
   onUnhide: () => void;
+  /** CM-10: move the post to another space, with why; the space it left keeps a redirect. Absent: not offered (before the migration). */
+  move?: { spaces: readonly { id: string; name: string }[]; onMove: (spaceId: string, reason: string) => void };
 }
 
 export interface PostCardProps {
@@ -173,7 +175,7 @@ export function AttachmentView({ attachment, onPickTile, renderTile }: { attachm
 }
 
 /** The `···` menu: Pin and Hide for moderators (Hide asks for its reason in one field); UX-09 P8: Report for everyone but the author. */
-function ModerationMenu({ card, moderation, onAsk, onReport, onMessage, onBlock }: { card: PostCardData; moderation?: CardModeration; onAsk: () => void; onReport?: () => void; onMessage?: PostCardProps["onMessage"]; onBlock?: PostCardProps["onBlock"] }) {
+function ModerationMenu({ card, moderation, onAsk, onMove, onReport, onMessage, onBlock }: { card: PostCardData; moderation?: CardModeration; onAsk: () => void; onMove?: () => void; onReport?: () => void; onMessage?: PostCardProps["onMessage"]; onBlock?: PostCardProps["onBlock"] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -184,6 +186,7 @@ function ModerationMenu({ card, moderation, onAsk, onReport, onMessage, onBlock 
           <>
             {card.pinned ? <DropdownMenuItem onSelect={moderation.onUnpin}>Unpin</DropdownMenuItem> : <DropdownMenuItem onSelect={moderation.onPin}>Pin</DropdownMenuItem>}
             {card.hidden ? <DropdownMenuItem onSelect={moderation.onUnhide}>Unhide</DropdownMenuItem> : <DropdownMenuItem onSelect={onAsk}>Hide</DropdownMenuItem>}
+            {moderation.move && onMove ? <DropdownMenuItem onSelect={onMove}>{MOVE_COPY.item}</DropdownMenuItem> : null}
           </>
         ) : null}
         {onMessage ? <DropdownMenuItem onSelect={onMessage.onSelect}>{onMessage.label}</DropdownMenuItem> : null}
@@ -217,6 +220,40 @@ function HideReason({ onHide, onCancel }: { onHide: (reason: string) => void; on
   );
 }
 
+export const MOVE_COPY = { item: "Move", choose: "Move to", reason: "Reason for moving", placeholder: "Why does it belong there?", submit: "Move", cancel: "Cancel" } as const;
+
+/** CM-10: Move asks for the space and the reason in one row. */
+function MoveForm({ spaces, onMove, onCancel }: { spaces: readonly { id: string; name: string }[]; onMove: (spaceId: string, reason: string) => void; onCancel: () => void }) {
+  const [to, setTo] = useState(spaces[0]?.id ?? "");
+  const [reason, setReason] = useState("");
+  const field = { height: 32, boxSizing: "border-box" as const, padding: "0 10px", borderRadius: radiusVar("r-field"), border: 0, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 15 };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (to && reason.trim()) onMove(to, reason.trim());
+      }}
+      style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <PostControl aria-label={`${MOVE_COPY.choose}: ${spaces.find((space) => space.id === to)?.name ?? ""}`}>{spaces.find((space) => space.id === to)?.name ?? MOVE_COPY.choose}</PostControl>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {spaces.map((space) => (
+            <DropdownMenuItem key={space.id} onSelect={() => setTo(space.id)}>
+              {space.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <input aria-label={MOVE_COPY.reason} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={MOVE_COPY.placeholder} style={{ ...field, flex: "1 1 200px", minWidth: 0 }} />
+      <PostControl type="submit" disabled={!to || !reason.trim()}>{MOVE_COPY.submit}</PostControl>
+      <PostControl onClick={onCancel}>{MOVE_COPY.cancel}</PostControl>
+    </form>
+  );
+}
+
 export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
 
 export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
@@ -229,6 +266,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
     ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, state: null, tags: [], replies: null }
     : full;
   const [asking, setAsking] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [more, setMore] = useState(false);
   /* CM-04: the post page knows Answered from its own read (it can change there); a list knows it from the card. A card that knows
      neither (an old shape) keeps "Not answered" for a post still open. */
@@ -292,7 +330,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
           {phone ? (
             <PhoneMore onPress={() => setMore(true)} />
           ) : moderation || onReport || onMessage || onBlock ? (
-            <ModerationMenu card={card} moderation={moderation} onAsk={() => setAsking(true)} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />
+            <ModerationMenu card={card} moderation={moderation} onAsk={() => setAsking(true)} onMove={() => setMoving(true)} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />
           ) : null}
         </div>
         {phone ? (
@@ -302,7 +340,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
             link={siteUrl(card.to)}
             name={card.heading}
             items={[
-              ...(moderation ? [card.pinned ? { label: "Unpin", onSelect: moderation.onUnpin } : { label: "Pin", onSelect: moderation.onPin }, card.hidden ? { label: "Unhide", onSelect: moderation.onUnhide } : { label: "Hide", onSelect: () => setAsking(true) }] : []),
+              ...(moderation ? [card.pinned ? { label: "Unpin", onSelect: moderation.onUnpin } : { label: "Pin", onSelect: moderation.onPin }, card.hidden ? { label: "Unhide", onSelect: moderation.onUnhide } : { label: "Hide", onSelect: () => setAsking(true) }, ...(moderation.move ? [{ label: MOVE_COPY.item, onSelect: () => setMoving(true) }] : [])] : []),
               ...(onMessage ? [{ label: onMessage.label, onSelect: onMessage.onSelect }] : []),
               ...(onReport ? [{ label: "Report", onSelect: onReport, tone: "danger" as const }] : []),
               ...(onBlock ? [{ label: onBlock.label, onSelect: onBlock.onSelect, tone: "danger" as const }] : []),
@@ -316,6 +354,16 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               moderation.onHide(reason);
             }}
             onCancel={() => setAsking(false)}
+          />
+        ) : null}
+        {moving && moderation?.move ? (
+          <MoveForm
+            spaces={moderation.move.spaces}
+            onMove={(spaceId, reason) => {
+              setMoving(false);
+              moderation.move?.onMove(spaceId, reason);
+            }}
+            onCancel={() => setMoving(false)}
           />
         ) : null}
 
