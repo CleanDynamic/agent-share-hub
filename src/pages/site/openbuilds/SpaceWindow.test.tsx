@@ -88,7 +88,7 @@ describe("Settings", () => {
     expect(screen.queryByRole("checkbox", { name: "Dislike" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Rating" })).toBeNull();
     expect(screen.queryByText("Off unless you turn them on")).toBeNull();
-    expect(within(screen.getByRole("radiogroup", { name: "Open posts in" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Thread", "Wall"]);
+    expect(within(screen.getByRole("radiogroup", { name: "Open posts in" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Thread", "Shared work"]);
     expect(screen.queryByRole("switch", { name: "Allow rewards on posts" })).toBeNull();
     expect(screen.getByRole("button", { name: "Start from another space's settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe("Settings", () => {
     const onClose = draw({ mode: "settings", slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
     fireEvent.click(screen.getByRole("radio", { name: "Invite only" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Wall" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Shared work" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Rules" }), { target: { value: "Be kind.\nShow the build." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { whoCanPost: "invite", rules: "Be kind.\nShow the build.", defaultView: "wall" }));
@@ -114,7 +114,7 @@ describe("Settings", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Other space" }));
     expect(screen.getByRole("radio", { name: "Invite only" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("No ads.");
-    expect(screen.getByRole("radio", { name: "Wall" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Shared work" })).toBeChecked();
   });
 
   it("adds a moderator by @handle", async () => {

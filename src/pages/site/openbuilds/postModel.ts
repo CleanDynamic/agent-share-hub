@@ -19,7 +19,8 @@ import type { LineStepRow, PostPageExtras, WallBuildFacts } from "@/lib/openbuil
 import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
 import { shortAge } from "@/lib/social/time";
 
-export type PostTab = "thread" | "wall";
+/** CM-07: Replies, or Shared work (which replaced the Wall; `?view=wall` still opens it). */
+export type PostTab = "thread" | "shared";
 
 /** The query keys the page reads on. */
 export const postPageKey = (id: string) => ["posts", "getPost", id] as const;
@@ -39,7 +40,7 @@ export interface PostAddress {
 export function readPostAddress(params: URLSearchParams, defaultView: PostTab): PostAddress {
   const view = params.get("view");
   return {
-    tab: view === "wall" || view === "thread" ? view : defaultView,
+    tab: view === "wall" || view === "shared" ? "shared" : view === "thread" ? "thread" : defaultView,
     step: params.get("step") || null,
     reply: params.get("reply") || null,
     lineUp: params.get("lineup") === "1",
@@ -53,7 +54,7 @@ export function postSearch(params: URLSearchParams, change: Partial<PostAddress>
   if (change.tab !== undefined) {
     set("view", change.tab === defaultView ? null : change.tab);
     // The filter, a branch and the line-up belong to the view they were set in.
-    if (change.tab === "wall") {
+    if (change.tab === "shared") {
       next.delete("step");
       next.delete("reply");
     } else next.delete("lineup");
@@ -283,72 +284,6 @@ export function buildReplies(thread: PostThread): PostThread[] {
 /** "People replying": the people who replied, once each. */
 export const peopleReplying = (thread: PostThread): number => new Set(allReplies(thread).map((reply) => reply.authorId)).size;
 
-/* ── the Wall ── */
-
-export type WallCard =
-  | {
-      kind: "published";
-      replyId: string;
-      title: string;
-      author: ReplyItem["author"];
-      /** "Rebuilt from @maya", or "new build". */
-      line: string;
-      pinned: boolean;
-      to: string;
-      rebuildTo: string;
-    }
-  | {
-      kind: "in-progress";
-      replyId: string;
-      title: string;
-      author: ReplyItem["author"];
-      /** "In progress · 2 sessions". */
-      line: string;
-      /** "updated 20m ago". */
-      updated: string;
-      pinned: boolean;
-    };
-
-const sessionsWords = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
-
-/** The sessions a build copied from a draft holds: its tiles' sessions, once each. */
-export function sessionsInSnapshot(snapshot: Record<string, unknown>): number {
-  const children = Array.isArray(snapshot.children) ? (snapshot.children as { payload?: Record<string, unknown> }[]) : [];
-  const keys = new Set(children.map((child) => child.payload?.session).filter((key): key is string => typeof key === "string" && key.length > 0));
-  return Math.max(1, keys.size);
-}
-
-export function wallCards(thread: PostThread, extras: Pick<PostPageExtras, "work" | "facts">, now: number): WallCard[] {
-  return buildReplies(thread).flatMap((reply): WallCard[] => {
-    const attachment = reply.attachments.find((entry) => entry.kind === "build");
-    if (!attachment) return [];
-    const author = { id: reply.authorId, name: reply.author?.name?.trim() || reply.author?.handle || "Someone", handle: reply.author?.handle ?? null, avatarUrl: reply.author?.avatarUrl ?? null };
-    const pinned = reply.pinnedBy !== null;
-    if (attachment.snapshot) {
-      const snapshot = attachment.snapshot;
-      const source = (snapshot.source ?? {}) as { buildTitle?: unknown };
-      const title = (typeof snapshot.title === "string" && snapshot.title.trim()) || (typeof source.buildTitle === "string" && source.buildTitle.trim()) || "Untitled build";
-      return [{ kind: "in-progress", replyId: reply.id, title, author, line: `In progress · ${sessionsWords(sessionsInSnapshot(snapshot))}`, updated: `updated ${shortAge(reply.updatedAt, now)} ago`.replace(/ now ago$/, " just now"), pinned }];
-    }
-    const card = attachment.buildId ? extras.work.builds.get(attachment.buildId) : undefined;
-    const facts = attachment.buildId ? extras.facts.get(attachment.buildId) : undefined;
-    if (!card?.slug || card.status === "draft") return [];
-    const origin = facts?.parentBuildId ? (facts.sourceHandle ? `Rebuilt from @${facts.sourceHandle}` : "Rebuilt") : "new build";
-    return [
-      {
-        kind: "published",
-        replyId: reply.id,
-        title: card.title?.trim() || "Untitled build",
-        author,
-        line: origin,
-        pinned,
-        to: `/b2/${card.slug}`,
-        rebuildTo: `/rebuild/${card.slug}`,
-      },
-    ];
-  });
-}
-
 /* ── Line up steps ── */
 
 export interface LineCell {
@@ -389,7 +324,7 @@ export interface LineUp {
   sentence: string | null;
 }
 
-/** The rebuilds of the post's build among the replies' builds, in the Wall's order. */
+/** The rebuilds of the post's build among the replies' builds, in the Thread's order. */
 export function rebuildsInReplies(thread: PostThread, postBuildId: string | null, facts: ReadonlyMap<string, WallBuildFacts>): { reply: PostThread; buildId: string }[] {
   if (!postBuildId) return [];
   return buildReplies(thread).flatMap((reply) => {
@@ -595,5 +530,6 @@ export function lineUpOf(thread: PostThread, postBuildId: string | null, extras:
 export const replyDraftTitle = (post: { body: string; title?: string | null }): string => `Reply: ${headingOf(post) || "a post"}`.slice(0, 140);
 
 /** "6 replies"-style counts for the switch: `Thread · 6`, `Wall · 3 builds`. */
-export const threadLabel = (replies: number): string => `Thread ${replies}`;
-export const wallLabel = (builds: number): string => `Wall ${builds} ${builds === 1 ? "build" : "builds"}`;
+/** CM-07: the switch reads "Replies 5" and "Shared work 3". */
+export const threadLabel = (replies: number): string => `Replies ${replies}`;
+export const sharedLabel = (pieces: number): string => `Shared work ${pieces}`;

@@ -254,7 +254,7 @@ describe("topicHref", () => {
   it("is /openbuilds/topics/<id>, with the reply in view for a reply, and the Wall when the space sets it", () => {
     expect(topicHref("r1")).toBe("/openbuilds/topics/r1");
     expect(topicHref("r1", { replyId: "x9" })).toBe("/openbuilds/topics/r1?reply=x9");
-    expect(topicHref("r1", { view: "wall" })).toBe("/openbuilds/topics/r1?view=wall");
+    expect(topicHref("r1", { view: "shared" })).toBe("/openbuilds/topics/r1?view=shared");
     expect(topicHref("r1", { view: "thread" })).toBe("/openbuilds/topics/r1");
   });
 });

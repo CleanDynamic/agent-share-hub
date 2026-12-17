@@ -1,6 +1,6 @@
 /* CM-06 Part 2: Attach work, in the reply box. A menu in the window fill (radius 12, padding 8, the window shadow), four rows:
 
-     Your published work   Builds, sessions and steps you've posted
+     Your posted work   Builds, sessions and steps you've posted
      Your drafts           each draft opens into its sessions and steps as checkbox rows ("<draft> · choose what to share")
      Saved work            From your Library (another maker's is named, not attached: a reply attaches only your own work)
      Paste a work link     A build, session or step address
@@ -34,7 +34,7 @@ import { pieceKey, type ReplyPiece } from "./sendReply";
 
 export const ATTACH_MENU_COPY = {
   title: "Attach work",
-  published: { label: "Your published work", line: "Builds, sessions and steps you've posted" },
+  published: { label: "Your posted work", line: "Builds, sessions and steps you've posted" },
   drafts: { label: "Your drafts", empty: "Steps and sessions from your drafts" },
   saved: { label: "Saved work", line: "From your Library" },
   link: { label: "Paste a work link", line: "A build, session or step address", field: "Work address", add: "Add" },

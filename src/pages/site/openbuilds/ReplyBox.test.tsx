@@ -81,7 +81,7 @@ describe("the reply box", () => {
     draw();
     fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
     const menu = await screen.findByTestId("attach-work-menu");
-    for (const label of ["Your published work", "Your drafts", "Saved work", "Paste a work link"]) expect(within(menu).getByText(label)).toBeInTheDocument();
+    for (const label of ["Your posted work", "Your drafts", "Saved work", "Paste a work link"]) expect(within(menu).getByText(label)).toBeInTheDocument();
     expect(await within(menu).findByText("Booking widget")).toBeInTheDocument();
     fireEvent.click(within(menu).getByText("Your drafts"));
     const choose = await within(menu).findByRole("region", { name: "Booking widget · choose what to share" });

@@ -78,7 +78,7 @@ describe("PhoneReplyBar", () => {
     expect(sheet.textContent).toContain("Add a step");
     expect(screen.getByRole("link", { name: /Build a reply/ })).toHaveAttribute("href", "/compose/new?reply=p1");
     expect(await screen.findByTestId("attach-work-menu")).toBeTruthy();
-    expect(sheet.textContent).toContain("Your published work");
+    expect(sheet.textContent).toContain("Your posted work");
     expect(sheet.textContent).toContain("Paste a work link");
   });
 

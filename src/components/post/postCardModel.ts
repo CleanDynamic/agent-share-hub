@@ -327,8 +327,8 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
 }
 
 /** A topic's address (UX-06 draws the page). A reply opens its topic with the reply in view: `?reply=<reply id>`. */
-export const topicHref = (rootId: string, options: { replyId?: string; view?: "thread" | "wall" } = {}): string => {
-  const query = [...(options.view === "wall" ? ["view=wall"] : []), ...(options.replyId ? [`reply=${encodeURIComponent(options.replyId)}`] : [])].join("&");
+export const topicHref = (rootId: string, options: { replyId?: string; view?: "thread" | "shared" } = {}): string => {
+  const query = [...(options.view === "shared" ? ["view=shared"] : []), ...(options.replyId ? [`reply=${encodeURIComponent(options.replyId)}`] : [])].join("&");
   return `/openbuilds/topics/${rootId}${query ? `?${query}` : ""}`;
 };
 

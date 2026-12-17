@@ -200,7 +200,7 @@ describe("the post page", () => {
     const at = (width: number) =>
       vi.stubGlobal("matchMedia", (query: string) => ({ matches: width >= Number(/min-width:\s*(\d+)/.exec(query)?.[1] ?? 0), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
-    it("offers the checkbox on the Wall with two rebuilds of the post's build, and keeps it in the address", async () => {
+    it("offers the checkbox on Shared work (from an old Wall link) with two rebuilds of the post's build, and keeps it in the address", async () => {
       getPost.mockResolvedValue(withBuilds());
       readPostExtras.mockResolvedValue(extrasWith(2));
       mount("/openbuilds/topics/p1?view=wall");
@@ -213,7 +213,7 @@ describe("the post page", () => {
       getPost.mockResolvedValue(withBuilds());
       readPostExtras.mockResolvedValue(extrasWith(1));
       mount("/openbuilds/topics/p1?view=wall");
-      await screen.findAllByTestId("wall-card");
+      await screen.findAllByTestId("shared-card");
       expect(screen.queryByRole("checkbox", { name: "Line up steps" })).toBeNull();
     });
 
@@ -222,7 +222,7 @@ describe("the post page", () => {
       getPost.mockResolvedValue(withBuilds());
       readPostExtras.mockResolvedValue(extrasWith(2));
       mount("/openbuilds/topics/p1?view=wall&lineup=1");
-      await screen.findAllByTestId("wall-card");
+      await screen.findAllByTestId("shared-card");
       expect(screen.queryByRole("checkbox", { name: "Line up steps" })).toBeNull();
       expect(screen.queryByRole("table")).toBeNull();
     });
