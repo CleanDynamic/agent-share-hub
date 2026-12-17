@@ -26,7 +26,7 @@ import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { PartWindow } from "@/components/build/PartWindow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { WD_IDS, WD_NAMES, wdBuild, wdTree } from "@/dev/fixtures/wd";
+import { WD_CODE_IDS, WD_IDS, WD_NAMES, wdBuild, wdCodeTree, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 import { readerResults } from "@/lib/build/readerSteps";
@@ -87,19 +87,31 @@ export const WD_WINDOW_STATES = [
   // WD-12: Add code's two windows.
   "code-where",
   "code-new",
+  // WD-13: code inside a step, on the four-places build (`wdCodeTree`): sent with Step 3, made by Step 3, a manual step, and its code.
+  "code-sent",
+  "code-made",
+  "code-manual-step",
+  "code-manual",
 ] as const;
+
+/** WD-13: the node each of the code states opens, on `wdCodeTree`. */
+const CODE_STATE_NODE: Record<string, string> = { "code-sent": WD_CODE_IDS.router, "code-made": WD_CODE_IDS.searchV2, "code-manual-step": WD_CODE_IDS.step6, "code-manual": WD_CODE_IDS.deploy };
 
 /** One window of the WD build, by its state; null for a state it does not know. */
 export function WdWindow({ state }: { state: string }) {
   const long = state.endsWith("-long");
   const old = state === "dataset-old-reader";
-  const { tree, steps, groups } = useMemo(() => wdBuild(old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old]);
+  const codeNode = CODE_STATE_NODE[state];
+  const { tree, steps, groups } = useMemo(() => wdBuild(codeNode ? wdCodeTree() : old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old, codeNode]);
   const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const session = groupKey(groups[0]);
   const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];
   let body: ReactNode = null;
-  if (state === "code-where")
+  if (codeNode) {
+    const view = resolveView({ selectedId: codeNode, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
+    body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} names={WD_NAMES} onNavigate={none} /> : null;
+  } else if (state === "code-where")
     body = <AddCodeWhereDialog open onOpenChange={none} choices={codeChoices(steps.slice(0, 3), steps[2]?.id ?? null, null, (step) => `${step.number}.2`)} place={CODE_PLACES_COPY.after("Session 1", steps[2]?.number ?? null)} onContinue={none} />;
   else if (state === "code-new") body = <AddCodeDialog open onOpenChange={none} onAdd={none} place={{ role: "prompt", stepId: null, stepNumber: null }} nextNumber="4" />;
   else if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;

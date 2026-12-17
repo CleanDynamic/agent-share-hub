@@ -11,6 +11,7 @@
 
    `DetailsHandlers` stays: the handlers are the ones the windows call (CA-18 P2), written here once and typed here. */
 
+import type { CodeInside } from "@/lib/build/codeInside";
 import type { AddAgentInput } from "./AddAgentDialog";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
@@ -141,6 +142,8 @@ export interface ManualView extends InputsView {
   /** Its picture, with the file's name when it could be read. */
   picture: { id: string; name: string } | null;
   makes: readonly MakesRow[];
+  /** WD-13 Part 3: the code a manual step holds (written by hand), in order. */
+  code?: readonly { id: string; name: string; number: string; language: string | null }[];
   /** SV-28 P4: an Approval step's gate, and the build's steps its window offers to block. */
   gate?: Gate;
   steps?: readonly Step[];
@@ -294,6 +297,10 @@ export interface CodeView extends InputsView {
   tool: string | null;
   model: string | null;
   makes: readonly MakesRow[];
+  /** WD-13: where it sits (sent, made, written by hand) and the earlier version it changes. Absent for a setup rule. */
+  inside?: CodeInside;
+  /** WD-13: the code of this build "From an earlier step" can take. */
+  earlierChoices?: readonly { id: string; name: string; source: string }[];
 }
 
 /** CA-03 P5: how the build checked its work. */
@@ -436,6 +443,8 @@ export interface DetailsHandlers {
   onCheckCases?: (id: string, cases: CheckCase[]) => void;
   /** CA-18: a check's test description, pass criteria, failure notes and last run date, written for what changed. Absent: they are shown and not changed. */
   onCheckText?: (id: string, patch: { tested?: string; passing?: string; onFail?: string; runAt?: string }) => void;
+  /** WD-13 Part 3: "Attach code" on a manual step's window: opens Add code, aimed at that step. Absent: it is not offered. */
+  onAttachCode?: (manualId: string) => void;
   /** CA-18: a piece of code's lines and language, written for what changed. */
   onCodeSource?: (id: string, patch: { source?: string; language?: string }) => void;
   /** CA-05 P5: the sessions this one ran at the same time as; the pairing is written both ways. Absent: the menu is not shown. */

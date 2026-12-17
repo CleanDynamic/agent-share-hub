@@ -19,6 +19,8 @@ import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
 import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromptDialog";
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
+import type { CodeInsideInput, CodeInsideSeed } from "./CodeInsideDialog";
+import { codeFactsOf } from "@/lib/build/codeFields";
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { agentRows, checkRows, codeRows, repoRows, resultRows, systemPromptRows, toolRows, type ExtraRow } from "./detailsOptional";
 import { keptCases } from "./CheckCasesField";
@@ -147,6 +149,33 @@ export function codeCurrent(view: V<"code">): CodeSeed {
     tool: value("Generated with", "tool") || null,
     model: value("Generated with", "model") || null,
   };
+}
+
+/** WD-13: what the window for code inside a step starts with: the lines, the language as the builder picked it, and the facts read defensively. */
+export function codeInsideCurrent(view: V<"code">): CodeInsideSeed {
+  const payload = payloadOf(view);
+  const line = (key: string): string | null => (typeof payload[key] === "string" && (payload[key] as string).trim() ? (payload[key] as string) : null);
+  return {
+    source: view.source,
+    language: view.language && isCodeLanguage(view.language) ? (view.language as CodeLanguage) : null,
+    languageSet: payload.language_set === true,
+    filename: view.filename,
+    facts: codeFactsOf(payload),
+    fromNode: line("from_node"),
+    partNote: line("part_note"),
+  };
+}
+
+/** WD-13: write what changed (the lines and language through `onCodeSource`, every other key through `onExtras`, a key left empty goes off). */
+export function saveCodeInside(view: V<"code">, input: CodeInsideInput, h: H): void {
+  const patch: { source?: string; language?: string } = {};
+  if (input.source !== view.source) patch.source = input.source;
+  if (input.language !== (view.language ?? null)) patch.language = input.language;
+  if (Object.keys(patch).length > 0) h.onCodeSource?.(view.id, patch);
+  const payload = payloadOf(view);
+  const all: Record<string, unknown> = { ...input.extras, filename: input.filename };
+  const changed = Object.fromEntries(Object.entries(all).filter(([key, value]) => !same(payload[key] ?? null, value ?? null)));
+  if (Object.keys(changed).length > 0) h.onExtras?.(view.id, changed);
 }
 
 export function checkCurrent(view: V<"check">): CheckSeed {
