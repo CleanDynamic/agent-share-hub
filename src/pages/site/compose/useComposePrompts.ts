@@ -124,6 +124,7 @@ import {
 } from "@/lib/build/graph";
 import { keptCases } from "@/pages/site/compose/CheckCasesField";
 import type { SessionPrompt, SessionSummary } from "@/lib/build/sessions";
+import { codeWriteFor } from "@/lib/build/codePlaces";
 import type { CodeSuggestion } from "@/lib/build/sentWithSuggest";
 
 import { addedToast, importNumbers, parsePromptDragData, promptSourceLine } from "./composeModel";
@@ -181,6 +182,18 @@ function errorCode(error: unknown): string {
 }
 
 /** CA-02 P5: what an agent ran in, its models and its tools, as the dialog and Details hand them over. */
+/** WD-12: what Add code hands over: the code, and where it goes. */
+export interface CodeStepsInput {
+  steps: readonly { source: string; language: string; filename: string | null }[];
+  tool: string | null;
+  model: string | null;
+  session?: string | null;
+  place?: { role: "prompt" | "sent" | "made" | "manual"; stepId: string | null; stepNumber: string | null };
+  together?: boolean;
+  languageSet?: boolean;
+  extras?: Record<string, unknown>;
+}
+
 export interface AgentSetupInput {
   /** The main model. */
   model: string;
@@ -351,7 +364,7 @@ export interface ComposePrompts {
   /** UI-P70: store a picture and put it on a manual step, in place of any it had. */
   setManualPicture: (id: string, file: File) => Promise<boolean>;
   /** CA-02 P7: add code steps, one for each piece, in order, written with the tool and model given. Resolves the first one's id, or null if none was added. */
-  addCodeSteps: (input: { steps: readonly { source: string; language: string; filename: string | null }[]; tool: string | null; model: string | null; session?: string | null }) => Promise<string | null>;
+  addCodeSteps: (input: CodeStepsInput) => Promise<string | null>;
   /** CA-03 P5: add a check, using the step it tested. Resolves its id, or null if it failed. */
   addCheckStep: (input: CheckInput) => Promise<string | null>;
   /**
@@ -1051,12 +1064,15 @@ export function useComposePrompts({
       return created.id;
     }, null);
 
-  const addCodeSteps = ({ steps, tool, model, session }: { steps: readonly { source: string; language: string; filename: string | null }[]; tool: string | null; model: string | null; session?: string | null }) =>
+  const addCodeSteps = ({ steps, tool, model, session, place, together, languageSet, extras }: CodeStepsInput) =>
     attempt((cause) => (cause instanceof Error && /100,000/.test(cause.message) ? "Code: 100,000 characters max" : "Couldn't add the code. Try again."), async () => {
       const build = await latest.current.ensureBuild();
       let first: string | null = null;
       for (const step of steps) {
-        const created = await addCode(build, nodes.current(), { ...step, tool, model, session });
+        // WD-12 (Decisions 18, 25): where it goes decides how it is written. A code prompt is a step; several files kept together are
+        // that step's tiles; sent code sits in its prompt, made code is its output, written code sits in a manual step.
+        const { parentId, madeBy: made } = codeWriteFor(place, together, first);
+        const created = await addCode(build, nodes.current(), { ...step, tool, model, session, ...(parentId ? { parentId } : null), ...(made ? { madeBy: made } : null), ...(languageSet ? { languageSet } : null), ...(first === null && extras ? { extras } : null) });
         nodes.record(created.id, created);
         first ??= created.id;
       }
