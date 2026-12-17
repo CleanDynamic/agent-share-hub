@@ -16,6 +16,9 @@
    `TileEditDialog` has no file case; a file is edited in Details. `result-reader` is the result's window, given the build's
    results as the build page gives them (WD-00 follow-up). Nothing is written anywhere. */
 
+import { AddCodeDialog } from "@/pages/site/compose/AddCodeDialog";
+import { AddCodeWhereDialog } from "@/pages/site/compose/AddCodeWhereDialog";
+import { CODE_PLACES_COPY, codeChoices } from "@/lib/build/codePlaces";
 import { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -81,6 +84,9 @@ export const WD_WINDOW_STATES = [
   ...Object.keys(PIECES).flatMap((piece) => [`${piece}-reader`, piece === "file" ? null : `${piece}-builder`]).filter((state): state is string => state !== null),
   "dataset-new",
   "dataset-old-reader",
+  // WD-12: Add code's two windows.
+  "code-where",
+  "code-new",
 ] as const;
 
 /** One window of the WD build, by its state; null for a state it does not know. */
@@ -93,7 +99,10 @@ export function WdWindow({ state }: { state: string }) {
   const session = groupKey(groups[0]);
   const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];
   let body: ReactNode = null;
-  if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
+  if (state === "code-where")
+    body = <AddCodeWhereDialog open onOpenChange={none} choices={codeChoices(steps.slice(0, 3), steps[2]?.id ?? null, null, (step) => `${step.number}.2`)} place={CODE_PLACES_COPY.after("Session 1", steps[2]?.number ?? null)} onContinue={none} />;
+  else if (state === "code-new") body = <AddCodeDialog open onOpenChange={none} onAdd={none} place={{ role: "prompt", stepId: null, stepNumber: null }} nextNumber="4" />;
+  else if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
   else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
   else if (piece === "prompt" && mode === "builder")
     body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="maker" onTitle={none} onReply={none} onReplyKind={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;

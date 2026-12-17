@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AddCodeDialog } from "./AddCodeDialog";
+import { AddCodeDialog, CODE_DIALOG_COPY } from "./AddCodeDialog";
 import { AddDatasetDialog } from "./AddDatasetDialog";
 import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddRepoDialog } from "./AddRepoDialog";
@@ -121,10 +121,10 @@ describe("closed rows (SW-10 P1)", () => {
 });
 
 describe("worked-out values (SW-10 P2): marked until changed, saved only with Add", () => {
-  it("Code: the language is worked out from the text, until one is chosen", () => {
+  it("Code: the language is suggested from the code (WD-12 Decision 24), until one is chosen", () => {
     const onAdd = vi.fn();
     mount(<AddCodeDialog {...base} onAdd={onAdd} seed={"def main():\n    print('hi')\n"} />);
-    expect(markOf("Language")).toBe(WORKED_OUT_COPY.text);
+    expect(markOf("Language")).toBe(CODE_DIALOG_COPY.fromCode);
     expect(onAdd).not.toHaveBeenCalled();
     fireEvent.click(add());
     expect(onAdd.mock.calls[0][0].steps[0].language).toBe("python");

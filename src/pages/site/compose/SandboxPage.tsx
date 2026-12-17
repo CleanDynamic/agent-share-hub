@@ -101,6 +101,8 @@ import { deploymentTilesOf, type DeploymentKind } from "@/lib/build/deployment";
 import { buildSummary } from "@/lib/build/buildSummary";
 import type { AddCheckDialog as AddCheckDialogImpl, AddCheckInput } from "./AddCheckDialog";
 import type { AddCodeDialog as AddCodeDialogImpl, AddCodeInput } from "./AddCodeDialog";
+import type { AddCodeWhereDialog as AddCodeWhereDialogImpl } from "./AddCodeWhereDialog";
+import { CODE_PLACES_COPY, codeChoices, type CodePlace } from "@/lib/build/codePlaces";
 import type { AddDatasetDialog as AddDatasetDialogImpl } from "./AddDatasetDialog";
 import type { AddRetrievalDialog as AddRetrievalDialogImpl } from "./AddRetrievalDialog";
 import type { AddDecisionDialog as AddDecisionDialogImpl } from "./AddDecisionDialog";
@@ -262,6 +264,10 @@ const MapViews = lazy(() => import("./ArchitectureMap").then((m) => ({ default: 
 const DeploymentSection = lazy(() => import("./DeploymentSection").then((m) => ({ default: m.DeploymentSection })));
 const AddToolDialog = lazyWindow<ComponentProps<typeof AddToolDialogImpl>>(() => import("./AddToolDialog").then((m) => ({ default: m.AddToolDialog })), (p) => p.open);
 const AddCheckDialog = lazyWindow<ComponentProps<typeof AddCheckDialogImpl>>(() => import("./AddCheckDialog").then((m) => ({ default: m.AddCheckDialog })), (p) => p.open);
+/** WD-12: the manual step Written by hand adds when none is selected; its builder can edit both lines. */
+const CODE_MANUAL_TOOL = "By hand";
+const CODE_MANUAL_TEXT = "Code written by hand";
+const AddCodeWhereDialog = lazyWindow<ComponentProps<typeof AddCodeWhereDialogImpl>>(() => import("./AddCodeWhereDialog").then((m) => ({ default: m.AddCodeWhereDialog })), (p) => p.open);
 const AddCodeDialog = lazyWindow<ComponentProps<typeof AddCodeDialogImpl>>(() => import("./AddCodeDialog").then((m) => ({ default: m.AddCodeDialog })), (p) => p.open);
 const AddRetrievalDialog = lazyWindow<ComponentProps<typeof AddRetrievalDialogImpl>>(() => import("./AddRetrievalDialog").then((m) => ({ default: m.AddRetrievalDialog })), (p) => p.open);
 const AddDatasetDialog = lazyWindow<ComponentProps<typeof AddDatasetDialogImpl>>(() => import("./AddDatasetDialog").then((m) => ({ default: m.AddDatasetDialog })), (p) => p.open);
@@ -584,6 +590,9 @@ function SandboxPageBody() {
   const [addToolOpen, setAddToolOpen] = useState(false);
   /** CA-02 P7: Add › Code, and "Keep it as code" with the text pasted into Typed here, which waits to hear it was saved. */
   const [addCodeOpen, setAddCodeOpen] = useState(false);
+  /** WD-12 Part 1: Add › Code asks where it goes first; the answer decides the window that follows. */
+  const [addCodeWhereOpen, setAddCodeWhereOpen] = useState(false);
+  const [codePlace, setCodePlace] = useState<CodePlace | null>(null);
   const [codeSeed, setCodeSeed] = useState<string | null>(null);
   const codeDone = useRef<((saved: boolean) => void) | null>(null);
   const savingCode = useRef(false);
@@ -606,6 +615,7 @@ function SandboxPageBody() {
       setAddCodeOpen(open);
       if (!open) {
         setCodeSeed(null);
+        setCodePlace(null);
         if (!savingCode.current) settleCode(false);
       }
     },
@@ -1710,13 +1720,24 @@ function SandboxPageBody() {
     async (input: AddCodeInput) => {
       savingCode.current = true;
       const session = await sessionToWrite();
-      const id = await prompts.addCodeSteps({ ...input, session }).finally(() => {
+      let place = input.place;
+      // WD-12: Written by hand with no manual step selected adds one and attaches the code to it.
+      if (place?.role === "manual" && !place.stepId) {
+        const manual = await prompts.addManual({ tool: CODE_MANUAL_TOOL, text: CODE_MANUAL_TEXT, file: null, afterId: afterStep?.id ?? null, session });
+        if (!manual) {
+          savingCode.current = false;
+          settleCode(false);
+          return;
+        }
+        place = { ...place, stepId: manual };
+      }
+      const id = await prompts.addCodeSteps({ ...input, place, session }).finally(() => {
         savingCode.current = false;
       });
       settleCode(Boolean(id));
       if (id) select(id);
     },
-    [prompts, settleCode, sessionToWrite, select],
+    [prompts, settleCode, sessionToWrite, select, afterStep],
   );
 
   const onAddAgentPrompt = useCallback(
@@ -2599,7 +2620,7 @@ function SandboxPageBody() {
     datasetAvailable,
     repoAvailable,
     onAddManual: (kind) => setAddManualOpen(kind ?? true),
-    onAddCode: () => setAddCodeOpen(true),
+    onAddCode: () => setAddCodeWhereOpen(true),
     onAddCheck: () => setAddCheckOpen(true),
     checkable: canCheck(steps),
     onAddFromLibrary,
@@ -3436,7 +3457,18 @@ function SandboxPageBody() {
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
       <AddCheckDialog open={addCheckOpen} onOpenChange={setAddCheckOpen} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={testedStepOf(steps, afterStep?.id ?? null)} />
-      <AddCodeDialog open={addCodeOpen} onOpenChange={onCodeDialog} inBuild={inBuild} seed={codeSeed} onAdd={(input) => void stepOf.code(input)} />
+      <AddCodeWhereDialog
+        open={addCodeWhereOpen}
+        onOpenChange={setAddCodeWhereOpen}
+        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => `${step.number}.${(steps.find((candidate) => candidate.id === step.id)?.children.length ?? 0) + 2}`)}
+        place={CODE_PLACES_COPY.after(null, afterStep?.number ?? null)}
+        onContinue={(place) => {
+          setCodePlace(place);
+          setAddCodeWhereOpen(false);
+          setAddCodeOpen(true);
+        }}
+      />
+      <AddCodeDialog open={addCodeOpen} onOpenChange={onCodeDialog} inBuild={inBuild} seed={codeSeed} place={codePlace} nextNumber={codePlace?.role === "prompt" ? String(steps.length + 1) : null} onAdd={(input) => void stepOf.code(input)} />
       <AddResultDialog open={addResultOpen} onOpenChange={setAddResultOpen} inBuild={inBuild} onAdd={(input) => void stepOf.result(input)} />
       <AddToolDialog open={addToolOpen} onOpenChange={setAddToolOpen} inBuild={inBuild} onAdd={(input) => void stepOf.tool(input)} />
       <DeploymentDialog
