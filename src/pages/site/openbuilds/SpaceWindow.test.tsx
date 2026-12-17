@@ -1,13 +1,16 @@
-// UX-05 Part 3: Settings and Make a space, by role and accessible name.
+// UX-05 Part 3, CM-10 Part 3: Settings, shown only to the roles that can change them. Make a space went (Find spaces).
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSpaceCrowd = vi.fn();
 const updateSpace = vi.fn();
-const createSpace = vi.fn();
+const updateSpacePurpose = vi.fn();
+const setSpaceInfo = vi.fn();
+const handOverSpace = vi.fn();
+const personByHandle = vi.fn();
 const listSpaces = vi.fn();
 const listMySpaces = vi.fn();
 const addModeratorByHandle = vi.fn();
@@ -17,7 +20,10 @@ vi.mock("@/lib/openbuilds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/openbuilds")>()),
   getSpaceCrowd: (...args: unknown[]) => getSpaceCrowd(...args),
   updateSpace: (...args: unknown[]) => updateSpace(...args),
-  createSpace: (...args: unknown[]) => createSpace(...args),
+  updateSpacePurpose: (...args: unknown[]) => updateSpacePurpose(...args),
+  setSpaceInfo: (...args: unknown[]) => setSpaceInfo(...args),
+  handOverSpace: (...args: unknown[]) => handOverSpace(...args),
+  personByHandle: (...args: unknown[]) => personByHandle(...args),
   listSpaces: (...args: unknown[]) => listSpaces(...args),
   listMySpaces: () => listMySpaces(),
   addModeratorByHandle: (...args: unknown[]) => addModeratorByHandle(...args),
@@ -41,21 +47,23 @@ const space = {
   defaultView: "thread",
   createdAt: "2026-10-01T00:00:00Z",
 };
-const crowd = (role: string) => ({ space, creator: { id: "u1", handle: "sam" }, moderators: [{ id: "u1", handle: "sam", name: "Sam", avatarUrl: null }], role });
+const about = { examples: ["RAG", "MCP"], notFor: "Tool bug reports", info: [{ text: "Start here", href: "/openbuilds/topics/p1" }] };
+const crowd = (role: string, runs: boolean, live = true) => ({
+  space,
+  creator: { id: "u1", handle: "sam" },
+  runners: [{ id: "u1", handle: "sam", name: "Sam", avatarUrl: null }],
+  moderators: [{ id: "u2", handle: "ola", name: "Ola", avatarUrl: null }],
+  role,
+  runs,
+  about: live ? about : null,
+});
 
-let where = "";
-function Where() {
-  where = useLocation().pathname;
-  return null;
-}
-
-function draw(props: { mode: "make" | "settings"; slug?: string }, onClose = vi.fn()) {
+function draw(props: { slug: string }, onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <SpaceWindow {...props} onClose={onClose} />
-        <Where />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -65,106 +73,99 @@ function draw(props: { mode: "make" | "settings"; slug?: string }, onClose = vi.
 beforeEach(() => {
   user = { id: "u1" };
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  getSpaceCrowd.mockReset().mockResolvedValue(crowd("moderator"));
+  getSpaceCrowd.mockReset().mockResolvedValue(crowd("moderator", true));
   updateSpace.mockReset().mockResolvedValue(space);
-  createSpace.mockReset().mockImplementation(async (input: { slug: string }) => ({ ...space, slug: input.slug }));
+  updateSpacePurpose.mockReset().mockResolvedValue(space);
+  setSpaceInfo.mockReset().mockResolvedValue(undefined);
+  handOverSpace.mockReset().mockResolvedValue(undefined);
+  personByHandle.mockReset().mockResolvedValue({ id: "u2", username: "ola" });
   listSpaces.mockReset().mockResolvedValue({ spaces: [{ ...space, id: "s2", slug: "other", name: "Other space", whoCanPost: "invite", rules: "No ads.", postOrder: "newest", defaultView: "wall" }], next: null });
   listMySpaces.mockReset().mockResolvedValue([]);
   addModeratorByHandle.mockReset().mockResolvedValue({ id: "u2", handle: "ola" });
 });
 
-describe("Settings", () => {
-  it("has every setting, by role and accessible name, and the footer's Cancel and Save", async () => {
-    draw({ mode: "settings", slug: "evals" });
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Only you and your moderators see this")).toBeInTheDocument();
+describe("Settings for the people who run a space", () => {
+  it("has what it's for, its rules, who can post, its moderators, hand over and the space information", async () => {
+    draw({ slug: "evals" });
+    expect(await screen.findByText("You run this space. Its moderators keep the space information.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "What it's for" })).toHaveValue("Scoring work");
+    expect(screen.getByRole("textbox", { name: "Examples" })).toHaveValue("RAG, MCP");
+    expect(screen.getByRole("textbox", { name: "Not for" })).toHaveValue("Tool bug reports");
+    expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("Be kind.");
+    expect(screen.getByRole("textbox", { name: "Line 1" })).toHaveValue("Start here");
     const who = screen.getByRole("radiogroup", { name: "Who can post" });
     expect(within(who).getAllByRole("radio").map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent)).toEqual(["Anyone", "Members", "Invite only"]);
-    await waitFor(() => expect(within(who).getByRole("radio", { name: "Members" })).toBeChecked());
-    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
-    expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("Be kind.");
-    // CM-01: nothing ranks. There is no order to choose and no extra reactions to switch on.
+    expect(screen.getByRole("group", { name: "Hand over" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Moderators" })).toBeInTheDocument();
+    // CM-01: nothing ranks.
     expect(screen.queryByRole("radiogroup", { name: "Order posts by" })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "Dislike" })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "Rating" })).toBeNull();
-    expect(screen.queryByText("Off unless you turn them on")).toBeNull();
-    expect(within(screen.getByRole("radiogroup", { name: "Open posts in" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Thread", "Shared work"]);
-    expect(screen.queryByRole("switch", { name: "Allow rewards on posts" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Start from another space's settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(within(screen.getByRole("radiogroup", { name: "Open posts in" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Replies", "Shared work"]);
   });
 
-  it("saves what changed", async () => {
-    const onClose = draw({ mode: "settings", slug: "evals" });
+  it("saves the purpose, the rules and the information", async () => {
+    const onClose = draw({ slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
-    fireEvent.click(screen.getByRole("radio", { name: "Invite only" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Shared work" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Rules" }), { target: { value: "Be kind.\nShow the build." } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Examples" }), { target: { value: "RAG, MCP, n8n" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Line 2" }), { target: { value: "Remove keys before posting." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { whoCanPost: "invite", rules: "Be kind.\nShow the build.", defaultView: "wall" }));
+    await waitFor(() => expect(updateSpace).toHaveBeenCalledWith("s1", { description: "Scoring work", whoCanPost: "members", rules: "Be kind.\nShow the build.", defaultView: "thread" }));
+    expect(updateSpacePurpose).toHaveBeenCalledWith("s1", { examples: ["RAG", "MCP", "n8n"], notFor: "Tool bug reports" });
+    expect(setSpaceInfo).toHaveBeenCalledWith("s1", [{ text: "Start here", href: "/openbuilds/topics/p1" }, { text: "Remove keys before posting.", href: null }]);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it("copies another space's settings, not its name, description or members", async () => {
-    draw({ mode: "settings", slug: "evals" });
+    draw({ slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
     await waitFor(() => expect(listSpaces).toHaveBeenCalled());
     fireEvent.keyDown(screen.getByRole("button", { name: "Start from another space's settings" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Other space" }));
     expect(screen.getByRole("radio", { name: "Invite only" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Rules" })).toHaveValue("No ads.");
-    expect(screen.getByRole("radio", { name: "Shared work" })).toBeChecked();
   });
 
-  it("adds a moderator by @handle", async () => {
-    draw({ mode: "settings", slug: "evals" });
+  it("adds a moderator by @handle, and hands the space over", async () => {
+    const onClose = draw({ slug: "evals" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "Members" })).toBeChecked());
-    fireEvent.change(screen.getByRole("textbox", { name: "Moderator handle" }), { target: { value: "@ola" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Moderator handle" }), { target: { value: "@ana" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(addModeratorByHandle).toHaveBeenCalledWith("s1", "@ola"));
-    expect(await screen.findByRole("img", { name: "ola" })).toBeInTheDocument();
+    await waitFor(() => expect(addModeratorByHandle).toHaveBeenCalledWith("s1", "@ana"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Hand over to" }), { target: { value: "@ola" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Hand over" })).getByRole("button", { name: "Hand over" }));
+    await waitFor(() => expect(handOverSpace).toHaveBeenCalledWith("s1", "u2"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("is read-only for a moderator who is not the creator: no Save, no roles, a line saying why", async () => {
-    user = { id: "u2" };
-    getSpaceCrowd.mockResolvedValue(crowd("moderator"));
-    draw({ mode: "settings", slug: "evals" });
-    expect(await screen.findByText("Only the creator can change these.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Moderators" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Start from another space's settings" })).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Rules" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  it("before the migration: no examples, not for, information or hand over; the purpose and rules still save", async () => {
+    getSpaceCrowd.mockResolvedValue(crowd("moderator", true, false));
+    draw({ slug: "evals" });
+    expect(await screen.findByRole("textbox", { name: "Rules" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Examples" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Space information" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Hand over" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateSpace).toHaveBeenCalled());
+    expect(updateSpacePurpose).not.toHaveBeenCalled();
+    expect(setSpaceInfo).not.toHaveBeenCalled();
   });
 });
 
-describe("Make a space", () => {
-  it("asks for a name, a description and who can post, and nothing else", async () => {
-    draw({ mode: "make" });
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Name" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Description" })).toBeInTheDocument();
-    expect(screen.getByRole("radiogroup", { name: "Who can post" })).toBeInTheDocument();
+describe("Settings for a moderator", () => {
+  it("keeps the space information only, and never a read-only copy of the rest", async () => {
+    user = { id: "u2" };
+    getSpaceCrowd.mockResolvedValue(crowd("moderator", false));
+    const onClose = draw({ slug: "evals" });
+    expect(await screen.findByText("You moderate this space. The people who run it keep its purpose and rules.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Space information" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Rules" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Make space" })).toBeInTheDocument();
-  });
-
-  it("asks for a name first", async () => {
-    draw({ mode: "make" });
-    fireEvent.click(await screen.findByRole("button", { name: "Make space" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Give the space a name.");
-    expect(createSpace).not.toHaveBeenCalled();
-  });
-
-  it("makes the space with the defaults and lands the reader on it", async () => {
-    const onClose = draw({ mode: "make" });
-    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Hiring tools" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "Screeners and scorers" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Members" }));
-    fireEvent.click(screen.getByRole("button", { name: "Make space" }));
-    await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ slug: "hiring-tools", name: "Hiring tools", description: "Screeners and scorers", whoCanPost: "members" }));
-    await waitFor(() => expect(where).toBe("/openbuilds/spaces/hiring-tools"));
-    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("radiogroup", { name: "Who can post" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Moderators" })).toBeNull();
+    expect(screen.queryByText("Only the creator can change these.")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Line 1" }), { target: { value: "Start here: sign-in" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setSpaceInfo).toHaveBeenCalledWith("s1", [{ text: "Start here: sign-in", href: "/openbuilds/topics/p1" }]));
+    expect(updateSpace).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
