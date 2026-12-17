@@ -11,7 +11,7 @@
 -- It does NOT drop spaces.reactions: its check constraint is harmless and the column is read by nothing. A later clean-up can.
 --
 -- Before it drops the columns it recreates, without them, everything that names them:
---   1. create_post(jsonb)                              (the text CS-14 also writes; the two files agree)
+--   1. create_post(jsonb)                              (the text CS-14 also writes; skipped where it no longer names reward_gbp)
 --   2. posts_guard_update()                            (the author-only edit check, patched from its live text)
 --   3. the update policy on openbuild_posts and the insert policy on post_spaces
 --   4. get_build_feed: its topic row names pr.reward_gbp. Patched to answer NULL as post_reward_gbp, as CS-14 does. Where CS-14b
@@ -24,7 +24,17 @@
 --
 -- No CASCADE: if something not named here still depends on a column or table, the statement fails and the whole file rolls back.
 
--- 1. create_post
+-- 1. create_post, only where the live one still names reward_gbp. CM-03 (20261210120000_cm03_kind_title.sql) writes create_post
+-- without the rewards and with kind and title; where CM-03 is applied first, replacing it here would lose kind and title, so the live
+-- function is left as it is.
+DO $cm01_create$
+BEGIN
+  IF to_regprocedure('public.create_post(jsonb)') IS NOT NULL
+     AND position('reward_gbp' in pg_get_functiondef('public.create_post(jsonb)'::regprocedure)) = 0 THEN
+    RAISE NOTICE 'CM-01: create_post no longer names reward_gbp; left as it is';
+    RETURN;
+  END IF;
+  EXECUTE $cm01_def$
 CREATE OR REPLACE FUNCTION public.create_post(p jsonb)
 RETURNS uuid
 LANGUAGE plpgsql
@@ -68,6 +78,9 @@ BEGIN
   RETURN _id;
 END;
 $$;
+$cm01_def$;
+END;
+$cm01_create$;
 
 REVOKE ALL ON FUNCTION public.create_post(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_post(jsonb) TO authenticated, service_role;

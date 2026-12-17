@@ -41,4 +41,8 @@ describe("the CM-01 migration", () => {
     const policies = code.slice(at(/CREATE POLICY "Authors edit/), at(/DROP FUNCTION IF EXISTS public\.post_spaces_allow_rewards/));
     expect(policies).not.toMatch(/reward|rewards_allowed/);
   });
+
+  it("leaves a live create_post that no longer names reward_gbp as it is, so CM-03's kind and title are kept", () => {
+    expect(code).toMatch(/position\('reward_gbp' in pg_get_functiondef\('public\.create_post\(jsonb\)'::regprocedure\)\) = 0 THEN[\s\S]*?RETURN;[\s\S]*?EXECUTE \$cm01_def\$\s*CREATE OR REPLACE FUNCTION public\.create_post/);
+  });
 });
