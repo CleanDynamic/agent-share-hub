@@ -1,5 +1,5 @@
 // UX-06 Part 1: the post page's anatomy, drawn from its props: the crumbs, the post at page size with its heading as the h1, the
-// switch (the Wall only once a reply holds a build), Oldest first, replies two levels deep with a deeper branch counted, a pinned
+// switch (Shared work only once a piece is shared), Oldest first, replies two levels deep with a deeper branch counted, a pinned
 // reply in the module box, a reply about a step, and the side column.
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -64,7 +64,7 @@ const props = (extra: Partial<PostViewProps> = {}): PostViewProps => ({
   tab: "thread",
   onTab: vi.fn(),
   replies: 6,
-  builds: 0,
+  shared: 0,
   thread: {
     items: [
       reply("maya", { pinnedBy: "@sam" }),
@@ -75,9 +75,9 @@ const props = (extra: Partial<PostViewProps> = {}): PostViewProps => ({
   actions,
   side: {
     space: { name: "Claude Code", to: "/openbuilds/spaces/claude-code", madeBy: "Made by @sam", description: "Work made with Claude Code", joined: false, onJoin: vi.fn(), onLeave: vi.fn() },
-    builds: [
-      { key: "r1", name: "Kit's screener", meta: "@kit · Rebuilt from @maya", to: "/b2/kits" },
-      { key: "r2", name: "Ana's screener", meta: "@ana · In progress · 2 sessions", to: null },
+    shared: [
+      { key: "r1", tag: "Step 2 · Add the redirect URL", line: "Suggested edit by @kit", replyTo: "/openbuilds/p/root#reply-r1" },
+      { key: "r2", tag: "Kit's screener", line: "Build by @sam", replyTo: null },
     ],
   },
   ...extra,
@@ -113,19 +113,25 @@ describe("the post page's anatomy", () => {
     expect(within(screen.getByRole("navigation", { name: "Where this post is" })).getByRole("link", { name: "OpenBuilds" })).toHaveAttribute("href", "/openbuilds");
   });
 
-  it("offers only the Thread pill until a reply holds a build, and says the order", () => {
+  it("offers only the Replies pill until a piece is shared, and says the order", () => {
     draw();
     const show = screen.getByRole("group", { name: "Show" });
-    expect(within(show).getAllByRole("button").map((button) => button.textContent)).toEqual(["Thread 6"]);
-    expect(within(show).getByRole("button", { name: "Thread 6" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(show).getAllByRole("button").map((button) => button.textContent)).toEqual(["Replies 6"]);
+    expect(within(show).getByRole("button", { name: "Replies 6" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Oldest first")).toBeInTheDocument();
   });
 
-  it("offers the Wall once a reply holds a build, and switches by the address's handler", () => {
+  it("offers Shared work once a piece is shared, and switches by the address's handler", () => {
     const onTab = vi.fn();
-    draw({ builds: 3, onTab });
-    fireEvent.click(screen.getByRole("button", { name: "Wall 3 builds" }));
-    expect(onTab).toHaveBeenCalledWith("wall");
+    draw({ shared: 3, onTab });
+    fireEvent.click(screen.getByRole("button", { name: "Shared work 3" }));
+    expect(onTab).toHaveBeenCalledWith("shared");
+  });
+
+  it("draws Shared work in its own region, ordered by when each piece was shared", () => {
+    draw({ shared: 2, tab: "shared", sharedWork: <p>the pieces</p> });
+    expect(within(screen.getByRole("region", { name: "Shared work" })).getByText("the pieces")).toBeInTheDocument();
+    expect(screen.getByText("By when it was shared")).toBeInTheDocument();
   });
 
   it("draws a pinned reply first inside a Card, with who pinned it after the age", () => {
@@ -180,7 +186,7 @@ describe("the post page's anatomy", () => {
     expect(onShowAll).toHaveBeenCalled();
   });
 
-  it("heads the space's section in the side panel by its fact, then the builds in the post by their count", () => {
+  it("heads the space's section in the side panel by its fact, then Shared work by its count", () => {
     draw();
     const side = screen.getByRole("complementary", { name: "About this post" });
     const space = within(side).getByRole("region", { name: "Space" });
@@ -188,15 +194,15 @@ describe("the post page's anatomy", () => {
     expect(within(space).getByText("Work made with Claude Code")).toBeInTheDocument();
     expect(within(space).getByText("Made by @sam")).toBeInTheDocument();
     expect(within(space).getByRole("button", { name: "Join Claude Code" })).toHaveTextContent("Join space");
-    const builds = within(side).getByRole("region", { name: "Builds in this post" });
-    expect(within(builds).getByRole("heading", { level: 2, name: "2 builds in this post" })).toBeInTheDocument();
-    expect(within(builds).getByRole("link", { name: "Kit's screener" })).toHaveAttribute("href", "/b2/kits");
-    expect(within(builds).getByText("Ana's screener").tagName).toBe("SPAN");
-    expect(within(builds).getByText("@kit · Rebuilt from @maya")).toBeInTheDocument();
+    const shared = within(side).getByRole("region", { name: "Shared work in this post" });
+    expect(within(shared).getByRole("heading", { level: 2, name: "Shared work · 2" })).toBeInTheDocument();
+    expect(within(shared).getByText("Step 2 · Add the redirect URL")).toBeInTheDocument();
+    expect(within(shared).getByText(/Suggested edit by @kit/)).toBeInTheDocument();
+    expect(within(shared).getAllByRole("link", { name: "View reply" }).map((link) => link.getAttribute("href"))).toEqual(["/openbuilds/p/root#reply-r1"]);
   });
 
-  it("has no builds section while no reply holds a build", () => {
-    draw({ side: { space: null, builds: [] } });
-    expect(screen.queryByRole("region", { name: "Builds in this post" })).toBeNull();
+  it("has no Shared work section while nothing is shared", () => {
+    draw({ side: { space: null, shared: [] } });
+    expect(screen.queryByRole("region", { name: "Shared work in this post" })).toBeNull();
   });
 });

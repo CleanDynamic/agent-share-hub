@@ -1,6 +1,7 @@
 /* UX-06 Part 3: making a step tile inside a reply. PURE: the tile in, its changes out.
 
-   A module box inside the reply box: `Segmented` Prompt and Code, `Saved to Drafts` (12 `--label`) at the top right, a textarea
+   A module box inside the reply box: `Segmented` Prompt and Code (CM-06: `Saved to Drafts` at the top right only while the database
+   still needs a draft to hold the step; otherwise the reply owns it), a textarea
    (mono for Code), Harness and Model in the words and lists the composer uses (read from `src/lib/`, never the composer's folder),
    and under them the line that says a session or a part is attached from Drafts. */
 
@@ -58,14 +59,15 @@ function Choice({ id, label, value, options, onChange }: { id: string; label: st
   );
 }
 
-export function StepTileEditor({ tile, onChange, idPrefix }: { tile: ReplyStepTile; onChange: (tile: ReplyStepTile) => void; idPrefix: string }) {
+/** CM-06 Part 3: `owned` (the default) is a step the reply keeps as its own; false while the database still needs a draft to hold it. */
+export function StepTileEditor({ tile, onChange, idPrefix, owned = true }: { tile: ReplyStepTile; onChange: (tile: ReplyStepTile) => void; idPrefix: string; owned?: boolean }) {
   const area = useInteractive<HTMLTextAreaElement>();
   const code = tile.kind === "code";
   return (
     <section aria-label="Step tile" style={{ background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: r.card, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <Segmented label="Step tile kind" items={KINDS} value={tile.kind} onChange={(kind) => onChange({ ...tile, kind: kind as ReplyStepTile["kind"] })} size={28} fontSize={13} />
-        <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>Saved to Drafts</span>
+        {owned ? null : <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>Saved to Drafts</span>}
       </div>
       <div>
         <label htmlFor={`${idPrefix}-text`}>

@@ -112,3 +112,33 @@ describe("a reply's suggestion", () => {
     expect(screen.getByTestId("piece-tile-kind")).toHaveTextContent("Prompt · Used");
   });
 });
+
+describe("CM-06 Part 5: a reply's suggested edit", () => {
+  it("says Suggested edit to Step 4 of the build above the piece, and Open the original step under it", () => {
+    draw(suggestion());
+    expect(screen.getByTestId("suggested-edit-label")).toHaveTextContent(/Suggested edit\s*to Step 4 of Café homepage/);
+    expect(screen.getByRole("link", { name: "Open the original step" })).toHaveAttribute("href", "/b2/cafe-homepage#node-n4");
+    expect(screen.queryByText("Compare with the original")).toBeNull();
+    expect(screen.queryByText(/^Used in/)).toBeNull();
+  });
+
+  it("offers Compare with the original when the page can open it, and says Used in the build once used", () => {
+    const compare = vi.fn();
+    draw(suggestion(), { ...NO_PIECE_STATE, ready: true, used: new Map([["r1:0", "2026-12-16"]]), compare });
+    screen.getByRole("button", { name: "Compare with the original" }).click();
+    expect(compare).toHaveBeenCalledWith("r1", 0);
+    expect(screen.getByText("Used in Café homepage")).toBeInTheDocument();
+  });
+
+  it("does not say Used in when the reader may not see the build (it has no public address)", () => {
+    draw({ ...suggestion(), piece: { ...suggestion().piece, slug: null } }, { ...NO_PIECE_STATE, ready: true, used: new Map([["r1:0", "2026-12-16"]]) });
+    expect(screen.queryByText(/Used in/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the original step" })).toBeNull();
+  });
+
+  it("a plain step carries none of it", () => {
+    draw(step());
+    expect(screen.queryByTestId("suggested-edit-label")).toBeNull();
+    expect(screen.queryByTestId("suggested-edit-links")).toBeNull();
+  });
+});

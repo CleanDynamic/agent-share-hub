@@ -1,7 +1,7 @@
 // The post page's choice budgets, counted in the rendered page (UX-06 Part 7) ⟦hicks-law › Enforcing It in the Code⟧.
 //
 // Exactly one primary in each state: reading (the reply box at the Thread's foot carries Reply), replying (the box under a reply,
-// and none at the foot), and the Wall (Reply with a build). One switch (Synth 11: the Thread and Wall pills), with at most two options. No control named Sort: the
+// and none at the foot), and Shared work (Attach work, CM-07). One switch (Replies and Shared work), with at most two options. No control named Sort: the
 // order is stated, Oldest first.
 
 import { HelmetProvider } from "react-helmet-async";
@@ -81,14 +81,14 @@ describe("the post page's choice budgets", () => {
     expect(primaries()).toHaveLength(1);
   });
 
-  it("has exactly one primary on the Wall", async () => {
-    renderPage("/openbuilds/topics/p1?view=wall");
-    await screen.findAllByTestId("wall-card");
+  it("has exactly one primary on Shared work", async () => {
+    renderPage("/openbuilds/topics/p1?view=shared");
+    await screen.findAllByTestId("shared-card");
     expect(primaries()).toHaveLength(1);
-    expect(primaries()[0]).toHaveTextContent("Reply with a build");
+    expect(primaries()[0]).toHaveTextContent("Attach work");
   });
 
-  it.each(["/openbuilds/topics/p1", "/openbuilds/topics/p1?view=wall"])("has one switch, the pills, with at most two options, at %s", async (path) => {
+  it.each(["/openbuilds/topics/p1", "/openbuilds/topics/p1?view=shared"])("has one switch, the pills, with at most two options, at %s", async (path) => {
     renderPage(path);
     await screen.findByRole("heading", { level: 1, name: "Can anyone make the scorer faster?" });
     const groups = screen.getAllByRole("group", { name: "Show" });

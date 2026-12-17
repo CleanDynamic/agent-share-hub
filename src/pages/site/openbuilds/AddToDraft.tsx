@@ -79,16 +79,17 @@ export function useAddToDraft(step: PieceToCopy, open: boolean) {
 }
 
 /** In a reply's action row. */
-export function AddToDraftButton({ step }: { step: PieceToCopy }) {
+/** CM-06: `label` is "Save to a draft" under a step written in the reply itself. */
+export function AddToDraftButton({ step, label = "Add to a draft" }: { step: PieceToCopy; label?: string }) {
   const [open, setOpen] = useState(false);
   const menu = useAddToDraft(step, open);
-  if (!menu.signedIn) return <TextButton icon="new" onClick={menu.signIn}>Add to a draft</TextButton>;
+  if (!menu.signedIn) return <TextButton icon="new" onClick={menu.signIn}>{label}</TextButton>;
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <TextButton icon="new">Add to a draft</TextButton>
+        <TextButton icon="new">{label}</TextButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" aria-label="Add to a draft" style={{ zIndex: MENU_Z }}>
+      <DropdownMenuContent align="start" aria-label={label} style={{ zIndex: MENU_Z }}>
         {menu.items}
       </DropdownMenuContent>
     </DropdownMenu>

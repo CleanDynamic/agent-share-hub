@@ -62,6 +62,7 @@ import { useComposePrompts } from "./useComposePrompts";
 import { useComposeSessions } from "./useComposeSessions";
 import { DraftNotStartedError } from "./draftStart";
 import { errorLine } from "@/lib/errors/code";
+import { BUILD_REPLY_COPY, postBuildReply, readReplyTarget, replyTargetOf } from "@/lib/openbuilds/buildReply";
 
 const coverKey = (buildId: string | undefined) => ["build", "getComposerCover", buildId] as const;
 
@@ -303,6 +304,13 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   });
   const madeWith = madeWithChips(sessions.sessions, sessions.madeWith);
 
+  /* ── CM-06 Part 4: Build a reply ── */
+
+  /* `?reply=<post id>`: the build is made in reply to a post. The address keeps it from /compose/new to /compose/{id}. */
+  const replyTo = replyTargetOf(location.search);
+  const replyTarget = useQuery({ queryKey: ["openbuilds", "readReplyTarget", replyTo], queryFn: () => readReplyTarget(replyTo as string), enabled: replyTo !== null, staleTime: 300_000 });
+  const replied = useRef(false);
+
   /* ── publish ── */
 
   /* A step is any placed node that is not a gap: a prompt, an agent, a file, a tool or a result. */
@@ -324,6 +332,20 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
         console.warn("[Compose] making stats not refreshed", cause);
       }
       await queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(row.id) });
+      // CM-06 Part 4: a build made in reply to a post posts that reply once, with the build attached.
+      if (replyTarget.data && !replied.current) {
+        replied.current = true;
+        try {
+          await postBuildReply(replyTarget.data.id, row.id);
+          void queryClient.invalidateQueries({ queryKey: ["posts"] });
+          toast(BUILD_REPLY_COPY.posted, { action: { label: "Open post", onClick: () => navigate(`/openbuilds/topics/${replyTarget.data?.id}`) } });
+        } catch (cause) {
+          replied.current = false;
+          // eslint-disable-next-line no-console -- a deliberate, structured log, as publish's own
+          console.error("[Compose] build reply failed", cause);
+          toast.error(BUILD_REPLY_COPY.failed);
+        }
+      }
       // CM-04: publishing posts nothing. A still-open mark stays on the build; its builder asks for help with it from the piece.
     } catch (cause) {
       // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
@@ -412,6 +434,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     details: details.details,
     onDetail: details.setDetail,
     onTopicSourceSwitch: details.setAllowAsTopicSource,
+    replyingTo: replyTarget.data ? BUILD_REPLY_COPY.replying(replyTarget.data.title) : null,
   };
 
   /** G22: every typed edit still in its debounce, written now (the write guard holds it while the session is refused). */

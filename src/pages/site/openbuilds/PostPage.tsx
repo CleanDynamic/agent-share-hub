@@ -4,7 +4,7 @@
    `readPostExtras`: the work and pictures its replies name, the Wall's build facts, the reader's likes and the space. A branch
    opened from `View 3 more replies` (`?reply=<id>`) is one more `getPost`, of that reply.
 
-   WHERE THE READER IS lives in the address: `?view=wall`, `?step=<node id>`, `?reply=<id>`, `?lineup=1`. Changing them is the same
+   WHERE THE READER IS lives in the address: `?view=shared` (CM-07; `?view=wall` still opens it), `?step=<node id>`, `?reply=<id>`, `?lineup=1`. Changing them is the same
    page with new parameters: what is drawn stays until the new arrives, and nothing fades.
 
    Likes, pins and hides change the page at once and ask the database after; a refusal puts the page back and says so. */
@@ -30,7 +30,7 @@ import { AnswerNoteBox } from "./AnswerNote";
 import { MARK_ANSWERED_COPY, MarkAnsweredWindow } from "./MarkAnsweredWindow";
 import { answerChoices, helpedLinks, starterName } from "./answerModel";
 import { PostControl } from "@/components/post/postControls";
-import { headingOf, toCardData } from "@/components/post/postCardModel";
+import { headingOf, replyHref, toCardData } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { useIsPhone, useMinWidth } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,13 +52,14 @@ import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
 import { groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
+import { buildReplyHref } from "@/lib/openbuilds/buildReply";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
-import { PostView, type PostSideBuild } from "./PostView";
-import { PostWall } from "./PostWall";
+import { PostView, type PostSideShared } from "./PostView";
+import { SharedWork } from "./SharedWork";
+import { sharedWorkOf } from "./sharedWork";
 import { LineUpTable, LineUpToggle } from "./LineUpSteps";
 import {
-  buildReplies,
   postBuildOf,
   postExtrasKey,
   postPageKey,
@@ -72,7 +73,6 @@ import {
   lineUpOf,
   lineUpOffered,
   rebuildsInReplies,
-  wallCards,
   replyItem,
   threadItems,
   type PostTab,
@@ -119,7 +119,8 @@ export default function PostPage() {
   const siteHidden = useQuery({ queryKey: ["moderation", "siteHiddenPostsOf", id, viewerId], queryFn: () => siteHiddenPostsOf(id), enabled: id.length > 0 && viewerId !== null && !authLoading });
   const ownHidden = siteHidden.data ?? [];
   const crowd = data.crowd;
-  const defaultView: PostTab = crowd?.space.defaultView === "wall" ? "wall" : "thread";
+  // CM-07: a space whose default was the Wall opens on Shared work.
+  const defaultView: PostTab = crowd?.space.defaultView === "wall" ? "shared" : "thread";
   const address = readPostAddress(params, defaultView);
   const branch = useQuery({ queryKey: postPageKey(address.reply ?? ""), queryFn: () => getPost(address.reply!), enabled: address.reply !== null, placeholderData: keepPreviousData });
 
@@ -156,8 +157,8 @@ export default function PostPage() {
   const blockedQuery = useQuery({ queryKey: blockKeys.ids(viewerId), queryFn: () => listBlockedIds(), enabled: Boolean(viewerId), staleTime: 60_000 });
   const blockedAuthors: ReadonlySet<string> = new Set(blockedQuery.data ?? []);
   const [about, setAbout] = useState<ReplyDraft["about"]>(null);
-  // Part 5: the Wall's Reply with a build opens a box of its own at the Wall's foot (the Thread is not drawn meanwhile).
-  const [wallBox, setWallBox] = useState(false);
+  // CM-07: Shared work's Attach work opens the foot's reply box with its menu open.
+  const [attachOpen, setAttachOpen] = useState(false);
   // Part 6: Line up steps is drawn only 760 wide and up.
   const wide = useMinWidth(760);
   const phone = useIsPhone();
@@ -373,15 +374,9 @@ export default function PostPage() {
     };
   })();
 
-  const builds = shown ? buildReplies(shown).length : 0;
-  // Synth 11: the side panel lists the builds in the replies, as the Wall draws them.
-  const wall = shown ? wallCards(shown, data, now) : [];
-  const sideBuilds: PostSideBuild[] = wall.map((entry) => ({
-    key: entry.replyId,
-    name: entry.title,
-    meta: [entry.author.handle ? `@${entry.author.handle}` : entry.author.name, entry.line].join(" · "),
-    to: entry.kind === "published" ? entry.to : null,
-  }));
+  // CM-07: every piece shared in the post and its replies, once each, by when it was first shared; the side panel lists the same.
+  const shared = shown ? sharedWorkOf(shown, data, now) : [];
+  const sideShared: PostSideShared[] = shared.map((entry) => ({ key: entry.key, tag: entry.tag, line: entry.sideLine, replyTo: entry.replyIds[0] ? replyHref(shown!.rootId, entry.replyIds[0]) : null }));
 
   // A step of the post's build, to copy: read again from a published build, or taken from the copy a draft's build carries.
   const copiedBuild = shown?.attachments.find((attachment) => attachment.kind === "build" && attachment.snapshot)?.snapshot ?? null;
@@ -433,6 +428,8 @@ export default function PostPage() {
             signInTo={signInTo}
             draftTitle={replyDraftTitle(shown)}
             suggest={at === "foot" ? suggestTarget : null}
+            buildReplyTo={buildReplyHref(shown.id)}
+            attachOpen={at === "foot" && attachOpen}
             bar={phone}
             onSent={() => {
               setReplyAt("foot");
@@ -494,27 +491,30 @@ export default function PostPage() {
               onMessage={shown.parentId !== null || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: `Message @${shown.author.handle}`, onSelect: () => void messageAuthor(shown) }}
               onBlock={!viewerId || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: BLOCK_COPY.action(shown.author.handle), onSelect: () => setBlocking({ id: shown.authorId, handle: shown.author!.handle! }) }}
               tab={address.tab}
-              onTab={(tab) => move({ tab })}
+              onTab={(tab) => {
+                setAttachOpen(false);
+                move({ tab });
+              }}
               replies={shown.replyCount}
-              builds={builds}
+              shared={shared.length}
               thread={{ items, filter }}
               replyBox={replyBox}
-              wallRow={lineUpShown ? <LineUpToggle on={address.lineUp} onChange={(on) => move({ lineUp: on })} /> : undefined}
-              wall={
-                <PostWall
+              sharedRow={lineUpShown ? <LineUpToggle on={address.lineUp} onChange={(on) => move({ lineUp: on })} /> : undefined}
+              sharedWork={
+                <SharedWork
                   lineUp={lineUpShown && address.lineUp ? <LineUpTable lineUp={lineUpOf(shown, postBuild.buildId, data)} /> : undefined}
-                  cards={wall}
-                  onReply={(replyId) => {
-                    setReplyAt(replyId);
-                    setAbout(null);
-                    move({ tab: "thread" });
+                  cards={shared}
+                  rootId={shown.rootId}
+                  onCompare={pieces.compare}
+                  renderAddToDraft={(step) => <AddToDraftButton step={step} />}
+                  onAttach={() => {
+                    if (!viewerId) return signIn();
+                    // The reply box at the foot of the replies, with Attach work's menu open, brought into view.
+                    setReplyAt("foot");
+                    setAttachOpen(true);
+                    setParams(postSearch(params, { tab: "thread" }, defaultView), { replace: true });
+                    window.requestAnimationFrame(() => document.getElementById(REPLY_BOX_ID)?.scrollIntoView({ block: "center" }));
                   }}
-                  onReplyWithBuild={() => (viewerId ? setWallBox(true) : signIn())}
-                  box={
-                    wallBox ? (
-                      <ReplyBox pageId={id} rootId={shown.rootId} parentId={shown.id} about={null} onRemoveAbout={() => undefined} signInTo={signInTo} draftTitle={replyDraftTitle(shown)} pick="build" onSent={() => setWallBox(false)} />
-                    ) : undefined
-                  }
                 />
               }
               actions={{
@@ -526,7 +526,7 @@ export default function PostPage() {
                 onPin: (replyId) => void moderate(replyId, (entry) => ({ ...entry, pinnedBy: viewerId, pinnedAt: new Date().toISOString() }), () => pinPost(replyId)),
                 onUnpin: (replyId) => void moderate(replyId, (entry) => ({ ...entry, pinnedBy: null, pinnedAt: null }), () => unpinPost(replyId)),
                 onHide: (replyId, reason) => void moderate(replyId, (entry) => ({ ...entry, hiddenBy: viewerId, hiddenReason: reason || null }), () => hidePost(replyId, reason || undefined)),
-                renderAddToDraft: (step) => <AddToDraftButton step={step} />,
+                renderAddToDraft: (step) => <AddToDraftButton step={step} label={step.ownStep ? "Save to a draft" : undefined} />,
                 onReport: (replyId) => report(replyId, "reply"),
                 onBlock: viewerId
                   ? (replyId) => {
@@ -537,7 +537,7 @@ export default function PostPage() {
                 blockedAuthors,
                 branchHref: (replyId) => `?${postSearch(params, { reply: replyId, step: null }, defaultView).toString()}`,
               }}
-              side={{ space, builds: sideBuilds }}
+              side={{ space, shared: sideShared }}
             />
           {marking && offersAnswer ? (
             <MarkAnsweredWindow

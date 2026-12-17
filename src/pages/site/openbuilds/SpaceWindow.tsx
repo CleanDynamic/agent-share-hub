@@ -26,6 +26,7 @@ import { FOOT_NOTE, FieldArea, FieldInput, RecipeButton, Row, SUBTITLE, Segmente
 import { PublishFrame } from "../compose/PublishChecklist";
 import { mySpacesKey } from "./openBuildsFeedModel";
 import { DEFAULT_SETTINGS, DESCRIPTION_MAX, NAME_MAX, RULES_MAX, copySettings, makeRefusal, settingsOf, spaceChoicesKey, spaceCrowdKey, type SettingsDraft } from "./spaceModel";
+import { SHARED_WORK_COPY } from "./sharedWork";
 import { screenError } from "@/lib/auth/authMessages";
 import { SAVE_FAILED } from "@/lib/copy/copy";
 
@@ -189,7 +190,7 @@ export function SpaceWindow({ mode, slug, onClose }: { mode: "make" | "settings"
             label="Open posts in"
             items={[
               { value: "thread", label: "Thread" },
-              { value: "wall", label: "Wall" },
+              { value: "wall", label: SHARED_WORK_COPY.side },
             ]}
             value={draft.defaultView}
             onChange={(value) => !locked && set("defaultView", value)}

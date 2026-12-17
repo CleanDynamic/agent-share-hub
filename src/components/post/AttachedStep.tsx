@@ -22,6 +22,38 @@ import { PostPieceActions } from "@/pages/site/openbuilds/PostPieceActions";
 import type { CardAttachment } from "./postCardModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
 import { usePieceState } from "./pieceStateContext";
+import { pieceAddress } from "@/lib/build/addresses";
+import { PageLink } from "@/lib/routing/PageLink";
+import { ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
+import { r } from "@/lib/theme/radius";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+
+/** CM-06 Part 5: the words around a reply's suggested edit. */
+export const SUGGESTED_EDIT_COPY = {
+  label: "Suggested edit",
+  to: (step: string, build: string | null) => (build ? `to Step ${step} of ${build}` : `to Step ${step}`),
+  compare: "Compare with the original",
+  open: "Open the original step",
+  usedIn: (build: string) => `Used in ${build}`,
+} as const;
+
+const line13 = (color: string, weight = 400) => ({ margin: 0, fontFamily: FIGTREE, fontSize: 13, fontWeight: weight, lineHeight: "20px", color });
+
+function UnderLink({ children, to, onClick }: { children: string; to?: string; onClick?: () => void }) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement & HTMLButtonElement>();
+  const style = { ...line13(state.hovered ? t.text : t.text2), padding: 0, background: "none", border: 0, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.control, ...ring(state.focusVisible) };
+  return to ? (
+    <PageLink to={to} {...handlers} style={style}>
+      {children}
+    </PageLink>
+  ) : (
+    <button type="button" onClick={onClick} {...handlers} style={style}>
+      {children}
+    </button>
+  );
+}
 
 type StepAttachment = Extract<CardAttachment, { kind: "step" | "piece" }>;
 
@@ -49,8 +81,18 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
   const ref: PieceRef = size === "step" ? { id: piece.nodeId ?? undefined, name: piece.place } : { key: piece.pieceKey ?? undefined, name: piece.place, ...(size === "part" ? { keys: (raw?.sessions ?? []).flatMap((entry) => (entry.key ? [entry.key] : [])) } : null) };
   const offerUse = piece.suggestion && isBuilder && state.ready && !used && piece.buildId && piece.nodeId;
 
+  // CM-06 Part 5: a suggestion says what it is and what it edits, and under it where to see the original and where it was used.
+  const original = piece.suggestion && piece.nodeId ? pieceAddress(piece.slug, { kind: "node", id: piece.nodeId }) : null;
+  const usedIn = piece.suggestion && used && piece.slug && piece.buildTitle ? piece.buildTitle : null;
+
   return (
     <div data-testid="attached-step" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      {piece.suggestion ? (
+        <p data-testid="suggested-edit-label" style={{ ...line13(t.label), display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <span style={line13(t.text2, 500)}>{SUGGESTED_EDIT_COPY.label}</span>
+          <span>{piece.badge && piece.badge !== "·" ? SUGGESTED_EDIT_COPY.to(piece.badge, piece.buildTitle ?? null) : piece.buildTitle ? `to ${piece.buildTitle}` : null}</span>
+        </p>
+      ) : null}
       <PostPieceActions build={build}>
       <PieceView
         testId={piece.suggestion ? "attached-suggestion" : size === "step" ? "attached-step-tile" : `attached-${size}`}
@@ -70,6 +112,13 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
       </PostPieceActions>
       {/* CM-04: the attached piece of a request for help says so through the List it is drawn with (the step tile's foot, the session's
           and the part's head), so it is not said again here. */}
+      {piece.suggestion && (state.compare || original || usedIn) ? (
+        <div data-testid="suggested-edit-links" style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 16 }}>
+          {state.compare ? <UnderLink onClick={() => state.compare?.(piece.postId, piece.position)}>{SUGGESTED_EDIT_COPY.compare}</UnderLink> : null}
+          {original ? <UnderLink to={original}>{SUGGESTED_EDIT_COPY.open}</UnderLink> : null}
+          {usedIn ? <span style={line13(t.label)}>{SUGGESTED_EDIT_COPY.usedIn(usedIn)}</span> : null}
+        </div>
+      ) : null}
       {offerUse ? (
         <div>
           <PostControl to={`/compose/${piece.buildId}?use=${encodeURIComponent(replyUseId(piece.postId, piece.position))}`}>{USE_THIS_COPY.button}</PostControl>

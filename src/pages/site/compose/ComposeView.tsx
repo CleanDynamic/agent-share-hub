@@ -77,6 +77,8 @@ export interface ComposePublished {
 }
 
 export interface ComposeViewProps {
+  /** CM-06 Part 4: "Replying to '<post title>'" when the build is made in reply to a post. */
+  replyingTo?: string | null;
   fit?: "board" | "content";
   status: ComposeStatus;
   onRetry: () => void;

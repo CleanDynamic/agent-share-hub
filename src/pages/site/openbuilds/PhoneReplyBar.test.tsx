@@ -14,7 +14,7 @@ vi.mock("@/lib/openbuilds", async (original) => ({ ...(await original<typeof imp
 const props = (over: Partial<PhoneReplyBarProps> = {}): PhoneReplyBarProps => ({
   id: "reply-box",
   fieldId: "f",
-  placeholder: "Reply with words, work, or both",
+  placeholder: "Explain your idea, ask a question or share work that may help.",
   body: "",
   onBody: vi.fn(),
   area: { current: null },
@@ -23,13 +23,13 @@ const props = (over: Partial<PhoneReplyBarProps> = {}): PhoneReplyBarProps => ({
   hasContent: false,
   uploading: false,
   onSend: vi.fn(),
-  onPick: vi.fn(),
+  menu: { userId: "u1", chosen: new Set(), onToggle: vi.fn(), onAdd: vi.fn() },
   onFile: vi.fn(),
   onTile: vi.fn(),
   tileOpen: false,
   about: null,
   onRemoveAbout: vi.fn(),
-  attachment: null,
+  attachments: [],
   tile: null,
   notice: null,
   ...over,
@@ -49,7 +49,7 @@ describe("PhoneReplyBar", () => {
     mount();
     const plus = screen.getByRole("button", { name: "Attach work" });
     expect([plus.style.width, plus.style.height]).toEqual(["44px", "44px"]);
-    expect(screen.getByPlaceholderText("Reply with words, work, or both").style.fontSize).toBe("16px");
+    expect(screen.getByPlaceholderText("Explain your idea, ask a question or share work that may help.").style.fontSize).toBe("16px");
     expect((screen.getByRole("button", { name: "Reply" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -60,19 +60,26 @@ describe("PhoneReplyBar", () => {
     expect(onSend).toHaveBeenCalled();
   });
 
-  it("shows the attachment as a card with a 44 remove button", () => {
+  it("shows each piece as a card with a 44 remove button", () => {
     const onRemove = vi.fn();
-    mount({ hasContent: true, attachment: { label: "Call notes", onRemove } });
-    const remove = screen.getByRole("button", { name: "Remove the attachment" });
+    mount({ hasContent: true, attachments: [{ key: "a", label: "Call notes", onRemove }, { key: "b", label: "Step 4 · Deploy", onRemove: vi.fn() }] });
+    expect(screen.getAllByTestId("reply-attachment")).toHaveLength(2);
+    const remove = screen.getByRole("button", { name: "Remove Call notes" });
     expect(remove.style.height).toBe("44px");
     fireEvent.click(remove);
     expect(onRemove).toHaveBeenCalled();
   });
 
-  it("opens the Attach work sheet", async () => {
-    mount();
+  it("CM-06: opens the Attach work sheet with the box's actions and the same menu as the wide box", async () => {
+    mount({ buildReplyTo: "/compose/new?reply=p1" });
     fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
-    expect(await screen.findByTestId("attach-sheet")).toBeTruthy();
+    const sheet = await screen.findByTestId("attach-sheet");
+    expect(sheet.textContent).toContain("Add a file");
+    expect(sheet.textContent).toContain("Add a step");
+    expect(screen.getByRole("link", { name: /Build a reply/ })).toHaveAttribute("href", "/compose/new?reply=p1");
+    expect(await screen.findByTestId("attach-work-menu")).toBeTruthy();
+    expect(sheet.textContent).toContain("Your posted work");
+    expect(sheet.textContent).toContain("Paste a work link");
   });
 
   it("signed out, Reply is the sign-in link", () => {

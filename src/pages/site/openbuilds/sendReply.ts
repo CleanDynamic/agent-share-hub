@@ -8,6 +8,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { reportError } from "@/lib/errors/report";
 import { PENDING_ID_PREFIX, PostCheckError, createReply, resolveMentionIds, type AttachmentInput, type PostAttachment, type PostThread } from "@/lib/openbuilds";
+import { isReplyStepRefusal, replyStepsLive } from "@/lib/openbuilds/replySteps";
 
 import { attachmentOf, type Sender } from "./sendPost";
 import { postPageKey } from "./postModel";
@@ -15,22 +16,55 @@ import { screenError } from "@/lib/auth/authMessages";
 
 export const REPLY_FAILED = "Your reply didn't send. Try again.";
 
+/** CM-06: one piece in the reply box. `source` is its well's second line ("From your draft Booking widget · Snapshot of 16 Dec"). */
+export interface ReplyPiece {
+  input: AttachmentInput;
+  /** A file's own name. */
+  name?: string;
+  /** The tag's words, when the box knows them before the work is read ("Step 4 · Deploy to Vercel"). */
+  tag?: string;
+  source?: string;
+  /** A piece of a draft: shared as a dated copy, and the well says the rest of the draft stays private. */
+  fromDraft?: boolean;
+}
+
+/** At most this many pieces on a reply (`post_attachments.position` is 0 to 19). */
+export const REPLY_PIECES_MAX = 20;
+
 export interface ReplyDraft {
   body: string;
-  /** At most one: a reply is words, work, or both. */
-  attachment: { input: AttachmentInput; name?: string } | null;
+  /** CM-06: a reply is words, work, or both: any number of pieces, each once. */
+  attachments: ReplyPiece[];
   /** The step the reply is about. */
   about: { buildId: string | null; nodeId: string; label: string } | null;
 }
 
-export const EMPTY_REPLY: ReplyDraft = { body: "", attachment: null, about: null };
+export const EMPTY_REPLY: ReplyDraft = { body: "", attachments: [], about: null };
 
-/** Words, or one attachment. */
-export const replyHasContent = (draft: ReplyDraft): boolean => draft.body.trim().length > 0 || draft.attachment !== null;
+/** Words, or work. */
+export const replyHasContent = (draft: ReplyDraft): boolean => draft.body.trim().length > 0 || draft.attachments.length > 0;
 
-/** The reply as the thread draws it until the server answers. A copy a step tile made is drawn from `snapshot`. */
-export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string, sender: Sender, now: Date = new Date(), snapshot: Record<string, unknown> | null = null): PostThread {
-  const attachments: PostAttachment[] = draft.attachment ? [{ ...attachmentOf(draft.attachment.input, 0), ...(snapshot ? { snapshot } : null) }] : [];
+/** A piece's identity in the box: the same piece chosen twice is kept once. */
+export const pieceKey = (input: AttachmentInput): string => {
+  switch (input.kind) {
+    case "media":
+      return `media:${input.mediaPath}`;
+    case "reply_step":
+      return "reply_step";
+    case "build":
+      return `build:${input.buildId}`;
+    case "part":
+      return `part:${input.buildId}:${input.partKey}`;
+    case "session":
+      return `session:${input.buildId}:${input.sessionKey}`;
+    default:
+      return `${input.kind}:${input.buildId}:${input.nodeId}`;
+  }
+};
+
+/** The reply as the thread draws it until the server answers. */
+export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string, sender: Sender, now: Date = new Date()): PostThread {
+  const attachments: PostAttachment[] = draft.attachments.map((piece, index) => attachmentOf(piece.input, index));
   return {
     id: `${PENDING_ID_PREFIX}${now.getTime()}`,
     authorId: sender.id,
@@ -81,28 +115,37 @@ export interface SendReplyOptions {
   rootId: string;
   draft: ReplyDraft;
   sender: Sender;
-  /** Part 3: the step tile's copy, drawn until the server answers. */
-  snapshot?: Record<string, unknown> | null;
-  /** Part 3: what to attach, once known (a step tile's draft is made first). Defaults to the draft's own attachment. */
-  attach?: () => Promise<AttachmentInput | null>;
+  /** CM-06 Part 3: what to send instead while the database cannot keep a reply's own step (a draft is made for it, as before). */
+  fallback?: () => Promise<AttachmentInput[]>;
 }
 
 /** Show the reply at once; ask the database after. Resolves null when it is in, or the words to show under the box. */
-export async function sendReply({ qc, pageId, parentId, rootId, draft, sender, snapshot = null, attach }: SendReplyOptions): Promise<string | null> {
+export async function sendReply({ qc, pageId, parentId, rootId, draft, sender, fallback }: SendReplyOptions): Promise<string | null> {
   const key = postPageKey(pageId);
   const before = qc.getQueryData<PostThread | null>(key);
-  if (before) qc.setQueryData(key, withReply(before, pendingReply(draft, parentId, rootId, sender, new Date(), snapshot)));
+  if (before) qc.setQueryData(key, withReply(before, pendingReply(draft, parentId, rootId, sender, new Date())));
   try {
-    const input = attach ? await attach() : (draft.attachment?.input ?? null);
-    await createReply({
-      parentId,
-      body: draft.body.trim(),
-      attachments: input ? [input] : [],
-      aboutBuildId: draft.about?.buildId ?? null,
-      aboutNodeId: draft.about?.nodeId ?? null,
-      mentionIds: await resolveMentionIds(draft.body),
-      fileNames: draft.attachment?.input.kind === "media" && draft.attachment.name ? { [draft.attachment.input.mediaPath]: draft.attachment.name } : undefined,
-    });
+    const fileNames = Object.fromEntries(draft.attachments.flatMap((piece) => (piece.input.kind === "media" && piece.name ? [[piece.input.mediaPath, piece.name]] : [])));
+    const reply = async (attachments: AttachmentInput[]) =>
+      createReply({
+        parentId,
+        body: draft.body.trim(),
+        attachments,
+        aboutBuildId: draft.about?.buildId ?? null,
+        aboutNodeId: draft.about?.nodeId ?? null,
+        mentionIds: await resolveMentionIds(draft.body),
+        fileNames: Object.keys(fileNames).length > 0 ? fileNames : undefined,
+      });
+    const inputs = draft.attachments.map((piece) => piece.input);
+    const owned = inputs.some((input) => input.kind === "reply_step");
+    try {
+      // Refused once this visit: straight to the draft.
+      await reply(owned && fallback && !replyStepsLive() ? await fallback() : inputs);
+    } catch (error) {
+      // CM-06 Part 3: before its migration the database keeps no build-less step; the reply goes the old way, once.
+      if (!fallback || !owned || !replyStepsLive() || !isReplyStepRefusal(error)) throw error;
+      await reply(await fallback());
+    }
     void qc.invalidateQueries({ queryKey: key });
     void qc.invalidateQueries({ queryKey: ["posts", "readPostExtras", pageId] });
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });

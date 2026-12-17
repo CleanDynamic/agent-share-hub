@@ -3,11 +3,11 @@
    The header carries OpenBuilds as the current item. Two panels (`OpenBuildsColumns`: main and 340 from 1101, the side 300
    from 761 to 1100, one column below with the side sections after the replies). In the main panel: a 13 Text 3 link to the
    topic's space, the post at page size (`PostCard` with its lead line as the page's h1 at 20/600), then the pills
-   (`Thread 6` and, once a reply holds a build, `Wall 3 builds`; `Oldest first` 13 Text 3 at the right), then the Thread or
-   the Wall. The reply box and the Wall are the container's (`replyBox`, `wall`): this view only says where they stand.
+   (CM-07: `Replies 6` and, once a piece is shared, `Shared work 3`; `Oldest first` or `By when it was shared` 13 Text 3 at the
+   right), then the replies or Shared work. The reply box and Shared work are the container's (`replyBox`, `sharedWork`): this view
+   only says where they stand.
 
-   The side panel: the space as a section headed by its fact (`412 members`), then the builds in the post's replies, headed
-   by their count. */
+   The side panel: the space, then "Shared work · 3": each piece as its tag and a line, "<relation> by @<author> · View reply". */
 
 import { useRegisterPageBar } from "@/components/shell/phoneBarRegistry";
 import { PageEmpty } from "@/components/pagestate/PageState";
@@ -31,7 +31,9 @@ import { FIGTREE } from "@/lib/theme/type";
 
 import { OpenBuildsColumns } from "./OpenBuildsFrame";
 import { ReplyList, type ReplyActions } from "./PostReplies";
-import { threadLabel, wallLabel, type PostTab, type ReplyItem } from "./postModel";
+import { sharedLabel, threadLabel, type PostTab, type ReplyItem } from "./postModel";
+import { SHARED_WORK_COPY } from "./sharedWork";
+import { RowTab } from "@/components/build/EdgeSections";
 
 export interface PostSideSpace {
   name: string;
@@ -45,15 +47,15 @@ export interface PostSideSpace {
   onLeave: () => void;
 }
 
-/** A build in the post's replies, as a row of the side panel. */
-export interface PostSideBuild {
+/** CM-07 Part 2: a piece of Shared work, as a row of the side panel: its tag, then "<relation> by @<author> · View reply". */
+export interface PostSideShared {
   key: string;
-  /** The build's name, 15/600. */
-  name: string;
-  /** "@maya · Rebuilt from @sam", 13 Text 3. */
-  meta: string;
-  /** Its page; null for a build still in a draft. */
-  to: string | null;
+  /** "Step 2 · Add the redirect URL", the build's or the session's name. */
+  tag: string;
+  /** "Suggested edit by @testviewer", "Session by @ana · from a draft". */
+  line: string;
+  /** The first reply that shared it; null when the post itself did. */
+  replyTo: string | null;
 }
 
 export interface PostViewProps {
@@ -72,8 +74,8 @@ export interface PostViewProps {
   onTab: (tab: PostTab) => void;
   /** Every reply, at every depth. */
   replies: number;
-  /** Replies that hold a build. Zero: the Wall segment is not drawn. */
-  builds: number;
+  /** CM-07: pieces of Shared work. Zero: the Shared work segment is not drawn. */
+  shared: number;
   thread: {
     items: readonly ReplyItem[];
     /** The Thread is narrowed: to a step (`Replies on Step 4 · Prompt`) or to a deeper branch. */
@@ -86,17 +88,15 @@ export interface PostViewProps {
   answered?: { on: boolean; onToggle: () => void; /** CM-05: "Mark answered", which opens What helped?. */ label?: string };
   /** CM-05: the starter's note, above the replies, which stay in time order under it. */
   answerNote?: ReactNode;
-  /** Part 5: the Wall, drawn when `tab` is wall. */
-  wall?: ReactNode;
-  /** Part 6: what the Wall puts on the switch's row (Line up steps). */
-  wallRow?: ReactNode;
-  side: { space: PostSideSpace | null; builds: readonly PostSideBuild[] };
+  /** CM-07: Shared work, drawn when `tab` is shared. */
+  sharedWork?: ReactNode;
+  /** Part 6: what Shared work puts on the switch's row (Line up steps, until CM-08). */
+  sharedRow?: ReactNode;
+  side: { space: PostSideSpace | null; shared: readonly PostSideShared[] };
 }
 
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0, ...extra });
 
-/** "2 builds in this post". */
-const buildsHeading = (count: number): string => `${count} ${count === 1 ? "build" : "builds"} in this post`;
 
 /** The link to the topic's space above the post: 13 in Text 3, underlined at once under a fine pointer's hover. */
 function UpLink({ to, children }: { to: string; children: string }) {
@@ -110,25 +110,28 @@ function UpLink({ to, children }: { to: string; children: string }) {
 
 const oneLine: CSSProperties = { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
-/** A build row in the side panel: the name 15/600 (a link when the build is published), its line 13 Text 3. */
-function BuildRow({ build }: { build: PostSideBuild }) {
+/** CM-07 Part 2: a row of the side panel's Shared work: the tag (12 mono, outlined in the accent), then a 13 line and View reply. */
+function SharedRow({ row }: { row: PostSideShared }) {
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
-  const name: CSSProperties = { ...words(15, t.text, { fontWeight: 600 }), ...oneLine };
   return (
-    <li style={{ listStyle: "none", padding: "6px 16px", minHeight: 56, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
-      {build.to ? (
-        <PageLink to={build.to} {...handlers} style={{ ...name, textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, borderRadius: r.chip, ...ring(state.focusVisible) }}>
-          {build.name}
-        </PageLink>
-      ) : (
-        <span style={name}>{build.name}</span>
-      )}
-      <span style={{ ...words(13, t.label), ...oneLine }}>{build.meta}</span>
+    <li data-testid="side-shared" style={{ listStyle: "none", padding: "12px 0", borderTop: `1px solid ${t.line}`, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+      <RowTab name={row.tag} ink={t.brandAccent} />
+      <span style={{ ...words(13, t.label, { lineHeight: "20px" }) }}>
+        {row.line}
+        {row.replyTo ? (
+          <>
+            {" · "}
+            <PageLink to={row.replyTo} {...handlers} style={{ color: state.hovered ? t.text : t.label, textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, borderRadius: r.chip, ...ring(state.focusVisible) }}>
+              {SHARED_WORK_COPY.viewReply}
+            </PageLink>
+          </>
+        ) : null}
+      </span>
     </li>
   );
 }
 
-function SideColumn({ space, builds }: PostViewProps["side"]) {
+function SideColumn({ space, shared }: PostViewProps["side"]) {
   return (
     <>
       {space ? (
@@ -153,12 +156,12 @@ function SideColumn({ space, builds }: PostViewProps["side"]) {
           </div>
         </section>
       ) : null}
-      {builds.length > 0 ? (
-        <section aria-label="Builds in this post" style={{ display: "flex", flexDirection: "column" }}>
-          <SectionHead title={buildsHeading(builds.length)} headingLevel={2} />
-          <ul style={{ margin: 0, padding: 0 }}>
-            {builds.map((build) => (
-              <BuildRow key={build.key} build={build} />
+      {shared.length > 0 ? (
+        <section aria-label="Shared work in this post" style={{ display: "flex", flexDirection: "column" }}>
+          <SectionHead title={`${SHARED_WORK_COPY.side} · ${shared.length}`} headingLevel={2} />
+          <ul style={{ margin: 0, padding: "0 16px" }}>
+            {shared.map((row) => (
+              <SharedRow key={row.key} row={row} />
             ))}
           </ul>
         </section>
@@ -184,8 +187,8 @@ export function PostView(view: PostViewProps) {
         : []),
     ],
   });
-  const items = [{ value: "thread" as const, label: threadLabel(view.replies) }, ...(view.builds > 0 ? [{ value: "wall" as const, label: wallLabel(view.builds) }] : [])];
-  const tab: PostTab = view.builds > 0 ? view.tab : "thread";
+  const items = [{ value: "thread" as const, label: threadLabel(view.replies) }, ...(view.shared > 0 ? [{ value: "shared" as const, label: sharedLabel(view.shared) }] : [])];
+  const tab: PostTab = view.shared > 0 ? view.tab : "thread";
   const box = !phone && view.replyBox && view.replyBox.at !== "foot" ? { at: view.replyBox.at, node: view.replyBox.node } : undefined;
   // The link above the post goes up one level: to the topic's space, or to OpenBuilds when it is in none.
   const up = view.crumbs[view.crumbs.length - 1];
@@ -215,14 +218,14 @@ export function PostView(view: PostViewProps) {
               {view.answered.label ?? (view.answered.on ? ANSWERED_COPY.undo : ANSWERED_COPY.mark)}
             </PostControl>
           ) : null}
-          {tab === "wall" ? view.wallRow : null}
-          <span style={words(13, t.label)}>Oldest first</span>
+          {tab === "shared" ? view.sharedRow : null}
+          <span style={words(13, t.label)}>{tab === "shared" ? SHARED_WORK_COPY.order : "Oldest first"}</span>
         </span>
       </div>
 
-      {tab === "wall" ? (
-        <div role="region" aria-label="Wall">
-          {view.wall}
+      {tab === "shared" ? (
+        <div role="region" aria-label="Shared work">
+          {view.sharedWork}
         </div>
       ) : (
         <div role="region" aria-label="Thread">
@@ -244,7 +247,7 @@ export function PostView(view: PostViewProps) {
     </div>
   );
 
-  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} builds={view.side.builds} />} />;
+  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} shared={phone && tab === "shared" ? [] : view.side.shared} />} />;
 }
 
 export default PostView;

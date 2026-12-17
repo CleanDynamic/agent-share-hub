@@ -71,10 +71,10 @@ export function ConnectedPostShot({ builder, answered }: { builder: boolean; ans
           tab="thread"
           onTab={none}
           replies={replies.length}
-          builds={0}
+          shared={0}
           thread={{ items: replies, filter: null }}
           actions={{ onReply: none, onLike: none, onPin: none, onUnpin: none, onHide: none, branchHref: () => "#" }}
-          side={{ space: null, builds: [] }}
+          side={{ space: null, shared: [] }}
         />
     </PieceStateProvider>
   );

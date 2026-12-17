@@ -162,6 +162,7 @@ import {
 } from "./buildModel";
 import { RebuildsBody, REBUILD_CARD } from "./RebuildsBody";
 import { DiscussedPosts, type DiscussedPostRow } from "./DiscussedPosts";
+import { sharedInReplyOf } from "@/lib/openbuilds/buildReply";
 import { RebuildsPanel, type RebuildCardView } from "./RebuildsPanel";
 import { ReplayBody } from "./ReplayBody";
 import { ResultFrame } from "./ResultFrame";
@@ -576,6 +577,14 @@ function BuildPageBody() {
   /* The New post window's content while it is open: the build attached (Start a topic about this build), or a breakage's words
      too (UX-09 P1, Where it broke). */
   const [startingTopic, setStartingTopic] = useState<NewPostDraft | null>(null);
+
+  /* CM-06 Part 4: the reply its maker shared it in (Build a reply), for "Shared in reply to '<post title>'". */
+  const sharedIn = useQuery({
+    queryKey: ["openbuilds", "sharedInReplyOf", buildId, build?.creator_id],
+    queryFn: () => sharedInReplyOf(buildId as string, build?.creator_id as string),
+    enabled: published && Boolean(build?.creator_id),
+    staleTime: 60_000,
+  });
 
   /* CS-10: the posts that attach or link this build, once each, newest first, for "Discussions about this build" under the rebuilds. */
   const discussedPosts = useMemo<DiscussedPostRow[]>(
@@ -1350,9 +1359,9 @@ function BuildPageBody() {
             <RebuildsPanel rebuilds={rebuildCardViews} sourceSlug={build.slug} />
           </LowerPanel>
         ) : null}
-        {build.status !== "draft" && discussedPosts.length > 0 ? (
+        {build.status !== "draft" && (discussedPosts.length > 0 || sharedIn.data) ? (
           <LowerPanel testId="build-discussed-panel">
-            <DiscussedPosts posts={discussedPosts} />
+            <DiscussedPosts posts={discussedPosts} sharedIn={sharedIn.data ? { title: sharedIn.data.title, to: replyHref(sharedIn.data.rootId, sharedIn.data.replyId) } : null} />
           </LowerPanel>
         ) : null}
         {whereNext.isError && whereNext.data === undefined ? (
