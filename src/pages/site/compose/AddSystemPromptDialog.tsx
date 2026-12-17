@@ -27,6 +27,8 @@ import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 
 export const SYSTEM_PROMPT_DIALOG_COPY = {
+  /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
+  eyebrow: "System prompt",
   title: "Add a system prompt",
   subtitle: "Instructions for several prompts",
   name: "Name",
@@ -182,7 +184,7 @@ export function AddSystemPromptDialog({ open, onOpenChange, onAdd, prompts, sess
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : SYSTEM_PROMPT_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-system-prompt-dialog" : "add-system-prompt-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : SYSTEM_PROMPT_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : SYSTEM_PROMPT_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-system-prompt-dialog" : "add-system-prompt-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} prompts={prompts} session={session} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

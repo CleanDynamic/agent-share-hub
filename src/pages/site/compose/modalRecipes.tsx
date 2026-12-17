@@ -604,7 +604,7 @@ export function MainInput({ children }: { children: ReactNode }) {
   );
 }
 
-/** SW-10: "Worked out from the file" after a value the window filled in, in `t.label`, until the builder saves or changes it. */
+/** SW-10: "Read from the file" after a value the window filled in, in `t.label`, until the builder saves or changes it. */
 export function WorkedOut({ children }: { children: ReactNode }) {
   return (
     <span data-testid="worked-out" style={HINT}>

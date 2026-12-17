@@ -635,7 +635,7 @@ function Sec({ scoped, id, children }: { scoped: boolean; id: string; children: 
 export const PROMPT_SECTIONS: readonly OptionalSectionSpec[] = [
   { id: "inputs", name: "Inputs" },
   { id: "prompt", name: "Prompt", needed: true },
-  { id: "attached", name: "Attached", needed: true },
+  { id: "attached", name: "Files and pictures", needed: true },
   { id: "partof", name: "Part of", needed: true },
   { id: "response", name: "Response" },
   { id: "outputs", name: "Outputs" },

@@ -10,10 +10,10 @@ import { judge, measure, type Measured } from "./measure";
 import { openWindow } from "./open";
 import { WD_WINDOWS } from "./windows";
 
-const OUT = resolve(process.cwd(), "design/audits/wd/wd-02");
+const OUT = resolve(process.cwd(), process.env.WD_FILM_OUT ?? "design/audits/wd/wd-02");
 const CHECKS = `${OUT}/checks.json`;
 const THEMES = ["dusk", "exhibition"] as const;
-const results: Measured[] = existsSync(CHECKS) ? JSON.parse(readFileSync(CHECKS, "utf8")).windows : [];
+const results: Measured[] = existsSync(CHECKS) ? JSON.parse(readFileSync(CHECKS, "utf8")).windows ?? [] : [];
 
 mkdirSync(OUT, { recursive: true });
 

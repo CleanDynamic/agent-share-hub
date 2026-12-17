@@ -63,7 +63,7 @@ export function PickMenu<V extends string>({ label, options, value, onChange, ph
             label={shown ? "" : placeholder}
             value={shown}
             open={open}
-            style={{ maxWidth: "100%", ...(phone ? { height: 44 } : null), ...style }}
+            style={{ maxWidth: "100%", height: phone ? size.touch : size.control, ...style }}
           />
         )}
       </Menu.Trigger>

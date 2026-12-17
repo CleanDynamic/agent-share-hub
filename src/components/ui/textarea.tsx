@@ -47,7 +47,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         )}
         ref={ref}
         disabled={disabled}
-        style={{ ...fieldStyle({ ...state, invalid }, "area"), ...style }}
+        style={{ ...fieldStyle({ ...state, invalid }), ...style }}
         {...props}
         {...handlers}
       />

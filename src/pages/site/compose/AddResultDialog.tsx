@@ -15,7 +15,7 @@
    column count.
 
    SW-10: the link, or a file, is the main input: a file's type chooses the output type and a link typed into a result that is not
-   one makes it a Link, each marked "Worked out from the file" (or the link) until a type is picked. Then the output type and its
+   one makes it a Link, each marked "Read from the file" (or the link) until a type is picked. Then the output type and its
    fields; the optional details are closed rows. */
 
 import { useId, useState } from "react";
@@ -51,6 +51,8 @@ import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { ToolPicker } from "./ToolPicker";
 
 export const RESULT_DIALOG_COPY = {
+  /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
+  eyebrow: "Result",
   title: "Add a result",
   subtitle: "What this prompt gave",
   outputType: "Output type",
@@ -437,7 +439,7 @@ export function AddResultDialog({ open, onOpenChange, onAdd, inBuild, current, e
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RESULT_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-result-dialog" : "add-result-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RESULT_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : RESULT_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-result-dialog" : "add-result-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} inBuild={inBuild} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

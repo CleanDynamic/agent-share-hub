@@ -140,13 +140,13 @@ describe("the panel", () => {
     expect(within(panel).getByTestId("panel-title").textContent).toBe("Triage agent");
     expect(within(panel).getByTestId("panel-where").textContent).toBe("Session 5 · Part B · Claude · 9 Oct");
     const rows = within(panel).getAllByTestId("panel-session-row");
-    expect(rows.map((row) => row.textContent)).toEqual(["S2Build the portal· Claude CodeUses from", "S6n8n· untitledUsed by"]);
+    expect(rows.map((row) => row.textContent)).toEqual(["S2Build the portal· Claude CodeInputs from", "S6n8n· untitledOutputs to"]);
     expect(within(panel).getByTestId("panel-connections").textContent).toBe("2 connections");
     const connections = within(panel).getAllByTestId("panel-connection");
     expect(connections[0].textContent).toContain("Agent 5 reads Code 2");
-    expect(connections[0].textContent).toContain("Uses from");
+    expect(connections[0].textContent).toContain("Inputs from");
     expect(connections[0].textContent).toContain("src/portal/api.ts · Session 2");
-    expect(connections[1].textContent).toContain("Used by");
+    expect(connections[1].textContent).toContain("Outputs to");
     expect(within(panel).getByTestId("panel-tiles-note").textContent).toBe("2 steps, shown here and not on the map");
     expect(within(panel).getAllByTestId("panel-tile-row").map((row) => row.textContent)).toEqual(["9Triage promptPrompt", "4api.tsCode"]);
   });

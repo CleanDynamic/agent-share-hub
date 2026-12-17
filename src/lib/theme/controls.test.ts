@@ -423,9 +423,9 @@ describe("where the radius tokens do not produce the shape the spec describes", 
     expect(fullyRounds(px("r-chip"), 24)).toBe(true);
   });
 
-  it("--r-field (20px) and --r-area (10px) are the two new input radii", () => {
-    expect(px("r-field")).toBe(20);
-    expect(px("r-area")).toBe(10);
+  it("--r-field and --r-area are retired: fields and text boxes read --r-control (WD-15)", () => {
+    expect(RADIUS).not.toHaveProperty("r-field");
+    expect(RADIUS).not.toHaveProperty("r-area");
   });
 });
 

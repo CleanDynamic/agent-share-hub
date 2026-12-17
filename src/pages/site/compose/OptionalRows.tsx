@@ -60,7 +60,7 @@ export interface OptionalRowProps {
   /** F28: the section holds which row is open; given, the row's own state is not used. `forceOpen` still opens it. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** SW-10: words after the line in `t.label`, "Worked out from the file", while the value is one the window worked out. */
+  /** SW-10: words after the line in `t.label`, "Read from the file", while the value is one the window worked out. */
   mark?: string | null;
   /** SW-10: the field falls in when the row opens, with `OptionalSection`'s drop; nothing moves under reduced motion. */
   drop?: boolean;

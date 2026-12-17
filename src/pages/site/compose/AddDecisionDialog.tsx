@@ -17,6 +17,8 @@ import { MODAL_COPY, ModalForm, ModalShell, type EditMode } from "./ModalFrame";
 import { MODAL_WIDTH } from "./modalRecipes";
 
 export const DECISION_DIALOG_COPY = {
+  /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
+  eyebrow: "Decision",
   title: "Add a decision",
   subtitle: "Structured answer from a model",
   add: "Add",
@@ -80,7 +82,7 @@ export function AddDecisionDialog({ open, onOpenChange, onAdd, current, edit, ..
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DECISION_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-decision-dialog" : "add-decision-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : DECISION_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : DECISION_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-decision-dialog" : "add-decision-dialog"}>
       <Form {...fields} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} onAdd={add} onCancel={close} phone={phone} />
     </ModalShell>
   );

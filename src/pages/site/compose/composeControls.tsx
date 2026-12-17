@@ -56,7 +56,8 @@ export function TextButton({
         ...text2Button,
         textDecoration: underline ? "underline" : "none",
         borderRadius: 6,
-        ...(target ? { padding: "12px 4px", margin: "-12px -4px", minHeight: 44, boxSizing: "border-box" } : null),
+        /* WD-15 (A-21): a text button is 32 high on a desktop, as every control is. */
+        ...(target ? { padding: "12px 4px", margin: "-12px -4px", minHeight: 44, boxSizing: "border-box" } : { display: "inline-flex", alignItems: "center", minHeight: 32, boxSizing: "border-box" }),
         ...(disabled ? { cursor: "default", opacity: 0.6 } : null),
         ...ring(state.focusVisible),
         ...style,
