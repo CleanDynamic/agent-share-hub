@@ -180,7 +180,7 @@ export function ChangeFile({ label, inputLabel, onFiles, phone, testId }: { labe
 /** "Read from the file": the small outlined tag beside what the browser worked out. */
 export function ReadTag({ children }: { children: ReactNode }) {
   return (
-    <span data-testid="read-from-file" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, height: size.tag, boxSizing: "border-box", padding: `0 ${space[2]}px`, borderRadius: r.chip, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, whiteSpace: "nowrap", ...face(textStep.meta, 400, t.text2, 20), fontFamily: DM_MONO }}>
+    <span data-testid="read-from-file" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, height: size.tag, boxSizing: "border-box", padding: `0 ${space[2]}px`, borderRadius: r.chip, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, whiteSpace: "nowrap", ...face(textStep.meta, 400, t.text2, 20) }}>
       {children}
     </span>
   );
@@ -216,7 +216,8 @@ export function FieldRows({ names, types }: { names: readonly string[]; types: r
 
 /** The sample as a table with its headers; a cell never wraps, so the table scrolls sideways (audit B-01). */
 export function SampleTable({ headers, rows }: { headers: readonly string[]; rows: readonly (readonly string[])[] }) {
-  const cell: CSSProperties = { ...face(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO, whiteSpace: "nowrap", textAlign: "left", padding: `${space[1]}px ${space[3]}px`, verticalAlign: "top" };
+  /* WD-15 (A-20): column names are identifiers, so they stay mono; the values are the builder's words and numbers, so they are not. */
+  const cell: CSSProperties = { ...face(textStep.meta, 400, t.text, 20), whiteSpace: "nowrap", textAlign: "left", padding: `${space[1]}px ${space[3]}px`, verticalAlign: "top" };
   return (
     <div data-testid="dataset-sample" tabIndex={0} role="region" aria-label="Sample rows" style={{ overflowX: "auto", maxWidth: "100%", borderRadius: r.control, background: t.recess, ...ring(false) }}>
       <table style={{ borderCollapse: "collapse", minWidth: "100%" }}>
@@ -224,7 +225,7 @@ export function SampleTable({ headers, rows }: { headers: readonly string[]; row
           <thead>
             <tr>
               {headers.map((header, at) => (
-                <th key={`${at}:${header}`} scope="col" style={{ ...cell, color: t.label, fontWeight: 400, borderBottom: `1px solid ${t.hairline}` }}>
+                <th key={`${at}:${header}`} scope="col" style={{ ...cell, fontFamily: DM_MONO, color: t.label, fontWeight: 400, borderBottom: `1px solid ${t.hairline}` }}>
                   {header}
                 </th>
               ))}

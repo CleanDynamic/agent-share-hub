@@ -43,7 +43,7 @@ function sourceFiles(dir = SRC): Array<[string, string]> {
 }
 
 describe("the radius scale", () => {
-  it("is exactly the Synth draft's steps (SY-01), plus the field and the text area", () => {
+  it("is exactly the Synth draft's steps (SY-01)", () => {
     expect(RADIUS).toEqual({
       "r-chip": "12px",
       "r-media": "16px",
@@ -53,8 +53,6 @@ describe("the radius scale", () => {
       "r-panel": "12px",
       "r-window": "16px",
       "r-full": "999px",
-      "r-field": "20px",
-      "r-area": "10px",
     });
   });
 
@@ -100,7 +98,7 @@ describe("the radius scale", () => {
     expect(shared).toEqual([
       ["r-chip", "r-panel"],
       ["r-media", "r-window"],
-      ["r-thread", "r-card", "r-area"],
+      ["r-thread", "r-card"],
     ]);
   });
 

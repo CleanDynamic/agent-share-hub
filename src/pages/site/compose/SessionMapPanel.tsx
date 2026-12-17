@@ -51,8 +51,8 @@ import { iconButtonSide } from "./modalRecipes";
 
 export const PANEL_COPY = {
   openInBuild: "Open in the build",
-  usesFrom: "Uses from",
-  usedBy: "Used by",
+  usesFrom: "Inputs from",
+  usedBy: "Outputs to",
   whatJoins: "What joins them",
   inThisSession: "In this session",
   tilesNote: (n: number) => `${n} ${n === 1 ? "step" : "steps"}, shown here and not on the map`,

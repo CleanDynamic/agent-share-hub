@@ -147,7 +147,7 @@ describe("AuthInput", () => {
     const style = styleOf(doc.querySelector("input"));
     expect(style).toContain("background:var(--surface)");
     expect(style).toContain("box-shadow:inset 0 0 0 1px var(--field-edge)");
-    expect(style).toContain("border-radius:var(--r-field)");
+    expect(style).toContain("border-radius:var(--r-control)");
     // The iOS rule owns the mobile size; nothing here may outrank it.
     expect(style).toContain("font-size:14px");
   });

@@ -211,7 +211,7 @@ function HideReason({ onHide, onCancel }: { onHide: (reason: string) => void; on
         value={reason}
         onChange={(event) => setReason(event.target.value)}
         placeholder="Why is it hidden?"
-        style={{ flex: "1 1 200px", minWidth: 0, height: 32, boxSizing: "border-box", padding: "0 10px", borderRadius: radiusVar("r-field"), border: 0, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 15 }}
+        style={{ flex: "1 1 200px", minWidth: 0, height: 32, boxSizing: "border-box", padding: "0 10px", borderRadius: radiusVar("r-control"), border: 0, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 15 }}
       />
       <PostControl type="submit">Hide</PostControl>
       <PostControl onClick={onCancel}>Cancel</PostControl>

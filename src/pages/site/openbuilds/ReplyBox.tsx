@@ -355,7 +355,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           placeholder={REPLY_PLACEHOLDER}
           onChange={(event) => change({ body: event.target.value })}
           {...field.handlers}
-          style={{ boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state, "area"), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}
+          style={{ boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}
         />
         {wells.map((well) =>
           well.drawn?.kind === "picture" ? (

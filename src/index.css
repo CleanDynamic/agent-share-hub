@@ -427,8 +427,6 @@
   --bubble-mine: #E7EBE7;
   --tree-line: #C8D0CA;
   --tree-node: #F1F3F1;
-  --r-field: 20px;
-  --r-area: 10px;
 
 }
 
@@ -683,8 +681,6 @@
   --bubble-mine: var(--control);
   --tree-line: #2F3430;
   --tree-node: var(--module);
-  --r-field: 20px;
-  --r-area: 10px;
 
 }
 

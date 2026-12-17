@@ -265,7 +265,7 @@ export interface FieldState extends ControlState {
   readonly invalid?: boolean;
 }
 
-export function fieldStyle(state: FieldState = {}, shape: "line" | "area" = "line"): CSSProperties {
+export function fieldStyle(state: FieldState = {}): CSSProperties {
   const { hovered, focusVisible, invalid, disabled } = state;
   const live = !disabled;
 
@@ -278,7 +278,7 @@ export function fieldStyle(state: FieldState = {}, shape: "line" | "area" = "lin
     borderWidth: 0,
     borderStyle: "none",
     boxShadow: `inset 0 0 0 1px ${edge}`,
-    borderRadius: shape === "area" ? r.area : r.field,
+    borderRadius: r.control,
     fontSize: 15,
     transition: uiTransition(),
     cursor: disabled ? "not-allowed" : undefined,

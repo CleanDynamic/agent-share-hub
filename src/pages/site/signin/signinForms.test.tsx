@@ -114,7 +114,7 @@ describe("AuthField", () => {
     expect(html).toContain("height:40px");
     expect(html).toContain("box-sizing:border-box");
     expect(html).toContain("padding:0 14px");
-    expect(html).toContain("border-radius:var(--r-field)");
+    expect(html).toContain("border-radius:var(--r-control)");
     expect(html).toContain("background:var(--field)");
     expect(html).toContain("border:1px solid var(--line)");
     expect(html).toContain("gap:7px");

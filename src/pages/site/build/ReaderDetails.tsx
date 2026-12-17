@@ -21,7 +21,7 @@ export const READER_DETAILS_COPY = {
   open: (number: string) => (number ? `Open Step ${number}` : "Open step"),
   harness: "Harness",
   model: "Model",
-  uses: "Uses",
+  uses: "Inputs",
 } as const;
 
 const text = (px: number, weight: 400 | 500 | 600, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: "normal", color, margin: 0, ...extra });

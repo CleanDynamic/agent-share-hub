@@ -74,6 +74,24 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Output | What a step produced: text, an image, a file, a link |
 | Result | What the whole build made. One per build |
 
+### Step windows (WD series)
+
+| Word | Means | Not |
+| --- | --- | --- |
+| Inputs | The pieces a step took in, as the tabs on its tile's top edge | Uses, Attached |
+| Outputs | What a step made, as the tab on its tile's bottom edge | Makes, Output of n, Used by |
+| Source | Where a dataset came from: a link, an earlier step, a file, or not shared | |
+| Role | What a dataset was for in this build: Evaluation, Retrieval, Examples, Training, Analysis, Other | Use |
+| Not recorded, Unknown, Not applicable, Not shared | A fact's four states | empty, N/A, hidden |
+| Verbatim, Summary | Whether a prompt's response is the model's words or the builder's summary | |
+| Read from the file | A fact the browser worked out from the dataset's file | Worked out from the file |
+| Hide, Hide n optional, Hidden, Show all | Hiding empty optional sections in a builder window, and bringing them back | Collapse, Remove, Undo |
+| Code prompt | Code sent as the instruction: a step of its own | Code step |
+| Code | Code sent with a prompt, made by it, or written by hand in a manual step | Code step, snippet |
+| Whole file, Part of a file, Changes to a file, Not sure | What a piece of code is | |
+| Changes, Resulting code | The difference from the earlier version, and this version in full | Diff (on screen) |
+| Changed after the AI wrote it? | Whether made code was edited before use: Used without changes, Changed by a person, Changed with more AI help, Changed by a person and AI, Not sure | Edited by me |
+
 ### People and actions
 
 | Word | Means |

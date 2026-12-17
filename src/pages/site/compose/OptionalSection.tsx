@@ -26,7 +26,7 @@ export const OPTIONAL_COPY = {
 
 /** SW-10: the mark after a value the window worked out, until the builder saves or changes it. */
 export const WORKED_OUT_COPY = {
-  file: "Worked out from the file",
+  file: "Read from the file",
   text: "Worked out from the text",
   link: "Worked out from the link",
 } as const;
@@ -56,7 +56,7 @@ export interface OptionalFieldProps {
   phone?: boolean;
   /** A count 6 after the label ("Multi-agent only"). */
   titleCount?: string;
-  /** SW-10: in a list window's closed row, words after its value in `t.label` ("Worked out from the file"). */
+  /** SW-10: in a list window's closed row, words after its value in `t.label` ("Read from the file"). */
   worked?: string | null;
   children: ReactNode;
 }

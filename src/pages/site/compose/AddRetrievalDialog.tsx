@@ -22,6 +22,8 @@ import { DetailRows } from "./OptionalRows";
 import { OptionalField, summaryOf } from "./OptionalSection";
 
 export const RETRIEVAL_DIALOG_COPY = {
+  /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
+  eyebrow: "Retrieval",
   title: RETRIEVAL_COPY.title,
   subtitle: RETRIEVAL_COPY.subtitle,
   name: "Name",
@@ -167,7 +169,7 @@ export function AddRetrievalDialog({ open, onOpenChange, onAdd, current, edit }:
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RETRIEVAL_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-retrieval-dialog" : "add-retrieval-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : RETRIEVAL_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : RETRIEVAL_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-retrieval-dialog" : "add-retrieval-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

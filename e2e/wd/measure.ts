@@ -122,7 +122,7 @@ export function measureInPage(): Record<string, unknown> {
 
   /* A-21, A-22, A-25: the controls. */
   const controls = all.filter((el) => el.matches("button, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]), select, textarea, [role=button], [role=radio], [role=switch], [role=tab], [role=combobox]") && !el.closest("[aria-hidden='true']"));
-  const heights: Array<{ headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }> = [];
+  const heights: Array<{ headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string; bare?: boolean }> = [];
   for (const el of controls) {
     const r = el.getBoundingClientRect();
     if (r.height <= 2 || r.width <= 2) continue; /* a visually hidden input (a radio or checkbox the choice draws itself) */
@@ -138,6 +138,8 @@ export function measureInPage(): Record<string, unknown> {
       iconOnly,
       inHeader,
       radius: tl.endsWith("%") ? (parseFloat(tl) / 100) * Math.min(r.width, r.height) : px(tl),
+      /* WD-15: a text button or link draws no box (no fill, no edge, no shadow), so it has no shape to check against 6px. */
+      bare: (cs.backgroundColor === "rgba(0, 0, 0, 0)" || cs.backgroundColor === "transparent") && cs.boxShadow === "none" && px(cs.borderTopWidth) === 0,
       kind: el.tagName.toLowerCase() + (el.getAttribute("role") ? `[${el.getAttribute("role")}]` : ""),
     });
   }
@@ -150,7 +152,7 @@ export function measureInPage(): Record<string, unknown> {
   return { dialogWidth: Math.round(dr.width), clusters, notAbove, unlabelled, keyWidths, repeats, pairs, styles: Array.from(styles.entries()), small, heavy, mono, sameRow, heights, rows, numberWidths, textWidths };
 }
 
-export interface Ctl { headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string }
+export interface Ctl { headline: boolean; what: string; h: number; w: number; iconOnly: boolean; inHeader: boolean; radius: number; kind: string; bare?: boolean }
 export interface Raw {
   error?: string;
   dialogWidth: number;
@@ -200,7 +202,7 @@ export function judge(raw: Raw, width: number, windowName: string): Measured {
   set("A-21", wrong.length === 0 && rowsShort === 0 ? "holds" : wrong.length <= 2 ? "partly" : "open", `${wrong.length} controls off 32 (${wrong.slice(0, 4).map((c: Ctl) => `${c.what} ${c.h}`).join("; ")}), ${rowsShort} rows under 48`);
   const small = raw.heights.filter((c: Ctl) => c.h < 44 || (c.iconOnly && c.w < 44));
   if (width === 390) set("A-22", small.length === 0 ? "holds" : small.length <= 2 ? "partly" : "open", `${small.length} controls under 44 (${small.slice(0, 4).map((c: Ctl) => `${c.what} ${c.w}x${c.h}`).join("; ")})`);
-  const off = raw.heights.filter((c: Ctl) => !isRow(c) && c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
+  const off = raw.heights.filter((c: Ctl) => !isRow(c) && !c.bare && c.kind !== "textarea" && Math.abs(c.radius - 6) > 0.6);
   const pills = raw.heights.filter((c: Ctl) => c.radius >= c.h / 2 - 0.5);
   set("A-25", off.length === 0 && pills.length === 0 ? "holds" : pills.length === 0 && off.length <= 2 ? "partly" : "open", `${off.length} off 6px (${off.slice(0, 4).map((c: Ctl) => `${c.what} ${c.radius}`).join("; ")}), ${pills.length} pills (${pills.slice(0, 4).map((c: Ctl) => `${c.what} ${c.radius}/${c.h}`).join("; ")})`);
   const widest = raw.numberWidths.length ? Math.max(...raw.numberWidths) : 0;

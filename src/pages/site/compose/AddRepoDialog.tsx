@@ -62,6 +62,8 @@ import { ToolPicker } from "./ToolPicker";
 import { toolName } from "@/lib/tools/registry";
 
 export const REPO_DIALOG_COPY = {
+  /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
+  eyebrow: "Repository",
   title: "Add a GitHub repository",
   subtitle: "Repository used in this build",
   url: "Repository URL",
@@ -379,7 +381,7 @@ export function AddRepoDialog({ open, onOpenChange, onAdd, inBuild, fetchRepo, c
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : REPO_DIALOG_COPY.title} eyebrow={edit?.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-repo-dialog" : "add-repo-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : REPO_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : REPO_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.standard} testId={edit ? "edit-repo-dialog" : "add-repo-dialog"}>
       <Form onAdd={add} onCancel={close} phone={phone} inBuild={inBuild} fetchRepo={fetchRepo ?? fetchRepoFacts} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} />
     </ModalShell>
   );

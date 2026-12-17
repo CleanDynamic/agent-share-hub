@@ -68,10 +68,6 @@ export const RADIUS = {
    * circle, one of the five steps above is its radius.
    */
   "r-full": "999px",
-  /** 20px — one-line inputs (SY-01). Windows no longer read it (WD-02); WD-15 retires it. */
-  "r-field": "20px",
-  /** 10px — text areas (SY-01). Windows no longer read it (WD-02); WD-15 retires it. */
-  "r-area": "10px",
 } as const;
 
 export type RadiusName = keyof typeof RADIUS;

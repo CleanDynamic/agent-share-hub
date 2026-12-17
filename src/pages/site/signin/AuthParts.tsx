@@ -306,7 +306,7 @@ export function AuthField({
                   /* Synth 13: a one-line field, 40 tall with its edge (44 on a phone), radius 20. */
                   boxSizing: "border-box",
                   padding: "0 14px",
-                  borderRadius: r.field,
+                  borderRadius: r.control,
                   background: t.field,
                   border: `1px solid ${invalid ? t.dangerText : focused ? t.fieldEdge : t.line}`,
                   color: t.text2,

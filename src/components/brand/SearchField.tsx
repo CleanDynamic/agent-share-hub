@@ -35,7 +35,7 @@ export function SearchField({ label, hint, width = 260, style, ...rest }: Search
         alignItems: "center",
         gap: 8,
         padding: "0 12px 0 14px",
-        borderRadius: r.field,
+        borderRadius: r.control,
         ...WELL,
         color: t.label,
         /* Above 768px index.css makes every input inherit its font size, so the size is set here, on its box, too. */

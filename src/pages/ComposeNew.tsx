@@ -1116,7 +1116,7 @@ export default function ComposeNew() {
               color: t.text,
               background: t.field,
               border: 0,
-              borderRadius: r.area,
+              borderRadius: r.control,
               padding: 12,
             }}
           />
@@ -1195,7 +1195,7 @@ export default function ComposeNew() {
                   color: t.text,
                   background: t.field,
                   border: 0,
-                  borderRadius: r.field,
+                  borderRadius: r.control,
                   padding: "0 16px",
                 }}
               />
