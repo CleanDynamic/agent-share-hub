@@ -65,6 +65,10 @@ export const REF_KIND: Record<Step["kind"], string> = {
   repo: "GitHub repository",
 } as Record<Step["kind"], string>;
 
+/** WD-14 (Decision 18): what a quote, a link or a row calls a step: code on its own is a "Code prompt", code inside a step is "Code". */
+export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside" | "codeView">>): string =>
+  step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function shortDay(iso: string | null): string {
@@ -139,7 +143,7 @@ export function refGroups({ steps, groups, making }: RefInput): RefGroup[] {
 
   const add = (target: RefGroup, step: Step, depth: number, number: string, session: SessionGroup | undefined) => {
     const shownNumber = step.number || number;
-    const kind = REF_KIND[step.kind] ?? "Prompt";
+    const kind = refKindOf(step);
     const title = stepTitle(step);
     target.entries.push({
       to: refTo({ kind: "node", id: step.id }),

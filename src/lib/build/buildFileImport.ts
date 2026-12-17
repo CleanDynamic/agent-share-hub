@@ -126,6 +126,13 @@ export async function createBuildFromHeader(header: BuildFileHeader): Promise<Bu
 // Placement
 // -----------------------------------------------------------------------------
 
+/**
+ * WD-14 (Decision 18): an imported code block lands as a code prompt (a step of its own, at the top) unless the import says which
+ * step made it (`made_by`), in which case it stays where the file put it, as that step's output.
+ */
+export const landsAsCodePrompt = (row: { type?: string | null; payload?: unknown }): boolean =>
+  row.type === "code" && !(isRecord(row.payload) && typeof row.payload.made_by === "string" && row.payload.made_by.trim() !== "");
+
 /** "1.2.1" -> "1.2". A root node's parent is the empty path. */
 function parentPath(path: string): string {
   const cut = path.lastIndexOf(".");
@@ -192,12 +199,18 @@ export async function placeImportedNodes(
 
   /** local_id (the file's path) -> row id, for this import only. */
   const idByPath = new Map<string, string>();
+  const codePrompts = new Set<string>();
   for (const row of tray) {
     const ref = row.source_ref;
     if (!isRecord(ref) || ref.session_id !== sessionId) continue;
     const localId = ref.local_id;
-    if (typeof localId === "string" && localId) idByPath.set(localId, row.id);
+    if (typeof localId === "string" && localId) {
+      idByPath.set(localId, row.id);
+      if (landsAsCodePrompt(row as { type?: string | null; payload?: unknown })) codePrompts.add(localId);
+    }
   }
+  /** Where a node hangs: a code prompt from the top, anything else from the path's parent. */
+  const parentOfPath = (path: string): string => (codePrompts.has(path) ? "" : parentPath(path));
 
   if (idByPath.size === 0) return { placed: 0, leftInTray: 0 };
 
@@ -209,7 +222,7 @@ export async function placeImportedNodes(
 
   const placeable = new Set<string>();
   for (const path of paths) {
-    const parent = parentPath(path);
+    const parent = parentOfPath(path);
     if (parent === "" || placeable.has(parent)) placeable.add(path);
   }
 
@@ -219,7 +232,7 @@ export async function placeImportedNodes(
   const byParent = new Map<string, string[]>();
   for (const path of paths) {
     if (!placeable.has(path)) continue;
-    const parent = parentPath(path);
+    const parent = parentOfPath(path);
     const siblings = byParent.get(parent) ?? [];
     siblings.push(path);
     byParent.set(parent, siblings);

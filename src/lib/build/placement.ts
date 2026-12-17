@@ -13,7 +13,7 @@
  *   Result                                           the build's result
  */
 
-import { attachmentOwners, builtSteps, buildSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
@@ -159,6 +159,14 @@ export function builtBySession(tree: readonly NodeTree[], steps: readonly Step[]
     out.set(session ?? "", [...(out.get(session ?? "") ?? []), { step, madeBy: madeBy && maker ? { id: madeBy, number: maker.number } : null, session }]);
   }
   return out;
+}
+
+/** WD-14: the code each step made, as pieces a window can open. Not built pieces: no List or Map draws them. */
+export function madeCodePieces(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): BuiltPiece[] {
+  const numberOf = new Map<string, string>();
+  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, step.number), walk(step.children), walk(step.sentWith ?? [])));
+  walk(steps);
+  return madeCodeSteps(tree).map(({ step, madeBy }) => ({ step, madeBy: madeBy && numberOf.has(madeBy) ? { id: madeBy, number: numberOf.get(madeBy) as string } : null, session: step.session ?? null }));
 }
 
 /** The place line of a built piece: "Made by Step 3", or "Built in Session 2" when no step names it. */

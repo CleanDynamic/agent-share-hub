@@ -85,7 +85,7 @@ describe("the build page, every kind with its optional details empty (CA-15 P12)
     page(bare());
     expect(eyebrowOf(byKind("prompt"))).toBe("Prompt");
     expect(eyebrowOf(byKind("manual"))).toBe("Manual step · Another tool");
-    expect(eyebrowOf(byKind("code"))).toBe("Code · TypeScript · 1 line");
+    expect(eyebrowOf(byKind("code"))).toBe("Code prompt"); // WD-14: a code step at the top is a Code prompt
     expect(eyebrowOf(byKind("check"))).toBe("Check");
     expect(eyebrowOf(byKind("file"))).toBe("File · PDF");
     expect(eyebrowOf(byKind("tool"))).toBe("Tool");
@@ -150,9 +150,10 @@ describe("the build page, every kind with its optional details given (CA-15 P12)
     }
   });
 
-  it("draws code as numbered lines, not as prose", () => {
+  it("draws code as one mono line (WD-14), not as lines or prose", () => {
     page(full());
-    expect(within(byKind("code")).getByTestId("code-gutter-numbers").textContent).toBe("1\n2\n3");
+    expect(within(byKind("code")).queryByTestId("code-lines")).toBeNull();
+    expect(within(byKind("code")).getByTestId("code-mono-line").textContent).toBe("TypeScript · 3 lines");
   });
 
 });

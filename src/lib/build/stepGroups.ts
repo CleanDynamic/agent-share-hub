@@ -9,7 +9,7 @@
  * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
  */
 
-import { buildSteps, CODE_TYPE, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { buildStepsBare, CODE_TYPE, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import type { NodeTree } from "./types";
 
 /** What a piece is to its group. */
@@ -93,7 +93,7 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
 
 /** Every top-level step of the build as a group. */
 export function stepGroups(tree: readonly NodeTree[]): StepGroup[] {
-  return stepGroupsOf(buildSteps(tree), tree);
+  return stepGroupsOf(buildStepsBare(tree), tree);
 }
 
 /** Each piece's place: its group and its own number. The instruction of a group of one is the group's number. */

@@ -118,7 +118,7 @@ const DIFF_ROW = (kind: "same" | "add" | "remove"): CSSProperties => ({
 });
 
 /** Changes: the difference as lines, `+` and `−` in a gutter that cannot be selected, so copying the lines copies the code alone. */
-function ChangesWell({ lines }: { lines: readonly { kind: "same" | "add" | "remove"; text: string }[] }) {
+export function ChangesWell({ lines }: { lines: readonly { kind: "same" | "add" | "remove"; text: string }[] }) {
   return (
     <div role="textbox" aria-readonly="true" aria-multiline="true" tabIndex={0} aria-label={COPY.changesTab} data-testid="code-changes" style={{ background: t.well, borderRadius: r.control, padding: `${space[2]}px 0`, overflowX: "auto" }}>
       {lines.map((line, at) => (

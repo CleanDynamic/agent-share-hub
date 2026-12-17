@@ -91,9 +91,19 @@ export interface CodeInside {
   usedIn: { id: string; number: string }[];
 }
 
+const groupsOf = new WeakMap<readonly NodeTree[], ReturnType<typeof stepGroups>>();
+/** The step groups of a tree, read once per tree: every code piece asks for its number, and a build can hold many. */
+const groupsOfTree = (tree: readonly NodeTree[]): ReturnType<typeof stepGroups> => {
+  const known = groupsOf.get(tree);
+  if (known) return known;
+  const made = stepGroups(tree);
+  groupsOf.set(tree, made);
+  return made;
+};
+
 /** The number a piece of code shows: the step group's own numbering (`stepGroups`), so a tile and its window never disagree. */
 export function codeNumberOf(tree: readonly NodeTree[], id: string): string {
-  for (const group of stepGroups(tree)) {
+  for (const group of groupsOfTree(tree)) {
     const piece = group.pieces.find((candidate) => candidate.id === id);
     if (piece) return piece.number;
   }
@@ -102,7 +112,7 @@ export function codeNumberOf(tree: readonly NodeTree[], id: string): string {
 
 /** The shown number of a step (a group's head), or null. */
 function stepNumberOf(tree: readonly NodeTree[], id: string): string | null {
-  const group = stepGroups(tree).find((candidate) => candidate.id === id || candidate.pieces.some((piece) => piece.id === id));
+  const group = groupsOfTree(tree).find((candidate) => candidate.id === id || candidate.pieces.some((piece) => piece.id === id));
   return group ? group.number : null;
 }
 

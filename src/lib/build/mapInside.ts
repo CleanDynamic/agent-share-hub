@@ -7,6 +7,7 @@
 
 import type { Step } from "./graph";
 import { CONNECTION_LABEL } from "./graph";
+import { codeMonoLineOf } from "./tileLines";
 import { slotsOf, type MapGeometry, type Measure } from "./mapGeometry";
 import { boxOfTile, MAP_LAYOUT_COPY, MAP_LIMITS, MAP_TILE_PARTS, updateBox, type MapBox, type MapLayout, type MapTilePart, type TreeOptions, type TreeResult } from "./mapLayout";
 import { allowedTileSlots, type OrderFacts } from "./mapOrder";
@@ -202,8 +203,8 @@ export function settingsRowsOf(step: Step): { label: string; value: string }[] {
       add("Pattern", step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null);
       break;
     case "code":
-      add("Language", step.language);
-      add("File", step.filename);
+      // WD-14: one row, the mono line the tile and its window share (scope, file, language), in place of Language and File.
+      add("Code", codeMonoLineOf(step));
       add("Where it worked", step.runsWhere);
       break;
     case "check":

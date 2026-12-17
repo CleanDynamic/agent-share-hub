@@ -28,6 +28,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { WD_CODE_IDS, WD_IDS, WD_NAMES, wdBuild, wdCodeTree, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
+import { madeCodePieces } from "@/lib/build/placement";
 import type { NodeTree } from "@/lib/build/types";
 import { readerResults } from "@/lib/build/readerSteps";
 import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
@@ -38,7 +39,9 @@ import { resolveView } from "@/pages/site/compose/detailsView";
 import { sourceSessions } from "@/pages/site/compose/sourcesModel";
 import { TileEditDialog } from "@/pages/site/compose/TileEditDialog";
 
-import { ComposerList } from "./ConnectedGrouped";
+import ReaderMap from "@/pages/site/build/ReaderMap";
+
+import { ComposerList, stepsViewOf } from "./ConnectedGrouped";
 import type { DesignPageProps } from "./KitPages";
 
 const none = () => undefined;
@@ -92,7 +95,24 @@ export const WD_WINDOW_STATES = [
   "code-made",
   "code-manual-step",
   "code-manual",
+  // WD-14: the reader windows for code (a code prompt, code sent with a prompt, made code, code written by hand, code not shared).
+  "code-reader-prompt",
+  "code-reader-sent",
+  "code-reader-made",
+  "code-reader-manual",
+  "code-reader-private",
 ] as const;
+
+/** WD-14: two states that are no dialog: the List and the Map with Steps 3, 4 and 6 on them (`?window=code-list`, `?window=code-map`). */
+export const WD_PAGE_STATES = ["code-list", "code-map"] as const;
+
+/** WD-14: the node each reader state opens, on `wdCodeTree`; the private one is Step 4 with its lines kept back. */
+const CODE_READER_NODE: Record<string, string> = { "code-reader-prompt": WD_CODE_IDS.step4, "code-reader-sent": WD_CODE_IDS.router, "code-reader-made": WD_CODE_IDS.searchV2, "code-reader-manual": WD_CODE_IDS.deploy, "code-reader-private": WD_CODE_IDS.step4 };
+
+/** The code tree with Step 4's code not shared: its purpose and its reason stand in for the lines. */
+function privateStep4(tree: NodeTree[]): NodeTree[] {
+  return tree.map((node) => (node.id === WD_CODE_IDS.step4 ? { ...node, payload: { ...(node.payload as Record<string, unknown>), source: "", shared: "none", not_shared_reason: "private", purpose: "Keeps the ticket filter in step with the saved search." } } : node));
+}
 
 /** WD-13: the node each of the code states opens, on `wdCodeTree`. */
 const CODE_STATE_NODE: Record<string, string> = { "code-sent": WD_CODE_IDS.router, "code-made": WD_CODE_IDS.searchV2, "code-manual-step": WD_CODE_IDS.step6, "code-manual": WD_CODE_IDS.deploy };
@@ -102,13 +122,20 @@ export function WdWindow({ state }: { state: string }) {
   const long = state.endsWith("-long");
   const old = state === "dataset-old-reader";
   const codeNode = CODE_STATE_NODE[state];
-  const { tree, steps, groups } = useMemo(() => wdBuild(codeNode ? wdCodeTree() : old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old, codeNode]);
+  const readerNode = CODE_READER_NODE[state];
+  const { tree, steps, groups, making } = useMemo(() => wdBuild(readerNode || state === "code-list" || state === "code-map" ? (state === "code-reader-private" ? privateStep4(wdCodeTree()) : wdCodeTree()) : codeNode ? wdCodeTree() : old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old, codeNode, readerNode, state]);
   const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const session = groupKey(groups[0]);
   const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];
   let body: ReactNode = null;
-  if (codeNode) {
+  if (readerNode) {
+    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} open={refTo({ kind: "node", id: readerNode })} onClose={none} onGo={none} audience="reader" built={madeCodePieces(tree, steps)} />;
+  } else if (state === "code-list") {
+    body = <ComposerList steps={steps} groups={groups} making={making} phone={false} selectedId={null} tree={tree} names={WD_NAMES} />;
+  } else if (state === "code-map") {
+    body = <ReaderMap view={stepsViewOf(tree, making)} announce={none} onRead={none} />;
+  } else if (codeNode) {
     const view = resolveView({ selectedId: codeNode, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
     body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} names={WD_NAMES} onNavigate={none} /> : null;
   } else if (state === "code-where")

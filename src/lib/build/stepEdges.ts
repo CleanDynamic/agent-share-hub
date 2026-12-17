@@ -4,6 +4,7 @@
    (`fileInk(order, theme)`), because it depends on the theme. */
 
 import type { EdgeTab } from "./edgeStack";
+import { sameFileOf } from "./codeReader";
 import { KIND_NAME, kindNameOf, stepLabel, stepTitle, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
 import { stepsNote } from "./stepsNote";
@@ -82,8 +83,14 @@ export function takenOrderOf(ctx: EdgeContext): Map<string, number> {
   const known = orders.get(ctx.steps);
   if (known) return known;
   const order = new Map<string, number>();
+  // WD-14 (Decision 18): the versions of one file share a colour, so they read as one file across steps.
+  const same = sameFileOf(ctx.steps);
+  const places = new Map<string, number>();
   const take = (id: string) => {
-    if (!order.has(id)) order.set(id, order.size);
+    if (order.has(id)) return;
+    const root = same(id);
+    if (!places.has(root)) places.set(root, places.size);
+    order.set(id, places.get(root) as number);
   };
   for (const one of everyStep(ctx.steps)) {
     for (const use of one.uses) if (tabOfUse(use, one, ctx)) take(use.node_id);

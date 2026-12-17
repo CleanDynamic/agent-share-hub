@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildSteps, type Step } from "./graph";
-import { counted, footerFactsOf, typeLineOf } from "./tileLines";
+import { codeMonoLineOf, counted, footerFactsOf, typeLineOf } from "./tileLines";
 import type { NodeTree } from "./types";
 
 let seq = 0;
@@ -31,8 +31,10 @@ describe("the type line", () => {
   });
 
   it("counts a code tile's lines the way its well does: a trailing newline is not a line", () => {
-    expect(typeLineOf(step({ type: "code", payload: { source: "a\nb\n", language: "ts" } }))).toBe("Code · TypeScript · 2 lines");
-    expect(typeLineOf(step({ type: "code", payload: { source: "a\nb", language: "ts" } }))).toBe("Code · TypeScript · 2 lines");
+    // WD-14: the type line names the place ("Code prompt" at the top of a session); the language and length are the mono line's.
+    expect(typeLineOf(step({ type: "code", payload: { source: "a\nb\n", language: "ts" } }))).toBe("Code prompt");
+    expect(codeMonoLineOf(step({ type: "code", payload: { source: "a\nb\n", language: "ts" } }))).toBe("TypeScript · 2 lines");
+    expect(codeMonoLineOf(step({ type: "code", payload: { source: "a\nb", language: "ts" } }))).toBe("TypeScript · 2 lines");
   });
 
   it("adds what is known to a repository and a dataset", () => {

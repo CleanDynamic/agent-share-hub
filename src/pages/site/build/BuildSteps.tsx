@@ -26,7 +26,7 @@ import { pieceHash } from "@/lib/build/addresses";
 import { Link } from "react-router-dom";
 import { Notepad, countLine } from "@/components/brand/Notepad";
 import { CodeLines } from "@/components/code/CodeLines";
-import { CodePartLine } from "../compose/CodePartLine";
+import { CodeMonoLine, CodePartLine } from "../compose/CodePartLine";
 import { SessionJump, jumpTo, useCurrentSession } from "@/components/build/SessionJump";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { Segmented } from "@/components/brand/Segmented";
@@ -201,8 +201,10 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     visit(steps);
     // SW-05: a piece a session built opens its window like any step.
     visit((view.built ?? []).map((piece) => piece.entry));
+    // WD-14: the code a step made opens its window too.
+    visit((view.madeCode ?? []).map((piece) => piece.entry));
     return out;
-  }, [steps, view.built]);
+  }, [steps, view.built, view.madeCode]);
   /* Prompt 22: the Map is offered on a phone too, read only, in a well that pans and zooms. */
   const map = lens === "map" && view.mapAvailable;
   return { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map };
@@ -484,8 +486,8 @@ function SentWithTile({ entry, ctx }: { entry: ReaderStep; ctx: Ctx }) {
           <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{[TILE_KIND[step.kind] ?? step.kind, name].filter(Boolean).join(" · ")}</span>
           {step.kind === "code" ? (
             <>
+              <CodeMonoLine step={step} />
               <CodePartLine step={step} />
-              <CodeLines text={step.text} compact testId="code-lines" label={`${name ?? "Code"} text`} />
             </>
           ) : step.text ? (
             <StepText step={step} indent={0} onRead={() => ctx.read(step.id)} />
@@ -587,7 +589,7 @@ export const MAP_HINT_COPY = {
 
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   /** WD-00 follow-up: what each session built, so a built piece opens its window as a step does. */
-  const builtPieces = useMemo(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built]);
+  const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
   const { steps } = view;
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;

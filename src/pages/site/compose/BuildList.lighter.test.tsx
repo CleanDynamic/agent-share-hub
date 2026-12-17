@@ -117,7 +117,7 @@ describe("every tile, with every optional field empty (CA-15 P10)", () => {
     const says = (kind: string) => typeLine(cards().find((el) => el.getAttribute("data-kind") === kind) as HTMLElement)?.textContent;
     expect(says("prompt")).toBe("Prompt");
     expect(says("manual")).toBe("Manual step · Another tool");
-    expect(says("code")).toBe("Code · TypeScript · 1 line");
+    expect(says("code")).toBe("Code prompt"); // WD-14
     expect(says("check")).toBe("Check");
     expect(says("tool")).toBe("Tool");
     expect(says("system_prompt")).toBe("System prompt · Applies to 1 prompt");
@@ -168,7 +168,8 @@ describe("every tile, with every optional field given (CA-15 P10)", () => {
   it("shows at most two lines of the thing itself in the body", () => {
     show(full());
     const code = cards().find((el) => el.getAttribute("data-kind") === "code") as HTMLElement;
-    expect(within(code).getByTestId("code-gutter-numbers").textContent).toBe("1\n2\n3");
+    expect(within(code).queryByTestId("code-lines")).toBeNull(); // WD-14: a code tile shows one mono line, never the code
+    expect(within(code).getByTestId("code-mono-line")).toBeTruthy();
     const manual = cards().find((el) => el.getAttribute("data-kind") === "manual") as HTMLElement;
     expect(within(manual).getByTestId("manual-lines").querySelectorAll("li")).toHaveLength(2);
     const decision = cards().find((el) => el.getAttribute("data-kind") === "decision") as HTMLElement;
@@ -178,7 +179,6 @@ describe("every tile, with every optional field given (CA-15 P10)", () => {
   it("puts the one link of each tile in its footer: Show all lines, Show all steps, Show prompts, Show agents", () => {
     show(full());
     const link = (kind: string, name: string) => within(cards().find((el) => el.getAttribute("data-kind") === kind) as HTMLElement).getByRole("button", { name });
-    expect(link("code", "Show all 5 lines").closest('[data-testid="tile-footer"]')).toBeTruthy();
     expect(link("manual", "Show all steps").closest('[data-testid="tile-footer"]')).toBeTruthy();
     const team = (document.querySelector('[data-testid="step-card"][data-kind="team"]') as HTMLElement);
     expect(within(team).getByRole("button", { name: "Show agents" }).closest('[data-testid="tile-footer"]')).toBeTruthy();

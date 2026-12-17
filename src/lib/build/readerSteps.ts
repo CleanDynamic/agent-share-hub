@@ -15,6 +15,7 @@ import { projectFileOf, toolFor } from "@/lib/tools/registry";
 import { EVIDENCE_NODE_TYPES } from "./cover";
 import {
   AGENT_TYPE,
+  CODE_TYPE,
   FILE_TYPE,
   MANUAL_STEP_TYPE,
   RESULT_TYPE,
@@ -43,7 +44,7 @@ import {
 } from "./graph";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
-import { builtBySession, setupEntriesOf } from "./placement";
+import { builtBySession, madeCodePieces, setupEntriesOf } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -416,6 +417,12 @@ function readFiles(
           madeIn: maker ? { stepId: maker.id, number: maker.number } : null,
         });
       }
+      // WD-14: code a step made is a made file: "Made in step 3 · used in step 5", as for a file. No size and no download.
+      if (node.type === CODE_TYPE && madeByOf(node)) {
+        const madeBy = madeByOf(node);
+        const maker = madeBy ? steps.get(madeBy) : undefined;
+        files.set(node.id, { id: node.id, name: text(node, "filename") ?? text(node, "title") ?? "Code", mediaId: null, bytes: null, size: null, download: null, madeBy, madeIn: maker ? { stepId: maker.id, number: maker.number } : null });
+      }
       visit(node.children ?? []);
     }
   };
@@ -778,6 +785,12 @@ export interface ReaderBuilt {
 export function readerBuilt(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
   const context = contextFor(tree, making, media);
   return [...builtBySession(tree, context.topSteps).values()].flat().map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
+}
+
+/** WD-14: the code each step made, as the reader gets it: it opens a window, and no List or Map draws it. */
+export function readerMadeCode(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
+  const context = contextFor(tree, making, media);
+  return madeCodePieces(tree, context.topSteps).map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
 }
 
 /** SV-27 P6: every setup as the reader gets it, by owner: a session's key, or `agent:<id>` for an agent's own setup. */

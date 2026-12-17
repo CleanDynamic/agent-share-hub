@@ -66,7 +66,7 @@ describe("StepTile: the List's tile on the map", () => {
     const code = fixture.steps.find((step) => step.id === "c5") as Step;
     const { rerender } = render(<StepTile tile={{ step: code }} steps={fixture.steps} badge="S2·2" />);
     expect(screen.getByTestId("step-card")).toHaveTextContent("S2·2");
-    expect(screen.getByTestId("code-lines")).toBeInTheDocument();
+    expect(screen.getByTestId("code-mono-line")).toBeInTheDocument(); // WD-14: a code tile is its mono line, whatever parts are shown
     rerender(<StepTile tile={{ step: code }} steps={fixture.steps} show={["settings"]} />);
     expect(screen.queryByTestId("code-lines")).toBeNull();
     const prompt = fixture.steps[0];

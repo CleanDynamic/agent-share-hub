@@ -125,7 +125,7 @@ describe("Parts 2 and 3: one selection, both ways, and the light", () => {
     expect(light()).toBe("");
     expect(button("Claude Code").getAttribute("aria-pressed")).toBe("false");
     const lit = within(screen.getByTestId("build-need")).getAllByTestId("need-row").filter((one) => one.getAttribute("data-lit")).map((one) => one.querySelector("span span")?.textContent);
-    expect(lit).toEqual(["Claude Code", "iht-rules-2026-27.md", "estates-clean.csv"]);
+    expect(lit).toEqual(["Claude Code", "iht-rules-2026-27.md", "estates-clean.csv", "src/engine/iht.ts"]);
     // A row picked lets go of the step.
     press("Gemini");
     expect(document.querySelector('[data-testid="step-card"][data-selected="true"]')).toBeNull();

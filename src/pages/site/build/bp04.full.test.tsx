@@ -102,13 +102,11 @@ describe("Part 1: Show all and Show less", () => {
     expect(within(card("d1")).getByTestId("dataset-structure").style.textOverflow).toBe("clip");
   });
 
-  it("shows code in full: every line, and no Show all <n> lines", () => {
+  it("shows no code on a code tile (WD-14): one mono line, whatever is shown in full, and no Show all <n> lines", () => {
     mount();
     openSession();
-    expect(within(card("c1")).getByTestId("code-lines").textContent?.split("\n")).toHaveLength(3);
-    expect(within(card("c1")).getByText("Show all 6 lines")).toBeTruthy();
-    fireEvent.click(showAll("c1"));
-    expect(within(card("c1")).getByTestId("code-lines").textContent).toBe(CODE);
+    expect(within(card("c1")).queryByTestId("code-lines")).toBeNull();
+    expect(within(card("c1")).getByTestId("code-mono-line")).toBeTruthy();
     expect(within(card("c1")).queryByText("Show all 6 lines")).toBeNull();
   });
 

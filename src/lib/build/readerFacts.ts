@@ -81,9 +81,8 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Setup steps", lines: extras.setup ?? [] });
     add({ label: "Alternatives", lines: extras.alternatives ?? [] });
   } else if (step.kind === "code") {
-    const tool = str(raw.tool);
+    // WD-14 (Decision 21): harness, model and prompt come from where the code sits; a reader is not told "Generated with".
     add({ label: "File path", text: str(raw.filename), mono: true });
-    add({ label: "Generated with", text: joined(tool ? (toolName(tool) ?? tool) : null, str(raw.model)) });
   } else if (step.kind === "system_prompt") {
     const facts = systemPromptOf(raw);
     add({ label: "Model", text: str(raw.model) });

@@ -1035,10 +1035,12 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
     // SW-03 P4: a tile moved between steps is said once, as a move.
     if (movedIds.has(change.node_id)) continue;
     const label = named?.draft[change.node_id];
+    // WD-14: code is named by its file and the step it sits in or was made by: "Changed Search.tsx in Step 3".
+    const where = change.type === "code" ? codeStepOf(places?.draft[change.node_id]) : null;
     lines.push({
       kind: "changed",
       key: `changed:${change.node_id}`,
-      text: label ? `Changed ${label}` : changedText(change, places?.draft[change.node_id]),
+      text: label ? (where ? `Changed ${label} in Step ${where}` : `Changed ${label}`) : changedText(change, places?.draft[change.node_id]),
     });
   }
 
@@ -1108,6 +1110,9 @@ const NEW_KEY_TEXT: Readonly<Record<string, (name: string) => string>> = {
   preparation: () => "Changed how the dataset was prepared",
   sample_public: () => "Changed whether the dataset's sample rows are shown",
 };
+
+/** The step a piece of code sits in: "3" for "3.2", the step itself for a code prompt ("4"); null when nobody numbered it. */
+const codeStepOf = (number: string | undefined): string | null => (number ? (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : number) : null);
 
 /** "2" for "2.3". */
 const parentOf = (number: string): string => number.slice(0, number.lastIndexOf("."));

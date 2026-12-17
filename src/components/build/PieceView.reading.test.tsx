@@ -29,10 +29,11 @@ const draw = () =>
 afterEach(() => cleanup());
 
 describe("PieceView while the build is read", () => {
-  it("draws the saved copy whole, with a code step's lines, and does not say it is gone", () => {
+  it("draws the saved copy whole, with a code step's mono line (WD-14: never its code), and does not say it is gone", () => {
     reading.current = { state: "loading", view: null, published: false, build: null };
     draw();
-    expect(screen.getByTestId("piece-view").textContent).toContain("score = 0");
+    expect(screen.getByTestId("piece-view").textContent).toContain("1 line");
+    expect(screen.getByTestId("piece-view").textContent).not.toContain("score = 0");
     expect(screen.queryByTestId("piece-view-gone")).toBeNull();
   });
 

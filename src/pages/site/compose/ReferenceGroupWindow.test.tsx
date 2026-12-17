@@ -76,7 +76,7 @@ describe("the blocks", () => {
     expect(within(body).getByRole("button", { name: "Change…" })).toBeTruthy();
     expect(within(body).getByTestId("group-components").textContent).toContain("Components3");
     expect(members()).toEqual(["session:typed-0b1c2d3e-0000-4000-8000-0000000000a2", "node:rf-c4", "node:rf-k5"]);
-    expect([...body.querySelectorAll("[data-sortable]")].map((row) => row.textContent)).toEqual(["S2Session 2Session", "4Send the linkCode", "5Link opens onceCheck"]);
+    expect([...body.querySelectorAll("[data-sortable]")].map((row) => row.textContent)).toEqual(["S2Session 2Session", "4Send the linkCode prompt", "5Link opens onceCheck"]);
     expect(within(body).getByTestId("group-linked").textContent).toContain("Linked text · 1 of 1");
     expect(within(body).getByTestId("group-linked-words").textContent).toBe("Signing in by email link");
   });
