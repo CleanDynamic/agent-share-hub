@@ -179,7 +179,7 @@ describe("Analytics on builds", () => {
     const section = await screen.findByTestId("needs-you");
     expect(within(section).getByRole("heading", { name: "Needs you" })).toBeTruthy();
     const lines = within(section).getAllByTestId("needs-you-line").map((line) => line.textContent);
-    expect(lines).toEqual(["Build 43 posts still open"]);
+    expect(lines).toEqual(["Build 43 requests for help"]);
   });
 
   it("leaves Needs you out entirely when nothing needs the builder", async () => {

@@ -1452,9 +1452,8 @@ export const CA03_FILES: readonly string[] = [
   "src/lib/build/ux08.p4.test.ts",
   "src/pages/site/compose/StillOpenTile.tsx",
   "src/pages/site/compose/ux08.p1.tile.test.tsx",
-  "src/lib/openbuilds/stillOpen.ts",
   "src/lib/openbuilds/stillOpenMarks.ts",
-  "src/lib/openbuilds/stillOpen.test.ts",
+  "src/lib/openbuilds/stillOpenMarks.test.ts",
   // UX-09
   "src/pages/site/build/ux09.p1.test.tsx",
   "src/pages/site/build/ux09.p2.test.tsx",
