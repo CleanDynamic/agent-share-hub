@@ -221,3 +221,93 @@ export function wdBuild(tree: NodeTree[] = wdTree()): { tree: NodeTree[]; steps:
   const groups = sessionGroups(steps, wdMaking.sessions, wdMaking.session_tools ?? {}, sessionsMetaOf(wdMaking), sessionOrderOf(wdMaking), storedWorkstreamsOf(wdMaking));
   return { tree, steps, groups, making: wdMaking };
 }
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+ * WD-11 Part 4: the four places code sits, as `design/reference/code/pictures/` draws them. Opt in (`wdCodeTree`): the nine-step
+ * build above keeps its kinds, so every earlier WD test reads it as it did.
+ *
+ *   Step 1  a prompt that made Search.tsx version 1 (made code, `made_by`)
+ *   Step 3  a prompt with router.ts sent with it from the repository (3.2, `repo_ref`), and Search.tsx version 2 made by it
+ *           (3.3, `based_on` version 1, changed by a person)
+ *   Step 4  a code prompt: part of Search.tsx, and the question that asked for it
+ *   Step 6  a manual step holding deploy.sh, written by hand (6.1)
+ * ------------------------------------------------------------------------------------------------------------------------- */
+
+export const WD_CODE_IDS = {
+  step1: "c1",
+  searchV1: "c2",
+  step2: "c3",
+  step3: "c4",
+  router: "c5",
+  searchV2: "c6",
+  step4: "c7",
+  step5: "c8",
+  step6: "c9",
+  deploy: "c10",
+} as const;
+
+export function wdCodeTree(): NodeTree[] {
+  const id = WD_CODE_IDS;
+  return [
+    node(id.step1, "prompt", { text: "Add a search box to the ticket list.", tool: "claude-code", model: "Opus 5.5" }, 1, "Add search"),
+    node(id.searchV1, "code", { source: "export function Search() {\n  return <input placeholder=\"Search\" />;\n}", language: "tsx", filename: "Search.tsx", made_by: id.step1 }, 2, "Search.tsx"),
+    node(id.step2, "prompt", { text: "Explain how the ticket list loads.", tool: "claude-code", model: "Opus 5.5" }, 3, "Explain loading"),
+    node(
+      id.step3,
+      "prompt",
+      { text: "Route the search by subject, and make the box filter as you type.", tool: "claude-code", model: "Opus 5.5" },
+      4,
+      "Route the search",
+      [
+        node(
+          id.router,
+          "code",
+          {
+            source: "export function route(subject: string): string {\n  return /refund/i.test(subject) ? \"billing\" : \"product\";\n}",
+            language: "ts",
+            filename: "router.ts",
+            purpose: "The current router, so the new search can reuse its rules.",
+            scope: "whole",
+            repo_ref: { repo: "owner/support-bot", path: "src/router.ts", commit: "a1b2c3d" },
+          },
+          1,
+          "router.ts",
+          [],
+          id.step3,
+        ),
+      ],
+    ),
+    node(
+      id.searchV2,
+      "code",
+      {
+        source: "export function Search({ onChange }: { onChange: (q: string) => void }) {\n  return <input placeholder=\"Search\" onChange={(e) => onChange(e.target.value)} />;\n}",
+        language: "tsx",
+        filename: "Search.tsx",
+        made_by: id.step3,
+        based_on: id.searchV1,
+        earlier_effect: "replaces",
+        changed_after: "person",
+        changed_note: "Renamed the prop.",
+      },
+      5,
+      "Search.tsx",
+    ),
+    node(
+      id.step4,
+      "code",
+      { source: "const hits = tickets.filter((t) => t.subject.includes(q));", language: "tsx", filename: "Search.tsx", scope: "part", ask: "Why does this filter ignore case?", session: WD_S },
+      6,
+      "Search.tsx",
+    ),
+    node(id.step5, "prompt", { text: "Write the release note.", tool: "claude-code", model: "Opus 5.5" }, 7, "Release note"),
+    node(
+      id.step6,
+      "manual_step",
+      { tool: "terminal", text: "Deployed the build to staging." },
+      8,
+      "Deploy to staging",
+      [node(id.deploy, "code", { source: "#!/usr/bin/env bash\nset -euo pipefail\nnpm run build\nnetlify deploy --dir=dist", language: "bash", filename: "deploy.sh" }, 1, "deploy.sh", [], id.step6)],
+    ),
+  ];
+}

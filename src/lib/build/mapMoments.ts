@@ -243,7 +243,7 @@ export interface MapPlacement<S extends MapStepIn = MapStepIn> {
   /** Session key to its number, the one the List shows (`numberSessions`, as `sessionGroups` numbers them). */
   sessionNumbers: ReadonlyMap<string, number>;
   /** What placement was made from, so a move can place again. */
-  from: { steps: readonly S[]; making: unknown; madeBy: ReadonlyMap<string, string> };
+  from: { steps: readonly S[]; making: unknown; madeBy: ReadonlyMap<string, string>; named?: ReadonlyMap<string, string> };
 }
 
 /**
@@ -275,15 +275,19 @@ const nameOf = (step: MapStepIn | undefined): string => step?.title ?? step?.def
  *
  * Keys naming no tile (an output, or a step inside another) are ignored.
  */
-export function placeSteps<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy: ReadonlyMap<string, string> = new Map()): MapPlacement<S> {
-  return place(steps, making, madeBy, mapMomentsOf(making));
+export function placeSteps<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy: ReadonlyMap<string, string> = new Map(), named: ReadonlyMap<string, string> = new Map()): MapPlacement<S> {
+  return place(steps, making, madeBy, mapMomentsOf(making), named);
 }
 
-function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeByIn: ReadonlyMap<string, string>, moments: Readonly<Record<string, number>>): MapPlacement<S> {
+/**
+ * `named` is output id to name for an output that is not a step: WD-11 (Decision 20) made code a step made is its maker's output like a
+ * file, so `buildSteps` no longer lists it, and the Map draws it on its maker's tile by the name given here.
+ */
+function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeByIn: ReadonlyMap<string, string>, moments: Readonly<Record<string, number>>, named: ReadonlyMap<string, string> = new Map()): MapPlacement<S> {
   const list = Array.isArray(steps) ? steps.filter((s): s is S => Boolean(s) && typeof s.id === "string") : [];
   const byStep = new Map(list.map((s) => [s.id, s]));
   const withMap = mapWithOf(making);
-  const madeBy = new Map([...madeByIn].filter(([out, by]) => byStep.has(out) && byStep.has(by) && out !== by && !madeByIn.has(by)));
+  const madeBy = new Map([...madeByIn].filter(([out, by]) => (byStep.has(out) || named.has(out)) && byStep.has(by) && out !== by && !madeByIn.has(by)));
   const sentWith = new Map(Object.entries(withMap).filter(([id, host]) => byStep.has(id) && byStep.has(host) && !madeBy.has(host) && !withMap[host]));
   const isTile = (s: S) => !madeBy.has(s.id) && !sentWith.has(s.id) && s.kind !== "repo";
 
@@ -300,7 +304,7 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
       step: s,
       moment,
       session,
-      outputs: list.filter((o) => madeBy.get(o.id) === s.id).map((o) => ({ id: o.id, name: nameOf(o) })),
+      outputs: [...list.filter((o) => madeBy.get(o.id) === s.id).map((o) => ({ id: o.id, name: nameOf(o) })), ...[...named].filter(([id]) => !byStep.has(id) && madeBy.get(id) === s.id).map(([id, name]) => ({ id, name }))],
       sentWith: list.filter((o) => sentWith.get(o.id) === s.id).map((o) => o.id),
       inputs: [...new Set((Array.isArray(s.uses) ? s.uses : []).map((u) => u?.node_id).filter((id): id is string => typeof id === "string" && madeBy.has(id) && madeBy.get(id) !== s.id))],
       floor: { at: 1, why: null, stepNumber: 0 },
@@ -353,7 +357,7 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
     const holder = f?.step ? placedById.get(f.step) : undefined;
     p.floor = f?.why && holder ? { ...f, at: holder.moment + 1, stepNumber: holder.moment } : { at: 1, why: null, stepNumber: 0 };
   }
-  return { list: out, byId: placedById, madeBy, order, sessionNumbers: sessionNumbersOf(list, making), from: { steps: list, making, madeBy: madeByIn } };
+  return { list: out, byId: placedById, madeBy, order, sessionNumbers: sessionNumbersOf(list, making), from: { steps: list, making, madeBy: madeByIn, named } };
 }
 
 /**
@@ -406,7 +410,7 @@ export function moveStep<S extends MapStepIn>(placed: MapPlacement<S>, id: strin
   // A row of its own above the first is made by moving every other tile down one, since no row sits above 1.
   const lift = target < 1 ? 1 : 0;
   const moments = Object.fromEntries(placed.list.map((p) => [p.step.id, (p.step.id === id ? target : p.moment) + lift]));
-  const again = Object.fromEntries(place(placed.from.steps, placed.from.making, placed.from.madeBy, moments).list.map((p) => [p.step.id, p.moment]));
+  const again = Object.fromEntries(place(placed.from.steps, placed.from.making, placed.from.madeBy, moments, placed.from.named).list.map((p) => [p.step.id, p.moment]));
   // The one check that turns the move off also gives its note, so the button and the note never disagree.
   if (placed.list.every((p) => again[p.step.id] === p.moment)) {
     // OPEN: Later also does nothing for a step alone on its row when every step on the row below must come after it (IHT's

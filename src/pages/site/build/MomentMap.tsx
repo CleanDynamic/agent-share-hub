@@ -165,7 +165,9 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     for (const file of view.map.files) if (file.madeBy && !out.has(file.id)) out.set(file.id, file.madeBy);
     return out;
   }, [view.madeBy, view.map.files]);
-  const placed = useMemo(() => placeSteps(steps, making, madeBy), [steps, making, madeBy]);
+  // WD-11: made code is its step's output, not a step; the build's files carry its name.
+  const outputNames = useMemo(() => new Map(view.map.files.filter((file) => file.name).map((file) => [file.id, file.name])), [view.map.files]);
+  const placed = useMemo(() => placeSteps(steps, making, madeBy, outputNames), [steps, making, madeBy, outputNames]);
   const meta = useMemo(() => sessionsMetaOf(making), [making]);
   const parts = useMemo(() => storedWorkstreamsOf(making), [making]);
   const boxes = useMemo(() => mapBoxesOf(making), [making]);

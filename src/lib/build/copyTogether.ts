@@ -7,7 +7,7 @@
 
 import { attachBlock, sentLine, sentModelOf } from "./attachments";
 import { bracketed } from "./changes";
-import { KIND_NAME, stepTitle, type Step } from "./graph";
+import { kindNameOf, stepTitle, type Step } from "./graph";
 import { originNote } from "./promptOrigin";
 
 /** A code fence longer than any run of backticks inside the text, so the text appears whole. */
@@ -69,4 +69,4 @@ export function copyTogether(step: Step): string {
 }
 
 /** SW-03 P3: "Dataset · tickets.csv", the head a tile sent with a step copies under. */
-export const kindLine = (tile: Step): string => `${KIND_NAME[tile.kind]} · ${tile.kind === "repo" && tile.repo?.url ? tile.repo.url : stepTitle(tile)}`;
+export const kindLine = (tile: Step): string => `${kindNameOf(tile)} · ${tile.kind === "repo" && tile.repo?.url ? tile.repo.url : stepTitle(tile)}`;

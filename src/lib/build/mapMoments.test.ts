@@ -139,11 +139,14 @@ const movedTo = (move: MapMove): Record<string, number> => {
 const fixture = (name: MapVisualiserName) => {
   const one = MAP_VISUALISER_BUILDS[name];
   const steps = buildSteps(nestNodes(one.nodes as never));
-  return { steps, making: one.build.making, madeBy: madeByOfNodes(one.nodes as never) };
+  return { steps, making: one.build.making, madeBy: madeByOfNodes(one.nodes as never), named: codeNamesOf(one.nodes as never) };
 };
+/** WD-11: code a step made is its output, not a step, so the Map is told its name (the page reads it from the build's files). */
+const codeNamesOf = (nodes: readonly { id: string; type: string; parent_id?: string | null; title?: string | null; payload?: unknown }[]) =>
+  new Map(nodes.filter((n) => n.type === "code" && !n.parent_id && (n.payload as { made_by?: string })?.made_by).map((n) => [n.id, ((n.payload as { filename?: string })?.filename ?? n.title ?? "") as string]));
 const placedOf = (name: MapVisualiserName) => {
-  const { steps, making, madeBy } = fixture(name);
-  return placeSteps(steps, making, madeBy);
+  const { steps, making, madeBy, named } = fixture(name);
+  return placeSteps(steps, making, madeBy, named);
 };
 const rowsByTitle = (name: MapVisualiserName) => Object.fromEntries(placedOf(name).list.map((p) => [p.step.title ?? p.step.defaultTitle, p.moment]));
 const byTitle = (name: MapVisualiserName, title: string) => {
