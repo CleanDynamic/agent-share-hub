@@ -39,6 +39,10 @@ export const NOTIFICATION_KEYS = [
   { key: "post_pinned", tells: "Your post or reply was pinned", since: "20261107160000_ux04_notifications" },
   // CM-05, 20261216120000_cm05_answer_note
   { key: "reply_helped", tells: "The person who started a post said your reply helped", since: "20261216120000_cm05_answer_note" },
+  // CM-09, 20261218120000_cm09_follow
+  { key: "post_suggestion", tells: "Someone suggested an edit to a step of yours in a reply", since: "20261218120000_cm09_follow" },
+  { key: "post_suggestion_used", tells: "The builder used the edit you suggested in a reply", since: "20261218120000_cm09_follow" },
+  { key: "post_answered", tells: "A post you follow was marked answered, or that was undone", since: "20261218120000_cm09_follow" },
 ] as const satisfies ReadonlyArray<NotificationKey>;
 
 export type NotificationKeyName = (typeof NOTIFICATION_KEYS)[number]["key"];

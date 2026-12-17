@@ -20,11 +20,15 @@ import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { listMySpaces, listPostCards, listRecentPostTimes } from "@/lib/openbuilds";
+import { listWaitingForFirstReply, listYourThreads } from "@/lib/openbuilds/follows";
+import { SITE_NAV } from "@/components/shell/siteNav";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { OpenBuildsFeedLoadingView } from "./OpenBuildsFeedFrame";
 import { OpenBuildsFeedView } from "./OpenBuildsFeedView";
-import { FEED_PAGE, feedKey, feedSearch, freshCount, mySpacesKey, readFeedAddress, readSeen, recentTimesKey } from "./openBuildsFeedModel";
+import { YourThreads } from "./YourThreads";
+import { waitingRowsOf, yourThreadsOf } from "./yourThreads";
+import { FEED_PAGE, feedKey, feedSearch, freshCount, mySpacesKey, readFeedAddress, readSeen, recentTimesKey, waitingKey, yourThreadsKey } from "./openBuildsFeedModel";
 import type { PostingWindow } from "./PostingWindows";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
@@ -54,6 +58,10 @@ export default function OpenBuildsFeedPage() {
   });
   const spaceIds = (mine.data ?? []).map((space) => space.id);
   const times = useQuery({ queryKey: recentTimesKey(spaceIds), queryFn: () => listRecentPostTimes(spaceIds), enabled: spaceIds.length > 0 });
+  /* CM-09: Your threads and Waiting for a first reply, beside the feed and never holding it. Null while following is not live: the
+     column is not drawn. */
+  const threads = useQuery({ queryKey: yourThreadsKey(viewerId), queryFn: listYourThreads, enabled: viewerId !== null });
+  const waiting = useQuery({ queryKey: waitingKey(spaceIds), queryFn: () => listWaitingForFirstReply(spaceIds), enabled: threads.data != null && spaceIds.length > 0 });
 
   /* G1: a read that never answers fails at READ_TIMEOUT_MS by itself, so the page keeps no timer of its own. A failed
      read is reported once, by the query client's global report (lib/errors/wire.ts). */
@@ -98,6 +106,7 @@ export default function OpenBuildsFeedPage() {
         ) : (
           <OpenBuildsFeedView
             signedIn={viewerId !== null}
+            right={threads.data ? <YourThreads threads={yourThreadsOf(threads.data, now)} waiting={waitingRowsOf(waiting.data ?? [], now)} notificationsTo={SITE_NAV.activity} /> : undefined}
             scope={address.scope}
             onScope={(scope) => move({ scope })}
             open={address.open}

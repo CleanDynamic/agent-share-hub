@@ -5,7 +5,7 @@
    the right in `--label`; the title 15/22 500; the line of the reply that shared it at 13 `--text2` in quotes; the relation at 13
    `--label`; then the actions as text links 16 apart: Open, View reply (one for each reply that shared it), Copy, Save, Add to a
    draft, Rebuild, Compare, each where it applies. Two columns 16 apart from 1024, one below. At the foot, under a line: "Have a step,
-   session or build to share?" and Attach work, which opens the reply box's menu. Line up steps stays under the cards until CM-08. */
+   session or build to share?" and Attach work, which opens the reply box's menu. */
 
 import type { CSSProperties, ReactNode } from "react";
 
@@ -54,12 +54,10 @@ export interface SharedWorkProps {
   rootId: string;
   /** Attach work at the foot: the reply box, with its menu open. */
   onAttach: () => void;
-  /** CM-08's Compare, when the page can open it. */
+  /** CM-08: Compare, on a suggested edit. */
   onCompare?: (postId: string, position: number) => void;
   /** Add to a draft for a step (the page's own button, which reads the reader's drafts). */
   renderAddToDraft?: (step: StepSource) => ReactNode;
-  /** Line up steps, under the cards, until CM-08 removes it. */
-  lineUp?: ReactNode;
 }
 
 function Card({ card, rootId, onCompare, renderAddToDraft }: { card: SharedCard; rootId: string } & Pick<SharedWorkProps, "onCompare" | "renderAddToDraft">) {
@@ -89,7 +87,7 @@ function Card({ card, rootId, onCompare, renderAddToDraft }: { card: SharedCard;
   );
 }
 
-export function SharedWork({ cards, rootId, onAttach, onCompare, renderAddToDraft, lineUp }: SharedWorkProps) {
+export function SharedWork({ cards, rootId, onAttach, onCompare, renderAddToDraft }: SharedWorkProps) {
   const two = useMinWidth(1024);
   return (
     <div data-columns={two ? 2 : 1}>
@@ -103,7 +101,6 @@ export function SharedWork({ cards, rootId, onAttach, onCompare, renderAddToDraf
           ))}
         </ol>
       )}
-      {lineUp}
       <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.line}`, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <p style={line(15, t.text2)}>{SHARED_WORK_COPY.wayIn}</p>
         <PostPrimary onClick={onAttach}>{SHARED_WORK_COPY.attach}</PostPrimary>

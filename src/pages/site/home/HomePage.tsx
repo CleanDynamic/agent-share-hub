@@ -41,6 +41,9 @@ import { listActivityFor } from "@/lib/feed/activity";
 import { getBuildFeed, type FeedItem, type PostFeedEntry } from "@/lib/feed/getBuildFeed";
 import { likePost, unlikePost } from "@/lib/openbuilds";
 import { readFeedTopics } from "@/lib/openbuilds/feedTopics";
+import { listYourThreads } from "@/lib/openbuilds/follows";
+import { yourThreadsKey } from "@/pages/site/openbuilds/openBuildsFeedModel";
+import { yourThreadsOf } from "@/pages/site/openbuilds/yourThreads";
 import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
@@ -221,6 +224,8 @@ export function HomePage() {
   /* UX-08 P3: Still open: the topics still waiting for a piece, from the reader's spaces (everyone's when signed out). One request,
      started with the rest of the first round; it waits only for the session check to say which. */
   const stillOpenScope: StillOpenScope = signedIn ? "spaces" : "everyone";
+  /* CM-09: Home's open-work panel becomes Your threads once following is live (null before the migration: today's panel stays). */
+  const threads = useQuery({ queryKey: yourThreadsKey(userId), queryFn: listYourThreads, enabled: userId !== null });
   const stillOpen = useQuery({
     queryKey: postKey("listPosts", stillOpenScope, "stillOpen", STILL_OPEN_SHOWN),
     queryFn: () => listPosts({ scope: stillOpenScope, stillOpen: true, limit: STILL_OPEN_SHOWN }),
@@ -513,6 +518,7 @@ export function HomePage() {
           endCards={(endCards.data?.builds ?? []).map((build) => ({ id: build.id, title: build.title, href: `/b2/${build.slug}`, facts: classificationFacts(build.classifiedAs).join(" · ") }))}
           requests={signedIn === null ? { status: "loading" } : publicLoadable(stillOpen, (page) => stillOpenRows(page.posts))}
           stillOpenScope={stillOpenScope}
+          threads={threads.data ? yourThreadsOf(threads.data, now) : undefined}
           published={loadable(signedIn, published, (result) => ({
             total: result.total,
             rows: result.rows.map((row) => ({ id: row.id, title: row.title, slug: row.slug, href: `/b2/${row.slug}`, published: row.published_at ? sessionDate(row.published_at, now) : "" })),

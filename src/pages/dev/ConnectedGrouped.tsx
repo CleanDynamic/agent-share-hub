@@ -25,8 +25,7 @@ import { Comments } from "@/components/social/Comments";
 import { WorkTile } from "@/components/social/CommentWork";
 import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tilesOf } from "@/components/post/postCardModel";
-import { LineUpTable } from "@/pages/site/openbuilds/LineUpSteps";
-import { lineUpOfFixture, payloadOf, rowsOf } from "@/dev/fixtures/lineUpFixture";
+import { payloadOf, rowsOf } from "@/dev/fixtures/lineUpFixture";
 import { tileView } from "@/dev/fixtures/detailsKinds";
 import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseTree, groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
 import { changeSet, serialiseChangeSet } from "@/lib/build/rebuild";
@@ -296,7 +295,6 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
   const older = row("e3", { ...person("ola", "Ola"), buildId: GROUPED_BUILD.id, nodeId: one.id, workKind: "quote", snapshot: before as unknown as Record<string, unknown>, body: "" });
   const saved: LibrarySavedItem = { id: "e2", kind: "step", buildId: GROUPED_BUILD.id, ref: one.id, snapshot: { ...snapshot, source: { buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, buildSlug: GROUPED_BUILD.slug, makerId: null, number: Number(one.number) } } as never, sourceVersion: null, note: null, savedAt: new Date(NOW - 3_600_000).toISOString(), lastUsedAt: new Date(NOW - 3_600_000).toISOString() };
   const strip = useMemo(() => tilesOf(rowsOf(tree, GROUPED_BUILD.id) as never, null).tiles, [tree]);
-  const lineUp = useMemo(lineUpOfFixture, []);
   /* SW-03a: `&link=g3` is Step 1.3's address on the build page, at the window's width. */
   const link = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("link") : null;
   if (link) return <TileLinkShot phone={phone} tree={tree} making={making} id={link} />;
@@ -331,12 +329,6 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
       <Place name="OpenBuilds post, step strip">
         <StepStripTiles tiles={strip} margin="0" />
       </Place>
-      {/* Line up steps is offered 760 wide and up (UX-06), so a phone has none. */}
-      {phone ? null : (
-        <Place name="Line up steps">
-          <LineUpTable lineUp={lineUp} />
-        </Place>
-      )}
       {/* SW-03a: the six pieces SW-03 left over. */}
       <FollowUpPlaces phone={phone} tree={tree} making={making} />
     </div>

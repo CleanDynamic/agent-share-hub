@@ -54,6 +54,9 @@ export const NOT_ANSWERED_KEY = "not-answered";
 export const SHOW_COPY = { all: "All posts", requests: "Requests for help", notAnswered: "Not answered" } as const;
 export const mySpacesKey = (viewerId: string | null) => postKey("listMySpaces", viewerId);
 export const recentTimesKey = (ids: readonly string[]) => postKey("listRecentPostTimes", ...ids);
+/** CM-09: the reader's threads, and the requests in their spaces waiting for a first reply. */
+export const yourThreadsKey = (viewerId: string | null) => postKey("listYourThreads", viewerId);
+export const waitingKey = (ids: readonly string[]) => postKey("listWaitingForFirstReply", ...ids);
 
 /** Posts a page. */
 export const FEED_PAGE = 20;
