@@ -61,6 +61,9 @@ import { sharedWorkOf } from "./sharedWork";
 import { CompareWindow } from "./CompareWindow";
 import { compareKey, compareOf, parseCompareKey } from "./compareModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
+import { markPostRead, readPostFollow, setPostFollow, type FollowLevel, type PostFollow } from "@/lib/openbuilds/follows";
+import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
+import { PostNotifications } from "./PostNotifications";
 import {
   postBuildOf,
   postExtrasKey,
@@ -110,7 +113,8 @@ export default function PostPage() {
 
   /* ── round 1, then round 2 ── */
 
-  const post = useQuery({ queryKey: postPageKey(id), queryFn: () => getPost(id), enabled: id.length > 0 });
+  /* CM-09 Part 4: new replies never move the page: the post is not read again on focus; a reply that arrives says "New replies". */
+  const post = useQuery({ queryKey: postPageKey(id), queryFn: () => getPost(id), enabled: id.length > 0, refetchOnWindowFocus: false });
   const thread = post.data ?? null;
   const extras = useQuery({ queryKey: postExtrasKey(id, viewerId), queryFn: () => readPostExtras(thread!, viewerId), enabled: thread !== null && !authLoading, placeholderData: keepPreviousData });
   const data = extras.data ?? EMPTY_EXTRAS;
@@ -234,6 +238,15 @@ export default function PostPage() {
   };
 
   const shown = thread ? withoutHidden(thread) : null;
+  /* CM-09 Part 3: the reader's level on this post, once following is live; opening it moves where Continue reading starts. */
+  const rootId = thread?.rootId ?? "";
+  const followKey = ["posts", "readPostFollow", rootId, viewerId] as const;
+  const followRead = useQuery({ queryKey: followKey, queryFn: () => readPostFollow(rootId), enabled: rootId.length > 0 && viewerId !== null && !authLoading, staleTime: 60_000 });
+  const followLive = followRead.data?.live === true;
+  useEffect(() => {
+    if (followLive && rootId) void markPostRead(rootId).catch((error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
+  }, [followLive, rootId]);
+  const fresh = useNewReplies(rootId, viewerId);
   const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
   /* CS-10: Answered, and the suggestions the builder took. Two columns the migration adds: until it is applied this reads `ready: false`
@@ -415,12 +428,50 @@ export default function PostPage() {
     return key && shown ? compareOf(shown, data.work, key.postId, key.position) : null;
   })();
 
+  /* CM-09 Part 3: change the level or Suggestions for my work at once; a refusal puts it back and says so. */
+  const changeFollow = async (change: { level?: FollowLevel; suggestions?: boolean }) => {
+    const was = followRead.data?.follow ?? null;
+    const next: PostFollow = { postId: rootId, level: was?.level ?? "direct", suggestions: was?.suggestions ?? true, reason: was?.reason ?? "followed", lastReadAt: was?.lastReadAt ?? null, createdAt: was?.createdAt ?? new Date().toISOString(), ...change };
+    qc.setQueryData(followKey, { live: true, follow: next });
+    try {
+      await setPostFollow(rootId, change, was);
+    } catch (error) {
+      qc.setQueryData(followKey, { live: true, follow: was });
+      refused(error, "setPostFollow", SAVE_FAILED);
+    }
+  };
+  const notifications =
+    followLive && viewerId ? (
+      <PostNotifications
+        level={followRead.data?.follow?.level ?? "direct"}
+        suggestions={followRead.data?.follow?.suggestions ?? true}
+        onLevel={(level) => void changeFollow({ level })}
+        onSuggestions={(suggestions) => void changeFollow({ suggestions })}
+      />
+    ) : undefined;
+  /* CM-09 Part 4: replies that arrived while the post is open, shown when the reader asks. */
+  const newReplies =
+    fresh.count > 0 ? (
+      <PostControl
+        data-testid="new-replies"
+        onClick={() => {
+          fresh.seen();
+          void qc.invalidateQueries({ queryKey: postPageKey(id) });
+          void qc.invalidateQueries({ queryKey: postExtrasKey(id, viewerId) });
+        }}
+      >
+        {LIVE_REPLIES_COPY.notice}
+      </PostControl>
+    ) : null;
+
   // The box stands where it was asked for; under a reply that is no longer drawn, it goes back to the foot.
   const at = replyAt !== "foot" && drawnIds(items).includes(replyAt) ? replyAt : "foot";
   const replyBox = shown
     ? {
         at,
         node: (
+          <>
+          {at === "foot" && newReplies ? <div style={{ marginBottom: 12 }}>{newReplies}</div> : null}
           <ReplyBox
             key={at}
             pageId={id}
@@ -439,6 +490,7 @@ export default function PostPage() {
               setAbout(null);
             }}
           />
+          </>
         ),
       }
     : undefined;
@@ -538,7 +590,7 @@ export default function PostPage() {
                 blockedAuthors,
                 branchHref: (replyId) => `?${postSearch(params, { reply: replyId, step: null }, defaultView).toString()}`,
               }}
-              side={{ space, shared: sideShared }}
+              side={{ space, shared: sideShared, notifications }}
             />
           {comparing ? (
             <CompareWindow

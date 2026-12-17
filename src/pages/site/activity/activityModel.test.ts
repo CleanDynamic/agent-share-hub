@@ -360,3 +360,12 @@ describe("CS-11 words and why-lines", () => {
     expect(countKinds([{ kind: "suggestion" }, { kind: "comment" }]).comment).toBe(2);
   });
 });
+
+describe("CM-09: why a post reached you", () => {
+  it("says it as the database wrote it, and falls back to the kind", () => {
+    expect(whyLineOf({ kind: "post_reply", target_type: "post", metadata: { why: "started" } })).toBe("You started this");
+    expect(whyLineOf({ kind: "post_reply", target_type: "post", metadata: { why: "replied" } })).toBe("You replied");
+    expect(whyLineOf({ kind: "post_mention", target_type: "post", metadata: { why: "mentioned" } })).toBe("You were mentioned");
+    expect(whyLineOf({ kind: "post_reply", target_type: "post", metadata: { why: "nonsense" } })).toBe(whyLineOf({ kind: "post_reply", target_type: "post" }));
+  });
+});

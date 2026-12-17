@@ -90,7 +90,8 @@ export interface PostViewProps {
   answerNote?: ReactNode;
   /** CM-07: Shared work, drawn when `tab` is shared. */
   sharedWork?: ReactNode;
-  side: { space: PostSideSpace | null; shared: readonly PostSideShared[] };
+  /** CM-09: Notifications sits between the space and Shared work. Absent: not drawn (signed out, or before the migration). */
+  side: { space: PostSideSpace | null; shared: readonly PostSideShared[]; notifications?: ReactNode };
 }
 
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0, ...extra });
@@ -129,7 +130,7 @@ function SharedRow({ row }: { row: PostSideShared }) {
   );
 }
 
-function SideColumn({ space, shared }: PostViewProps["side"]) {
+function SideColumn({ space, shared, notifications }: PostViewProps["side"]) {
   return (
     <>
       {space ? (
@@ -154,6 +155,7 @@ function SideColumn({ space, shared }: PostViewProps["side"]) {
           </div>
         </section>
       ) : null}
+      {notifications ?? null}
       {shared.length > 0 ? (
         <section aria-label="Shared work in this post" style={{ display: "flex", flexDirection: "column" }}>
           <SectionHead title={`${SHARED_WORK_COPY.side} · ${shared.length}`} headingLevel={2} />
@@ -244,7 +246,7 @@ export function PostView(view: PostViewProps) {
     </div>
   );
 
-  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} shared={phone && tab === "shared" ? [] : view.side.shared} />} />;
+  return <OpenBuildsColumns testId="openbuilds-post" sideLabel="About this post" main={main} side={<SideColumn space={phone ? null : view.side.space} shared={phone && tab === "shared" ? [] : view.side.shared} notifications={view.side.notifications} />} />;
 }
 
 export default PostView;

@@ -111,6 +111,10 @@ export const POST_NOTIFICATION_MESSAGES = {
   post_started: "started a post from your build",
   /** CM-05: the starter chose this reply as one that helped (20261216120000_cm05_answer_note.sql). */
   reply_helped: "said your reply helped",
+  /** CM-09 (20261218120000_cm09_follow.sql): a reply's suggested edit, its use, and Answered, to the people who hear them. */
+  post_suggestion: "suggested an edit to your step",
+  post_suggestion_used: "used your suggestion",
+  post_answered: "marked answered",
 } as const;
 
 export type PostNotificationKind = keyof typeof POST_NOTIFICATION_MESSAGES;

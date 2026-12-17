@@ -214,6 +214,8 @@ export const ACTIVITY_COPY = {
   whyCommented: "You commented on this build",
   whySaved: "You saved this build",
   whyPost: "Your post",
+  /** CM-09: why a post's row reached this person, from `metadata.why`. */
+  whyFollow: { started: "You started this", replied: "You replied", followed: "You follow this", mentioned: "You were mentioned", built: "Your build" } as Record<string, string>,
   grouped: (n: number) => `${n} in the last day`,
   mute: "Mute this build",
   unmute: "Unmute this build",
@@ -221,8 +223,11 @@ export const ACTIVITY_COPY = {
 } as const;
 
 /** Why this person got the row. A saver of a build (a node or collection row) is told only what a saver hears. */
-export function whyLineOf(n: Pick<Notification, "kind" | "target_type">): string | null {
+export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { metadata?: Notification["metadata"] }): string | null {
   if (n.target_type === "node" || n.target_type === "collection") return ACTIVITY_COPY.whySaved;
+  // CM-09: a post's row says why it reached this person ("You started this", "You replied"), as the database wrote it.
+  const why = typeof n.metadata?.why === "string" ? ACTIVITY_COPY.whyFollow[n.metadata.why] : undefined;
+  if (why && n.target_type === "post") return why;
   switch (n.kind) {
     case "comment":
     case "suggestion":

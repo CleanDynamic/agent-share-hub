@@ -38,6 +38,9 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 
 import { PhoneHome } from "./PhoneHome";
+import { SITE_NAV } from "@/components/shell/siteNav";
+import { YourThreads } from "@/pages/site/openbuilds/YourThreads";
+import type { ThreadRow } from "@/pages/site/openbuilds/yourThreads";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
 import { FeedBones, HomeColumns, HomeControl, HomeLoadingView, Rule, SectionBones, ellipsis, text, useHomeLayout } from "./HomeFrame";
@@ -137,6 +140,8 @@ export interface HomeViewProps {
   /* The right panel */
   /** UX-08 P3: what is still open. */
   requests: Loadable<readonly HomeRequestRow[]>;
+  /** CM-09: Your threads, which takes the open-work panel's place once following is live. Absent: today's panel. */
+  threads?: readonly ThreadRow[];
   /** UX-08 P3: whose topics `requests` holds: the reader's spaces (the default), or all of OpenBuilds when signed out. */
   stillOpenScope?: StillOpenScope;
   /** The maker's published builds: the studio's third section, and the right panel's when it has nothing else and the studio is not drawn. Absent: none. */
@@ -687,7 +692,8 @@ const listShown = (value: Loadable<readonly unknown[]>): boolean => value.status
 /** The right panel: what is open in the reader's spaces. With nothing there, the maker's published builds, where the studio is not on the page to hold them. */
 function Room(props: HomeViewProps & { studioShown: boolean }) {
   const parts: ReactNode[] = [];
-  if (listShown(props.requests)) parts.push(<RequestsSection key="requests" requests={props.requests} scope={props.stillOpenScope} />);
+  if (props.threads) parts.push(<YourThreads key="threads" threads={props.threads} waiting={[]} notificationsTo={SITE_NAV.activity} />);
+  else if (listShown(props.requests)) parts.push(<RequestsSection key="requests" requests={props.requests} scope={props.stillOpenScope} />);
   if (parts.length === 0 && !props.studioShown && publishedHas(props.published)) {
     parts.push(<PublishedSection key="published" published={props.published.data} onCopyLink={props.onCopyLink} />);
   }

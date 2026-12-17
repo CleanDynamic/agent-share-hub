@@ -23,6 +23,8 @@ export interface World {
   posts: Row[];
   /** UX-07: the signed-in reader's notifications, as rc_notify writes them. */
   notifications: Row[];
+  /** CM-09: the readers' post_follows rows; null while supabase/migrations/20261218120000_cm09_follow.sql is not applied (the table is missing). */
+  follows: Row[] | null;
   created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[]; /** CM-02: what check-post was asked, in order. */ checks: Row[] };
   /** CM-02: objects in the bucket, by path, for check-post to read. */
   files: Record<string, Uint8Array>;
@@ -77,6 +79,7 @@ export function newWorld(): World {
     created: { rpc: [], spaces: [], patches: [], answered: [], checks: [] },
     files: {},
     checkHold: { release: null, armed: false },
+    follows: null,
     seq: 0,
     asked: [],
     hold: { release: null, armed: false },
@@ -286,6 +289,19 @@ export async function installWorld(page: Page, world: World, options: { signedIn
       return reply(route, post.answered_at);
     }
 
+    // CM-09: following a post. Missing (PGRST205) until a spec turns it on, as before the migration is applied.
+    if (table === "post_follows") {
+      if (world.follows === null) return route.fulfill({ status: 404, contentType: "application/json", headers: CORS, body: JSON.stringify({ code: "PGRST205", message: "Could not find the table 'public.post_follows' in the schema cache", details: null, hint: null }) });
+      if (method === "POST") {
+        const row = { last_read_at: null, created_at: new Date().toISOString(), ...(body() as Row) };
+        world.follows.push(row);
+        return reply(route, [row], 201);
+      }
+      const rows = world.follows.filter((row) => passes(row, url));
+      if (method === "PATCH") for (const row of rows) Object.assign(row, body());
+      return reply(route, rows);
+    }
+
     // UX-07: the reader's notifications; opening one marks it read.
     if (table === "notifications") {
       if (method === "HEAD") return route.fulfill({ status: 200, headers: { ...CORS, "content-range": `0-0/${world.notifications.filter((row) => !row.is_read).length}` } });
@@ -332,6 +348,11 @@ export async function installWorld(page: Page, world: World, options: { signedIn
       const root = filter(url, "root_id");
       if (root?.startsWith("eq.") && select.replace(/\s/g, "").startsWith("id,parent_id")) {
         return reply(route, world.posts.filter((post) => post.root_id === root.slice(3)).map((post) => ({ id: post.id, parent_id: post.parent_id })));
+      }
+      // CM-09: the replies under several posts (Your threads, Waiting for a first reply).
+      if (root?.startsWith("in.(") && filter(url, "parent_id") === "not.is.null") {
+        const roots = listOf(root);
+        return reply(route, world.posts.filter((post) => post.parent_id && roots.includes(post.root_id) && post.hidden_by === null));
       }
       if (url.searchParams.has("root_id")) return reply(route, []);
       let rows = world.posts.filter((post) => post.parent_id === null);

@@ -3,7 +3,7 @@
    The header carries OpenBuilds as the current item, so the page's h1 is for screen readers only. Three panels
    (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed "My spaces"; in the
    centre the one line and Post, the Your spaces / Everyone tabs, the All posts / Requests for help / Not answered chips with "Newest first" at the right,
-   then the topic cards 8 apart; the right panel is empty until CM-09. From 761 to 1100 the left panel
+   then the topic cards 8 apart; the right panel holds Your threads and Waiting for a first reply (CM-09), once following is live. From 761 to 1100 the left panel
    goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column. */
 
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
@@ -57,6 +57,8 @@ export interface FeedItem {
 
 export interface OpenBuildsFeedViewProps {
   signedIn: boolean;
+  /** CM-09: the right column (Your threads, Waiting for a first reply). Absent: not drawn (signed out, or before the migration). */
+  right?: ReactNode;
   scope: FeedScope;
   onScope: (scope: FeedScope) => void;
   /** CM-04: Requests for help. */
@@ -354,7 +356,7 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
       {view.pageFailed ? (
         <HomeColumns flush omitEmptyRight layout={layout} left={null} centre={<PageFailed reads={view.pageFailed} region="OpenBuilds" style={{ padding: "16px" }} />} right={null} />
       ) : (
-        <HomeColumns flush omitEmptyRight layout={layout} left={<YourSpaces view={view} />} centre={centre} right={null} />
+        <HomeColumns flush omitEmptyRight layout={layout} left={<YourSpaces view={view} />} centre={centre} right={view.right ?? null} />
       )}
     </div>
   );
