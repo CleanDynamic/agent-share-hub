@@ -12,6 +12,7 @@
 
    DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. */
 
+import { useSaidCheck } from "@/lib/build/saidAbove";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useSearchParams } from "react-router-dom";
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
@@ -133,6 +134,7 @@ const WIDTH: Record<DesignViewport, number> = { desktop: 1440, mobile: 390 };
 const FLUID_PAGES = new Set(["connected"]);
 
 export default function KitPages() {
+  useSaidCheck(); // LC-00: `?said=1` outlines every line R1 would leave out.
   const { page = "" } = useParams();
   const theme = useDesignTheme();
   const [params] = useSearchParams();

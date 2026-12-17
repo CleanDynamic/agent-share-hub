@@ -7,6 +7,7 @@
    MV-02: `?shot=map` draws the series' Map (`MomentMap`) in place of `ReaderMap`. MV-03: `?shot=list` draws the build page's
    List (`StepsList`), for its file tabs. Nothing is written. */
 
+import { useSaidCheck } from "@/lib/build/saidAbove";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -50,6 +51,7 @@ function viewOf(name: MapVisualiserName): BuildStepsView | null {
 }
 
 export default function MapVisualiserDemo() {
+  useSaidCheck(); // LC-00: `?said=1` outlines every line R1 would leave out.
   const theme = useDesignTheme();
   const [params, setParams] = useSearchParams();
   const asked = params.get("build");

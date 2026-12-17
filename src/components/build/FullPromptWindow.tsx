@@ -31,6 +31,8 @@
    a 5-row area), a "Response" block ("240 of 4,000 characters"), the Optional section (Model settings, Variables) and the
    footer ("Esc Close · ← → Previous or next prompt", Done). */
 
+import { SaidAboveProvider } from "@/lib/build/saidAbove";
+import { saidByStep } from "@/lib/build/saidSources";
 import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -956,7 +958,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   );
 }
 
-export function FullPromptWindow(props: FullPromptWindowProps) {
+function FullPromptWindowBody(props: FullPromptWindowProps) {
   const phone = useIsPhone();
   /* Prompt 24: the step sheet ends at the keyboard's top. */
   const keyboard = useKeyboardInset();
@@ -1020,3 +1022,13 @@ export function FullPromptWindow(props: FullPromptWindowProps) {
 }
 
 export default FullPromptWindow;
+
+/** LC-00: the window says its step's number and title in its header; what a line inside repeats of them is left out. */
+export function FullPromptWindow(props: FullPromptWindowProps) {
+  const step = props.openId ? windowPrompts(props.steps).find((candidate) => candidate.id === props.openId) : undefined;
+  return (
+    <SaidAboveProvider said={step ? saidByStep(step) : {}}>
+      <FullPromptWindowBody {...props} />
+    </SaidAboveProvider>
+  );
+}

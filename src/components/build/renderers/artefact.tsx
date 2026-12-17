@@ -13,6 +13,7 @@
 
 import type { CSSProperties } from "react";
 import { hexToRgba } from "../tokens";
+import { saidProps, useSaidAbove } from "@/lib/build/saidAbove";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -89,6 +90,7 @@ export function ArtefactRenderer(props: NodeProps) {
   const entrypoint = bool(payload, "entrypoint");
   // CA-02 P7: code the composer saved names what it was written with; no other artefact carries these.
   const writtenTool = str(payload, "tool")?.trim();
+  const said = useSaidAbove();
   const writtenWith = [writtenTool ? (toolName(writtenTool) ?? writtenTool) : null, str(payload, "model") ? modelLabel(str(payload, "model")) : null].filter(Boolean).join(" · ");
   const url = str(payload, URL_KEY);
   const summary = str(payload, "summary");
@@ -159,7 +161,11 @@ export function ArtefactRenderer(props: NodeProps) {
 
         {source ? <CodeLines text={source} maxLines={24} testId="artefact-code" label="Code" /> : null}
 
-        {writtenWith ? <Caption>{`Generated with ${writtenWith}`}</Caption> : null}
+        {writtenWith ? (
+          <span {...saidProps(said, { kind: "generatedWith", harness: writtenTool ? (toolName(writtenTool) ?? writtenTool) : "" })}>
+            <Caption>{`Generated with ${writtenWith}`}</Caption>
+          </span>
+        ) : null}
 
         {summary ? <Prose>{summary}</Prose> : null}
 

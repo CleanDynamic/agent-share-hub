@@ -4,6 +4,7 @@
 
    PURE. Every body takes the `Step` the graph already makes (`buildSteps`), so the maker sees what readers see. */
 
+import { saidProps, useSaidAbove } from "@/lib/build/saidAbove";
 import { replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
 import { File as FileIcon, FileCode, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
@@ -468,10 +469,13 @@ export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly
   const full = useTileFull();
   const every = facts.filter((fact): fact is string => Boolean(fact));
   const shown = full ? every : every.slice(0, 3);
+  /* LC-00: the dev check outlines a "Last used" fact under a "since" line the tile already draws. Nothing is left out yet. */
+  const said = useSaidAbove();
+  const lastUsed = shown.some((fact) => fact.startsWith("Last used")) ? saidProps(said, { kind: "lastUsed" }) : {};
   if (shown.length === 0 && !link && !extra) return null;
   return (
     <div data-testid="tile-footer" style={{ ...TILE_FOOT, paddingLeft: indent }}>
-      <span data-testid="tile-footer-facts" style={wholeIf(full, FOOT_FACTS)}>
+      <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full, FOOT_FACTS)}>
         {shown.join(" · ")}
       </span>
       {extra ? <span style={{ flexShrink: 0 }}>{extra}</span> : null}

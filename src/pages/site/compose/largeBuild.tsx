@@ -132,6 +132,7 @@ export function WindowedTile({ id, kind, index, forced, box, render }: WindowedT
   );
 }
 
+import { SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 
 /** The last height each session's list was drawn at, by key; kept across a re-draw so a list that comes back is not measured again. */
@@ -148,10 +149,12 @@ export interface SessionTilesProps {
   /** The build is a large one (`WINDOW_FROM` tiles or more): only then is a list skipped. A smaller build is drawn exactly as it always was. */
   skip: boolean;
   style?: CSSProperties;
+  /** LC-00: what the session's head already says (harness, model, date, title), for the tiles under it. */
+  said?: SaidAbove;
   children: ReactNode;
 }
 
-export function SessionTiles({ id, sessionKey, hidden = false, skip, style, children }: SessionTilesProps) {
+export function SessionTiles({ id, sessionKey, hidden = false, skip, style, said, children }: SessionTilesProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(MEASURED.get(sessionKey) ?? null);
 
@@ -176,7 +179,7 @@ export function SessionTiles({ id, sessionKey, hidden = false, skip, style, chil
   const skipping: CSSProperties | null = skip && height !== null && !hidden ? { contentVisibility: "auto", containIntrinsicSize: `auto ${height}px`, overflowClipMargin: CLIP_MARGIN } : null;
   return (
     <div id={id} ref={ref} data-testid="session-tiles" hidden={hidden} style={{ ...style, ...skipping }}>
-      {children}
+      {said ? <SaidAboveProvider said={said}>{children}</SaidAboveProvider> : children}
     </div>
   );
 }

@@ -54,8 +54,8 @@ export function ToolMark({ tool, model, size }: { tool?: string | null; model?: 
 }
 
 /** "Uses", "Goes into", "words": the quiet 11.5 `--label` words of a row. */
-export function Quiet({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <span style={{ ...text(textStep.meta, 400, t.label), ...style }}>{children}</span>;
+export function Quiet({ children, style, said }: { children: ReactNode; style?: CSSProperties; /** LC-00: the dev check's mark, when this line repeats what the screen says. */ said?: { "data-said"?: string } }) {
+  return <span {...said} style={{ ...text(textStep.meta, 400, t.label), ...style }}>{children}</span>;
 }
 
 /**
