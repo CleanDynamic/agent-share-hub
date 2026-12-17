@@ -73,7 +73,8 @@ export interface OpenBuildsFeedViewProps {
   onPost: () => void;
   /** 29f: the reader, for the post box's avatar on a phone. Absent when signed out. */
   viewer?: FeedViewer | null;
-  onMakeSpace: () => void;
+  /** CM-10: Find spaces, in place of Make a space. */
+  onFindSpaces: () => void;
   /** Where Sign in goes and comes back to. */
   signInTo: string;
   /** G4: the reader's spaces read; PageState draws its failed state. */
@@ -91,6 +92,8 @@ const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow:
 
 /** CM-01: the left panel is headed by its name, never by a count. */
 const SPACES_HEADING = "My spaces";
+/** CM-10: the way to every space, and to proposing one. */
+const FIND_SPACES = "Find spaces";
 
 /** One of the reader's spaces: the name 15/600, "3 new" 13 in Text 2 at the right (hidden at zero); a Card fill under a fine pointer. */
 function SpaceLink({ to, children, fresh }: { to: string; children: string; fresh?: number }) {
@@ -104,16 +107,6 @@ function SpaceLink({ to, children, fresh }: { to: string; children: string; fres
       <span style={{ ...words(15, t.text, { fontWeight: 600 }), ...ellipsis }}>{children}</span>
       {fresh ? <span style={{ ...words(13, t.text2), flexShrink: 0 }}>{`${fresh} new`}</span> : null}
     </Link>
-  );
-}
-
-/** A plus before a control's label; the label alone is the control's name. */
-function WithPlus({ children }: { children: string }) {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-      <Glyph name="plus" size={16} />
-      {children}
-    </span>
   );
 }
 
@@ -145,9 +138,7 @@ function YourSpaces({ view }: { view: OpenBuildsFeedViewProps }) {
         )}
       </PageState>
       <div style={{ padding: "4px 16px 0" }}>
-        <PostControl onClick={view.onMakeSpace}>
-          <WithPlus>Make a space</WithPlus>
-        </PostControl>
+        <PostControl onClick={view.onFindSpaces}>{FIND_SPACES}</PostControl>
       </div>
     </section>
   );
@@ -265,7 +256,7 @@ function PhonePostBox({ onPost, viewer }: { onPost: () => void; viewer?: FeedVie
   );
 }
 
-/** Prompt 20 Part B: the feed on a phone: the tabs, the reader's spaces as pills (Make a space last), the topics, and the round post button. "Most new posts this week" is not here. */
+/** Prompt 20 Part B: the feed on a phone: the tabs, the reader's spaces as pills (Find spaces last), the topics, and the round post button. "Most new posts this week" is not here. */
 function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
   useColumnPanels(true);
   useHideBarsOnScroll(false);
@@ -279,10 +270,10 @@ function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
     { value: "open", label: SHOW_COPY.requests },
     ...(view.onNotAnswered ? [{ value: "unanswered", label: SHOW_COPY.notAnswered }] : []),
     ...view.spaces.rows.map((row) => ({ value: `space:${row.slug}`, label: row.fresh ? `${row.name} ${row.fresh}` : row.name })),
-    { value: "make", label: "Make a space" },
+    { value: "find", label: FIND_SPACES },
   ];
   const pick = (value: string) => {
-    if (value === "make") return view.onMakeSpace();
+    if (value === "find") return view.onFindSpaces();
     const next = value === "all" ? { open: false, space: null, notAnswered: false } : value === "open" ? { open: true, space: null, notAnswered: false } : value === "unanswered" ? { open: false, space: null, notAnswered: true } : { open: false, space: value.slice("space:".length), notAnswered: false };
     if (view.onShow) view.onShow(next);
     else {
@@ -332,7 +323,7 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
               <Link to={`/openbuilds/spaces/${row.slug}`}>{row.fresh ? `${row.name} · ${row.fresh} new` : row.name}</Link>
             </DropdownMenuItem>
           ))}
-          <DropdownMenuItem onSelect={view.onMakeSpace}>Make a space</DropdownMenuItem>
+          <DropdownMenuItem onSelect={view.onFindSpaces}>{FIND_SPACES}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     ) : null;

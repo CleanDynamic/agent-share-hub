@@ -79,7 +79,7 @@ export default function OpenBuildsFeedPage() {
   const [win, setWin] = useState<PostingWindow | null>(null);
   const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
   const onPost = () => (viewerId ? setWin({ kind: "post" }) : signIn());
-  const onMakeSpace = () => (viewerId ? setWin({ kind: "make-space" }) : signIn());
+  const onFindSpaces = () => setWin({ kind: "find-spaces" });
 
   /* ── the view's props ── */
 
@@ -117,7 +117,7 @@ export default function OpenBuildsFeedPage() {
             onShow={(next) => move(next)}
             onPost={onPost}
             viewer={user ? { id: user.id, name: profile?.display_name || profile?.username || "", avatarUrl: profile?.avatar_url } : null}
-            onMakeSpace={onMakeSpace}
+            onFindSpaces={onFindSpaces}
             signInTo={`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`}
             pageFailed={pageFailed}
             spaces={{
@@ -134,7 +134,7 @@ export default function OpenBuildsFeedPage() {
       </PageArrival>
       {win ? (
         <Suspense fallback={null}>
-          <PostingWindows window={win} onClose={() => setWin(null)} onReopen={setWin} />
+          <PostingWindows window={win} onClose={() => setWin(null)} onReopen={setWin} onSignIn={signIn} />
         </Suspense>
       ) : null}
     </>

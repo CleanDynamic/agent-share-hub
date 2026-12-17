@@ -46,7 +46,7 @@ const props = (extra: Partial<OpenBuildsFeedViewProps> = {}): OpenBuildsFeedView
   onNotAnswered: vi.fn(),
   onOpen: vi.fn(),
   onPost: vi.fn(),
-  onMakeSpace: vi.fn(),
+  onFindSpaces: vi.fn(),
   signInTo: "/login?redirect=%2Fopenbuilds",
   spaces: {
     read: readOf("ready"),
@@ -106,7 +106,7 @@ describe("OpenBuildsFeedView", () => {
     expect(within(column).getByText("Claude Code").style.fontSize).toBe("15px");
     expect(within(column).getByText("Claude Code").style.fontWeight).toBe("600");
     expect(within(column).getByText("3 new").style.fontSize).toBe("13px");
-    expect(within(column).getByRole("button", { name: "Make a space" })).toBeInTheDocument();
+    expect(within(column).getByRole("button", { name: "Find spaces" })).toBeInTheDocument();
     expect(within(column).getByRole("link", { name: "Hiring tools" })).toHaveAttribute("href", "/openbuilds/spaces/hiring-tools");
   });
 
@@ -211,7 +211,7 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.getByRole("button", { name: "All your spaces" })).toBeInTheDocument();
   });
 
-  it("on a phone (prompt 20): the tabs, the spaces as pills after All with Make a space last, the posts, and no round button of its own (29d: the frame's create button is the one)", () => {
+  it("on a phone (prompt 20): the tabs, the spaces as pills after All with Find spaces last, the posts, and no round button of its own (29d: the frame's create button is the one)", () => {
     atWidth(390);
     draw();
     expect(screen.queryByRole("region", { name: "My spaces" })).toBeNull();
@@ -219,7 +219,7 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.queryByRole("region", { name: "Most new posts this week" })).toBeNull();
     const pills = within(screen.getByRole("group", { name: "Show" })).getAllByRole("button");
     expect(pills.slice(0, 3).map((pill) => pill.textContent)).toEqual(["All posts", "Requests for help", "Not answered"]);
-    expect(pills[pills.length - 1].textContent).toBe("Make a space");
+    expect(pills[pills.length - 1].textContent).toBe("Find spaces");
     expect(screen.queryByTestId("round-post-button")).toBeNull();
   });
 
@@ -235,11 +235,13 @@ describe("OpenBuildsFeedView", () => {
     expect(onPost).toHaveBeenCalledTimes(1);
   });
 
-  it("draws the Make a space control with a plus and its label as its name", () => {
+  it("CM-10: Find spaces replaces Make a space, and opens the window", () => {
     atWidth(1440);
-    draw();
-    const make = within(screen.getByRole("region", { name: "My spaces" })).getByRole("button", { name: "Make a space" });
-    expect(make.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    const onFindSpaces = vi.fn();
+    draw({ onFindSpaces });
+    expect(screen.queryByRole("button", { name: "Make a space" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("region", { name: "My spaces" })).getByRole("button", { name: "Find spaces" }));
+    expect(onFindSpaces).toHaveBeenCalled();
   });
 
   it("uses no em dash in any copy", () => {
