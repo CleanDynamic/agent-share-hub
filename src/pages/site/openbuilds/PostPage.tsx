@@ -339,7 +339,7 @@ export default function PostPage() {
   const buildNodes = postBuild.buildId ? (data.work.nodes.get(postBuild.buildId) ?? []) : [];
   /* SW-03a P5: a tile inside a step is labelled by its place in the group ("Step 2.4 · Dataset"). */
   const stepLabels = new Map([...postBuild.steps.map((step): [string, string] => [step.id, step.label]), ...tileLabelsOf(buildNodes)]);
-  const handles = new Map((crowd?.moderators ?? []).map((person) => [person.id, person.handle]));
+  const handles = new Map([...(crowd?.runners ?? []), ...(crowd?.moderators ?? [])].map((person) => [person.id, person.handle]));
   const moderator = crowd?.role === "moderator";
   const context: ThreadContext = {
     work: data.work,

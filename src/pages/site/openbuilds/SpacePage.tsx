@@ -143,7 +143,8 @@ export default function SpacePage() {
 
   /* ── the view's props ── */
 
-  const handles = new Map((crowd.data?.moderators ?? []).map((person) => [person.id, person.handle]));
+  /* The people who run the space hide posts too (CM-11, Miles' answer 4): their handle is said as a moderator's is. */
+  const handles = new Map([...(crowd.data?.runners ?? []), ...(crowd.data?.moderators ?? [])].map((person) => [person.id, person.handle]));
   const pages = feed.data?.pages ?? [];
   const posts = pages.flatMap((page) => page.posts.map((post) => ({ post, extras: page.extras })));
   const view = space?.defaultView === "wall" ? ("shared" as const) : ("thread" as const);

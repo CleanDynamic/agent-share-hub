@@ -87,7 +87,8 @@ for (const size of SIZES) {
       await noCounts((await win.textContent()) ?? "");
       await page.screenshot({ path: `test-results/community/cm10-find-spaces-${size.name}.png`, fullPage: false });
 
-      await win.getByRole("searchbox", { name: "Search by name or purpose" }).fill("prompts");
+      // Search reads the name, the purpose and the examples ("UI prompts" is one of Apps and coding's), so search a word only one has.
+      await win.getByRole("searchbox", { name: "Search by name or purpose" }).fill("testing");
       await expect(win.getByTestId("found-space")).toHaveCount(1);
       await expect(win.getByTestId("found-space").locator("a")).toHaveText("Prompt evals");
     });
