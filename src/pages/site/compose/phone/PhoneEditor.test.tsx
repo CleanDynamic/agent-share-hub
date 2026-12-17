@@ -33,7 +33,7 @@ const item = (key: string, done: boolean, stepId: string | null = null, words = 
 
 const checklist = (open: boolean): Checklist => {
   const required = [item("title", true), item("blocker-0", !open, "s5", "Required: instructions", "Not set: Response, Variables, Time it took.")];
-  return { required, recommended: [], openRequired: open ? 1 : 0, openRecommended: 0, line: "", note: null, canPublish: !open, needed: open, opens: 0 };
+  return { required, recommended: [], openRequired: open ? 1 : 0, openRecommended: 0, line: "", note: null, canPublish: !open, needed: open };
 };
 
 const extras = (over: Partial<PhoneEditorExtras> = {}): PhoneEditorExtras => ({

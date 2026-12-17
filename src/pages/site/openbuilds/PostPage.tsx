@@ -23,6 +23,12 @@ import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { centre } from "@/components/build/partNav";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { PieceStateProvider } from "@/components/post/pieceStateContext";
+import { HelpRequestsProvider } from "@/components/build/HelpRequestLine";
+import { helpRequestsOfPost } from "@/lib/openbuilds/connections";
+import { KIND_NAMES, isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
+import { AnswerNoteBox } from "./AnswerNote";
+import { MARK_ANSWERED_COPY, MarkAnsweredWindow } from "./MarkAnsweredWindow";
+import { answerChoices, helpedLinks, starterName } from "./answerModel";
 import { PostControl } from "@/components/post/postControls";
 import { headingOf, toCardData } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
@@ -237,6 +243,9 @@ export default function PostPage() {
   const pieceKey = ["posts", "pieceState", id, viewerId] as const;
   const pieceRead = useQuery({ queryKey: pieceKey, queryFn: () => readPieceState(idsOf(thread!)), enabled: thread !== null && !authLoading, staleTime: 30_000 });
   const pieces: PieceState = pieceRead.data ?? NO_PIECE_STATE;
+  /* CM-05: Answered is the starter's, and only on Ask for help, Request a build and Ask for feedback; never on Discuss. */
+  const offersAnswer = Boolean(shown && pieces.ready && shown.parentId === null && shown.authorId === viewerId && isHelpRequest(shown));
+  const [marking, setMarking] = useState(false);
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
@@ -292,6 +301,37 @@ export default function PostPage() {
     items = [replyItem(root, 0, context)];
     filter = { label: `Replies to ${root.author?.handle ? `@${root.author.handle}` : "this reply"}`, onShowAll: () => move({ reply: null }) };
   }
+
+  /* CM-05: Mark answered asks "What helped?" (once the note's columns are there); the note shows above the replies at once. */
+  const markAnswered = async (what: { note: string | null; replyIds: string[] }) => {
+    if (!shown || shown.authorId !== viewerId) return;
+    setMarking(false);
+    const was = qc.getQueryData<PieceState>(pieceKey);
+    const notes = new Map(pieces.notes ?? []);
+    notes.set(shown.id, { note: what.note, replyIds: what.replyIds, at: new Date().toISOString() });
+    qc.setQueryData(pieceKey, { ...pieces, answered: new Set([...pieces.answered, shown.id]), notes });
+    try {
+      if (!(await setPostAnswered(shown.id, true, what))) qc.setQueryData(pieceKey, was);
+    } catch (error) {
+      qc.setQueryData(pieceKey, was);
+      refused(error, "setPostAnswered", SAVE_FAILED);
+    }
+  };
+  const undoAnswered = async () => {
+    if (!shown || shown.authorId !== viewerId) return;
+    const was = qc.getQueryData<PieceState>(pieceKey);
+    const answered = new Set(pieces.answered);
+    answered.delete(shown.id);
+    const notes = new Map(pieces.notes ?? []);
+    notes.delete(shown.id);
+    qc.setQueryData(pieceKey, { ...pieces, answered, notes });
+    try {
+      if (!(await setPostAnswered(shown.id, false, {}))) qc.setQueryData(pieceKey, was);
+    } catch (error) {
+      qc.setQueryData(pieceKey, was);
+      refused(error, "setPostAnswered", SAVE_FAILED);
+    }
+  };
 
   /* CS-10: Answered is set and undone by the person who started the post, on the post itself, and shows at once. */
   const toggleAnswered = async () => {
@@ -422,10 +462,30 @@ export default function PostPage() {
           <PostLoadingView />
         ) : (
           <PieceStateProvider value={pieces}>
+          <HelpRequestsProvider requests={helpRequestsOfPost(shown, pieces.ready ? pieces.answered.has(shown.id) : Boolean(shown.answeredAt))}>
             {/* UX-09 Q5: the reader's own replies here that the site's moderators hid. */}
             <SiteHiddenNotice entries={ownHidden} />
             <PostView
-              answered={pieces.ready && shown.parentId === null && shown.authorId === viewerId ? { on: pieces.answered.has(shown.id), onToggle: () => void toggleAnswered() } : undefined}
+              answered={
+                /* CM-05: only the starter, only on the three kinds that ask for something; with the note's columns, Mark answered opens
+                   What helped? and the note's own Undo answered takes it back. */
+                offersAnswer
+                  ? pieces.noteReady
+                    ? pieces.answered.has(shown.id) ? undefined : { on: false, onToggle: () => setMarking(true), label: MARK_ANSWERED_COPY.submit }
+                    : { on: pieces.answered.has(shown.id), onToggle: () => void toggleAnswered() }
+                  : undefined
+              }
+              answerNote={
+                pieces.noteReady && pieces.answered.has(shown.id) ? (
+                  <AnswerNoteBox
+                    links
+                    starter={starterName(shown)}
+                    note={pieces.notes?.get(shown.id)?.note ?? null}
+                    helped={helpedLinks(shown, pieces.notes?.get(shown.id)?.replyIds ?? [], now)}
+                    onUndo={shown.authorId === viewerId ? () => void undoAnswered() : undefined}
+                  />
+                ) : undefined
+              }
               crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }, ...(crowd ? [{ label: crowd.space.name, to: `/openbuilds/spaces/${crowd.space.slug}` }] : [])]}
               card={card}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
@@ -479,6 +539,19 @@ export default function PostPage() {
               }}
               side={{ space, builds: sideBuilds }}
             />
+          {marking && offersAnswer ? (
+            <MarkAnsweredWindow
+              kind={kindLine(shown) ?? KIND_NAMES.ask_for_help}
+              space={shown.spaces[0]?.name ?? null}
+              title={headingOf(shown)}
+              starter={starterName(shown)}
+              replies={answerChoices(shown, now)}
+              initial={pieces.notes?.get(shown.id)}
+              onClose={() => setMarking(false)}
+              onMark={(what) => void markAnswered(what)}
+            />
+          ) : null}
+          </HelpRequestsProvider>
           </PieceStateProvider>
         )}
       </PageArrival>

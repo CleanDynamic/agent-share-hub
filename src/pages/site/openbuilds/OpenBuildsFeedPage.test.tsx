@@ -100,15 +100,19 @@ describe("OpenBuildsFeedPage", () => {
     expect(screen.queryByText(/members?\b/)).toBeNull();
   });
 
-  it("switching to Everyone and Still open changes the address, and a default value leaves it", async () => {
+  it("switching to Everyone, Requests for help and Not answered changes the address, and a default value leaves it (CM-04)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Can anyone make the scorer faster?" });
     fireEvent.click(screen.getByRole("tab", { name: "Everyone" }));
     await waitFor(() => expect(where).toBe("?scope=everyone"));
-    fireEvent.click(screen.getByRole("button", { name: "Still open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Requests for help" }));
     await waitFor(() => expect(where).toBe("?scope=everyone&open=1"));
-    await waitFor(() => expect(listPostCards).toHaveBeenLastCalledWith({ scope: "everyone", stillOpen: true, offset: 0, limit: 20 }));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => expect(listPostCards).toHaveBeenLastCalledWith({ scope: "everyone", requests: true, offset: 0, limit: 20 }));
+    fireEvent.click(screen.getByRole("button", { name: "Not answered" }));
+    await waitFor(() => expect(where).toBe("?scope=everyone&open=1&unanswered=1"));
+    await waitFor(() => expect(listPostCards).toHaveBeenLastCalledWith({ scope: "everyone", requests: true, notAnswered: true, offset: 0, limit: 20 }));
+    fireEvent.click(screen.getByRole("button", { name: "All posts" }));
+    await waitFor(() => expect(where).toBe("?scope=everyone"));
     fireEvent.click(screen.getByRole("tab", { name: "Your spaces" }));
     await waitFor(() => expect(where).toBe(""));
   });
@@ -130,7 +134,7 @@ describe("OpenBuildsFeedPage", () => {
     user = null;
     mount("/openbuilds?open=1");
     await screen.findByRole("heading", { name: "Can anyone make the scorer faster?" });
-    expect(listPostCards).toHaveBeenCalledWith({ scope: "everyone", stillOpen: true, offset: 0, limit: 20 });
+    expect(listPostCards).toHaveBeenCalledWith({ scope: "everyone", requests: true, offset: 0, limit: 20 });
     expect(listMySpaces).not.toHaveBeenCalled();
     expect(screen.queryByRole("tablist")).toBeNull();
     fireEvent.click(document.querySelector('[data-visual-slot="btn-primary"]') as HTMLElement);

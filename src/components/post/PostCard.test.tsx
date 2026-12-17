@@ -199,9 +199,9 @@ describe("PostCard", () => {
     expect(h1.style.fontWeight).toBe("600");
   });
 
-  it("draws the properties: Still open and tags, and no closing date", () => {
+  it("draws the properties: the state line and tags, and no closing date", () => {
     draw({ stillOpen: true, tags: ["scoring", "cv"] });
-    expect(screen.getByText("Still open")).toBeInTheDocument();
+    expect(screen.getByText("Not answered")).toBeInTheDocument();
     expect(screen.getByText("#scoring #cv")).toBeInTheDocument();
     expect(screen.queryByText(/Closes/)).toBeNull();
   });
@@ -256,5 +256,21 @@ describe("topicHref", () => {
     expect(topicHref("r1", { replyId: "x9" })).toBe("/openbuilds/topics/r1?reply=x9");
     expect(topicHref("r1", { view: "wall" })).toBe("/openbuilds/topics/r1?view=wall");
     expect(topicHref("r1", { view: "thread" })).toBe("/openbuilds/topics/r1");
+  });
+});
+
+describe("CM-04 · the state line under a card", () => {
+  it("says Not answered in --label, or Answered · <name> marked it in --text2, and nothing for Discuss", () => {
+    const { unmount } = draw({ state: { answered: false, by: "Maya" } });
+    const open = screen.getByTestId("post-not-answered");
+    expect(open.textContent).toBe("Not answered");
+    expect(open.style.fontSize).toBe("13px");
+    unmount();
+    const again = draw({ state: { answered: true, by: "Maya" } });
+    expect(screen.getByTestId("post-answered").textContent).toBe("Answered · Maya marked it");
+    again.unmount();
+    draw({ state: null, stillOpen: false });
+    expect(screen.queryByTestId("post-answered")).toBeNull();
+    expect(screen.queryByTestId("post-not-answered")).toBeNull();
   });
 });

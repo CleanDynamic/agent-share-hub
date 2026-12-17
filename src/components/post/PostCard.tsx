@@ -18,7 +18,6 @@ import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DashedSlot } from "@/components/vision/DashedSlot";
 import { StepStripTiles, tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
 import { PageLink as Link } from "@/lib/routing/PageLink";
@@ -31,7 +30,7 @@ import { FIGTREE } from "@/lib/theme/type";
 import { AttachedStep } from "./AttachedStep";
 import { usePieceState } from "./pieceStateContext";
 import { PostControl } from "./postControls";
-import { repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
+import { STATE_COPY, firstName, repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
 import type { Post } from "@/lib/build/thread";
 
 /** What a moderator can do to a post, from its `···` menu. */
@@ -222,13 +221,18 @@ export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo
 
 export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
-  const answered = usePieceState().answered.has(full.id);
+  const pieces = usePieceState();
+  /* The post page reads Answered itself (it changes there); null where no page read it. */
+  const answered = pieces.ready ? pieces.answered.has(full.id) : null;
   // The compact card keeps the head, the heading and the first attachment (all of a topic's pictures are one attachment there).
   const card: PostCardData = compact
-    ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, tags: [], replies: null }
+    ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, state: null, tags: [], replies: null }
     : full;
   const [asking, setAsking] = useState(false);
   const [more, setMore] = useState(false);
+  /* CM-04: the post page knows Answered from its own read (it can change there); a list knows it from the card. A card that knows
+     neither (an old shape) keeps "Not answered" for a post still open. */
+  const state = card.state === undefined ? (card.stillOpen || answered ? { answered: answered ?? false, by: firstName(card.author.name) } : null) : card.state ? { ...card.state, answered: answered ?? card.state.answered } : null;
   const label = t.label;
   const name = card.author.name;
   const meta = [card.author.handle ? `@${card.author.handle}` : null, card.age || null].filter(Boolean).join(" · ");
@@ -365,12 +369,13 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
           </div>
         ) : null}
 
-        {card.stillOpen || card.tags.length > 0 || answered ? (
+        {/* CM-04: one line at 13: "Not answered" in `--label`, or "Answered · Maya marked it" in `--text2`; nothing for Discuss. */}
+        {state || card.tags.length > 0 ? (
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", marginTop: 12 }}>
-            {answered ? (
-              <DashedSlot data-testid="post-answered" style={{ height: 22, padding: "0 8px", display: "inline-flex", alignItems: "center", ...plain, fontSize: 13, color: t.text2 }}>{ANSWERED_COPY.state}</DashedSlot>
-            ) : card.stillOpen ? (
-              <DashedSlot style={{ height: 22, padding: "0 8px", display: "inline-flex", alignItems: "center", ...plain, fontSize: 13, color: t.text2 }}>Still open</DashedSlot>
+            {state ? (
+              <span data-testid={state.answered ? "post-answered" : "post-not-answered"} style={{ ...plain, fontSize: 13, lineHeight: "20px", color: state.answered ? t.text2 : label }}>
+                {state.answered ? STATE_COPY.answered(state.by) : STATE_COPY.notAnswered}
+              </span>
             ) : null}
             {card.tags.length > 0 ? <span style={{ ...plain, fontSize: 13, color: label }}>{card.tags.map((tag) => `#${tag}`).join(" ")}</span> : null}
           </div>

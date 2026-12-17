@@ -2,19 +2,23 @@
 
 import { postKey } from "@/lib/openbuilds/types";
 
-/** Where the reader is lives in the address: `?scope=everyone` and `?open=1`. A default value leaves it. */
+/**
+ * Where the reader is lives in the address: `?scope=everyone`, `?open=1` and `?unanswered=1`. A default value leaves it. CM-04: `open`
+ * is Requests for help (the old Still open address keeps working), and `notAnswered` is Not answered, on by itself or with it.
+ */
 export type FeedScope = "mine" | "everyone";
 
 export interface FeedAddress {
   scope: FeedScope;
   open: boolean;
+  notAnswered: boolean;
   /** `?space=<slug>`: only that space's posts (the phone's space pills). Null: none. */
   space: string | null;
 }
 
 /** Signed in, the default is Your spaces; signed out there is only Everyone. */
 export function readFeedAddress(params: URLSearchParams, signedIn: boolean): FeedAddress {
-  return { scope: signedIn && params.get("scope") !== "everyone" ? "mine" : "everyone", open: params.get("open") === "1", space: signedIn ? params.get("space") || null : null };
+  return { scope: signedIn && params.get("scope") !== "everyone" ? "mine" : "everyone", open: params.get("open") === "1", notAnswered: params.get("unanswered") === "1", space: signedIn ? params.get("space") || null : null };
 }
 
 /** The address with `next` in it; a default value leaves the address. Other parameters stay. */
@@ -28,6 +32,10 @@ export function feedSearch(params: URLSearchParams, next: Partial<FeedAddress>, 
     if (next.open) out.set("open", "1");
     else out.delete("open");
   }
+  if (next.notAnswered !== undefined) {
+    if (next.notAnswered) out.set("unanswered", "1");
+    else out.delete("unanswered");
+  }
   if (next.space !== undefined) {
     if (next.space) out.set("space", next.space);
     else out.delete("space");
@@ -36,8 +44,14 @@ export function feedSearch(params: URLSearchParams, next: Partial<FeedAddress>, 
 }
 
 /** The reads' keys, shared by the page and the route table's prefetch: ['posts', '<fn>', ...args]. */
-export const feedKey = (scope: FeedScope, open: boolean, viewerId: string | null, spaceId?: string | null) =>
-  postKey("listPostCards", "feed", scope, open, viewerId, ...(spaceId ? [spaceId] : []));
+export const feedKey = (scope: FeedScope, open: boolean, viewerId: string | null, spaceId?: string | null, notAnswered = false) =>
+  postKey("listPostCards", "feed", scope, open, viewerId, ...(spaceId ? [spaceId] : []), ...(notAnswered ? [NOT_ANSWERED_KEY] : []));
+
+/** CM-04: the mark a Not answered list's key ends with. */
+export const NOT_ANSWERED_KEY = "not-answered";
+
+/** CM-04: the filter chips, in order. All posts clears the other two. */
+export const SHOW_COPY = { all: "All posts", requests: "Requests for help", notAnswered: "Not answered" } as const;
 export const mySpacesKey = (viewerId: string | null) => postKey("listMySpaces", viewerId);
 export const recentTimesKey = (ids: readonly string[]) => postKey("listRecentPostTimes", ...ids);
 

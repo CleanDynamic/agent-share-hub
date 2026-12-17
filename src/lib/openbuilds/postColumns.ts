@@ -25,8 +25,14 @@ export const forgetKindTitle = (): void => {
   columnsLive = null;
 };
 
-/** The columns to select for a post now. */
-export const postColumns = (): string => (columnsLive === false ? POST_COLUMNS : `${POST_COLUMNS}, kind, title`);
+/**
+ * The columns to select for a post now. CM-04: `answered_at` (CS-10's, applied before CM-03's) comes with the two, so a card can say
+ * Answered or Not answered; a database without one of the three reads without all three.
+ */
+export const postColumns = (): string => (columnsLive === false ? POST_COLUMNS : `${POST_COLUMNS}, kind, title, answered_at`);
+
+/** Whether a column list carries the kind (and so the answered state): the filters of Requests for help read by it. */
+export const carriesKind = (columns: string): boolean => /\bkind\b/.test(columns);
 
 /**
  * Run a read of posts with the columns; if one is missing, run it again without them. `run` is given the column list. The first

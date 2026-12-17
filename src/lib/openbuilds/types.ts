@@ -116,6 +116,8 @@ export interface Post {
   aboutBuildId: string | null;
   aboutNodeId: string | null;
   stillOpen: boolean;
+  /** CS-10: when the starter marked it answered; null when not, and on every post where the column is not read. */
+  answeredAt?: string | null;
   tags: string[];
   pinnedBy: string | null;
   pinnedAt: string | null;
@@ -167,6 +169,7 @@ export interface PostRow {
   about_build_id: string | null;
   about_node_id: string | null;
   still_open: boolean;
+  answered_at?: string | null;
   tags: string[] | null;
   pinned_by: string | null;
   pinned_at: string | null;
@@ -196,6 +199,7 @@ export const toPost = (row: PostRow): Post => ({
   aboutBuildId: row.about_build_id,
   aboutNodeId: row.about_node_id,
   stillOpen: row.still_open,
+  answeredAt: typeof row.answered_at === "string" ? row.answered_at : null,
   tags: row.tags ?? [],
   pinnedBy: row.pinned_by,
   pinnedAt: row.pinned_at,

@@ -128,7 +128,9 @@ import { ClassificationSection } from "@/components/build/ClassificationSection"
 import { DiscussedSection, discussedRowMeta } from "@/components/build/DiscussedSection";
 import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
-import { EMPTY_DRAFT, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
+import { EMPTY_DRAFT, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
+import { stillOpenMarksOf } from "@/lib/openbuilds/stillOpenMarks";
+import { HelpRequestsProvider } from "@/components/build/HelpRequestLine";
 import { failedRunDraft } from "@/pages/site/home/runTopic";
 import { PostingWindows } from "@/pages/site/openbuilds/PostingWindows";
 import { getClassification } from "@/lib/classify/storage";
@@ -575,7 +577,7 @@ function BuildPageBody() {
      too (UX-09 P1, Where it broke). */
   const [startingTopic, setStartingTopic] = useState<NewPostDraft | null>(null);
 
-  /* CS-10: the posts that attach or link this build, once each, newest first, for "Discussed in 3 posts" under the rebuilds. */
+  /* CS-10: the posts that attach or link this build, once each, newest first, for "Discussions about this build" under the rebuilds. */
   const discussedPosts = useMemo<DiscussedPostRow[]>(
     () => (discussed.data?.topics ?? []).map((post) => ({ id: post.id, heading: headingOf(post), to: topicHref(post.id), handle: post.author?.handle ?? null })),
     [discussed.data],
@@ -776,6 +778,15 @@ function BuildPageBody() {
         if (key) ask(key, "suggest", piece.firstStep);
       },
       edit: viewerIsCreator ? (size, piece) => navigate(`/compose/${build.id}${size === "step" && piece.id ? `?step=${encodeURIComponent(piece.id)}` : ""}`) : undefined,
+      /* CM-04: the builder asks for help with a piece: Start a post with it attached, its still-open words (if any) as the first answer. */
+      askHelp: viewerIsCreator
+        ? (size, piece) => {
+            const helpPiece = size === "step" && piece.id ? { size: "step" as const, nodeId: piece.id } : size === "session" && piece.key ? { size: "session" as const, sessionKey: piece.key } : size === "part" && piece.key ? { size: "part" as const, partKey: piece.key } : null;
+            if (!helpPiece) return;
+            const mark = stillOpenMarksOf(build.making, tree).find((one) => one.size === size && one.key === (size === "step" ? piece.id : piece.key));
+            setStartingTopic(helpDraftFor({ buildId: build.id, piece: helpPiece, problem: mark?.problem }));
+          }
+        : undefined,
       rebuild: (size, piece, answers) => {
         const to = `/rebuild/${build.slug}${answers ? `?answers=${encodeURIComponent(answers)}` : ""}${size === "step" && piece.id ? pieceHash({ kind: "node", id: piece.id }) : (size === "session" || size === "part") && piece.key ? pieceHash({ kind: size, id: piece.key }) : ""}`;
         navigate(isLoggedIn ? to : loginBack(to));
@@ -794,7 +805,7 @@ function BuildPageBody() {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build, viewerIsCreator, ask, connections, published, isLoggedIn, navigate]);
+  }, [build, viewerIsCreator, ask, connections, published, isLoggedIn, navigate, tree]);
 
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
@@ -1173,6 +1184,7 @@ function BuildPageBody() {
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
       <PieceCountsProvider counts={pieceCounts.data}>
+      <HelpRequestsProvider requests={discussed.data?.helpRequests}>
       <PieceActionsProvider value={pieceActions ?? {}}>
       <BuildView
         fit="content"
@@ -1312,6 +1324,7 @@ function BuildPageBody() {
         steps={stepsView}
       />
       </PieceActionsProvider>
+      </HelpRequestsProvider>
       </PieceCountsProvider>
       </StepWindowKitProvider>
 

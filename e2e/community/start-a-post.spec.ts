@@ -54,7 +54,7 @@ for (const size of SIZES) {
       await expect(card.getByTestId("post-kind")).toHaveText("Ask for help");
       await expect.poll(() => world.created.rpc.length).toBe(1);
       // The posts were read with the columns and nothing refused them, so the title and kind are written as columns and the body is the rest.
-      expect(world.created.rpc[0]).toMatchObject({ still_open: true, kind: "ask_for_help", title: "My Lovable app signs in locally but not after deployment" });
+      expect(world.created.rpc[0]).toMatchObject({ still_open: false, kind: "ask_for_help", title: "My Lovable app signs in locally but not after deployment" });
       expect(String(world.created.rpc[0].body)).toContain("On localhost, sign-up works.");
       expect(String(world.created.rpc[0].body)).not.toContain("My Lovable app");
     });

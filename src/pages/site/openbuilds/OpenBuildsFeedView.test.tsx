@@ -42,6 +42,8 @@ const props = (extra: Partial<OpenBuildsFeedViewProps> = {}): OpenBuildsFeedView
   scope: "mine",
   onScope: vi.fn(),
   open: false,
+  notAnswered: false,
+  onNotAnswered: vi.fn(),
   onOpen: vi.fn(),
   onPost: vi.fn(),
   onMakeSpace: vi.fn(),
@@ -116,7 +118,7 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 
-  it("has two tabs and the pills All and Still open, and moves them through the callbacks", () => {
+  it("has two tabs and the chips All posts, Requests for help and Not answered, and moves them through the callbacks (CM-04)", () => {
     atWidth(1440);
     const view = props();
     render(
@@ -129,9 +131,12 @@ describe("OpenBuildsFeedView", () => {
     fireEvent.click(tabs[1]);
     expect(view.onScope).toHaveBeenCalledWith("everyone");
     const group = screen.getByRole("group", { name: "Show" });
-    expect(within(group).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(group).getByRole("button", { name: "Still open" }));
+    expect(within(group).getAllByRole("button").map((chip) => chip.textContent)).toEqual(["All posts", "Requests for help", "Not answered"]);
+    expect(within(group).getByRole("button", { name: "All posts" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "Requests for help" }));
     expect(view.onOpen).toHaveBeenCalledWith(true);
+    fireEvent.click(within(group).getByRole("button", { name: "Not answered" }));
+    expect(view.onNotAnswered).toHaveBeenCalledWith(true);
     expect(screen.getByText("Newest first")).toBeInTheDocument();
   });
 
@@ -213,7 +218,7 @@ describe("OpenBuildsFeedView", () => {
     expect(screen.queryByRole("button", { name: "All your spaces" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Most new posts this week" })).toBeNull();
     const pills = within(screen.getByRole("group", { name: "Show" })).getAllByRole("button");
-    expect(pills[0].textContent).toBe("All");
+    expect(pills.slice(0, 3).map((pill) => pill.textContent)).toEqual(["All posts", "Requests for help", "Not answered"]);
     expect(pills[pills.length - 1].textContent).toBe("Make a space");
     expect(screen.queryByTestId("round-post-button")).toBeNull();
   });

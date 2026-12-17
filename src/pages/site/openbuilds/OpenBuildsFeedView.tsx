@@ -2,7 +2,7 @@
 
    The header carries OpenBuilds as the current item, so the page's h1 is for screen readers only. Three panels
    (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed "My spaces"; in the
-   centre the one line and Post, the Your spaces / Everyone tabs, the All / Still open pills with "Newest first" at the right,
+   centre the one line and Post, the Your spaces / Everyone tabs, the All posts / Requests for help / Not answered chips with "Newest first" at the right,
    then the topic cards 8 apart; the right panel is empty until CM-09. From 761 to 1100 the left panel
    goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column. */
 
@@ -36,7 +36,7 @@ import { FIGTREE } from "@/lib/theme/type";
 import { HomeColumns, useHomeLayout } from "@/pages/site/home/HomeFrame";
 
 import { FEED_HEAD } from "./OpenBuildsFeedParts";
-import type { FeedScope } from "./openBuildsFeedModel";
+import { SHOW_COPY, type FeedScope } from "./openBuildsFeedModel";
 import { signInSentence } from "@/lib/copy/copy";
 
 export type FeedStatus = "loading" | "error" | "ready";
@@ -59,11 +59,15 @@ export interface OpenBuildsFeedViewProps {
   signedIn: boolean;
   scope: FeedScope;
   onScope: (scope: FeedScope) => void;
+  /** CM-04: Requests for help. */
   open: boolean;
   onOpen: (open: boolean) => void;
-  /** Prompt 21: the space pill chosen on a phone (`?space=`), and one move to a pill: All, Still open or a space. */
+  /** CM-04: Not answered, on by itself or with Requests for help. Absent: no chip. */
+  notAnswered?: boolean;
+  onNotAnswered?: (on: boolean) => void;
+  /** Prompt 21: the space pill chosen on a phone (`?space=`), and one move to a pill: All posts, Requests for help, Not answered or a space. */
   space?: string | null;
-  onShow?: (next: { open: boolean; space: string | null }) => void;
+  onShow?: (next: { open: boolean; space: string | null; notAnswered?: boolean }) => void;
   onPost: () => void;
   /** 29f: the reader, for the post box's avatar on a phone. Absent when signed out. */
   viewer?: FeedViewer | null;
@@ -190,10 +194,23 @@ function Posts({ view, phone = false }: { view: OpenBuildsFeedViewProps; phone?:
   );
 }
 
-const OPEN_ITEMS = [
-  { value: "all", label: "All" },
-  { value: "open", label: "Still open" },
-] as const;
+/** CM-04: All posts clears the other two; Requests for help and Not answered each turn on and off, alone or together. */
+function ShowChips({ view, phone }: { view: OpenBuildsFeedViewProps; phone: boolean }) {
+  const notAnswered = view.notAnswered ?? false;
+  /* One move when the page takes one (both leave the address together); otherwise each in turn. */
+  const all = () => {
+    if (view.onShow) return view.onShow({ open: false, notAnswered: false, space: view.space ?? null });
+    view.onOpen(false);
+    if (notAnswered) view.onNotAnswered?.(false);
+  };
+  return (
+    <div role="group" aria-label="Show" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <FilterChip label={SHOW_COPY.all} on={!view.open && !notAnswered} onClick={all} style={touchArea(phone)} />
+      <FilterChip label={SHOW_COPY.requests} on={view.open} onClick={() => view.onOpen(!view.open)} style={touchArea(phone)} />
+      {view.onNotAnswered ? <FilterChip label={SHOW_COPY.notAnswered} on={notAnswered} onClick={() => view.onNotAnswered?.(!notAnswered)} style={touchArea(phone)} /> : null}
+    </div>
+  );
+}
 
 /** The page's name, for screen readers only: the header's current item already names it. */
 export function FeedTitle() {
@@ -256,16 +273,20 @@ function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
     { value: "everyone", label: "Everyone" },
   ];
   const pills = [
-    { value: "all", label: "All" },
-    { value: "open", label: "Still open" },
+    { value: "all", label: SHOW_COPY.all },
+    { value: "open", label: SHOW_COPY.requests },
+    ...(view.onNotAnswered ? [{ value: "unanswered", label: SHOW_COPY.notAnswered }] : []),
     ...view.spaces.rows.map((row) => ({ value: `space:${row.slug}`, label: row.fresh ? `${row.name} ${row.fresh}` : row.name })),
     { value: "make", label: "Make a space" },
   ];
   const pick = (value: string) => {
     if (value === "make") return view.onMakeSpace();
-    const next = value === "all" ? { open: false, space: null } : value === "open" ? { open: true, space: null } : { open: false, space: value.slice("space:".length) };
+    const next = value === "all" ? { open: false, space: null, notAnswered: false } : value === "open" ? { open: true, space: null, notAnswered: false } : value === "unanswered" ? { open: false, space: null, notAnswered: true } : { open: false, space: value.slice("space:".length), notAnswered: false };
     if (view.onShow) view.onShow(next);
-    else view.onOpen(next.open);
+    else {
+      view.onOpen(next.open);
+      if (view.onNotAnswered && (view.notAnswered ?? false) !== next.notAnswered) view.onNotAnswered(next.notAnswered);
+    }
   };
   return (
     <div data-testid="home-view" data-layout="phone" style={{ fontFamily: FIGTREE, color: t.text, paddingBottom: "calc(72px + env(safe-area-inset-bottom))", margin: `0 -${PANEL_GUTTER}px` }}>
@@ -280,7 +301,7 @@ function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
       ) : (
         <>
           <PhonePostBox onPost={view.onPost} viewer={view.viewer} />
-          <PhonePills pills={pills} value={view.space ? `space:${view.space}` : view.open ? "open" : "all"} onChange={pick} label="Show" />
+          <PhonePills pills={pills} value={view.space ? `space:${view.space}` : view.notAnswered ? "unanswered" : view.open ? "open" : "all"} onChange={pick} label="Show" />
           <Posts view={view} phone />
         </>
       )}
@@ -319,11 +340,7 @@ export function OpenBuildsFeedView(view: OpenBuildsFeedViewProps) {
       <FeedIntro post={<PostPrimary onClick={view.onPost}>Post</PostPrimary>} />
       {view.signedIn ? <TextTabs tabs={tabs} value={view.scope} onChange={view.onScope} label="Posts from" fill /> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "12px 16px" }}>
-        <div role="group" aria-label="Show" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {OPEN_ITEMS.map((item) => (
-            <FilterChip key={item.value} label={item.label} on={(item.value === "open") === view.open} onClick={() => view.onOpen(item.value === "open")} style={touchArea(phone)} />
-          ))}
-        </div>
+        <ShowChips view={view} phone={phone} />
         <span style={words(13, t.label)}>Newest first</span>
       </div>
       {menu ? <div style={{ padding: "0 16px 12px" }}>{menu}</div> : null}

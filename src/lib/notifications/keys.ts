@@ -37,6 +37,8 @@ export const NOTIFICATION_KEYS = [
   { key: "post_like", tells: "Someone liked your post or your reply", since: "20261107160000_ux04_notifications" },
   { key: "post_started", tells: "Someone started a post from your build, part, session or step", since: "20261107160000_ux04_notifications" },
   { key: "post_pinned", tells: "Your post or reply was pinned", since: "20261107160000_ux04_notifications" },
+  // CM-05, 20261216120000_cm05_answer_note
+  { key: "reply_helped", tells: "The person who started a post said your reply helped", since: "20261216120000_cm05_answer_note" },
 ] as const satisfies ReadonlyArray<NotificationKey>;
 
 export type NotificationKeyName = (typeof NOTIFICATION_KEYS)[number]["key"];

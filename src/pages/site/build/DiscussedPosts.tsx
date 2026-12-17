@@ -1,7 +1,7 @@
 /* CS-10 Part 3: the posts that attach or link this build, under its rebuilds.
 
-   "Discussed in 3 posts", then one link per post: its first line, and who started it. Nothing is drawn at zero. The heading says the
-   count, so no label sits above it. Line up steps stays where it was, on the post.
+   CM-04: "Discussions about this build", then one link per post: its title, and who started it. Nothing is drawn at zero. The count
+   is not the heading any more (nothing ranks by it); the list says how many there are. Line up steps stays where it was, on the post.
 
    PURE: the page reads the posts (`listTopicsAbout`) and hands in rows. */
 
@@ -14,7 +14,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 export const DISCUSSED_POSTS_COPY = {
-  heading: (count: number) => `Discussed in ${count.toLocaleString("en-GB")} ${count === 1 ? "post" : "posts"}`,
+  heading: "Discussions about this build",
   by: (handle: string) => `@${handle}`,
   untitled: "A post",
 } as const;
@@ -42,7 +42,7 @@ export function DiscussedPosts({ posts }: { posts: readonly DiscussedPostRow[] }
   return (
     <section data-testid="build-discussed-posts" aria-labelledby="build-discussed-posts-heading" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, minWidth: 0 }}>
       <h2 id="build-discussed-posts-heading" style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, color: t.text }}>
-        {DISCUSSED_POSTS_COPY.heading(posts.length)}
+        {DISCUSSED_POSTS_COPY.heading}
       </h2>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: PANEL_GUTTER }}>
         {posts.map((row) => (

@@ -5,10 +5,15 @@
 
 import type { WorkSize } from "@/lib/openbuilds/types";
 
-export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "addToDraft" | "save" | "rebuild";
+export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "askHelp" | "addToDraft" | "save" | "rebuild";
 
-/** The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. */
-const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "addToDraft", "save", "rebuild"];
+/**
+ * The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. CM-04: "Ask for help with this piece" follows
+ * Edit, for the builder only, on a step, a session or a part.
+ */
+const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "save", "rebuild"];
+/** Items only the piece's builder sees. */
+const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHelp"]);
 
 /**
  * What applies to each size. A build has no stored place for a suggestion (a suggestion edits one piece), so it has Edit for its
@@ -18,19 +23,19 @@ const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "
 const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
   step: new Set(ORDER),
   session: new Set(ORDER),
-  part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "addToDraft", "rebuild"]),
+  part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "rebuild"]),
   build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "rebuild"]),
 };
 
 export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean, setup = false): PieceItem[] {
-  return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : item !== "edit") && !(setup && SETUP_LEAVES.has(item)));
+  return ORDER.filter((item) => APPLIES[size].has(item) && (viewerIsBuilder ? item !== "suggest" : !BUILDER_ONLY.has(item)) && !(setup && SETUP_LEAVES.has(item)));
 }
 
 /**
  * SW-05 Part 5: a session's setup item is a fact about the session, not a step: Copy, Copy link, Comment on this, Suggest an edit (Edit
  * for its builder) and Save. Add to a draft and Rebuild from here are left out, never greyed (CS-05).
  */
-export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild"]);
+export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild", "askHelp"]);
 
 /**
  * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this
@@ -52,6 +57,9 @@ export const PIECE_MENU_COPY = {
   reply: (size: WorkSize) => `Reply on this ${size}`,
   suggest: "Suggest an edit",
   edit: "Edit",
+  /** CM-04: the builder's request for help, and the line under it. */
+  askHelp: "Ask for help with this piece",
+  askHelpHint: (size: WorkSize) => `Opens a post with this ${size} attached.`,
   addToDraft: "Add to a draft",
   save: "Save",
   unsave: "Unsave",

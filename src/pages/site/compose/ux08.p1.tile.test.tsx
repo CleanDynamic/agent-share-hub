@@ -102,3 +102,19 @@ describe("UX-08 P1 · a tile that is not marked", () => {
     expect(screen.queryByRole("menuitem", { name: "Mark still open" })).toBeNull();
   });
 });
+
+describe("CM-04 · a marked tile asks for help", () => {
+  it("offers Ask for help with this piece first, which hands its id and words to the page; nothing is posted", async () => {
+    const onAskHelp = vi.fn();
+    list([make({ id: "x1", number: "1", kind: "prompt", text: "A thing", title: "Named", sessionId: "s1", stillOpen: "The retry logic" })], { onAskHelp });
+    openMenu(screen.getAllByTestId("step-card")[0]);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ask for help with this piece" }));
+    expect(onAskHelp).toHaveBeenCalledWith("x1", "The retry logic");
+  });
+  it("an unmarked tile, or a page with no handler, offers no Ask for help", async () => {
+    list([make({ id: "x1", number: "1", kind: "prompt", text: "A thing", title: "Named", sessionId: "s1", stillOpen: "The retry logic" })]);
+    openMenu(screen.getAllByTestId("step-card")[0]);
+    await screen.findByRole("menuitem", { name: "Edit what's missing" });
+    expect(screen.queryByRole("menuitem", { name: "Ask for help with this piece" })).toBeNull();
+  });
+});

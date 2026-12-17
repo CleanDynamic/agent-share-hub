@@ -209,7 +209,9 @@ describe("reading posts", () => {
     const page = await listPosts({ scope: "everyone", spaceId: "s1", stillOpen: true, offset: 20, limit: 1 });
     expect(String(of("openbuild_posts", "select")[0].args[0])).toContain("post_spaces!inner(");
     expect(of("openbuild_posts", "is").map((call) => call.args)).toEqual([["parent_id", null], ["hidden_by", null]]);
-    expect(of("openbuild_posts", "eq").map((call) => call.args)).toEqual([["post_spaces.space_id", "s1"], ["still_open", true]]);
+    // CM-04: Requests for help is the three answerable kinds, read by kind (the old `stillOpen` asks for the same list).
+    expect(of("openbuild_posts", "eq").map((call) => call.args)).toEqual([["post_spaces.space_id", "s1"]]);
+    expect(of("openbuild_posts", "in").map((call) => call.args)).toEqual([["kind", ["ask_for_help", "request_a_build", "ask_for_feedback"]]]);
     expect(of("openbuild_posts", "range")[0].args).toEqual([20, 20]);
     expect(page.posts[0]).toMatchObject({ id: "p1", replyCount: 3, likeCount: 2, spaces: [{ slug: "support" }], author: { handle: "maya" } });
     expect(page.next).toBe(21);
@@ -481,7 +483,8 @@ describe("CM-03: kind and title, whether or not the migration is applied", () =>
     await listPosts({ scope: "everyone" });
     await createPost({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", stillOpen: true });
     const sent = (of("rpc", "create_post")[0].args[0] as { p: Record<string, unknown> }).p;
-    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: true });
+    // CM-04 Part 5: with kinds live nothing new is written to `still_open`; the kind says it is a request.
+    expect(sent).toMatchObject({ kind: "ask_for_help", title: "Sign-in fails", body: "On Vercel only.", still_open: false });
   });
 
   it("keeps the title as the body's first line before they are known, and sends no new field the database might not know", async () => {

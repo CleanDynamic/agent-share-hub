@@ -48,6 +48,8 @@ export interface PieceActions {
   suggest?: Act;
   /** The builder's Edit, in place of Suggest an edit. */
   edit?: Act;
+  /** CM-04: the builder's "Ask for help with this piece": Start a post with the piece attached. */
+  askHelp?: Act;
   /** `answers`: the comment whose quote or suggestion this is, so the rebuild can reply to it (CS-09b). */
   rebuild?: (size: WorkSize, piece: PieceRef, answers?: string) => void;
   /** Null: the page can save, but this reader cannot (signed out): Save asks to sign in. Absent: no Save. */

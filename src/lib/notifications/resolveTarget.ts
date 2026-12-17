@@ -109,6 +109,8 @@ export const POST_NOTIFICATION_MESSAGES = {
   post_like: "liked your post",
   post_pinned: "pinned your reply",
   post_started: "started a post from your build",
+  /** CM-05: the starter chose this reply as one that helped (20261216120000_cm05_answer_note.sql). */
+  reply_helped: "said your reply helped",
 } as const;
 
 export type PostNotificationKind = keyof typeof POST_NOTIFICATION_MESSAGES;

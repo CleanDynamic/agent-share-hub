@@ -15,3 +15,13 @@ export const KIND_NAMES: Readonly<Record<PostKind, string>> = {
 
 /** The kind line above a title. Nothing before the migration is applied (no kind is known), and nothing on a reply. */
 export const kindLine = (post: { kind?: PostKind | null; parentId?: string | null }): string | null => (post.kind && !post.parentId ? KIND_NAMES[post.kind] : null);
+
+/** CM-04: the three kinds that ask for something, so offer Answered and are Requests for help. Discuss never is. */
+export const ANSWERABLE_KINDS: readonly PostKind[] = ["ask_for_help", "request_a_build", "ask_for_feedback"];
+
+/**
+ * CM-04: a root post that is a request for help. With kinds live, by its kind; before the CM-03 migration (no kind known), a post
+ * marked still open was one, as the migration maps it.
+ */
+export const isHelpRequest = (post: { kind?: PostKind | null; parentId?: string | null; stillOpen?: boolean }): boolean =>
+  !post.parentId && (post.kind ? ANSWERABLE_KINDS.includes(post.kind) : Boolean(post.stillOpen));

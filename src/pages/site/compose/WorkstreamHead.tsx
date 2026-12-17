@@ -8,6 +8,7 @@
    callbacks (`ops`) are the maker's, and a reader's head is drawn without them. */
 
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { HelpRequestLine } from "@/components/build/HelpRequestLine";
 import { FindHit } from "@/components/build/FindHit";
 import { NO_SHRINK, TITLE_LINE, fullText } from "@/lib/theme/truncate";
 import { useItemRing } from "./buildFocus";
@@ -334,6 +335,8 @@ export function WorkstreamHead(props: WorkstreamHeadProps) {
             {conversation}
           </span>
         ) : null}
+        {/* CM-04: a request for help attaches this part. */}
+        <HelpRequestLine size="part" id={part.key} />
         <span ref={countRef} data-testid="workstream-count" style={{ ...quiet, userSelect: "none", ...(phone ? { fontFamily: DM_MONO, fontSize: 13, color: t.label } : null) }}>
           {WORKSTREAM_HEAD_COPY.count(part.sessions)}
         </span>

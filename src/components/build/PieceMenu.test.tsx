@@ -88,7 +88,7 @@ describe("the piece menu's items", () => {
   });
 
   it("shows the builder Edit in place of Suggest an edit, in the same place", () => {
-    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "rebuild"]);
+    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "comment", "edit", "askHelp", "addToDraft", "save", "rebuild"]);
     expect(open("step", { builder: true })).toEqual(["Copy", "Copy link", "Comment on this step", "Edit", "Add to a draft", "Save", "Rebuild from here"]);
     cleanup();
     expect(open("build", { builder: true })).toEqual(["Copy", "Copy link", "Comment", "Edit", "Add to a draft", "Save", "Rebuild from here"]);
@@ -144,5 +144,28 @@ describe("a piece's address", () => {
     expect(pieceAddress("session", build, { key: "s1" })).toBe("/b2/bakery#session-s1");
     expect(pieceAddress("part", build, { key: "a" })).toBe("/b2/bakery#part-a");
     expect(pieceAddress("step", { slug: null }, { id: "n1" })).toBeNull();
+  });
+});
+
+describe("CM-04 · Ask for help with this piece", () => {
+  const strip = (items: (string | undefined)[], size: WorkSize) => items.map((item) => item?.replace(PIECE_MENU_COPY.askHelpHint(size), ""));
+  it("follows Edit for the builder, with its line, and asks for help with the piece", () => {
+    const askHelp = vi.fn();
+    const items = strip(open("step", { builder: true, actions: everything({ askHelp }) }), "step");
+    expect(items).toEqual(["Copy", "Copy link", "Comment on this step", "Edit", "Ask for help with this piece", "Add to a draft", "Save", "Rebuild from here"]);
+    const item = screen.getByRole("menuitem", { name: "Ask for help with this piece" });
+    expect(item.getAttribute("aria-description")).toBe("Opens a post with this step attached.");
+    fireEvent.click(item);
+    expect(askHelp).toHaveBeenCalledWith("step", PIECES.step);
+  });
+  it("is never shown to anyone but the builder", () => {
+    expect(pieceMenuItems("step", false)).not.toContain("askHelp");
+    expect(strip(open("session", { actions: everything({ askHelp: vi.fn() }) }), "session")).not.toContain("Ask for help with this piece");
+  });
+  it("is on a step, a session and a part, never a whole build or a setup item", () => {
+    expect(pieceMenuItems("session", true)).toContain("askHelp");
+    expect(pieceMenuItems("part", true)).toContain("askHelp");
+    expect(pieceMenuItems("build", true)).not.toContain("askHelp");
+    expect(pieceMenuItems("session", true, true)).not.toContain("askHelp");
   });
 });

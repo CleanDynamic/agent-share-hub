@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { AttachmentInput, CardsPage, LabelledWork, Post, PostAttachment, Space } from "@/lib/openbuilds";
 import { KIND_COPY, PENDING_ID_PREFIX, PostCheckError, answersFromWords, bodyOf, createPost, kindTitleLive, resolveMentionIds, storedWords, type PostKind } from "@/lib/openbuilds";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
+import { isHelpRequest } from "@/lib/openbuilds/postKind";
 import { reportError } from "@/lib/errors/report";
 
 /** Everything the window holds, so a failed send can give it back. */
@@ -44,6 +45,50 @@ export function startDraft(draft: NewPostDraft): NewPostDraft {
   const kind = draft.kind ?? (draft.stillOpen ? "ask_for_help" : null);
   const parsed = draft.body.trim() ? answersFromWords(draft.body, kind ?? "ask_for_help") : { title: "", answers: {} };
   return { ...draft, kind, body: "", title: parsed.title, answers: { ...parsed.answers, ...draft.answers }, explainTerms: draft.explainTerms ?? false };
+}
+
+/* ── CM-04: Ask for help with this piece ── */
+
+const LAST_SPACE = "openbuilds:last-space";
+
+/** The space the reader last posted in, or null. Browser storage may be missing or refuse: then none. */
+export function readLastSpace(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_SPACE);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberLastSpace(spaceId: string | null | undefined): void {
+  if (!spaceId) return;
+  try {
+    window.localStorage.setItem(LAST_SPACE, spaceId);
+  } catch {
+    /* a convenience only */
+  }
+}
+
+export type HelpPiece = { size: "step"; nodeId: string } | { size: "session"; sessionKey: string } | { size: "part"; partKey: string };
+
+/**
+ * Start a post for a piece: the kind Ask for help, the piece attached (a published piece goes as a reference; a draft's is copied when
+ * it is sent, by `attachmentPayload`), its stored problem words as the first answer, and the space last used, or none. The builder
+ * reviews it and posts it; more pieces can be attached in the window.
+ */
+export function helpDraftFor({ buildId, piece, problem, spaceId = readLastSpace() }: { buildId: string; piece: HelpPiece; problem?: string | null; spaceId?: string | null }): NewPostDraft {
+  const input: AttachmentInput =
+    piece.size === "step" ? { kind: "step", buildId, nodeId: piece.nodeId } : piece.size === "session" ? { kind: "session", buildId, sessionKey: piece.sessionKey } : { kind: "part", buildId, partKey: piece.partKey };
+  const key = piece.size === "step" ? piece.nodeId : piece.size === "session" ? piece.sessionKey : piece.partKey;
+  const first = KIND_COPY.ask_for_help.questions[0].key;
+  return {
+    ...EMPTY_DRAFT,
+    kind: "ask_for_help",
+    title: "",
+    answers: problem?.trim() ? { [first]: problem.trim() } : {},
+    spaceIds: spaceId ? [spaceId] : [],
+    attachments: [{ key: `${piece.size}:${buildId}:${key}`, input }],
+  };
 }
 
 /** The post's title and the words under it, from the kind's answers; a draft with no kind (one that never went through `startDraft`) is its one box. */
@@ -115,6 +160,7 @@ export function pendingPost(draft: NewPostDraft, spaces: readonly Space[], sende
     aboutBuildId: fields.aboutNodeId && buildInput && "buildId" in buildInput ? buildInput.buildId : null,
     aboutNodeId: fields.aboutNodeId,
     stillOpen: fields.stillOpen,
+    answeredAt: null,
     tags: fields.tags,
     pinnedBy: null,
     pinnedAt: null,
@@ -132,7 +178,8 @@ export function pendingPost(draft: NewPostDraft, spaces: readonly Space[], sende
 
 /** Whether a cached list is one the post belongs in. Feed keys: [.., "feed", scope, open, viewer]; space keys: [.., "space", id, ..]. */
 export function belongsIn(key: QueryKey, post: Post): boolean {
-  if (key[2] === "feed") return (key[4] !== true || post.stillOpen) && (key[3] === "everyone" || post.spaces.length > 0);
+  // CM-04: Requests for help and Not answered hold the three answerable kinds; a new post is never answered yet.
+  if (key[2] === "feed") return (!(key[4] === true || key.includes("not-answered")) || isHelpRequest(post)) && (key[3] === "everyone" || post.spaces.length > 0);
   if (key[2] === "space") return post.spaces.some((space) => space.id === key[3]);
   return false;
 }
@@ -191,6 +238,7 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
     });
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });
+    rememberLastSpace(draft.spaceIds[0]);
   } catch (error) {
     for (const [key, data] of before) qc.setQueryData(key, data);
     if (error instanceof PostCheckError) {

@@ -45,11 +45,24 @@ export function suggestionChangesPiece(live: PieceSnapshot, edited: { title: str
   return key(live.payload) !== key(edited.payload) || (live.title ?? "") !== (edited.title ?? "");
 }
 
+/** CM-05: what the starter said helped, kept on the post while it is answered. */
+export interface AnswerNote {
+  note: string | null;
+  /** Replies of the same post, in the order the starter chose them. */
+  replyIds: readonly string[];
+  /** When it was marked answered. */
+  at: string | null;
+}
+
 export interface PieceState {
   /** False until the migration is applied: nothing below is read, so Answered and suggestions are not offered. */
   ready: boolean;
   /** Root posts that are Answered, by post id. */
   answered: ReadonlySet<string>;
+  /** CM-05: false until supabase/migrations/20261216120000_cm05_answer_note.sql is applied: Answered works, with no note. */
+  noteReady?: boolean;
+  /** CM-05: the note and chosen replies of each answered post, by post id. */
+  notes?: ReadonlyMap<string, AnswerNote>;
   /** Suggestions the builder took, by `attachmentKey`, with the day. */
   used: ReadonlyMap<string, string>;
 }
@@ -65,20 +78,29 @@ const missingColumn = (error: unknown): boolean => {
 export async function readPieceState(postIds: readonly string[]): Promise<PieceState> {
   const ids = unique(postIds);
   if (ids.length === 0) return NO_PIECE_STATE;
-  const [posts, attachments] = await Promise.all([
-    db.from("openbuild_posts").select("id, answered_at").in("id", ids).limit(ids.length),
+  const readPosts = (columns: string) => db.from("openbuild_posts").select(columns).in("id", ids).limit(ids.length);
+  const [first, attachments] = await Promise.all([
+    readPosts("id, answered_at, answer_note, answer_reply_ids"),
     db.from("post_attachments").select("post_id, position, used_at").in("post_id", ids).not("used_at", "is", null).limit(500),
   ]);
+  // CM-05: the note's columns may not be there yet; then Answered is read alone, as before.
+  const noteReady = !first.error;
+  const posts = first.error && missingColumn(first.error) ? await readPosts("id, answered_at") : first;
   if (posts.error) {
     if (missingColumn(posts.error)) return NO_PIECE_STATE;
     throw postLayerError("readPieceState", posts);
   }
-  const answered = new Set(((posts.data ?? []) as { id: string; answered_at: string | null }[]).flatMap((row) => (row.answered_at ? [row.id] : [])));
+  type Row = { id: string; answered_at: string | null; answer_note?: string | null; answer_reply_ids?: string[] | null };
+  const rows = (posts.data ?? []) as unknown as Row[];
+  const answered = new Set(rows.flatMap((row) => (row.answered_at ? [row.id] : [])));
+  const notes = new Map<string, AnswerNote>(
+    rows.flatMap((row) => (row.answered_at ? [[row.id, { note: row.answer_note?.trim() || null, replyIds: row.answer_reply_ids ?? [], at: row.answered_at }] as const] : [])),
+  );
   const used = new Map<string, string>();
   if (!attachments.error) {
     for (const row of (attachments.data ?? []) as { post_id: string; position: number; used_at: string }[]) used.set(attachmentKey(row.post_id, row.position), row.used_at);
   }
-  return { ready: true, answered, used };
+  return { ready: true, answered, used, noteReady, notes };
 }
 
 /** A reply's suggestion as CS-08's flow reads a comment: the build, the step, the edited copy, who and when. Null when it is gone. */
@@ -147,9 +169,20 @@ const missingFunction = (error: unknown, status?: number | null): boolean => {
 /**
  * Set or undo Answered, as the person who started the post (the database refuses anyone else). Resolves `true` when it was written,
  * `false` while the function is not there (the migration is not applied), and throws on any other refusal.
+ *
+ * CM-05: with `what` (the note and the replies that helped), the four-argument function of
+ * supabase/migrations/20261216120000_cm05_answer_note.sql is asked first; while it is not there, the two-argument one of CS-10 is,
+ * so Answered still works, with no note.
  */
-export async function setPostAnswered(postId: string, answered: boolean): Promise<boolean> {
+export async function setPostAnswered(postId: string, answered: boolean, what?: { note?: string | null; replyIds?: readonly string[] }): Promise<boolean> {
   if (!(await currentUserId())) throw signedOut("setPostAnswered");
+  if (what) {
+    const withNote = await db.rpc("set_post_answered" as never, { _post_id: postId, _answered: answered, _note: what.note?.trim() || null, _reply_ids: answered ? [...(what.replyIds ?? [])] : [] } as never);
+    if (withNote && !missingFunction(withNote.error, withNote.status)) {
+      if (withNote.error) throw postLayerError("setPostAnswered", withNote);
+      return true;
+    }
+  }
   const called = await db.rpc("set_post_answered" as never, { _post_id: postId, _answered: answered } as never);
   if (!called || missingFunction(called.error, called.status)) return false;
   if (called.error) throw postLayerError("setPostAnswered", called);
