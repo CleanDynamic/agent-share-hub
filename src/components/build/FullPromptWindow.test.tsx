@@ -100,7 +100,7 @@ describe("the title", () => {
     const props = open("p3");
     const field = screen.getByLabelText("Title") as HTMLInputElement;
     expect(field.placeholder).toBe("Untitled prompt"); // F32, WD-05
-    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("3 · Prompt");
+    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("Step 3 · Prompt");
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.blur(field);
     expect(props.onTitle).toHaveBeenCalledWith("p3", "");
@@ -109,7 +109,7 @@ describe("the title", () => {
   it("says the prompt's number and kind above the field, and the field is the maker's own title at 20/500 (WD-01)", () => {
     open("p3");
     const place = screen.getByTestId("full-prompt-eyebrow");
-    expect(place.textContent).toBe("3 · Prompt");
+    expect(place.textContent).toBe("Step 3 · Prompt");
     expect(place.compareDocumentPosition(screen.getByLabelText("Title")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect((screen.getByLabelText("Title") as HTMLInputElement).style.fontSize).toBe("20px");
   });
@@ -125,7 +125,7 @@ describe("the title", () => {
 describe("the window", () => {
   it("is named for its prompt, says its number and kind on line 1, and shows the words and the uses", () => {
     open("p3");
-    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("3 · Prompt");
+    expect(screen.getByTestId("full-prompt-eyebrow").textContent).toBe("Step 3 · Prompt");
     // WD-01: in no session, it has no place line.
     expect(screen.queryByTestId("full-prompt-line")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
@@ -139,7 +139,7 @@ describe("the window", () => {
   it("says the session, the tool, the date and the place in the session in one grey line, with no model chip and no title hint", () => {
     const group: SessionGroup = { key: "s1", kind: "import", sessionId: "s1", number: 1, tool: "Claude", model: "Sonnet 5.5", startedAt: "2026-10-07T12:00:00Z", stepNumbers: ["1", "2", "3"] };
     open("p2", { groups: [group] });
-    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Session 1 · Claude · 7 Oct 2026 · Step 2 of 3");
+    expect(screen.getByTestId("full-prompt-line").textContent).toBe("Session 1 · Claude · 7 Oct 2026 · 2 of 3");
     expect(document.body.textContent).not.toMatch(/starts as/);
   });
 
@@ -159,7 +159,7 @@ describe("the window", () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     open("p3");
-    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Copy the prompt of Step/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("The menu grid overflows")));
     await waitFor(() => expect(screen.getAllByRole("status").some((el) => el.textContent === "Copied.")).toBe(true));
   });

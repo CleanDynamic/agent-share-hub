@@ -867,7 +867,7 @@ function PartWindowBody(props: PartWindowProps) {
                     place={title}
                     credit={step?.credit}
                     phone={phone}
-                    button={{ label: result ? PART_WINDOW_COPY.commentResult : STEP_WINDOW_COPY.commentStep, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
+                    button={{ label: result ? PART_WINDOW_COPY.commentResult : step ? STEP_WINDOW_COPY.comment : STEP_WINDOW_COPY.commentStep, aria: step ? STEP_WINDOW_COPY.commentOn(`Step ${step.number}`) : undefined, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
                   />
                 </div>
               ) : null}

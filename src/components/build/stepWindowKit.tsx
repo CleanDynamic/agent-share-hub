@@ -36,6 +36,8 @@ export interface StepWindowKit {
 
 export const STEP_WINDOW_COPY = {
   commentOn: (place: string) => `Comment on ${place}`,
+  /** LC-01: inside Step n's own window the step is already said, so the button says only what it does. */
+  comment: "Comment",
   commentStep: "Comment on this step",
   commentSession: "Comment on this session",
   suggest: "Suggest an edit",
@@ -108,14 +110,14 @@ export function WindowCommentCount({ kit, ids, sessionKey, testId = "window-comm
 }
 
 /** The step's conversation: its counts, "Comment on Step 4", the used suggestion, then each comment in time order. */
-export function StepConversation({ kit, nodeIds, place, button, credit, phone }: { kit: StepWindowKit; nodeIds: readonly string[]; place: string; button: { label: string; onClick: () => void }; credit?: StepCredit | null; phone: boolean }) {
+export function StepConversation({ kit, nodeIds, place, button, credit, phone }: { kit: StepWindowKit; nodeIds: readonly string[]; place: string; button: { label: string; /** The accessible name when the shown word is shorter than what it does. */ aria?: string; onClick: () => void }; credit?: StepCredit | null; phone: boolean }) {
   const { rows, pending, failed } = useWindowComments(kit.buildId, nodeIds, true);
   const used = credit?.kind === "suggested" ? credit : null;
   const suggested = rows.filter((row) => row.workKind === "suggestion").length;
   return (
     <Block testId="step-conversation">
       <BlockHead label={pending ? "Comments" : conversationHead(rows.length - suggested, credit, suggested)} heading>
-        <RecipeButton small phone={phone} data-testid="window-comment" onClick={button.onClick}>
+        <RecipeButton small phone={phone} data-testid="window-comment" aria-label={button.aria} onClick={button.onClick}>
           {button.label}
         </RecipeButton>
       </BlockHead>

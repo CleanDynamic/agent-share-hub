@@ -121,7 +121,7 @@ describe("the builder's response", () => {
     open({ reply: REPLY, reply_kind: "summary" }, { ...maker });
     const words = screen.getByTestId("full-prompt-window").textContent ?? "";
     let at = -1;
-    for (const part of ["Prompt", "Copy prompt", "Response", "Verbatim", "Response summary", "More details", "Done"]) {
+    for (const part of ["Prompt", "Copy", "Response", "Verbatim", "Response summary", "More details", "Done"]) {
       const next = words.indexOf(part, at + 1);
       expect(next, part).toBeGreaterThan(at);
       at = next;
@@ -134,7 +134,7 @@ describe("Copy", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     open({ reply: REPLY, reply_kind: "summary" });
-    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Copy the prompt of Step/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(writeText).toHaveBeenCalledWith(TEXT);
   });

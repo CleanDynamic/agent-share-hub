@@ -76,7 +76,7 @@ describe("the refined window does what the window does", () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     open("p3");
-    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Copy the prompt of Step/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("The menu grid overflows")));
   });
 
@@ -122,9 +122,9 @@ describe("the refined window as the board draws it", () => {
     expect(screen.queryByTestId("full-prompt-fade")).toBeNull();
   });
 
-  it("draws Copy prompt as a small secondary 28 with no icon, and Done unfilled, 32 high", () => {
+  it("draws Copy as a small secondary 28 with no icon, and Done unfilled, 32 high", () => {
     open("p3");
-    const copy = screen.getByRole("button", { name: "Copy prompt" });
+    const copy = screen.getByRole("button", { name: /^Copy the prompt of Step/ });
     expect(copy.getAttribute("data-variant")).toBe("secondary");
     expect(copy.style.height).toBe("32px"); // S2
     expect(copy.querySelector("svg")).toBeNull();

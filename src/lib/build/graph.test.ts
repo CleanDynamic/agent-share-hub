@@ -987,8 +987,8 @@ describe("a check is a step (CA-03 P5)", () => {
   });
 
   it("says its status: every run passed or not, and since when", () => {
-    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Passed 14 of 14 rounds · since 12 Oct" });
-    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Passed 13 of 14 rounds" });
+    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Passed 14 of 14 · since 12 Oct" });
+    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Passed 13 of 14" });
     expect(checkStatus({ passed: null, total: 14, runAt: null })).toBeNull();
   });
 

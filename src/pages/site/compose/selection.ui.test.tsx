@@ -124,9 +124,9 @@ describe("one identifier for a step (F56)", () => {
     // The prompt window: its title, and the one grey line with the position in the session as secondary text.
     fireEvent.doubleClick(card(/^Step 4:/));
     const dialog = await screen.findByRole("dialog");
-    // WD-01: "4 · Prompt" on line 1, the session and "Step 2 of 3" on the place line.
-    expect(within(dialog).getByTestId("full-prompt-eyebrow").textContent).toBe("4 · Prompt");
-    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Session 2 · .* · Step 2 of 3$/);
+    // WD-01: "Step 4 · Prompt" on line 1, the session and "2 of 3" on the place line.
+    expect(within(dialog).getByTestId("full-prompt-eyebrow").textContent).toBe("Step 4 · Prompt");
+    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Session 2 · .* · 2 of 3$/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // Sources.
     const sources = await sourcesOpen();
@@ -160,7 +160,7 @@ describe("one step count (SW-02, superseding F57's prompt count)", () => {
     fireEvent.doubleClick(card(/^Step 2:/));
     const dialog = await screen.findByRole("dialog");
     // SW-02 (README Decision 10): the window's position counts the session's steps, whatever their kind.
-    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Session 1 · .* · Step 2 of 6$/);
+    expect(within(dialog).getByTestId("full-prompt-line").textContent).toMatch(/^Session 1 · .* · 2 of 6$/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     // Details, on the session.
     showSources();

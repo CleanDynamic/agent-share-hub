@@ -1,0 +1,53 @@
+Step 4 · Prompt
+
+Build the homepage
+
+Session 4 · Claude Code · 6 Oct 2026 · 1 of 6
+
+Inputs · 2
+Homepage copy
+2 · Prompt
+Set up the repo
+3 · Prompt
+Prompt
+25 words
+Copy
+Build the homepage from this copy and this palette. Stack: Next.js with the App Router and Tailwind 4. Put the theme in app/globals.css with @theme.
+Response
+
+Built app/page.tsx with the hero, three sections and the opening hours, and the theme in app/globals.css.
+
+Outputs · 1
+Build the homepage
+4 · Prompt · Used in Step 9
+Facts
+Model
+Sonnet 5.5 · from Session 4
+Harness
+Claude Code
+Date
+6 Oct 2026
+Model settings
+Effort
+High
+Instructions
+Follow CLAUDE.md. No other UI libraries.
+What Claude Code added
+Sent from
+A harness · Claude Code
+Could see
+Project files
+Earlier messages
+2
+Connectors
+Vercel
+Before you send it
+Step 2 · Homepage copy
+Step 3 · Set up the repo
+3 comments
+Comment
+@sam Does this work with Tailwind 4? · 3 weeks ago
+@maya It does now. See Step 6. · 3 weeks ago
+@lee Deployed on Netlify instead, with my output attached. · 3 weeks ago
+3 comments
+Suggest an edit

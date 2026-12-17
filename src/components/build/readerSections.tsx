@@ -9,6 +9,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { toolName } from "@/lib/tools/registry";
 import { ModelTag } from "@/components/brand/ModelTag";
 import { Notepad } from "@/components/brand/Notepad";
 import { EFFORT_LABEL, SENT_FROM_LABEL, variablesFor, type Effort, type PromptContext } from "@/lib/build/tileExtras";
@@ -29,11 +30,12 @@ export const READER_SECTION_COPY = {
   instructions: "Instructions",
   /** The composer's name for the instructions box; a title kept under it is read for the box. */
   instructionsField: "Custom instructions or project knowledge that applied",
-  applied: "What the app added",
+  applied: "What was added",
+  appliedBy: (harness: string) => `What ${harness} added`,
   sentFrom: "Sent from",
-  couldSee: "It could see",
+  couldSee: "Could see",
   earlier: "Earlier messages",
-  connectors: "Connectors used",
+  connectors: "Connectors",
   variables: "Variables",
   noDescription: "No description",
   expand: "Open in the notepad",
@@ -74,6 +76,12 @@ function appliedRows(context: PromptContext): ReaderRow[] {
   return rows;
 }
 
+/** "What Claude Code added", from the session's harness; "What was added" when there is none (LC-01). */
+export function appliedHeading(harness: string | null | undefined): string {
+  const name = toolName(harness) ?? (harness || null);
+  return name ? READER_SECTION_COPY.appliedBy(name) : READER_SECTION_COPY.applied;
+}
+
 /** The sections a prompt's window reads, in order, each only when it holds something. */
 export function readerSectionsOf(step: Step, tool: string | null, model: string | null, effort?: Effort | null): ReaderSection[] {
   const sections: ReaderSection[] = [];
@@ -90,7 +98,7 @@ export function readerSectionsOf(step: Step, tool: string | null, model: string 
   if (settingsRows.length > 0) sections.push({ key: "settings", heading: READER_SECTION_COPY.modelSettings, rows: settingsRows });
 
   const applied = step.context ? appliedRows(step.context) : [];
-  if (applied.length > 0) sections.push({ key: "applied", heading: READER_SECTION_COPY.applied, rows: applied });
+  if (applied.length > 0) sections.push({ key: "applied", heading: appliedHeading(tool), rows: applied });
 
   const variables = variablesFor(step.text, step.variables ?? []);
   if (variables.length > 0) {

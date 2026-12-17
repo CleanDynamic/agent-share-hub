@@ -32,7 +32,7 @@ import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
-import { runsTakeChannels } from "@/lib/build/graph";
+import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
 import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
 import { patternOf } from "@/lib/build/tileExtras";
@@ -105,7 +105,7 @@ export function editEyebrow(view: DetailsView): string {
   const { kind, number } = editParts(view);
   const parent = number && number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null;
   if (view.kind === "session") return editTitle(view);
-  return [number, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
+  return [number ? stepLabel(number) : null, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
 }
 
 /* ── what each dialog starts with ── */

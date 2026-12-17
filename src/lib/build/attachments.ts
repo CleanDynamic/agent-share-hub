@@ -58,7 +58,7 @@ export const ATTACHMENT_COPY = {
   memory: "Memory",
   projectFiles: "Project files",
   earlier: "Earlier messages in that chat",
-  connectors: "Connectors used",
+  connectors: "Connectors",
   connectorsHint: "One per line, 8 max",
   downloadWithFiles: "Download with files",
   privatePictures: "Check these pictures show nothing private",

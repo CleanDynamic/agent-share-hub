@@ -98,7 +98,7 @@ describe("a tile's own window, from its visible controls (CA-18, UX-02 P5)", () 
 
   it("a result opens its window from Open result", () => {
     const props = list([make({ id: "p1", number: "1", kind: "prompt", text: "Write it", sessionId: "s1" })], { results: [{ id: "r1", title: "Done", holds: "a link", facts: { link: null, mediaIds: [], file: null, model: null }, from: "1" }] });
-    fireEvent.click(within(screen.getByTestId("result-card")).getByRole("button", { name: "Open result" }));
+    fireEvent.click(within(screen.getByTestId("result-card")).getByRole("button", { name: "Open" }));
     expect(props.onEditTile).toHaveBeenCalledWith("r1");
   });
 

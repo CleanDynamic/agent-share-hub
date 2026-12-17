@@ -297,7 +297,7 @@ export function sessionDetailLines({ extras = {}, run = {} }: Pick<FactsInput, "
   const messages = figureOf(extras.messages, run.messages);
   const compactions = figureOf(extras.compactions, run.compactions);
   const length = [messages ? countWords.messages(messages.value) : null, compactions ? countWords.compactions(compactions.value) : null].filter((part): part is string => part !== null);
-  if (length.length > 0) lines.push(`Length: ${length.join(" · ")}`);
+  if (length.length > 0) lines.push(length.join(" · "));
   // How much a human reviewed is a fact the maker states about their own work, so readers see it.
   if (extras.review) lines.push(original ? `The original's ${reviewLine(extras.review).replace(/^Human review/, "human review")}` : reviewLine(extras.review));
   return lines;

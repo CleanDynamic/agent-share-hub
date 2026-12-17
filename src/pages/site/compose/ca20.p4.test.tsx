@@ -54,7 +54,7 @@ describe("Undo and Redo", () => {
   it("name the step in their tooltips, take it back and put it again", async () => {
     await mountCa20(seedCa20);
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Remove Step/ }));
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     await waitFor(() => expect((undoButton() as HTMLButtonElement).disabled).toBe(false));
     expect(undoButton().getAttribute("title")?.replace(/ \([^)]*\)$/, "")).toBe("Undo: Removed Prompt 2");
