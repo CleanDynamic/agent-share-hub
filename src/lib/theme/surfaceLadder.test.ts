@@ -171,7 +171,6 @@ describe("overlays are windows (F4)", () => {
       "src/pages/site/builds/SetDialogs.tsx",
       "src/pages/site/compose/MadeWithLine.tsx",
       "src/pages/site/compose/SessionsPanel.tsx",
-      "src/pages/site/compose/OpenRequestDialog.tsx",
       "src/pages/site/drafts/DraftsView.tsx",
       "src/pages/site/build/BuildView.tsx",
     ];

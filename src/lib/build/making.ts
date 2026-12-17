@@ -826,29 +826,6 @@ export async function setWorkstreams(buildId: string, list: readonly Workstream[
   });
 }
 
-/**
- * SV-21 P3: open a session as a request with a problem, or take the request away (null). One session's entry changes, as
- * `setSessionMeta` does it, on the entry as stored when the step starts. A session with no entry yet gets one that holds only
- * the request.
- */
-export function setSessionOpen(buildId: string, key: string, open: OpenRequest | null): Promise<Record<string, SessionMeta>> {
-  return setSessionMeta(buildId, key, (current) => {
-    const { open: _was, ...rest } = current ?? { tool: null, date: "" };
-    return open ? { ...rest, open: { problem: open.problem.trim() } } : current ? rest : null;
-  });
-}
-
-/** SV-21 P3: open a part as a request with a problem, or take the request away (null). Only that part changes. */
-export function setPartOpen(buildId: string, partKey: string, open: OpenRequest | null): Promise<Record<string, unknown>> {
-  return setWorkstreams(buildId, (stored) =>
-    stored.map((part) => {
-      if (part.key !== partKey) return part;
-      const { open: _was, ...rest } = part;
-      return open ? { ...rest, open: { problem: open.problem.trim() } } : rest;
-    }),
-  );
-}
-
 /** CA-17 P1: number or letter the parts, for the whole build. */
 export async function setPartLabels(buildId: string, labels: PartLabels): Promise<Record<string, unknown>> {
   return patchMaking(buildId, { part_labels: labels });

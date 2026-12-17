@@ -14,7 +14,6 @@ import { AddMenu } from "@/pages/site/compose/SandboxView";
 import { AddAgentDialog } from "@/pages/site/compose/AddAgentDialog";
 import { AddManualStepDialog } from "@/pages/site/compose/AddManualStepDialog";
 import { AddSystemPromptDialog } from "@/pages/site/compose/AddSystemPromptDialog";
-import { OpenRequestDialog } from "@/pages/site/compose/OpenRequestDialog";
 import { PublishConfirm } from "@/pages/site/compose/PublishConfirm";
 import { RecentlyRemovedDialog } from "@/pages/site/compose/RecentlyRemovedDialog";
 import { ReferenceGroupWindow } from "@/pages/site/compose/ReferenceGroupWindow";
@@ -66,7 +65,6 @@ export function KitPhoneSheets() {
       {button("manual", "Open Add a manual step")}
       {button("agent", "Open Add an agent")}
       {button("system", "Open Add a system prompt")}
-      {button("still", "Open Mark still open")}
       {button("removed", "Open Recently removed")}
       {button("publish", "Open Publish")}
       {button("group", "Open Reference group")}
@@ -74,7 +72,6 @@ export function KitPhoneSheets() {
       <AddManualStepDialog open={open === "manual"} onOpenChange={(next) => !next && shut()} after="Prompt 3" available onAdd={shut} />
       <AddAgentDialog open={open === "agent"} onOpenChange={(next) => !next && shut()} onAdd={shut} nextNumber={4} teamsAvailable={false} />
       <AddSystemPromptDialog open={open === "system"} onOpenChange={(next) => !next && shut()} onAdd={shut} prompts={prompts.map((step) => ({ id: step.id, label: `Prompt ${step.number}` }))} session={null} />
-      <OpenRequestDialog open={open === "still"} title="Still open: Session 2" onClose={shut} onSubmit={shut} />
       <RecentlyRemovedDialog open={open === "removed"} entries={REMOVED} onRestore={shut} onClose={shut} />
       <PublishConfirm open={open === "publish"} title="Kit rebuild" rows={[{ key: "post", name: "Post", value: "3 posts" }, { key: "build", name: "Build", value: "3 sessions · 12 steps" }]} onCancel={shut} onPublish={shut} />
       <ReferenceGroupWindow

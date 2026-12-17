@@ -26,7 +26,6 @@
 import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
 import { createReply } from "@/lib/openbuilds/posts";
 import { listHelpRequests } from "@/lib/openbuilds/connections";
-import { helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
 import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -292,7 +291,6 @@ const LeaveWindow = lazyWindow<ComponentProps<typeof LeaveWindowImpl>>(() => imp
 
 /** SV-18: the Add from Library window is its own chunk, fetched on hover or focus of Add › From Library and at idle. */
 const AddFromLibrary = lazy(() => import("./AddFromLibrary"));
-const PostingWindows = lazy(() => import("@/pages/site/openbuilds/PostingWindows"));
 /** SV-28 P7: Show setup prompt, its own chunk. */
 const SetupPromptWindow = lazyWindow<ComponentProps<typeof SetupPromptWindowImpl>>(() => import("./SetupPromptWindow").then((m) => ({ default: m.SetupPromptWindow })), (p) => p.id !== null);
 
@@ -953,7 +951,7 @@ function SandboxPageBody() {
     () => ({
       commit: (titles: Record<string, string>) => {
         pendingTitles.current = titles;
-        /* A window that adds calls its step in the same tick it is saved; a window that does not (Mark still open, an edit) must
+        /* A window that adds calls its step in the same tick it is saved; a window that does not (an edit) must
            not leave its titles waiting for the next tile someone adds. */
         window.setTimeout(() => {
           if (pendingTitles.current === titles) pendingTitles.current = null;
@@ -1387,17 +1385,6 @@ function SandboxPageBody() {
   /** Synth 09: the text box a tile's titled row asked to open in the notepad, with the tile's window under it. */
   const [editBox, setEditBox] = useState<string | null>(null);
   /** SV-28 P7: the agent or team whose setup prompt is shown; copying it loads the assembler on the click. */
-  /* UX-08 P1: a step tile marked still open (`is_gap` and its problem text), or the mark taken off. */
-  const onStillOpen = (id: string, problem: string | null) => {
-    prompts.setStillOpen(id, problem);
-    afterWrite();
-  };
-  /* CM-04: a marked tile's "Ask for help with this piece": Start a post with the step attached (a draft's step goes as a copy) and its
-     words as the first answer. Nothing is posted until the builder posts it. */
-  const [askingHelp, setAskingHelp] = useState<NewPostDraft | null>(null);
-  const onAskHelp = (id: string, problem: string) => {
-    if (buildId) setAskingHelp(helpDraftFor({ buildId, piece: { size: "step", nodeId: id }, problem }));
-  };
   /* CM-04: the post keeps what it was given; "Share the updated version" adds a reply with the piece as it is now (a draft's, a copy). */
   const shareUpdated = useCallback(
     (size: "step" | "session" | "part", key: string, postId: string) => {
@@ -3098,7 +3085,6 @@ function SandboxPageBody() {
       canGroup: bridge.available(),
       sentTogether: sentTogetherFor,
       onColours: () => referenceActions.setColoursOpen(true),
-      stillOpen: chosen ? { title: stepTitle(chosen), current: chosen.stillOpen, onSubmit: (problem: string | null) => onStillOpen(chosen.id, problem) } : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers are the page's own, read as they stand
   }, [phone, steps, groups, drawn, selectedId, collapsedKeys, sourceSessionRows, sourceFileRows, bridge]);
@@ -3278,8 +3264,6 @@ function SandboxPageBody() {
             onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
             onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
             onSetupPrompt={onSetupPrompt}
-            onStillOpen={onStillOpen}
-            onAskHelp={onAskHelp}
             canNest={canNest}
             onMoveToSession={edits.onMoveTile}
             onKeepSentWith={(suggestion) => {
@@ -3297,7 +3281,7 @@ function SandboxPageBody() {
             onDismiss={(suggestion) => prompts.dismiss(suggestion.stepId, suggestionKey(suggestion.use))}
             onAddPrompt={stepOf.prompt}
             addToSession={(key) => <AddMenu phone={phone} fixedSession={key} targets={{ onSession: aimAt }} {...addHandlers} />}
-            sessionOps={{ onTitle: edits.onTitle, onMove: edits.onMove, onRemove: (key) => actions.askRemoveSessions([key]), onMergeUp: edits.onMergeUp, onMoveToPart: partsModel ? edits.onMoveToPart : undefined, onWithAbove: partsModel ? edits.onWithAbove : undefined, onRetryImport: (key) => void onRetryImport(key), onOpen: edits.onSessionOpen }}
+            sessionOps={{ onTitle: edits.onTitle, onMove: edits.onMove, onRemove: (key) => actions.askRemoveSessions([key]), onMergeUp: edits.onMergeUp, onMoveToPart: partsModel ? edits.onMoveToPart : undefined, onWithAbove: partsModel ? edits.onWithAbove : undefined, onRetryImport: (key) => void onRetryImport(key) }}
             onDropSession={edits.onDrop}
             parts={
               partsModel
@@ -3306,7 +3290,7 @@ function SandboxPageBody() {
                     withAbove: partsModel.withAbove,
                     onToggle: (key, closed) => void onPartFold(key, closed),
                     onColour: (key, anchor, what, colour) => onColour(refTo({ kind: "workstream", id: key }), anchor, what, colour),
-                    ops: { onName: edits.onPartName, onMove: edits.onPartMove, onRemove: edits.onPartRemove, onStartsAfter: edits.onPartStartsAfter, onOpen: edits.onPartOpen },
+                    ops: { onName: edits.onPartName, onMove: edits.onPartMove, onRemove: edits.onPartRemove, onStartsAfter: edits.onPartStartsAfter },
                   }
                 : undefined
             }
@@ -3566,18 +3550,6 @@ function SandboxPageBody() {
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}
       />
-      {askingHelp ? (
-        <Suspense fallback={null}>
-          <PostingWindows
-            window={{ kind: "post", draft: askingHelp }}
-            onClose={() => {
-              setAskingHelp(null);
-              void queryClient.invalidateQueries({ queryKey: ["openbuilds", "listHelpRequests", buildId] });
-            }}
-            onReopen={(win) => setAskingHelp(win.kind === "post" ? (win.draft ?? askingHelp) : askingHelp)}
-          />
-        </Suspense>
-      ) : null}
     </>
           </BuildSelectionContext.Provider>
         </BuildActionsContext.Provider>

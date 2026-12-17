@@ -46,7 +46,6 @@ const extras = (over: Partial<PhoneEditorExtras> = {}): PhoneEditorExtras => ({
   onMoveTiles: vi.fn(),
   canGroup: true,
   onColours: vi.fn(),
-  stillOpen: null,
   ...over,
 });
 
@@ -112,7 +111,7 @@ describe("the editor on a phone", () => {
   it("registers More in the prompt's order, Undo and Redo named by the repo when there is nothing, and no Copy link", () => {
     draw();
     const rows = within(screen.getByTestId("bar")).getAllByRole("listitem").map((row) => row.textContent);
-    expect(rows).toEqual(["Nothing to undo", "Nothing to redo", "Find", "Preview", "Colours", "Recently removed…", "Mark still open", "Classification", "Clear the build…", "bare"]);
+    expect(rows).toEqual(["Nothing to undo", "Nothing to redo", "Find", "Preview", "Colours", "Recently removed…", "Classification", "Clear the build…", "bare"]);
     expect(within(screen.getByTestId("bar")).getByText("Nothing to undo").dataset.disabled).toBe("true");
   });
 

@@ -1196,8 +1196,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/openbuilds/SpaceWindow.test.tsx",
   "src/pages/site/openbuilds/spaceModel.ts",
   "src/pages/site/openbuilds/spaceModel.test.ts",
-  "src/pages/site/compose/OpenRequestDialog.tsx",
-  "src/pages/site/compose/AskNextSessionRow.tsx",
   "src/lib/build/openRequest.ts",
   "src/lib/build/openTargets.ts",
 
@@ -1368,7 +1366,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/compose/ApprovalForm.tsx",
   "src/pages/site/compose/TeamWorkFields.tsx",
   "src/pages/site/compose/composerWindows.tsx",
-  "src/pages/site/compose/openRequestCopy.ts",
   // UX-01 P1
   "src/pages/site/compose/useUnsentPrompts.tsx",
   "src/pages/site/compose/sendUnsentTile.ts",
@@ -1450,8 +1447,6 @@ export const CA03_FILES: readonly string[] = [
   "src/lib/routing/retiredRoutes.ts",
   "src/lib/routing/retiredRoutes.test.tsx",
   "src/lib/build/ux08.p4.test.ts",
-  "src/pages/site/compose/StillOpenTile.tsx",
-  "src/pages/site/compose/ux08.p1.tile.test.tsx",
   "src/lib/openbuilds/stillOpenMarks.ts",
   "src/lib/openbuilds/stillOpenMarks.test.ts",
   // UX-09

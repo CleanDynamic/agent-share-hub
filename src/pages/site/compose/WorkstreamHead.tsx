@@ -58,8 +58,6 @@ export interface WorkstreamOps {
   onMove: (key: string, by: -1 | 1) => void;
   onRemove: (key: string) => void;
   onStartsAfter: (key: string, session: string | null) => void;
-  /** SV-21: open the part as a request for its next session with a problem, or (null) take the request back. Absent: no ghost row. */
-  onOpen?: (key: string, problem: string | null) => void;
 }
 
 export interface WorkstreamHeadView {

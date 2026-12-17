@@ -47,9 +47,8 @@ import { PROMPT_TYPE, REPLY_MAX, swapMoves } from "./composePrompts";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { goalOf, LEGACY_SESSION_PREFIX, TYPED_SESSION_PREFIX, toolLabel, type MakingSession, type SessionGoal, type SessionMeta } from "./making";
 import { getNodeType } from "./nodeTypes";
-import { GAP_PROBLEM_KEY, gapProblem } from "./gaps";
+import { gapProblem } from "./gaps";
 import { reorderNodes, upsertNode, type NodeMove } from "./nodes";
-import { OPEN_PROBLEM_MAX } from "./openRequest";
 import { buildLayerError, type BuildNode, type BuildNodeInsert, type NodeTree } from "./types";
 import { modelLabel } from "@/lib/models/registry";
 import { HEX_HINT, normaliseHex } from "@/lib/theme/partColour";
@@ -1849,23 +1848,6 @@ export async function setNodeNote(node: BuildNode, note: string | null): Promise
   const said = (note ?? "").trim();
   if (said.length > NODE_NOTE_MAX) throw refuse("setNodeNote", `Note: ${NODE_NOTE_MAX.toLocaleString("en-GB")} characters max`);
   return upsertNode({ ...nodeRow(node), note: said || null });
-}
-
-/**
- * UX-08 P1: mark a step tile still open, with what is missing in the maker's words, or take the mark off (null). It is stored as the
- * disk stores a gap: `is_gap` and `payload.gap_problem`; the rest of the payload is written back as it was read.
- */
-export async function setStillOpen(node: BuildNode, problem: string | null): Promise<BuildNode> {
-  const payload = { ...payloadOf(node) };
-  if (problem === null) {
-    delete payload[GAP_PROBLEM_KEY];
-    return upsertNode({ ...withPayload(node, payload), is_gap: false });
-  }
-  const trimmed = problem.trim();
-  if (!trimmed) throw refuse("setStillOpen", "Say what's missing.");
-  if (trimmed.length > OPEN_PROBLEM_MAX) throw refuse("setStillOpen", `What's missing: ${OPEN_PROBLEM_MAX} characters max`);
-  payload[GAP_PROBLEM_KEY] = trimmed;
-  return upsertNode({ ...withPayload(node, payload), is_gap: true });
 }
 
 /** Name a step. Trimmed, at most 80 characters; an empty title saves as null. */

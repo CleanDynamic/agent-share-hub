@@ -39,8 +39,6 @@ import { markFor } from "@/lib/models/marks";
 import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
 import { SESSION_META, SESSION_NAME, SESSION_ROW_FACTS, SESSION_ROW_LINES, SESSION_ROW_MARK, SESSION_ROW_TITLE, sessionRowStyle, textLinkBox } from "./tileRecipes";
 import { NO_APP, type SourceSession } from "./sourcesModel";
-import { OPEN_REQUEST_COPY } from "./openRequestCopy";
-import { OpenRequestWindow as OpenRequestDialog } from "./composerWindows";
 import { ToolPicker } from "./ToolPicker";
 import { RemoveRow, useReason } from "./removePieces";
 import { useBuildSelectionContext } from "./useBuildSelection";
@@ -70,8 +68,6 @@ export const SESSION_HEAD_COPY = {
   colour: "Colour…",
   mergeUp: "Merge with the session above",
   moveToPart: "Move to part…",
-  withdrawRequest: "Not still open",
-  requested: "Still open",
   sameStage: "Same stage as the session above",
   count: (n: number) => `${n} ${n === 1 ? "step" : "steps"}`,
   typedPast: (n: number) => `${n}/${SESSION_TITLE_MAX}`,
@@ -93,8 +89,6 @@ export interface SessionOps {
   onWithAbove?: (key: string, on: boolean) => void;
   /** SV-05 P3: import a short session's missing prompts again. Absent: no Retry. */
   onRetryImport?: (key: string) => void;
-  /** SV-21: open the session as a request with a problem, or (null) take the request back. Absent: no menu item. */
-  onOpen?: (key: string, problem: string | null) => void;
 }
 
 /** CA-17 P2: what a session's head knows about the build's parts. Absent with one part. */
@@ -263,8 +257,6 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
   const head = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  /* SV-21: the dialog that asks what the request is for. */
-  const [asking, setAsking] = useState(false);
   const itemRing = useItemRing();
   const maker = Boolean(ops) && editable;
   /* CA-20 P3: chosen with others (Cmd, Ctrl or Shift click on the head), it is drawn as selected is. */
@@ -352,11 +344,6 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         ) : null}
         {/* F50: the date at the right, at least 12 from what stands before it (the row's 8 and 4 more). */}
         {session.date ? <span data-testid="session-date" style={{ ...quiet(t.label), marginLeft: "auto", paddingLeft: 4, ...(phone ? PHONE_DATE : null) }}>{session.date}</span> : null}
-        {session.open ? (
-          <span data-testid="session-open-request" {...fullText(session.open)} style={{ ...quiet(t.lit), ...TITLE_LINE, maxWidth: 240 }}>
-            {SESSION_HEAD_COPY.requested}
-          </span>
-        ) : null}
         {session.imported ? <span data-testid="session-imported" style={quiet(t.text2)}>{SESSION_HEAD_COPY.imported(session.imported.have, session.imported.of)}</span> : null}
         {session.imported && maker && ops?.onRetryImport ? (
           <TextButton target={phone} style={{ ...text(textStep.meta, 500, t.text2), flexShrink: 0 }} aria-label={`Retry importing Session ${session.number}`} onClick={() => ops.onRetryImport?.(session.key)}>
@@ -389,7 +376,6 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
       { id: "session-count", words: SESSION_HEAD_COPY.count(tiles) },
       { id: "session-conversation", words: conversation ?? "" },
       { id: "session-keys-removed", words: keysRemoved ?? "" },
-      { id: "session-open-request", words: session.open ? SESSION_HEAD_COPY.requested : "" },
       { id: "session-imported", words: session.imported ? SESSION_HEAD_COPY.imported(session.imported.have, session.imported.of) : "" },
     ].filter((fact) => fact.words);
     const mark = phone ? SESSION_ROW_MARK.phone : SESSION_ROW_MARK.desktop;
@@ -580,17 +566,6 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
                       {SESSION_HEAD_COPY.edit}
                     </Row>
                   ) : null}
-                  {ops?.onOpen ? (
-                    session.open ? (
-                      <Row phone={phone} onSelect={() => ops.onOpen?.(session.key, null)}>
-                        {SESSION_HEAD_COPY.withdrawRequest}
-                      </Row>
-                    ) : (
-                      <Row phone={phone} onSelect={() => setAsking(true)}>
-                        {OPEN_REQUEST_COPY.openSession(session.number)}
-                      </Row>
-                    )
-                  ) : null}
                   {selection ? (
                     <Row phone={phone} disabled={tiles === 0} reason={REASONS.noTiles} onSelect={() => selection.selectSession(session.key)}>
                       {MENU_COPY.selectAllInSession}
@@ -615,17 +590,6 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: session.date && !phone ? undefined : "auto", order: phone ? 2 : undefined }}>{readerExtra}{readerMenu}</span>
         ) : null}
       </div>
-      {maker && ops?.onOpen ? (
-        <OpenRequestDialog
-          open={asking}
-          title={OPEN_REQUEST_COPY.titleSession(session.number)}
-          onClose={() => setAsking(false)}
-          onSubmit={(problem) => {
-            setAsking(false);
-            ops.onOpen?.(session.key, problem);
-          }}
-        />
-      ) : null}
     </>
   );
 }
