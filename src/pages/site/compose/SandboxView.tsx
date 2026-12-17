@@ -134,6 +134,8 @@ export interface PublishPanel {
 }
 
 export interface SandboxViewProps extends CardProps {
+  /** CM-06 Part 4: "Replying to '<post title>'", a bar above the build while it is made in reply to a post. */
+  replyingTo?: string | null;
   fit?: "board" | "content";
   status: ComposeStatus;
   onRetry: () => void;
@@ -1315,6 +1317,10 @@ function SandboxBody(props: SandboxViewProps) {
       <Link to={`/b2/${published.slug}`} style={{ ...text(textStep.meta, 500, t.text), textDecoration: "underline", textUnderlineOffset: 3 }}>
         See it
       </Link>
+    </div>
+  ) : props.replyingTo ? (
+    <div data-testid="sandbox-replying" style={{ padding: "8px 12px", borderRadius: 6, background: t.control, ...text(textStep.meta, 400, t.text) }}>
+      {props.replyingTo}
     </div>
   ) : null;
 

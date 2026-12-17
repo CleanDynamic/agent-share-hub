@@ -22,7 +22,9 @@ export type AttachmentInput =
   | { kind: "step"; buildId: string; nodeId: string }
   | { kind: "media"; mediaPath: string; mediaKind: "image" | "video" | "file" }
   /** CS-10: a reply's suggested edit of one step of a published build. `snapshot` is the edited copy and keeps the piece as it was. */
-  | { kind: "suggestion"; buildId: string; nodeId: string; snapshot: Record<string, unknown> };
+  | { kind: "suggestion"; buildId: string; nodeId: string; snapshot: Record<string, unknown> }
+  /** CM-06: a step written in the reply itself. It names no build: the snapshot is the step (replySteps.ts). */
+  | { kind: "reply_step"; snapshot: Record<string, unknown> };
 
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
   for (const node of tree) {
@@ -60,6 +62,8 @@ export async function attachmentPayload(input: AttachmentInput): Promise<Record<
   if (input.kind === "media") return { kind: "media", media_path: input.mediaPath, media_kind: input.mediaKind };
   // The database knows it by `"suggestion": true` in the snapshot (supabase/migrations/20261205120000_cs10_post_pieces.sql).
   if (input.kind === "suggestion") return { kind: "step", build_id: input.buildId, node_id: input.nodeId, snapshot: { ...input.snapshot, suggestion: true } };
+  // CM-06: the reply's own step, stored as its snapshot alone (supabase/migrations/20261217120000_cm06_reply_steps.sql).
+  if (input.kind === "reply_step") return { kind: "step", snapshot: { ...input.snapshot, reply_step: true } };
 
   const reference = {
     kind: input.kind,

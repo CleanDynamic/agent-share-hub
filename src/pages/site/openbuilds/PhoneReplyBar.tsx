@@ -1,9 +1,8 @@
 /* Prompt 21: the reply bar on a phone's topic. Pinned to the bottom on Panel, padding 10 16 plus the bottom inset, riding above
-   the keyboard: a 44 round plus ("Attach work", a half sheet listing the reader's drafts and published builds), the field
+   the keyboard: a 44 round plus ("Attach work", a half sheet with Add a file, Add a step, Build a reply and CM-06's Attach work menu), the field
    (40 tall, growing to 5 lines, radius 20, Card fill, 16px text) and Reply (main, small). ONLY THE CONTAINER IS NEW: `ReplyBox`
    keeps the logic (what is sent, refused, attached, uploaded) and hands this its state and its handlers. */
 
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { MobileIcon } from "@/components/brand/MobileIcon";
@@ -14,7 +13,6 @@ import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
 import type { CardAttachment } from "@/components/post/postCardModel";
 import { PostPrimary } from "@/components/post/postControls";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
-import { groupAttachable, labelAttachable, listAttachableWork, type LabelledWork } from "@/lib/openbuilds";
 import { ring } from "@/lib/theme/controls";
 import { TOUCH_MIN } from "@/lib/theme/density";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -23,7 +21,7 @@ import { t } from "@/lib/theme/tokens";
 import { POST_CHECK_COPY } from "@/lib/openbuilds/postCheck";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { attachableKey } from "@/lib/openbuilds";
+import { AttachWorkContent, type AttachWorkMenuProps } from "./AttachWorkMenu";
 
 /** The bar's own height, published for the page so the last reply is never hidden behind it. */
 export const REPLY_BAR_VAR = "--reply-bar-h";
@@ -50,63 +48,15 @@ export function attachmentLabel(attachment: CardAttachment): string {
   }
 }
 
-/** "4 drafts", "2 published builds": each group states what it holds. */
-const heading = (origin: string, count: number): string =>
-  origin === "Your drafts" ? `${count} ${count === 1 ? "draft" : "drafts"}` : `${count} posted ${count === 1 ? "build" : "builds"}`;
+/** The phone's words for the box's actions (the wide box's, CM-06 Part 1). */
+export const REPLY_BOX_WORDS = { attach: "Attach work", file: "Add a file", step: "Add a step", closeStep: "Close the step", build: "Build a reply" } as const;
 
-/** The half sheet: the reader's drafts and published builds, the queries the desktop picker uses (at the Build size). */
-export function PhoneAttachSheet({
-  open,
-  onOpenChange,
-  userId,
-  onPick,
-  extra,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  userId: string;
-  onPick: (work: LabelledWork) => void;
-  /** Rows above the lists: add an image or file, make a step tile. */
-  extra?: ReactNode;
-}) {
-  const work = useQuery({
-    queryKey: attachableKey(userId, "build", ""),
-    queryFn: async () => labelAttachable(await listAttachableWork({ userId, size: "build", forReply: false })),
-    enabled: open,
-    placeholderData: keepPreviousData,
-  });
-  const groups = groupAttachable(work.data ?? []).filter((group) => group.title === "Your drafts" || group.title === "Your posted builds");
+function RemovePiece({ label, onRemove }: { label: string; onRemove: () => void }) {
+  const remove = useInteractive<HTMLButtonElement>();
   return (
-    <PhoneBottomSheet open={open} onOpenChange={onOpenChange} title="Attach work" height="half" dirty={false}>
-      <div data-testid="attach-sheet" style={{ paddingBottom: 8 }}>
-        {extra}
-        {work.isError ? (
-          <p style={{ margin: 0, padding: PHONE_MARGIN, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text2 }}>Your work did not load. Close this and try again.</p>
-        ) : work.isPending ? (
-          <p style={{ margin: 0, padding: PHONE_MARGIN, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.label }}>Loading</p>
-        ) : groups.length === 0 ? (
-          <p style={{ margin: 0, padding: PHONE_MARGIN, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.label }}>Nothing to attach.</p>
-        ) : (
-          groups.map((group) => (
-            <section key={group.title} aria-label={group.title}>
-              <h2 style={{ margin: 0, padding: `12px ${PHONE_MARGIN}px 4px`, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", letterSpacing: "-0.01em", color: t.text }}>{heading(group.title, group.rows.length)}</h2>
-              {group.rows.map((row) => (
-                <PhoneRow
-                  key={[row.size, row.buildId, row.nodeId, row.partKey, row.sessionKey].join("|")}
-                  title={row.label}
-                  line={row.context ?? undefined}
-                  trail={{ kind: "chevron" }}
-                  onSelect={() => {
-                    onOpenChange(false);
-                    onPick(row);
-                  }}
-                />
-              ))}
-            </section>
-          ))
-        )}
-      </div>
-    </PhoneBottomSheet>
+    <button type="button" aria-label={label} onClick={onRemove} {...remove.handlers} style={{ flex: "none", width: TOUCH_MIN, height: TOUCH_MIN, padding: 0, border: 0, borderRadius: r.full, background: "none", color: t.text2, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", ...ring(remove.state.focusVisible) }}>
+      <MobileIcon name="close" size={20} />
+    </button>
   );
 }
 
@@ -139,16 +89,20 @@ export interface PhoneReplyBarProps {
   hasContent: boolean;
   uploading: boolean;
   onSend: () => void;
-  onPick: (work: LabelledWork) => void;
+  /** CM-06: Attach work's menu, the same as the wide box's, in the sheet. */
+  menu: AttachWorkMenuProps | null;
   onFile: () => void;
   onTile: () => void;
   tileOpen: boolean;
+  /** CM-06 Part 4: Build a reply's address. Absent: not offered. */
+  buildReplyTo?: string;
   /** CS-10: Suggest an edit to the step the reply is about. Absent: not offered. */
   suggestion?: { label: string; onSelect: () => void };
   /** "On Step 4 · Prompt" with its Remove. */
   about: { label: string } | null;
   onRemoveAbout: () => void;
-  attachment: { label: string; onRemove: () => void } | null;
+  /** CM-06: every piece in the reply, each with Remove. */
+  attachments: readonly { key: string; label: string; onRemove: () => void }[];
   /** The step tile's editor, when open. */
   tile: ReactNode;
   notice: string | null;
@@ -158,7 +112,6 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
   const keyboard = useKeyboardInset();
   const [sheet, setSheet] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
-  const remove = useInteractive<HTMLButtonElement>();
   const aboutRemove = useInteractive<HTMLButtonElement>();
 
   // The page's replies keep this much room under them.
@@ -214,14 +167,12 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
         </p>
       ) : null}
       {props.tile}
-      {props.attachment ? (
-        <div data-testid="reply-attachment" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: TOUCH_MIN, padding: "0 0 0 14px", background: t.module, borderRadius: 12 }}>
-          <span style={{ flex: 1, minWidth: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{props.attachment.label}</span>
-          <button type="button" aria-label="Remove the attachment" onClick={props.attachment.onRemove} {...remove.handlers} style={{ flex: "none", width: TOUCH_MIN, height: TOUCH_MIN, padding: 0, border: 0, borderRadius: r.full, background: "none", color: t.text2, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", ...ring(remove.state.focusVisible) }}>
-            <MobileIcon name="close" size={20} />
-          </button>
+      {props.attachments.map((piece) => (
+        <div key={piece.key} data-testid="reply-attachment" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: TOUCH_MIN, padding: "0 0 0 14px", background: t.module, borderRadius: 12 }}>
+          <span style={{ flex: 1, minWidth: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{piece.label}</span>
+          <RemovePiece label={`Remove ${piece.label}`} onRemove={piece.onRemove} />
         </div>
-      ) : null}
+      ))}
       {props.notice ? (
         <p role="alert" style={{ ...small(t.text), fontSize: 15, lineHeight: "20px" }}>
           {props.notice}
@@ -252,19 +203,19 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
       </div>
       {props.viewerId ? <p style={{ ...small(t.label), margin: 0 }}>{POST_CHECK_COPY.reminder}</p> : null}
       {props.viewerId ? (
-        <PhoneAttachSheet
-          open={sheet}
-          onOpenChange={setSheet}
-          userId={props.viewerId}
-          onPick={props.onPick}
-          extra={
-            <>
-              <PhoneRow title="Add image or file" lead={{ kind: "icon", icon: "image" }} onSelect={() => { setSheet(false); props.onFile(); }} />
-              <PhoneRow title={props.tileOpen ? "Close the step tile" : "Make a step tile"} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.onTile(); }} />
-              {props.suggestion ? <PhoneRow title={props.suggestion.label} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.suggestion?.onSelect(); }} /> : null}
-            </>
-          }
-        />
+        <PhoneBottomSheet open={sheet} onOpenChange={setSheet} title={REPLY_BOX_WORDS.attach} height="half" dirty={false}>
+          <div data-testid="attach-sheet" style={{ paddingBottom: 8 }}>
+            <PhoneRow title={REPLY_BOX_WORDS.file} lead={{ kind: "icon", icon: "image" }} onSelect={() => { setSheet(false); props.onFile(); }} />
+            <PhoneRow title={props.tileOpen ? REPLY_BOX_WORDS.closeStep : REPLY_BOX_WORDS.step} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.onTile(); }} />
+            {props.buildReplyTo ? <PhoneRow title={REPLY_BOX_WORDS.build} lead={{ kind: "icon", icon: "new" }} to={props.buildReplyTo} /> : null}
+            {props.suggestion ? <PhoneRow title={props.suggestion.label} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.suggestion?.onSelect(); }} /> : null}
+            {props.menu ? (
+              <div style={{ padding: `8px ${PHONE_MARGIN - 8}px 0` }}>
+                <AttachWorkContent {...props.menu} onAdd={(piece) => (setSheet(false), props.menu?.onAdd(piece))} />
+              </div>
+            ) : null}
+          </div>
+        </PhoneBottomSheet>
       ) : null}
     </div>
   );

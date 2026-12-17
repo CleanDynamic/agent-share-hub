@@ -26,7 +26,7 @@ function at(width: number) {
 const draw = (extra: Partial<Parameters<typeof PostWall>[0]> = {}) =>
   render(
     <MemoryRouter>
-      <PostWall cards={cards} onReply={vi.fn()} onReplyWithBuild={vi.fn()} {...extra} />
+      <PostWall cards={cards} onReply={vi.fn()} buildReplyTo="/compose/new?reply=p1" {...extra} />
     </MemoryRouter>,
   );
 
@@ -73,17 +73,12 @@ describe("the Wall", () => {
     expect(within(ana).queryByRole("link", { name: "Open build" })).toBeNull();
   });
 
-  it("offers the way in with the view's one primary, and the box takes its place once open", () => {
+  it("CM-06: offers Build a reply as the view's one primary, which opens the composer replying to the post", () => {
     at(1440);
-    const onReplyWithBuild = vi.fn();
-    const { unmount } = draw({ onReplyWithBuild });
-    expect(screen.getByText("Built something for this? Reply with a build.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reply with a build" }));
-    expect(onReplyWithBuild).toHaveBeenCalled();
-    expect(document.querySelectorAll('[data-visual-slot="btn-primary"]')).toHaveLength(1);
-    unmount();
-    draw({ box: <div data-testid="reply-box" /> });
+    draw();
+    expect(screen.getByText("Built something for this? Build a reply.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Build a reply" })).toHaveAttribute("href", "/compose/new?reply=p1");
     expect(screen.queryByRole("button", { name: "Reply with a build" })).toBeNull();
-    expect(screen.getByTestId("reply-box")).toBeInTheDocument();
-  });
+    expect(document.querySelectorAll('[data-visual-slot="btn-primary"]')).toHaveLength(1);
+});
 });

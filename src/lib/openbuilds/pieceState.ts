@@ -65,6 +65,8 @@ export interface PieceState {
   notes?: ReadonlyMap<string, AnswerNote>;
   /** Suggestions the builder took, by `attachmentKey`, with the day. */
   used: ReadonlyMap<string, string>;
+  /** CM-06 Part 5: "Compare with the original" opens CM-08's window on a reply's suggestion. Absent: not offered. */
+  compare?: (postId: string, position: number) => void;
 }
 
 export const NO_PIECE_STATE: PieceState = { ready: false, answered: new Set(), used: new Map() };

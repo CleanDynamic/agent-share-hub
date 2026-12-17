@@ -39,6 +39,9 @@ export async function addStepToDraft(draftId: string, snapshot: Record<string, u
     .filter((row) => !had.has(row.id))
     .map((row): BuildNode => {
       const ref = row.source_ref && typeof row.source_ref === "object" && !Array.isArray(row.source_ref) ? (row.source_ref as Record<string, unknown>) : null;
+      // CM-06 Part 3: a step written in a reply keeps the reply it came from.
+      const reply = typeof (snapshot.source as { replyId?: unknown } | undefined)?.replyId === "string" ? (snapshot.source as { replyId: string }).replyId : null;
+      if (reply) return { ...row, source_ref: { ...(ref ?? {}), saved_item_id: null, reply_post_id: reply } } as BuildNode;
       return ref ? ({ ...row, source_ref: { ...ref, saved_item_id: null } } as BuildNode) : row;
     });
   await writeNodeRows(rows);

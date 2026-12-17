@@ -52,6 +52,7 @@ import { PostLoadingView } from "./PostFrame";
 import { PostStepMenu } from "./PostStepMenu";
 import { groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { REPLY_BOX_ID, ReplyBox, type SuggestTarget } from "./ReplyBox";
+import { buildReplyHref } from "@/lib/openbuilds/buildReply";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
 import { PostView, type PostSideBuild } from "./PostView";
@@ -156,8 +157,6 @@ export default function PostPage() {
   const blockedQuery = useQuery({ queryKey: blockKeys.ids(viewerId), queryFn: () => listBlockedIds(), enabled: Boolean(viewerId), staleTime: 60_000 });
   const blockedAuthors: ReadonlySet<string> = new Set(blockedQuery.data ?? []);
   const [about, setAbout] = useState<ReplyDraft["about"]>(null);
-  // Part 5: the Wall's Reply with a build opens a box of its own at the Wall's foot (the Thread is not drawn meanwhile).
-  const [wallBox, setWallBox] = useState(false);
   // Part 6: Line up steps is drawn only 760 wide and up.
   const wide = useMinWidth(760);
   const phone = useIsPhone();
@@ -433,6 +432,7 @@ export default function PostPage() {
             signInTo={signInTo}
             draftTitle={replyDraftTitle(shown)}
             suggest={at === "foot" ? suggestTarget : null}
+            buildReplyTo={buildReplyHref(shown.id)}
             bar={phone}
             onSent={() => {
               setReplyAt("foot");
@@ -509,12 +509,7 @@ export default function PostPage() {
                     setAbout(null);
                     move({ tab: "thread" });
                   }}
-                  onReplyWithBuild={() => (viewerId ? setWallBox(true) : signIn())}
-                  box={
-                    wallBox ? (
-                      <ReplyBox pageId={id} rootId={shown.rootId} parentId={shown.id} about={null} onRemoveAbout={() => undefined} signInTo={signInTo} draftTitle={replyDraftTitle(shown)} pick="build" onSent={() => setWallBox(false)} />
-                    ) : undefined
-                  }
+                  buildReplyTo={viewerId ? buildReplyHref(shown.id) : signInTo}
                 />
               }
               actions={{
@@ -526,7 +521,7 @@ export default function PostPage() {
                 onPin: (replyId) => void moderate(replyId, (entry) => ({ ...entry, pinnedBy: viewerId, pinnedAt: new Date().toISOString() }), () => pinPost(replyId)),
                 onUnpin: (replyId) => void moderate(replyId, (entry) => ({ ...entry, pinnedBy: null, pinnedAt: null }), () => unpinPost(replyId)),
                 onHide: (replyId, reason) => void moderate(replyId, (entry) => ({ ...entry, hiddenBy: viewerId, hiddenReason: reason || null }), () => hidePost(replyId, reason || undefined)),
-                renderAddToDraft: (step) => <AddToDraftButton step={step} />,
+                renderAddToDraft: (step) => <AddToDraftButton step={step} label={step.ownStep ? "Save to a draft" : undefined} />,
                 onReport: (replyId) => report(replyId, "reply"),
                 onBlock: viewerId
                   ? (replyId) => {

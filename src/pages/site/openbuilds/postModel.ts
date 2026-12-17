@@ -7,6 +7,7 @@
 //
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
+import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
 import { cardAttachment, headingOf, splitPost, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
@@ -172,7 +173,8 @@ export interface ReplyItem {
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
-export type StepSource = StepToCopy & { name: string };
+/** `ownStep`: CM-06, a step written in the reply itself (its action reads Save to a draft). */
+export type StepSource = StepToCopy & { name: string; ownStep?: boolean };
 
 export interface ThreadContext {
   work: CardWork;
@@ -195,9 +197,14 @@ const buildLinks = (attachment: PostAttachment, work: CardWork): ReplyItem["buil
   return facts?.slug && facts.status !== "draft" ? { to: `/b2/${facts.slug}`, rebuildTo: `/rebuild/${facts.slug}` } : null;
 };
 
-const stepSourceOf = (attachment: PostAttachment, drawn: CardAttachment | undefined): StepSource | null => {
+const stepSourceOf = (attachment: PostAttachment, drawn: CardAttachment | undefined, replyId: string): StepSource | null => {
   if (attachment.kind !== "step") return null;
   const name = drawn?.kind === "step" ? drawn.head : "Step";
+  // CM-06 Part 3: a step written in the reply is saved to a draft with its source naming the reply.
+  if (attachment.snapshot && isReplyStepSnapshot(attachment.snapshot)) {
+    const source = (attachment.snapshot.source && typeof attachment.snapshot.source === "object" ? attachment.snapshot.source : {}) as Record<string, unknown>;
+    return { kind: "copy", snapshot: { ...attachment.snapshot, source: { ...source, replyId } }, name, ownStep: true };
+  }
   if (attachment.snapshot) return { kind: "copy", snapshot: attachment.snapshot, name };
   return attachment.buildId && attachment.nodeId ? { kind: "published", buildId: attachment.buildId, nodeId: attachment.nodeId, name } : null;
 };
@@ -221,7 +228,7 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
     liked: context.liked.has(reply.id),
     pinnedBy: reply.pinnedBy ? (pinnerHandle ? `@${pinnerHandle}` : "someone") : null,
     build: build ? buildLinks(build.attachment, context.work) : null,
-    step: step ? stepSourceOf(step.attachment, step.drawn) : null,
+    step: step ? stepSourceOf(step.attachment, step.drawn, reply.id) : null,
     children,
     // At the first level the drawn children carry their own counts; at the second, everything under the reply is deeper.
     more: depth === 1 ? reply.replyCount : 0,

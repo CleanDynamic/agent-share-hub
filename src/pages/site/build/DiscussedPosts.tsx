@@ -6,6 +6,7 @@
    PURE: the page reads the posts (`listTopicsAbout`) and hands in rows. */
 
 import { PANEL_GUTTER } from "@/components/shell/chromeSize";
+import { BUILD_REPLY_COPY } from "@/lib/openbuilds/buildReply";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -37,21 +38,32 @@ function PostLink({ row }: { row: DiscussedPostRow }) {
   );
 }
 
-export function DiscussedPosts({ posts }: { posts: readonly DiscussedPostRow[] }) {
-  if (posts.length === 0) return null;
+/** CM-06 Part 4: "Shared in reply to '<post title>'", a link to the reply the build was shared in. */
+function SharedInLine({ title, to }: { title: string; to: string }) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  return (
+    <Link to={to} data-testid="build-shared-in-reply" {...handlers} style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "22px", color: state.hovered ? t.text : t.text2, textDecoration: "underline", textUnderlineOffset: 3, overflowWrap: "anywhere", borderRadius: r.chip, alignSelf: "flex-start", ...ring(state.focusVisible) }}>
+      {BUILD_REPLY_COPY.shared(title)}
+    </Link>
+  );
+}
+
+export function DiscussedPosts({ posts, sharedIn = null }: { posts: readonly DiscussedPostRow[]; sharedIn?: { title: string; to: string } | null }) {
+  if (posts.length === 0 && !sharedIn) return null;
   return (
     <section data-testid="build-discussed-posts" aria-labelledby="build-discussed-posts-heading" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, minWidth: 0 }}>
       <h2 id="build-discussed-posts-heading" style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, color: t.text }}>
         {DISCUSSED_POSTS_COPY.heading}
       </h2>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: PANEL_GUTTER }}>
+      {sharedIn ? <SharedInLine {...sharedIn} /> : null}
+      {posts.length > 0 ? <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: PANEL_GUTTER }}>
         {posts.map((row) => (
           <li key={row.id} style={{ background: t.module, borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
             <PostLink row={row} />
             {row.handle ? <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label }}>{DISCUSSED_POSTS_COPY.by(row.handle)}</span> : null}
           </li>
         ))}
-      </ul>
+      </ul> : null}
     </section>
   );
 }

@@ -85,7 +85,7 @@ describe("the post page's choice budgets", () => {
     renderPage("/openbuilds/topics/p1?view=wall");
     await screen.findAllByTestId("wall-card");
     expect(primaries()).toHaveLength(1);
-    expect(primaries()[0]).toHaveTextContent("Reply with a build");
+    expect(primaries()[0]).toHaveTextContent("Build a reply");
   });
 
   it.each(["/openbuilds/topics/p1", "/openbuilds/topics/p1?view=wall"])("has one switch, the pills, with at most two options, at %s", async (path) => {

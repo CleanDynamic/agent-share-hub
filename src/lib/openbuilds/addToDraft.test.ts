@@ -59,4 +59,9 @@ describe("Add to a draft", () => {
     expect(await stepSnapshotFor({ kind: "copy", snapshot: step })).toEqual(step);
     expect(currentSnapshotOf).not.toHaveBeenCalled();
   });
+
+  it("CM-06: a step written in a reply keeps the reply it came from in its source", async () => {
+    await addStepToDraft("d1", { type: "prompt", title: null, note: null, payload: { text: "Deploy" }, source: { buildId: null, makerId: "me", replyId: "r9" }, reply_step: true });
+    expect(writeNodeRows.mock.calls[0][0][0].source_ref).toMatchObject({ reply_post_id: "r9", saved_item_id: null });
+  });
 });

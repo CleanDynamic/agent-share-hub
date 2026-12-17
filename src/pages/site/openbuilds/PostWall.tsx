@@ -6,8 +6,8 @@
    `new build`) 13 in Text 3, `Pinned`, and Open build, Reply, Rebuild. A build still in a draft is a dashed card (1px dashed
    `--field-edge`): `In progress · 2 sessions` and `updated 20m ago`.
 
-   Under the cards, the way in: `Built something for this? Reply with a build.` and the view's one primary, `Reply with a build`,
-   which opens the reply box with the picker at Build. While that box is open it carries the primary. */
+   Under the cards, the way in: `Built something for this? Build a reply.` and the view's one primary, `Build a reply` (CM-06), which
+   opens the composer replying to the post. */
 
 import type { CSSProperties, ReactNode } from "react";
 
@@ -20,14 +20,13 @@ import { useCardColumns } from "@/pages/site/builds/BuildsFrame";
 
 import type { WallCard } from "./postModel";
 
-export const WALL_WAY_IN = "Built something for this? Reply with a build.";
+export const WALL_WAY_IN = "Built something for this? Build a reply.";
 
 export interface PostWallProps {
   cards: readonly WallCard[];
   onReply: (replyId: string) => void;
-  onReplyWithBuild: () => void;
-  /** The reply box, when Reply with a build opened it. */
-  box?: ReactNode;
+  /** CM-06 Part 4: Build a reply's address (the composer, replying to this post). */
+  buildReplyTo: string;
   /** Part 6: the Line up steps table, under the cards. */
   lineUp?: ReactNode;
 }
@@ -74,7 +73,7 @@ function Card({ card, onReply }: { card: WallCard; onReply: (replyId: string) =>
   );
 }
 
-export function PostWall({ cards, onReply, onReplyWithBuild, box, lineUp }: PostWallProps) {
+export function PostWall({ cards, onReply, buildReplyTo, lineUp }: PostWallProps) {
   const columns = useCardColumns();
   return (
     <div data-columns={columns}>
@@ -85,14 +84,12 @@ export function PostWall({ cards, onReply, onReplyWithBuild, box, lineUp }: Post
       </ol>
       {lineUp}
       <div style={{ marginTop: 16 }}>
-        {box ?? (
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <p style={line(15, t.text2, { lineHeight: "20px" })}>{WALL_WAY_IN}</p>
-            <PostPrimary onClick={onReplyWithBuild} block>
-              Reply with a build
-            </PostPrimary>
-          </div>
-        )}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <p style={line(15, t.text2, { lineHeight: "20px" })}>{WALL_WAY_IN}</p>
+          <PostPrimary to={buildReplyTo} block>
+            Build a reply
+          </PostPrimary>
+        </div>
       </div>
     </div>
   );
