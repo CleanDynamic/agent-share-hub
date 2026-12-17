@@ -46,7 +46,7 @@ const crowd = (role: "none" | "member" | "moderator") => ({
   role,
 });
 
-const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), steps: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });
+const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });
 
 const thread = (extra: Partial<PostThread> = {}): PostThread =>
   entry("p1", 120, {
@@ -182,47 +182,29 @@ describe("the post page", () => {
     expect(document.querySelectorAll('[data-visual-slot="btn-primary"]')).toHaveLength(1);
   });
 
-  describe("Line up steps", () => {
-    const withBuilds = () =>
-      thread({
-        attachments: [attachment("build", { buildId: "b-post" })],
-        replies: Array.from({ length: 3 }, (_, n) => entry(`r${n}`, 60 - n, { attachments: [attachment("build", { buildId: `b-${n}` })] })),
-      });
-    const extrasWith = (rebuilds: number): PostPageExtras => {
-      const base = extras();
-      const card = (id: string) => ({ id, slug: id, title: id, madeWith: null, status: "published", reproduction_count: 0, last_confirmed_at: null, last_confirmed_model: null, published_at: null });
-      return {
-        ...base,
-        work: { builds: new Map(["b-post", "b-0", "b-1", "b-2"].map((id) => [id, card(id)])), nodes: new Map() },
-        facts: new Map(["b-0", "b-1", "b-2"].map((id, n) => [id, { id, slug: id, title: id, status: "published", creatorId: "x", parentBuildId: n < rebuilds ? "b-post" : null, sourceHandle: "sam" }])),
-      };
-    };
-    const at = (width: number) =>
-      vi.stubGlobal("matchMedia", (query: string) => ({ matches: width >= Number(/min-width:\s*(\d+)/.exec(query)?.[1] ?? 0), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  describe("CM-08: Compare", () => {
+    const suggestion = { suggestion: true, type: "prompt", title: "Add the redirect URL", payload: { text: "After sign-in, send people back to SITE_URL + /bookings." }, was: { title: "Add the redirect URL", payload: { text: "After sign-in, send people back to /bookings." } } };
+    const withSuggestion = () => thread({ replies: [entry("kit", 60, { attachments: [attachment("step", { buildId: "b-post", nodeId: "n2", snapshot: suggestion })] })] });
 
-    it("offers the checkbox on Shared work (from an old Wall link) with two rebuilds of the post's build, and keeps it in the address", async () => {
-      getPost.mockResolvedValue(withBuilds());
-      readPostExtras.mockResolvedValue(extrasWith(2));
-      mount("/openbuilds/topics/p1?view=wall");
-      fireEvent.click(await screen.findByRole("checkbox", { name: "Line up steps" }));
-      await waitFor(() => expect(where).toBe("?view=wall&lineup=1"));
-      expect(await screen.findByRole("table", { name: /Where the builds differ/ })).toBeInTheDocument();
+    it("opens from Compare with the original, by the address, and closes back to the post", async () => {
+      getPost.mockResolvedValue(withSuggestion());
+      readPostExtras.mockResolvedValue(extras());
+      mount();
+      fireEvent.click(await screen.findByRole("button", { name: "Compare with the original" }));
+      await waitFor(() => expect(where).toBe("?compare=kit%3A0"));
+      const window = await screen.findByTestId("compare-window");
+      expect(within(window).getByTestId("modal-place")).toHaveTextContent("Suggested edit in reply to P1");
+      expect(within(window).getByRole("radio", { name: "Changes" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(within(window).getByRole("button", { name: /Close/ }));
+      await waitFor(() => expect(where).toBe(""));
     });
 
-    it("does not offer it with one rebuild", async () => {
-      getPost.mockResolvedValue(withBuilds());
-      readPostExtras.mockResolvedValue(extrasWith(1));
-      mount("/openbuilds/topics/p1?view=wall");
+    it("draws nothing for an address that names no suggested edit, and Line up steps is gone", async () => {
+      getPost.mockResolvedValue(withSuggestion());
+      readPostExtras.mockResolvedValue(extras());
+      mount("/openbuilds/topics/p1?compare=ola:3&lineup=1&view=shared");
       await screen.findAllByTestId("shared-card");
-      expect(screen.queryByRole("checkbox", { name: "Line up steps" })).toBeNull();
-    });
-
-    it("does not offer it below 760 wide, even from the address", async () => {
-      at(759);
-      getPost.mockResolvedValue(withBuilds());
-      readPostExtras.mockResolvedValue(extrasWith(2));
-      mount("/openbuilds/topics/p1?view=wall&lineup=1");
-      await screen.findAllByTestId("shared-card");
+      expect(screen.queryByTestId("compare-window")).toBeNull();
       expect(screen.queryByRole("checkbox", { name: "Line up steps" })).toBeNull();
       expect(screen.queryByRole("table")).toBeNull();
     });

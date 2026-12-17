@@ -90,8 +90,6 @@ export interface PostViewProps {
   answerNote?: ReactNode;
   /** CM-07: Shared work, drawn when `tab` is shared. */
   sharedWork?: ReactNode;
-  /** Part 6: what Shared work puts on the switch's row (Line up steps, until CM-08). */
-  sharedRow?: ReactNode;
   side: { space: PostSideSpace | null; shared: readonly PostSideShared[] };
 }
 
@@ -218,7 +216,6 @@ export function PostView(view: PostViewProps) {
               {view.answered.label ?? (view.answered.on ? ANSWERED_COPY.undo : ANSWERED_COPY.mark)}
             </PostControl>
           ) : null}
-          {tab === "shared" ? view.sharedRow : null}
           <span style={words(13, t.label)}>{tab === "shared" ? SHARED_WORK_COPY.order : "Oldest first"}</span>
         </span>
       </div>

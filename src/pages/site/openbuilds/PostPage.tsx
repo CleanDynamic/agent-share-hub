@@ -4,7 +4,7 @@
    `readPostExtras`: the work and pictures its replies name, the Wall's build facts, the reader's likes and the space. A branch
    opened from `View 3 more replies` (`?reply=<id>`) is one more `getPost`, of that reply.
 
-   WHERE THE READER IS lives in the address: `?view=shared` (CM-07; `?view=wall` still opens it), `?step=<node id>`, `?reply=<id>`, `?lineup=1`. Changing them is the same
+   WHERE THE READER IS lives in the address: `?view=shared` (CM-07; `?view=wall` still opens it), `?step=<node id>`, `?reply=<id>`, `?compare=<post>:<position>` (CM-08). Changing them is the same
    page with new parameters: what is drawn stays until the new arrives, and nothing fades.
 
    Likes, pins and hides change the page at once and ask the database after; a refusal puts the page back and says so. */
@@ -32,7 +32,7 @@ import { answerChoices, helpedLinks, starterName } from "./answerModel";
 import { PostControl } from "@/components/post/postControls";
 import { headingOf, replyHref, toCardData } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
-import { useIsPhone, useMinWidth } from "@/components/shell/useMinWidth";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
@@ -58,7 +58,9 @@ import type { ReplyDraft } from "./sendReply";
 import { PostView, type PostSideShared } from "./PostView";
 import { SharedWork } from "./SharedWork";
 import { sharedWorkOf } from "./sharedWork";
-import { LineUpTable, LineUpToggle } from "./LineUpSteps";
+import { CompareWindow } from "./CompareWindow";
+import { compareKey, compareOf, parseCompareKey } from "./compareModel";
+import { attachmentKey } from "@/lib/openbuilds/pieceState";
 import {
   postBuildOf,
   postExtrasKey,
@@ -70,9 +72,6 @@ import {
   groupIdsOf,
   tileLabelsOf,
   replyDraftTitle,
-  lineUpOf,
-  lineUpOffered,
-  rebuildsInReplies,
   replyItem,
   threadItems,
   type PostTab,
@@ -82,7 +81,7 @@ import {
 import { screenError } from "@/lib/auth/authMessages";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
-const EMPTY_EXTRAS: PostPageExtras = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), steps: new Map(), liked: new Set(), crowd: null };
+const EMPTY_EXTRAS: PostPageExtras = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: null };
 
 /** Every post of the thread, at every depth it holds. */
 const idsOf = (thread: PostThread): string[] => [thread.id, ...thread.replies.flatMap(idsOf)];
@@ -159,8 +158,6 @@ export default function PostPage() {
   const [about, setAbout] = useState<ReplyDraft["about"]>(null);
   // CM-07: Shared work's Attach work opens the foot's reply box with its menu open.
   const [attachOpen, setAttachOpen] = useState(false);
-  // Part 6: Line up steps is drawn only 760 wide and up.
-  const wide = useMinWidth(760);
   const phone = useIsPhone();
 
   const signInTo = `/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
@@ -243,7 +240,9 @@ export default function PostPage() {
      and neither is offered. Read beside the thread; it needs only the posts' ids. */
   const pieceKey = ["posts", "pieceState", id, viewerId] as const;
   const pieceRead = useQuery({ queryKey: pieceKey, queryFn: () => readPieceState(idsOf(thread!)), enabled: thread !== null && !authLoading, staleTime: 30_000 });
-  const pieces: PieceState = pieceRead.data ?? NO_PIECE_STATE;
+  const pieceData: PieceState = pieceRead.data ?? NO_PIECE_STATE;
+  // CM-08: "Compare with the original" opens the Compare window, by the address, so Back closes it.
+  const pieces: PieceState = { ...pieceData, compare: (postId, position) => setParams(postSearch(params, { compare: compareKey(postId, position) }, defaultView)) };
   /* CM-05: Answered is the starter's, and only on Ask for help, Request a build and Ask for feedback; never on Discuss. */
   const offersAnswer = Boolean(shown && pieces.ready && shown.parentId === null && shown.authorId === viewerId && isHelpRequest(shown));
   const [marking, setMarking] = useState(false);
@@ -310,7 +309,7 @@ export default function PostPage() {
     const was = qc.getQueryData<PieceState>(pieceKey);
     const notes = new Map(pieces.notes ?? []);
     notes.set(shown.id, { note: what.note, replyIds: what.replyIds, at: new Date().toISOString() });
-    qc.setQueryData(pieceKey, { ...pieces, answered: new Set([...pieces.answered, shown.id]), notes });
+    qc.setQueryData(pieceKey, { ...pieceData, answered: new Set([...pieces.answered, shown.id]), notes });
     try {
       if (!(await setPostAnswered(shown.id, true, what))) qc.setQueryData(pieceKey, was);
     } catch (error) {
@@ -325,7 +324,7 @@ export default function PostPage() {
     answered.delete(shown.id);
     const notes = new Map(pieces.notes ?? []);
     notes.delete(shown.id);
-    qc.setQueryData(pieceKey, { ...pieces, answered, notes });
+    qc.setQueryData(pieceKey, { ...pieceData, answered, notes });
     try {
       if (!(await setPostAnswered(shown.id, false, {}))) qc.setQueryData(pieceKey, was);
     } catch (error) {
@@ -342,7 +341,7 @@ export default function PostPage() {
     const answered = new Set(pieces.answered);
     if (on) answered.add(shown.id);
     else answered.delete(shown.id);
-    qc.setQueryData(pieceKey, { ...pieces, answered });
+    qc.setQueryData(pieceKey, { ...pieceData, answered });
     try {
       if (!(await setPostAnswered(shown.id, on))) qc.setQueryData(pieceKey, was);
     } catch (error) {
@@ -409,8 +408,12 @@ export default function PostPage() {
     </PostPieceActions>
   );
 
-  // Part 6: offered only with two or more rebuilds of the post's build in replies, and only wide enough to read.
-  const lineUpShown = wide && shown !== null && lineUpOffered(rebuildsInReplies(shown, postBuild.buildId, data.facts).length);
+  /* CM-08: Compare, on a reply's suggested edit, from the reply ("Compare with the original") and from Shared work ("Compare"). The
+     original is the suggestion's own target, read from the thread the page already holds. */
+  const comparing = (() => {
+    const key = parseCompareKey(address.compare);
+    return key && shown ? compareOf(shown, data.work, key.postId, key.position) : null;
+  })();
 
   // The box stands where it was asked for; under a reply that is no longer drawn, it goes back to the foot.
   const at = replyAt !== "foot" && drawnIds(items).includes(replyAt) ? replyAt : "foot";
@@ -499,10 +502,8 @@ export default function PostPage() {
               shared={shared.length}
               thread={{ items, filter }}
               replyBox={replyBox}
-              sharedRow={lineUpShown ? <LineUpToggle on={address.lineUp} onChange={(on) => move({ lineUp: on })} /> : undefined}
               sharedWork={
                 <SharedWork
-                  lineUp={lineUpShown && address.lineUp ? <LineUpTable lineUp={lineUpOf(shown, postBuild.buildId, data)} /> : undefined}
                   cards={shared}
                   rootId={shown.rootId}
                   onCompare={pieces.compare}
@@ -539,6 +540,14 @@ export default function PostPage() {
               }}
               side={{ space, shared: sideShared }}
             />
+          {comparing ? (
+            <CompareWindow
+              view={comparing}
+              isBuilder={Boolean(viewerId && comparing.builderId === viewerId)}
+              used={pieces.used.has(attachmentKey(comparing.postId, comparing.position))}
+              onClose={() => move({ compare: null })}
+            />
+          ) : null}
           {marking && offersAnswer ? (
             <MarkAnsweredWindow
               kind={kindLine(shown) ?? KIND_NAMES.ask_for_help}

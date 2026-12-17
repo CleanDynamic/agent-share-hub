@@ -30,7 +30,6 @@ const extras: PostPageExtras = {
   work: { builds: new Map([["b-kit", card("b-kit")]]), nodes: new Map() },
   signed: new Map(),
   facts: new Map(),
-  steps: new Map(),
   liked: new Set(),
   crowd: null,
 };

@@ -52,7 +52,7 @@ const crowd = (role: "none" | "member" | "moderator") => ({
   role,
 });
 
-const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), steps: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });
+const extras = (role: "none" | "member" | "moderator" = "member"): PostPageExtras => ({ work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: crowd(role) as PostPageExtras["crowd"] });
 
 const thread = (extra: Partial<PostThread> = {}): PostThread =>
   entry("p1", 120, {
