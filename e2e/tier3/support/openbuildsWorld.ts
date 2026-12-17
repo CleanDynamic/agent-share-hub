@@ -25,6 +25,15 @@ export interface World {
   notifications: Row[];
   /** CM-09: the readers' post_follows rows; null while supabase/migrations/20261218120000_cm09_follow.sql is not applied (the table is missing). */
   follows: Row[] | null;
+  /** CM-10: whether supabase/migrations/20261219120000_cm10_spaces.sql is applied. Off: the space columns, post_moves,
+   * space_proposals and work_reports are missing, as they are on the live database today. */
+  cm10: boolean;
+  /** Extra profiles a world names (the community's), for reads that embed a member's profile. */
+  people?: Row[];
+  /** CM-10: post_moves, space_proposals and work_reports rows, once cm10 is on. */
+  moves: Row[];
+  proposals: Row[];
+  workReports: Row[];
   created: { rpc: Row[]; spaces: Row[]; patches: Row[]; /** CS-10: set_post_answered calls, as the database got them. */ answered: Row[]; /** CM-02: what check-post was asked, in order. */ checks: Row[] };
   /** CM-02: objects in the bucket, by path, for check-post to read. */
   files: Record<string, Uint8Array>;
@@ -80,6 +89,10 @@ export function newWorld(): World {
     files: {},
     checkHold: { release: null, armed: false },
     follows: null,
+    cm10: false,
+    moves: [],
+    proposals: [],
+    workReports: [],
     seq: 0,
     asked: [],
     hold: { release: null, armed: false },
@@ -290,6 +303,25 @@ export async function installWorld(page: Page, world: World, options: { signedIn
     }
 
     // CM-09: following a post. Missing (PGRST205) until a spec turns it on, as before the migration is applied.
+    // CM-10: the new tables and functions. Off: missing, as PostgREST says it.
+    const CM10_TABLES = ["post_moves", "space_proposals", "work_reports", "space_handovers"];
+    const CM10_RPCS = ["set_space_info", "set_space_moderator", "hand_over_space", "move_post", "work_appearances", "hide_work", "unhide_work", "ask_work_review"];
+    if (CM10_TABLES.includes(table) || CM10_RPCS.some((name) => table === `rpc/${name}`)) {
+      if (!world.cm10) return route.fulfill({ status: 404, contentType: "application/json", headers: CORS, body: JSON.stringify({ code: table.startsWith("rpc/") ? "PGRST202" : "PGRST205", message: `Could not find '${table}' in the schema cache`, details: null, hint: null }) });
+      if (table.startsWith("rpc/")) {
+        world.created.rpc.push({ fn: table.slice(4), ...(body() as Row) });
+        return reply(route, table === "rpc/work_appearances" ? [] : null);
+      }
+      const rows = table === "post_moves" ? world.moves : table === "space_proposals" ? world.proposals : table === "work_reports" ? world.workReports : [];
+      if (method === "POST") {
+        const input = body() as Row;
+        const row = { id: `${table}-${++world.seq}`, status: "open", created_at: new Date().toISOString(), ...input };
+        rows.push(row);
+        return reply(route, [row], 201);
+      }
+      return reply(route, rows.filter((row) => passes(row, url)));
+    }
+
     if (table === "post_follows") {
       if (world.follows === null) return route.fulfill({ status: 404, contentType: "application/json", headers: CORS, body: JSON.stringify({ code: "PGRST205", message: "Could not find the table 'public.post_follows' in the schema cache", details: null, hint: null }) });
       if (method === "POST") {
@@ -374,13 +406,16 @@ export async function installWorld(page: Page, world: World, options: { signedIn
     }
 
     if (table === "spaces") {
+      if (!world.cm10 && /purpose_examples|not_for|space_info/.test(select)) {
+        return route.fulfill({ status: 400, contentType: "application/json", headers: CORS, body: JSON.stringify({ code: "42703", message: "column spaces.purpose_examples does not exist", details: null, hint: null }) });
+      }
       if (method === "POST") {
         const input = body() as Row;
         if (world.spaces.some((space) => space.slug === input.slug)) return reply(route, { code: "23505", message: "duplicate" }, 409);
         const row = { id: `s-${++world.seq}`, description: "", rules: "", who_can_post: "anyone", post_order: "newest", default_view: "thread", created_at: new Date().toISOString(), ...input };
         world.spaces.push(row);
         world.created.spaces.push(row);
-        world.members.push({ space_id: row.id, user_id: row.creator_id, role: "moderator" });
+        world.members.push({ space_id: row.id, user_id: row.creator_id, role: world.cm10 ? "runner" : "moderator" });
         return reply(route, [row], 201);
       }
       const slug = filter(url, "slug");
@@ -389,6 +424,7 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         route,
         world.spaces
           .filter((space) => (slug ? space.slug === slug.slice(3) : ids.length ? ids.includes(space.id) : true))
+          .map((space) => (world.cm10 ? { purpose_examples: [], not_for: "", space_info: [], ...space } : space))
           .map((space) => (select.includes("creator:profiles") ? { ...space, creator: { username: space.creator_id === ME.id ? ME.username : KIT.username } } : space)),
       );
     }
@@ -402,7 +438,15 @@ export async function installWorld(page: Page, world: World, options: { signedIn
         return reply(route, world.members.filter((member) => member.user_id === userId).map((member) => ({ role: member.role, space: world.spaces.find((space) => space.id === member.space_id) })));
       }
       if (select.includes("profile:profiles")) {
-        return reply(route, world.members.filter((member) => member.space_id === spaceId && member.role === "moderator").map((member) => ({ user_id: member.user_id, role: member.role, profile: member.user_id === ME.id ? AUTHOR : KIT })));
+        // CM-10: the staff of one space or several, by role (moderator, and runner once the migration is in).
+        const roles = listOf(filter(url, "role"));
+        const wanted = roles.length ? roles : ["moderator"];
+        return reply(
+          route,
+          world.members
+            .filter((member) => spaceIds.includes(member.space_id) && wanted.includes(member.role))
+            .map((member) => ({ space_id: member.space_id, user_id: member.user_id, role: member.role, created_at: member.created_at ?? "2026-10-01T00:00:00Z", profile: (world.people ?? []).find((person) => person.id === member.user_id) ?? (member.user_id === ME.id ? AUTHOR : KIT) })),
+        );
       }
       return reply(route, world.members.filter((member) => (spaceIds.length === 0 || spaceIds.includes(member.space_id)) && (!userId || member.user_id === userId)));
     }
@@ -410,7 +454,7 @@ export async function installWorld(page: Page, world: World, options: { signedIn
     if (table === "profiles") {
       const username = filter(url, "username");
       const ids = listOf(filter(url, "id"));
-      const all = [AUTHOR, KIT];
+      const all = [AUTHOR, KIT, ...(world.people ?? [])];
       return reply(route, all.filter((person) => (username ? person.username === username.slice(3) : ids.length ? ids.includes(person.id) : true)));
     }
 
