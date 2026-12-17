@@ -67,6 +67,22 @@ export interface PieceState {
   used: ReadonlyMap<string, string>;
   /** CM-06 Part 5: "Compare with the original" opens CM-08's window on a reply's suggestion. Absent: not offered. */
   compare?: (postId: string, position: number) => void;
+  /** CM-10: Report this work and hiding a piece. Absent: before the migration, or where no page reads it. */
+  work?: PieceWork;
+}
+
+/** CM-10: what the post page does with a piece attached to it. */
+export interface PieceWork {
+  /** Report this work: opens the report window for the piece. Absent: signed out. */
+  report?: (postId: string, position: number, name: string) => void;
+  /** A moderator's Hide this work: the moderation view, with where else the snapshot appears. */
+  hide?: (postId: string, position: number, name: string) => void;
+  unhide?: (postId: string, position: number) => void;
+  /** The hidden pieces this reader may see (their own, or as a moderator), by `attachmentKey`. */
+  hidden: ReadonlyMap<string, { reason: string; reviewAsked: boolean }>;
+  /** Whether this reader shared the post or reply, so may ask for a review. */
+  isAuthor: (postId: string) => boolean;
+  askReview?: (postId: string, position: number) => void;
 }
 
 export const NO_PIECE_STATE: PieceState = { ready: false, answered: new Set(), used: new Map() };

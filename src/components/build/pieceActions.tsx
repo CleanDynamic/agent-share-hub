@@ -58,6 +58,9 @@ export interface PieceActions {
   draft?: (size: WorkSize, piece: PieceRef) => PieceToCopy | null;
   /** Signed out: Save goes to sign in. */
   signIn?: () => void;
+  /** CM-10: "Report this work", on a piece attached to a post; and a moderator's "Hide this work". Absent: not offered. */
+  report?: Act;
+  hide?: Act;
 }
 
 const Context = createContext<PieceActions | null>(null);

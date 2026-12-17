@@ -41,11 +41,13 @@ export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDr
  * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this
  * step" (CS-05); on a tile inside a step, "Open Step 2" (SW-03 P3). The seven items above keep their order.
  */
-export type PieceExtra = "showReplies" | "openStep";
+export type PieceExtra = "showReplies" | "openStep" | "hide" | "report";
 
-export function pieceMenuExtras(size: WorkSize, context: { inPost?: boolean; inStep?: boolean }): PieceExtra[] {
-  if (size !== "step") return [];
-  return [...(context.inPost ? (["showReplies"] as const) : []), ...(context.inStep ? (["openStep"] as const) : [])];
+/** CM-10: on a piece attached to a post, any size, Hide this work (moderators) and Report this work come last. */
+export function pieceMenuExtras(size: WorkSize, context: { inPost?: boolean; inStep?: boolean; hide?: boolean; report?: boolean }): PieceExtra[] {
+  const work: PieceExtra[] = [...(context.hide ? (["hide"] as const) : []), ...(context.report ? (["report"] as const) : [])];
+  if (size !== "step") return work;
+  return [...(context.inPost ? (["showReplies"] as const) : []), ...(context.inStep ? (["openStep"] as const) : []), ...work];
 }
 
 export const PIECE_MENU_COPY = {
@@ -71,4 +73,7 @@ export const PIECE_MENU_COPY = {
   openStep: (number: string) => `Open Step ${number}`,
   newDraft: "New draft",
   options: (name: string) => `${name} options`,
+  /** CM-10: on a piece attached to a post. */
+  report: "Report this work",
+  hide: "Hide this work",
 } as const;
