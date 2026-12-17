@@ -133,8 +133,8 @@ export function saidProps(said: SaidAbove, line: SaidLine, on: boolean = saidChe
   return on && repeats(said, line) ? { "data-said": line.kind } : {};
 }
 
-/** The dev check's outline: the same red dashed style as the reference pictures (`design/reference/language/source/shoot.cjs`). Dev pages only. */
-export const SAID_CHECK_CSS = "[data-said]{outline:2px dashed #F07A6A!important;outline-offset:2px;border-radius:4px;background-color:rgba(240,122,106,.14)!important}";
+/** The dev check's outline: a red dashed outline like the reference pictures' (`design/reference/language/source/shoot.cjs`), from the breakage token. Dev pages only. */
+export const SAID_CHECK_CSS = "[data-said]{outline:2px dashed var(--cat-breakage)!important;outline-offset:2px;border-radius:4px;background-color:color-mix(in srgb,var(--cat-breakage) 14%,transparent)!important}";
 
 const SaidAboveContext = createContext<SaidAbove>(NOTHING_SAID);
 
