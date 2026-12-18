@@ -4689,6 +4689,8 @@ export type Database = {
         Row: {
           about_build_id: string | null
           about_node_id: string | null
+          answer_note: string | null
+          answer_reply_ids: string[] | null
           answered_at: string | null
           author_id: string | null
           body: string
@@ -4715,6 +4717,8 @@ export type Database = {
         Insert: {
           about_build_id?: string | null
           about_node_id?: string | null
+          answer_note?: string | null
+          answer_reply_ids?: string[] | null
           answered_at?: string | null
           author_id?: string | null
           body?: string
@@ -4740,6 +4744,8 @@ export type Database = {
         Update: {
           about_build_id?: string | null
           about_node_id?: string | null
+          answer_note?: string | null
+          answer_reply_ids?: string[] | null
           answered_at?: string | null
           author_id?: string | null
           body?: string
@@ -4869,6 +4875,59 @@ export type Database = {
         }
         Relationships: []
       }
+      post_answer_history: {
+        Row: {
+          answered: boolean
+          by_id: string | null
+          created_at: string
+          id: string
+          note: string | null
+          post_id: string
+          reply_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          answered: boolean
+          by_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          post_id: string
+          reply_ids?: string[]
+        }
+        Update: {
+          answered?: boolean
+          by_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string | null
+          post_id?: string
+          reply_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_answer_history_by_id_fkey"
+            columns: ["by_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "post_answer_history_by_id_fkey"
+            columns: ["by_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_answer_history_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_attachments: {
         Row: {
           build_id: string | null
@@ -4974,6 +5033,59 @@ export type Database = {
           {
             foreignKeyName: "post_attachments_used_by_fkey"
             columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_follows: {
+        Row: {
+          created_at: string
+          last_read_at: string | null
+          level: string
+          post_id: string
+          reason: string
+          suggestions: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last_read_at?: string | null
+          level?: string
+          post_id: string
+          reason?: string
+          suggestions?: boolean
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          last_read_at?: string | null
+          level?: string
+          post_id?: string
+          reason?: string
+          suggestions?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_follows_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_follows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "post_follows_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -7471,17 +7583,6 @@ export type Database = {
         Args: { _position: number; _post: string }
         Returns: undefined
       }
-      award_xp: {
-        Args: {
-          _amount: number
-          _metadata?: Json
-          _reason: string
-          _source_id?: string
-          _source_type?: string
-          _user_id: string
-        }
-        Returns: Json
-      }
       build_maker: { Args: { _build: string }; Returns: string }
       builds_count_spread: {
         Args: Record<PropertyKey, never>
@@ -7496,7 +7597,6 @@ export type Database = {
         Args: { _comment_id: string; _user_id: string }
         Returns: boolean
       }
-      claim_challenge: { Args: { _challenge_id: string }; Returns: Json }
       classification_facets: { Args: { thresholds?: Json }; Returns: Json }
       collection_saved_by_count: {
         Args: { _collection_ids: string[] }
@@ -7708,7 +7808,6 @@ export type Database = {
           reproductions_received: number
         }[]
       }
-      mark_depth_revealed: { Args: Record<PropertyKey, never>; Returns: string }
       mark_welcome_xp_shown: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -7731,6 +7830,10 @@ export type Database = {
         Returns: string
       }
       post_author: { Args: { _post: string }; Returns: string }
+      post_follow_level: {
+        Args: { _root: string; _user: string }
+        Returns: string
+      }
       posts_tags_ok: { Args: { tags: string[] }; Returns: boolean }
       profile_crop_ok: { Args: { c: Json }; Returns: boolean }
       profile_level_of: { Args: { p_user: string }; Returns: number }
@@ -7752,16 +7855,6 @@ export type Database = {
       profile_settings_ok: { Args: { s: Json }; Returns: boolean }
       proposal_examples_ok: { Args: { examples: string[] }; Returns: boolean }
       purpose_examples_ok: { Args: { examples: string[] }; Returns: boolean }
-      rc_grant_xp: {
-        Args: {
-          amount: number
-          reason: string
-          recipient: string
-          source_id: string
-          source_type: string
-        }
-        Returns: undefined
-      }
       rc_notify: {
         Args: {
           actor: string
@@ -7799,7 +7892,6 @@ export type Database = {
           title: string
         }[]
       }
-      record_daily_activity: { Args: Record<PropertyKey, never>; Returns: Json }
       release_check: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -7879,10 +7971,17 @@ export type Database = {
         Args: { _key: string; _on: boolean }
         Returns: undefined
       }
-      set_post_answered: {
-        Args: { _answered: boolean; _post_id: string }
-        Returns: string
-      }
+      set_post_answered:
+        | { Args: { _answered: boolean; _post_id: string }; Returns: string }
+        | {
+            Args: {
+              _answered: boolean
+              _note: string
+              _post_id: string
+              _reply_ids: string[]
+            }
+            Returns: string
+          }
       set_space_info: {
         Args: { _info: Json; _space: string }
         Returns: undefined
