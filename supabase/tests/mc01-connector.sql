@@ -329,9 +329,9 @@ SELECT pg_temp.check(NOT EXISTS (
   '1 every definer function a signed-in caller can run that writes refuses a connector first');
 SELECT pg_temp.check(NOT EXISTS (
   SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relname NOT IN ('import_sessions', 'import_chunks', 'blocked_grants')
+   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relname NOT IN ('import_sessions', 'import_chunks', 'import_sources', 'blocked_grants')
      AND (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.policyname LIKE 'MC-01 connector tokens do not %') <> 3),
-  '1 every RLS table but the connector''s own (import_sessions, import_chunks) refuses connector writes');
+  '1 every RLS table but the connector''s own (import_sessions, import_chunks, import_sources) refuses connector writes');
 
 -- A trigger fires whatever the caller's privileges: B's browser likes A's live build, and the count follows.
 SET ROLE authenticated;

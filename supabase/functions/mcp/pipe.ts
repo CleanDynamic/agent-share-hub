@@ -137,8 +137,8 @@ export type Sealed =
   | { state: "processing"; lease: string; attempt: number; manifest: ManifestEntry[] };
 
 export type Completed =
-  | { state: "parsed"; source_revision: number | null; revision_of: string | null }
-  | { state: "duplicate"; twin_id: string; twin_created_at: string }
+  | { state: "parsed"; source_revision: number | null; revision_of: string | null; source_id?: string | null }
+  | { state: "duplicate"; twin_id: string; twin_created_at: string; source_id?: string | null }
   | { state: "waiting_for_chunks"; missing: number[] }
   | { state: "failed" | "failed_retryable" | "quarantined" };
 
@@ -213,6 +213,27 @@ export function completeImport(
     _lease: lease,
     _outcome: outcome,
     _result: result,
+  });
+}
+
+/**
+ * MC-05: import_complete and the source row in one transaction (public.import_complete_source). `source` carries the
+ * title, tool, entries, project hints and the redacted copy's path; the function takes the rest from the token and the
+ * import row.
+ */
+export function completeImportWithSource(
+  supabase: Client,
+  importId: string,
+  lease: string,
+  result: Record<string, unknown>,
+  source: Record<string, unknown>,
+): Promise<Answer<Completed>> {
+  return call<Completed>(supabase, "import_complete_source", {
+    _import_id: importId,
+    _lease: lease,
+    _outcome: "parsed",
+    _result: result,
+    _source: source,
   });
 }
 

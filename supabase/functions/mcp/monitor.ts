@@ -129,6 +129,7 @@ export const FINISH_STAGES = [
   "hashing",
   "routing",
   "parking",
+  "keeping",
   "summarising",
 ] as const;
 export type FinishStage = (typeof FINISH_STAGES)[number];
@@ -408,11 +409,25 @@ export interface UnhandledReport {
   trace?: TraceFacts | null;
 }
 
+/**
+ * MC-05: raw chunk objects that should already have been removed (their import finished, or ran past its seven days),
+ * found and removed at a builder's next begin. Counts only.
+ */
+export interface RawOverdueReport {
+  user_id: string;
+  /** How many were found. */
+  overdue: number;
+  /** How many of them were removed now. */
+  removed: number;
+}
+
 export interface Monitor {
   /** One log line for every finish_import call, and a report when it failed, was refused, or is stuck. */
   finishCall(call: FinishCall): Promise<void>;
   /** An error nothing else caught: always logged, always reported. */
   unhandled(report: UnhandledReport): Promise<void>;
+  /** MC-05: raw bytes that outlived their time. Logged, and reported as a warning: the removal fell behind. */
+  rawOverdue(report: RawOverdueReport): Promise<void>;
 }
 
 /** What the monitor reads from the environment: the secret and three platform labels. */
@@ -541,6 +556,8 @@ export const LOG_FIELDS = [
   "failed",
   "trace_id",
   "execution_id",
+  "overdue",
+  "removed",
 ] as const;
 export type LogField = (typeof LOG_FIELDS)[number];
 const LOG_FIELD_SET: ReadonlySet<string> = new Set(LOG_FIELDS);
@@ -747,6 +764,28 @@ function unhandledEvent(line: Line, trace: TraceFacts | null | undefined, env: M
   }, env, at);
 }
 
+function rawOverdueLine(report: RawOverdueReport, env: MonitorEnv): Line {
+  return {
+    mcp: "raw_overdue",
+    user_id: uuidOrNull(report.user_id),
+    overdue: countOrNull(report.overdue),
+    removed: countOrNull(report.removed),
+    execution_id: env.execution_id,
+  };
+}
+
+function rawOverdueEvent(line: Line, env: MonitorEnv, at: number) {
+  return sentryEvent({
+    level: "warning",
+    message: `Raw import chunks outlived their time: ${line.overdue ?? "some"} found, ${line.removed ?? "none"} removed`,
+    user_id: line.user_id,
+    tags: { event: "raw_overdue" },
+    extra: { overdue: line.overdue, removed: line.removed },
+    trace: null,
+    fingerprint: ["raw_overdue"],
+  }, env, at);
+}
+
 /** Sentry's envelope: a header line, an item header line, and the event. */
 function envelope(event: Record<string, unknown>, at: number): string {
   const header = { event_id: event.event_id, sent_at: new Date(at).toISOString() };
@@ -821,6 +860,17 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
         const line = unhandledLine(report, env);
         writeLine(log, "error", line);
         await send(unhandledEvent(line, report.trace, env, now()));
+      } catch (error) {
+        broken(error);
+      }
+    },
+
+    async rawOverdue(report) {
+      try {
+        const line = rawOverdueLine(report, env);
+        if (!line.overdue) return;
+        writeLine(log, "warn", line);
+        await send(rawOverdueEvent(line, env, now()));
       } catch (error) {
         broken(error);
       }

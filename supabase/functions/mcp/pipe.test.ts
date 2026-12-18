@@ -106,6 +106,7 @@ interface Imp {
   proposal: unknown;
   error: string | null;
   source_hint: string | null;
+  client?: string | null;
 }
 
 class World {
@@ -115,6 +116,10 @@ class World {
   rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
   rate: "ok" | "limited" | "error" = "ok";
   failComplete: string | null = null;
+  /** MC-05: whether import_sources and its two functions are there; the sources kept; raw paths that outlived their time. */
+  sourcesLive = false;
+  sources = new Map<string, { id: string; revision: number; redacted_path: string; source: Record<string, unknown>; session: string | null }>();
+  overdue: string[] = [];
   nextId = 1;
 
   id(): string {
@@ -149,6 +154,7 @@ class World {
           lease_live: false, attempts: 0, content_hash: null, reader_id: null, source_session_id: null,
           source_revision: null, duplicate_of: null, proposal: null, error: null,
           source_hint: (a._source_hint as string | null) ?? null,
+          client: (a._client as string | null) ?? null,
         };
         this.imports.set(imp.id, imp);
         return { data: { id: imp.id, target_build_id: imp.target_build_id, created_at: imp.created_at, reused: false }, error: null };
@@ -253,6 +259,34 @@ class World {
           error: null,
         };
       }
+      case "import_complete_source": {
+        if (!this.sourcesLive) return this.err("PGRST202");
+        const src = a._source as Record<string, unknown>;
+        if (src.redacted_path !== `${CALLER.id}/sources/${a._import_id}.txt`) return this.err("BGARG");
+        const done = this.rpc("import_complete", a);
+        this.rpcs.pop();
+        if (done.error) return done;
+        const answer = done.data as Record<string, unknown>;
+        const imp = this.imports.get(a._import_id as string)!;
+        if (answer.state === "duplicate") {
+          const twinSource = [...this.sources.values()].find((x) => x.redacted_path.includes(answer.twin_id as string)) ??
+            [...this.sources.values()].find((x) => x.session !== null && x.session === imp.source_session_id);
+          return { data: { ...answer, source_id: twinSource?.id ?? null }, error: null };
+        }
+        const prior = imp.source_session_id ? [...this.sources.values()].find((x) => x.session === imp.source_session_id) : undefined;
+        if (prior) {
+          prior.revision = imp.source_revision ?? prior.revision + 1;
+          prior.redacted_path = src.redacted_path as string;
+          prior.source = src;
+          return { data: { ...answer, source_id: prior.id }, error: null };
+        }
+        const id = this.id();
+        this.sources.set(id, { id, revision: imp.source_revision ?? 1, redacted_path: src.redacted_path as string, source: src, session: imp.source_session_id });
+        return { data: { ...answer, source_id: id }, error: null };
+      }
+      case "import_raw_overdue":
+        if (!this.sourcesLive) return this.err("PGRST202");
+        return { data: this.overdue, error: null };
     }
     return this.err("PGRST202");
   }
@@ -262,6 +296,9 @@ class World {
     const world = this;
     const q: { op: string; filters: Record<string, unknown> } = { op: "select", filters: {} };
     const answer = () => {
+      if (table === "import_sources") {
+        return world.sourcesLive ? { data: [], error: null } : { data: null, error: { code: "PGRST205", message: "no table" } };
+      }
       if (q.op === "update") return { data: [], error: null };
       if (table === "builds") return { data: { title: "A draft" }, error: null };
       const imp = world.imports.get(q.filters.id as string);
@@ -269,7 +306,7 @@ class World {
       const total_chars = [...imp.chunks.values()].reduce((n, c) => n + c.chars, 0);
       return {
         data: {
-          id: imp.id, status: imp.status, source_hint: imp.source_hint, chunk_count: imp.chunks.size, total_chars,
+          id: imp.id, status: imp.status, client: imp.client ?? null, source_hint: imp.source_hint, chunk_count: imp.chunks.size, total_chars,
           declared_turns: null, declared_chars: null, reader_id: imp.reader_id, detection_reason: "seen",
           secret_findings: [], error: imp.error, target_build_id: imp.target_build_id, turn_count: 1,
           event_count: 1, node_count: 0, duplicate_of: imp.duplicate_of, created_at: imp.created_at,
@@ -289,6 +326,7 @@ class World {
       },
       in: () => builder,
       lt: () => builder,
+      limit: () => builder,
       maybeSingle: () => builder,
       overrideTypes: () => builder,
       then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
@@ -412,7 +450,8 @@ Deno.test("MC-02: a whole import through the database functions, and the key nev
   // The rpc calls are the four functions and the burst count, in order.
   assertEquals(
     world.rpcs.map((r) => r.fn),
-    ["import_rate_hit", "import_begin", ...[1, 2, 3].flatMap(() => ["import_rate_hit", "import_append"]), "import_rate_hit", "import_seal", "import_complete"],
+    // MC-05: begin asks for raw bytes that outlived their time; before the migration the function is not there.
+    ["import_rate_hit", "import_raw_overdue", "import_begin", ...[1, 2, 3].flatMap(() => ["import_rate_hit", "import_append"]), "import_rate_hit", "import_seal", "import_complete"],
   );
   // The chunk objects go once the result is written.
   assertEquals(world.objects.size, 0);
@@ -831,4 +870,141 @@ Deno.test("MC-03: a send that says nothing about itself is recorded as not said,
     known_losses: [],
   });
   assertStringIncludes(done.text, "not said how it was obtained · coverage not known");
+});
+
+// -----------------------------------------------------------------------------
+// MC-05: every send kept as a source
+// -----------------------------------------------------------------------------
+
+Deno.test("MC-05: a finished raw send writes its redacted copy and exactly one source, in the result's transaction", async () => {
+  const world = new World();
+  world.sourcesLive = true;
+  const id = await begin(world, { client: "claude-code", source_hint: "build-engine.jsonl", source_kind: "session_log" });
+  const parts = thirds(TRANSCRIPT);
+  for (let i = 0; i < parts.length; i++) assert(!(await append(world, id, i + 1, parts[i])).isError);
+  const done = await finish(world, id, 3);
+  assert(!done.isError, done.text);
+
+  // One call writes the result and the source; import_complete alone is never called.
+  const fns = world.rpcs.map((r) => r.fn);
+  assertEquals(fns.filter((f) => f === "import_complete_source").length, 1);
+  assert(!fns.includes("import_complete"));
+  assertEquals(world.sources.size, 1);
+
+  // The copy is the joined text with the key removed, at the builder's own sources/{import}.txt.
+  const path = `${CALLER.id}/sources/${id}.txt`;
+  const copy = world.objects.get(path);
+  assert(copy !== undefined, "the redacted copy is kept");
+  assert(!copy.includes("abc123FAKE"), "the copy holds no key");
+  assertStringIncludes(copy, "[REDACTED:");
+  assertStringIncludes(copy, "Retry with a backoff");
+  // The chunks are gone; only the copy stays.
+  assertEquals([...world.objects.keys()], [path]);
+
+  // What the connector decides, and nothing it should not: no client_id, no findings, no kind (the server's).
+  const source = world.rpcs.find((r) => r.fn === "import_complete_source")!.args._source as Record<string, unknown>;
+  assertEquals(Object.keys(source).sort(), ["entries", "project_hints", "redacted_path", "title", "tool"]);
+  assertEquals(source.tool, "Claude Code");
+  assertEquals(source.redacted_path, path);
+  assertEquals(source.project_hints, {});
+  const [entry] = source.entries as Array<Record<string, unknown>>;
+  assertEquals(entry.name, "build-engine.jsonl");
+  assertEquals(entry.media_type, "text/plain");
+  assertEquals(entry.size, new TextEncoder().encode(copy).length);
+  assertEquals(entry.sha256, await sha(copy));
+  assert(!JSON.stringify(world.rpcs).includes("abc123FAKE"), "the key reached a database function");
+});
+
+Deno.test("MC-05: before the migration the finish keeps no copy, as it did", async () => {
+  const world = new World();
+  const id = await begin(world, { client: "claude" });
+  assert(!(await append(world, id, 1, "User: hello\n\nAssistant: hi\n")).isError);
+  const done = await finish(world, id, 1);
+  assert(!done.isError, done.text);
+  assert(world.rpcs.some((r) => r.fn === "import_complete"));
+  assert(!world.rpcs.some((r) => r.fn === "import_complete_source"));
+  assertEquals(world.objects.size, 0);
+});
+
+Deno.test("MC-05: a resend of the same session is a new revision of the same source; a duplicate keeps no second copy", async () => {
+  const world = new World();
+  world.sourcesLive = true;
+  const original = world.rpc.bind(world);
+  // The reader names its session (a Claude.ai export of one conversation does); the fake stands in for it.
+  world.rpc = (fn, a) => {
+    if (fn === "import_complete" || fn === "import_complete_source") {
+      (a._result as Record<string, unknown>).source_session_id = "conv-7";
+    }
+    return original(fn, a);
+  };
+  const send = async (text: string) => {
+    const id = await begin(world, { client: "claude" });
+    assert(!(await append(world, id, 1, text)).isError);
+    return { id, said: await finish(world, id, 1) };
+  };
+  const first = await send("User: first\n\nAssistant: one\n");
+  assert(!first.said.isError, first.said.text);
+  const second = await send("User: first\n\nAssistant: one, and more\n");
+  assert(!second.said.isError, second.said.text);
+  assertEquals(world.sources.size, 1, "one source");
+  assertEquals([...world.sources.values()][0].revision, 2);
+  assertEquals([...world.sources.values()][0].redacted_path, `${CALLER.id}/sources/${second.id}.txt`);
+  // Each revision keeps its own copy.
+  assert(world.objects.has(`${CALLER.id}/sources/${first.id}.txt`));
+  assert(world.objects.has(`${CALLER.id}/sources/${second.id}.txt`));
+
+  const again = await send("User: first\n\nAssistant: one, and more\n");
+  assert(again.said.isError);
+  assertStringIncludes(again.said.text, "already");
+  assertEquals(world.sources.size, 1);
+  assert(!world.objects.has(`${CALLER.id}/sources/${again.id}.txt`), "a duplicate's copy is removed");
+});
+
+Deno.test("MC-05: a copy that cannot be stored leaves the import to be finished again, and no source", async () => {
+  const world = new World();
+  world.sourcesLive = true;
+  const id = await begin(world, { client: "claude" });
+  assert(!(await append(world, id, 1, "User: hello\n\nAssistant: hi\n")).isError);
+  const client = world.client.bind(world);
+  world.client = () => {
+    const c = client() as unknown as { storage: { from: () => Record<string, unknown> } };
+    const bucket = c.storage.from();
+    const upload = bucket.upload as (path: string, file: Blob) => Promise<unknown>;
+    c.storage.from = () => ({
+      ...bucket,
+      upload: (path: string, file: Blob) =>
+        path.includes("/sources/") ? Promise.resolve({ data: null, error: { name: "StorageApiError", statusCode: "413" } }) : upload(path, file),
+    });
+    return c as unknown as CallerClient;
+  };
+  const done = await finish(world, id, 1);
+  assert(done.isError);
+  assertEquals(world.only().status, "failed_retryable");
+  assertEquals(world.sources.size, 0);
+});
+
+Deno.test("MC-05: begin removes raw bytes that outlived their time and reports how many, by count only", async () => {
+  const world = new World();
+  world.sourcesLive = true;
+  const stale = `${CALLER.id}/00000000-0000-4000-8000-00000000abcd/1.txt`;
+  world.objects.set(stale, "User: " + MARKER);
+  world.objects.set(`${CALLER.id}/sources/00000000-0000-4000-8000-00000000abcd.txt`, "kept");
+  // A path that is not the caller's, or is a source copy, is never removed whatever the function answers.
+  world.overdue = [stale, `${CALLER.id}/sources/00000000-0000-4000-8000-00000000abcd.txt`, "someone-else/x/1.txt"];
+  LOGS.length = 0;
+  POSTS.length = 0;
+  await begin(world, { client: "claude" });
+  assert(!world.objects.has(stale), "the overdue chunk is gone");
+  assert(world.objects.has(`${CALLER.id}/sources/00000000-0000-4000-8000-00000000abcd.txt`), "the copy is kept");
+  const line = LOGS.map((l) => JSON.parse(l)).find((l) => l.mcp === "raw_overdue");
+  assertEquals(line, { mcp: "raw_overdue", user_id: CALLER.id, overdue: 1, removed: 1, execution_id: "x" });
+  assertEquals(POSTS.length, 1);
+  assertStringIncludes(POSTS[0], "Raw import chunks outlived their time: 1 found, 1 removed");
+  for (const out of [...LOGS, ...POSTS]) assert(!out.includes(MARKER) && !out.includes("/1.txt"), "no content and no path leaves");
+
+  // Nothing overdue: nothing said.
+  world.overdue = [];
+  LOGS.length = 0;
+  await begin(world, { client: "claude" });
+  assert(!LOGS.some((l) => l.includes("raw_overdue")));
 });
