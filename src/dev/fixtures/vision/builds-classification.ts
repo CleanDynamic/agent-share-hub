@@ -97,6 +97,9 @@ function buildOf(sample: Sample, index: number): { build: BuildsTableBuild; regu
   };
 }
 
+/** CL-01: the six sample builds, each with its real `Classification`, for the check that ids never change. */
+export const visionClassificationBuilds = (): BuildsTableBuild[] => SAMPLES.map(buildOf).map(({ build }) => build);
+
 export function visionBuildsClassificationProps(over: Partial<BuildsClassificationViewProps> = {}): BuildsClassificationViewProps {
   return {
     view: "classification",
