@@ -9,7 +9,7 @@ Anthropic,Model maker,has it,anthropic,anthropic,,already in the repo,
 Anthropic API,Upload page (old picker),add,,anthropic,Lobe pack: anthropic.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Antigravity,Tool list; Classification: ai-applications,has it,antigravity-color,antigravity-color,,already in the repo,
 AnythingLLM,Upload page (old picker),add,,anythingllm,anythingllm.svg,"@thesvg/icons 4.1.4, MIT",
-Arduino,Classification: applications,add,,arduino,arduino.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
+Arduino,Classification: applications,add,,arduino,arduino-mono.svg,"Simple Icons via @iconify-json/simple-icons, CC0, one colour",LG-04: the icon; the wordmark could not be read at 16
 AWS,Classification: cloud,add,,aws-color,Lobe pack: aws-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 AWS Bedrock,Upload page (old picker),add,,bedrock-color,Lobe pack: bedrock-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Azure,Classification: cloud,add,,azure-color,Lobe pack: azure-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
@@ -103,7 +103,7 @@ Java,Classification: languages,add,,java,java.svg,"gilbarbara/logos via @iconify
 JavaScript,Classification: languages,add,,javascript,javascript.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 JAX,Classification: ai-frameworks,add,,jax,jax.svg,"gilbarbara/logos via @iconify-json/logos, CC0", wordmark: no separate mark exists
 Jira,Tool list; Classification: applications,add,,jira,jira.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
-Julia,Classification: languages,add,,julia,julia.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
+Julia,Classification: languages,add,,julia,julia-mono.svg,"Simple Icons via @iconify-json/simple-icons, CC0, one colour",LG-04: the icon; the wordmark could not be read at 16
 Kling,Tool list; Classification: ai-applications; Upload page (old picker),has it,kling-color,kling-color,,already in the repo,
 KoboldCpp,Upload page (old picker),missing,,,,,
 Kotlin,Classification: languages,add,,kotlin-icon,kotlin-icon.svg,"gilbarbara/logos via @iconify-json/logos, CC0",

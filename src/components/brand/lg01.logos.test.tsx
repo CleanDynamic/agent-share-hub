@@ -90,7 +90,8 @@ describe("LG-01: one owner", () => {
 
 describe("LG-01: how a file draws", () => {
   it("draws each -mono file as a mask over currentColor", () => {
-    expect(MONO_FILE_KEYS).toHaveLength(10);
+    /* LG-04: Julia and Arduino joined the ten from LG-01. */
+    expect(MONO_FILE_KEYS).toHaveLength(12);
     for (const key of MONO_FILE_KEYS) {
       expect(LOGO_KEYS, key).toContain(key);
       const { container, unmount } = render(<ModelMark mark={key} size={16} />);
