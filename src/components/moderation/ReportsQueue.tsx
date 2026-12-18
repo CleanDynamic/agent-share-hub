@@ -17,7 +17,7 @@ import { AdminConfirm } from "@/components/admin/AdminDialogs";
 import { AdminDetail, AdminEmpty, AdminRowsLoading, AdminSection, AdminTable, DetailActions, DetailFact, ADMIN_META, RowAction, adminText, countOf } from "@/components/admin/AdminFrame";
 import { isPermissionError } from "@/lib/errors/permission";
 import {
-  REPORT_REASONS,
+  REPORT_REASON_LABELS,
   listOpenReports,
   listSiteHiddenPosts,
   resolveReport,
@@ -47,10 +47,15 @@ function hideWords(report: OpenReport | null): { title: string; description: str
   return { title: "Hide this build?", description: "Only its creator and admins will see it. Every open report on it closes." };
 }
 
-const reasonLabel = (value: string) => REPORT_REASONS.find((reason) => reason.value === value)?.label ?? value;
+/** FX-02: every stored reason, so an old `broken` report is still named. */
+const reasonLabel = (value: string) => REPORT_REASON_LABELS[value as keyof typeof REPORT_REASON_LABELS] ?? value;
 
 /** What kind of thing was reported, in one word. */
-const kindOf = (report: OpenReport) => (report.targetType === "build" ? "Build" : report.targetType === "comment" ? "Comment" : "OpenBuilds");
+const kindOf = (report: Pick<OpenReport, "targetType">) => (report.targetType === "build" ? "Build" : report.targetType === "comment" ? "Comment" : "OpenBuilds");
+
+/** The detail's fact, "Build reported as spam": the label in lower case reads as part of the sentence. */
+export const reportedAs = (report: Pick<OpenReport, "targetType" | "reason">) =>
+  `${kindOf(report)} reported as ${reasonLabel(report.reason).toLowerCase()}`;
 
 /** Who reported it. */
 const reporterOf = (report: OpenReport) => report.reporter?.displayName?.trim() || (report.reporter?.username ? `@${report.reporter.username}` : "A reader");
@@ -201,7 +206,7 @@ export function ReportsQueue() {
       </AdminSection>
 
       {picked ? (
-        <AdminDetail fact={`${kindOf(picked)} reported as ${reasonLabel(picked.reason).toLowerCase()}`} onClose={() => setSelected(null)}>
+        <AdminDetail fact={reportedAs(picked)} onClose={() => setSelected(null)}>
           <DetailFact label="What">
             <Target report={picked} />
           </DetailFact>
