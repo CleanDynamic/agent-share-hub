@@ -1,0 +1,19 @@
+import { test } from "@playwright/test";
+import { installFakeDb } from "../a11y/fakeDb";
+import { signIn } from "../pagestate/network";
+import { draftSeed } from "../map-visualiser/composer";
+import { servePictures } from "../fixtures/map-visualiser/storage";
+test("hub", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, colorScheme: "dark", reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, draftSeed("iht")); await servePictures(page); await signIn(page);
+  await page.goto(`/drafts`, { waitUntil: "load" }); await page.waitForTimeout(6000);
+  await page.screenshot({ path: "/home/claude/hub/today.png" });
+  await page.addScriptTag({ path: "/home/claude/hub/hub.js" });
+  await page.evaluate(() => (window as any).HUB()); await page.waitForTimeout(500);
+  await page.screenshot({ path: "/home/claude/hub/hub.png", fullPage: true });
+  await page.evaluate(() => (window as any).HUBPANEL()); await page.waitForTimeout(500);
+  await page.screenshot({ path: "/home/claude/hub/hub-group.png" });
+});

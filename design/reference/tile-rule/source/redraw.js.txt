@@ -1,0 +1,271 @@
+/* The tile rule redrawn on the real pages: a step is an instruction or a builder action; what it sent or made sits inside it once. Needs WD (wd.js). */
+(() => {
+  const W = window.WD.W;
+  const C = { win: "#1B1F1C", ctl: "#242925", on: "#323833", edge: "#646B66", well: "#121513", rule: "#2A302C", foot: "#161917", label: "#8C938E", txt2: "#A4AAA5", txt: "#EDEFEC", acc: "#5DCAA5", page: "#040504" };
+  const F = "Geist,system-ui,sans-serif", M = "'Geist Mono',ui-monospace,monospace";
+  const font = (w, s, l, c, f = F) => `font:${w} ${s}px/${l}px ${f};color:${c}`;
+  const el = (tag, css, kids) => { const e = document.createElement(tag); if (css) e.style.cssText = css; for (const k of [].concat(kids ?? [])) if (k != null && k !== false) e.append(k); return e; };
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const UI = "var(--font-ui,Geist,system-ui,sans-serif)", DATA = "var(--font-data,'Geist Mono',ui-monospace,monospace)";
+  const t = (w, s, l, c) => `font:${w} ${s}px/${l}px ${UI};color:${c}`;
+  const dots = () => { const b = el("span", "flex-shrink:0;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--label)"); b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"/></svg>'; return b; };
+  const chev = (open) => { const s = el("span", "display:inline-flex;color:var(--text2)"); s.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="${open ? "M4 6.5 8 10.5l4-4" : "M6.5 4l4 4-4 4"}"/></svg>`; return s; };
+
+  /* ---------- Pieces in page tokens ---------- */
+  const P = {
+    link: (x) => el("button", `border:0;background:none;padding:0;${t(500, 14, 20, "var(--text)")};text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--label);white-space:nowrap`, x),
+    code: (lines) => el("div", "display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;background:var(--wellbg);border-radius:var(--r-card);padding:8px 12px;overflow:hidden",
+      lines.flatMap((l, i) => [el("span", `font:400 13px/20px ${DATA};color:var(--label)`, String(i + 1)), el("span", `font:400 13px/20px ${DATA};color:var(--text);white-space:pre;overflow:hidden;text-overflow:ellipsis`, l)])),
+    term: (lines) => el("div", "display:flex;flex-direction:column;background:var(--wellbg);border-radius:var(--r-card);padding:8px 12px;overflow:hidden", lines.map((l) => el("span", `font:400 13px/20px ${DATA};color:var(--text);white-space:pre;overflow:hidden;text-overflow:ellipsis`, l))),
+    nodes: (names, more) => el("div", "display:flex;flex-direction:column;gap:0", names.map((n, i) => el("div", `display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;${i ? "border-top:1px solid var(--module-border)" : ""}`, [el("span", `font:400 12px/18px ${DATA};color:var(--label)`, String(i + 1)), el("span", t(500, 14, 20, "var(--text)"), n[0]), el("span", t(400, 13, 18, "var(--label)"), n[1])])).concat(more ? [el("span", `${t(500, 13, 20, "var(--text2)")};padding:6px 0 0 28px`, more)] : [])),
+    /* "2 inputs" with references that keep the label of the piece they point at. */
+    inputs: (refs) => el("div", "margin-left:24px;display:flex;flex-wrap:wrap;align-items:center;gap:6px", [el("span", `${t(500, 13, 20, "var(--text2)")};margin-right:4px`, `${refs.length} input${refs.length > 1 ? "s" : ""}`)].concat(refs.map(([name, label]) =>
+      el("span", `display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px var(--module-border);${t(400, 13, 18, "var(--text)")}`, [el("span", "color:var(--label)", "←"), name, el("span", `font:400 12px/18px ${DATA};color:var(--label)`, label)])))),
+    /* A piece inside a step: its own number, eyebrow, title, body, footer and menu. */
+    child({ num, eyebrow, title, mono, body, foot, open, note, mark }) {
+      const head = el("div", "display:flex;align-items:flex-start;gap:8px", [
+        el("span", `flex-shrink:0;min-width:32px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-chip);display:inline-flex;align-items:center;justify-content:center;font:400 12px/1 ${DATA};color:var(--text2);box-shadow:inset 0 0 0 1px var(--module-border)`, num),
+        el("div", "display:flex;flex-direction:column;flex-grow:1;min-width:0", [
+          el("span", t(400, 13, 17, "var(--label)"), eyebrow),
+          el("span", mono ? `font:500 14px/20px ${DATA};color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis` : t(600, 14, 20, "var(--text)"), title),
+        ]),
+        mark ? el("span", `flex-shrink:0;align-self:center;height:20px;padding:0 6px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--label);display:inline-flex;align-items:center;${t(400, 12, 18, "var(--text2)")}`, mark) : null,
+        dots(),
+      ]);
+      const kids = [head];
+      if (body) kids.push(el("div", "margin-left:40px", body));
+      if (foot || open) kids.push(el("div", "margin-left:40px;display:flex;justify-content:space-between;align-items:center;gap:12px", [el("span", t(400, 13, 18, "var(--text2)"), foot || ""), open ? P.link(open) : null]));
+      if (note) kids.push(el("div", `margin-left:40px;${t(400, 13, 18, "var(--label)")}`, note));
+      return el("div", "background:var(--control);border-radius:var(--r-card);padding:10px 12px;display:flex;flex-direction:column;gap:8px", kids);
+    },
+    group: (label, kids, open = true) => el("div", "display:flex;flex-direction:column;gap:8px", [el("div", `display:flex;align-items:center;gap:6px;${t(500, 13, 20, "var(--text2)")}`, [chev(open), label])].concat(open ? kids : [])),
+  };
+
+  /* A step card made from a real one: its frame, badge, eyebrow, title and menu; the body is ours. */
+  function step(template, { n, eyebrow, title, body, inputs, children, foot, open, mark }) {
+    const c = template.cloneNode(true);
+    c.id = ""; c.removeAttribute("data-node-id"); c.dataset.nt = String(n); c.style.display = "flex";
+    c.style.border = "1px solid var(--module-border)"; c.style.boxShadow = "none";
+    const head = c.firstElementChild;
+    [...c.children].slice(1).forEach((k) => k.remove());
+    const badge = $('[data-testid="number-badge"]', head); badge.textContent = n;
+    badge.style.background = "var(--control)"; badge.style.color = "var(--text2)";
+    $('[data-testid$="-eyebrow"]', head).textContent = eyebrow;
+    const h = $("h3", head); h.textContent = title; h.title = title;
+    const dh = $('[data-testid="drag-handle-slot"]', head); if (dh) dh.innerHTML = "";
+    if (mark) head.insertBefore(el("span", `flex-shrink:0;align-self:center;height:20px;padding:0 6px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--brand-accent);display:inline-flex;align-items:center;${t(400, 12, 18, "var(--brand-accent)")}`, mark), head.lastElementChild);
+    if (body) c.append(el("div", "margin-left:24px;background:var(--notepad);box-shadow:inset 0 0 0 1px var(--notepad-edge);border-radius:var(--r-card);padding:10px 12px;" + t(400, 15, 22, "var(--text)"), body));
+    if (inputs) c.append(P.inputs(inputs));
+    if (children && children.length) c.append(el("div", "margin-left:24px;display:flex;flex-direction:column;gap:8px", children));
+    if (foot || open) c.append(el("div", "margin-left:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:24px", [el("span", t(400, 13, 18, "var(--text2)"), foot || ""), open ? P.link(open) : null]));
+    return c;
+  }
+  const ring = (c) => { c.style.border = "1px solid var(--brand-accent)"; c.style.boxShadow = "0 0 0 1px var(--brand-accent)"; const b = $('[data-testid="number-badge"]', c); b.style.background = "var(--brand-accent)"; b.style.color = "var(--on-brand-accent)"; };
+
+  /* ---------- The CLI build's Session 3 under the rule ---------- */
+  const CLI = {
+    s4: (extra = {}) => ({ n: "4", eyebrow: "Prompt", title: "Write the schema from the audit", inputs: [["config-by-command.md", "2.1"], ["config-issues.md", "3.1"]], children: [
+      P.child({ num: "4.1", eyebrow: "Plan · Proposed approach", title: "One typed schema, then the commands", body: el("div", t(400, 14, 20, "var(--text2)") + ";white-space:pre-line", "1  Write the schema from config-by-command.md\n2  Add a migration for v1 files"), foot: "4 items · revised in 5.1", open: "Open plan" }),
+      P.child({ num: "4.2", eyebrow: "Code · TypeScript · 84 lines", title: "src/config/schema.ts", body: P.code(["import { z } from \"zod\";", "export const Config = z.object({", "  outDir: z.string().default(\"dist\"),"]), foot: "Used in 5 and 7", open: "Open code" }),
+    ], ...extra }),
+    s5: (extra = {}) => ({ n: "5", eyebrow: "Prompt", title: "Add the migration from v1 files", inputs: [["src/config/schema.ts", "4.2"]], children: [
+      P.child({ num: "5.1", eyebrow: "Plan · Revision of 4.1", title: "Run the migration once, when the file loads", foot: "1 item changed", open: "Open plan" }),
+      P.child({ num: "5.2", eyebrow: "Code · TypeScript · 61 lines", title: "src/config/migrate.ts", body: P.code(["export function migrate(v1: unknown) {", "  const raw = readV1(v1);", "  return Config.parse(rename(raw));"]), foot: "Used in 6", open: "Open code" }),
+      P.group("3 commands", [
+        P.child({ num: "5.3", eyebrow: "Command · Claude Code", title: "npx tsc --noEmit", mono: true, foot: "Exit code 0 · 3.2 s" }),
+        P.child({ num: "5.4", eyebrow: "Command · Claude Code", title: "npx vitest run test/migrate.test.ts", mono: true, body: P.term([" × keeps comments in a v1 YAML file", "      Tests  1 failed | 5 passed (6)"]), foot: "Exit code 1 · 1.8 s · 31 lines", open: "Open command", ...(extra.c54 || {}) }),
+        P.child({ num: "5.5", eyebrow: "Command · Claude Code", title: "npx vitest run test/migrate.test.ts", mono: true, foot: "Exit code 0 · 1.7 s · 29 lines" }),
+      ]),
+    ] }),
+    s6: () => ({ n: "6", eyebrow: "Check", title: "Every v1 fixture loads", body: el("span", "", [el("span", "color:var(--label)", "Pass criteria: "), "Every case passes"]), inputs: [["src/config/migrate.ts", "5.2"]], foot: "Tried with 5.4 and 5.5", open: "Open check" }),
+  };
+
+  const NT2 = window.NT2 = {
+    P, step, ring, el,
+    /* Hide Session 3's old cards (and the pills between them) and put the three steps in their place. */
+    cliSession3(opts = {}) {
+      const tpl = $('[data-node-id="30000003-0000-4000-8000-000000000007"]');
+      const last = $('[data-node-id="30000003-0000-4000-8000-000000000011"]');
+      let tiles = tpl.parentElement; while (!tiles.contains(last)) tiles = tiles.parentElement;
+      const ids = [7, 8, 9, 10, 11].map((n) => `30000003-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`);
+      [...tiles.children].forEach((k) => { if (ids.some((id) => k.matches?.(`[data-node-id="${id}"]`) || k.querySelector?.(`[data-node-id="${id}"]`))) k.style.display = "none"; });
+      const firstHidden = [...tiles.children].find((k) => k.style.display === "none");
+      const specs = [CLI.s4(), CLI.s5(opts.s5 || {}), CLI.s6()];
+      if (opts.insert) specs.splice(1, 0, { n: "5", eyebrow: "Prompt", title: "Read the v1 fixtures before migrating", inputs: [["test/fixtures/v1", "repo"]], mark: "Added", children: [P.child({ num: "5.1", eyebrow: "Text", title: "Notes on the 12 v1 fixtures", foot: "Used in 6" })] });
+      const nums = opts.insert ? ["4", "5", "6", "7"] : ["4", "5", "6"];
+      const cards = specs.map((s, i) => { const c = step(tpl, { ...s, n: nums[i] }); return c; });
+      if (opts.insert) {
+        // Renumber the moved step's pieces: what was 5.x is now 6.x, and references follow.
+        const rn = (c, from, to) => $$("span", c).forEach((s) => { if (s.children.length === 0 && s.textContent.startsWith(from + ".")) s.textContent = to + s.textContent.slice(from.length); });
+        rn(cards[2], "5", "6");
+        $$("span", cards[3]).forEach((s) => { if (!s.children.length) s.textContent = s.textContent.replace("5.2", "6.2").replace("5.4 and 5.5", "6.4 and 6.5"); });
+        $$("span", cards[0]).forEach((s) => { if (!s.children.length) s.textContent = s.textContent.replace("revised in 5.1", "revised in 6.1").replace("Used in 5 and 7", "Used in 6 and 8"); });
+        $$("span", cards[2]).forEach((s) => { if (!s.children.length) s.textContent = s.textContent.replace("Used in 6", "Used in 7"); });
+      }
+      const anchor = tiles.querySelector(":scope > *:not([style*='display: none'])");
+      const wrap = el("div", "display:flex;flex-direction:column;gap:12px", cards); wrap.dataset.ntwrap = "1";
+      firstHidden.before(wrap);
+      // Session header and build counts.
+      const head = $$('[data-testid="session-head"]').find((h) => /The schema/.test(h.textContent));
+      const cnt = head && $('[data-testid="session-count"]', head); if (cnt) cnt.textContent = opts.insert ? "4 steps · 6 outputs" : "3 steps · 7 outputs";
+      const meta = $('[data-testid="steps-meta"]'); if (meta) meta.textContent = "9 sessions · 17 steps · 3–10 Nov";
+      $$('[data-testid="session-head"]').forEach((h) => { const s = $('[data-testid="session-count"]', h); if (!s || h === head) return; const map = { "Read the codebase": "2 steps · 2 outputs", "Old issues": "1 step · 1 output", "Wire the commands": "2 steps · 2 outputs", "Tests": "3 steps · 2 outputs", "Errors people can read": "2 steps · 1 output", "Docs": "1 step · 1 output", "Release notes": "1 step · 1 output", "Release": "2 steps · 1 output" }; const k = Object.keys(map).find((x) => h.textContent.includes(x)); if (k) s.textContent = map[k]; });
+      $$("*").filter((e) => e.children.length === 0 && /^Length: \d+ messages$/.test(e.textContent.trim())).forEach((e) => (e.parentElement.style.display = "none"));
+      return cards;
+    },
+    /* The rail's "Before you send it": references by piece, saying what to do with each. */
+    cliRail(rows) {
+      const h = $$("h2,h3,p,span,div").find((e) => e.children.length === 0 && e.textContent.trim() === "Before you send it");
+      if (!h) return;
+      const sec = h.parentElement;
+      [...sec.children].forEach((k) => { if (k !== h) k.style.display = "none"; });
+      const row = (stepN, verb, name, label) => el("div", "display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--control)", [
+        el("span", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", t(500, 14, 18, "var(--text)"), `${verb} ${name}`), el("span", t(400, 13, 18, "var(--label)"), `Before Step ${stepN}`)]),
+        el("span", `font:400 12px/18px ${DATA};color:var(--text2);padding:2px 6px;border-radius:5px;background:var(--control)`, label)]);
+      rows = rows || [[2, "Paste", "config-audit.md", "1.1"], [4, "Paste", "config-by-command.md", "2.1"], [4, "Paste", "config-issues.md", "3.1"], [5, "Attach", "src/config/schema.ts", "4.2"], [6, "Attach", "src/config/migrate.ts", "5.2"], [7, "Attach", "src/config/schema.ts", "4.2"]];
+      sec.append(el("div", "display:flex;flex-direction:column;margin-top:8px", rows.map((r) => row(...r))));
+    },
+
+    /* ---------- Windows ---------- */
+    commandWindow() {
+      const X = { list: (rows) => el("div", "display:flex;flex-direction:column", rows.map(([lead, main, sub]) => el("div", `display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid ${C.rule}`, [el("span", `height:24px;box-sizing:border-box;border-radius:5px;background:${C.ctl};display:inline-flex;align-items:center;justify-content:center;${font(400, 12, 20, C.txt2, M)}`, lead), el("span", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", font(400, 15, 22, C.txt), main), sub ? el("span", font(400, 13, 20, C.label), sub) : null])]))) };
+      const code = (lines, fold) => el("div", `display:flex;flex-direction:column;padding:12px;border-radius:6px;background:${C.well};overflow:hidden`, lines.map((l) => l === "…" ? el("span", `margin:6px 0;padding:4px 0;border-top:1px dashed ${C.rule};border-bottom:1px dashed ${C.rule};${font(400, 12, 18, C.label)}`, fold) : el("span", `${font(400, 12, 18, C.txt, M)};white-space:pre;overflow:hidden;text-overflow:ellipsis`, l)));
+      const body = [
+        W.section("Inputs", 1, null, [X.list([["5.2", "src/config/migrate.ts", "Code · the version written in Step 5"]])]),
+        W.section("Command", null, null, [code(["npx vitest run test/migrate.test.ts"]), W.hint("Run in the project root. Second of 3 commands in Step 5, in the order the session recorded.")]),
+        W.section("Output", "31 lines", "Show all", [code([" RUN  v3.2.4 /work/cli", " ", " ❯ test/migrate.test.ts (6 tests | 1 failed) 41ms", "   ✓ loads a v1 file with no keys", "   ✓ renames output to outDir", "   ✓ keeps unknown keys under legacy", "   × keeps comments in a v1 YAML file", "   ✓ reads JSON and YAML alike", "   ✓ writes nothing to disk", "…", " FAIL  test/migrate.test.ts > keeps comments", "AssertionError: expected 'outDir: dist' to", "  contain '# build output'", " Test Files  1 failed (1)", "      Tests  1 failed | 5 passed (6)", "   Duration  1.80s"], "16 lines folded here · Show all reveals them"),
+          W.facts([["Folded here", "16 lines", { note: "All 31 lines were kept.", open: false }], ["Cut by the source", "None", { open: false }], ["Secrets removed", "None found", { open: false }]])]),
+        W.section("Facts", null, null, [W.facts([
+          ["Requested by", "Claude Code · Step 5"],
+          ["Where", "Local · project root", { open: false }],
+          ["End", "Exit code 1", { open: false }],
+          ["Duration", "1.8 s", { open: false }],
+          ["Listed in", "Step 6 · Check"],
+          ["Source", "Imported session", { note: "From the session log, 4 Nov", open: false }],
+        ])]),
+        W.names("More details", ["Environment", "Session log line"]),
+      ];
+      W.mount(W.frame(440, W.head("Command · 5.4", el("span", `font:500 17px/26px ${M};color:${C.txt}`, "npx vitest run test/migrate.test.ts"), "Typed config for an open-source CLI · Step 5", ["prev", "next", "close"]), body, W.foot("1 comment", [["Copy output"], ["Copy command", true]])));
+    },
+    planWindow() {
+      const X = (rows) => el("div", "display:flex;flex-direction:column", rows.map(([lead, main, sub]) => el("div", `display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid ${C.rule}`, [el("span", `height:24px;box-sizing:border-box;border-radius:5px;background:${C.ctl};display:inline-flex;align-items:center;justify-content:center;${font(400, 12, 20, C.txt2, M)}`, lead), el("span", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", font(400, 15, 22, C.txt), main), sub ? el("span", font(400, 13, 20, C.label), sub) : null])])));
+      const body = [
+        W.section("Inputs", 2, null, [X([["2.1", "config-by-command.md", "File"], ["3.1", "config-issues.md", "File"]])]),
+        W.section("Plan", "4 items", null, [el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "Read every key through one zod schema. Load v1 files through a migration so nothing breaks on upgrade. Then move each command to the typed config, one per commit."),
+          X([["1", "Write the schema from config-by-command.md"], ["2", "Add a migration for v1 files"], ["3", "Move build, serve, deploy and init to the schema"], ["4", "Turn schema errors into messages that name the file and line"]])]),
+        W.section("Recorded item states", null, null, [W.facts([["Item 1", "completed", { open: false }], ["Item 2", "completed", { open: false }], ["Item 3", "pending", { open: false }], ["Item 4", "pending", { open: false }]]), W.hint("Claude Code’s to-do list at the end of Session 3. Not checked by OpenBuilds.")]),
+        W.section("Revisions", 1, null, [X([["5.1", "Run the migration once, when the file loads", "Step 5 · changes item 2"]])]),
+        W.section("Facts", null, null, [W.facts([["Kind", "Proposed approach", { open: false }], ["Came back from", "Step 4 · plan mode"], ["Source", "Imported session", { note: "From the session log, 4 Nov", open: false }]])]),
+      ];
+      W.mount(W.frame(440, W.head("Plan · 4.1", "One typed schema, then the commands", "Typed config for an open-source CLI · Step 4", ["prev", "next", "close"]), body, W.foot("", [["Copy as recorded"], ["Copy as a fresh checklist", true]])));
+    },
+    checkWindow() {
+      const X = (rows) => el("div", "display:flex;flex-direction:column", rows.map(([lead, main, sub]) => el("div", `display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid ${C.rule}`, [el("span", `height:24px;box-sizing:border-box;border-radius:5px;background:${C.ctl};display:inline-flex;align-items:center;justify-content:center;${font(400, 12, 20, C.txt2, M)}`, lead), el("span", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", (lead.includes(".") && /npx/.test(main) ? font(400, 14, 22, C.txt, M) : font(400, 15, 22, C.txt)), main), sub ? el("span", font(400, 13, 20, C.label), sub) : null])])));
+      const body = [
+        W.section("Inputs", 1, null, [X([["5.2", "src/config/migrate.ts", "Code"]])]),
+        W.section("Check", null, null, [el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "Every v1 fixture loads"), W.facts([["Pass criteria", "Every case passes", { open: false }]])]),
+        W.section("How it was tried", 2, "Add a command", [X([["5.4", "npx vitest run test/migrate.test.ts", "Exit code 1 · before the fix"], ["5.5", "npx vitest run test/migrate.test.ts", "Exit code 0 · after the fix"]]), W.hint("Linked by the builder. Each command shows this Check under Listed in.")]),
+        W.section("Facts", null, null, [W.facts([["Written by", "The builder", { open: false }], ["Added", "4 Nov", { open: false }]])]),
+      ];
+      W.mount(W.frame(440, W.head("Check · Step 6", "Every v1 fixture loads", "Typed config for an open-source CLI · Session 3", ["prev", "next", "close"]), body, W.foot("", [["Copy check", true]])));
+    },
+    workflowWindow() {
+      const X = (rows) => el("div", "display:flex;flex-direction:column", rows.map(([lead, main, sub]) => el("div", `display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid ${C.rule}`, [el("span", `height:24px;box-sizing:border-box;border-radius:5px;background:${C.ctl};display:inline-flex;align-items:center;justify-content:center;${font(400, 12, 20, C.txt2, M)}`, lead), el("span", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", font(400, 15, 22, C.txt), main), sub ? el("span", font(400, 13, 20, C.label), sub) : null])])));
+      const body = [
+        W.section("Inputs", 2, null, [X([["3.1", "issue-142.md", "File"], ["5.1", "cover-142.png", "Image"]])]),
+        W.section("Workflow", "5 nodes", null, [W.chips([["Node list", true], ["Graph", false], ["Description", false]], false),
+          X([["1", "Every Monday 07:00", "Schedule Trigger"], ["2", "Get the approved page", "Notion · uses Notion account"], ["3", "Approved?", "Filter · if false, stops"], ["4", "Create campaign", "Mailchimp · uses Mailchimp account"], ["5", "Send campaign", "Mailchimp"]])]),
+        W.section("To use it", 4, null, [W.facts([["Connect", "Notion", { note: "Read access to the newsletter database" }], ["Connect", "Mailchimp"], ["Replace", "Database ID", { note: "In node 2" }], ["Replace", "Audience ID", { note: "In node 4" }]])]),
+        W.section("Facts", null, null, [W.facts([["Format", "n8n workflow JSON", { open: false }], ["Came back from", "Step 7"], ["Credentials", "Names kept, secrets removed", { note: "1 auth header removed from node 4", open: false }], ["Source", "Uploaded file", { open: false }]])]),
+      ];
+      W.mount(W.frame(440, W.head("Workflow · 7.1", "Send the issue", "Podcast to weekly newsletter · Step 7", ["prev", "next", "close"]), body, W.foot("send-the-issue.json · 14 KB", [["Download JSON", true]])));
+    },
+
+    /* ---------- The newsletter's last step under the rule ---------- */
+    nlSend() {
+      const old = $('[data-node-id="30000002-0000-4000-8000-000000000013"]');
+      const wrap = old.closest("[data-uses-tabs-wrap]") || old;
+      const c = step(old, { n: "7", eyebrow: "Prompt", title: "Send the approved issue with its cover", inputs: [["issue-142.md", "3.1"], ["cover-142.png", "5.1"]], children: [
+        P.child({ num: "7.1", eyebrow: "Workflow · n8n · 5 nodes", title: "Send the issue", body: P.nodes([["Every Monday 07:00", "Schedule Trigger"], ["Get the approved page", "Notion"], ["Approved?", "Filter"]], "2 more nodes"), foot: "Connect Notion and Mailchimp", open: "Open workflow" }),
+      ] });
+      wrap.style.display = "none"; wrap.after(c);
+      // Renumber what is visible above: outputs no longer take step numbers.
+      const map = { "30000002-0000-4000-8000-000000000012": "6" };
+      for (const [id, n] of Object.entries(map)) { const b = $(`[data-node-id="${id}"] [data-testid="number-badge"]`); if (b) b.textContent = n; }
+      // Rail: the workflow listed with the tools, pointing at 7.1.
+      const tool = $('section[data-testid="need-kind"][aria-label="1 tool"]');
+      if (tool) {
+        const s = tool.cloneNode(true); s.setAttribute("aria-label", "1 workflow"); $("p", s).textContent = "1 workflow";
+        const row = $('[data-testid="need-row"]', s); const icon = $('[data-testid="need-icon"]', row); icon.innerHTML = ""; icon.append(el("span", `font:500 13px/16px ${DATA};color:var(--text)`, "n8n"));
+        $$("button > span:last-child > span", row)[0].textContent = "Send the issue";
+        $('[data-testid="need-extra"]', row).textContent = "Workflow · 7.1";
+        $('[data-testid="need-note"]', s).innerHTML = '<span style="font-weight:500;color:var(--text)">To use it</span> Connect Notion and Mailchimp, then replace the database and audience IDs.';
+        tool.after(s);
+      }
+      const files = $$('section[data-testid="need-kind"]').find((x) => /files/.test(x.getAttribute("aria-label") || ""));
+      if (files) { const m = { "episode-142.mp3": "1.1 · used in 2", "transcript-142.md": "2.1 · used in 3", "issue-142.md": "3.1 · used in 4 and 7", "cover-142.png": "5.1 · used in 7" }; $$('[data-testid="need-row"]', files).forEach((r) => { const k = Object.keys(m).find((x) => r.textContent.includes(x)); const ex = $('[data-testid="need-extra"]', r); if (k && ex) ex.textContent = m[k]; }); }
+      const meta = $('[data-testid="steps-meta"]'); if (meta) meta.textContent = "7 sessions · 7 steps · 17–24 Nov";
+      NT2.cliRail([[2, "Attach", "episode-142.mp3", "1.1"], [3, "Paste", "transcript-142.md", "2.1"], [4, "Paste", "issue-142.md", "3.1"], [7, "Paste", "issue-142.md", "3.1"], [7, "Attach", "cover-142.png", "5.1"]]);
+      $$("*").filter((e) => e.children.length === 0 && /^Length: \d+ messages$/.test(e.textContent.trim())).forEach((e) => (e.parentElement.style.display = "none"));
+      return c;
+    },
+
+    /* ---------- Composer ---------- */
+    composerDetails(kind) {
+      const col = $('[data-testid="details-column"]');
+      [...col.children].forEach((k) => (k.style.display = "none"));
+      const rule = "border-top:1px solid var(--control);padding-top:20px;display:flex;flex-direction:column;gap:10px";
+      const h = (x, sub) => el("div", "display:flex;flex-direction:column;gap:2px", [el("h4", `margin:0;${t(500, 17, 24, "var(--text)")}`, x), sub ? el("span", t(400, 13, 18, "var(--label)"), sub) : null]);
+      const kv = (k, v) => el("div", `display:flex;justify-content:space-between;gap:16px;${t(400, 15, 22, "var(--text)")}`, [el("span", "color:var(--label)", k), el("span", "text-align:right", v)]);
+      const btn = (x, pri) => el("button", `height:32px;padding:0 14px;border-radius:var(--r-control);border:0;background:${pri ? "var(--text)" : "var(--control)"};${t(500, 14, 20, pri ? "var(--surface)" : "var(--text)")}`, x);
+      let inner;
+      if (kind === "add") {
+        const opt = (x, sub, on) => el("div", `display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px ${on ? "var(--brand-accent)" : "var(--module-border)"}`, [el("span", t(500, 15, 20, "var(--text)"), x), el("span", t(400, 13, 18, "var(--text2)"), sub)]);
+        inner = el("div", "display:flex;flex-direction:column;gap:20px;padding:64px 0 16px", [
+          el("div", "display:flex;flex-direction:column;gap:2px", [el("span", t(500, 18, 24, "var(--text)"), "Add a command"), el("span", t(400, 15, 20, "var(--label)"), "Step 5")]),
+          el("div", rule, [h("Who ran it?"), opt("Claude Code ran it", "Goes inside Step 5 as 5.6", true), opt("I ran it by hand", "Becomes a manual step after Step 5")]),
+          el("div", rule, [h("Command"), el("div", `background:var(--wellbg);border-radius:var(--r-card);padding:10px 12px;font:400 13px/20px ${DATA};color:var(--text)`, "npx vitest run test/migrate.test.ts"), el("span", t(400, 13, 18, "var(--label)"), "Output and exit code are optional.")]),
+          el("div", "display:flex;justify-content:flex-end;gap:8px", [btn("Cancel"), btn("Add to Step 5", true)]),
+        ]);
+      } else {
+        inner = el("div", "display:flex;flex-direction:column;gap:20px;padding:64px 0 16px", [
+          el("div", "display:flex;justify-content:space-between;align-items:flex-start;gap:12px", [el("div", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", `font:500 17px/24px ${DATA};color:var(--text)`, "npx vitest run"), el("span", t(400, 15, 20, "var(--label)"), "Command 6.4 · was 5.4")]), el("div", "display:flex;gap:8px;flex-shrink:0", [btn("Edit")])]),
+          el("div", rule, [h("Comments", "1 · stays on this command"), el("div", "display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:var(--r-card);background:var(--control)", [el("span", t(500, 14, 20, "var(--text)"), "@sam on 6.4"), el("span", t(400, 14, 20, "var(--text2)"), "Is the YAML comment test new in v3?")]), el("span", t(400, 13, 18, "var(--label)"), "Posted when this was 5.4. The link still opens it.")]),
+          el("div", rule, [h("Facts"), kv("Requested by", "Claude Code · Step 6"), kv("End", "Exit code 1"), kv("Listed in", "Step 7 · Check")]),
+          el("div", rule, [h("Address"), el("span", `font:400 12px/18px ${DATA};color:var(--text2);overflow-wrap:anywhere`, "/b2/cli-typed-config#node-7c1e…"), el("span", t(400, 13, 18, "var(--label)"), "The id never changes. Only the number does.")]),
+        ]);
+      }
+      col.append(inner);
+    },
+    /* Add menus split: steps (instructions and actions) and pieces that go inside the selected step. */
+    addMenus() {
+      const menu = $('[role="menu"]'); if (!menu) return;
+      const items = $$('[role="menuitem"]', menu);
+      const proto = items.find((i) => i.textContent.trim().startsWith("Prompt"));
+      const headProto = $$("*", menu).find((e) => !e.children.length && e.textContent.trim() === "Data");
+      const search = $("input", menu);
+      const searchBox = search ? (() => { let x = search; while (x.parentElement && x.parentElement !== menu && !x.parentElement.contains(proto)) x = x.parentElement; return x; })() : null;
+      const set = (it, name, line) => { const leaves = $$("*", it).filter((e) => !e.children.length && e.textContent.trim()); leaves[0].textContent = name; if (leaves[1]) leaves[1].textContent = line; };
+      const item = (n, l) => { const c = proto.cloneNode(true); set(c, n, l); return c; };
+      const head = (x) => { const h = headProto.cloneNode(true); h.textContent = x; h.style.gridColumn = "1/-1"; h.style.padding = "12px 16px 4px"; return h; };
+      const grid = el("div", "display:grid;grid-template-columns:1fr 1fr;gap:0", [
+        head("Steps"),
+        item("Prompt", "Message sent to a model"), item("Manual step", "Something you did by hand"),
+        item("Code prompt", "Code sent as the instruction"), item("Check", "How you tested part of the build"),
+        item("Approval", "A person approves before work continues"), el("span"),
+        head("Inside Step 5"),
+        item("File", "Sent with it or made by it"), item("Code", "Sent with it or made by it"),
+        item("Command", "Run by the harness during it"), item("Workflow", "n8n, Make or Zapier export"),
+        item("Dataset", "Data sent with it"), item("Repository", "A repository at a commit"),
+      ]);
+      // Hide everything below the search, then lay out the two groups.
+      const host = proto.closest('[role="menu"] > *') || menu;
+      [...menu.querySelectorAll('[role="menuitem"]')].filter((i) => !grid.contains(i)).forEach((i) => (i.style.display = "none"));
+      $$("*", menu).filter((e) => !e.children.length && /^(More types|Data|Artefact|Evidence|Narrative|Instruction|Configuration)$/.test(e.textContent.trim())).filter((e) => !grid.contains(e)).forEach((e) => (e.style.display = "none"));
+      $$("*", menu).filter((e) => e !== menu && !grid.contains(e) && e.querySelector?.("svg") && /More types/.test(e.textContent || "") && e.textContent.trim().length < 14).forEach((e) => (e.style.display = "none"));
+      (searchBox || menu.firstElementChild).after(grid);
+      if (search) search.placeholder = "Find a step or piece";
+    },
+  };
+})();

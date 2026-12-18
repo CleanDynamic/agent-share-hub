@@ -1,0 +1,28 @@
+import { test } from "@playwright/test";
+import { installFakeDb } from "../a11y/fakeDb";
+import { signIn } from "../pagestate/network";
+import { draftSeed } from "../map-visualiser/composer";
+import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
+import { servePictures } from "../fixtures/map-visualiser/storage";
+const B = MAP_VISUALISER_BUILDS.iht.build; const O = "/home/claude/hub";
+async function open(browser, seed, path, wait = 7000) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, colorScheme: "dark", reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, seed); await servePictures(page); await signIn(page);
+  await page.goto(path, { waitUntil: "load" }); await page.waitForTimeout(wait);
+  await page.addScriptTag({ path: `${O}/ui2.js` }); await page.addScriptTag({ path: `${O}/hub.js` });
+  return page;
+}
+test("ui2", async ({ browser }) => {
+  test.setTimeout(600_000);
+  let p = await open(browser, draftSeed("iht"), `/compose/${B.id}`, 9000);
+  await p.evaluate(() => (window as any).UI_COMPOSE()); await p.waitForTimeout(400); await p.screenshot({ path: `${O}/ui-compose.png` }); await p.close();
+  p = await open(browser, seedFor("iht"), `/connect`);
+  await p.evaluate(() => (window as any).UI_CONNECT()); await p.waitForTimeout(400); await p.screenshot({ path: `${O}/ui-connect.png`, fullPage: true }); await p.close();
+  if (process.env.ONLY) return;
+  p = await open(browser, draftSeed("iht"), `/drafts`);
+  await p.evaluate(() => { (window as any).HUB(); (window as any).UI_MANAGE(); }); await p.waitForTimeout(400); await p.screenshot({ path: `${O}/ui-manage.png` }); await p.close();
+  p = await open(browser, seedFor("iht"), `/b2/${B.slug}`, 9000);
+  await p.evaluate(() => (window as any).UI_BUILD()); await p.waitForTimeout(400); await p.screenshot({ path: `${O}/ui-build.png` }); await p.close();
+});

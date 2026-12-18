@@ -78,3 +78,11 @@ The prompts **CL-00 to CL-11** are in `design/prompts/cl-series/`: `README.md` h
 ## CM series (community)
 
 The prompts **CM-00 to CM-11** are in `design/prompts/cm-series/`: `README.md` holds the loop, the order, the rules, the decisions and the words it changes, and each prompt is `CM-nn-<name>.md`. They run after CS-16; the parts that read CS-07, CS-08 and CS-10's columns stay off until those migrations are applied. When asked to run "CM-01", "cm 1" or similar, open the file with that number and follow it. The reference (Today and Proposed pictures on the real community pages, the sample community, the measures, the overlay source and walk, and the report behind it) is `design/reference/community/`.
+
+## MC series (the connector)
+
+The prompts **MC-00 to MC-15** are in `design/prompts/mc-series/`: `README.md` holds the order, the rules and what the series changes, and each prompt is `MC-nn-<name>.md`. When asked to run "MC-01", "mc 1" or similar, open the file with that number and follow it. The pictures, decisions, build format outline and the six research reports it rests on are in `design/reference/connector/`. MC-00 rewrites the connector's contract in `.claude/skills/buildgallery-extractor/SKILL.md`; until then that file still describes the old pipe.
+
+## TR series (the tile rule)
+
+The prompts **TR-00 to TR-12** are in `design/prompts/tr-series/`: `README.md` holds the order, the rules and what the series changes, and each prompt is `TR-nn-<name>.md`. When asked to run "TR-01", "tr 1" or similar, open the file with that number and follow it. The rule, decisions, stored shapes, words, pictures and the four research reports are in `design/reference/tile-rule/`. It runs after the SW series; the MC series' format and readers produce the kinds it defines.

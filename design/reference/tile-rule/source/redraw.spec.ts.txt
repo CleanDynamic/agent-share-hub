@@ -1,0 +1,83 @@
+import { test, type Page } from "@playwright/test";
+import { installFakeDb } from "../a11y/fakeDb";
+import { signIn } from "../pagestate/network";
+import { seedFor } from "../fixtures/map-visualiser";
+import { draftSeed } from "../map-visualiser/composer";
+import { servePictures } from "../fixtures/map-visualiser/storage";
+const O = "/home/claude/nt/shots2";
+const ONLY = process.env.NT_ONLY || "";
+const want = (n: string) => !ONLY || ONLY.split(",").includes(n);
+async function open(browser: any, seed: any, url: string, w = 1440, h = 900) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: w < 500, hasTouch: w < 500 });
+  const page: Page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, seed); await servePictures(page); await signIn(page);
+  await page.goto(url, { waitUntil: "load" }); await page.waitForTimeout(6000);
+  await page.evaluate(() => { const w = document.querySelector('[data-testid="code-well-small"]') as HTMLElement | null; document.documentElement.style.setProperty("--wellbg", w ? getComputedStyle(w).backgroundColor : "#0d0f0e"); });
+  await page.addScriptTag({ path: "/home/claude/cl/wd.js" }); await page.addScriptTag({ path: "/home/claude/nt/nt2.js" });
+  return { ctx, page };
+}
+const top = (page: Page, sel: string, off: number) => page.evaluate(([s, o]) => { const e = document.querySelector(s as string) as HTMLElement; window.scrollBy(0, e.getBoundingClientRect().top - (o as number)); }, [sel, off]);
+async function win(page: Page, name: string) {
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+  const h = await page.evaluate(() => Math.ceil((document.querySelector("[data-wd] > div") as HTMLElement).getBoundingClientRect().bottom + 48));
+  await page.screenshot({ path: `${O}/${name}.jpg`, quality: 92, fullPage: true, clip: { x: 0, y: 0, width: 1440, height: Math.max(900, h) } });
+  await page.evaluate(() => document.querySelectorAll("[data-wd]").forEach((d) => d.remove()));
+}
+const N = (x: string) => (window as any).NT2;
+test("nt5", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const cli = seedFor("cli" as any), nl = seedFor("newsletter" as any);
+  if (want("cli")) {
+    const { ctx, page } = await open(browser, cli, "/b2/cli-typed-config#node-30000003-0000-4000-8000-000000000007");
+    await page.evaluate(() => { (window as any).NT2.cliSession3(); (window as any).NT2.cliRail(); });
+    await top(page, '[data-nt="4"]', 150); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${O}/cli-a.jpg`, quality: 92 });
+    await top(page, '[data-nt="5"]', 90); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${O}/cli-b.jpg`, quality: 92 });
+    await page.evaluate(() => (window as any).NT2.commandWindow()); await win(page, "w-cmd");
+    await page.evaluate(() => (window as any).NT2.planWindow()); await win(page, "w-plan");
+    await page.evaluate(() => (window as any).NT2.checkWindow()); await win(page, "w-check");
+    await ctx.close();
+  }
+  if (want("nl")) {
+    const { ctx, page } = await open(browser, nl, "/b2/podcast-to-newsletter#node-30000002-0000-4000-8000-000000000013");
+    await page.evaluate(() => (window as any).NT2.nlSend());
+    await top(page, '[data-nt="7"]', 220); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${O}/nl-a.jpg`, quality: 92 });
+    await page.evaluate(() => (document.querySelector('section[aria-label="1 workflow"]') as HTMLElement).scrollIntoView({ block: "center" })); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${O}/nl-rail.jpg`, quality: 92 });
+    await page.evaluate(() => (window as any).NT2.workflowWindow()); await win(page, "w-wf");
+    await ctx.close();
+  }
+  if (want("comp")) {
+    const { ctx, page } = await open(browser, draftSeed("cli" as any), "/compose/10000000-0000-4000-8000-0000000000b3");
+    await page.locator('[data-node-id="30000003-0000-4000-8000-000000000009"]').first().scrollIntoViewIfNeeded();
+    await page.locator('[data-node-id="30000003-0000-4000-8000-000000000009"]').first().click(); await page.waitForTimeout(1200);
+    await page.evaluate(() => { const N = (window as any).NT2; const cards = N.cliSession3({ insert: true }); N.ring(cards[1]); N.composerDetails("moved"); });
+    await page.evaluate(() => { const c = document.querySelector('[data-nt="6"]') as HTMLElement; const kids = [...c.querySelectorAll("span")].filter((s) => s.textContent === "6.4"); const box = kids[0]?.closest("div[style*='background: var(--control)']") as HTMLElement; if (box) box.style.boxShadow = "inset 0 0 0 1px var(--brand-accent)"; });
+    await top(page, '[data-nt="5"]', 250); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${O}/comp-insert.jpg`, quality: 92 });
+    await top(page, '[data-nt="6"]', 250); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${O}/comp-moved.jpg`, quality: 92 });
+    await page.evaluate(() => (window as any).NT2.composerDetails("add"));
+    const add = page.getByTestId("add-to-session").nth(2); await add.scrollIntoViewIfNeeded();
+    await page.evaluate(() => { const b = document.querySelectorAll('[data-testid="add-to-session"]')[2] as HTMLElement; window.scrollBy(0, b.getBoundingClientRect().top - 260); }); await page.waitForTimeout(300); await add.click(); await page.waitForTimeout(700);
+    console.log("menus", await page.locator('[role="menu"]').count(), await page.getByTestId("add-to-session").count());
+    const more = page.getByText("More types").first(); if (await more.count()) { await more.click(); await page.waitForTimeout(500); }
+    await page.screenshot({ path: `${O}/dbg.jpg`, quality: 60 });
+    console.log("rect", JSON.stringify(await page.evaluate(() => { const m = document.querySelector('[role="menu"]') as HTMLElement; const r = m.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, getComputedStyle(m).visibility]; })));
+    await page.evaluate(() => (window as any).NT2.addMenus()); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${O}/comp-add.jpg`, quality: 92 });
+    await ctx.close();
+  }
+  if (want("mob")) {
+    const { ctx, page } = await open(browser, cli, "/b2/cli-typed-config#node-30000003-0000-4000-8000-000000000007", 390, 844);
+    await page.evaluate(() => (window as any).NT2.cliSession3());
+    await top(page, '[data-nt="5"]', 70); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${O}/mob-a.jpg`, quality: 92 });
+    await page.evaluate(() => window.scrollBy(0, 700)); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${O}/mob-b.jpg`, quality: 92 });
+    await ctx.close();
+  }
+});
