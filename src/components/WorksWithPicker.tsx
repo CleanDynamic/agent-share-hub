@@ -1,5 +1,10 @@
+// The old upload page's "Works with" picker, reached only by /upload/blueprint (remixing an old blueprint lands there).
+// LG-03: each name asks `markFor` by name, the same lookup as every other list, and draws its logo before the name.
+
 import { useState, useMemo } from "react";
 import { Search, X } from "lucide-react";
+
+import { ModelMark } from "@/components/brand/ModelMark";
 
 const TOOL_CATEGORIES: { label: string; key: string; tools: string[] }[] = [
   {
@@ -134,6 +139,7 @@ export function WorksWithPicker({ value, onChange, onSubmitToolClick }: WorksWit
                 background: "color-mix(in srgb, var(--action) 8%, transparent)",
               }}
             >
+              <ModelMark name={tool} size={14} />
               {tool}
               <X className="h-3 w-3" />
             </button>
@@ -192,7 +198,7 @@ export function WorksWithPicker({ value, onChange, onSubmitToolClick }: WorksWit
               key={tool}
               type="button"
               onClick={() => toggle(tool)}
-              className="text-xs px-3 py-2 rounded-lg border text-left transition-feedback"
+              className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg border text-left transition-feedback"
               style={
                 selected
                   ? {
@@ -208,6 +214,7 @@ export function WorksWithPicker({ value, onChange, onSubmitToolClick }: WorksWit
                     }
               }
             >
+              <ModelMark name={tool} size={14} />
               {tool}
             </button>
           );
