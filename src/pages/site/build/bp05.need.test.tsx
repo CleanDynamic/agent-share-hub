@@ -81,6 +81,13 @@ describe("NeedIcon", () => {
     expect(tile.querySelector("[data-mark]")).toBeNull();
     expect(tile.textContent).toBe("G");
   });
+  it("looks a prerequisite up as a tool: Vercel, an account, shows Vercel's logo; an unknown one keeps its letter", () => {
+    expect(mark({ title: "Vercel", detail: "an account" })).toBe("vercel");
+    expect(mark({ title: "Gmail", detail: "an account" })).toBe("google-gmail");
+    const tile = icon({ title: "A paper notebook", detail: "prerequisite" });
+    expect(tile.querySelector("[data-mark]")).toBeNull();
+    expect(tile.textContent).toBe("A");
+  });
   it("shows a file glyph for a file and a picture glyph for a picture", () => {
     const file = icon({ title: "iht-rules-2026-27.md", detail: "", kind: "file" }).innerHTML;
     const picture = icon({ title: "waterfall-style-3.png", detail: "", kind: "file" }).innerHTML;
