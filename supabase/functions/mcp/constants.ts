@@ -137,6 +137,13 @@ export const MAX_CHUNKS = 200;
 /** UTF-8 bytes all of one builder's unfinished imports may hold at once. */
 export const MAX_HELD_IMPORT_BYTES = 2_000_000;
 
+/**
+ * Characters in import_sessions.source_hint (its CHECK, 20260917120000 and
+ * MC-02). MC-03 packs source_kind and declared_coverage into it ahead of the
+ * sender's hint (provenance.ts), so the packed value is cut to this.
+ */
+export const SOURCE_HINT_MAX_CHARS = 200;
+
 /** A source's own session id, as a reader found it. */
 export const MAX_SOURCE_ID_CHARS = 200;
 

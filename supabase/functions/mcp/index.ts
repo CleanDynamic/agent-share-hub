@@ -204,6 +204,8 @@ import {
 import type { ManifestEntry, PipeAction } from "./pipe.ts";
 import type { ErrorFacts, FinishReason, Monitor, TraceFacts } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
+import { COVERAGES, packHint, provenanceOf, readProvenance, SOURCE_KINDS, unpackHint } from "./provenance.ts";
+import type { Provenance } from "./provenance.ts";
 import type { NodeTypeRow } from "./vocabulary.ts";
 import { SITE_NAME } from "../_shared/site.ts";
 
@@ -889,6 +891,18 @@ const BeginImportInput = z
       .uuid()
       .optional()
       .describe("A draft id from openbuilds_list_drafts, when this import should join an existing draft."),
+    source_kind: z
+      .enum(SOURCE_KINDS)
+      .optional()
+      .describe(
+        'How you have what you are sending: "export_file" (an export the builder made), "session_log" (a ' +
+          'session file on disk), "paste" (text the builder pasted to you) or "model_supplied" (you are ' +
+          'typing it out from what you were given). E.g. "session_log".',
+      ),
+    declared_coverage: z
+      .enum(COVERAGES)
+      .optional()
+      .describe('Whether it is the whole source: "whole", "part" or "unknown". Leave it out if you do not know. E.g. "part".'),
   })
   .strict();
 
@@ -899,6 +913,8 @@ const BeginImportOutput = z.object({
   target: z.string().nullable().describe("The draft this import will join, or null for a new build."),
   instructions: z.string().describe("One paragraph on how to send the selection."),
   reused: z.boolean().describe("True when an existing unclaimed import with this fingerprint was returned instead of a new one."),
+  source_kind: z.string().nullable().describe('How the sender said it had the source, e.g. "session_log", or null when it did not say.'),
+  declared_coverage: z.string().nullable().describe('Whether the sender said it is the whole source, e.g. "whole", or null.'),
 });
 
 /**
@@ -1185,6 +1201,18 @@ const FinishImportOutput = z.object({
     .int()
     .nullable()
     .describe("When the source carries its own session id: 1 for the first copy sent, 2 for a later version, e.g. 2. Null otherwise."),
+  provenance: z
+    .object({
+      source_kind: z.string().nullable().describe('How the sender said it had the source, e.g. "session_log", or null.'),
+      declared_coverage: z.string().nullable().describe('Whether the sender said it is the whole source, e.g. "whole", or null.'),
+      source_coverage: z.string().describe('What may be said of its coverage: the declared one, or "unknown".'),
+      transport_complete: z.boolean().describe("Whether every chunk declared at finish arrived and matched."),
+      known_losses: z
+        .array(z.string())
+        .describe('What the server knows was changed or is missing, as codes, e.g. ["secrets_removed"]. Empty when none.'),
+    })
+    .nullable()
+    .describe("What this send says about itself: facts with a known author, never a score. Null for an import from before these were recorded."),
 });
 
 const FINISH_IMPORT_DESCRIPTION =
@@ -1219,6 +1247,8 @@ interface FinishRow {
   turn_count: number | null;
   event_count: number | null;
   node_count: number | null;
+  /** MC-03: lifted out of the proposal by JSON path; null before it was recorded. */
+  provenance?: unknown;
 }
 
 /**
@@ -1232,7 +1262,8 @@ const FINISH_COLUMNS =
   "reader_id, detection_reason, secret_findings, error, target_build_id, " +
   "turn_count:proposal->summary->turn_count, " +
   "event_count:proposal->summary->event_count, " +
-  "node_count:proposal->summary->node_count";
+  "node_count:proposal->summary->node_count, " +
+  "provenance:proposal->provenance";
 
 /** Everything the finish summary is built from. Counts, kinds and ids; never text. */
 interface FinishFacts {
@@ -1250,6 +1281,8 @@ interface FinishFacts {
   chunks_removed: boolean;
   /** MC-02: 2, 3 ... when this is a later version of a source session already sent. */
   source_revision?: number | null;
+  /** MC-03: what the send says about itself; null for an import from before it was recorded. */
+  provenance: Provenance | null;
 }
 
 /**
@@ -1278,6 +1311,21 @@ function shortfallWarning(what: string, got: number, declared: number | null): s
 const UNCERTAIN_NOTE =
   "It was hard to tell what kind of conversation this is, so the structure may be rougher than usual.";
 
+const SOURCE_KIND_WORDS: Record<string, string> = {
+  export_file: "an export file",
+  session_log: "a session file",
+  paste: "a paste",
+  model_supplied: "text the sending tool supplied",
+};
+
+/** "a session file · coverage not known · every chunk arrived": the facts, in words, for the receipt. */
+function provenanceLine(p: Provenance): string {
+  const kind = p.source_kind ? SOURCE_KIND_WORDS[p.source_kind] : "not said how it was obtained";
+  const coverage = p.source_coverage === "unknown" ? "coverage not known" : `${p.source_coverage} source, as declared`;
+  const transport = p.transport_complete ? "every chunk arrived" : "not every chunk arrived";
+  return [kind, coverage, transport].join(" · ");
+}
+
 /** The markdown face and the structured face of a finished import, together. */
 function finishSummary(facts: FinishFacts) {
   const warnings = [
@@ -1303,6 +1351,7 @@ function finishSummary(facts: FinishFacts) {
     review_url: DRAFTS_HTTPS_URL,
     chunks_removed: facts.chunks_removed,
     source_revision: facts.source_revision ?? null,
+    provenance: facts.provenance,
   };
 
   const findings = facts.secret_findings.length
@@ -1327,6 +1376,7 @@ function finishSummary(facts: FinishFacts) {
         : "a new build"
     }`,
   ];
+  if (facts.provenance) lines.push(`- **Source**: ${provenanceLine(facts.provenance)}`);
   if ((facts.source_revision ?? 0) > 1) {
     lines.push(`- **Version**: ${facts.source_revision} of a session already sent; the earlier version is kept beside it`);
   }
@@ -1870,7 +1920,7 @@ export function buildServer(
       call.stage = "routing";
       const registry = intakeRegistry();
       const routed = call.compute(() =>
-        routeImport(registry, intakeFile(redacted), { session_id: importId, source_hint: row.source_hint })
+        routeImport(registry, intakeFile(redacted), { session_id: importId, source_hint: unpackHint(row.source_hint).hint })
       );
       if (!routed) return await failWith(ERR_UNRECOGNISED, "unrecognised");
       const result = routed.result;
@@ -1882,9 +1932,20 @@ export function buildServer(
       // 4. The one result. A duplicate is the same source again; a later
       // version of a source session is a new revision, kept beside the first.
       call.stage = "parking";
+      const provenance = provenanceOf({
+        source_hint: row.source_hint,
+        chunks_declared: expected,
+        chunks_arrived: manifest.length,
+        secrets_removed: allFindings.reduce((n, f) => n + f.count, 0),
+        total_chars: assembled.length,
+        declared_chars: row.declared_chars,
+        turn_count: result.envelope.summary.turn_count,
+        declared_turns: row.declared_turns,
+      });
       const { data: done, error: doneError } = await completeImport(supabase, importId, lease, "parsed", {
         ...measured,
-        proposal: result.envelope,
+        // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
+        proposal: { ...result.envelope, provenance },
         source_session_id: result.source_session_id ?? null,
       });
       if (doneError || !done) {
@@ -1925,6 +1986,7 @@ export function buildServer(
           : null,
         chunks_removed,
         source_revision: done.state === "parsed" ? done.source_revision : null,
+        provenance,
       });
     } catch (error) {
       logFailure("finish_import", error);
@@ -2065,7 +2127,10 @@ export function buildServer(
       outputSchema: BeginImportOutput,
       annotations: write,
     },
-    guard("openbuilds_begin_import", async ({ client, model, source_hint, fingerprint, declared_turns, declared_chars, target_build_id }) => {
+    guard("openbuilds_begin_import", async ({ client, model, source_hint, fingerprint, declared_turns, declared_chars, target_build_id, source_kind, declared_coverage }) => {
+      // MC-03. How the sender has it and whether it is the whole source ride
+      // in source_hint until finish (provenance.ts): no column holds them yet.
+      const storedHint = packHint(source_hint ?? null, source_kind ?? null, declared_coverage ?? null);
       const respond = (opened: OpenedImport, reused: boolean) => {
         const output = {
           import_id: opened.id,
@@ -2074,6 +2139,8 @@ export function buildServer(
           target: opened.target_build_id,
           instructions: beginInstructions(opened.target_build_id),
           reused,
+          source_kind: source_kind ?? null,
+          declared_coverage: declared_coverage ?? null,
         };
         const head = reused
           ? `Import ${opened.id} was already open for this source (created ` +
@@ -2111,7 +2178,7 @@ export function buildServer(
         const { data: opened, error } = await beginImport(supabase, {
           client: normaliseClient(client),
           model: model?.trim() || null,
-          source_hint: source_hint ?? null,
+          source_hint: storedHint,
           fingerprint: fingerprint ?? null,
           declared_turns: declared_turns ?? null,
           declared_chars: declared_chars ?? null,
@@ -2163,7 +2230,7 @@ export function buildServer(
             user_id: caller.id,
             client: normaliseClient(client),
             model: model?.trim() || null,
-            source_hint: source_hint ?? null,
+            source_hint: storedHint,
             fingerprint: fingerprint ?? null,
             declared_turns: declared_turns ?? null,
             declared_chars: declared_chars ?? null,
@@ -2380,6 +2447,7 @@ export function buildServer(
             ? { id: row.target_build_id, title: await readTargetTitle(supabase, row.target_build_id) }
             : null,
           chunks_removed,
+          provenance: readProvenance(row.provenance),
         });
       };
       if (row.status === "parsed") return await replay(row);
@@ -2503,7 +2571,7 @@ export function buildServer(
         const routed = call.compute(() =>
           routeImport(registry, file, {
             session_id: import_id,
-            source_hint: row.source_hint,
+            source_hint: unpackHint(row.source_hint).hint,
           })
         );
         if (!routed) return await failWith(ERR_UNRECOGNISED, "unrecognised");
@@ -2526,12 +2594,23 @@ export function buildServer(
         // the hash, a twin landed between the lookup and this write: that is
         // the duplicate case, found again rather than reported as an error.
         call.stage = "parking";
+        const provenance = provenanceOf({
+          source_hint: row.source_hint,
+          chunks_declared: expected_chunks,
+          chunks_arrived: chunks.length,
+          secrets_removed: findings.reduce((n, f) => n + f.count, 0),
+          total_chars: assembledChars,
+          declared_chars: row.declared_chars,
+          turn_count: result.envelope.summary.turn_count,
+          declared_turns: row.declared_turns,
+        });
         const { error: parsedError } = await supabase
           .from("import_sessions")
           .update({
             ...measured,
             status: "parsed",
-            proposal: result.envelope,
+            // MC-03: the facts of the send, beside the reader's envelope.
+            proposal: { ...result.envelope, provenance } as unknown as ImportSessionPatch["proposal"],
             error: null,
             updated_at: stamp(),
           })
@@ -2569,6 +2648,7 @@ export function buildServer(
             ? { id: row.target_build_id, title: await readTargetTitle(supabase, row.target_build_id) }
             : null,
           chunks_removed,
+          provenance,
         });
       } catch (error) {
         logFailure("finish_import", error);

@@ -620,6 +620,13 @@ interface IntakeProposalProps {
    */
   sourceLine?: string | null;
   /**
+   * MC-03: what a connector send says about itself, in one plain line —
+   * "Sent by Claude from what it was given · coverage not known", "From a
+   * session file". Facts with a known author, never a score. Absent when the
+   * import predates them, and on every other path.
+   */
+  sendLine?: string | null;
+  /**
    * Where kept items land, when it is not the tray.
    *
    * The default sentence is true of every parser that guesses at structure. A
@@ -682,6 +689,7 @@ export function IntakeProposal({
   isWriting,
   error,
   sourceLine,
+  sendLine,
   arrivalNote,
   secrets,
   testId,
@@ -734,6 +742,11 @@ export function IntakeProposal({
             style={{ ...dataText, margin: 0, color: t.text2 }}
           >
             {sourceLine}
+          </p>
+        ) : null}
+        {sendLine ? (
+          <p data-testid="import-send-line" style={{ ...dataText, margin: 0, color: t.text2 }}>
+            {sendLine}
           </p>
         ) : null}
         <p style={{ ...dataText, margin: 0, color: t.text2 }}>

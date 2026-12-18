@@ -129,3 +129,23 @@ describe("the loose files and the choices, as plain rules", () => {
     expect(new Set([...preview.steps.values()].map((step) => step.number)).size).toBe(3);
   });
 });
+
+describe("MC-03: what a connector send says about itself", () => {
+  it("shows the send line under the source line, as data", () => {
+    render(
+      <MemoryRouter>
+        <IntakeProposal proposal={proposal} selection={keepEverything(proposal)} onChange={() => undefined} onConfirm={() => undefined} onSkip={() => undefined} isWriting={false} error={null} sourceLine="From Claude, 3 steps" sendLine="Sent by Claude from what it was given · coverage not known" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("import-send-line").textContent).toBe("Sent by Claude from what it was given · coverage not known");
+  });
+
+  it("shows nothing when there is no send line", () => {
+    render(
+      <MemoryRouter>
+        <IntakeProposal proposal={proposal} selection={keepEverything(proposal)} onChange={() => undefined} onConfirm={() => undefined} onSkip={() => undefined} isWriting={false} error={null} sourceLine="From Claude, 3 steps" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("import-send-line")).toBeNull();
+  });
+});

@@ -64,6 +64,7 @@ import { EXTRACT_PROMPT_DESCRIPTION, EXTRACT_PROMPT_NAME, EXTRACT_PROMPT_TEXT } 
 import { createMonitor } from "./monitor.ts";
 import type { Monitor, MonitorEnv } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
+import { packHint, provenanceOf, readProvenance, unpackHint } from "./provenance.ts";
 import type { NodeTypeRow } from "./vocabulary.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
 import { intakeFile } from "../_shared/intake/index.ts";
@@ -3923,4 +3924,118 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     assert(!/\bcreator\b/.test(description), `${tool.name} says "creator"; the connector's word is "builder"`);
   }
   assertStringIncludes(EXTRACT_PROMPT_DESCRIPTION, "what the builder selected");
+});
+
+// -----------------------------------------------------------------------------
+// MC-03 — what a send says about itself
+// -----------------------------------------------------------------------------
+// How the sender has it and whether it is the whole source are the sender's
+// word; whether every chunk arrived and what was removed are the server's.
+// Recorded separately, never as a score. No migration: the sender's two ride in
+// source_hint (packed by provenance.ts) and all five land beside the envelope.
+
+Deno.test("MC-03: packHint keeps a plain hint plain, and packs the two declarations ahead of it", () => {
+  assertEquals(packHint("claude-export", null, null), "claude-export");
+  assertEquals(packHint(null, null, null), null);
+  assertEquals(packHint(null, "paste", null), "[openbuilds kind=paste coverage=none]");
+  assertEquals(packHint("x", null, "part"), "[openbuilds kind=none coverage=part] x");
+  const long = packHint("h".repeat(200), "export_file", "whole")!;
+  assertEquals(long.length, 200, "cut to the column, the hint giving way");
+  assert(long.startsWith("[openbuilds kind=export_file coverage=whole] h"));
+});
+
+Deno.test("MC-03: unpackHint takes apart what packHint stored, and leaves anything else as the sender's hint", () => {
+  assertEquals(unpackHint("[openbuilds kind=session_log coverage=whole] claude-code"), {
+    hint: "claude-code",
+    source_kind: "session_log",
+    declared_coverage: "whole",
+  });
+  assertEquals(unpackHint("[openbuilds kind=none coverage=none]"), { hint: null, source_kind: null, declared_coverage: null });
+  assertEquals(unpackHint("lovable-chat"), { hint: "lovable-chat", source_kind: null, declared_coverage: null });
+  assertEquals(unpackHint(null), { hint: null, source_kind: null, declared_coverage: null });
+  // A word the server does not know is not recorded as said.
+  assertEquals(unpackHint("[openbuilds kind=verified coverage=all] x").source_kind, null);
+});
+
+Deno.test("MC-03: provenanceOf keeps the sender's word and the server's facts apart", () => {
+  const base = { chunks_declared: 3, chunks_arrived: 3, secrets_removed: 0, total_chars: 100, declared_chars: null, turn_count: 4, declared_turns: null };
+  assertEquals(provenanceOf({ ...base, source_hint: null }), {
+    source_kind: null,
+    declared_coverage: null,
+    source_coverage: "unknown",
+    transport_complete: true,
+    known_losses: [],
+  });
+  const p = provenanceOf({
+    ...base,
+    source_hint: "[openbuilds kind=model_supplied coverage=part] x",
+    secrets_removed: 2,
+    declared_chars: 1_000,
+    declared_turns: 40,
+  });
+  assertEquals(p.source_kind, "model_supplied");
+  assertEquals(p.source_coverage, "part");
+  assertEquals(p.known_losses, ["secrets_removed", "chars_short_of_declared", "turns_short_of_declared"]);
+  assertEquals(provenanceOf({ ...base, source_hint: null, chunks_arrived: 2 }).transport_complete, false);
+  assertEquals(readProvenance(p), p);
+  assertEquals(readProvenance(null), null);
+  assertEquals(readProvenance({ score: 9 }), null, "nothing but the five facts is read back");
+});
+
+Deno.test("MC-03: begin_import takes source_kind and declared_coverage, stores them packed, and says them back", async () => {
+  const created = { id: IMPORT_ID, target_build_id: null, created_at: "2026-09-17T11:00:00Z" };
+  const { result, queries } = await call(
+    "openbuilds_begin_import",
+    { client: "claude", source_kind: "model_supplied", declared_coverage: "unknown", source_hint: "pasted chat" },
+    (q) => (q.op === "insert" ? { data: created } : { data: null }),
+  );
+  assertEquals(result?.isError, undefined, text(result));
+  assertEquals(result!.structuredContent!.source_kind, "model_supplied");
+  assertEquals(result!.structuredContent!.declared_coverage, "unknown");
+  const insert = queries.find((q) => q.op === "insert")!;
+  assertEquals(insert.payload!.source_hint, "[openbuilds kind=model_supplied coverage=unknown] pasted chat");
+});
+
+Deno.test("MC-03: begin_import refuses a source_kind it does not know", async () => {
+  const { payload, result, queries } = await call("openbuilds_begin_import", { source_kind: "verified" });
+  assert(payload.error !== undefined || result?.isError === true, "rejected");
+  assertEquals(queries.filter((q) => q.op === "insert").length, 0, "nothing was opened");
+});
+
+Deno.test("MC-03: finish_import (before MC-02's functions) stores the facts beside the envelope and gives the reader the plain hint", async () => {
+  const texts = chunkSet(2, { 1: `OPENAI_API_KEY=${FAKE_KEY}` });
+  const { result, last } = await finish(2, texts, {
+    row: { source_hint: "[openbuilds kind=export_file coverage=part] chatgpt-export", declared_turns: 400, declared_chars: null },
+  });
+  assertEquals(result?.isError, undefined, text(result));
+  const expected = {
+    source_kind: "export_file",
+    declared_coverage: "part",
+    source_coverage: "part",
+    transport_complete: true,
+    known_losses: ["secrets_removed", "turns_short_of_declared"],
+  };
+  assertEquals(result!.structuredContent!.provenance, expected);
+  const proposal = last.payload!.proposal as { provenance: unknown; summary: { source_hint: string | null } };
+  assertEquals(proposal.provenance, expected);
+  assertEquals(proposal.summary.source_hint, "chatgpt-export");
+  assertStringIncludes(text(result), "- **Source**: an export file · part source, as declared · every chunk arrived");
+});
+
+Deno.test("MC-03: a replayed finish says the stored facts again; an import from before them says none", async () => {
+  const stored = { source_kind: "paste", declared_coverage: null, source_coverage: "unknown", transport_complete: true, known_losses: [] };
+  const replayed = await finish(1, {}, { row: { status: "parsed", reader_id: "transcript", provenance: stored } });
+  assertEquals(replayed.result!.structuredContent!.provenance, stored);
+  assertStringIncludes(text(replayed.result), "- **Source**: a paste · coverage not known");
+
+  const old = await finish(1, {}, { row: { status: "parsed", reader_id: "transcript" } });
+  assertEquals(old.result!.structuredContent!.provenance, null);
+  assert(!text(old.result).includes("**Source**"));
+});
+
+Deno.test("MC-03: finish_import reads the facts by JSON path, never the envelope", async () => {
+  const { queries } = await finish(1, {}, { row: { status: "parsed", reader_id: "transcript" } });
+  const read = queries.find((q) => q.op === "select" && q.table === "import_sessions")!;
+  assertStringIncludes(read.columns ?? "", "provenance:proposal->provenance");
+  assert(!/(^|,\s*)proposal(\s*,|$)/.test(read.columns ?? ""), "the envelope itself is not selected");
 });

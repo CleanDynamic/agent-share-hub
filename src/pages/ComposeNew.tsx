@@ -99,6 +99,7 @@ import {
 import { IntakeProposal } from "@/components/compose/IntakeProposal";
 import { withLooseChoices, type LooseChoices } from "@/lib/build/proposalGroups";
 import { WaitingImports, importToolName } from "@/components/compose/WaitingImports";
+import { importSendLine } from "@/lib/build/importProvenance";
 import {
   ImportDestination,
   type DestinationPreset,
@@ -172,6 +173,8 @@ type Stage =
       importId: string;
       proposal: TranscriptProposal;
       sourceLine: string;
+      /** MC-03: how the send says it was obtained, and its coverage; null before that was recorded. */
+      sendLine: string | null;
       /** "Claude Code", for the sentence saying where a named draft came from. */
       sentBy: string | null;
       targets: ClaimTarget[];
@@ -196,6 +199,7 @@ type Stage =
             kind: "import";
             importId: string;
             sourceLine: string;
+            sendLine: string | null;
             destination: ImportDestinationChoice;
           };
     };
@@ -763,6 +767,7 @@ export default function ComposeNew() {
           importId: item.id,
           proposal,
           sourceLine,
+          sendLine: importSendLine(item.provenance, importToolName(item)),
           sentBy: importToolName(item),
           targets: resolved.targets,
           preset: resolved.preset,
@@ -794,6 +799,7 @@ export default function ComposeNew() {
           kind: "import",
           importId: stage.importId,
           sourceLine: stage.sourceLine,
+          sendLine: stage.sendLine,
           destination: choice,
         },
       });
@@ -967,6 +973,7 @@ export default function ComposeNew() {
           {...(stage.origin.kind === "import"
             ? {
                 sourceLine: stage.origin.sourceLine,
+                sendLine: stage.origin.sendLine,
                 testId: "waiting-import-proposal",
                 confirmTestId: "waiting-import-confirm",
                 // The one difference on the tick-box screen for an existing

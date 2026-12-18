@@ -219,6 +219,7 @@ describe("listWaitingImports", () => {
           event_count: 42,
           node_count: null,
           detected_format: "labelled",
+          provenance: { source_kind: "session_log", declared_coverage: "whole", source_coverage: "whole", transport_complete: true, known_losses: [] },
         },
       ],
       error: null,
@@ -230,6 +231,8 @@ describe("listWaitingImports", () => {
     const select = String(callOf("select")?.args[0]);
     expect(select).not.toContain("*");
     expect(select).toContain("event_count:proposal->summary->event_count");
+    // MC-03: the facts of the send, by JSON path, never the envelope.
+    expect(select).toContain("provenance:proposal->provenance");
     expect(callOf("eq")?.args).toEqual(["status", "parsed"]);
     expect(callOf("order")?.args).toEqual(["created_at", { ascending: false }]);
     expect(callOf("limit")?.args).toEqual([20]);
@@ -242,6 +245,13 @@ describe("listWaitingImports", () => {
       event_count: 42,
       node_count: 0,
       detected_format: "labelled",
+    });
+    expect(rows[0].provenance).toEqual({
+      source_kind: "session_log",
+      declared_coverage: "whole",
+      source_coverage: "whole",
+      transport_complete: true,
+      known_losses: [],
     });
     // A malformed finding is dropped; a well-formed one keeps kind and count only.
     expect(rows[0].secret_findings).toEqual([{ kind: "openai_key", count: 2 }]);
