@@ -18,6 +18,7 @@
 // or one that cannot be read, is "can't check", and a post that holds one is not written.
 
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { SECRET_KINDS } from "../_shared/secrets/kinds.ts";
 import { checkFile, scanText, stringsOf } from "./files.ts";
 
 export const CHECK_POST_COPY = {
@@ -41,22 +42,10 @@ export const CHECK_POST_COPY = {
   },
 } as const;
 
-/** What a kind of key is, in words that follow "An" or "A". Never the value. */
-export const KIND_WORDS: Readonly<Record<string, string>> = {
-  private_key_block: "A private key",
-  anthropic_key: "An Anthropic API key",
-  openai_key: "An OpenAI API key",
-  github_token: "A GitHub token",
-  aws_access_key: "An AWS access key",
-  google_api_key: "A Google API key",
-  stripe_key: "A Stripe key",
-  slack_token: "A Slack token",
-  supabase_secret_key: "A Supabase secret key",
-  service_role_jwt: "A Supabase service role key",
-  database_url: "A database address with a password",
-  bearer_token: "A bearer token",
-  generic_assignment: "A password, token or key set in a line",
-};
+/** What a kind of key is, starting a sentence: the shared list's label with its capital (FX-03). Never the value. */
+export const KIND_WORDS: Readonly<Record<string, string>> = Object.fromEntries(
+  SECRET_KINDS.map((kind) => [kind.id, kind.label.charAt(0).toUpperCase() + kind.label.slice(1)]),
+);
 const wordsOf = (kind: string): string => KIND_WORDS[kind] ?? "A key or token";
 
 /** The most any one call reads: a post is words and a handful of pieces. */

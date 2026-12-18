@@ -33,6 +33,12 @@ describe("keys removed on import", () => {
     expect(keysRemovedLine(3)).toBe("3 keys removed on import");
   });
 
+  it("names each kind once by its shared label, and an unknown kind by its id (FX-03)", () => {
+    expect(keysRemovedLine(3, ["openai_key", "github_token", "openai_key"])).toBe("3 keys removed on import: an OpenAI key, a GitHub token");
+    expect(keysRemovedLine(1, ["private_key_block"])).toBe("1 key removed on import: a private key");
+    expect(keysRemovedLine(2, ["netlify_token", "retired_kind"])).toBe("2 keys removed on import: a Netlify token, retired_kind");
+  });
+
   it("is drawn on the session the import became, and on no other", async () => {
     readRemovedKeys.mockResolvedValue({ "imp-1": 1, "imp-2": 3 });
     show();

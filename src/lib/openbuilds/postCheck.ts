@@ -5,7 +5,7 @@
 // itself. A key found, a file it can't finish reading, or a check that can't be reached each stop the write: nothing is created,
 // and the window gets its content back with the words in `PostCheckError.lines`.
 //
-// Never a value in these words, nor in a log: a finding is "An Anthropic API key in the attached step".
+// Never a value in these words, nor in a log: a finding is "An Anthropic key in the attached step".
 
 import { supabase } from "@/integrations/supabase/client";
 import { PostError } from "./types";
