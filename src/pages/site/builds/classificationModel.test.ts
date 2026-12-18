@@ -60,11 +60,12 @@ describe("the card", () => {
     expect(row(card, "Tools and stack").source).toBe("derived");
   });
 
-  it("names the shape and the regulated area, and shows only the facets chosen, in the taxonomy's order", () => {
+  // CL-02: was "names the shape and the regulated area"; Regulated area is gone, so health data adds nothing to the subtitle.
+  it("names the shape, and shows only the facets chosen, in the taxonomy's order", () => {
     const c = classified();
     c.declared.data = [{ id: "health-data" }];
     const card = cardOf(build(c), ["cost", "field"], href, NOW);
-    expect(card.subtitle).toBe("@maya · Workflow · Regulated area");
+    expect(card.subtitle).toBe("@maya · Workflow");
     expect(card.rows.map((entry) => entry.name)).toEqual(["Field", "Cost to use"]);
   });
 

@@ -43,8 +43,8 @@ describe("classificationLines", () => {
   const make = (over: Partial<Classification> = {}, declared: Partial<Classification["declared"]> = {}): Classification => ({ ...emptyClassification(), ...over, declared: { ...emptyClassification().declared, ...declared } });
 
   it("gives nothing for a build with no classification", () => {
-    expect(classificationLines(null)).toEqual({ line1: [], line2: [], regulated: false });
-    expect(classificationLines(emptyClassification())).toEqual({ line1: [], line2: [], regulated: false });
+    expect(classificationLines(null)).toEqual({ line1: [], line2: [] });
+    expect(classificationLines(emptyClassification())).toEqual({ line1: [], line2: [] });
   });
 
   it("builds line one from two tools, What was built, Role of AI and Skill needed", () => {
@@ -78,8 +78,4 @@ describe("classificationLines", () => {
     expect(classificationLines(c).line2).toEqual(["Hybrid search", "Writing", "A choir"]);
   });
 
-  it("carries the Regulated area flag", () => {
-    expect(classificationLines(make({}, { field: [{ id: "law.contracts" }] })).regulated).toBe(true);
-    expect(classificationLines(make({}, { data: [{ id: "health-data" }] })).regulated).toBe(true);
-  });
 });

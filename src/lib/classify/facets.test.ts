@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeFacets, customEntriesOf, emptyClassification, hasClassification, readClassification, regulatedArea, shapeFromBuilt, shownValues } from "./facets";
+import { computeFacets, customEntriesOf, emptyClassification, hasClassification, readClassification, shapeFromBuilt, shownValues } from "./facets";
 import type { Classification } from "./types";
 
 const classification = (over: Partial<Classification> = {}, declared: Partial<Classification["declared"]> = {}): Classification => ({
@@ -67,21 +67,6 @@ describe("shownValues", () => {
     expect(shownValues(c, "skill")).toEqual({ values: ["some-setup"], provenance: "derived" });
     expect(shownValues(c, "cost")).toEqual({ values: ["free-plans-are-enough"], provenance: "stated" });
     expect(shownValues(c, "oversight")).toEqual({ values: [], provenance: "none" });
-  });
-});
-
-describe("regulatedArea", () => {
-  it("is true for a Field under Medicine and health, Law, Finance and investing or Quantitative finance", () => {
-    for (const id of ["medicine.dentistry", "law.contracts", "finance.tax", "quant-finance.backtesting"]) expect(regulatedArea(classification({}, { field: [{ id }] })), id).toBe(true);
-  });
-
-  it("is true for Health data, Student or child data or Financial data", () => {
-    for (const id of ["health-data", "student-or-child-data", "financial-data"]) expect(regulatedArea(classification({}, { data: [{ id }] })), id).toBe(true);
-  });
-
-  it("is false otherwise, including other Fields and other data", () => {
-    expect(regulatedArea(classification({}, { field: [{ id: "ai-ml.retrieval" }, { custom: "Law" }], data: [{ id: "personal-data" }] }))).toBe(false);
-    expect(regulatedArea(emptyClassification())).toBe(false);
   });
 });
 

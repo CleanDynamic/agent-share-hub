@@ -1,10 +1,10 @@
-/* CA-16 P2: what is computed from a classification: its `facets` array, the Regulated area flag, the old `shape`.
+/* CA-16 P2: what is computed from a classification: its `facets` array and the old `shape`.
 
    PURE. The `facets` array is rebuilt from `classification` on every save, so it can never disagree with it. */
 
 import type { BuildShape } from "@/lib/build/types";
 
-import { ancestorsOf, isKnown, REGULATED_DATA, REGULATED_FIELD_ROOTS, rootOf, TAXONOMY_VERSION, DERIVED_FACETS, type Facet } from "./taxonomy";
+import { ancestorsOf, isKnown, TAXONOMY_VERSION, DERIVED_FACETS, type Facet } from "./taxonomy";
 import { isCustomEntry, type Classification, type Declared, type Entry, type Provenance } from "./types";
 
 export const CUSTOM_PREFIX = "custom:";
@@ -103,12 +103,6 @@ export function computeFacets(c: Classification): string[] {
   return [...out].sort();
 }
 
-/** Regulated area: a Field under Medicine and health, Law, Finance and investing or Quantitative finance; or Health, Student or child, or Financial data. */
-export function regulatedArea(c: Classification): boolean {
-  const fieldHit = c.declared.field.some((entry) => !isCustomEntry(entry) && REGULATED_FIELD_ROOTS.includes(rootOf(entry.id, "field") ?? ""));
-  const dataHit = c.declared.data.some((entry) => !isCustomEntry(entry) && REGULATED_DATA.includes(entry.id));
-  return fieldHit || dataHit;
-}
 
 const SHAPE_OF_BUILT: Record<string, BuildShape> = {
   "web-app": "app",

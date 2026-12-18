@@ -1,8 +1,8 @@
 /* CA-16 P5: the Classification Card's preview: the Gallery card's build line as the Gallery draws it, with no cover. The
-   title, the Regulated area tag and the two lines are the Gallery's own pieces (FeedPost draws no summary, so neither
+   title and the two lines are the Gallery's own pieces (FeedPost draws no summary, so neither
    does this). */
 
-import { ClassificationLines, RegulatedTag } from "@/components/classify/ClassificationBits";
+import { ClassificationLines } from "@/components/classify/ClassificationBits";
 import { classificationLines } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
 import { t } from "@/lib/theme/tokens";
@@ -44,7 +44,6 @@ export function CardPreview({ title, classification, maker }: { title: string; c
         </div>
         <div style={{ marginTop: 10, display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 6, rowGap: 4, minWidth: 0 }}>
           <span {...fullText(title.trim())} style={{ ...text(textStep.section, 500, title.trim() ? t.text : t.label), ...TITLE_LINE, flex: "0 1 auto", lineHeight: "21px" }}>{title.trim() || "Untitled build"}</span>
-          {lines.regulated ? <RegulatedTag /> : null}
         </div>
         {lines.line1.length > 0 || lines.line2.length > 0 ? (
           <div style={{ marginTop: 8 }}>

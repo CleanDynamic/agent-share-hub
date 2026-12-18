@@ -49,7 +49,7 @@ describe("a card", () => {
     expect(cards).toHaveLength(6);
     const first = within(cards[0]);
     expect(first.getByRole("link", { name: "Call notes that write themselves" })).toBeTruthy();
-    expect(first.getByText("@maya · Workflow · Regulated area")).toBeTruthy();
+    expect(first.getByText("@maya · Workflow")).toBeTruthy();
     expect(first.getByText("from 3 tiles")).toBeTruthy();
     expect(first.getAllByText("stated").length).toBeGreaterThan(0);
     expect(first.getByText("corrected")).toBeTruthy();

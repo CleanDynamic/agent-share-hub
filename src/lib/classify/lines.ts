@@ -1,4 +1,5 @@
-/* CA-16 P6: the two lines a build's card carries under its summary, and the Regulated area tag.
+/* CA-16 P6: the two lines a build's card carries under its summary. CL-02: the Regulated area tag is gone; Sensitive use
+   arrives in CL-04, chosen by the builder.
 
    PURE. The Gallery card, the Classification Card's preview and the build page all read these, so they cannot disagree.
    A build with no classification gives empty lines, and its card shows nothing new (P9).
@@ -7,7 +8,7 @@
    needed. At most four items; a value that is not set is left out.
    LINE TWO: the most specific Field label, the primary Task, the first Setting. */
 
-import { regulatedArea, shownValues } from "./facets";
+import { shownValues } from "./facets";
 import { CUSTOM_PREFIX } from "./facets";
 import { valueOf, type Facet } from "./taxonomy";
 import { isCustomEntry, type Classification, type Entry } from "./types";
@@ -15,7 +16,6 @@ import { isCustomEntry, type Classification, type Entry } from "./types";
 export interface CardLines {
   line1: string[];
   line2: string[];
-  regulated: boolean;
 }
 
 /** The label for a stored id, or the maker's own text for a custom one. */
@@ -48,7 +48,7 @@ export function stackValuesOf(c: Classification): string[] {
 }
 
 export function classificationLines(c: Classification | null | undefined): CardLines {
-  if (!c) return { line1: [], line2: [], regulated: false };
+  if (!c) return { line1: [], line2: [] };
   const line1: string[] = [];
   const stack = stackValuesOf(c).slice(0, 2);
   if (stack.length > 0) line1.push(stack.join(" + "));
@@ -65,7 +65,7 @@ export function classificationLines(c: Classification | null | undefined): CardL
   const setting = c.declared.setting[0];
   if (setting) line2.push(entryLabel("setting", setting));
 
-  return { line1: line1.slice(0, 4), line2, regulated: regulatedArea(c) };
+  return { line1: line1.slice(0, 4), line2 };
 }
 
 /** Synth 07: the facts of a build as plain text parts: What was built, Role of AI, Skill needed. No stack. Empty when not classified. */
@@ -78,6 +78,3 @@ export function classificationFacts(c: Classification | null | undefined): strin
   }
   return out;
 }
-
-export const REGULATED_TAG = "Regulated area";
-export const REGULATED_NOTICE = "This build works in a regulated area. Check the rules that apply to you before using it.";

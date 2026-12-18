@@ -112,7 +112,7 @@ export interface GalleryCardProps {
   modelsUsed?: readonly string[];
   /** CA-13 P12: the patterns the build uses, from its own data: at most two are marked, with "+1" for a third. Row layout only. */
   patterns?: readonly Pattern[];
-  /** CA-16 P6: the build's classification: two lines under the title and a Regulated area tag. Absent, or with nothing in it: nothing is drawn. Row layout only. */
+  /** CA-16 P6: the build's classification: two lines under the title. Absent, or with nothing in it: nothing is drawn. Row layout only. */
   classification?: Classification | null;
   /** Frozen "now", for a fixture or a test. Row layout only. */
   now?: number;
