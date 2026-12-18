@@ -208,6 +208,10 @@ export interface ModelMarkProps {
   tool?: string | null;
   model?: string | null;
   lab?: string | null;
+  /** LG-03: a Tools and stack value's id or label. */
+  stack?: string | null;
+  /** LG-03: a product's name from anywhere (the old upload page's picker). */
+  name?: string | null;
   /** BP-05: a key to draw as it is, for a mark no tool, model or lab names (an MCP server with no brand). */
   mark?: LogoKey | null;
   size: ModelMarkSize;
@@ -422,9 +426,9 @@ const DUSK_INK: ReadonlySet<LogoKey> = new Set<LogoKey>([
     `currentColor` with the N cut out of it (the file's shape, less the file's light parts). */
 const DUSK_CUT_OUT: ReadonlySet<LogoKey> = new Set<LogoKey>(["nextjs-icon"]);
 
-export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
+export function ModelMark({ tool, model, lab, stack, name, mark, size }: ModelMarkProps) {
   const room = useRoom();
-  const key = mark ?? markFor({ tool, model, lab });
+  const key = mark ?? markFor({ tool, model, lab, stack, name });
   if (key === null) return null;
 
   const box = {

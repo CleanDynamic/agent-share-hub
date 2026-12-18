@@ -4,7 +4,12 @@
 // reader would use: the tool a build was made with first (Claude Code is not Claude), then the model, through
 // `normaliseModel` so every spelling a client sends resolves, then the lab on its own (the Gallery's Labs list).
 // Anything the site has no logo for is `null` and the name stands alone.
+//
+// LG-03: it also takes a Tools and stack value (`stack`, by id or label), so the classification lists ask the same question,
+// and a bare product name (`name`) for the old upload page's picker: the tool list, then Tools and stack, then the names only
+// that picker holds (`NAME_MARKS`, from `logos.csv`). The order is tool, model, lab, stack, name.
 
+import { stackFor, valueOf } from "@/lib/classify/taxonomy";
 import { toolFor, type LogoKey } from "@/lib/tools/registry";
 
 import { normaliseModel, type Lab } from "./registry";
@@ -17,6 +22,10 @@ export interface MarkQuery {
   tool?: string | null;
   model?: string | null;
   lab?: string | null;
+  /** LG-03: a Tools and stack value's id ("languages.python") or label ("Python"). */
+  stack?: string | null;
+  /** LG-03: a product's name from anywhere, as the old upload page's picker holds it ("Adobe Firefly"). */
+  name?: string | null;
 }
 
 /** Lower case, runs of whitespace, `-` and `_` as one space, trimmed. */
@@ -81,12 +90,42 @@ const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
   ideogram: "ideogram",
 };
 
-export function markFor({ tool, model, lab }: MarkQuery): MarkKey | null {
+/** LG-03: the stack value an id or a label names, and its logo; a value with no logo, or no value, is null. */
+function stackMark(raw: string | null | undefined): MarkKey | null {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const value = valueOf("stack", raw.trim()) ?? stackFor(raw);
+  return value?.logo ?? null;
+}
+
+/** LG-03: names only the old upload page's picker holds, which neither the tool list nor Tools and stack has, with their key from
+    `logos.csv`. Keyed by `loose`. Rows marked missing there are not listed, so they show their name alone. */
+const NAME_MARKS: Readonly<Record<string, MarkKey>> = {
+  "activepieces": "activepieces", "adobe firefly": "adobefirefly-color", "adobe podcast": "adobe-color",
+  "aider": "aider", "anthropic api": "anthropic", "anythingllm": "anythingllm", "aws bedrock": "bedrock-color",
+  "azure openai": "azureai-color", "codeium": "windsurf", "continue": "continue", "coze": "coze",
+  "dall e 3": "dalle-color", "descript": "descript-icon", "devin": "devin-color", "dify": "dify-color",
+  "flowise": "flowise", "gpt4all": "gpt4all", "groq": "groq", "ideogram": "ideogram", "ifttt": "ifttt",
+  "langflow": "langflow", "librechat": "librechat", "localai": "localai", "meta ai": "metaai-color",
+  "microsoft copilot": "copilot-color", "mistral api": "mistral-color", "mistral le chat": "mistral-color",
+  "open webui": "openwebui", "openai api": "openai", "phind": "phind", "pi": "inflection", "pika": "pika",
+  "pipedream": "pipedream", "poe": "poe-color", "replicate": "replicate", "replit ai": "replit-color",
+  "runway": "runway", "semantic scholar": "semanticscholar", "tavily": "tavily-color", "together ai": "together-color",
+  "udio": "udio-color", "vertex ai": "vertexai-color",
+};
+
+export function markFor({ tool, model, lab, stack, name }: MarkQuery): MarkKey | null {
   const byTool = toolFor(tool)?.logo;
   if (byTool) return byTool;
 
   const version = normaliseModel(model);
   if (version) return MODEL_MARKS[version.lab];
 
-  return LAB_MARKS[loose(lab)] ?? null;
+  const byLab = LAB_MARKS[loose(lab)];
+  if (byLab) return byLab;
+
+  const byStack = stackMark(stack);
+  if (byStack) return byStack;
+
+  if (typeof name !== "string") return null;
+  return toolFor(name)?.logo ?? stackMark(name) ?? NAME_MARKS[loose(name)] ?? null;
 }
