@@ -3,9 +3,14 @@
    HOW TO ADD A VALUE. Each list below is a block of indented text, one value per line. Indent two spaces to put a value
    under the one above it. After the label, ` | ` starts its synonyms (the terms people actually type, comma separated,
    one to five). `#slug` after the label sets its id segment where the label is too long to be a good one. In the Field
-   list `=> A; B` after the label makes the value an entry point: a search for it also offers the values named. An id is
-   the parent's id, a dot, and the slug, so `ai-ml.retrieval.hybrid-search` sits under `ai-ml.retrieval`. When the lists
-   grow, raise TAXONOMY_VERSION by one: a build records the version its classification was made with.
+   list `=> A; B` after the label makes the value an entry point: a search for it also offers the values named. A new
+   value's id is the parent's id, a dot, and the slug, so `ai-ml.retrieval.hybrid-search` sits under `ai-ml.retrieval`.
+   When the lists grow, raise TAXONOMY_VERSION by one: a build records the version its classification was made with.
+
+   IDS NEVER CHANGE (CL-01, Decision 6). Builds store ids, so once written an id is fixed. To move a value under another
+   heading, or rename a heading, write its id out after the label as `{id}` (`Lesson planning {education.primary-teaching.lesson-planning}`):
+   the id is then taken as given, and the parent comes from where the line sits. Never read a parent from an id: walk
+   `parent` (and `parents`, a value's extra browse headings) with `ancestorsOf`. `frozenIds.ts` holds every id that must stay.
 
    Product names never appear in the Field list; they live in Tools and stack. */
 
@@ -31,11 +36,14 @@ export type Facet =
   | "cost";
 
 export interface TaxonomyValue {
-  /** A lowercase dotted slug, unique within its facet. */
+  /** A lowercase dotted slug, unique within its facet. Stored with the value and fixed once written: never read a parent from it. */
   id: string;
   label: string;
   facet: Facet;
+  /** The id of the heading it sits under, or null for a root. */
   parent: string | null;
+  /** CL-01: extra headings it can also be browsed under (Decision 1). Their ids, never its own path. */
+  parents?: string[];
   /** One to five terms people type for it. */
   synonyms: string[];
   /** Depth under its facet's roots; 0 for a root. */
@@ -84,8 +92,11 @@ interface ParseOptions {
 /** Entry-point targets by label, resolved once every Field block is read (a target can sit in the other branch). */
 const PENDING_TARGETS = new Map<TaxonomyValue, string[]>();
 
-/** Reads one block of indented text into values. */
-function parse(facet: Facet, block: string, options: ParseOptions): TaxonomyValue[] {
+/** `Label {id}`: an id written out, kept whatever heading the line sits under. */
+const EXPLICIT_ID = /\s\{([a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*)\}$/;
+
+/** Reads one block of indented text into values. Exported for the id tests only. */
+export function parse(facet: Facet, block: string, options: ParseOptions): TaxonomyValue[] {
   const out: TaxonomyValue[] = [];
   const stack: TaxonomyValue[] = [];
   const entries: { value: TaxonomyValue; targets: string[] }[] = [];
@@ -115,6 +126,12 @@ function parse(facet: Facet, block: string, options: ParseOptions): TaxonomyValu
         .filter(Boolean);
       body = body.slice(0, arrow).trim();
     }
+    let explicit = "";
+    const given = EXPLICIT_ID.exec(body);
+    if (given) {
+      explicit = given[1];
+      body = body.slice(0, given.index).trim();
+    }
     let slug = "";
     const hash = body.indexOf(" #");
     if (hash >= 0) {
@@ -127,7 +144,7 @@ function parse(facet: Facet, block: string, options: ParseOptions): TaxonomyValu
     const hasChildren = next !== undefined && indentOf(next) > depth;
     const segment = slug || slugOf(body);
     const value: TaxonomyValue = {
-      id: parent ? `${parent.id}.${segment}` : segment,
+      id: explicit || (parent ? `${parent.id}.${segment}` : segment),
       label: body,
       facet,
       parent: parent ? parent.id : null,
@@ -532,15 +549,6 @@ Web publishing and content systems #web-publishing | CMS, web content
   Static sites | static site generator, Jekyll, Hugo
   Search optimisation engineering | technical SEO
 `;
-
-const TECHNICAL_ROOTS = new Set<string>();
-for (const line of FIELD_TECHNICAL.split("\n")) {
-  if (line && !line.startsWith(" ")) {
-    const body = line.split(" | ")[0].trim();
-    const hash = body.indexOf(" #");
-    TECHNICAL_ROOTS.add(hash >= 0 ? body.slice(hash + 2).trim() : slugOf(body));
-  }
-}
 
 /* ── Task (Group › Task) ── */
 
@@ -1004,22 +1012,64 @@ export function valueByLabel(facet: Facet, text: string): TaxonomyValue | null {
   return TAXONOMY[facet].find((value) => value.label.toLowerCase() === key) ?? null;
 }
 
-/** The ids above this one, nearest first: its parent, then that one's parent. Field ids only have these; others return []. */
+/**
+ * CL-01: the ids above `id` in a list, found by walking `parent` and then `parents` through `lookup`, never by reading
+ * the id. Nearest first: its main parent's line up to the root, then each extra parent and its line. Each id once.
+ */
+export function ancestorsWithin(id: string, lookup: (id: string) => Pick<TaxonomyValue, "parent" | "parents"> | null | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>([id]);
+  const queue: string[] = [];
+  const climb = (from: string) => {
+    let current = lookup(from);
+    while (current?.parent && !seen.has(current.parent)) {
+      seen.add(current.parent);
+      out.push(current.parent);
+      queue.push(current.parent);
+      current = lookup(current.parent);
+    }
+  };
+  climb(id);
+  queue.unshift(id);
+  for (let at = 0; at < queue.length; at += 1) {
+    for (const extra of lookup(queue[at])?.parents ?? []) {
+      if (seen.has(extra)) continue;
+      seen.add(extra);
+      out.push(extra);
+      queue.push(extra);
+      climb(extra);
+    }
+  }
+  return out;
+}
+
+/** The ids above this one, nearest first: its parent, then that one's parent, then any extra browse parents and theirs. */
 export function ancestorsOf(id: string, facet: Facet = "field"): string[] {
+  return ancestorsWithin(id, (one) => valueOf(facet, one));
+}
+
+/** The ids on the main line above this one only (`parent`, never `parents`), nearest first. */
+function mainLineOf(id: string, facet: Facet): string[] {
   const out: string[] = [];
   let current = valueOf(facet, id);
-  while (current?.parent) {
+  while (current?.parent && !out.includes(current.parent)) {
     out.push(current.parent);
     current = valueOf(facet, current.parent);
   }
   return out;
 }
 
-/** "Area › Field › Specialism": the labels from the top down. */
+/** CL-01: the root a value sits under on its main line (itself for a root), or null for an id the list doesn't know. */
+export function rootOf(id: string, facet: Facet = "field"): string | null {
+  if (!isKnown(facet, id)) return null;
+  return mainLineOf(id, facet).at(-1) ?? id;
+}
+
+/** "Area › Field › Specialism": the labels from the top down, along the main line. */
 export function pathOf(id: string, facet: Facet = "field"): string {
   const value = valueOf(facet, id);
   if (!value) return id;
-  return [...ancestorsOf(id, facet).reverse(), id].map((part) => valueOf(facet, part)?.label ?? part).join(" › ");
+  return [...mainLineOf(id, facet).reverse(), id].map((part) => valueOf(facet, part)?.label ?? part).join(" › ");
 }
 
 /** The facet a bare id belongs to is not known from the id; callers pass it. This finds the label for display. */
@@ -1080,7 +1130,7 @@ export function findAcross(text: string): { facet: Facet; value: TaxonomyValue }
 }
 
 /** Whether a Field id sits in the technical branch. */
-export const isTechnicalField = (id: string): boolean => TECHNICAL_ROOTS.has(id.split(".")[0]);
+export const isTechnicalField = (id: string): boolean => valueOf("field", id)?.branch === "technical";
 
 /** The roots of the Field list whose builds count as a regulated area. */
 export const REGULATED_FIELD_ROOTS: readonly string[] = ["medicine", "law", "finance", "quant-finance"];
