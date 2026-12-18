@@ -89,6 +89,26 @@ export const LOGO_KEYS = [
   "flux",
   "bfl",
   "ideogram",
+  /* LG-01: the Lobe pack's colour files for rows that had none (1.107.0 adds `muse-color`). */
+  "adobe-color", "adobefirefly-color", "aws-color", "azure-color", "azureai-color", "bedrock-color", "copilot-color",
+  "dalle-color", "deepmind-color", "dify-color", "googlecloud-color", "huggingface-color", "langchain-color",
+  "llamaindex-color", "metaai-color", "mistral-color", "muse-color", "poe-color", "snowflake-color", "stability-color",
+  "tavily-color", "together-color", "udio-color", "vertexai-color",
+  /* LG-01: the Lobe pack's one-colour files, drawn as a mask (1.107.0 adds `typesafeai`). */
+  "coze", "groq", "inflection", "openwebui", "phind", "pika", "replicate", "runway", "typesafeai", "windsurf",
+  /* LG-01: files in `src/assets/tool-logos/` (from `design/reference/logos/files/`), drawn as an image, unaltered. */
+  "activepieces", "aider", "airtable", "anythingllm", "apple", "arduino", "c", "c-plusplus", "c-sharp", "continue",
+  "descript-icon", "django-icon", "docker-icon", "dspy", "duckdb-icon", "fastapi-icon", "flowise", "flutter-icon",
+  "github-actions", "gitlab-icon", "go", "godot-icon", "google-calendar", "google-drive", "google-gmail", "gpt4all",
+  "grafana", "hume-icon", "java", "javascript", "jax", "jira", "julia", "kotlin-icon", "kubernetes", "laravel",
+  "librechat", "linear-icon", "llama-cpp-server", "localai", "mem0-icon", "mongodb-icon", "netlify-icon", "nextjs-icon",
+  "pinecone-icon", "pipedream", "postgresql", "prometheus", "python", "pytorch-icon", "qdrant-icon", "r-lang",
+  "raspberry-pi", "react", "redis", "resend-icon", "rust", "shopify", "slack-icon", "solidity", "supabase-icon",
+  "svelte-icon", "swift", "tailscale", "telegram", "tensorflow", "terraform-icon", "twilio-icon", "typescript-icon",
+  "unity", "unrealengine-icon", "vue", "whatsapp-icon",
+  /* LG-01: one-colour files in `src/assets/tool-logos/`, each `<key>-mono.svg`, drawn as a mask over `currentColor`. */
+  "googlebigquery", "googleclassroom", "googlesheets", "ifttt", "langflow", "ros", "rubyonrails", "semanticscholar",
+  "sqlite", "stripe",
 ] as const;
 
 export type LogoKey = (typeof LOGO_KEYS)[number];

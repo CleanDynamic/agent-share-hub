@@ -1,11 +1,12 @@
 // A model, lab or tool's real logo (UI-P83): the logo alone. No tile, no padding, no border, no background, no radius,
 // no shadow, and never recoloured, cropped or redrawn.
 //
-// The files are Lobe Icons' static SVGs and three from `src/assets/tool-logos/`. The first eleven are inlined; every
-// other one is imported with `?no-inline`, so it ships as its own small file fetched only when drawn. A `-color` file
-// is the brand's own colours and is drawn as an image, unaltered. A mono file is one flat shape, so it is drawn as a
-// mask over `currentColor` and takes the ink of whatever it sits in (`--text` unless a parent sets one). `mail` is not
-// a brand: it is the refined glyph.
+// The files are Lobe Icons' static SVGs and the files in `src/assets/tool-logos/` (LG-01; their licences are in its
+// `LICENCES.md`). The first eleven are inlined; every other one is imported with `?no-inline`, so it ships as its own
+// small file fetched only when drawn. A `-color` file, and a full-colour file in `tool-logos/` (`OWN_COLOUR`), is the
+// brand's own colours and is drawn as an image, unaltered. A mono file (a Lobe file with no `-color`, or a `-mono` file in
+// `tool-logos/`) is one flat shape, so it is drawn as a mask over `currentColor` and takes the ink of whatever it sits in
+// (`--text` unless a parent sets one). No other component imports a logo. `mail` is not a brand: it is the refined glyph.
 //
 // Decorative: the name beside it is the label, so the mark is `aria-hidden` with an empty alt. No key, no output.
 
@@ -74,6 +75,124 @@ import ideogram from "@lobehub/icons-static-svg/icons/ideogram.svg?no-inline";
 import boltColor from "@/assets/tool-logos/bolt-color.svg?no-inline";
 import canvaColor from "@/assets/tool-logos/canva-color.svg?no-inline";
 import higgsfield from "@/assets/tool-logos/higgsfield.svg?no-inline";
+/* LG-01: the new keys, each its own file fetched only when drawn. */
+import adobeColor from "@lobehub/icons-static-svg/icons/adobe-color.svg?no-inline";
+import adobefireflyColor from "@lobehub/icons-static-svg/icons/adobefirefly-color.svg?no-inline";
+import awsColor from "@lobehub/icons-static-svg/icons/aws-color.svg?no-inline";
+import azureColor from "@lobehub/icons-static-svg/icons/azure-color.svg?no-inline";
+import azureaiColor from "@lobehub/icons-static-svg/icons/azureai-color.svg?no-inline";
+import bedrockColor from "@lobehub/icons-static-svg/icons/bedrock-color.svg?no-inline";
+import copilotColor from "@lobehub/icons-static-svg/icons/copilot-color.svg?no-inline";
+import dalleColor from "@lobehub/icons-static-svg/icons/dalle-color.svg?no-inline";
+import deepmindColor from "@lobehub/icons-static-svg/icons/deepmind-color.svg?no-inline";
+import difyColor from "@lobehub/icons-static-svg/icons/dify-color.svg?no-inline";
+import googlecloudColor from "@lobehub/icons-static-svg/icons/googlecloud-color.svg?no-inline";
+import huggingfaceColor from "@lobehub/icons-static-svg/icons/huggingface-color.svg?no-inline";
+import langchainColor from "@lobehub/icons-static-svg/icons/langchain-color.svg?no-inline";
+import llamaindexColor from "@lobehub/icons-static-svg/icons/llamaindex-color.svg?no-inline";
+import metaaiColor from "@lobehub/icons-static-svg/icons/metaai-color.svg?no-inline";
+import mistralColor from "@lobehub/icons-static-svg/icons/mistral-color.svg?no-inline";
+import museColor from "@lobehub/icons-static-svg/icons/muse-color.svg?no-inline";
+import poeColor from "@lobehub/icons-static-svg/icons/poe-color.svg?no-inline";
+import snowflakeColor from "@lobehub/icons-static-svg/icons/snowflake-color.svg?no-inline";
+import stabilityColor from "@lobehub/icons-static-svg/icons/stability-color.svg?no-inline";
+import tavilyColor from "@lobehub/icons-static-svg/icons/tavily-color.svg?no-inline";
+import togetherColor from "@lobehub/icons-static-svg/icons/together-color.svg?no-inline";
+import udioColor from "@lobehub/icons-static-svg/icons/udio-color.svg?no-inline";
+import vertexaiColor from "@lobehub/icons-static-svg/icons/vertexai-color.svg?no-inline";
+import coze from "@lobehub/icons-static-svg/icons/coze.svg?no-inline";
+import groq from "@lobehub/icons-static-svg/icons/groq.svg?no-inline";
+import inflection from "@lobehub/icons-static-svg/icons/inflection.svg?no-inline";
+import openwebui from "@lobehub/icons-static-svg/icons/openwebui.svg?no-inline";
+import phind from "@lobehub/icons-static-svg/icons/phind.svg?no-inline";
+import pika from "@lobehub/icons-static-svg/icons/pika.svg?no-inline";
+import replicate from "@lobehub/icons-static-svg/icons/replicate.svg?no-inline";
+import runway from "@lobehub/icons-static-svg/icons/runway.svg?no-inline";
+import typesafeai from "@lobehub/icons-static-svg/icons/typesafeai.svg?no-inline";
+import windsurf from "@lobehub/icons-static-svg/icons/windsurf.svg?no-inline";
+import activepieces from "@/assets/tool-logos/activepieces.svg?no-inline";
+import aider from "@/assets/tool-logos/aider.svg?no-inline";
+import airtable from "@/assets/tool-logos/airtable.svg?no-inline";
+import anythingllm from "@/assets/tool-logos/anythingllm.svg?no-inline";
+import apple from "@/assets/tool-logos/apple.svg?no-inline";
+import arduino from "@/assets/tool-logos/arduino.svg?no-inline";
+import c from "@/assets/tool-logos/c.svg?no-inline";
+import cPlusplus from "@/assets/tool-logos/c-plusplus.svg?no-inline";
+import cSharp from "@/assets/tool-logos/c-sharp.svg?no-inline";
+import continueLogo from "@/assets/tool-logos/continue.svg?no-inline";
+import descriptIcon from "@/assets/tool-logos/descript-icon.svg?no-inline";
+import djangoIcon from "@/assets/tool-logos/django-icon.svg?no-inline";
+import dockerIcon from "@/assets/tool-logos/docker-icon.svg?no-inline";
+import dspy from "@/assets/tool-logos/dspy.svg?no-inline";
+import duckdbIcon from "@/assets/tool-logos/duckdb-icon.svg?no-inline";
+import fastapiIcon from "@/assets/tool-logos/fastapi-icon.svg?no-inline";
+import flowise from "@/assets/tool-logos/flowise.svg?no-inline";
+import flutterIcon from "@/assets/tool-logos/flutter-icon.svg?no-inline";
+import githubActions from "@/assets/tool-logos/github-actions.svg?no-inline";
+import gitlabIcon from "@/assets/tool-logos/gitlab-icon.svg?no-inline";
+import go from "@/assets/tool-logos/go.svg?no-inline";
+import godotIcon from "@/assets/tool-logos/godot-icon.svg?no-inline";
+import googleCalendar from "@/assets/tool-logos/google-calendar.svg?no-inline";
+import googleDrive from "@/assets/tool-logos/google-drive.svg?no-inline";
+import googleGmail from "@/assets/tool-logos/google-gmail.svg?no-inline";
+import gpt4all from "@/assets/tool-logos/gpt4all.svg?no-inline";
+import grafana from "@/assets/tool-logos/grafana.svg?no-inline";
+import humeIcon from "@/assets/tool-logos/hume-icon.svg?no-inline";
+import java from "@/assets/tool-logos/java.svg?no-inline";
+import javascript from "@/assets/tool-logos/javascript.svg?no-inline";
+import jax from "@/assets/tool-logos/jax.svg?no-inline";
+import jira from "@/assets/tool-logos/jira.svg?no-inline";
+import julia from "@/assets/tool-logos/julia.svg?no-inline";
+import kotlinIcon from "@/assets/tool-logos/kotlin-icon.svg?no-inline";
+import kubernetes from "@/assets/tool-logos/kubernetes.svg?no-inline";
+import laravel from "@/assets/tool-logos/laravel.svg?no-inline";
+import librechat from "@/assets/tool-logos/librechat.svg?no-inline";
+import linearIcon from "@/assets/tool-logos/linear-icon.svg?no-inline";
+import llamaCppServer from "@/assets/tool-logos/llama-cpp-server.svg?no-inline";
+import localai from "@/assets/tool-logos/localai.svg?no-inline";
+import mem0Icon from "@/assets/tool-logos/mem0-icon.svg?no-inline";
+import mongodbIcon from "@/assets/tool-logos/mongodb-icon.svg?no-inline";
+import netlifyIcon from "@/assets/tool-logos/netlify-icon.svg?no-inline";
+import nextjsIcon from "@/assets/tool-logos/nextjs-icon.svg?no-inline";
+import pineconeIcon from "@/assets/tool-logos/pinecone-icon.svg?no-inline";
+import pipedream from "@/assets/tool-logos/pipedream.svg?no-inline";
+import postgresql from "@/assets/tool-logos/postgresql.svg?no-inline";
+import prometheus from "@/assets/tool-logos/prometheus.svg?no-inline";
+import python from "@/assets/tool-logos/python.svg?no-inline";
+import pytorchIcon from "@/assets/tool-logos/pytorch-icon.svg?no-inline";
+import qdrantIcon from "@/assets/tool-logos/qdrant-icon.svg?no-inline";
+import rLang from "@/assets/tool-logos/r-lang.svg?no-inline";
+import raspberryPi from "@/assets/tool-logos/raspberry-pi.svg?no-inline";
+import react from "@/assets/tool-logos/react.svg?no-inline";
+import redis from "@/assets/tool-logos/redis.svg?no-inline";
+import resendIcon from "@/assets/tool-logos/resend-icon.svg?no-inline";
+import rust from "@/assets/tool-logos/rust.svg?no-inline";
+import shopify from "@/assets/tool-logos/shopify.svg?no-inline";
+import slackIcon from "@/assets/tool-logos/slack-icon.svg?no-inline";
+import solidity from "@/assets/tool-logos/solidity.svg?no-inline";
+import supabaseIcon from "@/assets/tool-logos/supabase-icon.svg?no-inline";
+import svelteIcon from "@/assets/tool-logos/svelte-icon.svg?no-inline";
+import swift from "@/assets/tool-logos/swift.svg?no-inline";
+import tailscale from "@/assets/tool-logos/tailscale.svg?no-inline";
+import telegram from "@/assets/tool-logos/telegram.svg?no-inline";
+import tensorflow from "@/assets/tool-logos/tensorflow.svg?no-inline";
+import terraformIcon from "@/assets/tool-logos/terraform-icon.svg?no-inline";
+import twilioIcon from "@/assets/tool-logos/twilio-icon.svg?no-inline";
+import typescriptIcon from "@/assets/tool-logos/typescript-icon.svg?no-inline";
+import unity from "@/assets/tool-logos/unity.svg?no-inline";
+import unrealengineIcon from "@/assets/tool-logos/unrealengine-icon.svg?no-inline";
+import vue from "@/assets/tool-logos/vue.svg?no-inline";
+import whatsappIcon from "@/assets/tool-logos/whatsapp-icon.svg?no-inline";
+import googlebigquery from "@/assets/tool-logos/googlebigquery-mono.svg?no-inline";
+import googleclassroom from "@/assets/tool-logos/googleclassroom-mono.svg?no-inline";
+import googlesheets from "@/assets/tool-logos/googlesheets-mono.svg?no-inline";
+import ifttt from "@/assets/tool-logos/ifttt-mono.svg?no-inline";
+import langflow from "@/assets/tool-logos/langflow-mono.svg?no-inline";
+import ros from "@/assets/tool-logos/ros-mono.svg?no-inline";
+import rubyonrails from "@/assets/tool-logos/rubyonrails-mono.svg?no-inline";
+import semanticscholar from "@/assets/tool-logos/semanticscholar-mono.svg?no-inline";
+import sqlite from "@/assets/tool-logos/sqlite-mono.svg?no-inline";
+import stripe from "@/assets/tool-logos/stripe-mono.svg?no-inline";
 
 import { markFor } from "@/lib/models/marks";
 import type { LogoKey } from "@/lib/tools/registry";
@@ -157,7 +276,139 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "flux": flux,
   "bfl": bfl,
   "ideogram": ideogram,
+  "adobe-color": adobeColor,
+  "adobefirefly-color": adobefireflyColor,
+  "aws-color": awsColor,
+  "azure-color": azureColor,
+  "azureai-color": azureaiColor,
+  "bedrock-color": bedrockColor,
+  "copilot-color": copilotColor,
+  "dalle-color": dalleColor,
+  "deepmind-color": deepmindColor,
+  "dify-color": difyColor,
+  "googlecloud-color": googlecloudColor,
+  "huggingface-color": huggingfaceColor,
+  "langchain-color": langchainColor,
+  "llamaindex-color": llamaindexColor,
+  "metaai-color": metaaiColor,
+  "mistral-color": mistralColor,
+  "muse-color": museColor,
+  "poe-color": poeColor,
+  "snowflake-color": snowflakeColor,
+  "stability-color": stabilityColor,
+  "tavily-color": tavilyColor,
+  "together-color": togetherColor,
+  "udio-color": udioColor,
+  "vertexai-color": vertexaiColor,
+  "coze": coze,
+  "groq": groq,
+  "inflection": inflection,
+  "openwebui": openwebui,
+  "phind": phind,
+  "pika": pika,
+  "replicate": replicate,
+  "runway": runway,
+  "typesafeai": typesafeai,
+  "windsurf": windsurf,
+  "activepieces": activepieces,
+  "aider": aider,
+  "airtable": airtable,
+  "anythingllm": anythingllm,
+  "apple": apple,
+  "arduino": arduino,
+  "c": c,
+  "c-plusplus": cPlusplus,
+  "c-sharp": cSharp,
+  "continue": continueLogo,
+  "descript-icon": descriptIcon,
+  "django-icon": djangoIcon,
+  "docker-icon": dockerIcon,
+  "dspy": dspy,
+  "duckdb-icon": duckdbIcon,
+  "fastapi-icon": fastapiIcon,
+  "flowise": flowise,
+  "flutter-icon": flutterIcon,
+  "github-actions": githubActions,
+  "gitlab-icon": gitlabIcon,
+  "go": go,
+  "godot-icon": godotIcon,
+  "google-calendar": googleCalendar,
+  "google-drive": googleDrive,
+  "google-gmail": googleGmail,
+  "gpt4all": gpt4all,
+  "grafana": grafana,
+  "hume-icon": humeIcon,
+  "java": java,
+  "javascript": javascript,
+  "jax": jax,
+  "jira": jira,
+  "julia": julia,
+  "kotlin-icon": kotlinIcon,
+  "kubernetes": kubernetes,
+  "laravel": laravel,
+  "librechat": librechat,
+  "linear-icon": linearIcon,
+  "llama-cpp-server": llamaCppServer,
+  "localai": localai,
+  "mem0-icon": mem0Icon,
+  "mongodb-icon": mongodbIcon,
+  "netlify-icon": netlifyIcon,
+  "nextjs-icon": nextjsIcon,
+  "pinecone-icon": pineconeIcon,
+  "pipedream": pipedream,
+  "postgresql": postgresql,
+  "prometheus": prometheus,
+  "python": python,
+  "pytorch-icon": pytorchIcon,
+  "qdrant-icon": qdrantIcon,
+  "r-lang": rLang,
+  "raspberry-pi": raspberryPi,
+  "react": react,
+  "redis": redis,
+  "resend-icon": resendIcon,
+  "rust": rust,
+  "shopify": shopify,
+  "slack-icon": slackIcon,
+  "solidity": solidity,
+  "supabase-icon": supabaseIcon,
+  "svelte-icon": svelteIcon,
+  "swift": swift,
+  "tailscale": tailscale,
+  "telegram": telegram,
+  "tensorflow": tensorflow,
+  "terraform-icon": terraformIcon,
+  "twilio-icon": twilioIcon,
+  "typescript-icon": typescriptIcon,
+  "unity": unity,
+  "unrealengine-icon": unrealengineIcon,
+  "vue": vue,
+  "whatsapp-icon": whatsappIcon,
+  "googlebigquery": googlebigquery,
+  "googleclassroom": googleclassroom,
+  "googlesheets": googlesheets,
+  "ifttt": ifttt,
+  "langflow": langflow,
+  "ros": ros,
+  "rubyonrails": rubyonrails,
+  "semanticscholar": semanticscholar,
+  "sqlite": sqlite,
+  "stripe": stripe,
 };
+
+/** LG-01: the files in `src/assets/tool-logos/` that are full colour without a `-color` name. Drawn as an image, unaltered, like a
+    `-color` file; a `-mono` file, and every other key, is drawn as a mask over `currentColor`. */
+const OWN_COLOUR: ReadonlySet<LogoKey> = new Set<LogoKey>([
+  "activepieces", "aider", "airtable", "anythingllm", "apple", "arduino", "c", "c-plusplus",
+  "c-sharp", "continue", "descript-icon", "django-icon", "docker-icon", "dspy", "duckdb-icon", "fastapi-icon",
+  "flowise", "flutter-icon", "github-actions", "gitlab-icon", "go", "godot-icon", "google-calendar", "google-drive",
+  "google-gmail", "gpt4all", "grafana", "hume-icon", "java", "javascript", "jax", "jira",
+  "julia", "kotlin-icon", "kubernetes", "laravel", "librechat", "linear-icon", "llama-cpp-server", "localai",
+  "mem0-icon", "mongodb-icon", "netlify-icon", "nextjs-icon", "pinecone-icon", "pipedream", "postgresql", "prometheus",
+  "python", "pytorch-icon", "qdrant-icon", "r-lang", "raspberry-pi", "react", "redis", "resend-icon",
+  "rust", "shopify", "slack-icon", "solidity", "supabase-icon", "svelte-icon", "swift", "tailscale",
+  "telegram", "tensorflow", "terraform-icon", "twilio-icon", "typescript-icon", "unity", "unrealengine-icon", "vue",
+  "whatsapp-icon",
+]);
 
 export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
   const key = mark ?? markFor({ tool, model, lab });
@@ -181,7 +432,7 @@ export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
 
   const file = FILES[key];
 
-  if (key.endsWith("-color")) {
+  if (key.endsWith("-color") || OWN_COLOUR.has(key)) {
     return (
       <img
         src={file}
