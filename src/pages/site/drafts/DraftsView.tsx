@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { DraftListItem } from "@/lib/build/drafts";
 import type { SessionSummary } from "@/lib/build/sessions";
+import type { SourceSummary, SourcesRead } from "@/lib/build/sources";
 import { MENU_ITEM_CLASS, ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { TOUCH_MIN } from "@/lib/theme/density";
@@ -77,6 +78,9 @@ import {
   promptLine,
   sessionMeta,
   sessionsMeta,
+  sourceLabel,
+  sourceMeta,
+  sourcesMeta,
   type MenuItem,
 } from "./draftsModel";
 
@@ -109,6 +113,10 @@ export interface DraftsViewProps {
   onConnect: () => void;
   /** SV-03 P2: drafts with no title, no sessions, no tiles, no files and no post. Removed in one delete, after the confirm window. */
   emptyDrafts?: { count: number; onRemove: () => void };
+  /** MC-05: the builder's kept sources. Absent, or not live until the migration is applied: the side panel is as before. */
+  sources?: SourcesRead;
+  /** MC-05: delete a source (after the confirm). */
+  onDeleteSource?: (source: SourceSummary) => void;
 }
 
 /* ── The drafts ── */
@@ -362,6 +370,60 @@ function SessionRow({
   );
 }
 
+/* ── Sources (MC-05) ── */
+
+/** What the page says about how long sources are kept (design/reference/connector/README.md, Retention). */
+export const SOURCES_KEPT = "Kept until you delete them, with keys and passwords removed. Raw files are deleted after 7 days.";
+
+function SourceRow({ source, now, onDelete }: { source: SourceSummary; now: number; onDelete?: (source: SourceSummary) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const label = sourceLabel(source);
+  return (
+    <li
+      data-testid="source-row"
+      style={{ listStyle: "none", display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: 10, alignItems: "center", minHeight: SESSION_ROW, padding: "0 16px", boxSizing: "border-box" }}
+    >
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 15, fontWeight: 600, lineHeight: "20px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+        <span style={{ display: "block", fontSize: 13, lineHeight: "16px", color: t.label, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sourceMeta(source, now)}</span>
+      </span>
+      {onDelete ? (
+        <>
+          <TextButton onClick={() => setConfirming(true)} aria-label={`Delete ${label}`}>
+            Delete
+          </TextButton>
+          <ConfirmDialog
+            open={confirming}
+            title="Delete this source?"
+            body="Its copy is removed from OpenBuilds. Drafts made from it keep their text. This can't be undone."
+            action="Delete"
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false);
+              onDelete(source);
+            }}
+          />
+        </>
+      ) : null}
+    </li>
+  );
+}
+
+function Sources({ sources, now, onDelete }: { sources: SourcesRead; now: number; onDelete?: (source: SourceSummary) => void }) {
+  return (
+    <SideSection label="Sources" head={<SideHead title={sourcesMeta(sources.count)} />}>
+      {sources.latest.length > 0 ? (
+        <ul style={{ margin: 0, padding: 0 }}>
+          {sources.latest.map((source) => (
+            <SourceRow key={source.id} source={source} now={now} onDelete={onDelete} />
+          ))}
+        </ul>
+      ) : null}
+      <p style={{ margin: "4px 16px 0", fontSize: 13, lineHeight: "16px", color: t.label }}>{SOURCES_KEPT}</p>
+    </SideSection>
+  );
+}
+
 /* ── Connections ── */
 
 function Connections({ tools, onConnect }: { tools: ReturnType<typeof connectedTools>; onConnect: () => void }) {
@@ -394,6 +456,8 @@ function DraftsDesktop({
   onAddToDraft,
   onConnect,
   emptyDrafts,
+  sources,
+  onDeleteSource,
 }: DraftsViewProps) {
   const phone = useIsPhone();
   const [confirmingEmpty, setConfirmingEmpty] = useState(false);
@@ -544,6 +608,7 @@ function DraftsDesktop({
     <DraftsLayout
       head={<DraftsHead fact={draftsShown ? draftsMeta(drafts.length) : null} />}
       draftsSection={draftsSection}
+      sourcesSection={sources?.live ? <Sources sources={sources} now={now} onDelete={onDeleteSource} /> : null}
       sessionsSection={sessionsSection}
       connectionsSection={sessionsShown ? <Connections tools={tools} onConnect={onConnect} /> : null}
     />

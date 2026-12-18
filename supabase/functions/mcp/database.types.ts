@@ -21,6 +21,9 @@
 //           build_nodes     list_drafts counts a draft's parts
 //   MC-02   import_sessions' new columns and the five import functions —
 //           20261225120000_mc02_imports_that_hold.sql
+//   MC-05   import_complete_source and import_raw_overdue —
+//           20261226120000_mc05_sources.sql. import_sources is probed, not typed:
+//           the connector writes it only through the function
 //   EX-P19  node_types      the vocabulary resource reads four columns, filters
 //                           on is_active and orders by sort — from
 //                           20260823120000_build_record_core_schema.sql
@@ -236,6 +239,12 @@ export interface Database {
       };
       import_seal: { Args: { _import_id: string; _expected_chunks: number }; Returns: unknown };
       import_complete: { Args: { _import_id: string; _lease: string; _outcome: string; _result: unknown }; Returns: unknown };
+      // MC-05: 20261226120000_mc05_sources.sql.
+      import_complete_source: {
+        Args: { _import_id: string; _lease: string; _outcome: string; _result: unknown; _source: unknown };
+        Returns: unknown;
+      };
+      import_raw_overdue: { Args: Record<never, never>; Returns: string[] };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

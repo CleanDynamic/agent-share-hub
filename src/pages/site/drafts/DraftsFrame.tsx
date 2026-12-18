@@ -45,10 +45,22 @@ const quiet: CSSProperties = {
 };
 
 /** A quiet text button: "Show all", "Remove empty drafts". */
-export function TextButton({ onClick, style, children, disabled }: { onClick: () => void; style?: CSSProperties; children: ReactNode; disabled?: boolean }) {
+export function TextButton({
+  onClick,
+  style,
+  children,
+  disabled,
+  "aria-label": ariaLabel,
+}: {
+  onClick: () => void;
+  style?: CSSProperties;
+  children: ReactNode;
+  disabled?: boolean;
+  "aria-label"?: string;
+}) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
-    <button type="button" data-hit="" disabled={disabled} onClick={onClick} {...handlers} style={{ ...quiet, display: "inline-flex", alignItems: "center", height: 24, padding: "0 4px", borderRadius: r.chip, color: state.hovered ? t.text : t.text2, ...ring(state.focusVisible), ...style }}>
+    <button type="button" data-hit="" aria-label={ariaLabel} disabled={disabled} onClick={onClick} {...handlers} style={{ ...quiet, display: "inline-flex", alignItems: "center", height: 24, padding: "0 4px", borderRadius: r.chip, color: state.hovered ? t.text : t.text2, ...ring(state.focusVisible), ...style }}>
       {children}
     </button>
   );
@@ -209,11 +221,14 @@ export function SideHead({ title, action }: { title: ReactNode; action?: ReactNo
 export function DraftsLayout({
   head,
   draftsSection,
+  sourcesSection,
   sessionsSection,
   connectionsSection,
 }: {
   head: ReactNode;
   draftsSection: ReactNode;
+  /** MC-05: the builder's kept sources, first in the side panel once the table is there. */
+  sourcesSection?: ReactNode;
   sessionsSection: ReactNode;
   connectionsSection: ReactNode;
 }) {
@@ -223,6 +238,7 @@ export function DraftsLayout({
   const wide = useMinWidth(WIDE_SIDE_MIN);
   const side = (
     <aside aria-label="Sessions and connections" style={{ ...panel, ...(phone ? PHONE_PANEL : null), display: "flex", flexDirection: "column", gap: 24 }}>
+      {sourcesSection}
       {sessionsSection}
       {connectionsSection}
     </aside>

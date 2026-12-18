@@ -216,6 +216,7 @@ import {
   appendChunk,
   beginImport,
   completeImport,
+  completeImportWithSource,
   joinRedacted,
   pipeFailure,
   rateHit,
@@ -223,6 +224,7 @@ import {
   sumFindings,
 } from "./pipe.ts";
 import type { ManifestEntry, PipeAction } from "./pipe.ts";
+import { entryName, rawOverdue, sourcePath, sourcesLive, sourceTitle, toolOf } from "./sources.ts";
 import type { ErrorFacts, FinishReason, Monitor, TraceFacts } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
 import { COVERAGES, packHint, provenanceOf, readProvenance, SOURCE_KINDS, unpackHint } from "./provenance.ts";
@@ -1417,6 +1419,8 @@ const FINISH_IMPORT_DESCRIPTION =
 interface FinishRow {
   id: string;
   status: string;
+  /** The connected tool the send named at begin; MC-05 names a source's tool from it when the reader names none. */
+  client?: string | null;
   source_hint: string | null;
   chunk_count: number;
   total_chars: number;
@@ -1441,7 +1445,7 @@ interface FinishRow {
  * envelope leaving the database.
  */
 const FINISH_COLUMNS =
-  "id, status, source_hint, chunk_count, total_chars, declared_turns, declared_chars, " +
+  "id, status, client, source_hint, chunk_count, total_chars, declared_turns, declared_chars, " +
   "reader_id, detection_reason, secret_findings, error, target_build_id, " +
   "turn_count:proposal->summary->turn_count, " +
   "event_count:proposal->summary->event_count, " +
@@ -1908,6 +1912,19 @@ export function buildServer(
     };
   }
 
+  // --- MC-05: raw bytes that outlived their time ----------------------------
+  async function sweepRawOverdue(): Promise<void> {
+    try {
+      const paths = (await rawOverdue(supabase)).filter((p) => p.startsWith(`${caller.id}/`) && !p.includes("/sources/"));
+      if (paths.length === 0) return;
+      const { error } = await supabase.storage.from(IMPORTS_BUCKET).remove(paths);
+      if (error) logFailure("begin_import: raw sweep", error);
+      await monitor.rawOverdue({ user_id: caller.id, overdue: paths.length, removed: error ? 0 : paths.length });
+    } catch (error) {
+      logFailure("begin_import: raw sweep", error);
+    }
+  }
+
   // --- MC-02: append through the pipe ----------------------------------------
   // Measure, remove secrets from this chunk, record it in the manifest (one
   // transaction: same bytes is success, different bytes a conflict, every
@@ -2134,12 +2151,40 @@ export function buildServer(
         turn_count: result.envelope.summary.turn_count,
         declared_turns: row.declared_turns,
       });
-      const { data: done, error: doneError } = await completeImport(supabase, importId, lease, "parsed", {
+      const parsedResult = {
         ...measured,
         // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
         proposal: { ...result.envelope, provenance },
         source_session_id: result.source_session_id ?? null,
-      });
+      };
+
+      // MC-05. Keep the source: the redacted copy first (an object cannot join
+      // a transaction; a retry writes the same path again), then the proposal
+      // and the source row in one transaction. Before the migration there is
+      // no table, and the finish keeps no copy, as it did.
+      call.stage = "keeping";
+      const keep = (await sourcesLive(supabase)) === "live";
+      const copyPath = sourcePath(caller.id, importId);
+      if (keep) {
+        const { error: copyError } = await supabase.storage
+          .from(IMPORTS_BUCKET)
+          .upload(copyPath, new Blob([redacted], { type: "text/plain" }), { contentType: "text/plain", upsert: true });
+        if (copyError) throw copyError;
+      }
+      const hint = unpackHint(row.source_hint).hint;
+      const { data: done, error: doneError } = keep
+        ? await completeImportWithSource(supabase, importId, lease, parsedResult, {
+          title: sourceTitle(result.envelope.summary.proposed_title?.value, hint),
+          tool: toolOf(result.reader.id, row.client),
+          entries: [{ name: entryName(hint), media_type: "text/plain", size: byteLength(redacted), sha256: contentHash }],
+          project_hints: {},
+          redacted_path: copyPath,
+        })
+        : await completeImport(supabase, importId, lease, "parsed", parsedResult);
+      if (keep && (doneError || !done || done.state === "duplicate")) {
+        // A duplicate's source is its twin's; a refused result keeps nothing.
+        await supabase.storage.from(IMPORTS_BUCKET).remove([copyPath]).catch(() => undefined);
+      }
       if (doneError || !done) {
         if (pipeFailure(doneError).code === "BGLSE") {
           call.end("rejected", "lease_lost");
@@ -2403,6 +2448,13 @@ export function buildServer(
       // again inside its own transaction; this sweep is what removes their
       // chunk objects, which the database cannot reach.
       await expireOverdueImports(supabase, caller.id, new Date(now()).toISOString());
+
+      // MC-05. Raw chunk objects that outlived their time: an import that
+      // finished (its chunks are removed at finish, so one still here means a
+      // removal failed) or ran past its seven days. Removed now, and reported
+      // by count, because finding any means the removal fell behind. Never
+      // fails the open.
+      await sweepRawOverdue();
 
       // MC-02. One transaction: reuse a live fingerprint, bind the target to
       // the caller, count the ceilings and open, under one lock.
