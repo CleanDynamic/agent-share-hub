@@ -1,0 +1,386 @@
+[
+ {
+  "key": "anthropic",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/anthropic.svg",
+  "ok": true,
+  "sha": "237f054f28"
+ },
+ {
+  "key": "claude-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/claude-color.svg",
+  "ok": true,
+  "sha": "c01363e8c2"
+ },
+ {
+  "key": "claudecode-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/claudecode-color.svg",
+  "ok": true,
+  "sha": "64952ace80"
+ },
+ {
+  "key": "cursor",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/cursor.svg",
+  "ok": true,
+  "sha": "5a640f4d35"
+ },
+ {
+  "key": "deepseek-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/deepseek-color.svg",
+  "ok": true,
+  "sha": "69c5b8374a"
+ },
+ {
+  "key": "gemini-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/gemini-color.svg",
+  "ok": true,
+  "sha": "691272bee2"
+ },
+ {
+  "key": "google-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/google-color.svg",
+  "ok": true,
+  "sha": "33a8ea1cbb"
+ },
+ {
+  "key": "grok",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/grok.svg",
+  "ok": true,
+  "sha": "42d7f7e38c"
+ },
+ {
+  "key": "openai",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/openai.svg",
+  "ok": true,
+  "sha": "955875e832"
+ },
+ {
+  "key": "vercel",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/vercel.svg",
+  "ok": true,
+  "sha": "20bb626a4f"
+ },
+ {
+  "key": "xai",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/xai.svg",
+  "ok": true,
+  "sha": "fb3cc1cfe9"
+ },
+ {
+  "key": "aistudio",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/aistudio.svg",
+  "ok": true,
+  "sha": "cff566dc6c"
+ },
+ {
+  "key": "antigravity-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/antigravity-color.svg",
+  "ok": true,
+  "sha": "177bc76cf1"
+ },
+ {
+  "key": "bolt-color",
+  "path": "/home/user/agent-share-hub/src/assets/tool-logos/bolt-color.svg",
+  "ok": true,
+  "sha": "e014fec536"
+ },
+ {
+  "key": "canva-color",
+  "path": "/home/user/agent-share-hub/src/assets/tool-logos/canva-color.svg",
+  "ok": true,
+  "sha": "c342f20c49"
+ },
+ {
+  "key": "codex-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/codex-color.svg",
+  "ok": true,
+  "sha": "4888b56b24"
+ },
+ {
+  "key": "comfyui-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/comfyui-color.svg",
+  "ok": true,
+  "sha": "acba9f6f77"
+ },
+ {
+  "key": "devin-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/devin-color.svg",
+  "ok": true,
+  "sha": "d635b7f680"
+ },
+ {
+  "key": "elevenlabs",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/elevenlabs.svg",
+  "ok": true,
+  "sha": "a6de4d6e54"
+ },
+ {
+  "key": "figma-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/figma-color.svg",
+  "ok": true,
+  "sha": "d0fdda9729"
+ },
+ {
+  "key": "githubcopilot",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/githubcopilot.svg",
+  "ok": true,
+  "sha": "fb8a6a0364"
+ },
+ {
+  "key": "hermesagent",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/hermesagent.svg",
+  "ok": true,
+  "sha": "a454bfaa34"
+ },
+ {
+  "key": "higgsfield",
+  "path": "/home/user/agent-share-hub/src/assets/tool-logos/higgsfield.svg",
+  "ok": true,
+  "sha": "adfb527f9e"
+ },
+ {
+  "key": "kling-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/kling-color.svg",
+  "ok": true,
+  "sha": "a83518cf50"
+ },
+ {
+  "key": "lovable-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/lovable-color.svg",
+  "ok": true,
+  "sha": "8863adb3ca"
+ },
+ {
+  "key": "make-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/make-color.svg",
+  "ok": true,
+  "sha": "3301c9c412"
+ },
+ {
+  "key": "manus",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/manus.svg",
+  "ok": true,
+  "sha": "33562ed7fb"
+ },
+ {
+  "key": "meta-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/meta-color.svg",
+  "ok": true,
+  "sha": "0598402897"
+ },
+ {
+  "key": "midjourney",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/midjourney.svg",
+  "ok": true,
+  "sha": "f9ac2a8948"
+ },
+ {
+  "key": "n8n-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/n8n-color.svg",
+  "ok": true,
+  "sha": "855d701d89"
+ },
+ {
+  "key": "nanobanana-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/nanobanana-color.svg",
+  "ok": true,
+  "sha": "b72064244f"
+ },
+ {
+  "key": "notebooklm",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/notebooklm.svg",
+  "ok": true,
+  "sha": "85b5b10efe"
+ },
+ {
+  "key": "notion",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/notion.svg",
+  "ok": true,
+  "sha": "57bf9094d7"
+ },
+ {
+  "key": "openclaw-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/openclaw-color.svg",
+  "ok": true,
+  "sha": "4a912914ad"
+ },
+ {
+  "key": "perplexity-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/perplexity-color.svg",
+  "ok": true,
+  "sha": "6c2c35199c"
+ },
+ {
+  "key": "replit-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/replit-color.svg",
+  "ok": true,
+  "sha": "29bacde8a3"
+ },
+ {
+  "key": "sora-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/sora-color.svg",
+  "ok": true,
+  "sha": "ef657c10ab"
+ },
+ {
+  "key": "suno",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/suno.svg",
+  "ok": true,
+  "sha": "d608f54a60"
+ },
+ {
+  "key": "v0",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/v0.svg",
+  "ok": true,
+  "sha": "b4768256e5"
+ },
+ {
+  "key": "zapier-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/zapier-color.svg",
+  "ok": true,
+  "sha": "c2dd6e71dc"
+ },
+ {
+  "key": "cloudflare-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/cloudflare-color.svg",
+  "ok": true,
+  "sha": "da3caaedda"
+ },
+ {
+  "key": "github",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/github.svg",
+  "ok": true,
+  "sha": "ba7b754f1c"
+ },
+ {
+  "key": "mcp",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/mcp.svg",
+  "ok": true,
+  "sha": "3c8e66b334"
+ },
+ {
+  "key": "microsoft-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/microsoft-color.svg",
+  "ok": true,
+  "sha": "4653166de6"
+ },
+ {
+  "key": "ollama",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/ollama.svg",
+  "ok": true,
+  "sha": "9836fe1c35"
+ },
+ {
+  "key": "lmstudio",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/lmstudio.svg",
+  "ok": true,
+  "sha": "775f0c5702"
+ },
+ {
+  "key": "langgraph-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/langgraph-color.svg",
+  "ok": true,
+  "sha": "45c5098e1d"
+ },
+ {
+  "key": "langsmith-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/langsmith-color.svg",
+  "ok": true,
+  "sha": "392c0e4818"
+ },
+ {
+  "key": "crewai-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/crewai-color.svg",
+  "ok": true,
+  "sha": "86bc7bf3d1"
+ },
+ {
+  "key": "vllm-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/vllm-color.svg",
+  "ok": true,
+  "sha": "9b6ae4337c"
+ },
+ {
+  "key": "langfuse-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/langfuse-color.svg",
+  "ok": true,
+  "sha": "a5a14573fd"
+ },
+ {
+  "key": "obsidian-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/obsidian-color.svg",
+  "ok": true,
+  "sha": "6dabb68434"
+ },
+ {
+  "key": "openrouter-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/openrouter-color.svg",
+  "ok": true,
+  "sha": "b3674948ec"
+ },
+ {
+  "key": "kimi-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/kimi-color.svg",
+  "ok": true,
+  "sha": "940b03c1dd"
+ },
+ {
+  "key": "moonshot",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/moonshot.svg",
+  "ok": true,
+  "sha": "9e70442efa"
+ },
+ {
+  "key": "zai",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/zai.svg",
+  "ok": true,
+  "sha": "969e0d82ad"
+ },
+ {
+  "key": "nvidia-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/nvidia-color.svg",
+  "ok": true,
+  "sha": "7d918a6f71"
+ },
+ {
+  "key": "bytedance-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/bytedance-color.svg",
+  "ok": true,
+  "sha": "4e7ed8af05"
+ },
+ {
+  "key": "qwen-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/qwen-color.svg",
+  "ok": true,
+  "sha": "8e6cb3cdec"
+ },
+ {
+  "key": "alibaba-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/alibaba-color.svg",
+  "ok": true,
+  "sha": "10bcd4aa40"
+ },
+ {
+  "key": "minimax-color",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/minimax-color.svg",
+  "ok": true,
+  "sha": "7c210bc800"
+ },
+ {
+  "key": "flux",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/flux.svg",
+  "ok": true,
+  "sha": "760257c382"
+ },
+ {
+  "key": "bfl",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/bfl.svg",
+  "ok": true,
+  "sha": "7d09a25db6"
+ },
+ {
+  "key": "ideogram",
+  "path": "/home/user/agent-share-hub/node_modules/@lobehub/icons-static-svg/icons/ideogram.svg",
+  "ok": true,
+  "sha": "22ad19842c"
+ }
+]
