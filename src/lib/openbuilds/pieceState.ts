@@ -11,6 +11,7 @@ import { currentUserId, type BuildComment } from "@/lib/social/types";
 
 import { db, postLayerError, signedOut, unique } from "./types";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
+import { savedIds } from "./pending";
 
 /** `"<post id>:<position>"`: one attachment of one post. */
 export const attachmentKey = (postId: string, position: number): string => `${postId}:${position}`;
@@ -94,7 +95,7 @@ const missingColumn = (error: unknown): boolean => {
 
 /** The two columns, read by name for the posts of a page. A missing column is "not applied", never an error. One read each, together. */
 export async function readPieceState(postIds: readonly string[]): Promise<PieceState> {
-  const ids = unique(postIds);
+  const ids = unique(savedIds(postIds));
   if (ids.length === 0) return NO_PIECE_STATE;
   const readPosts = (columns: string) => db.from("openbuild_posts").select(columns).in("id", ids).limit(ids.length);
   const [first, attachments] = await Promise.all([
