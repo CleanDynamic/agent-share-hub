@@ -1,0 +1,73 @@
+# MC-03: the conformance baseline for the connector, run with
+# @modelcontextprotocol/conformance@0.2.0 against conformance/serve.ts at
+# --spec-version 2025-11-25 and --spec-version 2026-07-28 (see serve.ts).
+#
+# Every entry is a check the connector cannot or must not pass, with the reason.
+# Nothing here excuses a protocol fault: discovery, the header checks (14 of
+# 14), caching (8 of 8), tools-list, prompts-list, resources-list, ping,
+# initialize, the stateless lifecycle's own checks and the rebinding refusal
+# all pass. A scenario that starts passing fails the run until its entry goes.
+server:
+  # The scenarios below call the framework's diagnostic fixtures
+  # (test_simple_text, test_image_content, test_prompt_with_arguments,
+  # test://static-text, test_missing_capability and the rest). The connector
+  # is not the "everything" server and will not carry test tools in its
+  # catalog, so each check reports "not found" or "not testable".
+  - completion-complete
+  - tools-call-simple-text
+  - tools-call-image
+  - tools-call-audio
+  - tools-call-embedded-resource
+  - tools-call-mixed-content
+  - tools-call-error
+  - tools-call-with-progress
+  - tools-call-with-logging
+  - tools-call-sampling
+  - tools-call-elicitation
+  - elicitation-sep1034-defaults
+  - elicitation-sep1330-enums
+  - resources-read-text
+  - resources-read-binary
+  - resources-templates-read
+  - prompts-get-simple
+  - prompts-get-with-args
+  - prompts-get-embedded-resource
+  - prompts-get-with-image
+  - input-required-result-basic-elicitation
+  - input-required-result-basic-sampling
+  - input-required-result-basic-list-roots
+  - input-required-result-request-state
+  - input-required-result-multiple-input-requests
+  - input-required-result-multi-round
+  - input-required-result-non-tool-request
+  - input-required-result-result-type
+  - input-required-result-tampered-state
+  - input-required-result-capability-check
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-missing-capability-http-400
+  - server-stateless:sep-2575-http-server-no-independent-requests-on-stream
+  - server-stateless:sep-2575-server-no-log-without-loglevel
+  # No tool carries x-mcp-header: nothing a builder sends belongs in an
+  # infrastructure-visible header (research 01, 1.4).
+  - http-custom-header-server-validation
+  # Logging and resource subscriptions are not offered: logging is deprecated
+  # on 2026-07-28 and new servers are told not to adopt it (research 01, 1.8).
+  - logging-set-level
+  - resources-subscribe
+  - resources-unsubscribe
+  # The Origin check allows the site's own origins (_shared/origins.ts) and
+  # refuses every other one with 403, localhost included. The rebinding half
+  # of this scenario (an evil Origin refused) passes.
+  - dns-rebinding-protection:localhost-host-valid-accepted
+  # Warnings (SHOULD), which a baseline run counts as failures:
+  # - one server per request and no protocol session, so a 2025-era SSE
+  #   session check has no session to find;
+  - server-sse-multiple-streams:server-sse-multiple-streams-session
+  # - the SDK advertises listChanged, but the catalog only changes on a deploy,
+  #   never while a client listens, so no notification is sent (Questions);
+  - server-stateless:sep-2575-server-sends-prompts-list-changed-on-subscription
+  - server-stateless:sep-2575-server-sends-tools-list-changed-on-subscription
+  # - these two call the fixture tool test_input_required_result_elicitation,
+  #   as the scenarios above do; no tool here asks for input mid-call.
+  - input-required-result-missing-input-response:sep-2322-missing-response-rerequests
+  - input-required-result-ignore-extra-params:sep-2322-ignore-unexpected-params
