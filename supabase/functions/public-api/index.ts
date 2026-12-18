@@ -1,13 +1,20 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders as corsFor } from "../_shared/cors.ts";
+import { clientIp, RATE_RULES, withinLimitFor } from "../_shared/rateLimit.ts";
+import { databaseRateStore } from "../_shared/rateLimitStore.ts";
 
 // A public read: every origin may read the answer.
 const OPEN = { open: true, methods: "GET, OPTIONS" } as const;
 
-// Simple in-memory rate limiter
+// MC-02: the limit that holds is the database's (RATE_RULES["public-api"], per caller address, counted by
+// edge_rate_limits across every instance). The map below is only load shedding: one instance refusing a flood before
+// it reaches the database. It is per instance and forgets on a cold start, so it is never the limit.
+const store = databaseRateStore();
+const SHED_PER_MINUTE = 300;
+
 const ipCounts = new Map<string, { count: number; resetAt: number }>();
-function rateLimit(ip: string, max = 60): boolean {
+function rateLimit(ip: string, max = SHED_PER_MINUTE): boolean {
   const now = Date.now();
   const entry = ipCounts.get(ip);
   if (!entry || now > entry.resetAt) {
@@ -26,10 +33,12 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const ip = req.headers.get("x-forwarded-for") || "unknown";
-  if (!rateLimit(ip)) {
+  // The address the platform saw (cf-connecting-ip first), not a header the caller writes.
+  const ip = clientIp(req);
+  const rule = RATE_RULES["public-api"];
+  if (!rateLimit(ip) || !(await withinLimitFor("public-api", ip, rule, store))) {
     return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": String(rule.windowSeconds) },
       status: 429,
     });
   }

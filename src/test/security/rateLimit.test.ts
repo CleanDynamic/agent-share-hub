@@ -96,3 +96,20 @@ describe("G10: generate-ai-pdf is limited per address", () => {
     expect(code.indexOf("getCaller(req)")).toBeGreaterThan(code.indexOf("if (limited) return limited;"));
   });
 });
+
+describe("MC-02: public-api is limited per address in the database", () => {
+  it("allows 60 a minute", () => {
+    expect(RATE_RULES["public-api"]).toEqual({ limit: 60, windowSeconds: 60 });
+  });
+
+  it("counts in the database store before it reads anything, by the platform's address, and keeps the map only as load shedding", () => {
+    const code = source("public-api");
+    expect(code).toMatch(/const store = databaseRateStore\(\);/);
+    const check = code.indexOf('withinLimitFor("public-api", ip, rule, store)');
+    expect(check).toBeGreaterThan(-1);
+    expect(code.indexOf("const ip = clientIp(req);")).toBeGreaterThan(-1);
+    expect(code).not.toMatch(/req\.headers\.get\("x-forwarded-for"\)/);
+    expect(code.indexOf("createClient(")).toBeGreaterThan(check);
+    expect(code).toMatch(/"Retry-After": String\(rule\.windowSeconds\)/);
+  });
+});

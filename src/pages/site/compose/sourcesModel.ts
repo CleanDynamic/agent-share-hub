@@ -17,6 +17,7 @@ import { attachmentOwners, FILE_TYPE, groupKey, groupKind, madeByOf, plainPrevie
 import { detectExportSource } from "@/lib/build/lovable";
 import { goalLine, toolLabel } from "@/lib/build/making";
 import type { SessionSummary, UnfinishedSession } from "@/lib/build/sessions";
+import { isArriving } from "@/lib/build/sessions";
 import { matchesProjectFile, toolFor, toolName } from "@/lib/tools/registry";
 import { isSetupPayload } from "@/lib/build/setup";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
@@ -441,7 +442,7 @@ export function unfinishedSources(list: readonly UnfinishedSession[], now: numbe
   for (const item of list) {
     const label = sessionSource({ modelName: null, client: item.client });
     const sent = shortDate(item.createdAt) || sessionDate(item.createdAt, now);
-    if (item.status === "open" || item.status === "assembling") arriving.push({ id: item.id, label, line: sent ? `Sent ${sent}` : "Sent" });
+    if (isArriving(item.status)) arriving.push({ id: item.id, label, line: sent ? `Sent ${sent}` : "Sent" });
     else didntFinish.push({ id: item.id, label, line: item.reason ?? "It didn't finish." });
   }
   return { arriving, didntFinish };

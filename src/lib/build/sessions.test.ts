@@ -289,7 +289,10 @@ describe("listUnfinishedSessions", () => {
       ],
     });
     const list = await listUnfinishedSessions();
-    expect(callOf("in")?.args).toEqual(["status", ["open", "assembling", "failed", "duplicate"]]);
+    expect(callOf("in")?.args).toEqual([
+      "status",
+      ["open", "assembling", "waiting_for_chunks", "sealed", "processing", "failed_retryable", "failed", "duplicate", "quarantined"],
+    ]);
     expect(callOf("order")?.args).toEqual(["created_at", { ascending: false }]);
     expect(list.map((item) => [item.id, item.reason])).toEqual([
       ["a", undefined],
@@ -302,6 +305,8 @@ describe("listUnfinishedSessions", () => {
     expect(unfinishedReason("failed", null)).toBe("It couldn't be read.");
     expect(unfinishedReason("failed", "x".repeat(300))).toHaveLength(120);
     expect(unfinishedReason("open", "ignored")).toBeUndefined();
+    expect(unfinishedReason("quarantined", "ignored")).toBe("It couldn't be read after three tries.");
+    expect(unfinishedReason("failed_retryable", "ignored")).toBeUndefined();
   });
 });
 
