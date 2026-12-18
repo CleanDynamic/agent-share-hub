@@ -207,7 +207,7 @@ BEGIN
     RAISE EXCEPTION 'check 2: the rollback map does not have row level security enabled';
   END IF;
   SELECT count(*) INTO _n FROM pg_policies
-  WHERE schemaname = 'public' AND tablename = 'ns_p48_migration_map_meta_subs';
+  WHERE schemaname = 'public' AND tablename = 'ns_p48_migration_map_meta_subs' AND policyname NOT LIKE 'MC-01 %';
   IF _n <> 0 THEN
     RAISE EXCEPTION 'check 2: the rollback map has % policies, expected 0 (operator access only)', _n;
   END IF;

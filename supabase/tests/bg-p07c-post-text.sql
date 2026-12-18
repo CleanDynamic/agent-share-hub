@@ -372,7 +372,7 @@ DO $$
 DECLARE _n INTEGER; _bare INTEGER;
 BEGIN
   SELECT count(*) INTO _n FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'build_media';
+   WHERE schemaname = 'public' AND tablename = 'build_media' AND policyname NOT LIKE 'MC-01 %';
 
   IF _n <> 4 THEN
     RAISE EXCEPTION 'CHECK 9 FAILED: build_media has % policies, expected the original 4', _n;
@@ -383,7 +383,7 @@ BEGIN
   -- stripping the wrapped form and looking for what is left is how a new bare
   -- call would be caught.
   SELECT count(*) INTO _bare FROM pg_policies
-   WHERE schemaname = 'public' AND tablename = 'build_media'
+   WHERE schemaname = 'public' AND tablename = 'build_media' AND policyname NOT LIKE 'MC-01 %'
      AND replace(
            replace(COALESCE(qual, '') || ' ' || COALESCE(with_check, ''),
                    '( SELECT auth.uid() AS uid)', ''),

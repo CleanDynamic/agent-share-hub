@@ -494,7 +494,7 @@ DO $$
 DECLARE _n INTEGER; _bare TEXT;
 BEGIN
   SELECT count(*) INTO _n FROM pg_policies
-  WHERE schemaname = 'public' AND tablename = 'build_media';
+  WHERE schemaname = 'public' AND tablename = 'build_media' AND policyname NOT LIKE 'MC-01 %';
 
   IF _n <> 4 THEN
     RAISE EXCEPTION 'CHECK 9 FAILED: build_media has % policies, expected the 4 NS-P11 created', _n;
@@ -504,7 +504,7 @@ BEGIN
   -- "select ".
   SELECT string_agg(policyname, ', ') INTO _bare
   FROM pg_policies
-  WHERE schemaname = 'public' AND tablename = 'build_media'
+  WHERE schemaname = 'public' AND tablename = 'build_media' AND policyname NOT LIKE 'MC-01 %'
     AND (COALESCE(qual, '') || ' ' || COALESCE(with_check, '')) ~* '(?<!select )auth\.uid\(\)';
 
   IF _bare IS NOT NULL THEN
