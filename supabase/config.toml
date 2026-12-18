@@ -1,16 +1,5 @@
 project_id = "zybdotagjwektucfdkri"
 
-[functions.notify-version-update]
-# SV-01: now true. The function needs a signed-in creator who owns the item, so
-# the gateway rejects an unsigned call before the function runs.
-verify_jwt = true
-
-[functions.check-compatibility-status]
-# Deliberately false. It is run by a schedule, not by a signed-in reader, so it
-# has no user token to check. SV-01: the function itself refuses any call that
-# does not carry the CRON_SECRET secret in the `x-cron-secret` header.
-verify_jwt = false
-
 [functions.import-github-readme]
 # Still false. SV-01: the function only fetches api.github.com, built from a
 # checked github.com address, and refuses any other.
