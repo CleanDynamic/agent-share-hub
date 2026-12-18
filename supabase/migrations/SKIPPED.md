@@ -18,3 +18,7 @@ Whether to drop the XP, badge, streak, challenge, reproduction and bounty data i
 ## Refused by the project's permissions
 
 - `20261222120000_cm11_drop_retired.sql`: tried on 18 December 2026 and refused before running, because the project does not allow changes that remove columns or tables. Optional; the app works without it.
+
+## Replaced by a version that can be applied
+
+- `20261127120000_security_findings.sql`: refused on 18 December 2026 before running, because it holds its own `BEGIN` and `COMMIT` and the migration tool manages the transaction. It also names six tables that don't exist on the live database. Apply `20261225120000_security_findings_live.sql` instead: the same text without `BEGIN`/`COMMIT`, without the policies on the six missing tables, and without section 5 (XP, retired by CS-14).
