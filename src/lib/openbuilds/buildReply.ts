@@ -81,7 +81,7 @@ interface SharedRow {
 export async function sharedInReplyOf(buildId: string, makerId: string): Promise<SharedInReply | null> {
   const response = await db
     .from("post_attachments")
-    .select("post:openbuild_posts!inner(id, root_id, parent_id, author_id, hidden_by, created_at, root:openbuild_posts!openbuild_posts_root_id_fkey(title, body, hidden_by))")
+    .select("post:openbuild_posts!inner(id, root_id, parent_id, author_id, hidden_by, created_at, root:root_id(title, body, hidden_by))")
     .eq("build_id", buildId)
     .eq("kind", "build")
     .eq("post.author_id", makerId)
