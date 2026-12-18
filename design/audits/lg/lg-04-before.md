@@ -28,7 +28,7 @@
 
 ## Result
 
-- Part 1: `/dev/logos` (`src/pages/dev/LogosBoard.tsx`, dev only). Three lists, grouped as the code groups them: the tool list
+- Part 1: `/dev/logos` (`src/pages/dev/LogosBoard.tsx`, its rows in `logosBoardRows.ts`, dev only). Three lists, grouped as the code groups them: the tool list
   (87 rows, 79 with a logo; the 12 groups of `TOOL_GROUPS` and "Apps and services", then the four runtime groups), the model
   makers (25 rows, 24 with a logo) and Tools and stack (154 values, 142 with a logo, under its 8 headings). Each row: the logo
   at 16 and 20 through `ModelMark` (`mark`), the name, the key. Rows with no logo come last in their list under "8 tools with no

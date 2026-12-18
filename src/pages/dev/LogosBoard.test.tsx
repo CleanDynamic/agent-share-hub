@@ -8,7 +8,8 @@ import { STACK_VALUES } from "@/lib/classify/taxonomy";
 import { LABS } from "@/lib/models/registry";
 import { TOOLS } from "@/lib/tools/registry";
 
-import LogosBoard, { boardLists, missingHeading } from "./LogosBoard";
+import LogosBoard from "./LogosBoard";
+import { boardLists, missingHeading } from "./logosBoardRows";
 
 afterEach(cleanup);
 
