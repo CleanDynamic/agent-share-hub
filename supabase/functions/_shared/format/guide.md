@@ -108,6 +108,224 @@ A key names a session, a step, a piece or a setup item. Keys are unique in the d
 
 An input is a link, never a copy. A piece sent with a later step that repeats an earlier piece is an error: link to the earlier one.
 
+## Classification
+
+`classification` says what was built (`built`), how (`method`), how much the AI did on its own (`autonomy`, one value) and with what (`stack`). Each value is an id from the lists below, written as a value: `{ "value": "applications.n8n", "source": "ai_written" }`.
+
+Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label is accepted too, and the checker turns it into its id, matching the whole label in any letter case. When a label matches no value, or more than one ("Claude" is both the app, `ai-applications.claude`, and the model, `models.claude`), the checker lists it as a gap: write the id instead. The same lists are in `classification.json`.
+
+<!-- classification ids: written by scripts/format-files.mjs from classification.json -->
+
+#### What was built (`built`)
+
+| id | label |
+| --- | --- |
+| `web-app` | Web app |
+| `mobile-app` | Mobile app |
+| `browser-extension` | Browser extension |
+| `api-or-service` | API or service |
+| `script-or-tool` | Script or tool |
+| `game` | Game |
+| `chatbot-or-assistant` | Chatbot or assistant |
+| `configured-assistant` | Configured assistant |
+| `autonomous-agent` | Autonomous agent |
+| `multi-agent-system` | Multi-agent system |
+| `ai-feature-in-a-product` | AI feature in a product |
+| `mcp-server` | MCP server |
+| `automation-workflow` | Automation workflow |
+| `fine-tuned-model` | Fine-tuned model |
+| `dataset` | Dataset |
+| `evaluation-suite` | Evaluation suite |
+| `document-or-report` | Document or report |
+| `presentation` | Presentation |
+| `image-set` | Image set |
+| `video` | Video |
+| `audio` | Audio |
+| `spreadsheet-or-data-model` | Spreadsheet or data model |
+| `prompt-library` | Prompt library |
+
+#### Build method (`method`)
+
+| id | label |
+| --- | --- |
+| `chat-assistant` | Chat assistant |
+| `app-builder` | App builder |
+| `ai-coding-agent` | AI coding agent |
+| `automation-platform` | Automation platform |
+| `agent-framework` | Agent framework |
+| `direct-api` | Direct API |
+| `local-models` | Local models |
+| `notebook` | Notebook |
+
+#### Autonomy (`autonomy`)
+
+| id | label |
+| --- | --- |
+| `you-do-each-step` | You do each step |
+| `ai-suggests-and-you-approve` | AI suggests and you approve |
+| `ai-acts-with-approval-gates` | AI acts with approval gates |
+| `fully-autonomous` | Fully autonomous |
+
+#### Tools and stack (`stack`)
+
+| id | label |
+| --- | --- |
+| `ai-applications.chatgpt` | ChatGPT |
+| `ai-applications.claude` | Claude |
+| `ai-applications.gemini` | Gemini |
+| `ai-applications.lovable` | Lovable |
+| `ai-applications.cursor` | Cursor |
+| `ai-applications.claude-code` | Claude Code |
+| `ai-applications.v0` | v0 |
+| `ai-applications.bolt` | Bolt |
+| `models.claude` | Claude |
+| `models.gpt` | GPT |
+| `models.gemini` | Gemini |
+| `models.llama` | Llama |
+| `models.mistral` | Mistral |
+| `models.qwen` | Qwen |
+| `models.deepseek` | DeepSeek |
+| `models.whisper` | Whisper |
+| `models.stable-diffusion` | Stable Diffusion |
+| `models.flux` | Flux |
+| `languages.python` | Python |
+| `languages.typescript` | TypeScript |
+| `languages.javascript` | JavaScript |
+| `languages.rust` | Rust |
+| `languages.go` | Go |
+| `languages.java` | Java |
+| `languages.kotlin` | Kotlin |
+| `languages.swift` | Swift |
+| `languages.c` | C |
+| `languages.cpp` | C++ |
+| `languages.csharp` | C# |
+| `languages.r` | R |
+| `languages.sql` | SQL |
+| `languages.julia` | Julia |
+| `languages.solidity` | Solidity |
+| `frameworks.react` | React |
+| `frameworks.next-js` | Next.js |
+| `frameworks.vue` | Vue |
+| `frameworks.svelte` | Svelte |
+| `frameworks.react-native` | React Native |
+| `frameworks.flutter` | Flutter |
+| `frameworks.django` | Django |
+| `frameworks.fastapi` | FastAPI |
+| `frameworks.rails` | Rails |
+| `frameworks.laravel` | Laravel |
+| `frameworks.unity` | Unity |
+| `frameworks.unreal-engine` | Unreal Engine |
+| `frameworks.godot` | Godot |
+| `ai-frameworks.pytorch` | PyTorch |
+| `ai-frameworks.tensorflow` | TensorFlow |
+| `ai-frameworks.jax` | JAX |
+| `ai-frameworks.transformers` | Transformers |
+| `ai-frameworks.langchain` | LangChain |
+| `ai-frameworks.langgraph` | LangGraph |
+| `ai-frameworks.llamaindex` | LlamaIndex |
+| `ai-frameworks.dspy` | DSPy |
+| `ai-frameworks.crewai` | CrewAI |
+| `ai-frameworks.ollama` | Ollama |
+| `ai-frameworks.vllm` | vLLM |
+| `data-storage.postgresql` | PostgreSQL |
+| `data-storage.supabase` | Supabase |
+| `data-storage.mongodb` | MongoDB |
+| `data-storage.redis` | Redis |
+| `data-storage.sqlite` | SQLite |
+| `data-storage.duckdb` | DuckDB |
+| `data-storage.bigquery` | BigQuery |
+| `data-storage.snowflake` | Snowflake |
+| `data-storage.pgvector` | pgvector |
+| `data-storage.pinecone` | Pinecone |
+| `data-storage.qdrant` | Qdrant |
+| `cloud.aws` | AWS |
+| `cloud.google-cloud` | Google Cloud |
+| `cloud.azure` | Azure |
+| `cloud.vercel` | Vercel |
+| `cloud.cloudflare` | Cloudflare |
+| `cloud.docker` | Docker |
+| `cloud.kubernetes` | Kubernetes |
+| `cloud.terraform` | Terraform |
+| `cloud.github-actions` | GitHub Actions |
+| `applications.n8n` | n8n |
+| `applications.zapier` | Zapier |
+| `applications.make` | Make |
+| `applications.shopify` | Shopify |
+| `applications.stata` | Stata |
+| `applications.excel` | Excel |
+| `applications.google-classroom` | Google Classroom |
+| `applications.arduino` | Arduino |
+| `applications.raspberry-pi` | Raspberry Pi |
+| `applications.ros-2` | ROS 2 |
+| `applications.cuda` | CUDA |
+| `ai-applications.deepseek` | DeepSeek |
+| `ai-applications.grok` | Grok |
+| `ai-applications.perplexity` | Perplexity |
+| `ai-applications.lm-studio` | LM Studio |
+| `ai-applications.character-ai` | Character.AI |
+| `ai-applications.github-copilot` | GitHub Copilot |
+| `ai-applications.codex` | Codex |
+| `ai-applications.devin-desktop` | Devin Desktop |
+| `ai-applications.antigravity` | Antigravity |
+| `ai-applications.muse-code` | Muse Code |
+| `ai-applications.google-ai-studio` | Google AI Studio |
+| `ai-applications.replit` | Replit |
+| `ai-applications.base44` | Base44 |
+| `ai-applications.manus` | Manus |
+| `ai-applications.openclaw` | OpenClaw |
+| `ai-applications.hermes-agent` | Hermes Agent |
+| `ai-applications.muse` | Muse |
+| `applications.comfyui` | ComfyUI |
+| `ai-applications.midjourney` | Midjourney |
+| `ai-applications.nano-banana` | Nano Banana |
+| `ai-applications.kling` | Kling |
+| `ai-applications.sora` | Sora |
+| `ai-applications.higgsfield` | Higgsfield |
+| `ai-applications.veo` | Veo |
+| `ai-applications.suno` | Suno |
+| `ai-applications.elevenlabs` | ElevenLabs |
+| `ai-applications.notion` | Notion |
+| `ai-applications.gemini-notebook` | Gemini Notebook |
+| `ai-applications.gamma` | Gamma |
+| `ai-applications.figma` | Figma |
+| `ai-applications.canva` | Canva |
+| `applications.gmail` | Gmail |
+| `applications.github` | GitHub |
+| `applications.gitlab` | GitLab |
+| `applications.stripe` | Stripe |
+| `applications.netlify` | Netlify |
+| `applications.slack` | Slack |
+| `applications.google-drive` | Google Drive |
+| `applications.google-sheets` | Google Sheets |
+| `applications.linear` | Linear |
+| `applications.jira` | Jira |
+| `applications.airtable` | Airtable |
+| `applications.twilio` | Twilio |
+| `applications.resend` | Resend |
+| `applications.google-calendar` | Google Calendar |
+| `ai-frameworks.typesafe-jev` | TypeSafe Jev |
+| `ai-frameworks.scaledown-summarize` | ScaleDown Summarize |
+| `ai-frameworks.scaledown-compress` | ScaleDown Compress |
+| `ai-frameworks.scaledown-extract` | ScaleDown Extract |
+| `ai-frameworks.scaledown-classify` | ScaleDown Classify |
+| `ai-frameworks.deep-agents` | LangChain Deep Agents |
+| `ai-frameworks.langsmith` | LangSmith |
+| `applications.llama-cpp` | llama.cpp |
+| `applications.mlx` | MLX |
+| `applications.letta` | Letta |
+| `applications.mem0` | Mem0 |
+| `applications.telegram` | Telegram |
+| `applications.whatsapp` | WhatsApp |
+| `applications.hume` | Hume |
+| `applications.claude-design` | Claude Design |
+| `applications.grafana` | Grafana |
+| `applications.prometheus` | Prometheus |
+| `applications.langfuse` | Langfuse |
+| `applications.obsidian` | Obsidian |
+| `applications.tailscale` | Tailscale |
+| `applications.openrouter` | OpenRouter |
+<!-- end of classification ids -->
+
 ## Gaps
 
 List what the sources do not record in `gaps`, each with `text` and, when it belongs to one place, `where`. Never smooth a gap over. The checker also reports the gaps it can see: a command with no recorded order, a piece with no producing step, no result link, a prompt step with no prompt, a setup with nothing in it, and every rebuilt value.

@@ -1188,7 +1188,8 @@
             "$ref": "#/$defs/Value"
           }
         }
-      }
+      },
+      "description": "Each value is an id from classification.json (\"applications.n8n\"). A whole label (\"n8n\") is accepted and turned into its id; one that matches no value, or more than one, is listed as a gap."
     },
     "Gap": {
       "type": "object",

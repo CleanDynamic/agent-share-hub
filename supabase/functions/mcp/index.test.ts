@@ -3403,7 +3403,7 @@ Deno.test("EX-P19: initialize offers resources and prompts beside the tools", as
   assert(capabilities.prompts, "prompts");
 });
 
-Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's five files, and they are not tools", async () => {
+Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's six files, and they are not tools", async () => {
   const payload = await ask(rpc("resources/list"));
   const resources = (payload.result as { resources: Array<Record<string, unknown>> }).resources;
 
@@ -4095,6 +4095,7 @@ Deno.test("MC-04: get_build_format returns the guide, style, schema and both exa
   assertEquals(out.public_url, FORMAT_PUBLIC_URL);
   assertEquals(out.guide, FORMAT_FILES["guide.md"]);
   assertEquals(out.style, FORMAT_FILES["style.md"]);
+  assertEquals(out.classification, JSON.parse(FORMAT_FILES["classification.json"]));
   assertEquals(out.schema, JSON.parse(FORMAT_FILES["schema.json"]));
   assertEquals(Object.keys(out.examples as Record<string, unknown>), ["iht", "n8n"]);
   // The text carries the files too, for clients that read only text.
@@ -4112,7 +4113,10 @@ Deno.test("MC-04: get_build_format with part returns that file alone", async () 
   const { result } = await call("openbuilds_get_build_format", { part: "guide" });
   const out = result!.structuredContent as Record<string, unknown>;
   assertEquals(out.guide, FORMAT_FILES["guide.md"]);
-  for (const other of ["style", "schema", "examples"]) assertEquals(out[other], undefined, other);
+  for (const other of ["style", "classification", "schema", "examples"]) assertEquals(out[other], undefined, other);
+  const ids = (await call("openbuilds_get_build_format", { part: "classification" })).result!;
+  assertEquals((ids.structuredContent as Record<string, unknown>).classification, JSON.parse(FORMAT_FILES["classification.json"]));
+  assertStringIncludes(text(ids), "applications.n8n");
   const refused = await call("openbuilds_get_build_format", { part: "everything" });
   assert(refused.result?.isError || refused.payload.error, "an unknown part is refused");
 });
@@ -4156,7 +4160,7 @@ Deno.test("MC-04: check_build reports a missing link, a rebuilt prompt, an unkno
   assertEquals(queries.length, 0);
 });
 
-Deno.test("MC-04: the format's five files are resources, read as they are, cached public for an hour", async () => {
+Deno.test("MC-04: the format's six files are resources, read as they are, cached public for an hour", async () => {
   for (const resource of FORMAT_RESOURCES) {
     const uri = FORMAT_RESOURCE_BASE + resource.file;
     const payload = await ask(rpc("resources/read", { uri }));
@@ -4188,4 +4192,53 @@ Deno.test("MC-04: the composed document limits are typed once, and constants.ts 
   assertEquals(constants.MAX_COMPOSED_CHARS, formatLimits.MAX_COMPOSED_CHARS);
   assertEquals(constants.MAX_FILES_PER_DRAFT, formatLimits.MAX_FILES_PER_DRAFT);
   assertEquals([formatLimits.MAX_COMPOSED_CHARS, formatLimits.MAX_FILES_PER_DRAFT], [400_000, 20]);
+});
+
+Deno.test("MC-04: check_build returns the classification as ids, turning a label into its id", async () => {
+  const doc = JSON.parse(FORMAT_FILES["examples/n8n.json"]);
+  doc.classification.stack = [{ value: "n8n", source: "ai_written" }, { value: "Claude", source: "ai_written" }];
+  const { result } = await call("openbuilds_check_build", { document: doc });
+  const out = result!.structuredContent as { classification: { stack: string[]; labels_converted: number }; gaps: Array<{ code: string }> };
+  assertEquals(out.classification.stack, ["applications.n8n"]);
+  assertEquals(out.classification.labels_converted, 1);
+  assert(out.gaps.some((g) => g.code === "classification_ambiguous"));
+  assertStringIncludes(text(result), "1 turned from labels");
+});
+
+Deno.test("MC-04: a document over 400,000 characters is refused after the request is read, with the usual wording", async () => {
+  const doc = JSON.parse(FORMAT_FILES["examples/n8n.json"]);
+  doc.description = { value: `${FORMAT_MARKER} ${"x".repeat(constants.MAX_COMPOSED_CHARS)}`, source: "ai_written" };
+  const chars = JSON.stringify(doc).length;
+  const { result, queries } = await call("openbuilds_check_build", { document: doc });
+  assert(result?.isError, "refused");
+  assertEquals(
+    text(result),
+    `This document is ${chars.toLocaleString("en-GB")} characters; the limit is 400,000. ` +
+      "Link to a piece rather than copying it, and leave long outputs in their sources, then check it again. " +
+      "Nothing was checked or stored.",
+  );
+  assert(!text(result).includes(FORMAT_MARKER));
+  assertEquals(queries.length, 0);
+});
+
+Deno.test("MC-04: a full document in non-English text fits the request cap; the character limit is the rule it meets", async () => {
+  // 390,000 characters of two-byte text: about 780,000 bytes, over the old 512 KiB, under the 2.5 MiB cap.
+  const doc = JSON.parse(FORMAT_FILES["examples/n8n.json"]);
+  const room = constants.MAX_COMPOSED_CHARS - JSON.stringify(doc).length - 1_000;
+  doc.description = { value: "é".repeat(room), source: "ai_written" };
+  const req = rpc("tools/call", { name: "openbuilds_check_build", arguments: { document: doc } });
+  const bytes = (await req.clone().arrayBuffer()).byteLength;
+  assert(bytes > 524_288 && bytes < constants.MAX_REQUEST_BYTES, `${bytes} bytes`);
+  const res = await serveCaller(req, fakeClient(NOTHING).client, CALLER);
+  assertEquals(res.status, 200);
+  const result = (await body(res)).result as ToolResult;
+  assert(!result.isError, "checked, not refused");
+  assertEquals((result.structuredContent as { errors: unknown[] }).errors, []);
+});
+
+Deno.test("MC-04: the request cap is 2.5 MiB, and the character limits stay one number", () => {
+  assertEquals(constants.MAX_REQUEST_BYTES, 2_621_440);
+  assertEquals(constants.MAX_COMPOSED_CHARS, constants.MAX_TOTAL_CHARS);
+  // The worst full document, every character escaped as \\uXXXX, still fits.
+  assert(constants.MAX_COMPOSED_CHARS * 6 < constants.MAX_REQUEST_BYTES);
 });

@@ -10,8 +10,8 @@
 
 export { FORMAT_FILES, FORMAT_SCHEMA } from "./files.ts";
 export type { FormatFileName } from "./files.ts";
-export { checkBuild, PIECE_KINDS, readDocument, STEP_KINDS, VALUE_SOURCES } from "./check.ts";
-export type { CheckCounts, CheckResult, Finding, ValueSource } from "./check.ts";
+export { CLASSIFICATION_FACETS, checkBuild, PIECE_KINDS, readDocument, resolveClassification, STEP_KINDS, VALUE_SOURCES } from "./check.ts";
+export type { CheckCounts, CheckResult, ClassificationFacet, Finding, ResolvedClassification, ValueSource } from "./check.ts";
 export {
   FORMAT_NAME,
   FORMAT_PUBLIC_PATH,

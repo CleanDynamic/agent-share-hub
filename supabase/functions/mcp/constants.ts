@@ -154,11 +154,17 @@ export const IMPORT_LEASE_SECONDS = 90;
 export const MAX_FINISH_ATTEMPTS = 3;
 
 /**
- * Bytes in one request, checked before the JSON is parsed. A chunk of
- * MAX_CHUNK_CHARS characters escaped as \uXXXX is 240,000 bytes; this leaves
- * room for that and the envelope, and no more.
+ * Bytes in one request, checked before the JSON is parsed: 2.5 MiB. It only
+ * stops abuse; the rule people meet is the character limit, counted after the
+ * request is read (MAX_TOTAL_CHARS for an import, MAX_COMPOSED_CHARS for a
+ * composed document). Characters are UTF-16 units, as .length counts them. One
+ * takes up to 3 bytes in UTF-8 (4 for a pair that makes one emoji), and up to
+ * 6 once escaped as \uXXXX inside the JSON-RPC body, so the worst full
+ * document is 400,000 x 6 = 2,400,000 bytes; the cap leaves room for that and
+ * the envelope. MC-04 raised it from 512 KiB, which could not hold a full
+ * document.
  */
-export const MAX_REQUEST_BYTES = 524_288;
+export const MAX_REQUEST_BYTES = 2_621_440;
 
 /** The burst limit per builder and connected tool, counted by public.import_rate_hit. */
 export const IMPORT_BURST_RULES = {

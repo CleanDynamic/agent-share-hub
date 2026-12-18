@@ -12,6 +12,8 @@ import { assert, assertEquals } from "jsr:@std/assert@^1.0.0";
 
 import { checkBuild, FORMAT_FILES, FORMAT_SCHEMA, MAX_COMPOSED_CHARS, PIECE_KINDS, STEP_KINDS, VALUE_SOURCES } from "./index.ts";
 import { KNOWN_KEYWORDS, keywordsIn, type Schema } from "./validate.ts";
+import { resolveClassification } from "./check.ts";
+import { MAX_RAW_TEXT_CHARS } from "../intake/parsers/transcript.ts";
 
 // deno-lint-ignore no-explicit-any -- the tests reach into example documents by their known shape.
 type Doc = Record<string, any>;
@@ -210,4 +212,46 @@ Deno.test("MC-04: the schema is 2020-12, openbuilds-build v1, and names the kind
   assertEquals(schema.$defs.Step.properties.kind.enum, [...STEP_KINDS]);
   assertEquals(schema.$defs.Piece.properties.kind.enum, [...PIECE_KINDS]);
   assertEquals(schema.$defs.Source.enum, [...VALUE_SOURCES]);
+});
+
+// ---- classification: ids stored, labels accepted ----------------------------
+
+const v = (value: string) => ({ value, source: "ai_written" });
+
+Deno.test("MC-04: the examples write classification as ids, every one known", () => {
+  for (const name of ["iht", "n8n"] as const) {
+    const { classification, gaps } = checkBuild(example(name));
+    assertEquals(classification.labels_converted, 0, name);
+    assert(!gaps.some((g) => g.code.startsWith("classification_")), name);
+    const doc = example(name);
+    assertEquals(classification.stack, doc.classification.stack.map((x: Doc) => x.value), name);
+    assertEquals(classification.autonomy, doc.classification.autonomy.value, name);
+  }
+});
+
+Deno.test("MC-04: a label is accepted and turned into its id, in any letter case", () => {
+  const doc = example("n8n");
+  doc.classification = { built: [v("automation workflow")], method: [v("Automation platform")], autonomy: v("FULLY AUTONOMOUS"), stack: [v("n8n"), v("Google Sheets"), v("applications.gmail")] };
+  const { classification, gaps, errors } = checkBuild(doc);
+  assertEquals(errors, []);
+  assertEquals(classification, { built: ["automation-workflow"], method: ["automation-platform"], autonomy: "fully-autonomous", stack: ["applications.n8n", "applications.google-sheets", "applications.gmail"], labels_converted: 5 });
+  assert(!gaps.some((g) => g.code.startsWith("classification_")));
+});
+
+Deno.test("MC-04: a label that matches nothing, or more than one value, is a gap, and is left out of the ids", () => {
+  const doc = example("n8n");
+  doc.classification = { stack: [v("Claude"), v(`Microsoft 365 ${MARKER}`), v("applications.n8n")] };
+  const result = checkBuild(doc);
+  assertEquals(result.classification.stack, ["applications.n8n"]);
+  const ambiguous = result.gaps.find((g) => g.code === "classification_ambiguous")!;
+  assertEquals(ambiguous.path, "/classification/stack/0");
+  assert(ambiguous.message.includes("ai-applications.claude") && ambiguous.message.includes("models.claude"), "names the ids to choose from");
+  assertEquals(result.gaps.find((g) => g.code === "classification_unmatched")?.path, "/classification/stack/1");
+  assert(!JSON.stringify(result).includes(MARKER), "never repeats what was written");
+  assertEquals(resolveClassification("stack", "ai-applications.claude"), { id: "ai-applications.claude", fromLabel: false });
+});
+
+Deno.test("MC-04: the composed document limit is the intake's own, 400,000 characters", () => {
+  assertEquals(MAX_COMPOSED_CHARS, MAX_RAW_TEXT_CHARS);
+  assertEquals(MAX_COMPOSED_CHARS, 400_000);
 });

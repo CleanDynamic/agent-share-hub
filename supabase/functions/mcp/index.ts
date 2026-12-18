@@ -174,6 +174,7 @@ import {
   MAX_CHUNK_BYTES,
   MAX_CHUNK_CHARS,
   MAX_CHUNKS,
+  MAX_COMPOSED_CHARS,
   MAX_FINISH_ATTEMPTS,
   MAX_HELD_IMPORT_BYTES,
   MAX_PAGE_SIZE,
@@ -208,7 +209,7 @@ import {
   FORMAT_RESULT_MAX_CHARS,
   GET_BUILD_FORMAT_DESCRIPTION,
 } from "./format.ts";
-import { checkBuild, FORMAT_FILES, FORMAT_NAME, FORMAT_SCHEMA, FORMAT_VERSION } from "../_shared/format/index.ts";
+import { checkBuild, FORMAT_FILES, FORMAT_NAME, FORMAT_SCHEMA, FORMAT_VERSION, readDocument } from "../_shared/format/index.ts";
 import type { CheckResult } from "../_shared/format/index.ts";
 import { createMonitor, errorFacts, failureLine, FinishCall, traceFrom } from "./monitor.ts";
 import {
@@ -617,6 +618,16 @@ function errTotalExceeded(projected: number): string {
     `file and drop it on ${IMPORT_URL}, which has no such limit.`;
 }
 
+/**
+ * MC-04: a composed document over the character limit, counted after the
+ * request is read. The request's byte cap only stops abuse; this is the rule.
+ */
+function errDocumentTooLarge(chars: number): string {
+  return `This document is ${fmt(chars)} characters; the limit is ${fmt(MAX_COMPOSED_CHARS)}. ` +
+    "Link to a piece rather than copying it, and leave long outputs in their sources, then check it again. " +
+    "Nothing was checked or stored.";
+}
+
 function errChunksMissing(missing: number[], declared: number): string {
   const one = missing.length === 1;
   return `Chunk${one ? "" : "s"} ${listNumbers(missing)} ${one ? "is" : "are"} missing; ` +
@@ -773,14 +784,14 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 
 /** The parts get_build_format can answer with. */
-const FORMAT_PARTS = ["all", "guide", "style", "schema", "examples"] as const;
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples"] as const;
 
 const GetBuildFormatInput = z
   .object({
     part: z
       .enum(FORMAT_PARTS)
       .default("all")
-      .describe('Which file to return: "all" (the default), "guide", "style", "schema" or "examples", e.g. "guide".'),
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema" or "examples", e.g. "guide".'),
   })
   .strict();
 
@@ -788,9 +799,13 @@ const GetBuildFormatOutput = z.object({
   format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
   version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
   public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
-  resources: z.array(z.string()).describe(`The resource URIs of the five files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the six files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
   guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
   style: z.string().optional().describe("style.md: the house rules for a composed build."),
+  classification: z
+    .record(z.string(), z.array(z.object({ id: z.string(), label: z.string() })))
+    .optional()
+    .describe('classification.json: the ids a classification names, by facet, each with its label, e.g. { "id": "applications.n8n", "label": "n8n" }.'),
   schema: z.record(z.string(), z.unknown()).optional().describe("schema.json: the format as JSON Schema 2020-12."),
   examples: z
     .record(z.string(), z.record(z.string(), z.unknown()))
@@ -835,9 +850,18 @@ const CheckBuildOutput = z.object({
   size: z
     .object({ chars: z.number().int(), max_chars: z.number().int(), files: z.number().int(), max_files: z.number().int() })
     .describe("The document's size and files against the limits."),
+  classification: z
+    .object({
+      built: z.array(z.string()),
+      method: z.array(z.string()),
+      autonomy: z.string().nullable(),
+      stack: z.array(z.string()),
+      labels_converted: z.number().int().describe("Values written as labels and turned into their ids, e.g. 2."),
+    })
+    .describe('The classification as ids, what is stored, e.g. { "stack": ["applications.n8n"] }. A value that matched no id, or more than one, is a gap and is left out.'),
 });
 
-/** The five files as get_build_format returns them, for one part or all. */
+/** The six files as get_build_format returns them, for one part or all. */
 function formatReply(part: (typeof FORMAT_PARTS)[number]) {
   const want = (p: (typeof FORMAT_PARTS)[number]) => part === "all" || part === p;
   const output: Record<string, unknown> = {
@@ -854,6 +878,11 @@ function formatReply(part: (typeof FORMAT_PARTS)[number]) {
   if (want("style")) {
     output.style = FORMAT_FILES["style.md"];
     text.push("", FORMAT_FILES["style.md"]);
+  }
+  if (want("classification")) {
+    output.classification = JSON.parse(FORMAT_FILES["classification.json"]);
+    // In "all", the guide already carries every id with its label; the file itself is for asking by part.
+    if (part === "classification") text.push("", "## classification.json", "", "```json", FORMAT_FILES["classification.json"].trimEnd(), "```");
   }
   if (want("schema")) {
     output.schema = FORMAT_SCHEMA;
@@ -885,6 +914,11 @@ function checkReceipt(result: CheckResult): string {
       `${plural(result.counts.values, "value")}${bySource ? ` (${bySource})` : ""}`,
     `${fmt(result.size.chars)} of ${fmt(result.size.max_chars)} characters · ${plural(result.size.files, "file")} of ${fmt(result.size.max_files)}`,
   ];
+  const ids = result.classification;
+  const classified = ids.built.length + ids.method.length + ids.stack.length + (ids.autonomy ? 1 : 0);
+  if (classified) {
+    lines.push(`Classification: ${plural(classified, "id")}${ids.labels_converted ? `, ${fmt(ids.labels_converted)} turned from labels` : ""}.`);
+  }
   if (result.secrets.length) {
     lines.push(`Secrets: ${result.secrets.map((s) => `${s.count} ${s.kind}`).join(", ")}. Take them out; they are never stored.`);
   }
@@ -2221,6 +2255,9 @@ export function buildServer(
       annotations: readOnly,
     },
     guard("openbuilds_check_build", async ({ document }) => {
+      // Characters, counted once the request is read: the rule a builder meets.
+      const { chars } = readDocument(document);
+      if (chars > MAX_COMPOSED_CHARS) return fail(errDocumentTooLarge(chars));
       const result = checkBuild(document);
       return ok(checkReceipt(result), result as unknown as Record<string, unknown>);
     }),
@@ -3039,7 +3076,7 @@ export function buildServer(
   );
 
   // --- the build format's files (MC-04) --------------------------------------
-  // The same five files get_build_format returns, one resource each, cached
+  // The same six files get_build_format returns, one resource each, cached
   // "public" for an hour: they are the same for every caller and public on
   // the site. Nothing is read from the database.
   for (const resource of FORMAT_RESOURCES) {

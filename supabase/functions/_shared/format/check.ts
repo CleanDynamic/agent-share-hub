@@ -18,7 +18,7 @@
 // =============================================================================
 
 import { redactSecrets } from "../redact/index.ts";
-import { FORMAT_SCHEMA } from "./files.ts";
+import { FORMAT_FILES, FORMAT_SCHEMA } from "./files.ts";
 import { FORMAT_NAME, FORMAT_VERSIONS_READ, MAX_COMPOSED_CHARS, MAX_FILES_PER_DRAFT } from "./limits.ts";
 import { type Json, type Schema, validateJson } from "./validate.ts";
 
@@ -34,6 +34,47 @@ export const PIECE_KINDS = ["code", "file", "tool", "agent", "team", "decision",
 
 /** Words a model reaches for when it makes an output a step. Each is an output, never a step. */
 const OUTPUT_WORDS = new Set<string>([...PIECE_KINDS.filter((k) => k !== "command"), "plan", "workflow", "output", "result", "document", "image"]);
+
+/** The facets a document's classification carries. `autonomy` is one value; the rest are lists. */
+export const CLASSIFICATION_FACETS = ["built", "method", "autonomy", "stack"] as const;
+export type ClassificationFacet = (typeof CLASSIFICATION_FACETS)[number];
+
+/** classification.json: the taxonomy's selectable ids and labels, written from src/lib/classify/taxonomy.ts. */
+const CLASSIFICATION_IDS = JSON.parse(FORMAT_FILES["classification.json"]) as Record<ClassificationFacet, { id: string; label: string }[]>;
+
+/** Per facet: every id, and every label (lower case, trimmed) to the ids that carry it. */
+const CLASSIFICATION_INDEX = Object.fromEntries(
+  CLASSIFICATION_FACETS.map((facet) => {
+    const labels = new Map<string, string[]>();
+    for (const { id, label } of CLASSIFICATION_IDS[facet]) {
+      const key = label.trim().toLowerCase();
+      labels.set(key, [...(labels.get(key) ?? []), id]);
+    }
+    return [facet, { ids: new Set(CLASSIFICATION_IDS[facet].map((v) => v.id)), labels }];
+  }),
+) as Record<ClassificationFacet, { ids: Set<string>; labels: Map<string, string[]> }>;
+
+/** An id or a label, as a facet's id: the id itself, the one id a whole label names, or why there is none. */
+export function resolveClassification(
+  facet: ClassificationFacet,
+  written: string,
+): { id: string; fromLabel: boolean } | { unmatched: true } | { ambiguous: string[] } {
+  const index = CLASSIFICATION_INDEX[facet];
+  if (index.ids.has(written)) return { id: written, fromLabel: false };
+  const ids = index.labels.get(written.trim().toLowerCase()) ?? [];
+  if (ids.length === 1) return { id: ids[0], fromLabel: true };
+  return ids.length === 0 ? { unmatched: true } : { ambiguous: ids };
+}
+
+/** A document's classification as ids: what gets stored. Labels are turned into their ids; what matches none is left out. */
+export interface ResolvedClassification {
+  built: string[];
+  method: string[];
+  autonomy: string | null;
+  stack: string[];
+  /** How many values were written as labels and turned into ids. */
+  labels_converted: number;
+}
 
 export interface Finding {
   code: string;
@@ -58,6 +99,7 @@ export interface CheckResult {
   counts: CheckCounts;
   secrets: { kind: string; count: number }[];
   size: { chars: number; max_chars: number; files: number; max_files: number };
+  classification: ResolvedClassification;
 }
 
 type Obj = Record<string, Json>;
@@ -126,6 +168,7 @@ export function checkBuild(input: unknown): CheckResult {
   const by_source = Object.fromEntries(VALUE_SOURCES.map((s) => [s, 0])) as Record<ValueSource, number>;
   const counts: CheckCounts = { values: 0, by_source, sessions: 0, steps: 0, pieces: 0, commands: 0, declared_gaps: 0 };
   const secretCounts = new Map<string, number>();
+  const classification: ResolvedClassification = { built: [], method: [], autonomy: null, stack: [], labels_converted: 0 };
 
   const { doc, chars, error } = readDocument(input);
   let files = 0;
@@ -135,6 +178,7 @@ export function checkBuild(input: unknown): CheckResult {
     counts,
     secrets: [...secretCounts].map(([kind, count]) => ({ kind, count })),
     size: { chars, max_chars: MAX_COMPOSED_CHARS, files, max_files: MAX_FILES_PER_DRAFT },
+    classification,
   });
   const err = (code: string, path: string, message: string) => errors.push({ code, path, message });
   const gap = (code: string, path: string, message: string) => gaps.push({ code, path, message });
@@ -337,6 +381,27 @@ export function checkBuild(input: unknown): CheckResult {
     });
     walkPieces(list(session.pieces), `/sessions/${s}/pieces`);
   });
+
+  // ---- classification: ids are stored; a label is turned into its id -------
+  // The ids named in a message are the taxonomy's own, never the document's text.
+  const cls = isObj(doc.classification) ? doc.classification : null;
+  for (const facet of CLASSIFICATION_FACETS) {
+    const written = facet === "autonomy" ? (cls?.autonomy !== undefined ? [cls.autonomy] : []) : list(cls?.[facet]);
+    written.forEach((value, i) => {
+      const path = facet === "autonomy" ? "/classification/autonomy" : `/classification/${facet}/${i}`;
+      if (!isValue(value) || typeof value.value !== "string") return;
+      const found = resolveClassification(facet, value.value);
+      if ("id" in found) {
+        if (found.fromLabel) classification.labels_converted += 1;
+        if (facet === "autonomy") classification.autonomy = found.id;
+        else if (!classification[facet].includes(found.id)) classification[facet].push(found.id);
+      } else if ("ambiguous" in found) {
+        gap("classification_ambiguous", path, `This label names more than one ${facet} value: ${found.ambiguous.join(", ")}. Write the id.`);
+      } else {
+        gap("classification_unmatched", path, `This matches no ${facet} value. Write an id from the guide's table or classification.json, or leave it out.`);
+      }
+    });
+  }
 
   // ---- size ---------------------------------------------------------------
   if (chars > MAX_COMPOSED_CHARS) err("too_large", "", `The document is ${chars.toLocaleString("en-GB")} characters; the limit is ${MAX_COMPOSED_CHARS.toLocaleString("en-GB")}. Send the rest as a second draft.`);

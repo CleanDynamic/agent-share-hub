@@ -3,7 +3,9 @@
 //
 //   node scripts/format-files.mjs
 //
-// It writes two things, and src/test/buildFormat.test.ts fails when either differs from the files:
+// It writes three things, and src/test/buildFormat.test.ts fails when any differs from the files:
+// - the table of classification ids in guide.md, between its two markers, from classification.json (which that test
+//   writes from the site's taxonomy);
 // - _shared/format/files.ts, the files as strings, because Lovable bundles an edge function's TypeScript and nothing says
 //   it carries a .md or .json file beside it;
 // - public/format/openbuilds-build/v1/, the same files served on the site, so any AI can read them.
@@ -13,7 +15,25 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FORMAT = join(root, "supabase/functions/_shared/format");
-export const FORMAT_FILE_NAMES = ["schema.json", "guide.md", "style.md", "examples/iht.json", "examples/n8n.json"];
+export const FORMAT_FILE_NAMES = ["schema.json", "guide.md", "style.md", "classification.json", "examples/iht.json", "examples/n8n.json"];
+
+const TABLE_START = "<!-- classification ids: written by scripts/format-files.mjs from classification.json -->";
+const TABLE_END = "<!-- end of classification ids -->";
+const FACET_HEADINGS = { built: "What was built (`built`)", method: "Build method (`method`)", autonomy: "Autonomy (`autonomy`)", stack: "Tools and stack (`stack`)" };
+
+/** guide.md with its table of ids written from classification.json, each id with its label beside it. */
+export function withClassificationTable(guide, classification) {
+  const start = guide.indexOf(TABLE_START);
+  const end = guide.indexOf(TABLE_END);
+  if (start < 0 || end < start) throw new Error("guide.md has lost its classification markers");
+  const lines = [TABLE_START, ""];
+  for (const [facet, heading] of Object.entries(FACET_HEADINGS)) {
+    lines.push(`#### ${heading}`, "", "| id | label |", "| --- | --- |");
+    for (const { id, label } of classification[facet]) lines.push(`| \`${id}\` | ${label} |`);
+    lines.push("");
+  }
+  return guide.slice(0, start) + lines.join("\n") + guide.slice(end);
+}
 const PUBLIC = join(root, "public/format/openbuilds-build/v1");
 
 export function filesModule(read = (name) => readFileSync(join(FORMAT, name), "utf8")) {
@@ -36,6 +56,9 @@ export function filesModule(read = (name) => readFileSync(join(FORMAT, name), "u
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const guidePath = join(FORMAT, "guide.md");
+  const classification = JSON.parse(readFileSync(join(FORMAT, "classification.json"), "utf8"));
+  writeFileSync(guidePath, withClassificationTable(readFileSync(guidePath, "utf8"), classification));
   writeFileSync(join(FORMAT, "files.ts"), filesModule());
   for (const name of FORMAT_FILE_NAMES) {
     mkdirSync(dirname(join(PUBLIC, name)), { recursive: true });

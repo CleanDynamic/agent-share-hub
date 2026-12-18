@@ -7,6 +7,8 @@
 // limits ("Limits, starting values").
 // =============================================================================
 
+import { MAX_RAW_TEXT_CHARS } from "../intake/parsers/transcript.ts";
+
 /** The format's name, as a document's `format` carries it. */
 export const FORMAT_NAME = "openbuilds-build";
 
@@ -19,8 +21,14 @@ export const FORMAT_VERSIONS_READ: readonly number[] = [FORMAT_VERSION];
 /** Where the format's files are served on the site, under its address. */
 export const FORMAT_PUBLIC_PATH = `/format/${FORMAT_NAME}/v${FORMAT_VERSION}/`;
 
-/** Composed document size, in characters of its JSON. */
-export const MAX_COMPOSED_CHARS = 400_000;
+/**
+ * Composed document size, in characters of its JSON. The same ceiling as every
+ * other text the site takes in (MAX_RAW_TEXT_CHARS, and the connector's
+ * MAX_TOTAL_CHARS), read from the intake's own constant so it cannot drift. It
+ * is counted after the request is read; the request's byte cap
+ * (MAX_REQUEST_BYTES) only stops abuse.
+ */
+export const MAX_COMPOSED_CHARS = MAX_RAW_TEXT_CHARS;
 
 /** Files per draft. */
 export const MAX_FILES_PER_DRAFT = 20;

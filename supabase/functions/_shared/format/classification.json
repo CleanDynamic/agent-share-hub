@@ -1,0 +1,766 @@
+{
+  "built": [
+    {
+      "id": "web-app",
+      "label": "Web app"
+    },
+    {
+      "id": "mobile-app",
+      "label": "Mobile app"
+    },
+    {
+      "id": "browser-extension",
+      "label": "Browser extension"
+    },
+    {
+      "id": "api-or-service",
+      "label": "API or service"
+    },
+    {
+      "id": "script-or-tool",
+      "label": "Script or tool"
+    },
+    {
+      "id": "game",
+      "label": "Game"
+    },
+    {
+      "id": "chatbot-or-assistant",
+      "label": "Chatbot or assistant"
+    },
+    {
+      "id": "configured-assistant",
+      "label": "Configured assistant"
+    },
+    {
+      "id": "autonomous-agent",
+      "label": "Autonomous agent"
+    },
+    {
+      "id": "multi-agent-system",
+      "label": "Multi-agent system"
+    },
+    {
+      "id": "ai-feature-in-a-product",
+      "label": "AI feature in a product"
+    },
+    {
+      "id": "mcp-server",
+      "label": "MCP server"
+    },
+    {
+      "id": "automation-workflow",
+      "label": "Automation workflow"
+    },
+    {
+      "id": "fine-tuned-model",
+      "label": "Fine-tuned model"
+    },
+    {
+      "id": "dataset",
+      "label": "Dataset"
+    },
+    {
+      "id": "evaluation-suite",
+      "label": "Evaluation suite"
+    },
+    {
+      "id": "document-or-report",
+      "label": "Document or report"
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation"
+    },
+    {
+      "id": "image-set",
+      "label": "Image set"
+    },
+    {
+      "id": "video",
+      "label": "Video"
+    },
+    {
+      "id": "audio",
+      "label": "Audio"
+    },
+    {
+      "id": "spreadsheet-or-data-model",
+      "label": "Spreadsheet or data model"
+    },
+    {
+      "id": "prompt-library",
+      "label": "Prompt library"
+    }
+  ],
+  "method": [
+    {
+      "id": "chat-assistant",
+      "label": "Chat assistant"
+    },
+    {
+      "id": "app-builder",
+      "label": "App builder"
+    },
+    {
+      "id": "ai-coding-agent",
+      "label": "AI coding agent"
+    },
+    {
+      "id": "automation-platform",
+      "label": "Automation platform"
+    },
+    {
+      "id": "agent-framework",
+      "label": "Agent framework"
+    },
+    {
+      "id": "direct-api",
+      "label": "Direct API"
+    },
+    {
+      "id": "local-models",
+      "label": "Local models"
+    },
+    {
+      "id": "notebook",
+      "label": "Notebook"
+    }
+  ],
+  "autonomy": [
+    {
+      "id": "you-do-each-step",
+      "label": "You do each step"
+    },
+    {
+      "id": "ai-suggests-and-you-approve",
+      "label": "AI suggests and you approve"
+    },
+    {
+      "id": "ai-acts-with-approval-gates",
+      "label": "AI acts with approval gates"
+    },
+    {
+      "id": "fully-autonomous",
+      "label": "Fully autonomous"
+    }
+  ],
+  "stack": [
+    {
+      "id": "ai-applications.chatgpt",
+      "label": "ChatGPT"
+    },
+    {
+      "id": "ai-applications.claude",
+      "label": "Claude"
+    },
+    {
+      "id": "ai-applications.gemini",
+      "label": "Gemini"
+    },
+    {
+      "id": "ai-applications.lovable",
+      "label": "Lovable"
+    },
+    {
+      "id": "ai-applications.cursor",
+      "label": "Cursor"
+    },
+    {
+      "id": "ai-applications.claude-code",
+      "label": "Claude Code"
+    },
+    {
+      "id": "ai-applications.v0",
+      "label": "v0"
+    },
+    {
+      "id": "ai-applications.bolt",
+      "label": "Bolt"
+    },
+    {
+      "id": "models.claude",
+      "label": "Claude"
+    },
+    {
+      "id": "models.gpt",
+      "label": "GPT"
+    },
+    {
+      "id": "models.gemini",
+      "label": "Gemini"
+    },
+    {
+      "id": "models.llama",
+      "label": "Llama"
+    },
+    {
+      "id": "models.mistral",
+      "label": "Mistral"
+    },
+    {
+      "id": "models.qwen",
+      "label": "Qwen"
+    },
+    {
+      "id": "models.deepseek",
+      "label": "DeepSeek"
+    },
+    {
+      "id": "models.whisper",
+      "label": "Whisper"
+    },
+    {
+      "id": "models.stable-diffusion",
+      "label": "Stable Diffusion"
+    },
+    {
+      "id": "models.flux",
+      "label": "Flux"
+    },
+    {
+      "id": "languages.python",
+      "label": "Python"
+    },
+    {
+      "id": "languages.typescript",
+      "label": "TypeScript"
+    },
+    {
+      "id": "languages.javascript",
+      "label": "JavaScript"
+    },
+    {
+      "id": "languages.rust",
+      "label": "Rust"
+    },
+    {
+      "id": "languages.go",
+      "label": "Go"
+    },
+    {
+      "id": "languages.java",
+      "label": "Java"
+    },
+    {
+      "id": "languages.kotlin",
+      "label": "Kotlin"
+    },
+    {
+      "id": "languages.swift",
+      "label": "Swift"
+    },
+    {
+      "id": "languages.c",
+      "label": "C"
+    },
+    {
+      "id": "languages.cpp",
+      "label": "C++"
+    },
+    {
+      "id": "languages.csharp",
+      "label": "C#"
+    },
+    {
+      "id": "languages.r",
+      "label": "R"
+    },
+    {
+      "id": "languages.sql",
+      "label": "SQL"
+    },
+    {
+      "id": "languages.julia",
+      "label": "Julia"
+    },
+    {
+      "id": "languages.solidity",
+      "label": "Solidity"
+    },
+    {
+      "id": "frameworks.react",
+      "label": "React"
+    },
+    {
+      "id": "frameworks.next-js",
+      "label": "Next.js"
+    },
+    {
+      "id": "frameworks.vue",
+      "label": "Vue"
+    },
+    {
+      "id": "frameworks.svelte",
+      "label": "Svelte"
+    },
+    {
+      "id": "frameworks.react-native",
+      "label": "React Native"
+    },
+    {
+      "id": "frameworks.flutter",
+      "label": "Flutter"
+    },
+    {
+      "id": "frameworks.django",
+      "label": "Django"
+    },
+    {
+      "id": "frameworks.fastapi",
+      "label": "FastAPI"
+    },
+    {
+      "id": "frameworks.rails",
+      "label": "Rails"
+    },
+    {
+      "id": "frameworks.laravel",
+      "label": "Laravel"
+    },
+    {
+      "id": "frameworks.unity",
+      "label": "Unity"
+    },
+    {
+      "id": "frameworks.unreal-engine",
+      "label": "Unreal Engine"
+    },
+    {
+      "id": "frameworks.godot",
+      "label": "Godot"
+    },
+    {
+      "id": "ai-frameworks.pytorch",
+      "label": "PyTorch"
+    },
+    {
+      "id": "ai-frameworks.tensorflow",
+      "label": "TensorFlow"
+    },
+    {
+      "id": "ai-frameworks.jax",
+      "label": "JAX"
+    },
+    {
+      "id": "ai-frameworks.transformers",
+      "label": "Transformers"
+    },
+    {
+      "id": "ai-frameworks.langchain",
+      "label": "LangChain"
+    },
+    {
+      "id": "ai-frameworks.langgraph",
+      "label": "LangGraph"
+    },
+    {
+      "id": "ai-frameworks.llamaindex",
+      "label": "LlamaIndex"
+    },
+    {
+      "id": "ai-frameworks.dspy",
+      "label": "DSPy"
+    },
+    {
+      "id": "ai-frameworks.crewai",
+      "label": "CrewAI"
+    },
+    {
+      "id": "ai-frameworks.ollama",
+      "label": "Ollama"
+    },
+    {
+      "id": "ai-frameworks.vllm",
+      "label": "vLLM"
+    },
+    {
+      "id": "data-storage.postgresql",
+      "label": "PostgreSQL"
+    },
+    {
+      "id": "data-storage.supabase",
+      "label": "Supabase"
+    },
+    {
+      "id": "data-storage.mongodb",
+      "label": "MongoDB"
+    },
+    {
+      "id": "data-storage.redis",
+      "label": "Redis"
+    },
+    {
+      "id": "data-storage.sqlite",
+      "label": "SQLite"
+    },
+    {
+      "id": "data-storage.duckdb",
+      "label": "DuckDB"
+    },
+    {
+      "id": "data-storage.bigquery",
+      "label": "BigQuery"
+    },
+    {
+      "id": "data-storage.snowflake",
+      "label": "Snowflake"
+    },
+    {
+      "id": "data-storage.pgvector",
+      "label": "pgvector"
+    },
+    {
+      "id": "data-storage.pinecone",
+      "label": "Pinecone"
+    },
+    {
+      "id": "data-storage.qdrant",
+      "label": "Qdrant"
+    },
+    {
+      "id": "cloud.aws",
+      "label": "AWS"
+    },
+    {
+      "id": "cloud.google-cloud",
+      "label": "Google Cloud"
+    },
+    {
+      "id": "cloud.azure",
+      "label": "Azure"
+    },
+    {
+      "id": "cloud.vercel",
+      "label": "Vercel"
+    },
+    {
+      "id": "cloud.cloudflare",
+      "label": "Cloudflare"
+    },
+    {
+      "id": "cloud.docker",
+      "label": "Docker"
+    },
+    {
+      "id": "cloud.kubernetes",
+      "label": "Kubernetes"
+    },
+    {
+      "id": "cloud.terraform",
+      "label": "Terraform"
+    },
+    {
+      "id": "cloud.github-actions",
+      "label": "GitHub Actions"
+    },
+    {
+      "id": "applications.n8n",
+      "label": "n8n"
+    },
+    {
+      "id": "applications.zapier",
+      "label": "Zapier"
+    },
+    {
+      "id": "applications.make",
+      "label": "Make"
+    },
+    {
+      "id": "applications.shopify",
+      "label": "Shopify"
+    },
+    {
+      "id": "applications.stata",
+      "label": "Stata"
+    },
+    {
+      "id": "applications.excel",
+      "label": "Excel"
+    },
+    {
+      "id": "applications.google-classroom",
+      "label": "Google Classroom"
+    },
+    {
+      "id": "applications.arduino",
+      "label": "Arduino"
+    },
+    {
+      "id": "applications.raspberry-pi",
+      "label": "Raspberry Pi"
+    },
+    {
+      "id": "applications.ros-2",
+      "label": "ROS 2"
+    },
+    {
+      "id": "applications.cuda",
+      "label": "CUDA"
+    },
+    {
+      "id": "ai-applications.deepseek",
+      "label": "DeepSeek"
+    },
+    {
+      "id": "ai-applications.grok",
+      "label": "Grok"
+    },
+    {
+      "id": "ai-applications.perplexity",
+      "label": "Perplexity"
+    },
+    {
+      "id": "ai-applications.lm-studio",
+      "label": "LM Studio"
+    },
+    {
+      "id": "ai-applications.character-ai",
+      "label": "Character.AI"
+    },
+    {
+      "id": "ai-applications.github-copilot",
+      "label": "GitHub Copilot"
+    },
+    {
+      "id": "ai-applications.codex",
+      "label": "Codex"
+    },
+    {
+      "id": "ai-applications.devin-desktop",
+      "label": "Devin Desktop"
+    },
+    {
+      "id": "ai-applications.antigravity",
+      "label": "Antigravity"
+    },
+    {
+      "id": "ai-applications.muse-code",
+      "label": "Muse Code"
+    },
+    {
+      "id": "ai-applications.google-ai-studio",
+      "label": "Google AI Studio"
+    },
+    {
+      "id": "ai-applications.replit",
+      "label": "Replit"
+    },
+    {
+      "id": "ai-applications.base44",
+      "label": "Base44"
+    },
+    {
+      "id": "ai-applications.manus",
+      "label": "Manus"
+    },
+    {
+      "id": "ai-applications.openclaw",
+      "label": "OpenClaw"
+    },
+    {
+      "id": "ai-applications.hermes-agent",
+      "label": "Hermes Agent"
+    },
+    {
+      "id": "ai-applications.muse",
+      "label": "Muse"
+    },
+    {
+      "id": "applications.comfyui",
+      "label": "ComfyUI"
+    },
+    {
+      "id": "ai-applications.midjourney",
+      "label": "Midjourney"
+    },
+    {
+      "id": "ai-applications.nano-banana",
+      "label": "Nano Banana"
+    },
+    {
+      "id": "ai-applications.kling",
+      "label": "Kling"
+    },
+    {
+      "id": "ai-applications.sora",
+      "label": "Sora"
+    },
+    {
+      "id": "ai-applications.higgsfield",
+      "label": "Higgsfield"
+    },
+    {
+      "id": "ai-applications.veo",
+      "label": "Veo"
+    },
+    {
+      "id": "ai-applications.suno",
+      "label": "Suno"
+    },
+    {
+      "id": "ai-applications.elevenlabs",
+      "label": "ElevenLabs"
+    },
+    {
+      "id": "ai-applications.notion",
+      "label": "Notion"
+    },
+    {
+      "id": "ai-applications.gemini-notebook",
+      "label": "Gemini Notebook"
+    },
+    {
+      "id": "ai-applications.gamma",
+      "label": "Gamma"
+    },
+    {
+      "id": "ai-applications.figma",
+      "label": "Figma"
+    },
+    {
+      "id": "ai-applications.canva",
+      "label": "Canva"
+    },
+    {
+      "id": "applications.gmail",
+      "label": "Gmail"
+    },
+    {
+      "id": "applications.github",
+      "label": "GitHub"
+    },
+    {
+      "id": "applications.gitlab",
+      "label": "GitLab"
+    },
+    {
+      "id": "applications.stripe",
+      "label": "Stripe"
+    },
+    {
+      "id": "applications.netlify",
+      "label": "Netlify"
+    },
+    {
+      "id": "applications.slack",
+      "label": "Slack"
+    },
+    {
+      "id": "applications.google-drive",
+      "label": "Google Drive"
+    },
+    {
+      "id": "applications.google-sheets",
+      "label": "Google Sheets"
+    },
+    {
+      "id": "applications.linear",
+      "label": "Linear"
+    },
+    {
+      "id": "applications.jira",
+      "label": "Jira"
+    },
+    {
+      "id": "applications.airtable",
+      "label": "Airtable"
+    },
+    {
+      "id": "applications.twilio",
+      "label": "Twilio"
+    },
+    {
+      "id": "applications.resend",
+      "label": "Resend"
+    },
+    {
+      "id": "applications.google-calendar",
+      "label": "Google Calendar"
+    },
+    {
+      "id": "ai-frameworks.typesafe-jev",
+      "label": "TypeSafe Jev"
+    },
+    {
+      "id": "ai-frameworks.scaledown-summarize",
+      "label": "ScaleDown Summarize"
+    },
+    {
+      "id": "ai-frameworks.scaledown-compress",
+      "label": "ScaleDown Compress"
+    },
+    {
+      "id": "ai-frameworks.scaledown-extract",
+      "label": "ScaleDown Extract"
+    },
+    {
+      "id": "ai-frameworks.scaledown-classify",
+      "label": "ScaleDown Classify"
+    },
+    {
+      "id": "ai-frameworks.deep-agents",
+      "label": "LangChain Deep Agents"
+    },
+    {
+      "id": "ai-frameworks.langsmith",
+      "label": "LangSmith"
+    },
+    {
+      "id": "applications.llama-cpp",
+      "label": "llama.cpp"
+    },
+    {
+      "id": "applications.mlx",
+      "label": "MLX"
+    },
+    {
+      "id": "applications.letta",
+      "label": "Letta"
+    },
+    {
+      "id": "applications.mem0",
+      "label": "Mem0"
+    },
+    {
+      "id": "applications.telegram",
+      "label": "Telegram"
+    },
+    {
+      "id": "applications.whatsapp",
+      "label": "WhatsApp"
+    },
+    {
+      "id": "applications.hume",
+      "label": "Hume"
+    },
+    {
+      "id": "applications.claude-design",
+      "label": "Claude Design"
+    },
+    {
+      "id": "applications.grafana",
+      "label": "Grafana"
+    },
+    {
+      "id": "applications.prometheus",
+      "label": "Prometheus"
+    },
+    {
+      "id": "applications.langfuse",
+      "label": "Langfuse"
+    },
+    {
+      "id": "applications.obsidian",
+      "label": "Obsidian"
+    },
+    {
+      "id": "applications.tailscale",
+      "label": "Tailscale"
+    },
+    {
+      "id": "applications.openrouter",
+      "label": "OpenRouter"
+    }
+  ]
+}

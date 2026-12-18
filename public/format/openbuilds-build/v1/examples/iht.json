@@ -1388,55 +1388,51 @@
   "classification": {
     "built": [
       {
-        "value": "AI feature in a product",
+        "value": "ai-feature-in-a-product",
         "source": "ai_written"
       }
     ],
     "method": [
       {
-        "value": "Chat assistant",
+        "value": "chat-assistant",
         "source": "ai_written"
       },
       {
-        "value": "AI coding agent",
+        "value": "ai-coding-agent",
         "source": "ai_written"
       }
     ],
     "autonomy": {
-      "value": "AI suggests and you approve",
+      "value": "ai-suggests-and-you-approve",
       "source": "ai_written"
     },
     "stack": [
       {
-        "value": "Gemini",
+        "value": "ai-applications.gemini",
         "source": "ai_written"
       },
       {
-        "value": "Claude",
+        "value": "ai-applications.claude",
         "source": "ai_written"
       },
       {
-        "value": "Claude Code",
+        "value": "ai-applications.claude-code",
         "source": "ai_written"
       },
       {
-        "value": "Cursor",
+        "value": "ai-applications.cursor",
         "source": "ai_written"
       },
       {
-        "value": "Codex",
+        "value": "ai-applications.codex",
         "source": "ai_written"
       },
       {
-        "value": "ChatGPT",
+        "value": "ai-applications.chatgpt",
         "source": "ai_written"
       },
       {
-        "value": "TypeScript",
-        "source": "ai_written"
-      },
-      {
-        "value": "Microsoft 365",
+        "value": "languages.typescript",
         "source": "ai_written"
       }
     ]

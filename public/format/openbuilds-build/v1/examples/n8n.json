@@ -390,39 +390,39 @@
   "classification": {
     "built": [
       {
-        "value": "Automation workflow",
+        "value": "automation-workflow",
         "source": "ai_written"
       }
     ],
     "method": [
       {
-        "value": "Chat assistant",
+        "value": "chat-assistant",
         "source": "ai_written"
       },
       {
-        "value": "Automation platform",
+        "value": "automation-platform",
         "source": "ai_written"
       }
     ],
     "autonomy": {
-      "value": "Fully autonomous",
+      "value": "fully-autonomous",
       "source": "ai_written"
     },
     "stack": [
       {
-        "value": "n8n",
+        "value": "applications.n8n",
         "source": "ai_written"
       },
       {
-        "value": "Claude",
+        "value": "ai-applications.claude",
         "source": "ai_written"
       },
       {
-        "value": "Gmail",
+        "value": "applications.gmail",
         "source": "ai_written"
       },
       {
-        "value": "Google Sheets",
+        "value": "applications.google-sheets",
         "source": "ai_written"
       }
     ]
