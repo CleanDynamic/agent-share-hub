@@ -3275,6 +3275,7 @@ export type Database = {
           shared_content_id: string | null
           shared_content_meta: Json | null
           shared_content_type: string | null
+          shared_post_id: string | null
           shared_reblog_id: string | null
           text_content: string | null
           thread_id: string
@@ -3300,6 +3301,7 @@ export type Database = {
           shared_content_id?: string | null
           shared_content_meta?: Json | null
           shared_content_type?: string | null
+          shared_post_id?: string | null
           shared_reblog_id?: string | null
           text_content?: string | null
           thread_id: string
@@ -3324,6 +3326,7 @@ export type Database = {
           shared_content_id?: string | null
           shared_content_meta?: Json | null
           shared_content_type?: string | null
+          shared_post_id?: string | null
           shared_reblog_id?: string | null
           text_content?: string | null
           thread_id?: string
@@ -3364,6 +3367,13 @@ export type Database = {
             columns: ["shared_content_id"]
             isOneToOne: false
             referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dm_messages_shared_post_id_fkey"
+            columns: ["shared_post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
             referencedColumns: ["id"]
           },
           {
@@ -4218,6 +4228,34 @@ export type Database = {
           },
         ]
       }
+      legal_acceptances: {
+        Row: {
+          accepted_at: string
+          id: number
+          privacy_version: string
+          source: string
+          terms_version: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          id?: never
+          privacy_version: string
+          source: string
+          terms_version: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: never
+          privacy_version?: string
+          source?: string
+          terms_version?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       library_folders: {
         Row: {
           created_at: string
@@ -4708,6 +4746,8 @@ export type Database = {
           reply_count: number
           reward_gbp: number | null
           root_id: string
+          site_hidden_at: string | null
+          site_hidden_by: string | null
           still_open: boolean
           tags: string[]
           title: string | null
@@ -4736,6 +4776,8 @@ export type Database = {
           reply_count?: number
           reward_gbp?: number | null
           root_id: string
+          site_hidden_at?: string | null
+          site_hidden_by?: string | null
           still_open?: boolean
           tags?: string[]
           title?: string | null
@@ -4763,6 +4805,8 @@ export type Database = {
           reply_count?: number
           reward_gbp?: number | null
           root_id?: string
+          site_hidden_at?: string | null
+          site_hidden_by?: string | null
           still_open?: boolean
           tags?: string[]
           title?: string | null
@@ -4837,6 +4881,20 @@ export type Database = {
             columns: ["root_id"]
             isOneToOne: false
             referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "openbuild_posts_site_hidden_by_fkey"
+            columns: ["site_hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "openbuild_posts_site_hidden_by_fkey"
+            columns: ["site_hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -7563,6 +7621,10 @@ export type Database = {
         }
         Returns: Json
       }
+      accept_legal_terms: {
+        Args: { p_privacy_version: string; p_terms_version: string }
+        Returns: undefined
+      }
       admin_set_curator: {
         Args: { _user_id: string; _value: boolean }
         Returns: undefined
@@ -7752,6 +7814,13 @@ export type Database = {
       is_thread_member: {
         Args: { _thread_id: string; _user_id: string }
         Returns: boolean
+      }
+      legal_versions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          privacy_version: string
+          terms_version: string
+        }[]
       }
       list_account_objects: {
         Args: { _uid: string }
@@ -7991,6 +8060,15 @@ export type Database = {
         Returns: undefined
       }
       set_user_track: { Args: { _track: string }; Returns: undefined }
+      site_hidden_posts_of: {
+        Args: { _root: string }
+        Returns: {
+          heading: string
+          hidden_at: string
+          id: string
+          parent_id: string
+        }[]
+      }
       soft_delete_primitive_comment: {
         Args: { _comment_id: string }
         Returns: undefined
