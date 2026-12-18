@@ -134,7 +134,7 @@ describe("the List (CA-04 P2)", () => {
     const onSendSeparately = vi.fn();
     list(buildSteps(tree()), { onSendSeparately });
     const second = screen.getByRole("group", { name: /^Step 2:/ });
-    const trigger = within(second).getAllByRole("button", { name: "Step 2 options" })[0];
+    const trigger = within(second).getAllByRole("button", { name: /^Step 2( · .+)? options$/ })[0];
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const row = await screen.findByRole("menuitem", { name: NEST_LIST_COPY.ownStep });
@@ -143,7 +143,7 @@ describe("the List (CA-04 P2)", () => {
     cleanup();
     list(buildSteps(tree()), { onSendSeparately });
     const first = screen.getByRole("group", { name: /^Step 1:/ });
-    const firstTrigger = within(first).getAllByRole("button", { name: "Step 1 options" })[0];
+    const firstTrigger = within(first).getAllByRole("button", { name: /^Step 1( · .+)? options$/ })[0];
     fireEvent.pointerDown(firstTrigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(firstTrigger, { key: "Enter" });
     await screen.findAllByRole("menuitem");
@@ -231,7 +231,7 @@ describe("the build page (CA-04 P2)", () => {
       </MemoryRouter>,
     );
     // CS-02: Copy is in the tile's ··· menu.
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 2( · .+)? options$/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy" }));
     await waitFor(() => expect(steps.onCopy).toHaveBeenCalledWith("Build the form from this.\n\n```tsx order-form.tsx\nexport const Form = () => null;\n```\n\nAttach menu.pdf"));
   });

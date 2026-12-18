@@ -15,6 +15,8 @@ export const SHOW_ALL_COPY = { more: "Show all", less: "Show less" } as const;
 export interface StepsFull {
   isFull: (id: string) => boolean;
   toggle: (id: string) => void;
+  /** LC-04 (Decision 6): Expand all is on. Collapse all is the one control then, so a step shown in full draws no Show less. */
+  all?: boolean;
 }
 
 /** The build page's steps shown in full. Null everywhere else. */
@@ -37,6 +39,9 @@ export function ShowAll({ id, phone, label }: { id: string; phone: boolean; labe
   const steps = useContext(StepsFullContext);
   const full = useTileFull();
   if (!steps) return null;
+  /* LC-04 (Decision 6): no Show less while Expand all is on. The mark keeps saying the step is shown in full (`shownInFull`), and
+     takes no room: a hidden element is no flex item, so the gap it would have needed goes too (R6). */
+  if (full && steps.all) return <span data-shown-full="" hidden />;
   return (
     <Button
       variant="secondary"
@@ -59,4 +64,4 @@ export function ShowAll({ id, phone, label }: { id: string; phone: boolean; labe
 }
 
 /** Whether a step's card on the page is shown in full: an address to it then lands on its top, not its middle. */
-export const shownInFull = (card: Element): boolean => Boolean(card.querySelector(':scope > [data-testid="show-all"][aria-expanded="true"]'));
+export const shownInFull = (card: Element): boolean => Boolean(card.querySelector(':scope > [data-testid="show-all"][aria-expanded="true"], :scope > [data-shown-full]'));

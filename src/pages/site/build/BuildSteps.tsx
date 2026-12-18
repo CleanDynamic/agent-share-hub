@@ -621,13 +621,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* BP-04 (README Decision 4): the steps shown in full, for this visit. The page keeps them, so a step stays shown in full while its
      session folds and opens again, and the window's Back and Next never change them. */
   const [fullIds, setFull] = useState<ReadonlySet<string>>(() => new Set());
-  const stepsFull = useMemo<StepsFull>(
-    () => ({
-      isFull: (id) => fullIds.has(id),
-      toggle: (id) => setFull((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; }),
-    }),
-    [fullIds],
-  );
+  /* LC-04 (Decision 6): Expand all opened every step. While it is on, Collapse all is the one control that puts them back, so no step draws its own Show less. */
+  const [expandedAll, setExpandedAll] = useState(false);
   /* BP-03 Part 4, BP-04: Expand all opens every part, every session and every step in full; it then reads Collapse all, which folds
      every session and puts every step back to its short form. It is pressed while every session is open. */
   const allOpen = sessions.length > 0 && sessions.every((session) => !foldedKeys.has(session.key));
@@ -635,12 +630,24 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (allOpen) {
       setFolded(new Set(sessions.map((session) => session.key)));
       setFull(new Set());
+      setExpandedAll(false);
     } else {
       setFolded(new Set());
       setFoldedParts(new Set());
       setFull(new Set([...steps.map((entry) => entry.step.id), ...(view.built ?? []).map((piece) => piece.entry.step.id)]));
+      setExpandedAll(true);
     }
   };
+  /* Expand all is on while it reads Collapse all: folding one session turns it off, and each open step's own Show less comes back. */
+  const allShown = expandedAll && allOpen;
+  const stepsFull = useMemo<StepsFull>(
+    () => ({
+      isFull: (id) => fullIds.has(id),
+      toggle: (id) => setFull((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; }),
+      all: allShown,
+    }),
+    [fullIds, allShown],
+  );
   const expandAll =
     sessions.length > 0 ? (
       <FilterChip

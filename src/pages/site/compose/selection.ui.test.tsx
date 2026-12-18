@@ -2,6 +2,7 @@
 // The composer's own page (SandboxPage behind supabase-js, only the network faked), the CA-20 draft: Session 1 holds Step 1 and
 // Step 2; Session 2 holds a team (Step 3), then Step 4 ("Check the orders") and Step 5.
 
+import { promptTitleOf } from "@/lib/build/graph";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,8 +18,8 @@ const card = (name: RegExp) => screen.getByRole("group", { name });
 const panel = () => screen.getByTestId("details-panel");
 const panelTitle = () => within(panel()).getByRole("heading", { level: 3 }).textContent;
 const panelLine = () => within(panel()).getByTestId("details-line").textContent;
-/** F42: a tile's title, as its heading draws it. */
-const tileTitle = (name: RegExp) => within(card(name)).getByRole("heading", { level: 3 }).textContent;
+/** F42: a tile's title, as its heading draws it. LC-04 (Decision 4): an untitled prompt draws none; its default title is its first words. */
+const tileTitle = (name: RegExp) => within(card(name)).queryByRole("heading", { level: 3 })?.textContent ?? promptTitleOf(within(card(name)).getByTestId("key-text").textContent ?? "", "");
 
 /** Sources folds to its rail only under 928 (S34); at the test window it is open. Open the rail where there is one. */
 function showSources() {

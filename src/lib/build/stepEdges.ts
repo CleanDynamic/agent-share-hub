@@ -5,7 +5,7 @@
 
 import type { EdgeTab } from "./edgeStack";
 import { sameFileOf } from "./codeReader";
-import { KIND_NAME, kindNameOf, stepLabel, stepTitle, type Step, type Use } from "./graph";
+import { KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
 import { stepsNote } from "./stepsNote";
 
@@ -63,7 +63,8 @@ export interface EdgeContext {
 }
 
 /** LC-03 (R3, Decision 2): a step's own output, named by its step: "Step 2 · Homepage copy". A file it makes is named by its file. */
-export const outputNameOf = (step: Pick<Step, "number" | "title" | "defaultTitle">): string => `${stepLabel(step.number)} · ${stepTitle(step)}`;
+/* LC-04 (Decision 4): an untitled prompt's result is named by its first words in quotes, `Step 2 · "Build the router…"`. */
+export const outputNameOf = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string => untitledName(step);
 
 export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
 

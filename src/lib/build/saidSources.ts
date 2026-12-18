@@ -15,8 +15,8 @@ interface SessionLike {
   date?: string;
 }
 
-/** What a session's head says: its harness, its model, its date and its title. */
-export function saidBySession(head: SessionLike): SaidAbove {
+/** What a session's head says: its harness, its model, its date and its title. LC-04: `steps`, how many steps it holds (Decision 5). */
+export function saidBySession(head: SessionLike, steps?: number): SaidAbove {
   const harness = head.tool ? (toolName(head.tool) ?? head.tool) : undefined;
   const date = head.date?.trim() || undefined;
   const model = date && head.detail.endsWith(date) ? head.detail.slice(0, -date.length).replace(/ · $/, "") : head.detail;
@@ -25,6 +25,7 @@ export function saidBySession(head: SessionLike): SaidAbove {
     ...(model.trim() ? { model: model.trim() } : null),
     ...(date ? { date } : null),
     ...(head.title?.trim() ? { sessionTitle: head.title.trim() } : null),
+    ...(steps !== undefined ? { sessionSteps: steps } : null),
   };
 }
 

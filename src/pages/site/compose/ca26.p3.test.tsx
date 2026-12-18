@@ -114,12 +114,13 @@ describe("the patterns", () => {
   it("{Name} options, Move {Name}, Collapse {Name}: for a prompt, a session and a part", async () => {
     await page();
     for (const name of ["Step 2", "Step 1", "Session 1", "Part 1"]) {
-      expect(screen.getByRole("button", { name: `${name} options`, hidden: true }), `${name} options`).toBeTruthy();
+      // LC-04 (Decision 4): an untitled prompt's {Name} in its menu is its step and its first words in quotes.
+      expect(screen.getByRole("button", { name: new RegExp(`^${name}( · .+)? options$`), hidden: true }), `${name} options`).toBeTruthy();
       expect(document.querySelector(`[aria-label="Move ${name}"]`), `Move ${name}`).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: "Collapse Session 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Collapse Part 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Step 5 options" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Step 5( · .+)? options$/ })).toBeTruthy();
     expect(document.querySelector('[aria-label="Move Step 5"]')).toBeTruthy();
   });
 
@@ -190,7 +191,7 @@ describe("greyed buttons keep their name and say why", () => {
 
   it("a tile's Move up and Move down, greyed at the ends of the build, name their tile and point at a reason", async () => {
     await page();
-    const trigger = screen.getByRole("button", { name: "Step 1 options" });
+    const trigger = screen.getByRole("button", { name: /^Step 1( · .+)? options$/ });
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const up = await screen.findByRole("menuitem", { name: /^Move up/ });

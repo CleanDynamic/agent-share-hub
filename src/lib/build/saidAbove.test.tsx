@@ -44,7 +44,7 @@ describe("the said-above context", () => {
 });
 
 describe("repeats: each rule of R1, and R2 where nothing says it", () => {
-  const said: SaidAbove = { harness: "Claude Code", stepNumber: "1", sessionTitle: "Router", codeShownInFull: true, responseShown: true, sinceShown: true, commentCountShown: 3 };
+  const said: SaidAbove = { harness: "Claude Code", stepNumber: "1", sessionTitle: "Router", sessionSteps: 1, codeShownInFull: true, responseShown: true, sinceShown: true, commentCountShown: 3 };
   it("leaves out exactly the lines the inventory lists", () => {
     expect(repeats(said, { kind: "generatedWith", harness: "Claude Code" })).toBe(true);
     expect(repeats(said, { kind: "sentFrom", harness: "claude code" })).toBe(true);

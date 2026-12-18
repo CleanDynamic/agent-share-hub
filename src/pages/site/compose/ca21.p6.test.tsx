@@ -24,7 +24,7 @@ afterEach(() => {
 
 const tileIds = () => [...document.querySelectorAll('[data-skel-kind="tile"]')].map((el) => el.getAttribute("data-skel-id") as string);
 
-async function moveDown(name: string) {
+async function moveDown(name: string | RegExp) {
   fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Move down" }));
 }
@@ -34,7 +34,7 @@ describe("a move from the menu", () => {
     stubLayout();
     const { props } = mountList({ onMove: vi.fn(() => Promise.resolve(true)) });
     const [first, second] = tileIds();
-    await moveDown("Step 1 options");
+    await moveDown(/^Step 1( · .+)? options$/);
     expect(props.onMove).toHaveBeenCalledWith(first, 1);
     await waitFor(() => expect(tileIds().slice(0, 2)).toEqual([second, first]));
     expect(animations.length).toBeGreaterThanOrEqual(2);
@@ -56,7 +56,7 @@ describe("a move from the menu", () => {
     stubLayout();
     mountList({ onMove: vi.fn(() => Promise.resolve(false)) });
     const [first, second] = tileIds();
-    await moveDown("Step 1 options");
+    await moveDown(/^Step 1( · .+)? options$/);
     await waitFor(() => expect(said()).toBe("Couldn't move the step. Try again."));
     await waitFor(() => expect(tileIds().slice(0, 2)).toEqual([first, second]));
   });
@@ -67,7 +67,7 @@ describe("a move from the menu", () => {
     stubLayout();
     mountList({ onMove: vi.fn(() => Promise.resolve(true)) });
     const [first, second] = tileIds();
-    await moveDown("Step 1 options");
+    await moveDown(/^Step 1( · .+)? options$/);
     await waitFor(() => expect(tileIds().slice(0, 2)).toEqual([second, first]));
     expect(animations).toHaveLength(0);
   });

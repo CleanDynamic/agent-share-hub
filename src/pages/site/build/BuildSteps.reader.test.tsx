@@ -143,9 +143,10 @@ describe("BuildList, read only (CS-02 Part 1)", () => {
     const onOpenBox = vi.fn();
     mountList({ onOpenBox });
     const rows = within(document.querySelector('[data-node-id="b4"]') as HTMLElement).getAllByTestId("tile-box-row");
-    expect(rows.map((row) => row.getAttribute("data-field"))).toEqual(["Response", "Model settings"]);
+    // LC-04: b4 draws its Response line, so its Response box ("What it built") is not a row as well.
+    expect(rows.map((row) => row.getAttribute("data-field"))).toEqual(["Model settings"]);
     fireEvent.click(rows[0]);
-    expect(onOpenBox).toHaveBeenCalledWith("b4", "Response");
+    expect(onOpenBox).toHaveBeenCalledWith("b4", "Model settings");
   });
 });
 
@@ -214,7 +215,7 @@ describe("a titled box row opens the notepad (CS-02 Part 3)", () => {
     void outcome;
     const view = {
       ...steps,
-      steps: steps.steps.map((entry, at) => (at === 0 ? { ...entry, step: { ...entry.step, reply: "Built the page.", boxTitles: [{ field: "Response", title: "What it built" }] } } : entry)),
+      steps: steps.steps.map((entry, at) => (at === 0 ? { ...entry, step: { ...entry.step, settings: { model: "", effort: "default" as const, instructions: "Built the page." }, boxTitles: [{ field: "Model settings", title: "What it built" }] } } : entry)),
     };
     const { StepsList } = await import("./BuildSteps");
     render(
@@ -226,7 +227,7 @@ describe("a titled box row opens the notepad (CS-02 Part 3)", () => {
     fireEvent.click(screen.getByTestId("tile-box-row"));
     const dialog = screen.getByRole("dialog");
     expect((within(dialog).getByTestId("notepad-title") as HTMLInputElement).value).toBe("What it built");
-    expect(dialog.textContent).toContain("Response");
+    expect(dialog.textContent).toContain("Model settings");
     expect(dialog.textContent).toContain("Built the page.");
     expect(dialog.textContent).toContain("15 characters");
     expect(within(dialog).getByRole("button", { name: "Copy" })).toBeTruthy();

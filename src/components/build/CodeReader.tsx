@@ -9,6 +9,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { CodeLines } from "@/components/code/CodeLines";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
+import { mergeSaid, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { CODE_INSIDE_COPY, patchOfChanges, resultingCodeOf, shownDiffLines } from "@/lib/build/codeInside";
 import type { Step } from "@/lib/build/graph";
 import { copyText } from "@/lib/connect/copyText";
@@ -61,15 +62,18 @@ export function CodeReader({ step, onGo, say }: { step: Step; onGo: (id: string)
   const view = step.codeView;
   const [which, setWhich] = useState<View>("changes");
   const [wide, setWide] = useState(false);
+  const said = useSaidAbove();
   if (!view) return null;
   const done = (ok: boolean) => say(ok ? CODE_INSIDE_COPY.copied : COPY_CODE_FAILED);
   const copy = (words: string) => void copyText(words).then(done);
   const shared = !view.notShared;
+  /* LC-04: the Code group below shows every line, so the line above does not count them (R1). With Changes or Not shared it does (R2). */
+  const codeSaid = mergeSaid(said, !view.notShared && !view.changes && step.text.trim() ? { codeShownInFull: true } : {});
 
   return (
     <>
       <p data-testid="code-line" style={{ ...text(textStep.body, 400, t.text2), margin: 0, overflowWrap: "anywhere" }}>
-        {view.line}
+        {repeats(codeSaid, { kind: "codeLines" }) ? view.lineInFull : view.line}
       </p>
       {view.gaps ? (
         <p data-testid="code-gaps" style={{ ...WELL, ...text(textStep.body, 400, t.text2), margin: 0, overflowWrap: "anywhere" }}>

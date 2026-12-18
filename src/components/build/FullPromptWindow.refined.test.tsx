@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
+import { untitledName } from "@/lib/build/graph";
 
 import { FullPromptWindow, type FullPromptWindowProps } from "./FullPromptWindow";
 
@@ -65,7 +66,7 @@ describe("the refined window does what the window does", () => {
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("full-prompt-text")));
     expect(screen.getByText("19 words")).toBeTruthy();
-    expect(within(screen.getByTestId("edge-inputs")).getByText("Step 2 · Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText(untitledName(list.steps.find((step) => step.id === "p2")!))).toBeTruthy();
     expect(within(screen.getByTestId("edge-inputs")).getByText("2 · Prompt")).toBeTruthy();
     fireEvent.click(screen.getByTestId("prompt-close"));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

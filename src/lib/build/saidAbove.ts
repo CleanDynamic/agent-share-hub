@@ -24,6 +24,14 @@ export interface SaidAbove {
   stepTitle?: string;
   /** The session's title, when its header is drawn. */
   sessionTitle?: string;
+  /** LC-04 (Decision 5): how many steps the session whose head is drawn holds. A step's title repeats the session's only when it is the one step. */
+  sessionSteps?: number;
+  /** LC-04: the tile's kind line as drawn, "Tool · MCP server". A body line that says one of its parts again repeats it. */
+  kindLine?: string;
+  /** LC-04: an agent's prompts (its 3.1 Instructions and the rest) are listed inside it, right there. */
+  promptsListed?: boolean;
+  /** LC-04: the text of an agent's Instructions item, when that item is drawn inside it. */
+  instructionsShown?: string;
   /** Every line of the code is on screen. */
   codeShownInFull?: boolean;
   /** The prompt's response is on screen. */
@@ -68,6 +76,12 @@ export type SaidLine =
   | { kind: "whatItBuilt" }
   /** A step title equal to its one-step session's title. */
   | { kind: "stepTitle"; title: string }
+  /** LC-04: "MCP server" under "Tool · MCP server": a kind word the kind line already says. */
+  | { kind: "kindLabel"; label: string }
+  /** LC-04: "1 prompt" under an agent whose prompts are listed inside it. */
+  | { kind: "promptCount" }
+  /** LC-04: an agent's own line of instructions when its Instructions item shows the same words. */
+  | { kind: "agentNote"; text: string }
   /** "3 comments" a second time in one window. */
   | { kind: "commentCount"; n: number }
   /** A model repeated on a line under a header that names it. */
@@ -76,6 +90,9 @@ export type SaidLine =
   | { kind: "date"; date: string };
 
 const same = (a: string | undefined, b: string): boolean => a !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Words as the eye reads them: runs of white space are one space, case does not count. */
+const words = (value: string): string => value.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** The step an item belongs to: "4" for "4.2" and for "4". */
 const stepOf = (number: string): string => number.split(".")[0] ?? number;
@@ -97,7 +114,13 @@ export function repeats(said: SaidAbove, line: SaidLine): boolean {
     case "whatItBuilt":
       return said.responseShown === true;
     case "stepTitle":
-      return same(said.sessionTitle, line.title);
+      return said.sessionSteps === 1 && same(said.sessionTitle, line.title);
+    case "kindLabel":
+      return said.kindLine !== undefined && line.label.trim() !== "" && said.kindLine.split(" · ").slice(1).some((part) => same(part, line.label));
+    case "promptCount":
+      return said.promptsListed === true;
+    case "agentNote":
+      return said.instructionsShown !== undefined && words(line.text) !== "" && words(said.instructionsShown).startsWith(words(line.text));
     case "commentCount":
       return said.commentCountShown !== undefined && said.commentCountShown === line.n;
     case "model":
@@ -117,6 +140,9 @@ export const SAID_RULE: Record<SaidLine["kind"], string> = {
   codeLines: "R1",
   whatItBuilt: "R1",
   stepTitle: "R1",
+  kindLabel: "R1",
+  promptCount: "R1",
+  agentNote: "R1",
   commentCount: "R1",
   model: "R1",
   date: "R1",

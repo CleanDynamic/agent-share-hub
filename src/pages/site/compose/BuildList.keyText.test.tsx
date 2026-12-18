@@ -32,7 +32,8 @@ const node = (id: string, type: string, payload: Record<string, unknown>, over: 
 const NODES = (): NodeTree[] => [
   node("pr", "prompt", { text: "Write a two-line poem about a fox.", reply: "The fox ran by." }, { title: "Fox poem" }),
   node("sp", "system_prompt", { step: true, text: "Write in plain English." }, { title: "Voice" }),
-  node("ag", "agent_config", { system_prompt: "Review the draft.", model: "Opus 5.5" }, { title: "Reviewer" }),
+  // LC-04: with a prompt of its own the agent folds, so its line of instructions is its key text (listed, the 3.1 item says it once).
+  node("ag", "agent_config", { system_prompt: "Review the draft.", model: "Opus 5.5" }, { title: "Reviewer", children: [node("ag1", "prompt", { text: "Check the tone." }, { parent_id: "ag" })] }),
   node("mn", "manual_step", { text: "Resize the hero image." }, { title: "Resize" }),
   node("ck", "eval_run", { tested: "Places an order", passing: "The total shows £9.00" }, { title: "Order check" }),
   node("cd", "code", { source: "const a = 1;", language: "ts" }, { title: "Constant" }),

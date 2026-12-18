@@ -100,7 +100,7 @@ export function typeLineOf(step: Step): string {
  * where the caller knows the build (a decision's "Called from code 5"). UX-02 P10: `words: false` leaves a prompt's word count
  * out (the composer's List); the published page keeps it.
  */
-export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean; /** LC-00: what the screen already says. Given, a "Last used" line under a "since" line is left out (R1). Absent: every fact stays (R2). */ said?: SaidAbove } = {}): string[] {
+export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean; /** LC-00, LC-04: what the screen already says. Given, a "Last used" line under a "since" line, and an agent's prompt count with its prompts listed, are left out (R1). Absent: every fact stays (R2). */ said?: SaidAbove } = {}): string[] {
   const facts: (string | null)[] = [];
   switch (step.kind) {
     case "prompt":
@@ -113,7 +113,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
       break;
     case "agent":
-      facts.push(counted(step.children.filter((child) => child.kind === "prompt").length, "prompt"), counted(step.helpers?.length ?? 0, "helper"));
+      // LC-04: "1 prompt" goes where the agent's prompts are listed right there (R1); folded, the count stays (R2).
+      facts.push(options.said && repeats(options.said, { kind: "promptCount" }) ? null : counted(step.children.filter((child) => child.kind === "prompt").length, "prompt"), counted(step.helpers?.length ?? 0, "helper"));
       break;
     case "team": {
       const how = step.runs?.how === "event" ? "Event trigger" : step.runs?.how === "schedule" ? "Scheduled trigger" : null;

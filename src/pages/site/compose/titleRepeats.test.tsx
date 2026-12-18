@@ -37,7 +37,7 @@ describe("the List", () => {
     );
   };
 
-  it("calls a prompt by its title alone, the typed one or its default (F42: the place is the badge; nothing is hidden)", () => {
+  it("calls a prompt by its title alone, the typed one; an untitled one by its text (F42; LC-04 Decision 4)", () => {
     list([
       step({ id: "a", number: "1", title: null, defaultTitle: "Prompt 1", text: "ccc" }),
       step({ id: "b", number: "2", title: "ccc", defaultTitle: "Prompt 2", text: "ccc" }),
@@ -45,11 +45,12 @@ describe("the List", () => {
     ]);
     const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("title-hidden")).toBeNull();
-    expect(within(first).getByRole("heading", { level: 3 }).textContent).toBe("Prompt 1");
+    // LC-04 (Decision 4): its text shows, so an untitled prompt draws no title line of its own.
+    expect(within(first).queryByRole("heading", { level: 3 })).toBeNull();
     expect(within(first).queryByTestId("prompt-place")).toBeNull();
     const second = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(second).getByRole("heading", { level: 3 }).textContent).toBe("ccc");
-    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).getByRole("heading", { level: 3 }).textContent).toBe("Prompt 3");
+    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).queryByRole("heading", { level: 3 })).toBeNull();
   });
 
 });

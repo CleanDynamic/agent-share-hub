@@ -64,7 +64,7 @@ describe("the List", () => {
     fireEvent.click(code);
     expect(onColour).toHaveBeenCalledWith("node:o-c1", code, "Step 2.2", LINKS_COLOURS.code);
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 1( · .+)? options$/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Colour…" }));
     expect(onColour).toHaveBeenLastCalledWith("node:o-p1", expect.anything(), "Step 1", null);
 

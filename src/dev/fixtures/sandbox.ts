@@ -211,11 +211,11 @@ export function sandboxDetailsProps(kind: SandboxDetails = "prompt", which: Sand
           text: "The menu grid overflows on a phone. Stack it to one column below 600px and keep the header sticky.",
           words: 19,
           uses: [
-            { use: { kind: "output", node_id: "p2" }, label: "Step 2", sub: "Prompt 2 · Session 1" },
+            { use: { kind: "output", node_id: "p2" }, label: "Step 2", sub: '"Turn that copy into a single HTML page…" · Session 1' },
             { use: { kind: "file", node_id: "f1" }, label: "menu.pdf", sub: "File · opened in session 1" },
           ],
           options: [{ key: "output:p1", use: { kind: "output", node_id: "p1" }, label: "Step 1", sub: "Homepage copy · Session 1" }],
-          goesInto: [{ id: "p4", label: "4 · Prompt 4" }],
+          goesInto: [{ id: "p4", label: '4 · "Add the opening hours as a small table…"' }],
           makes: [],
         },
     session: { kind: "session", key: "s1", number: 1, tool: "Claude", model: "Opus 5.5", date: "3 Mar", inBuild: 2, total: 3, status: "ready", checklist: [{ ordinal: 0, label: "Write the homepage copy", stepId: "p1" }, { ordinal: 1, label: "Prompt 2", stepId: "p2" }, { ordinal: 2, label: "Add a footer with the address", stepId: null }] },
