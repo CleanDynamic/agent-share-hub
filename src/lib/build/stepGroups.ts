@@ -114,10 +114,13 @@ export const STEP_GROUP_COPY = {
   partOf: (number: string) => `Part of ${stepLabel(number)}`,
   /** SW-03a P6: a tile's window opened from its address goes back to its step's window. */
   backTo: (number: string) => `Back to ${stepLabel(number)}`,
-  sentWith: "Sent with it",
+  /** LC-02 (README Decision 3): the heading over a step's attached items is their count, and names no step: the step is already said. */
+  attached: (n: number) => `${n} attached`,
   /** A check's files are the cases it was run on, not tiles sent with an instruction: they keep their numbers (Decision 15). */
   testCases: "Test cases",
   output: "Output",
+  /** LC-02: the heading over a step's outputs: "Output" for one, "2 outputs" for more. */
+  outputsHeading: (n: number) => (n === 1 ? "Output" : `${n} outputs`),
   /** A file sent with a prompt (an attachment), as its tile names it. */
   file: "File",
   sentWithStep: (number: string) => `Send with ${stepLabel(number)}`,
@@ -128,7 +131,7 @@ export const STEP_GROUP_COPY = {
 } as const;
 
 /** What the tiles inside a step are called: a check's are its test cases; anything else's were sent with it. */
-export const insideLabelOf = (step: Pick<Step, "kind">): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.sentWith);
+export const insideLabelOf = (step: Pick<Step, "kind">, count: number): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.attached(count));
 
 /** A file a step made, as the List draws it under the step: its number in the group and its name. */
 export interface GroupOutput {

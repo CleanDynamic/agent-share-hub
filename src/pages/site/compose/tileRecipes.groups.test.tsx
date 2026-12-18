@@ -22,7 +22,7 @@ describe("SW-03 P1: the variant rule", () => {
   });
 
   it("counts what it does not draw, nothing at zero", () => {
-    expect(groupCounts({ sent: 3, outputs: 2 })).toBe("3 sent with it · 2 outputs");
+    expect(groupCounts({ sent: 3, outputs: 2 })).toBe("3 attached · 2 outputs");
     expect(groupCounts({ sent: 0, outputs: 1 })).toBe("1 output");
     expect(groupCounts({ sent: 0, outputs: 0 })).toBeNull();
   });
@@ -35,19 +35,19 @@ describe("SW-03 P1: the map's tile", () => {
   it("draws Step 1's instruction only and counts what was sent with it and what came back", () => {
     render(<StepTile tile={{ step: steps[0] }} steps={steps} names={GROUPED_NAMES} variant="map" badge="1" outputs={outputs} />);
     expect(screen.queryByTestId("sent-with")).toBeNull();
-    expect(screen.getByText(/3 sent with it · 1 output/)).toBeTruthy();
+    expect(screen.getByText(/3 attached · 1 output/)).toBeTruthy();
   });
 
   it("draws the attachments the builder shows with Files and Picture, and counts only the rest", () => {
     render(<StepTile tile={{ step: steps[0] }} steps={steps} names={GROUPED_NAMES} variant="map" show={["text", "files", "picture"]} badge="1" outputs={outputs} />);
     expect(within(screen.getByTestId("sent-with")).getAllByTestId("attachment-tile")).toHaveLength(1);
-    expect(screen.getByText(/2 sent with it · 1 output/)).toBeTruthy();
+    expect(screen.getByText(/2 attached · 1 output/)).toBeTruthy();
   });
 
   it("on the List draws the whole group and no count", () => {
     render(<StepTile tile={{ step: steps[0] }} steps={steps} names={GROUPED_NAMES} variant="list" outputs={outputs} />);
     expect(screen.getByTestId("sent-with")).toBeTruthy();
-    expect(screen.queryByText(/sent with it ·/)).toBeNull();
+    expect(screen.queryByText(/attached ·/)).toBeNull();
   });
 });
 
@@ -67,9 +67,9 @@ describe("SW-03 P1: the strip", () => {
 
   it("draws the instruction with its key text on one line and the counts under it", () => {
     const { tiles } = tilesOf(rows, null);
-    expect(tiles[0].counts).toBe("2 sent with it · 1 output");
+    expect(tiles[0].counts).toBe("2 attached · 1 output");
     render(<StepStripTiles tiles={tiles} />);
-    expect(screen.getAllByTestId("strip-counts")[0].textContent).toBe("2 sent with it · 1 output");
+    expect(screen.getAllByTestId("strip-counts")[0].textContent).toBe("2 attached · 1 output");
     expect(screen.getAllByTestId("strip-title")[0].style.whiteSpace).toBe("nowrap");
   });
 });

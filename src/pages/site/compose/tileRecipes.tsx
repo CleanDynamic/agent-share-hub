@@ -330,12 +330,16 @@ export const GROUP_VARIANT_RULE: Readonly<Record<GroupVariant, "group" | "instru
 export const drawsGroup = (variant: GroupVariant, inFeed = false): boolean => (variant === "phone" && inFeed ? GROUP_VARIANT_RULE.strip : GROUP_VARIANT_RULE[variant]) === "group";
 
 export const GROUP_COUNT_COPY = {
-  sent: (n: number) => `${n} sent with it`,
+  /** LC-02: what a strip or map tile counts of the items attached to its prompt. */
+  sent: (n: number) => `${n} attached`,
   outputs: (n: number) => `${n} ${n === 1 ? "output" : "outputs"}`,
 } as const;
 
-/** "3 sent with it · 2 outputs": each only when more than none; null at zero, so nothing is drawn. */
-export function groupCounts({ sent, outputs }: { sent: number; outputs: number }): string | null {
-  const parts = [sent > 0 ? GROUP_COUNT_COPY.sent(sent) : null, outputs > 0 ? GROUP_COUNT_COPY.outputs(outputs) : null].filter((part): part is string => part !== null);
+/**
+ * "3 attached · 2 outputs": each only when more than none; null at zero, so nothing is drawn. LC-02: where the outputs are drawn
+ * beside the tile (`outputsShown`, as on the map visualiser) they are not counted; where they are not, the count stays.
+ */
+export function groupCounts({ sent, outputs, outputsShown = false }: { sent: number; outputs: number; outputsShown?: boolean }): string | null {
+  const parts = [sent > 0 ? GROUP_COUNT_COPY.sent(sent) : null, outputs > 0 && !outputsShown ? GROUP_COUNT_COPY.outputs(outputs) : null].filter((part): part is string => part !== null);
   return parts.length ? parts.join(" · ") : null;
 }

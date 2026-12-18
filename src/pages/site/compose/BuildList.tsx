@@ -71,7 +71,7 @@ import { PREVIEW, WHOLE, wholeIf } from "@/lib/theme/truncate";
 import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
-import { SaidAboveProvider, saidProps, useSaidAbove } from "@/lib/build/saidAbove";
+import { repeats, SaidAboveProvider, saidProps, useSaidAbove } from "@/lib/build/saidAbove";
 import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -885,13 +885,24 @@ const insideWords = (step: Step): string => {
   return parent ? NEST_LIST_COPY.sentWith(parent) : `Part of ${step.inside?.label ?? "the step above"}`;
 };
 
-/** WD-09: "Dataset · Evaluation · Part of Step 1"; with no role, no role word. */
-const datasetTypeLine = (step: Step, place: string): string => ["Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null, place].filter(Boolean).join(" · ");
+/** WD-09: "Dataset · Evaluation · tickets.csv"; with no role, no role word. */
+const datasetTypeLine = (step: Step, place: string | null): string => ["Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null, place].filter(Boolean).join(" · ");
 
-/** SW-02: a number inside a step ("1.2", "3.1"), in the inner tile's number style. */
+/** SW-02: a number inside a step ("1.2", "3.1"), in the inner tile's number style. LC-02: four characters wide, so "1.2" and "1.10" give their titles one edge. */
 function InnerNumber({ number }: { number: string }) {
-  return <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0 }}>{number}</span>;
+  return <span data-testid="inner-card-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "19px", color: t.label, ...tnum, flexShrink: 0, minWidth: "4ch" }}>{number}</span>;
 }
+
+/**
+ * LC-02 (R5): one inner tile for every item inside a step, attached or output. Three columns: the drag slot (16 wide, kept even where
+ * the item cannot move), the number, and the title on the number's line. A description, a body or a nested list sits in the third
+ * column, so it lines up with the title and not with the number. The same padding and the same one-line head give an item with no
+ * description the same height whether it was attached or made.
+ */
+const ITEM_GRID: CSSProperties = { display: "grid", gridTemplateColumns: `${size.icon}px max-content minmax(0, 1fr)`, columnGap: 8, rowGap: 6, alignItems: "start" };
+const ITEM_HEAD: CSSProperties = { gridColumn: 3, display: "flex", alignItems: "center", gap: 8, minWidth: 0, minHeight: 19 };
+const ITEM_BODY: CSSProperties = { gridColumn: 3, minWidth: 0 };
+const ITEM_NAME: CSSProperties = { ...text(textStep.body, 500, t.text), overflowWrap: "anywhere", minWidth: 0, flexGrow: 1 };
 
 /** A tile inside another: its number in the step ("1.2") and the step it is part of. It can hold more tiles. */
 function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
@@ -907,6 +918,11 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   /* BP-04: inside a step shown in full, this tile is shown in full too. */
   const full = useTileFull();
   const said = useSaidAbove();
+  /* LC-02 R1: "Part of Step 1" is said by the step this tile sits in. It stays where nothing on screen says it (R2). */
+  const parent = parentNumberOf(step.number);
+  const partLine = parent && !repeats(said, { kind: "partOf", stepNumber: parent }) ? insideWords(step) : null;
+  const title = step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step));
+  const headWords = step.kind === "dataset" ? datasetTypeLine(step, title ?? null) : [kind === KIND_NAME.prompt ? null : kind, title].filter(Boolean).join(" · ");
   return (
     <div
       ref={cardRef}
@@ -936,9 +952,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       style={{
         ...tileStyle,
         padding: 12,
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
+        ...ITEM_GRID,
         outline: "none",
         ...focus.ring,
         cursor: "pointer",
@@ -948,10 +962,11 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         ...(hidden ? { visibility: "hidden" } : null),
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
-        {step.number ? <InnerNumber number={step.number} /> : null}
-        <Quiet said={step.kind !== "dataset" && step.kind !== "code" && parentNumberOf(step.number) ? saidProps(said, { kind: "partOf", stepNumber: parentNumberOf(step.number) as string }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{step.kind === "dataset" ? datasetTypeLine(step, insideWords(step)) : step.kind === "code" ? typeLineOf(step) : insideWords(step)}</Quiet>
+      <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
+      {step.number ? <InnerNumber number={step.number} /> : <span />}
+      <div style={ITEM_HEAD}>
+        <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>
+        {partLine ? <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -959,25 +974,23 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
           <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
         ) : null}
       </div>
-      <span style={{ ...text(textStep.body, 500, step.title ? t.text : t.text2), overflowWrap: "anywhere" }}>
-        {[kind === KIND_NAME.prompt || step.kind === "dataset" || step.kind === "code" ? null : kind, step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step))].filter(Boolean).join(" · ")}
-      </span>
       {step.kind === "dataset" ? (
         /* WD-09: a dataset sent with a prompt reads as its tile does everywhere: the description, then its structure and access. */
-        <DatasetTileBody step={step} />
+        <div style={ITEM_BODY}><DatasetTileBody step={step} /></div>
       ) : step.kind === "code" ? (
-        <>
+        <div style={ITEM_BODY}>
           <CodeMonoLine step={step} />
           <CodePartLine step={step} />
-        </>
+        </div>
       ) : step.text ? (
-        <p style={wholeIf(full, { ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>{step.text}</p>
+        <p style={wholeIf(full, { ...ITEM_BODY, ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>{step.text}</p>
       ) : null}
-      <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
-      <SentWithList step={step} props={props} indent={0} />
-      <span>
+      {/* The trailing lines sit in one wrapper that is left out while it is empty (index.css), so an item with none keeps no empty row. */}
+      <div data-item-tail style={{ ...ITEM_BODY, display: "flex", flexDirection: "column", gap: 6 }}>
+        <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
+        <SentWithList step={step} props={props} indent={0} />
         <NestButtons step={step} phone={props.phone} />
-      </span>
+      </div>
     </div>
   );
 }
@@ -1057,21 +1070,18 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
     );
   }
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
-  // "Sent with it" and "Output" separate the two only when the group holds both (its attachments count as sent with it).
-  const both = (sent.length > 0 || (step.attachments?.length ?? 0) > 0) && outputs.length > 0;
-  // A check's files are its test cases: always named so, as they are not tiles sent with an instruction.
-  const check = step.kind === "check" && sent.length > 0;
+  // LC-02: the attached items are headed by their count ("3 attached") and the outputs by "Output", so no item repeats its heading.
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {(both || check) && sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step)}</Quiet></div> : null}
+      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
       {shownAttachments.map((attachment) => (
         <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
       ))}
-      {both ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.output}</Quiet></div> : null}
+      {outputs.length > 0 ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
       {outputs.map((output) => (
         <OutputTile key={output.id} output={output} of={step} props={props} />
       ))}
@@ -1088,6 +1098,8 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
   const full = useTileFull();
   const said = useSaidAbove();
+  /* LC-02 R1: inside its own step an attached file says no "Part of Step 1"; where nothing on screen says it (R2) it stays. */
+  const partLine = of.number && !repeats(said, { kind: "partOf", stepNumber: of.number }) ? part : null;
   return (
     <div
       role="group"
@@ -1109,19 +1121,18 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
           props.onSelect(attachment.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        {number ? <InnerNumber number={number} /> : null}
-        <Quiet said={of.number ? saidProps(said, { kind: "partOf", stepNumber: of.number }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{part ?? STEP_GROUP_COPY.file}</Quiet>
+      <span aria-hidden="true" data-testid="attachment-slot" style={{ width: size.icon }} />
+      {number ? <InnerNumber number={number} /> : <span />}
+      <div style={ITEM_HEAD}>
+        <span style={ITEM_NAME}>{`${STEP_GROUP_COPY.file} · ${attachment.name}`}</span>
+        {partLine ? <Quiet said={of.number ? saidProps(said, { kind: "partOf", stepNumber: of.number }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
         <RebuildMark id={attachment.id} />
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+      <div style={{ ...ITEM_BODY, display: "flex", alignItems: "center", gap: 12 }}>
         <AttachmentItem attachment={attachment} side={side} />
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{attachment.name}</span>
-          {attachment.note ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{attachment.note}</span> : null}
-        </span>
+        {attachment.note ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{attachment.note}</span> : null}
       </div>
     </div>
   );
@@ -1133,6 +1144,8 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   const said = useSaidAbove();
   const focus = useItemRing(output.id);
   const full = useTileFull();
+  /* LC-02 R1: the section heading "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
+  const label = repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
   return (
     <div
       role="group"
@@ -1154,14 +1167,15 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
           props.onSelect(output.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <InnerNumber number={output.number} />
-        <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0, flexGrow: 1 })}>{STEP_GROUP_COPY.output}</Quiet>
+      <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
+      <InnerNumber number={output.number} />
+      <div style={ITEM_HEAD}>
+        <span style={ITEM_NAME}>{output.name}</span>
+        {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
       </div>
-      <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{output.name}</span>
     </div>
   );
 }
@@ -1589,9 +1603,11 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
 function useMapGroupCounts(step: Step, props: BuildListProps): string | null {
   const { variant } = useTileVariant();
   const shown = useShownAttachments(step);
+  const said = useSaidAbove();
   if (drawsGroup(variant) || step.inside || step.kind === "check") return null;
   const sent = (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0) - shown.length;
-  return groupCounts({ sent, outputs: props.outputs?.[step.id]?.length ?? 0 });
+  // LC-02: where the outputs are drawn beside the tile (the map visualiser) they are not counted again.
+  return groupCounts({ sent, outputs: props.outputs?.[step.id]?.length ?? 0, outputsShown: said.outputsShown === true });
 }
 
 /* ── a prompt's card ── */
