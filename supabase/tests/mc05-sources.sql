@@ -9,7 +9,8 @@
 --      a duplicate that points at the same source; a send with no session id is a source of its own
 --   3. the connector's path is checked: a redacted path outside the caller's own sources/{import}.txt is refused, and
 --      a failure writes no source
---   4. deleting: the owner's browser marks it deleted and then clears the path; deleted stays deleted; nothing else
+--   4. deleting: the owner's browser marks it deleted and then clears the path; deleted stays deleted (deleting again
+--      keeps the first time); nothing else
 --      can be changed; a connected tool cannot delete; a row cannot be inserted or deleted directly; a later revision
 --      of a deleted source is a new source; source_id on an import cannot be written directly
 --   5. RLS keeps B out of A's sources by every route: select, update, insert, delete, the function with A's import,
@@ -203,6 +204,11 @@ SELECT pg_temp.check(pg_temp.touched(format($$UPDATE public.import_sources SET r
   '4 ... and clears the path once the object is gone');
 SELECT pg_temp.check(pg_temp.state(format($$UPDATE public.import_sources SET deleted_at = NULL WHERE id = %L$$, pg_temp.src('loose'))) = '42501',
   '4 deleted stays deleted');
+INSERT INTO got SELECT 'loose-at', to_jsonb(deleted_at) FROM public.import_sources WHERE id = pg_temp.src('loose');
+SELECT pg_temp.check(pg_temp.touched(format($$UPDATE public.import_sources SET deleted_at = '2001-01-01' WHERE id = %L$$, pg_temp.src('loose'))) = 1,
+  '4 deleting again is allowed (a retry that removes copies left behind)');
+SELECT pg_temp.check((SELECT to_jsonb(deleted_at) FROM public.import_sources WHERE id = pg_temp.src('loose')) = (SELECT v FROM got WHERE k = 'loose-at'),
+  '4 ... and keeps the first time');
 SELECT pg_temp.check(pg_temp.state(format($$UPDATE public.import_sources SET redacted_path = %L WHERE id = %L$$,
                                         (SELECT a FROM ids)::text || '/sources/' || pg_temp.id('one')::text || '.txt', pg_temp.src('loose'))) = '42501',
   '4 a path cannot be put back');

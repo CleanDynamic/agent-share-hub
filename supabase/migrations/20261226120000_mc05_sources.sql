@@ -219,7 +219,7 @@ BEGIN
      (OLD.id, OLD.user_id, OLD.client_id, OLD.tool, OLD.source_kind, OLD.source_session_id, OLD.revision, OLD.title,
       OLD.project_hints, OLD.entries, OLD.secret_findings, OLD.known_losses, OLD.raw_expires_at, OLD.created_at)
      -- Deleted stays deleted.
-     OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
+     OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL)
      OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NULL AND NEW.redacted_path IS DISTINCT FROM OLD.redacted_path)
      -- The path only ever goes away, and only from a deleted source.
      OR (NEW.redacted_path IS NOT NULL AND NEW.redacted_path IS DISTINCT FROM OLD.redacted_path)
@@ -228,9 +228,9 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 
-  IF OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
-    NEW.deleted_at := now();
-  END IF;
+  -- The server's time, once. Deleting again (a retry that removes the copies left behind) keeps the first.
+  NEW.deleted_at := CASE WHEN OLD.deleted_at IS NOT NULL THEN OLD.deleted_at
+                         WHEN NEW.deleted_at IS NOT NULL THEN now() END;
   NEW.updated_at := now();
   RETURN NEW;
 END
