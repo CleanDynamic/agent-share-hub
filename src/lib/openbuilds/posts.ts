@@ -111,9 +111,11 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
   return { posts: rows.map(toPost), next: rows.length < limit ? null : from + rows.length };
 }
 
+// Self-references are hinted by column: PostgREST answers PGRST200 to a constraint-name hint between openbuild_posts and itself.
+// `openbuild_posts!parent_id(...)` is the replies (one-to-many); `root_id(...)` elsewhere is the post's root (many-to-one).
 const threadSelect = (columns: string) => {
   const reply = `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`;
-  return `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${reply}, replies:openbuild_posts!openbuild_posts_parent_id_fkey(${reply}))`;
+  return `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}, replies:openbuild_posts!parent_id(${reply}, replies:openbuild_posts!parent_id(${reply}))`;
 };
 
 /** The most replies read at the first level, and under each of those. */

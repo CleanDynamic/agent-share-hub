@@ -236,7 +236,7 @@ export async function resolveNotificationTargets(
   if (byType.post?.size) {
     const { data } = await supabase
       .from("openbuild_posts" as never)
-      .select("id, root_id, body, topic:openbuild_posts!openbuild_posts_root_id_fkey(body)")
+      .select("id, root_id, body, topic:root_id(body)")
       .in("id", Array.from(byType.post))
       .limit(byType.post.size);
     for (const row of ((data ?? []) as unknown) as { id: string; root_id: string; body: string | null; topic?: { body: string | null } | null }[]) {

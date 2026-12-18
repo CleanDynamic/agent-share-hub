@@ -238,7 +238,7 @@ interface MadeInReplyRow {
 
 /** Replies that attach a rebuild of the build, read by the source (builds.parent_build_id), so the read starts with the cards. */
 const MADE_IN_REPLY_SELECT =
-  "build_id, build:builds!inner(parent_build_id), post:openbuild_posts!inner(id, root_id, parent_id, hidden_by, created_at, root:openbuild_posts!openbuild_posts_root_id_fkey(author:profiles!openbuild_posts_author_id_fkey(username)))";
+  "build_id, build:builds!inner(parent_build_id), post:openbuild_posts!inner(id, root_id, parent_id, hidden_by, created_at, root:root_id(author:profiles!openbuild_posts_author_id_fkey(username)))";
 
 /** For each rebuild of the build attached to a reply (as a build), the newest such reply and the topic's author. One request. */
 export async function listRebuildsMadeInReply(sourceBuildId: string): Promise<Map<string, MadeInReply>> {

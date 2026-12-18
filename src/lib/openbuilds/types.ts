@@ -187,7 +187,7 @@ export interface PostRow {
   author?: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
   attachments?: AttachmentRow[] | null;
   post_spaces?: { space: PostSpaceRef | null }[] | null;
-  /** openbuild_posts!openbuild_posts_root_id_fkey(count): the thread, the root itself included. */
+  /** openbuild_posts!root_id(count): the thread, the root itself included. */
   thread?: { count: number }[] | null;
   replies?: PostRow[] | null;
 }
