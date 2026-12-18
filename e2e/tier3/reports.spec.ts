@@ -213,17 +213,17 @@ async function filledButtons(scope: ReturnType<Page["locator"]>) {
   );
 }
 
-test("the dialog offers five reasons in order and one filled button, Send report", async ({ page }) => {
+// FX-02: four reasons until REPORT_PRIVATE_READY is set; "Doesn't work" is no longer offered.
+test("the dialog offers the reasons in order and one filled button, Send report", async ({ page }) => {
   await fakeBackend(page, { signedIn: true });
   await openBuild(page);
   await openReportDialog(page);
 
   await expect(dialog(page).getByRole("heading", { name: "Report this build" })).toBeVisible();
   const radios = dialog(page).getByRole("radio");
-  await expect(radios).toHaveCount(5);
+  await expect(radios).toHaveCount(4);
   expect(await radios.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")))).toEqual([
     "Spam",
-    "Doesn't work",
     "Harmful",
     "Not theirs",
     "Something else",
@@ -302,8 +302,8 @@ test("a report on a build sends the build, the reason and the note, then thanks 
   await openBuild(page);
   await openReportDialog(page);
 
-  await dialog(page).getByRole("radio", { name: "Doesn't work" }).click();
-  await dialog(page).getByLabel("Anything to add? (optional)").fill("The folder step never finishes.");
+  await dialog(page).getByRole("radio", { name: "Not theirs" }).click();
+  await dialog(page).getByLabel("Anything to add? (optional)").fill("Copied from my repo.");
   await dialog(page).getByRole("button", { name: "Send report" }).click();
 
   await expect(dialog(page).getByText("Thanks. An admin will look at it.")).toBeVisible();
@@ -312,8 +312,8 @@ test("a report on a build sends the build, the reason and the note, then thanks 
     target_type: "build",
     target_id: BUILD_ID,
     reporter_id: ME.id,
-    reason: "broken",
-    note: "The folder step never finishes.",
+    reason: "stolen",
+    note: "Copied from my repo.",
   });
 });
 

@@ -107,7 +107,7 @@ describe("report", () => {
   });
 });
 
-describe("a sixth reason", () => {
+describe("one more reason", () => {
   it("appears in the table", async () => {
     vi.resetModules();
     vi.doMock("@/lib/moderation/reports", async (original) => {
@@ -116,8 +116,9 @@ describe("a sixth reason", () => {
     });
     const { report: fresh } = await import("@/content/legal/report");
     const table = fresh.sections[0].blocks.find((b) => b.kind === "table") as { rows: string[][] };
-    expect(table.rows).toHaveLength(6);
-    expect(table.rows[5][0]).toBe("Sixth");
+    // FX-02: as many rows as reasons offered, four or five by REPORT_PRIVATE_READY, and one more.
+    expect(table.rows).toHaveLength(REPORT_REASONS.length + 1);
+    expect(table.rows[REPORT_REASONS.length][0]).toBe("Sixth");
     vi.doUnmock("@/lib/moderation/reports");
   });
 });
