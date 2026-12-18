@@ -29,7 +29,7 @@ vi.mock("@/lib/moderation", async (importOriginal) => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { ReportsQueue, reportedAs } from "@/components/moderation/ReportsQueue";
+import { ReportsQueue } from "@/components/moderation/ReportsQueue";
 import type { OpenReport } from "@/lib/moderation";
 import { SocialError } from "@/lib/social";
 
@@ -136,11 +136,6 @@ describe("ReportsQueue", () => {
     expect(rows()[1].textContent).toContain("Shows a key or personal details");
   });
 
-  it("FX-02: the detail line reads as a sentence", () => {
-    expect(reportedAs({ targetType: "build", reason: "private" })).toBe("Build reported as shows a key or personal details");
-    expect(reportedAs({ targetType: "comment", reason: "broken" })).toBe("Comment reported as doesn't work (no longer offered)");
-    expect(reportedAs({ targetType: "build", reason: "spam" })).toBe("Build reported as spam");
-  });
 
   it("asks before hiding, in a dialog whose one filled button says Hide it, then clears every row about that target", async () => {
     listOpenReports.mockResolvedValue({

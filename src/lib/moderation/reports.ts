@@ -40,6 +40,11 @@ export const REPORT_REASON_LABELS: Readonly<Record<ReportReason, string>> = {
   broken: "Doesn't work (no longer offered)",
 };
 
+/** A reason's label inside a sentence, "Build reported as shows a key or personal details". Every label reads in lower case. */
+export function reportReasonInSentence(reason: ReportReason): string {
+  return (REPORT_REASON_LABELS[reason] ?? reason).toLowerCase();
+}
+
 /** Set to true once supabase/migrations/20261223120000_fx02_report_reason_private.sql is applied. */
 export const REPORT_PRIVATE_READY = false;
 

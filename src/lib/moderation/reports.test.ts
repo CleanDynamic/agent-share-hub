@@ -55,6 +55,7 @@ import {
   REPORT_REASONS,
   REPORT_REASON_LABELS,
   offeredReportReasons,
+  reportReasonInSentence,
   isBuildHidden,
   listOpenReports,
   reportTarget,
@@ -112,6 +113,12 @@ describe("REPORT_REASONS", () => {
     for (const ready of [false, true]) expect(offeredReportReasons(ready).some((reason) => reason.value === "broken")).toBe(false);
     expect(Object.keys(REPORT_REASON_LABELS).sort()).toEqual(["broken", "harmful", "other", "private", "spam", "stolen"]);
     expect(REPORT_REASON_LABELS.broken).toBe("Doesn't work (no longer offered)");
+  });
+
+  it("FX-02: names a reason inside the admin's sentence, \"reported as …\"", () => {
+    expect(reportReasonInSentence("private")).toBe("shows a key or personal details");
+    expect(reportReasonInSentence("broken")).toBe("doesn't work (no longer offered)");
+    expect(reportReasonInSentence("stolen")).toBe("not theirs");
   });
 });
 

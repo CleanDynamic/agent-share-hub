@@ -5,6 +5,7 @@ export {
   REPORT_REASONS,
   REPORT_REASON_LABELS,
   offeredReportReasons,
+  reportReasonInSentence,
   isBuildHidden,
   listOpenReports,
   reportTarget,

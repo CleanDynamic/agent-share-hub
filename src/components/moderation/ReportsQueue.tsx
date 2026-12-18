@@ -19,12 +19,14 @@ import { isPermissionError } from "@/lib/errors/permission";
 import {
   REPORT_REASON_LABELS,
   listOpenReports,
+  reportReasonInSentence,
   listSiteHiddenPosts,
   resolveReport,
   unhideForSite,
   type OpenReport,
   type OpenReportsPage,
   type ReportAction,
+  type ReportReason,
 } from "@/lib/moderation";
 import { commentTime } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
@@ -48,14 +50,10 @@ function hideWords(report: OpenReport | null): { title: string; description: str
 }
 
 /** FX-02: every stored reason, so an old `broken` report is still named. */
-const reasonLabel = (value: string) => REPORT_REASON_LABELS[value as keyof typeof REPORT_REASON_LABELS] ?? value;
+const reasonLabel = (value: ReportReason) => REPORT_REASON_LABELS[value] ?? value;
 
 /** What kind of thing was reported, in one word. */
-const kindOf = (report: Pick<OpenReport, "targetType">) => (report.targetType === "build" ? "Build" : report.targetType === "comment" ? "Comment" : "OpenBuilds");
-
-/** The detail's fact, "Build reported as spam": the label in lower case reads as part of the sentence. */
-export const reportedAs = (report: Pick<OpenReport, "targetType" | "reason">) =>
-  `${kindOf(report)} reported as ${reasonLabel(report.reason).toLowerCase()}`;
+const kindOf = (report: OpenReport) => (report.targetType === "build" ? "Build" : report.targetType === "comment" ? "Comment" : "OpenBuilds");
 
 /** Who reported it. */
 const reporterOf = (report: OpenReport) => report.reporter?.displayName?.trim() || (report.reporter?.username ? `@${report.reporter.username}` : "A reader");
@@ -206,7 +204,7 @@ export function ReportsQueue() {
       </AdminSection>
 
       {picked ? (
-        <AdminDetail fact={reportedAs(picked)} onClose={() => setSelected(null)}>
+        <AdminDetail fact={`${kindOf(picked)} reported as ${reportReasonInSentence(picked.reason)}`} onClose={() => setSelected(null)}>
           <DetailFact label="What">
             <Target report={picked} />
           </DetailFact>
