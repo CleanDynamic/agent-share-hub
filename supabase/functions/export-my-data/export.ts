@@ -28,7 +28,7 @@ export const SOURCES: readonly Source[] = [
   { key: "profile", table: "profiles", by: "id", columns: "id, username, display_name, bio, location, website_url, twitter_handle, avatar_url, banner_url, joined_at, is_private, notification_preferences, user_interests, user_ai_tools" },
   { key: "builds", table: "builds", by: "creator_id", not: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, live_url, repo_url, parent_build_id, published_at, created_at, updated_at" },
   { key: "drafts", table: "builds", by: "creator_id", also: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, created_at, updated_at" },
-  { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, still_open, tags, created_at, updated_at" },
+  { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, title, kind, answered_at, answer_note, tags, created_at, updated_at" },
   { key: "build_likes", table: "build_likes", by: "user_id", columns: "build_id, created_at" },
   { key: "entry_likes", table: "post_likes", by: "user_id", columns: "post_id, created_at" },
   { key: "follows", table: "follows", by: "follower_id", columns: "following_id, created_at" },

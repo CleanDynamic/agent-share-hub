@@ -10,6 +10,7 @@ import { currentUserId } from "@/lib/social/types";
 
 import { isMissingColumn } from "./postColumns";
 import { PostError, SPACE_COLUMNS, db, postLayerError, signedOut, toSpace, unique, type Space, type SpaceRow, type WorkSize } from "./types";
+import { savedIds } from "./pending";
 
 /* ── liveness ── */
 
@@ -476,7 +477,7 @@ export interface HiddenWork {
 
 /** The hidden pieces of these posts the reader may see (their own, or as a moderator). Before the migration: none. */
 export async function listHiddenWork(postIds: readonly string[]): Promise<HiddenWork[]> {
-  const ids = unique(postIds);
+  const ids = unique(savedIds(postIds));
   if (ids.length === 0 || extrasLive === false) return [];
   const response = await db.from("post_attachments").select("post_id, position, hidden_reason, review_asked_at").in("post_id", ids).not("hidden_by", "is", null).limit(100);
   if (response.error) {

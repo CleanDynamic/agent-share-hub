@@ -16,6 +16,7 @@ import { signEntryMedia } from "./media";
 import { readSpaceStaff, readSpacesWith } from "./spaceRoles";
 import { crowdOf, type SpaceCrowd } from "./spacesFeed";
 import { SPACE_COLUMNS, db, postLayerError, toSpace, unique, type Post, type PostThread, type SpaceRow } from "./types";
+import { savedIds } from "./pending";
 
 /** The post and every reply under it, the post first, then the replies in the order they are held. */
 export function flattenThread(thread: PostThread): Post[] {
@@ -58,7 +59,7 @@ export function attachedBuildIds(posts: readonly Post[]): string[] {
 
 /** The posts the signed-in reader liked, of these. */
 export async function listMyLikes(postIds: readonly string[]): Promise<Set<string>> {
-  const ids = unique(postIds);
+  const ids = unique(savedIds(postIds));
   const userId = await currentUserId();
   if (!userId || ids.length === 0) return new Set();
   const response = await db.from("post_likes").select("post_id").eq("user_id", userId).in("post_id", ids).limit(ids.length);
