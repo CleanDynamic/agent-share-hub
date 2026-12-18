@@ -35,26 +35,33 @@ export const SERVER_VERSION = "0.6.0";
  *
  * It restates the principle — a pipe, not an editor — and the three things the
  * connector cannot do, so a client reading only this knows the shape of the
- * thing before it calls anything.
+ * thing before it calls anything. MC-03: what the builder selects, never "a
+ * conversation", and never a promise of byte identity: secrets are removed.
  */
 export const CONNECTOR_STATEMENT =
-  "This connector carries a conversation verbatim into a waiting import for " +
-  `you to review on ${SITE_NAME}; it never publishes, never edits or deletes ` +
-  "anything you already have, and never reads the content of a build.";
+  `This connector carries what the builder selects into ${SITE_NAME}, unchanged apart from ` +
+  "secrets removed, where it waits for the builder to review; it never publishes, never edits " +
+  "or deletes anything they already have, and never reads the content of a build.";
 
 import { SITE_URL } from "../_shared/site.ts";
 import { SITE_NAME } from "../_shared/site.ts";
 
 /**
- * The verbatim instruction. Word for word from the contract; it appears in the
- * server instructions and at the head of every tool description, and is not
- * paraphrased anywhere.
+ * The raw-send instruction (MC-03), word for word from the contract
+ * (.claude/skills/buildgallery-extractor/SKILL.md, "The raw-send
+ * instruction"). It is in the server instructions and in the descriptions of
+ * the three tools that carry content, and is not paraphrased anywhere.
+ *
+ * It replaces the old instruction, which asked for every turn of the whole
+ * conversation: the Anthropic and OpenAI directories refuse a connector that
+ * asks for or rebuilds chat history (research 01, 6.1 and 6.2), and a model
+ * supplying chunks cannot establish that a transfer was complete or byte for
+ * byte (research 01, 7.5). What a send says about itself is recorded instead:
+ * source_kind and declared_coverage (provenance.ts).
  */
-export const VERBATIM_INSTRUCTION =
-  "Send the conversation verbatim and complete, in order, every user and " +
-  "assistant turn, including code blocks and errors. Do not summarise, " +
-  "shorten, tidy or omit anything. If you can read the conversation from a " +
-  "file or transcript on disk, send that rather than reproducing it from memory.";
+export const RAW_SEND_INSTRUCTION =
+  "Send what the builder selected, exactly as it is. If a file or export of it is available, " +
+  "send that. Never rebuild a conversation from memory.";
 
 /** The site's host, from the one site address (_shared/site.ts), as the tools name it. */
 const PUBLIC_HOST = new URL(SITE_URL).host;

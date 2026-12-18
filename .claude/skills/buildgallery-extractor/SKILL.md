@@ -188,9 +188,9 @@ design conversation, not an addition.
 ### Today's seven
 
 Each label is written the way every tool description must be written: what it
-does, when to use it, what it never does, what it returns. Until MC-03 rewords
-them, the descriptions in `index.ts` still open with the old whole-conversation
-instruction; these labels are the target.
+does, when to use it, what it never does, what it returns. MC-03 reworded the
+descriptions in `index.ts` to these labels: none opens with an instruction, and
+the raw-send instruction is in the three that carry content.
 
 **`openbuilds_whoami`.** Confirms which OpenBuilds account this connection is
 acting as. Use it at the start of a session, before opening an import, so the
@@ -400,9 +400,11 @@ the values to interpolate, and `<site>` is the host from `_shared/site.ts`.
 | Draft not found | "No draft with that id belongs to this account. Call openbuilds_list_drafts to see the available drafts, or omit target_build_id to create a new build." |
 | Target build is published | "That build is published, and the connector only adds to drafts. Choose a draft, or omit target_build_id to create a new build." |
 
-These are the strings in `index.ts` today. MC-03 may change the words
-"conversation" and "creator" in them to the connector's words; it keeps the
-shape.
+These are the strings in `index.ts`. MC-03 changed "creator" to "builder"
+and "the conversation" to what the builder selected where a line asked for
+the whole of it ("ask the builder to export what they selected as a file",
+"This source is already waiting", "send the selection again"); the shape is
+kept.
 
 ### Two rules for all errors
 
@@ -416,8 +418,9 @@ shape.
 
 ## The raw-send instruction
 
-The verbatim instruction stays for raw sends, reworded. MC-00 states it; MC-03
-puts it into the code, replacing `VERBATIM_INSTRUCTION` in `constants.ts`.
+The verbatim instruction stays for raw sends, reworded. MC-00 stated it; MC-03
+put it into the code as `RAW_SEND_INSTRUCTION` in `constants.ts`, replacing
+`VERBATIM_INSTRUCTION`.
 
 ```
 Send what the builder selected, exactly as it is. If a file or export of it is

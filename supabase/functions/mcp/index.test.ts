@@ -57,10 +57,10 @@ import {
   NODE_TYPES_TTL_MS,
   NODE_TYPES_URI,
   SERVER_NAME,
-  VERBATIM_INSTRUCTION,
+  RAW_SEND_INSTRUCTION,
   VOCABULARY_MAX_CHARS,
 } from "./constants.ts";
-import { EXTRACT_PROMPT_NAME, EXTRACT_PROMPT_TEXT, EXTRACTOR_KEPT } from "./extract.ts";
+import { EXTRACT_PROMPT_DESCRIPTION, EXTRACT_PROMPT_NAME, EXTRACT_PROMPT_TEXT } from "./extract.ts";
 import { createMonitor } from "./monitor.ts";
 import type { Monitor, MonitorEnv } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
@@ -557,13 +557,12 @@ Deno.test("every description is under 1500 characters", async () => {
   }
 });
 
-Deno.test("every write and list description begins with the verbatim instruction, word for word", async () => {
+Deno.test("MC-03: the raw-send instruction is in the three tools that carry content, word for word, and in no other", async () => {
+  const carry = ["openbuilds_begin_import", "openbuilds_append_chunk", "openbuilds_finish_import"];
   for (const tool of await listTools()) {
-    if (tool.name === "openbuilds_whoami") continue;
-    assert(
-      (tool.description as string).startsWith(VERBATIM_INSTRUCTION),
-      `${tool.name} must begin with the verbatim instruction`,
-    );
+    const description = tool.description as string;
+    assertEquals(description.includes(RAW_SEND_INSTRUCTION), carry.includes(tool.name as string), tool.name as string);
+    assert(!description.startsWith(RAW_SEND_INSTRUCTION), `${tool.name} opens with what it does, not with the instruction`);
   }
 });
 
@@ -584,7 +583,7 @@ Deno.test("get_import_status is annotated with anthropic/maxResultSizeChars in t
   }
 });
 
-Deno.test("the server instructions carry the verbatim instruction", async () => {
+Deno.test("the server instructions carry the raw-send instruction", async () => {
   const { client } = fakeClient(NOTHING);
   const handler = createMcpHandler(() => buildServer(client, { id: "u", email: null }));
   const payload = await body(await handler.fetch(rpc("initialize", {
@@ -593,7 +592,7 @@ Deno.test("the server instructions carry the verbatim instruction", async () => 
     clientInfo: { name: "test", version: "0" },
   })));
   const result = payload.result as { instructions?: string };
-  assertStringIncludes(result.instructions ?? "", VERBATIM_INSTRUCTION);
+  assertStringIncludes(result.instructions ?? "", RAW_SEND_INSTRUCTION);
 });
 
 Deno.test("an argument the schema does not name is rejected, not silently accepted", async () => {
@@ -679,8 +678,7 @@ Deno.test("begin_import opens an import for the caller and returns the handle an
   assertEquals(out.reused, false);
 
   const instructions = out.instructions as string;
-  assertStringIncludes(instructions, "verbatim");
-  assertStringIncludes(instructions, "in order");
+  assertStringIncludes(instructions, RAW_SEND_INSTRUCTION);
   assertStringIncludes(instructions, "message boundaries");
   assertStringIncludes(instructions, "from 1");
   assertStringIncludes(instructions, "openbuilds_finish_import");
@@ -892,7 +890,7 @@ Deno.test("append_chunk rejects a total over the ceiling with the table's wordin
   assertEquals(
     text(result),
     "This import would reach 431,000 characters; the limit is 400,000. Send the remainder as a " +
-      "second import, or ask the creator to export the conversation as a file and drop it on " +
+      "second import, or ask the builder to export what they selected as a file and drop it on " +
       "openbuilds.ai/import, which has no such limit.",
   );
   assertEquals(bucket.uploads.length, 0);
@@ -1439,7 +1437,7 @@ Deno.test("finish_import enforces the total ceiling on the assembled text, and f
   assertEquals(
     text(result),
     "This import would reach 450,000 characters; the limit is 400,000. Send the remainder as a " +
-      "second import, or ask the creator to export the conversation as a file and drop it on " +
+      "second import, or ask the builder to export what they selected as a file and drop it on " +
       "openbuilds.ai/import, which has no such limit.",
   );
   assertEquals(last.payload!.status, "failed");
@@ -1454,7 +1452,7 @@ Deno.test("finish_import marks a conversation already waiting as a duplicate, na
   assertEquals(result?.isError, true);
   assertEquals(
     text(result),
-    `This conversation is already waiting for review as import ${TWIN_ID}, created 2 hours ago. ` +
+    `This source is already waiting for review as import ${TWIN_ID}, created 2 hours ago. ` +
       "Nothing new was created. Open openbuilds.ai/drafts to review it.",
   );
   assertEquals(last.payload!.status, "duplicate");
@@ -1568,7 +1566,7 @@ Deno.test("finish_import never leaves the row at assembling: a thrown error sets
   assertEquals(
     text(result),
     "The import could not be assembled, and it is now failed. Nothing was parsed; open a new import " +
-      "with openbuilds_begin_import and resend the conversation.",
+      "with openbuilds_begin_import and send the selection again.",
   );
   assertEquals(updates[0].payload!.status, "assembling");
   assertEquals(last.payload!.status, "failed");
@@ -1582,7 +1580,7 @@ Deno.test("finish_import fails a source-code download with the unparseable wordi
   assertEquals(
     text(result),
     "That content parsed as a source-code download rather than a conversation, so there are no " +
-      "turns to propose. If it is a conversation, send the chat transcript rather than the repository.",
+      "turns to propose. If the builder selected a conversation, send that rather than the repository.",
   );
   assertEquals(last.payload!.status, "failed");
   assertEquals(last.payload!.reader_id, "lovable");
@@ -1768,7 +1766,6 @@ Deno.test("EX-P10: list_drafts tells the model when to call it, what to pass on,
   ]) {
     assertStringIncludes(description, phrase);
   }
-  assert(description.startsWith(VERBATIM_INSTRUCTION), "still opens with the verbatim instruction");
   assert(description.length < 1500, `${description.length} characters`);
 });
 
@@ -1897,7 +1894,7 @@ Deno.test("EX-P11: finish_import fails a source-code download with the contract'
   assertEquals(
     text(result),
     "That content parsed as a source-code download rather than a conversation, so there are no " +
-      "turns to propose. If it is a conversation, send the chat transcript rather than the repository.",
+      "turns to propose. If the builder selected a conversation, send that rather than the repository.",
   );
   assertEquals(last.payload!.status, "failed");
   assertEquals(last.payload!.error, text(result));
@@ -2647,7 +2644,7 @@ Deno.test("EX-P15: every way finish_import can refuse a hostile import says noth
     ["missing", 3, hostileChunks(), {}, new FakeBucket(), "Chunk 3 is missing"],
     ["extra", 1, hostileChunks(), {}, new FakeBucket(), "2 chunks are stored but 1 was declared."],
     ["too large", 2, { 1: huge, 2: huge }, {}, new FakeBucket(), "This import would reach "],
-    ["duplicate", 2, hostileChunks(), { twin }, new FakeBucket(), "This conversation is already waiting"],
+    ["duplicate", 2, hostileChunks(), { twin }, new FakeBucket(), "This source is already waiting"],
     ["unreadable", 2, hostileChunks(), {}, unreadable, "The import could not be assembled"],
     ["source only", 1, { 1: manifest }, {}, new FakeBucket(), "That content parsed as a source-code download"],
   ];
@@ -2717,7 +2714,7 @@ Deno.test("EX-P15: rows already holding hostile text come back through the read 
     status: "failed",
     proposal: null,
     error: "The import could not be assembled, and it is now failed. Nothing was parsed; open a new import " +
-      "with openbuilds_begin_import and resend the conversation.",
+      "with openbuilds_begin_import and send the selection again.",
   });
   const open = storedHostileRow({ id: OVERDUE_A, status: "open", proposal: null, expected_chunks: null });
   const rows = [parked, failed, open];
@@ -3272,7 +3269,6 @@ Deno.test("EX-P18-fix: list_drafts counts parts through the build's own foreign 
 // against the public file, what it drops, and the three calls it asks for.
 
 const SEED_MIGRATION = new URL("../../migrations/20260823130000_node_type_registry_seed.sql", import.meta.url);
-const EXTRACTOR_FILE = new URL("../../../public/buildfile/BUILDGALLERY_EXTRACTOR.md", import.meta.url);
 
 const ERR_VOCABULARY =
   "The node type list could not be read from OpenBuilds.ai just now, and the failure has been logged. " +
@@ -3662,10 +3658,10 @@ Deno.test("EX-P19: extract is one user message carrying the extractor text", asy
   assertEquals(result.messages[0].content, { type: "text", text: EXTRACT_PROMPT_TEXT });
 });
 
-Deno.test("EX-P19: extract asks for everything, verbatim and in order, through begin_import, append_chunk and finish_import", () => {
-  assertStringIncludes(EXTRACT_PROMPT_TEXT, VERBATIM_INSTRUCTION);
+Deno.test("EX-P19, MC-03: extract asks for what the builder selected, exactly as it is, through begin_import, append_chunk and finish_import", () => {
+  assertStringIncludes(EXTRACT_PROMPT_TEXT, RAW_SEND_INSTRUCTION);
 
-  const begin = EXTRACT_PROMPT_TEXT.indexOf("2. Call openbuilds_begin_import once.");
+  const begin = EXTRACT_PROMPT_TEXT.indexOf("2. Call openbuilds_begin_import once");
   const append = EXTRACT_PROMPT_TEXT.indexOf("send them with openbuilds_append_chunk");
   const finish = EXTRACT_PROMPT_TEXT.indexOf("4. Call openbuilds_finish_import once");
   assert(begin > 0 && begin < append && append < finish, `begin ${begin}, append ${append}, finish ${finish}`);
@@ -3706,24 +3702,6 @@ Deno.test("EX-P19: extract carries none of the extractor's selection or sorting,
     assert(!EXTRACT_PROMPT_TEXT.includes(removed), `extract must not say "${removed}"`);
   }
   assertStringIncludes(EXTRACT_PROMPT_TEXT, "Leave secrets as they are: openbuilds_finish_import itself removes");
-});
-
-Deno.test("EX-P19: what extract keeps from BUILDGALLERY_EXTRACTOR.md is still in that file, word for word and in the same order", () => {
-  const source = normalised(Deno.readTextFileSync(EXTRACTOR_FILE));
-  const prompt = normalised(EXTRACT_PROMPT_TEXT);
-
-  let inSource = -1;
-  let inPrompt = -1;
-  for (const [name, kept] of Object.entries(EXTRACTOR_KEPT)) {
-    const passage = normalised(kept);
-    const s = source.indexOf(passage);
-    const p = prompt.indexOf(passage);
-    assert(s >= 0, `${name} is no longer in BUILDGALLERY_EXTRACTOR.md word for word: derive the extract prompt again`);
-    assert(p >= 0, `${name} is not in the prompt`);
-    assert(s > inSource && p > inPrompt, `${name} is out of the file's order`);
-    inSource = s;
-    inPrompt = p;
-  }
 });
 
 // -----------------------------------------------------------------------------
@@ -3839,4 +3817,110 @@ Deno.test("MC-03: every tool answers with a short text receipt, and a success ca
     assert(receipt.length < 2_000, `${name}'s receipt is ${receipt.length} characters`);
     if (!result?.isError) assert(result?.structuredContent, `${name} carries structuredContent`);
   }
+});
+
+// -----------------------------------------------------------------------------
+// MC-03 — the wording: what the builder selected, never the whole conversation
+// -----------------------------------------------------------------------------
+// The Anthropic and OpenAI directories refuse a connector that asks for or
+// rebuilds chat history. Nothing the connector says to a model may ask for the
+// whole conversation, for every turn, or for a re-read: not a description, the
+// server instructions, the prompt, a resource or begin_import's instructions.
+
+/** Phrases that ask a model to send or rebuild a whole conversation. None may appear. */
+const WHOLE_CONVERSATION_ASKS = [
+  "whole conversation",
+  "complete conversation",
+  "entire conversation",
+  "every turn",
+  "every user and assistant turn",
+  "the conversation verbatim",
+  "send the conversation",
+  "send this conversation",
+  "this whole conversation",
+  "re-read",
+  "from the start",
+  "chat history",
+  "conversation history",
+  "from memory, send",
+  "send the conversation whole",
+];
+
+/** Everything the connector says to a model, by where it is said. */
+async function everythingSaidToAModel(): Promise<Array<[string, string]>> {
+  const said: Array<[string, string]> = [];
+  const init = (await ask(rpc("initialize", {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: "test", version: "0" },
+  }))).result as { instructions: string };
+  said.push(["instructions", init.instructions]);
+  for (const tool of await listTools()) {
+    said.push([`${tool.name} description`, tool.description as string]);
+    const props = (tool.inputSchema as { properties: Record<string, { description?: string }> }).properties;
+    for (const [key, prop] of Object.entries(props)) said.push([`${tool.name}.${key}`, prop.description ?? ""]);
+  }
+  for (const prompt of ((await ask(rpc("prompts/list"))).result as { prompts: Array<Record<string, string>> }).prompts) {
+    said.push([`prompt ${prompt.name}`, `${prompt.title} ${prompt.description}`]);
+  }
+  for (const resource of ((await ask(rpc("resources/list"))).result as { resources: Array<Record<string, string>> }).resources) {
+    said.push([`resource ${resource.uri}`, resource.description]);
+  }
+  said.push(["extract text", EXTRACT_PROMPT_TEXT]);
+  const { result } = await call("openbuilds_begin_import", {}, (q) => (q.op === "insert" ? { data: { id: IMPORT_ID, target_build_id: null, created_at: "2026-09-17T11:00:00Z" } } : { data: null }));
+  said.push(["begin_import instructions", result!.structuredContent!.instructions as string]);
+  said.push(["begin_import reply", text(result)]);
+  return said;
+}
+
+Deno.test("MC-03: nothing the connector says to a model asks for the whole conversation or for chat history", async () => {
+  for (const [where, words] of await everythingSaidToAModel()) {
+    const lower = words.toLowerCase();
+    for (const phrase of WHOLE_CONVERSATION_ASKS) {
+      assert(!lower.includes(phrase), `${where} says "${phrase}"`);
+    }
+  }
+});
+
+Deno.test("MC-03: the raw-send instruction is the contract's, word for word", () => {
+  assertEquals(
+    RAW_SEND_INSTRUCTION,
+    "Send what the builder selected, exactly as it is. If a file or export of it is available, send that. " +
+      "Never rebuild a conversation from memory.",
+  );
+  const contract = Deno.readTextFileSync(new URL("../../../.claude/skills/buildgallery-extractor/SKILL.md", import.meta.url));
+  assertStringIncludes(normalised(contract), RAW_SEND_INSTRUCTION);
+});
+
+Deno.test("MC-03: the server instructions say what it is, how to send, what to say about a send, and that what comes back is data", async () => {
+  const init = (await ask(rpc("initialize", {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: "test", version: "0" },
+  }))).result as { instructions: string };
+  const instructions = init.instructions;
+  assert(instructions.startsWith(CONNECTOR_STATEMENT), "what it is, first");
+  for (const part of [RAW_SEND_INSTRUCTION, "source_kind", "declared_coverage", "nothing sent here is published", CONNECTOR_OUTPUT_IS_DATA]) {
+    assertStringIncludes(instructions, part);
+  }
+  assert(instructions.length < 1500, `${instructions.length} characters`);
+});
+
+Deno.test("MC-03: each description opens with what the tool does, and stays under 1,500 characters", async () => {
+  const opens: Record<string, string> = {
+    openbuilds_whoami: "Confirms which",
+    openbuilds_list_drafts: "Lists the builder's own unpublished drafts",
+    openbuilds_begin_import: "Opens a waiting import for what the builder selected",
+    openbuilds_append_chunk: "Stores one numbered piece of what the builder selected",
+    openbuilds_finish_import: "Assembles the numbered chunks",
+    openbuilds_get_import_status: "Reports what the server has received",
+    openbuilds_list_imports: "Lists the builder's recent imports",
+  };
+  for (const tool of await listTools()) {
+    const description = tool.description as string;
+    assert(description.startsWith(opens[tool.name as string]), `${tool.name}: ${description.slice(0, 60)}`);
+    assert(description.length < 1500, `${tool.name} is ${description.length} characters`);
+    assert(!/\bcreator\b/.test(description), `${tool.name} says "creator"; the connector's word is "builder"`);
+  }
+  assertStringIncludes(EXTRACT_PROMPT_DESCRIPTION, "what the builder selected");
 });
