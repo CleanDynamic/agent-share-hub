@@ -5,7 +5,7 @@ import { markFor } from "./marks";
 import { LABS, MODEL_VERSIONS, type Lab } from "./registry";
 
 /** The labs the site has a logo for; the rest show their name alone. */
-const LABS_WITH_MARKS: readonly Lab[] = ["Anthropic", "OpenAI", "Google", "xAI", "DeepSeek", "Meta", "Perplexity", "Cursor", "Cognition", "Midjourney", "Kuaishou", "Suno", "ElevenLabs", "Higgsfield", "Microsoft", "Moonshot", "Z.ai", "NVIDIA", "ByteDance", "Alibaba", "MiniMax", "Black Forest Labs", "Ideogram"];
+const LABS_WITH_MARKS: readonly Lab[] = ["Anthropic", "OpenAI", "Google", "xAI", "DeepSeek", "Meta", "Perplexity", "Cursor", "Cognition", "Midjourney", "Kuaishou", "Suno", "ElevenLabs", "Higgsfield", "Microsoft", "TypeSafe", "Moonshot", "Z.ai", "NVIDIA", "ByteDance", "Alibaba", "MiniMax", "Black Forest Labs", "Ideogram"];
 
 describe("markFor", () => {
   it("names each tool by its own mark", () => {
@@ -16,7 +16,7 @@ describe("markFor", () => {
     expect(markFor({ tool: "Gemini" })).toBe("gemini-color");
     expect(markFor({ tool: "Grok" })).toBe("grok");
     expect(markFor({ tool: "Vercel" })).toBe("vercel");
-    expect(markFor({ tool: "Gmail" })).toBe("mail");
+    expect(markFor({ tool: "Gmail" })).toBe("google-gmail");
   });
 
   it("has a mark for every connector tool", () => {
@@ -78,14 +78,14 @@ describe("markFor", () => {
     expect(markFor({ tool: "Higgsfield" })).toBe("higgsfield");
     expect(markFor({ tool: "Windsurf" })).toBe("devin-color");
     expect(markFor({ tool: "Gamma" })).toBeNull();
-    expect(markFor({ tool: "Muse" })).toBeNull();
+    expect(markFor({ tool: "Muse" })).toBe("muse-color");
   });
 
   it("marks Meta, TypeSafe and the new models", () => {
     expect(markFor({ lab: "Meta" })).toBe("meta-color");
     expect(markFor({ model: "Muse Wonder" })).toBe("meta-color");
     expect(markFor({ model: "claude-fable-5-1" })).toBe("claude-color");
-    expect(markFor({ lab: "TypeSafe" })).toBeNull();
-    expect(markFor({ model: "Jev" })).toBeNull();
+    expect(markFor({ lab: "TypeSafe" })).toBe("typesafeai");
+    expect(markFor({ model: "Jev" })).toBe("typesafeai");
   });
 });

@@ -76,9 +76,10 @@ describe("NeedIcon", () => {
   });
   it("shows the MCP mark for an MCP server with no brand, and a letter for a tool with no logo", () => {
     expect(mark({ title: "Desk ledger", detail: "", kind: "tool", mcp: true })).toBe("mcp");
-    const tile = icon({ title: "stripe", detail: "", kind: "tool" });
+    /* LG-02: Stripe has its logo now; Gamma is still missing in logos.csv. */
+    const tile = icon({ title: "gamma", detail: "", kind: "tool" });
     expect(tile.querySelector("[data-mark]")).toBeNull();
-    expect(tile.textContent).toBe("S");
+    expect(tile.textContent).toBe("G");
   });
   it("shows a file glyph for a file and a picture glyph for a picture", () => {
     const file = icon({ title: "iht-rules-2026-27.md", detail: "", kind: "file" }).innerHTML;
@@ -123,32 +124,31 @@ describe("the logos the pack has (BP-05, README Decision 10)", () => {
     for (const [name, key] of Object.entries(tools)) expect(markFor({ tool: name }), name).toBe(key);
   });
   it("gives each lab's model its product mark and the lab its own mark", () => {
-    const models: Record<string, string> = { "Kimi K3": "kimi-color", "GLM 5.3": "zai", "Nemotron 3 Ultra": "nvidia-color", "Seedance 2.5": "bytedance-color", "Qwen2.5": "qwen-color", "Flux 2": "flux", "Ideogram 4.5": "ideogram" };
+    const models: Record<string, string> = { "Kimi K3": "kimi-color", "GLM 5.3": "zai", "Nemotron 3 Ultra": "nvidia-color", "Seedance 2.5": "bytedance-color", "Qwen2.5": "alibaba-color", "Flux 2": "flux", "Ideogram 4.5": "ideogram" };
     for (const [name, key] of Object.entries(models)) expect(markFor({ model: name }), name).toBe(key);
     const labs: Record<string, string> = { Moonshot: "moonshot", "Z.ai": "zai", NVIDIA: "nvidia-color", ByteDance: "bytedance-color", Alibaba: "alibaba-color", MiniMax: "minimax-color", "Black Forest Labs": "bfl", Ideogram: "ideogram" };
     for (const [lab, key] of Object.entries(labs)) expect(markFor({ lab }), lab).toBe(key);
   });
-  it("never borrows another product's logo: Deep Agents is plain, a GLM model shows Z.ai, every MiniMax model shows MiniMax", () => {
-    expect(toolFor("LangChain Deep Agents")?.logo).toBeNull();
-    expect(markFor({ tool: "LangChain Deep Agents" })).toBeNull();
+  it("never borrows another product's logo: Deep Agents shows LangChain's, a GLM model shows Z.ai, every MiniMax model shows MiniMax", () => {
+    /* LG-02: Deep Agents takes its maker's mark (logos.csv). */
+    expect(toolFor("LangChain Deep Agents")?.logo).toBe("langchain-color");
+    expect(markFor({ tool: "LangChain Deep Agents" })).toBe("langchain-color");
     expect(markFor({ model: "GLM 5.3" })).toBe("zai");
     expect(markFor({ model: "Hailuo 2.3" })).toBe("minimax-color");
     const minimax = MODEL_VERSIONS.filter((version) => version.lab === "MiniMax");
     expect(minimax.length).toBeGreaterThan(0);
     for (const version of minimax) expect(markFor({ model: version.name }), version.name).toBe("minimax-color");
-    /* LG-01 adds `langchain-color` for LangChain itself (logos.csv); which rows take it is LG-02's. */
     expect(LOGO_KEYS).not.toContain("chatglm-color");
     expect(LOGO_KEYS).not.toContain("hailuo-color");
   });
-  it("leaves TypeSafe and the tools the pack has no file for on their name alone", () => {
-    expect(markFor({ lab: "TypeSafe" })).toBeNull();
-    expect(markFor({ tool: "TypeSafe Jev" })).toBeNull();
-    for (const name of ["Character.AI", "Base44", "Muse Code", "Stripe"]) expect(markFor({ tool: name }), name).toBeNull();
+  it("leaves the tools logos.csv marks missing on their name alone", () => {
+    /* LG-02: TypeSafe, Muse Code and Stripe take their logos; these rows are still missing. */
+    for (const name of ["Character.AI", "Base44", "Gamma", "Letta"]) expect(markFor({ tool: name }), name).toBeNull();
     const tile = (() => {
-      render(<NeedIcon row={{ title: "TypeSafe Jev", detail: "", kind: "tool" }} />);
+      render(<NeedIcon row={{ title: "Letta", detail: "", kind: "tool" }} />);
       return screen.getByTestId("need-icon");
     })();
     expect(tile.querySelector("[data-mark]")).toBeNull();
-    expect(tile.textContent).toBe("T");
+    expect(tile.textContent).toBe("L");
   });
 });

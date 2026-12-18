@@ -25,7 +25,8 @@ describe("marksOf", () => {
   });
 
   it("still leaves out a model that has no logo of its own", () => {
-    expect(marksOf(["Cursor", "not-a-model", "Jev"], ["not-a-model"]).map((mark) => mark.name)).toEqual(["Cursor"]);
+    /* LG-02: Jev takes TypeSafe's mark, so Base 1 (Base44, still missing) is the model with none. */
+    expect(marksOf(["Cursor", "not-a-model", "Base 1"], ["not-a-model"]).map((mark) => mark.name)).toEqual(["Cursor"]);
     expect(logos(["Cursor"], ["not-a-model"])).toEqual(["cursor"]);
   });
 

@@ -32,9 +32,11 @@ describe("ModelMark", () => {
     expect(css).toMatch(/mask-image:\s*url\(/i);
   });
 
-  it("draws Gmail as the mail glyph", () => {
+  it("draws Gmail as Gmail's own mark (LG-02), and the mail key as the glyph", () => {
     const { container } = render(<ModelMark tool="Gmail" size={18} />);
-    expect(container.querySelector("[data-mark='mail'] svg")).not.toBeNull();
+    expect(container.querySelector("[data-mark='google-gmail']")).not.toBeNull();
+    const glyph = render(<ModelMark mark="mail" size={18} />).container;
+    expect(glyph.querySelector("[data-mark='mail'] svg")).not.toBeNull();
   });
 
   it("renders nothing without a logo", () => {
