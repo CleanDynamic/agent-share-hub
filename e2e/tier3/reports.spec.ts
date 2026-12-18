@@ -213,7 +213,7 @@ async function filledButtons(scope: ReturnType<Page["locator"]>) {
   );
 }
 
-// FX-02: four reasons until REPORT_PRIVATE_READY is set; "Doesn't work" is no longer offered.
+// FX-02: five reasons now the migration is applied; "Doesn't work" is no longer offered.
 test("the dialog offers the reasons in order and one filled button, Send report", async ({ page }) => {
   await fakeBackend(page, { signedIn: true });
   await openBuild(page);
@@ -221,9 +221,10 @@ test("the dialog offers the reasons in order and one filled button, Send report"
 
   await expect(dialog(page).getByRole("heading", { name: "Report this build" })).toBeVisible();
   const radios = dialog(page).getByRole("radio");
-  await expect(radios).toHaveCount(4);
+  await expect(radios).toHaveCount(5);
   expect(await radios.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")))).toEqual([
     "Spam",
+    "Shows a key or personal details",
     "Harmful",
     "Not theirs",
     "Something else",
