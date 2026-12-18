@@ -4039,3 +4039,13 @@ Deno.test("MC-03: finish_import reads the facts by JSON path, never the envelope
   assertStringIncludes(read.columns ?? "", "provenance:proposal->provenance");
   assert(!/(^|,\s*)proposal(\s*,|$)/.test(read.columns ?? ""), "the envelope itself is not selected");
 });
+
+Deno.test("MC-03: the server never promises list_changed: its catalog changes only on a deploy", async () => {
+  for (const request of [
+    rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "0" } }),
+    modernRpc("server/discover", {}),
+  ]) {
+    const capabilities = ((await ask(request)).result as { capabilities: Record<string, { listChanged?: boolean }> }).capabilities;
+    for (const kind of ["tools", "prompts", "resources"]) assertEquals(capabilities[kind]?.listChanged, false, kind);
+  }
+});

@@ -63,10 +63,6 @@ server:
   # - one server per request and no protocol session, so a 2025-era SSE
   #   session check has no session to find;
   - server-sse-multiple-streams:server-sse-multiple-streams-session
-  # - the SDK advertises listChanged, but the catalog only changes on a deploy,
-  #   never while a client listens, so no notification is sent (Questions);
-  - server-stateless:sep-2575-server-sends-prompts-list-changed-on-subscription
-  - server-stateless:sep-2575-server-sends-tools-list-changed-on-subscription
   # - these two call the fixture tool test_input_required_result_elicitation,
   #   as the scenarios above do; no tool here asks for input mid-call.
   - input-required-result-missing-input-response:sep-2322-missing-response-rerequests

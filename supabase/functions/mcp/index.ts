@@ -1659,6 +1659,14 @@ export function buildServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     {
       instructions: SERVER_INSTRUCTIONS,
+      // The catalog changes only when the function is deployed, never while a
+      // client is connected, so no list_changed notification is ever sent and
+      // none is promised. The SDK advertises true unless told otherwise.
+      capabilities: {
+        tools: { listChanged: false },
+        prompts: { listChanged: false },
+        resources: { listChanged: false },
+      },
       cacheHints: {
         "server/discover": listHint,
         "tools/list": listHint,
