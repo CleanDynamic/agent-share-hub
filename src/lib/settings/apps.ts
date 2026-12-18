@@ -63,7 +63,21 @@ export async function listApps(): Promise<AppsState> {
   return { state: "listed", apps: appsOf(data ?? []) };
 }
 
+type Rpc = (fn: string, params: Record<string, unknown>) => Promise<{ error: AuthErrorLike | null }>;
+
+/** PostgREST's answer for a function that is not in the schema yet: MC-01's migration is not applied. */
+function blockingIsUnavailable(error: AuthErrorLike): boolean {
+  return error.code === "PGRST202" || error.code === "42883" || error.status === 404;
+}
+
+/**
+ * MC-01. Revoking deletes the app's refresh tokens, but an access token it already holds works until it expires (up
+ * to an hour). So the app is blocked first, which refuses every token it was issued until now, everywhere in the
+ * database and at the connector. If blocking fails for any other reason nothing is revoked, so trying again does both.
+ */
 export async function revokeApp(clientId: string): Promise<void> {
+  const blocked = await (supabase.rpc as unknown as Rpc)("block_connector", { _client_id: clientId, _reason: "revoked" });
+  if (blocked.error && !blockingIsUnavailable(blocked.error)) throw blocked.error;
   const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
   if (error) throw error;
 }

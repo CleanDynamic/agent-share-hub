@@ -133,7 +133,8 @@ BEGIN
 
   SELECT count(*), string_agg(DISTINCT cmd, ',' ORDER BY cmd)
   INTO _policies, _cmds
-  FROM pg_policies WHERE schemaname = 'public' AND tablename = 'import_sessions';
+  FROM pg_policies WHERE schemaname = 'public' AND tablename = 'import_sessions'
+   AND policyname NOT LIKE 'MC-01 %';  -- MC-01's connector policies are counted by mc01-connector.sql
 
   IF _policies <> 4 THEN
     RAISE EXCEPTION 'CHECK 1 FAILED: expected 4 policies on import_sessions, found %', _policies;
@@ -148,7 +149,7 @@ BEGIN
   FOR _p IN
     SELECT policyname, tablename, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
     FROM pg_policies
-    WHERE (schemaname = 'public'  AND tablename = 'import_sessions')
+    WHERE (schemaname = 'public'  AND tablename = 'import_sessions' AND policyname NOT LIKE 'MC-01 %')
        OR (schemaname = 'storage' AND tablename = 'objects' AND policyname LIKE 'Import objects%')
   LOOP
     _expr    := _p.expr;
