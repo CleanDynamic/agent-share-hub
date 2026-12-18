@@ -899,6 +899,8 @@ no entry and therefore default to `verify_jwt = true`.**
 | `update-user-password` | **true** | no entry — default |
 | `verify-project-package` | **true** | no entry — default |
 
+> **18 December 2026, FX-01:** `check-compatibility-status` and `notify-version-update` were removed, with their `config.toml` entries. The table above is kept as it was recorded.
+
 The four `verify_jwt = true` entries are all explicit and all commented. The
 `parse-transcript` comment (`:55-57`) is the template:
 > Deliberately true. NS-P13 proposes a draft against a build the caller must own,
