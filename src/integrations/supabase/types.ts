@@ -7659,6 +7659,8 @@ export type Database = {
         Args: { _comment_id: string; _user_id: string }
         Returns: boolean
       }
+      can_read_item: { Args: { _item: string }; Returns: boolean }
+      can_read_item_body: { Args: { _item: string }; Returns: boolean }
       classification_facets: { Args: { thresholds?: Json }; Returns: Json }
       collection_saved_by_count: {
         Args: { _collection_ids: string[] }
@@ -7667,6 +7669,7 @@ export type Database = {
           saved_by: number
         }[]
       }
+      content_file_item: { Args: { _name: string }; Returns: string }
       create_post: { Args: { p: Json }; Returns: string }
       data_export_done: { Args: Record<PropertyKey, never>; Returns: undefined }
       data_export_wait_seconds: {
@@ -8096,6 +8099,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      try_uuid: { Args: { _text: string }; Returns: string }
       unhide_work: {
         Args: { _position: number; _post: string }
         Returns: undefined

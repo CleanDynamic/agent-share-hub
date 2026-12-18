@@ -589,6 +589,13 @@
       "when": 1797613721746,
       "tag": "0083_p9_legal_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797617292897,
+      "tag": "0084_security_findings_live",
+      "breakpoints": true
     }
   ]
 }
