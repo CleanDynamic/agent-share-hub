@@ -201,9 +201,9 @@ Views: `classification_custom_entries` is not `security_invoker` and reads `buil
 | `work_appearances(_post uuid, _position smallint)` | `search_path=public` | yes | no | authenticated | plpgsql |
 
 What the table says:
-- **search_path.** Every one has a fixed `search_path` (SV-01 set the missing ones). 17 use `''`; the rest use `public` (some `public, extensions` or `public, auth`) with **`pg_temp` not last**, so a temporary relation would be found before a `public` one. Setting `''` on those would break every unqualified name in their bodies.
-- **PUBLIC.** 32 can still be executed through `PUBLIC` as well as by name, 21 of them triggers. A trigger function cannot be called directly, but nothing needs the grant.
-- **Callers.** 30 callable functions write. All but the three `increment_*_count` counters and `data_export_done` read `auth.uid()`. None tells a connector from a browser.
+- **search_path.** Every one has a fixed `search_path` (SV-01 set the missing ones). 23 use `''`; the rest use `public` (some `public, extensions` or `public, auth`) with **`pg_temp` not last**, so a temporary relation would be found before a `public` one. Setting `''` on those would break every unqualified name in their bodies.
+- **PUBLIC.** 32 can still be executed through `PUBLIC` as well as by name, 23 of them triggers. A trigger function cannot be called directly, but nothing needs the grant.
+- **Callers.** 29 callable functions write. All of them check the caller (by `auth.uid()`, or through `viewer_moderates_space` for `set_space_info` and `set_space_moderator`) except the three `increment_*_count` counters, which have no owner. None tells a connector from a browser.
 
 ### The prompt against the code
 
