@@ -9,7 +9,7 @@
 
    Product names never appear in the Field list; they live in Tools and stack. */
 
-import { TOOLS, type Tool } from "@/lib/tools/registry";
+import { TOOLS, type LogoKey, type Tool } from "@/lib/tools/registry";
 
 export const TAXONOMY_VERSION = 1;
 
@@ -46,6 +46,8 @@ export interface TaxonomyValue {
   pointsTo: string[];
   /** Field only: "general" (Area › Field) or "technical" (Domain › Subdomain › Niche). */
   branch?: "general" | "technical";
+  /** LG-03, Tools and stack only: the key `ModelMark` draws before the name; null shows the name alone. */
+  logo?: LogoKey | null;
 }
 
 export const FACET_LABEL: Record<Facet, string> = {
@@ -876,8 +878,31 @@ const GROUP_OF_TOOL: Record<string, string> = {
 /** Lower case with spaces, dots, dashes and underscores removed: how two spellings of one product are matched. */
 const squash = (raw: string): string => raw.toLowerCase().replace(/[\s._-]+/g, "");
 
+/** LG-03: the base list's logos, from `design/reference/logos/logos.csv` (one row per label; Claude and Gemini share theirs across
+    groups). `null` is a row marked missing: its name stands alone. A value built from the tool list takes the tool's logo. */
+const STACK_LOGOS: Readonly<Record<string, LogoKey | null>> = {
+  ChatGPT: "openai", Claude: "claude-color", Gemini: "gemini-color", Lovable: "lovable-color", Cursor: "cursor",
+  "Claude Code": "claudecode-color", v0: "v0", Bolt: "bolt-color", GPT: "openai", Llama: "meta-color",
+  Mistral: "mistral-color", Qwen: "qwen-color", DeepSeek: "deepseek-color", Whisper: "openai",
+  "Stable Diffusion": "stability-color", Flux: "flux", Python: "python", TypeScript: "typescript-icon",
+  JavaScript: "javascript", Rust: "rust", Go: "go", Java: "java", Kotlin: "kotlin-icon", Swift: "swift", C: "c",
+  "C++": "c-plusplus", "C#": "c-sharp", R: "r-lang", SQL: null, Julia: "julia", Solidity: "solidity", React: "react",
+  "Next.js": "nextjs-icon", Vue: "vue", Svelte: "svelte-icon", "React Native": "react", Flutter: "flutter-icon",
+  Django: "django-icon", FastAPI: "fastapi-icon", Rails: "rubyonrails", Laravel: "laravel", Unity: "unity",
+  "Unreal Engine": "unrealengine-icon", Godot: "godot-icon", PyTorch: "pytorch-icon", TensorFlow: "tensorflow",
+  JAX: "jax", Transformers: "huggingface-color", LangChain: "langchain-color", LangGraph: "langgraph-color",
+  LlamaIndex: "llamaindex-color", DSPy: "dspy", CrewAI: "crewai-color", Ollama: "ollama", vLLM: "vllm-color",
+  PostgreSQL: "postgresql", Supabase: "supabase-icon", MongoDB: "mongodb-icon", Redis: "redis", SQLite: "sqlite",
+  DuckDB: "duckdb-icon", BigQuery: "googlebigquery", Snowflake: "snowflake-color", pgvector: null,
+  Pinecone: "pinecone-icon", Qdrant: "qdrant-icon", AWS: "aws-color", "Google Cloud": "googlecloud-color",
+  Azure: "azure-color", Vercel: "vercel", Cloudflare: "cloudflare-color", Docker: "docker-icon",
+  Kubernetes: "kubernetes", Terraform: "terraform-icon", "GitHub Actions": "github-actions", n8n: "n8n-color",
+  Zapier: "zapier-color", Make: "make-color", Shopify: "shopify", Stata: null, Excel: "microsoft-color",
+  "Google Classroom": "googleclassroom", Arduino: "arduino", "Raspberry Pi": null, "ROS 2": "ros", CUDA: "nvidia-color",
+};
+
 function stackValues(): TaxonomyValue[] {
-  const base = parse("stack", STACK_BASE, { headings: true });
+  const base = parse("stack", STACK_BASE, { headings: true }).map((value) => (value.selectable ? { ...value, logo: STACK_LOGOS[value.label] ?? null } : value));
   const seen = new Set(base.filter((value) => value.parent !== null).map((value) => `${value.parent}|${squash(value.label)}`));
   const known = (tool: Tool, group: string) => [tool.name, tool.id, ...tool.aliases].some((spelling) => seen.has(`${group}|${squash(spelling)}`));
   const extra: TaxonomyValue[] = [];
@@ -899,6 +924,7 @@ function stackValues(): TaxonomyValue[] {
       depth: 1,
       selectable: true,
       pointsTo: [],
+      logo: tool.logo,
     });
     seen.add(`${group}|${squash(tool.name)}`);
   }

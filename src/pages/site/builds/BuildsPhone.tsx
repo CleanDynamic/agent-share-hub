@@ -7,6 +7,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 import { MobileIcon } from "@/components/brand/MobileIcon";
+import { ModelMark } from "@/components/brand/ModelMark";
 import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
 import { BigButton } from "@/components/phone/BigButton";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
@@ -75,7 +76,7 @@ export function PhoneActiveFilters({ chips, onRemove, onClearAll }: { chips: rea
 
 /** A checkbox row: 44 tall, a 20 box (radius 5; chosen Mint with a tick in On-mint), the label, and an optional mono count. The
     native checkbox covers the whole row, so the row is the target and the label names it. */
-export function PhoneCheckRow({ label, checked, disabled, count, onChange, dim }: { label: string; checked: boolean; disabled?: boolean; count?: number | string; onChange: () => void; dim?: boolean }) {
+export function PhoneCheckRow({ label, stack, checked, disabled, count, onChange, dim }: { label: string; /** LG-03: a Tools and stack value's id; its logo sits before the label. */ stack?: string; checked: boolean; disabled?: boolean; count?: number | string; onChange: () => void; dim?: boolean }) {
   const { state, handlers } = useInteractive<HTMLInputElement>();
   return (
     <label data-ui="phone-check-row" style={{ position: "relative", boxSizing: "border-box", minHeight: TOUCH_MIN, display: "flex", alignItems: "center", gap: 12, padding: `0 ${PHONE_MARGIN}px`, cursor: disabled ? "default" : "pointer", opacity: dim ? 0.5 : 1, ...phoneText(15, 400, checked ? t.text : t.text2) }}>
@@ -83,7 +84,14 @@ export function PhoneCheckRow({ label, checked, disabled, count, onChange, dim }
       <span aria-hidden="true" style={{ boxSizing: "border-box", width: 20, height: 20, flexShrink: 0, borderRadius: 5, display: "inline-flex", alignItems: "center", justifyContent: "center", background: checked ? t.brandAccent : t.module, color: t.onBrandAccent, boxShadow: !checked ? `inset 0 0 0 1px ${t.fieldEdge}` : undefined, ...(state.focusVisible ? { outline: `2px solid ${t.focusRing}`, outlineOffset: 2 } : null) }}>
         {checked ? <MobileIcon name="check" size={16} strokeWidth={2.5} /> : null}
       </span>
-      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+      {stack ? (
+        <span style={{ flex: 1, minWidth: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <ModelMark stack={stack} size={16} />
+          <span style={{ minWidth: 0 }}>{label}</span>
+        </span>
+      ) : (
+        <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+      )}
       {count !== undefined ? <span style={{ fontFamily: DM_MONO, fontSize: 13, color: t.label }}>{count}</span> : null}
     </label>
   );

@@ -4,6 +4,9 @@
 // tabular. `inModule` draws the hairline in `--hairline-module`, because a module is a lighter ground than the
 // surface. Pass `children` for a row that is not a label and a value (the visitors' book) and the row keeps only its
 // height, gap and hairline.
+//
+// LG-03 follow-up: the row is never wider than its column. The label keeps its width; the value takes what is left and
+// wraps onto further lines (right-aligned), so a long value, or one with many logos, grows the row down, not across.
 
 import type { CSSProperties, ElementType, ReactNode } from "react";
 
@@ -41,10 +44,12 @@ export function Row({ label, value, height = 40, inModule = false, as: Tag = "di
     >
       {children ?? (
         <>
-          <span style={{ flexGrow: 1, minWidth: 0, fontWeight: 400, color: t.text2 }}>{label}</span>
+          <span style={{ flexGrow: 1, flexShrink: 0, fontWeight: 400, color: t.text2 }}>{label}</span>
           <span
             style={{
-              flexShrink: 0,
+              flexShrink: 1,
+              minWidth: 0,
+              overflowWrap: "anywhere",
               fontWeight: 500,
               color: t.text,
               fontVariantNumeric: "tabular-nums",

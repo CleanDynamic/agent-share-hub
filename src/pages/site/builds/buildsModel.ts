@@ -73,7 +73,7 @@ function inOrder(options: WordOption[], order: PanelOrder): WordOption[] {
 /** One facet's checklist: every value with a build or chosen, in the chosen order (scales keep theirs). */
 export function facetOptions(facet: Facet, counts: Record<string, number>, chosen: readonly string[], order: PanelOrder): WordOption[] {
   const options = panelValues(facet)
-    .map((value) => ({ key: `${facet}:${value.id}`, label: value.label, count: counts[`${facet}:${value.id}`] ?? 0 }))
+    .map((value) => ({ key: `${facet}:${value.id}`, label: value.label, count: counts[`${facet}:${value.id}`] ?? 0, ...(facet === "stack" ? { stack: value.id } : null) }))
     .filter((option) => option.count > 0 || chosen.includes(option.key))
     .map((option) => ({ ...option, checked: chosen.includes(option.key) }));
   if (SCALE_FACETS.includes(facet)) return options;

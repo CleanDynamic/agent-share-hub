@@ -78,11 +78,11 @@ export function needLine(row: NeedRow): string {
 
 function inner(row: NeedRow): ReactElement {
   if (row.kind === "file") return <Glyph name={fileKindOf(row.title) === "picture" ? "image" : "file"} size={18} />;
-  if (row.kind) {
-    const query = row.kind === "model" ? { model: row.title } : { tool: row.title, model: row.kind === "harness" ? (row.model ?? null) : null };
-    if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
-    if (row.mcp) return <ModelMark mark="mcp" size={LOGO} />;
-  }
+  /* A row with no kind (a prerequisite: "Vercel, an account") is listed as a tool (`needKinds`), so it asks the same lookup as one. */
+  const kind = row.kind ?? "tool";
+  const query = kind === "model" ? { model: row.title } : { tool: row.title, model: kind === "harness" ? (row.model ?? null) : null };
+  if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
+  if (row.mcp) return <ModelMark mark="mcp" size={LOGO} />;
   return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
 }
 

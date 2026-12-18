@@ -87,7 +87,7 @@ function WordChoices({ section, onToggle }: { section: WordSection; onToggle: (k
   return (
     <div role="group" aria-label={`${section.name} values`}>
       {section.options.map((option) => (
-        <PhoneCheckRow key={option.key} label={option.label} checked={option.checked} count={option.count} onChange={() => onToggle(option.key)} />
+        <PhoneCheckRow key={option.key} label={option.label} stack={option.stack} checked={option.checked} count={option.count} onChange={() => onToggle(option.key)} />
       ))}
     </div>
   );

@@ -55,8 +55,9 @@ Every mark is its owner's trademark. It is shown only to name the product, never
 - **An icon is used over a wordmark.** Go, JAX, Aider, Pipedream and Flowise have only a wordmark, so their wordmark is used.
 - **Rows that are one product share one logo:**
   - Postgres and PostgreSQL;
-  - Hugging Face and Transformers;
-  - Codeium and Windsurf (Windsurf is now Devin Desktop).
+  - Hugging Face and Transformers.
+- **Windsurf takes Devin's mark; Codeium takes the Windsurf mark.** Windsurf became Devin Desktop on 2 June 2026, so the name
+  Windsurf finds Devin Desktop and its `devin-color`. Codeium, the company that made Windsurf, keeps the `windsurf` mark.
 
 ## Still missing
 

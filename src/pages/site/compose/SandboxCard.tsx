@@ -404,7 +404,7 @@ function CardBody(props: SandboxCardProps & { guard: CloseGuard }) {
                       {derivedStack.length > 0 ? (
                         <ul aria-label="Tools and stack, from the build" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: space[2] }}>
                           {derivedStack.map((id) => (
-                            <ChosenValue key={id} label={labelFor("stack", id)} phone={phone} removeLabel={`From the build: ${labelFor("stack", id)}`} onRemove={() => undefined} readOnly />
+                            <ChosenValue key={id} label={labelFor("stack", id)} stack={id} phone={phone} removeLabel={`From the build: ${labelFor("stack", id)}`} onRemove={() => undefined} readOnly />
                           ))}
                         </ul>
                       ) : null}

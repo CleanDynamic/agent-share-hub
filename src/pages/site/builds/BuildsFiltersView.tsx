@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/brand/Button";
 import { Checkbox } from "@/components/brand/Checkbox";
 import { Glyph } from "@/components/brand/Glyph";
+import { ModelMark } from "@/components/brand/ModelMark";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ring } from "@/lib/theme/controls";
@@ -44,6 +45,8 @@ export interface WordOption {
   /** Absent: the filter has no count to show (Last confirmed, Confirmed or stale). */
   count?: number;
   checked: boolean;
+  /** LG-03: a Tools and stack value's id; its logo, if it has one, sits before the label. */
+  stack?: string;
 }
 
 export interface WordSection {
@@ -322,7 +325,14 @@ function OptionRow({ option, onToggle }: { option: WordOption; onToggle: () => v
   return (
     <label style={{ display: "grid", gridTemplateColumns: "14px 1fr auto", columnGap: 10, alignItems: "center", minHeight: 30, cursor: "pointer", ...text(12, 400, option.checked ? t.text : t.text2) }}>
       <Checkbox checked={option.checked} onChange={onToggle} style={{ width: 14, height: 14 }} />
-      <span>{option.label}</span>
+      {option.stack ? (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <ModelMark stack={option.stack} size={14} />
+          <span>{option.label}</span>
+        </span>
+      ) : (
+        <span>{option.label}</span>
+      )}
       {option.count === undefined ? <span /> : <span style={small(t.label)}>{option.count}</span>}
     </label>
   );
