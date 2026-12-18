@@ -45,7 +45,9 @@ describe("useClassificationCard", () => {
   it("reads what is stored, and the derived values and questions from the tiles, at once", async () => {
     const { result } = setup();
     expect(result.current.derived.technique).toBeUndefined();
-    expect(result.current.derived.role?.values).toEqual(["made-with-ai"]);
+    // CL-02: a prompt alone no longer says Made with AI; Cost not stated is still read.
+    expect(result.current.derived.role).toBeUndefined();
+    expect(result.current.derived.cost?.values).toEqual(["cost-not-stated"]);
     expect(result.current.derived.built).toBeUndefined();
     await waitFor(() => expect(result.current.live).toBe(true));
     expect(result.current.stored.declared.field).toEqual([]);
@@ -59,9 +61,9 @@ describe("useClassificationCard", () => {
     await waitFor(() => expect(updateBuild).toHaveBeenCalledTimes(1), { timeout: DERIVED_WRITE_MS + 1500 });
     const [id, patch] = updateBuild.mock.calls[0] as [string, { classification: { derived: Record<string, { values: string[] }>; declared: unknown }; facets: string[] }];
     expect(id).toBe("b1");
-    expect(patch.classification.derived.role.values).toEqual(["made-with-ai"]);
+    expect(patch.classification.derived.cost.values).toEqual(["cost-not-stated"]);
     expect(patch.facets).toEqual(computeFacets(patch.classification as never));
-    expect(patch.facets).toContain("role:made-with-ai");
+    expect(patch.facets).toContain("cost:cost-not-stated");
     // never the maker's own choices: only what was stored there already
     expect(patch.classification.declared).toEqual({ field: [], task: [], setting: [], data: [], age: null, stack: [] });
   });

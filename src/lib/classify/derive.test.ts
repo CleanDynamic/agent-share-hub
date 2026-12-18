@@ -27,12 +27,18 @@ const run = (tree: NodeTree[], build: DeriveBuild = {}) => deriveClassification(
 const values = (tree: NodeTree[], facet: Facet, build: DeriveBuild = {}) => run(tree, build).derived[facet]?.values ?? [];
 
 describe("deriveClassification: What was built", () => {
-  it("reads a deployed result or a link as a Web app, with the tile it came from", () => {
+  // CL-02: was "reads a deployed result or a link as a Web app". A link is never a Web app; a deployed page suggests one.
+  it("never reads a link as a Web app; a deployed result whose link opens a page suggests one, with its tile", () => {
     const r = result({ url: "https://example.com", kind: "deployed" });
-    const got = run([prompt(), r]).derived.built;
-    expect(got?.values).toContain("web-app");
-    expect(got?.from).toContain(r.id);
-    expect(values([prompt(), result({ url: "https://example.com" })], "built")).toContain("web-app");
+    const got = run([prompt(), r]);
+    expect(got.derived.built?.values ?? []).not.toContain("web-app");
+    expect(got.suggested.built?.values).toEqual(["web-app"]);
+    expect(got.suggested.built?.from).toEqual([r.id]);
+    expect(values([prompt(), result({ url: "https://example.com" })], "built")).not.toContain("web-app");
+    expect(run([prompt(), result({ url: "https://example.com" })]).suggested.built).toBeUndefined();
+    expect(run([prompt()], { live_url: "https://example.com" }).suggested.built).toBeUndefined();
+    expect(run([prompt(), result({ url: "https://example.com/report.pdf", kind: "deployed" })]).suggested.built).toBeUndefined();
+    expect(run([prompt(), result({ url: "https://github.com/a/b", kind: "deployed" })]).suggested.built).toBeUndefined();
   });
 
   it("reads picture and video results as Image set and Video", () => {
@@ -58,19 +64,14 @@ describe("deriveClassification: What was built", () => {
     expect(values([file("notes.txt")], "built")).not.toContain("dataset");
   });
 
-  it("reads a single agent as an Autonomous agent and a team as a Multi-agent system", () => {
-    expect(values([agent()], "built")).toContain("autonomous-agent");
-    expect(values([node("team", {}, [agent(), agent()])], "built")).toContain("multi-agent-system");
-  });
-
-  it("reads Decision tiles as an AI feature in a product", () => {
-    expect(values([decision()], "built")).toContain("ai-feature-in-a-product");
-  });
-
-  it("reads MCP with a repository made in this build as an MCP server", () => {
-    const tree = [tool("github", { created: true }), tool("Slack", { connection: "mcp" })];
-    expect(values(tree, "built")).toContain("mcp-server");
-    expect(values([tool("github"), tool("Slack", { connection: "mcp" })], "built")).not.toContain("mcp-server");
+  // CL-02: were "reads a single agent as an Autonomous agent and a team as a Multi-agent system", "reads Decision tiles as
+  // an AI feature in a product" and "reads MCP with a repository made in this build as an MCP server".
+  it("never reads agents, a team, a Decision, or MCP with a repository as the result", () => {
+    expect(values([agent()], "built")).not.toContain("autonomous-agent");
+    expect(values([agent(), agent()], "built")).not.toContain("multi-agent-system");
+    expect(values([node("team", {}, [agent(), agent()])], "built")).not.toContain("multi-agent-system");
+    expect(values([decision()], "built")).not.toContain("ai-feature-in-a-product");
+    expect(values([tool("github", { created: true }), tool("Slack", { connection: "mcp" })], "built")).not.toContain("mcp-server");
   });
 
   it("reads a trigger with a tool as an Automation workflow", () => {
@@ -91,20 +92,25 @@ describe("deriveClassification: What was built", () => {
 });
 
 describe("deriveClassification: Role of AI and Autonomy", () => {
-  it("is Made with AI for prompts alone", () => {
-    expect(values([prompt()], "role")).toEqual(["made-with-ai"]);
-  });
-
-  it("is Runs on AI for a Decision, a scheduled agent, or a deployed result with an agent", () => {
-    expect(values([decision()], "role")).toEqual(["runs-on-ai"]);
-    expect(values([agent({ runs: { how: "event" } })], "role")).toEqual(["runs-on-ai"]);
-    expect(values([agent(), result({ url: "https://x.example", kind: "deployed" })], "role")).toEqual(["runs-on-ai"]);
-  });
-
-  it("is Both when it also produced results from prompts", () => {
+  // CL-02: were "is Made with AI for prompts alone", "is Runs on AI for a Decision, a scheduled agent, or a deployed result
+  // with an agent" and "is Both when it also produced results from prompts".
+  it("is Made with AI only when a step made a result with a model, from that step and the result", () => {
+    expect(values([prompt()], "role")).toEqual([]);
     const p = prompt();
     const r = result({ uses: [{ kind: "output", node_id: p.id }] });
-    expect(values([p, decision(), r], "role")).toEqual(["both"]);
+    const got = run([p, r]).derived.role;
+    expect(got?.values).toEqual(["made-with-ai"]);
+    expect(got?.from).toEqual(expect.arrayContaining([p.id, r.id]));
+    const a = agent();
+    expect(values([a, result({ uses: [{ kind: "output", node_id: a.id }] })], "role")).toEqual(["made-with-ai"]);
+  });
+
+  it("never says Runs on AI or Both", () => {
+    expect(values([decision()], "role")).toEqual([]);
+    expect(values([agent({ runs: { how: "event" } })], "role")).toEqual([]);
+    expect(values([agent(), result({ url: "https://x.example", kind: "deployed" })], "role")).toEqual([]);
+    const p = prompt();
+    expect(values([p, decision(), result({ uses: [{ kind: "output", node_id: p.id }] })], "role")).toEqual(["made-with-ai"]);
   });
 
   it("has no autonomy values with nothing built, You do each step with no agents", () => {
@@ -115,10 +121,12 @@ describe("deriveClassification: Role of AI and Autonomy", () => {
   it("reads agents by trigger and guard", () => {
     expect(values([agent()], "autonomy")).toEqual(["ai-suggests-and-you-approve"]);
     // SV-27 P8: a step cap is not an approval gate; a Limits line that names approvals is.
-    expect(values([agent({ runs: { how: "schedule" }, limits: { steps: 5 } })], "autonomy")).toEqual(["fully-autonomous"]);
+    // CL-02: an ungated scheduled agent no longer makes the build Fully autonomous; it gives no value.
+    expect(values([agent({ runs: { how: "schedule" }, limits: { steps: 5 } })], "autonomy")).toEqual([]);
     expect(values([agent({ runs: { how: "schedule" }, limits: ["Ask before sending"] })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
     expect(values([agent({ runs: { how: "schedule" }, approvals: true })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
-    expect(values([agent({ runs: { how: "event" } })], "autonomy")).toEqual(["fully-autonomous"]);
+    expect(values([agent({ runs: { how: "event" } })], "autonomy")).toEqual([]);
+    expect(values([agent({ approval_mode: "full" })], "autonomy")).toEqual([]);
   });
 });
 
@@ -246,8 +254,10 @@ describe("deriveClassification: Human oversight", () => {
     expect(values([agent({ runs: { how: "schedule" }, limits: { a: 1 } }), check()], "oversight")).toEqual(["spot-checks"]);
   });
 
-  it("is No review for Fully autonomous with no checks, and nothing for gated agents with no checks", () => {
-    expect(values([agent({ runs: { how: "event" } })], "oversight")).toEqual(["no-review"]);
+  // CL-02: was "is No review for Fully autonomous with no checks". No review is only the builder's answer.
+  it("never says No review, and nothing for gated agents with no checks", () => {
+    expect(values([agent({ runs: { how: "event" } })], "oversight")).toEqual([]);
+    expect(values([agent({ approval_mode: "full" })], "oversight")).toEqual([]);
     expect(values([agent({ runs: { how: "schedule" }, approvals: true })], "oversight")).toEqual([]);
   });
 });
@@ -256,9 +266,10 @@ describe("deriveClassification: Skill needed", () => {
   const skill = (tree: NodeTree[], build: DeriveBuild = {}) => values(tree, "skill", build);
   const longSource = Array.from({ length: 31 }, (_, i) => `line ${i}`).join("\n");
 
-  it("is Writing code for a repository, a long Code tile, or custom code or CLI connection", () => {
-    expect(skill([tool("github", { owned: true })])).toEqual(["writing-code"]);
-    expect(skill([prompt()], { repo_url: "https://github.com/a/b" })).toEqual(["writing-code"]);
+  // CL-02: was "is Writing code for a repository, …". A repository, its link or owning it, is never Writing code.
+  it("is Writing code for a long Code tile, or custom code or CLI connection, never for a repository", () => {
+    expect(skill([tool("github", { owned: true })])).toEqual([]);
+    expect(skill([prompt()], { repo_url: "https://github.com/a/b" })).toEqual([]);
     expect(skill([code(longSource)])).toEqual(["writing-code"]);
     expect(skill([tool("My service", { connection: "code" })])).toEqual(["writing-code"]);
     expect(skill([tool("Some CLI", { connection: "cli" })])).toEqual(["writing-code"]);
@@ -271,8 +282,9 @@ describe("deriveClassification: Skill needed", () => {
     expect(skill([prompt()], { making: { sessions: [{ client: "zapier", prompts: 1, turns: 1, model: null }] } })).toEqual(["some-setup"]);
   });
 
-  it("is No coding otherwise", () => {
-    expect(skill([prompt()])).toEqual(["no-coding"]);
+  // CL-02: was "is No coding otherwise". No code seen is Not recorded.
+  it("is nothing otherwise, never No coding", () => {
+    expect(skill([prompt()])).toEqual([]);
   });
 });
 
@@ -289,13 +301,15 @@ describe("deriveClassification: Cost to use", () => {
     expect(cost([prompt()], { cost_monthly: 80 })).toEqual(["extra-usage-over-50-a-month"]);
   });
 
-  it("reads a per-day run cost on a tile as a monthly estimate", () => {
-    const a = agent({ run_cost: { per: "day", cost: 1, currency: "GBP", source: "maker" } });
-    expect(cost([a])).toEqual(["extra-usage-10-to-50-a-month"]);
+  // CL-02: was "reads a per-day run cost on a tile as a monthly estimate". A rate is never multiplied into a month.
+  it("never makes a month from a day or hour rate", () => {
+    expect(cost([agent({ run_cost: { per: "day", cost: 1, currency: "GBP", source: "maker" } })])).toEqual(["cost-not-stated"]);
+    expect(cost([agent({ run_cost: { per: "hour", cost: 2, currency: "GBP", source: "maker" } })])).toEqual(["cost-not-stated"]);
   });
 
-  it("reads a paid Required plan on a Tool tile, and never gives Free plans are enough on its own", () => {
-    expect(cost([tool("Notion", { required_plan: "Plus £8" })])).toEqual(["needs-a-paid-plan"]);
+  // CL-02: was "reads a paid Required plan on a Tool tile, …". The plan named may be the builder's own.
+  it("never reads a paid plan named on a Tool tile as Needs a paid plan, and never gives Free plans are enough on its own", () => {
+    expect(cost([tool("Notion", { required_plan: "Plus £8" })])).toEqual(["cost-not-stated"]);
     expect(cost([tool("Notion", { required_plan: "Free" })])).toEqual(["cost-not-stated"]);
     expect(cost([prompt()])).not.toContain("free-plans-are-enough");
   });
@@ -372,7 +386,8 @@ describe("deriveClassification: nothing built", () => {
   it("derives nothing and asks nothing from an empty build", () => {
     const got = run([]);
     expect(got.questions).toEqual([]);
-    expect(Object.keys(got.derived).sort()).toEqual(["cost", "skill"]);
+    // CL-02: was ["cost", "skill"]; No coding is no longer given.
+    expect(Object.keys(got.derived).sort()).toEqual(["cost"]);
   });
 
   it("works from steps alone when there is no tree", () => {
@@ -391,8 +406,8 @@ describe("deriveClassification: SV-28 P4, an Approval step", () => {
     expect(got.autonomy?.from).toEqual([gate.id]);
     expect(got.oversight?.values).toContain("approved-before-continuing");
     expect(got.oversight?.from).toContain(gate.id);
-    // Without the gate the same build is fully autonomous.
-    expect(values([agent({ runs: { how: "schedule", detail: "Mondays" } })], "autonomy")).toEqual(["fully-autonomous"]);
+    // CL-02: without the gate the same build was Fully autonomous; now it gives no value.
+    expect(values([agent({ runs: { how: "schedule", detail: "Mondays" } })], "autonomy")).toEqual([]);
     const full = agent({ approval_mode: "full" });
     expect(values([full, node("manual_step", { gate: { approves: "x", by: "client", blocks: [] } })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
   });

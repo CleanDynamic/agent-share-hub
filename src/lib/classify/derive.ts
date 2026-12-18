@@ -9,8 +9,12 @@
    know becomes `custom:<text>`. The gap questions are questions, never errors; the ones whose id is in
    `questions_dismissed` are left out.
 
-   WHERE A RULE'S EVIDENCE IS NOT BUILT YET (CA-15's Required plan on a Tool tile, a repository's "created here", a
-   dataset's use), it is read from the payload key it will use and counts as absent until it is there. */
+   WHERE A RULE'S EVIDENCE IS NOT BUILT YET (CA-15's Required plan on a Tool tile, a dataset's use), it is read from the
+   payload key it will use and counts as absent until it is there.
+
+   CL-02: MISSING IS NEVER NO. A rule that cannot tell gives no value, and the answer reads Not recorded. No rule guesses
+   what the result is from one tile (an agent, a Decision, a link), what it needs when used, Fully autonomous, No review,
+   Writing code from a repository, No coding, a paid plan a reader needs, or a month from a day or hour rate. */
 
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { autonomyFromApprovals, engineAndFramework, namesApproval, oversightFromApprovals } from "@/lib/build/agentFields";
@@ -71,8 +75,21 @@ export interface GapQuestion {
 
 export interface Derivation {
   derived: DerivedMap;
+  /** CL-02: what the tiles suggest and never set, with the tiles behind it: a deployed result whose link opens a page suggests Web app. */
+  suggested: DerivedMap;
   questions: GapQuestion[];
 }
+
+/** CL-02 Part 4: the gap questions' words. */
+export const GAP_QUESTION_COPY = {
+  deployed: "How can a reader open or rebuild this result?",
+  scheduled: "Is this a plan, a set-up workflow, or an example that ran?",
+  paidPlan: "Does a reader need this plan, or is it the one you used?",
+  code: (language: string) => `A step asks for ${language} code, and no file is linked. Add the code?`,
+  addCode: "Add code",
+  addResult: "Add a result",
+  addCost: "Add a cost",
+} as const;
 
 /** The longest a Code tile may be and still count as short. */
 export const SHORT_CODE_LINES = 30;
@@ -212,6 +229,10 @@ const OPEN_LANGUAGES: readonly [RegExp, string][] = [
   [/\b(?:in|using|with|written in)\s+C\b(?![\w+#])/, "C"],
 ];
 
+/** CL-02: a step asks for code to be made or run: a verb of making or running before code, a script, a program or a function. */
+const ASKS_FOR_CODE = /\b(write|make|create|generate|build|code|implement|run|execute|give me)\b[^.?!\n]{0,60}?\b(code|script|program|function|class|module|snippet|notebook|app|cli)\b/i;
+export const asksForCode = (text: string): boolean => ASKS_FOR_CODE.test(text);
+
 /** The first language a text names, or null. */
 export function languageNamedIn(text: string): string | null {
   for (const [pattern, name] of OPEN_LANGUAGES) if (pattern.test(text)) return name;
@@ -230,10 +251,19 @@ interface ResultRead {
   model: boolean;
   textOnly: boolean;
   metric: boolean;
-  fromPrompt: boolean;
+  /** CL-02: a step that runs a model (a prompt, an agent, a team or a Decision) made it. */
+  fromModel: boolean;
+  /** CL-02: a deployed result whose link opens a page, not a file, a video or a repository. */
+  page: boolean;
 }
 
-function readResult(tile: Tile, promptIds: ReadonlySet<string>): ResultRead {
+/** Links that open a file, not a page. */
+const FILE_LINK = /\.(pdf|docx?|xlsx?|pptx?|csv|zip|tar|gz|mp4|mov|webm|mkv|mp3|wav|m4a|png|jpe?g|gif|webp|svg|json|txt|md|ipynb)$/i;
+/** Hosts whose links open a repository or a video, not the result itself. */
+const NOT_A_PAGE_HOST = /^(github\.com|gitlab\.com|bitbucket\.org|youtube\.com|youtu\.be|vimeo\.com|loom\.com|drive\.google\.com|dropbox\.com)$/i;
+const opensAPage = (link: ReturnType<typeof resultFactsOf>["link"]): boolean => Boolean(link) && !NOT_A_PAGE_HOST.test(link!.host) && !FILE_LINK.test(new URL(link!.url).pathname);
+
+function readResult(tile: Tile, modelStepIds: ReadonlySet<string>): ResultRead {
   const facts = resultFactsOf({ payload: tile.payload as never });
   const deployed = str(tile.payload.kind) === "deployed";
   const uses = Array.isArray(tile.payload.uses) ? tile.payload.uses : [];
@@ -248,7 +278,8 @@ function readResult(tile: Tile, promptIds: ReadonlySet<string>): ResultRead {
     model: Boolean(facts.model) || isTrainedModel({ type: RESULT_TYPE, payload: tile.payload as never }),
     textOnly: !link && facts.mediaIds.length === 0 && !facts.file && !facts.model && !metric && str(tile.payload.summary).trim() !== "",
     metric,
-    fromPrompt: uses.some((use) => isRecord(use) && use.kind === "output" && typeof use.node_id === "string" && promptIds.has(use.node_id)),
+    fromModel: uses.some((use) => isRecord(use) && use.kind === "output" && typeof use.node_id === "string" && modelStepIds.has(use.node_id)),
+    page: deployed && opensAPage(facts.link),
   };
 }
 
@@ -266,8 +297,8 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const toolTiles = of("tool");
   const resultTiles = of("result");
 
-  const promptIds = new Set(prompts.map((tile) => tile.id));
-  const results = resultTiles.map((tile) => readResult(tile, promptIds));
+  const modelStepIds = new Set([...prompts, ...agents, ...teams, ...decisions].map((tile) => tile.id));
+  const results = resultTiles.map((tile) => readResult(tile, modelStepIds));
   const mediaKind = (id: string) => build.mediaKinds?.get(id) ?? "image";
 
   const hasLive = Boolean(build.live_url?.trim());
@@ -276,9 +307,12 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const scheduled = [...agents, ...teams].filter((tile) => triggerOf(tile) !== "manual");
 
   const out = new Collector();
+  const suggest = new Collector();
 
   /* ── What was built ── */
-  if (hasDeployed) out.add("built", "web-app", ids(deployed.map((result) => result.tile)));
+  // CL-02: a link alone is not a Web app. A deployed result whose link opens a page suggests one, until CL-05 lets the builder mark it.
+  const pages = results.filter((result) => result.page);
+  if (pages.length > 0) suggest.add("built", "web-app", ids(pages.map((result) => result.tile)));
   const imageResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "image"));
   const videoResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "video"));
   const audioResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "audio"));
@@ -299,16 +333,10 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const datasets = files.filter(isDataset);
   if (datasets.length > 0) out.add("built", "dataset", ids(datasets));
 
-  const standaloneAgents = agents.filter((tile) => tile.topLevel);
-  if (teams.length > 0) out.add("built", "multi-agent-system", ids(teams));
-  else if (standaloneAgents.length > 1) out.add("built", "multi-agent-system", ids(standaloneAgents));
-  else if (agents.length === 1) out.add("built", "autonomous-agent", ids(agents));
-  if (decisions.length > 0) out.add("built", "ai-feature-in-a-product", ids(decisions));
-
+  // CL-02: agents and Decisions are how the work was made, not the result. Autonomous agent, Multi-agent system, AI feature
+  // in a product and MCP server are results the builder marks (CL-05); a repository is never required.
   const repository = toolTiles.filter(isRepositoryTool);
-  const repoCreated = repository.filter((tile) => tile.payload.created === true || tile.payload.repo_created === true || str(tile.payload.repository) === "created");
   const mcpTools = toolTiles.filter((tile) => (tile.step?.app?.connection ?? str(tile.payload.connection)) === "mcp");
-  if (mcpTools.length > 0 && repoCreated.length > 0) out.add("built", "mcp-server", ids([...mcpTools, ...repoCreated]));
 
   const workflowTriggers = scheduled.length > 0 && toolTiles.length > 0;
   if (workflowTriggers) out.add("built", "automation-workflow", ids([...scheduled, ...toolTiles]));
@@ -322,15 +350,11 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (codes.length > 0 && !hasDeployed) out.add("built", "script-or-tool", ids(codes));
 
   /* ── Role of AI ── */
-  const decisionOrAgent = decisions.length > 0 || agents.length > 0 || teams.length > 0;
-  const runsOnAi = decisions.length > 0 || scheduled.length > 0 || (hasDeployed && decisionOrAgent);
-  const madeResults = results.some((result) => result.fromPrompt);
-  const anyAiWork = prompts.length + agents.length + teams.length + decisions.length > 0 || (build.making?.sessions?.length ?? 0) > 0;
-  if (runsOnAi) {
-    const evidence = [...decisions, ...scheduled, ...(hasDeployed && decisionOrAgent ? [...agents, ...teams] : [])];
-    out.add("role", madeResults ? "both" : "runs-on-ai", ids(evidence));
-  } else if (anyAiWork) {
-    out.add("role", "made-with-ai", ids(prompts));
+  // CL-02: no value for AI when used. AI to make it says Used only when a step made the result with a model.
+  const madeResults = results.filter((result) => result.fromModel);
+  if (madeResults.length > 0) {
+    const makers = new Set(madeResults.flatMap((result) => (Array.isArray(result.tile.payload.uses) ? result.tile.payload.uses : []).flatMap((use) => (isRecord(use) && use.kind === "output" && typeof use.node_id === "string" && modelStepIds.has(use.node_id) ? [use.node_id] : []))));
+    out.add("role", "made-with-ai", [...makers, ...ids(madeResults.map((result) => result.tile))]);
   }
 
   /* ── Techniques ── */
@@ -428,16 +452,18 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
     if (everyAgent.length === 0) {
       out.add("autonomy", "you-do-each-step", ids(prompts));
     } else if (approvalAutonomy) {
-      // SV-27 P8: an agent's approval mode says how it is guarded; the least guarded agent decides, its tiles the source.
-      if (approvalAutonomy.value === "fully-autonomous" && gates.length > 0) out.add("autonomy", "ai-acts-with-approval-gates", ids(gates));
-      else out.add("autonomy", approvalAutonomy.value, approvalAutonomy.ids);
+      // SV-27 P8: an agent's approval mode says how it is guarded. CL-02: an agent with full access never makes the build
+      // Fully autonomous; that waits for CL-06, per action. Behind an Approval step it is gated.
+      if (approvalAutonomy.value !== "fully-autonomous") out.add("autonomy", approvalAutonomy.value, approvalAutonomy.ids);
+      else if (gates.length > 0) out.add("autonomy", "ai-acts-with-approval-gates", ids(gates));
     } else if (scheduled.length === 0) {
       out.add("autonomy", "ai-suggests-and-you-approve", ids(everyAgent));
     } else {
       // SV-27 P8: a Limits line is a gate only when it names approvals; a budget or a step cap is not one.
+      // CL-02: a scheduled agent with no gate seen gives no value: a gate may be outside what the build shows.
       const guarded = (tile: Tile) => truthy(tile.payload.approvals, tile.payload.approval, tile.payload.needs_approval) || namesApproval(tile.payload.limits) || namesApproval(tile.payload.limit);
       const unguarded = gates.length > 0 ? [] : scheduled.filter((tile) => !guarded(tile));
-      out.add("autonomy", unguarded.length > 0 ? "fully-autonomous" : "ai-acts-with-approval-gates", ids(gates.length > 0 ? gates : scheduled));
+      if (unguarded.length === 0) out.add("autonomy", "ai-acts-with-approval-gates", ids(gates.length > 0 ? gates : scheduled));
     }
   }
 
@@ -448,36 +474,30 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const autonomy = out.result().autonomy?.values[0];
   if (autonomy === "you-do-each-step" || autonomy === "ai-suggests-and-you-approve") out.add("oversight", "every-output-reviewed", ids(prompts));
   else if (checks.length > 0) out.add("oversight", "spot-checks", ids(checks));
-  else if (autonomy === "fully-autonomous") out.add("oversight", "no-review", ids(scheduled));
+  // CL-02: No review is only ever the builder's answer.
 
   /* ── Skill needed ── */
   const longCode = codes.filter((tile) => lines(str(tile.payload.source) || tile.step?.text || "") > SHORT_CODE_LINES);
   const shortCode = codes.filter((tile) => !longCode.includes(tile));
   const commandLine = toolTiles.filter((tile) => /^(cli|command-line|command line)/i.test(str(tile.payload.connection)) || /command.line|\bcli\b/i.test(str(tile.payload.service)));
-  const owned = repository.filter((tile) => tile.payload.owned === true || tile.payload.created === true || tile.payload.repo_created === true);
-  const writing = [...owned, ...longCode, ...ownCode.filter((tile) => tile.kind === "tool"), ...commandLine];
+  // CL-02: a repository, its link or owning it, never means Writing code; and no code seen never means No coding.
+  const writing = [...longCode, ...ownCode.filter((tile) => tile.kind === "tool"), ...commandLine];
   const hasRepoUrl = Boolean(build.repo_url?.trim());
-  if (writing.length > 0 || hasRepoUrl) out.add("skill", "writing-code", ids(writing));
+  if (writing.length > 0) out.add("skill", "writing-code", ids(writing));
   else {
     const apiKeys = tiles.filter((tile) => tile.payload.api_key_needed === true || tile.step?.decision?.via === "api" || (tile.kind === "code" && /api[_ -]?key/i.test(str(tile.payload.source))));
     const automation = out.has("method", "automation-platform");
     const setup = [...apiKeys, ...mcpTools, ...shortCode];
     if (setup.length > 0 || automation) out.add("skill", "some-setup", ids(setup));
-    else out.add("skill", "no-coding");
   }
 
   /* ── Cost to run ── */
-  const monthly = build.cost_monthly ?? null;
-  const dayCost = tiles.map((tile) => tile.step?.runCost).filter((cost): cost is NonNullable<Step["runCost"]> => Boolean(cost));
-  const perMonth = (cost: NonNullable<Step["runCost"]>): number | null => (cost.cost === undefined ? null : cost.per === "day" ? cost.cost * 30 : cost.per === "hour" ? cost.cost * 24 * 30 : null);
-  const estimates = [monthly, ...dayCost.map(perMonth)].filter((value): value is number => value !== null && value > 0);
+  // CL-02: only a stated monthly cost has a monthly band; a day or hour rate is never multiplied into a month. A paid plan
+  // named may be the one the builder used, so it never says a reader needs one: it asks (the gap questions).
+  const monthly = build.cost_monthly ?? 0;
   const paid = toolTiles.filter((tile) => isPaidPlan(requiredPlanOf(tile)));
-  if (paid.length > 0) out.add("cost", "needs-a-paid-plan", ids(paid));
-  if (estimates.length > 0) {
-    const total = estimates.reduce((sum, value) => sum + value, 0);
-    out.add("cost", total < 10 ? "extra-usage-under-10-a-month" : total <= 50 ? "extra-usage-10-to-50-a-month" : "extra-usage-over-50-a-month", ids(tiles.filter((tile) => Boolean(tile.step?.runCost))));
-  }
-  if (paid.length === 0 && estimates.length === 0) out.add("cost", "cost-not-stated");
+  if (monthly > 0) out.add("cost", monthly < 10 ? "extra-usage-under-10-a-month" : monthly <= 50 ? "extra-usage-10-to-50-a-month" : "extra-usage-over-50-a-month");
+  else out.add("cost", "cost-not-stated");
 
   /* ── Tools and stack ── */
   const stackFrom = new Map<string, { value: string; from: Set<string> }>();
@@ -508,25 +528,29 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const ask = (question: GapQuestion) => {
     if (!dismissed.has(question.id)) questions.push(question);
   };
+  // CL-02 Part 4: the ids are today's, so a question dismissed before stays dismissed.
   if (hasDeployed && codes.length === 0 && toolTiles.length === 0 && !hasRepoUrl && repository.length === 0) {
-    ask({ id: "deployed-no-source", text: "This build is deployed, but it shows no code, tool or GitHub repository. Where does it come from?", action: "add-code", actionLabel: "Add code" });
+    ask({ id: "deployed-no-source", text: GAP_QUESTION_COPY.deployed, action: "add-code", actionLabel: GAP_QUESTION_COPY.addCode });
   }
   const hasRunEvidence = resultTiles.length > 0 || checks.some((tile) => (tile.step?.check?.runs?.length ?? 0) > 0 || truthy(tile.payload.runs, tile.payload.cases));
   for (const tile of scheduled) {
-    if (!hasRunEvidence) ask({ id: `trigger-no-run:${tile.id}`, text: "An agent starts on a schedule or an event, but nothing shows it worked. Add a result or a check.", action: "add-run", actionLabel: "Add a result", tileId: tile.id });
+    if (!hasRunEvidence) ask({ id: `trigger-no-run:${tile.id}`, text: GAP_QUESTION_COPY.scheduled, action: "add-run", actionLabel: GAP_QUESTION_COPY.addResult, tileId: tile.id });
   }
   for (const tile of paid) {
-    if (!hasCostEntry(tiles, build)) ask({ id: `paid-plan-no-cost:${tile.id}`, text: "A tool names a paid plan, but no cost is given. What does it cost to use?", action: "add-cost", actionLabel: "Add a cost", tileId: tile.id });
+    if (!hasCostEntry(tiles, build)) ask({ id: `paid-plan-no-cost:${tile.id}`, text: GAP_QUESTION_COPY.paidPlan, action: "add-cost", actionLabel: GAP_QUESTION_COPY.addCost, tileId: tile.id });
   }
-  if (codes.length === 0) {
+  // Only when a step asks for code to be made or run, and no file is linked: a prompt about Python in prose asks nothing.
+  const codeFileLinked = files.some((tile) => (tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.title), str(tile.payload.mime))) === "code") || results.some((result) => result.file?.kind === "code");
+  if (codes.length === 0 && !codeFileLinked) {
     for (const tile of prompts) {
-      const named = languageNamedIn(promptTextOf(tile));
+      const text = promptTextOf(tile);
+      const named = asksForCode(text) ? languageNamedIn(text) : null;
       if (named) {
-        ask({ id: `language-no-code:${valueByLabel("stack", named)?.id.split(".").pop() ?? named.toLowerCase()}`, text: `A prompt names ${named}, but there is no Code tile. Add the code it made.`, action: "add-code", actionLabel: "Add code" });
+        ask({ id: `language-no-code:${valueByLabel("stack", named)?.id.split(".").pop() ?? named.toLowerCase()}`, text: GAP_QUESTION_COPY.code(named), action: "add-code", actionLabel: GAP_QUESTION_COPY.addCode });
         break;
       }
     }
   }
 
-  return { derived: out.result(), questions };
+  return { derived: out.result(), suggested: suggest.result(), questions };
 }
