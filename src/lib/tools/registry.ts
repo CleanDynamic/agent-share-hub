@@ -409,7 +409,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     checked: "2026-10-19",
   },
   {
-    id: "muse-code", name: "Muse Code", group: "coding", logo: null, aliases: ["meta muse code"],
+    id: "muse-code", name: "Muse Code", group: "coding", logo: "muse-color", aliases: ["meta muse code"],
     kind: "coding",
     models: { mode: "fixed", ids: ["muse-wonder", "muse-wonder-full", "muse-spark-1-3", "muse-spark-1-2"], other: false },
     steps: ["prompt", "session", "agent", "code", "manual", "result"],
@@ -514,7 +514,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     facts: { defaults: { approval_mode: "reviewer" }, checked: "2026-10", source: "https://hermes-agent.nousresearch.com/docs/user-guide/security/" },
   },
   {
-    id: "muse", name: "Muse", group: "agents", logo: null, aliases: ["meta muse", "muse by meta"],
+    id: "muse", name: "Muse", group: "agents", logo: "muse-color", aliases: ["meta muse", "muse by meta"],
     kind: "agent",
     models: { mode: "hidden", note: "Muse uses Muse Spark" },
     steps: ["agent", "manual", "result"],
@@ -616,7 +616,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     partial: true,
   },
   {
-    id: "veo", name: "Veo", group: "video", logo: null, aliases: ["google veo"],
+    id: "veo", name: "Veo", group: "video", logo: "deepmind-color", aliases: ["google veo"],
     kind: "video",
     models: { mode: "fixed", ids: ["veo-3-1", "veo-3-1-fast", "veo-3-1-lite"], other: false },
     steps: ["prompt", "manual", "result"],
@@ -702,7 +702,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     checked: null,
   },
   {
-    id: "gmail", name: "Gmail", group: "other", logo: "mail", aliases: ["google mail"],
+    id: "gmail", name: "Gmail", group: "other", logo: "google-gmail", aliases: ["google mail"],
     kind: "app",
     models: { mode: "none" },
     steps: ["tool", "manual"],
@@ -732,23 +732,23 @@ const app = (id: string, name: string, aliases: string[], logo: LogoKey | null =
 /** CA-12 P13: apps and services that are not AI tools. A mark where one is already in the project, else the neutral square. */
 const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
   app("github", "GitHub", ["github.com", "git hub"], "github", true),
-  app("gitlab", "GitLab", ["gitlab.com"], null, true),
-  app("stripe", "Stripe", ["stripe.com"]),
-  app("supabase", "Supabase", ["supabase.com"]),
-  app("postgres", "Postgres", ["postgresql", "pg"]),
-  app("netlify", "Netlify", ["netlify.com"]),
+  app("gitlab", "GitLab", ["gitlab.com"], "gitlab-icon", true),
+  app("stripe", "Stripe", ["stripe.com"], "stripe"),
+  app("supabase", "Supabase", ["supabase.com"], "supabase-icon"),
+  app("postgres", "Postgres", ["postgresql", "pg"], "postgresql"),
+  app("netlify", "Netlify", ["netlify.com"], "netlify-icon"),
   app("cloudflare", "Cloudflare", ["cloudflare.com", "workers"], "cloudflare-color"),
-  app("slack", "Slack", ["slack.com"], null, true),
-  app("google-drive", "Google Drive", ["gdrive", "drive"], null, true),
-  app("google-sheets", "Google Sheets", ["gsheets", "sheets"]),
-  app("linear", "Linear", ["linear.app"], null, true),
-  app("jira", "Jira", ["atlassian jira"], null, true),
-  app("airtable", "Airtable", ["airtable.com"]),
-  app("shopify", "Shopify", ["shopify.com"]),
-  app("twilio", "Twilio", ["twilio.com"]),
-  app("resend", "Resend", ["resend.com"]),
+  app("slack", "Slack", ["slack.com"], "slack-icon", true),
+  app("google-drive", "Google Drive", ["gdrive", "drive"], "google-drive", true),
+  app("google-sheets", "Google Sheets", ["gsheets", "sheets"], "googlesheets"),
+  app("linear", "Linear", ["linear.app"], "linear-icon", true),
+  app("jira", "Jira", ["atlassian jira"], "jira", true),
+  app("airtable", "Airtable", ["airtable.com"], "airtable"),
+  app("shopify", "Shopify", ["shopify.com"], "shopify"),
+  app("twilio", "Twilio", ["twilio.com"], "twilio-icon"),
+  app("resend", "Resend", ["resend.com"], "resend-icon"),
   /* SV-27 P8: an integration an agent's MCP server reaches. */
-  app("google-calendar", "Google Calendar", ["gcal", "calendar"], null, true),
+  app("google-calendar", "Google Calendar", ["gcal", "calendar"], "google-calendar", true),
   /* BP-05: one entry for Microsoft's apps, so each name finds the Microsoft mark. */
   app("microsoft-365", "Microsoft 365", ["m365", "office 365", "microsoft office", "microsoft teams", "teams", "outlook", "microsoft outlook", "excel", "microsoft excel", "sharepoint", "microsoft sharepoint"], "microsoft-color", true),
 ];
@@ -772,12 +772,12 @@ const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[
 
 /** CA-13 rule 5: the Runtime models and services subcategory. */
 const RUNTIME_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
-  runtime("typesafe-jev", "TypeSafe Jev", "runtime-decisions", ["jev", "typesafe", "type safe jev"]),
+  runtime("typesafe-jev", "TypeSafe Jev", "runtime-decisions", ["jev", "typesafe", "type safe jev"], "typesafeai"),
   runtime("scaledown-summarize", "ScaleDown Summarize", "runtime-context", ["scaledown summarization"]),
   runtime("scaledown-compress", "ScaleDown Compress", "runtime-context", ["scaledown tool compression"]),
   runtime("scaledown-extract", "ScaleDown Extract", "runtime-context", ["scaledown extraction"]),
   runtime("scaledown-classify", "ScaleDown Classify", "runtime-context", ["scaledown classifier"]),
-  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"]),
+  runtime("deep-agents", "LangChain Deep Agents", "runtime-frameworks", ["deep agents", "deepagents", "langchain deep agents"], "langchain-color"),
   runtime("langgraph", "LangGraph", "runtime-frameworks", ["lang graph"], "langgraph-color"),
   runtime("langsmith", "LangSmith", "runtime-tracing", ["lang smith", "smith.langchain.com"], "langsmith-color"),
   /* SV-27 P8. */
@@ -806,20 +806,20 @@ const provider = (id: string, name: string, aliases: string[], deploys: readonly
 });
 
 const PROVIDER_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
-  provider("llama-cpp", "llama.cpp", ["llama-server", "llamacpp", "llama cpp", "llama server"], ["engine", "inference_server"]),
+  provider("llama-cpp", "llama.cpp", ["llama-server", "llamacpp", "llama cpp", "llama server"], ["engine", "inference_server"], undefined, "llama-cpp-server"),
   provider("vllm", "vLLM", ["vllm server"], ["engine", "inference_server"], undefined, "vllm-color"),
-  provider("mlx", "MLX", ["mlx-lm", "apple mlx"], ["engine"]),
+  provider("mlx", "MLX", ["mlx-lm", "apple mlx"], ["engine"], undefined, "apple"),
   provider("letta", "Letta", ["memgpt"], ["memory"], "LETTA_API_KEY"),
-  provider("mem0", "Mem0", ["mem 0", "mem0ai"], ["memory"], "MEM0_API_KEY"),
-  provider("telegram", "Telegram", ["telegram bot"], ["channel"], "TELEGRAM_BOT_TOKEN"),
-  provider("whatsapp", "WhatsApp", ["whats app", "whatsapp business"], ["channel"], "WHATSAPP_ACCESS_TOKEN"),
-  provider("hume", "Hume", ["hume ai", "evi"], ["voice"], "HUME_API_KEY"),
-  provider("claude-design", "Claude Design", [], ["front_end"]),
-  provider("grafana", "Grafana", [], ["monitoring"]),
-  provider("prometheus", "Prometheus", [], ["monitoring"]),
+  provider("mem0", "Mem0", ["mem 0", "mem0ai"], ["memory"], "MEM0_API_KEY", "mem0-icon"),
+  provider("telegram", "Telegram", ["telegram bot"], ["channel"], "TELEGRAM_BOT_TOKEN", "telegram"),
+  provider("whatsapp", "WhatsApp", ["whats app", "whatsapp business"], ["channel"], "WHATSAPP_ACCESS_TOKEN", "whatsapp-icon"),
+  provider("hume", "Hume", ["hume ai", "evi"], ["voice"], "HUME_API_KEY", "hume-icon"),
+  provider("claude-design", "Claude Design", [], ["front_end"], undefined, "claude-color"),
+  provider("grafana", "Grafana", [], ["monitoring"], undefined, "grafana"),
+  provider("prometheus", "Prometheus", [], ["monitoring"], undefined, "prometheus"),
   provider("langfuse", "Langfuse", ["lang fuse"], ["monitoring"], "LANGFUSE_SECRET_KEY", "langfuse-color"),
   provider("obsidian", "Obsidian", ["obsidian vault"], ["knowledge_base"], undefined, "obsidian-color"),
-  provider("tailscale", "Tailscale", ["tail scale"], ["network"], "TS_AUTHKEY"),
+  provider("tailscale", "Tailscale", ["tail scale"], ["network"], "TS_AUTHKEY", "tailscale"),
   provider("openrouter", "OpenRouter", ["open router"], ["router"], "OPENROUTER_API_KEY", "openrouter-color"),
 ];
 
