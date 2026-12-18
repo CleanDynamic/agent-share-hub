@@ -282,6 +282,28 @@ export type Database = {
           },
         ]
       }
+      blocked_grants: {
+        Row: {
+          blocked_at: string
+          client_id: string
+          reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_at?: string
+          client_id: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          blocked_at?: string
+          client_id?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       bounties: {
         Row: {
           accepted_solution_id: string | null
@@ -3983,8 +4005,54 @@ export type Database = {
           },
         ]
       }
+      import_chunks: {
+        Row: {
+          bytes: number
+          chars: number
+          created_at: string
+          findings: NonNullable<Json>
+          import_id: string
+          sent_sha256: string
+          seq: number
+          stored_sha256: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes: number
+          chars: number
+          created_at?: string
+          findings?: NonNullable<Json>
+          import_id: string
+          sent_sha256: string
+          seq: number
+          stored_sha256: string
+          user_id: string
+        }
+        Update: {
+          bytes?: number
+          chars?: number
+          created_at?: string
+          findings?: NonNullable<Json>
+          import_id?: string
+          sent_sha256?: string
+          seq?: number
+          stored_sha256?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_chunks_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "import_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_sessions: {
         Row: {
+          attempts: number
           build_id: string | null
           chunk_count: number
           client: string | null
@@ -3993,24 +4061,33 @@ export type Database = {
           declared_chars: number | null
           declared_turns: number | null
           detection_reason: string | null
+          duplicate_of: string | null
           error: string | null
           expected_chunks: number | null
           expires_at: string
           fingerprint: string | null
           id: string
+          lease_token: string | null
+          lease_until: string | null
           model: string | null
           proposal: Json | null
           reader_id: string | null
+          revision_of: string | null
+          sealed_at: string | null
           secret_findings: Json | null
           source_hint: string | null
+          source_revision: number | null
+          source_session_id: string | null
           status: string
           target_build_id: string | null
+          total_bytes: number
           total_chars: number
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          attempts?: number
           build_id?: string | null
           chunk_count?: number
           client?: string | null
@@ -4019,23 +4096,32 @@ export type Database = {
           declared_chars?: number | null
           declared_turns?: number | null
           detection_reason?: string | null
+          duplicate_of?: string | null
           error?: string | null
           expected_chunks?: number | null
           expires_at?: string
           fingerprint?: string | null
           id?: string
+          lease_token?: string | null
+          lease_until?: string | null
           model?: string | null
           proposal?: Json | null
           reader_id?: string | null
+          revision_of?: string | null
+          sealed_at?: string | null
           secret_findings?: Json | null
           source_hint?: string | null
+          source_revision?: number | null
+          source_session_id?: string | null
           status?: string
           target_build_id?: string | null
+          total_bytes?: number
           total_chars?: number
           updated_at?: string
           user_id: string
         }
         Update: {
+          attempts?: number
           build_id?: string | null
           chunk_count?: number
           client?: string | null
@@ -4044,18 +4130,26 @@ export type Database = {
           declared_chars?: number | null
           declared_turns?: number | null
           detection_reason?: string | null
+          duplicate_of?: string | null
           error?: string | null
           expected_chunks?: number | null
           expires_at?: string
           fingerprint?: string | null
           id?: string
+          lease_token?: string | null
+          lease_until?: string | null
           model?: string | null
           proposal?: Json | null
           reader_id?: string | null
+          revision_of?: string | null
+          sealed_at?: string | null
           secret_findings?: Json | null
           source_hint?: string | null
+          source_revision?: number | null
+          source_session_id?: string | null
           status?: string
           target_build_id?: string | null
+          total_bytes?: number
           total_chars?: number
           updated_at?: string
           user_id?: string
@@ -4066,6 +4160,20 @@ export type Database = {
             columns: ["build_id"]
             isOneToOne: false
             referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_sessions_duplicate_of_fkey"
+            columns: ["duplicate_of"]
+            isOneToOne: false
+            referencedRelation: "import_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_sessions_revision_of_fkey"
+            columns: ["revision_of"]
+            isOneToOne: false
+            referencedRelation: "import_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -7645,6 +7753,10 @@ export type Database = {
         Args: { _position: number; _post: string }
         Returns: undefined
       }
+      block_connector: {
+        Args: { _client_id: string; _reason?: string }
+        Returns: undefined
+      }
       build_maker: { Args: { _build: string }; Returns: string }
       builds_count_spread: {
         Args: Record<PropertyKey, never>
@@ -7669,6 +7781,7 @@ export type Database = {
           saved_by: number
         }[]
       }
+      connector_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
       content_file_item: { Args: { _name: string }; Returns: string }
       create_post: { Args: { p: Json }; Returns: string }
       data_export_done: { Args: Record<PropertyKey, never>; Returns: undefined }
@@ -7796,6 +7909,45 @@ export type Database = {
         Args: { _position: number; _post: string; _reason: string }
         Returns: number
       }
+      import_append: {
+        Args: {
+          _bytes: number
+          _chars: number
+          _findings?: Json
+          _import_id: string
+          _sent_sha256: string
+          _seq: number
+          _stored_sha256: string
+        }
+        Returns: Json
+      }
+      import_begin: {
+        Args: {
+          _client?: string
+          _declared_chars?: number
+          _declared_turns?: number
+          _fingerprint?: string
+          _model?: string
+          _source_hint?: string
+          _target_build_id?: string
+        }
+        Returns: Json
+      }
+      import_complete: {
+        Args: {
+          _import_id: string
+          _lease: string
+          _outcome: string
+          _result?: Json
+        }
+        Returns: Json
+      }
+      import_pipe_on: { Args: Record<PropertyKey, never>; Returns: boolean }
+      import_rate_hit: { Args: { _action: string }; Returns: boolean }
+      import_seal: {
+        Args: { _expected_chunks: number; _import_id: string }
+        Returns: Json
+      }
       increment_content_view_count: {
         Args: { _content_id: string }
         Returns: undefined
@@ -7810,6 +7962,7 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
+      is_connector: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_thread_admin: {
         Args: { _thread_id: string; _user_id: string }
         Returns: boolean
@@ -7964,6 +8117,7 @@ export type Database = {
           title: string
         }[]
       }
+      refuse_connector: { Args: Record<PropertyKey, never>; Returns: undefined }
       release_check: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -596,6 +596,34 @@
       "when": 1797617292897,
       "tag": "0084_security_findings_live",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797618836505,
+      "tag": "0085_mc01_connector_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797618907114,
+      "tag": "0086_mc01_blocked_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797618934214,
+      "tag": "0087_mc01_definer_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797619017200,
+      "tag": "0088_mc02_imports_that_hold",
+      "breakpoints": true
     }
   ]
 }
