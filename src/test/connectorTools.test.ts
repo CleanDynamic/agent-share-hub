@@ -1,4 +1,4 @@
-// UX-14 P4. The connector's tools are named openbuilds_*, exactly these seven. The connector's own tests run under Deno,
+// UX-14 P4. The connector's tools are named openbuilds_*, exactly these (MC-04 adds the two format tools). The connector's own tests run under Deno,
 // which the repo's Vitest run does not have, so this reads the source: a later edit cannot rename or drop a tool by accident.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -9,7 +9,9 @@ const MCP = "supabase/functions/mcp";
 const TOOLS = [
   "openbuilds_append_chunk",
   "openbuilds_begin_import",
+  "openbuilds_check_build",
   "openbuilds_finish_import",
+  "openbuilds_get_build_format",
   "openbuilds_get_import_status",
   "openbuilds_list_drafts",
   "openbuilds_list_imports",
@@ -21,7 +23,7 @@ function walk(dir: string): string[] {
 }
 
 describe("UX-14 P4 · the connector's tool names", () => {
-  it("registers exactly the seven openbuilds_ tools", () => {
+  it("registers exactly the nine openbuilds_ tools", () => {
     const source = readFileSync(join(MCP, "index.ts"), "utf8");
     const registered = [...source.matchAll(/server\.registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]).sort();
     expect(registered).toEqual(TOOLS);

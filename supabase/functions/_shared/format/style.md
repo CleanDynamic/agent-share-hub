@@ -9,7 +9,7 @@ Follow these when you compose a build for OpenBuilds. They are the site's own ru
 - Code, workflows and data are `read_from_file`, with the file they came from.
 - What you write yourself (a title, a description, a few words on what a reply said) is `ai_written`.
 - List what the sources do not record in `gaps`. Never fill a gap with a guess.
-- Compose from the work the builder points you to. Do not search your own chat history, and do not add knowledge of your own.
+- Compose from the work the builder points you to. Do not go looking through your own earlier chats, and do not add knowledge of your own.
 
 ## Steps and pieces
 

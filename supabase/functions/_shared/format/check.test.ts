@@ -13,6 +13,7 @@ import { assert, assertEquals } from "jsr:@std/assert@^1.0.0";
 import { checkBuild, FORMAT_FILES, FORMAT_SCHEMA, MAX_COMPOSED_CHARS, PIECE_KINDS, STEP_KINDS, VALUE_SOURCES } from "./index.ts";
 import { KNOWN_KEYWORDS, keywordsIn, type Schema } from "./validate.ts";
 
+// deno-lint-ignore no-explicit-any -- the tests reach into example documents by their known shape.
 type Doc = Record<string, any>;
 const example = (name: "iht" | "n8n"): Doc => JSON.parse(FORMAT_FILES[`examples/${name}.json`]);
 const codes = (findings: { code: string }[]) => findings.map((f) => f.code);

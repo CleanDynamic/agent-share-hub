@@ -28,7 +28,7 @@
 export const SERVER_NAME = "openbuilds-mcp-server";
 
 /** Server version, bumped when the tool surface changes. */
-export const SERVER_VERSION = "0.6.0";
+export const SERVER_VERSION = "0.7.0";
 
 /**
  * What this connector is, in one line, for a caller deciding whether to use it.
@@ -248,6 +248,26 @@ export const NODE_TYPES_TTL_MS = 3_600_000;
  * a shared cache is no place to learn otherwise if that ever changes.
  */
 export const NODE_TYPES_CACHE_SCOPE = "private";
+
+// -----------------------------------------------------------------------------
+// MC-04 — the build format
+// -----------------------------------------------------------------------------
+
+/**
+ * The composed document limits, typed once in _shared/format/limits.ts (which
+ * _shared/ code can import, and this file cannot be imported by) and named here
+ * beside the others.
+ */
+export { MAX_COMPOSED_CHARS, MAX_FILES_PER_DRAFT } from "../_shared/format/limits.ts";
+
+/**
+ * How long a 2026-07-28 client may cache a read of the format's files: one
+ * hour. They change only when the function is deployed with a new version.
+ */
+export const FORMAT_TTL_MS = 3_600_000;
+
+/** Who may cache them: anyone. The format is the same for every caller and is public on the site. */
+export const FORMAT_CACHE_SCOPE = "public";
 
 // -----------------------------------------------------------------------------
 // MC-03 — the 2026-07-28 revision's cache fields
