@@ -68,7 +68,7 @@ import { MONITOR_SEND_TIMEOUT_MS, SENTRY_DSN_ENV, SERVER_NAME, SERVER_VERSION } 
 // fixed shape.
 // -----------------------------------------------------------------------------
 
-/** The seven states the import_sessions CHECK admits. */
+/** The states the import_sessions CHECK admits: the seven before MC-02, and MC-02's five. */
 export const IMPORT_STATUSES = [
   "open",
   "assembling",
@@ -77,6 +77,11 @@ export const IMPORT_STATUSES = [
   "failed",
   "duplicate",
   "expired",
+  "waiting_for_chunks",
+  "sealed",
+  "processing",
+  "failed_retryable",
+  "quarantined",
 ] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
@@ -89,6 +94,8 @@ export const FINISH_OUTCOMES = [
   "failed", // the import ended failed
   "stuck", // the import could not be moved out of assembling
   "rejected", // nothing was changed: not found, not finishable, busy, or unreadable
+  "retryable", // MC-02: the import is failed_retryable; the next finish takes it up again
+  "interrupted", // MC-02: the result could not be written; the lease lapses and the next finish takes it up again
 ] as const;
 export type FinishOutcome = (typeof FINISH_OUTCOMES)[number];
 
@@ -105,6 +112,10 @@ export const FINISH_REASONS = [
   "being_assembled",
   "read_failed",
   "claim_failed",
+  "rate_limited", // MC-02: the burst limit, or it could not be counted
+  "quarantined", // MC-02: too many interrupted attempts
+  "lease_lost", // MC-02: another finish took the import over
+  "sealed_count", // MC-02: sealed with another expected count
 ] as const;
 export type FinishReason = (typeof FINISH_REASONS)[number];
 
@@ -130,12 +141,16 @@ const OUTCOME_STATUS: Partial<Record<FinishOutcome, ImportStatus>> = {
   refused: "open",
   failed: "failed",
   stuck: "assembling",
+  retryable: "failed_retryable",
+  interrupted: "processing",
 };
 
 /** The outcomes that are reported, and how loudly. Every other outcome is logged only. */
 const REPORTED: Partial<Record<FinishOutcome, "error" | "warning">> = {
   failed: "error",
   stuck: "error",
+  retryable: "error",
+  interrupted: "error",
   refused: "warning",
 };
 
@@ -630,6 +645,10 @@ function finishEvent(line: Line, level: "error" | "warning", trace: TraceFacts |
     ? `finish_import refused at ${where}: ${why}; the import is open again for a resend`
     : line.outcome === "stuck"
     ? `finish_import stuck in assembling after failing at ${where}: ${why}`
+    : line.outcome === "retryable"
+    ? `finish_import failed at ${where}: ${why}; the import can be finished again`
+    : line.outcome === "interrupted"
+    ? `finish_import interrupted at ${where}: ${why}; the lease will lapse and the next finish takes it up`
     : `finish_import failed at ${where}: ${why}`;
   return sentryEvent({
     level,

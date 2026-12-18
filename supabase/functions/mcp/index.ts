@@ -156,9 +156,17 @@ import {
   CONNECTOR_STATEMENT,
   DEFAULT_PAGE_SIZE,
   EXPIRY_SWEEP_LIMIT,
+  IMPORT_BURST_RULES,
+  IMPORT_TTL_DAYS,
   IMPORTS_BUCKET,
+  MAX_CHUNK_BYTES,
   MAX_CHUNK_CHARS,
+  MAX_CHUNKS,
+  MAX_FINISH_ATTEMPTS,
+  MAX_HELD_IMPORT_BYTES,
   MAX_PAGE_SIZE,
+  MAX_REQUEST_BYTES,
+  MAX_TOTAL_BYTES,
   MAX_TOTAL_CHARS,
   NODE_TYPE_READ_LIMIT,
   NODE_TYPES_CACHE_SCOPE,
@@ -179,6 +187,17 @@ import {
   EXTRACT_PROMPT_TITLE,
 } from "./extract.ts";
 import { createMonitor, errorFacts, FinishCall, traceFrom } from "./monitor.ts";
+import {
+  appendChunk,
+  beginImport,
+  completeImport,
+  joinRedacted,
+  pipeFailure,
+  rateHit,
+  sealImport,
+  sumFindings,
+} from "./pipe.ts";
+import type { ManifestEntry, PipeAction } from "./pipe.ts";
 import type { ErrorFacts, FinishReason, Monitor, TraceFacts } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
 import type { NodeTypeRow } from "./vocabulary.ts";
@@ -205,8 +224,11 @@ const KNOWN_CLIENTS = ["claude", "claude-code", "chatgpt", "cursor", "web", "unk
 /** Statuses under which a fingerprint still points at a live, reusable import. */
 const LIVE_STATUSES = ["open", "assembling", "parsed"] as const;
 
-/** What the connector's own sweep may expire. A parsed import stays its creator's. */
-const EXPIRABLE_STATUSES = ["open", "assembling"] as const;
+/**
+ * What the connector's own sweep may expire. A parsed import stays its creator's. MC-02's states that never
+ * finished arriving are here too; before the migration no row holds them, so naming them changes nothing.
+ */
+const EXPIRABLE_STATUSES = ["open", "assembling", "waiting_for_chunks", "sealed", "failed_retryable"] as const;
 
 /** Postgres unique_violation: the partial fingerprint index caught a race. */
 const UNIQUE_VIOLATION = "23505";
@@ -652,6 +674,61 @@ function errImportBeingAssembled(importId: string): string {
 function errImportNotFinishable(importId: string, status: string): string {
   return `Import ${importId} is ${status}, so it cannot be finished. ` +
     "Call openbuilds_begin_import to open a new one.";
+}
+
+// MC-02's cases, in the table's shape. Each comes from a limit the database
+// enforces; the numbers are the ones it computed.
+
+function errChunkBytesTooLarge(seq: number, bytes: number): string {
+  return `Chunk ${seq} is ${fmt(bytes)} bytes. The limit is ${fmt(MAX_CHUNK_BYTES)} bytes. ` +
+    `Split it at a message boundary and resend as chunks ${seq} and ${seq + 1}, renumbering the rest.`;
+}
+
+function errTotalBytesExceeded(projected: number): string {
+  return `This import would reach ${fmt(projected)} bytes; the limit is ${fmt(MAX_TOTAL_BYTES)}. ` +
+    "Send the remainder as a second import, or ask the creator to export the conversation as a " +
+    `file and drop it on ${IMPORT_URL}, which has no such limit.`;
+}
+
+function errTooManyChunks(seq: number): string {
+  return `Chunk ${seq} is past the limit of ${MAX_CHUNKS} chunks for one import. ` +
+    "Send larger chunks, or send the remainder as a second import.";
+}
+
+function errChunkConflict(seq: number): string {
+  return `Chunk ${seq} was already stored with different content, so it was not replaced. ` +
+    `If this is a retry, resend exactly what was sent as chunk ${seq}. If the selection changed, ` +
+    "open a new import with openbuilds_begin_import and send it again.";
+}
+
+function errHeldBytes(held: number): string {
+  return `Your unfinished imports already hold ${fmt(held)} bytes; the limit is ${fmt(MAX_HELD_IMPORT_BYTES)}. ` +
+    `Finish or abandon one before sending more; open imports expire after ${IMPORT_TTL_DAYS} days.`;
+}
+
+function errBurst(tool: string, action: keyof typeof IMPORT_BURST_RULES): string {
+  const rule = IMPORT_BURST_RULES[action];
+  return `${tool} was called more than ${rule.limit} times in the last minute, which is the limit. ` +
+    "Wait a minute, then call it again. Nothing was changed and nothing was lost.";
+}
+
+const ERR_RATE_UNAVAILABLE =
+  "The limit on calls could not be checked, so nothing was changed. Call the tool again in a moment.";
+
+function errQuarantined(importId: string): string {
+  return `Import ${importId} could not be finished after ${MAX_FINISH_ATTEMPTS} attempts and has been set aside; ` +
+    "nothing more will be tried with it. Open a new import with openbuilds_begin_import and send the " +
+    `selection again, or drop it as a file on ${IMPORT_URL}.`;
+}
+
+function errFinishRetryable(importId: string): string {
+  return `Finishing import ${importId} stopped partway. Nothing was lost and nothing was parsed; ` +
+    "call openbuilds_finish_import again to retry.";
+}
+
+function errSealedCount(importId: string, expected: number): string {
+  return `Import ${importId} was finished with ${expected} chunk${expected === 1 ? "" : "s"}, and that list is ` +
+    `fixed. Call openbuilds_finish_import again with expected_chunks ${expected}.`;
 }
 
 // EX-P16. A tool that threw: the one case no other line here anticipated. The
@@ -1104,6 +1181,11 @@ const FinishImportOutput = z.object({
   chunks_removed: z
     .boolean()
     .describe("Whether the chunk objects were removed from storage after the parse."),
+  source_revision: z
+    .number()
+    .int()
+    .nullable()
+    .describe("When the source carries its own session id: 1 for the first copy sent, 2 for a later version, e.g. 2. Null otherwise."),
 });
 
 const FINISH_IMPORT_DESCRIPTION =
@@ -1167,6 +1249,8 @@ interface FinishFacts {
   declared_turns: number | null;
   target: { id: string; title: string | null } | null;
   chunks_removed: boolean;
+  /** MC-02: 2, 3 ... when this is a later version of a source session already sent. */
+  source_revision?: number | null;
 }
 
 /**
@@ -1219,6 +1303,7 @@ function finishSummary(facts: FinishFacts) {
     target: facts.target,
     review_url: DRAFTS_HTTPS_URL,
     chunks_removed: facts.chunks_removed,
+    source_revision: facts.source_revision ?? null,
   };
 
   const findings = facts.secret_findings.length
@@ -1243,6 +1328,9 @@ function finishSummary(facts: FinishFacts) {
         : "a new build"
     }`,
   ];
+  if ((facts.source_revision ?? 0) > 1) {
+    lines.push(`- **Version**: ${facts.source_revision} of a session already sent; the earlier version is kept beside it`);
+  }
   for (const warning of warnings) lines.push("", warning);
   if (!facts.chunks_removed) {
     lines.push("", "The chunk objects could not be removed from storage; they expire with the import.");
@@ -1554,6 +1642,309 @@ export function buildServer(
     };
   }
 
+  // --- MC-02: append through the pipe ----------------------------------------
+  // Measure, remove secrets from this chunk, record it in the manifest (one
+  // transaction: same bytes is success, different bytes a conflict, every
+  // ceiling checked), and only then store it. A chunk the database refused is
+  // never stored; a chunk it recorded is stored, or stored again on a retry,
+  // which the manifest answers as the same chunk.
+  async function appendThroughPipe(importId: string, seq: number, text: string): Promise<ToolReply> {
+    const chars = text.length;
+    const bytes = byteLength(text);
+    if (bytes > MAX_CHUNK_BYTES) return fail(errChunkBytesTooLarge(seq, bytes));
+    if (seq > MAX_CHUNKS) return fail(errTooManyChunks(seq));
+
+    // Secrets go before anything is kept. A key split across two chunks is
+    // caught again when they are joined (joinRedacted, finish).
+    const { text: stored, findings } = redactSecrets(text);
+    const storedBytes = byteLength(stored);
+    if (storedBytes > MAX_CHUNK_BYTES) return fail(errChunkBytesTooLarge(seq, storedBytes));
+
+    const { data: appended, error } = await appendChunk(supabase, {
+      import_id: importId,
+      seq,
+      sent_sha256: await sha256Hex(text),
+      stored_sha256: await sha256Hex(stored),
+      chars,
+      bytes,
+      findings,
+    });
+    if (error || !appended) {
+      const failure = pipeFailure(error);
+      switch (failure.code) {
+        case "BGNOF":
+          return fail(ERR_IMPORT_NOT_FOUND);
+        case "BGCLS":
+          return fail(errImportClosed(importId, failure.status ?? "closed"));
+        case "BGCNF":
+          return fail(errChunkConflict(seq));
+        case "BGCNT":
+          return fail(errTooManyChunks(seq));
+        case "BGHLD":
+          return fail(errHeldBytes(failure.numbers.held ?? MAX_HELD_IMPORT_BYTES));
+        case "BGTOT": {
+          const projectedChars = failure.numbers.projected_chars ?? 0;
+          return fail(
+            projectedChars > MAX_TOTAL_CHARS
+              ? errTotalExceeded(projectedChars)
+              : errTotalBytesExceeded(failure.numbers.projected_bytes ?? MAX_TOTAL_BYTES),
+          );
+        }
+        default:
+          logFailure("append_chunk: record", error);
+          return fail(errChunkNotStored(seq));
+      }
+    }
+
+    // IDEMPOTENCY, MECHANISM TWO. The manifest holds (import_id, seq); the
+    // object is written at that path with upsert, so a retry of the same bytes
+    // repairs an upload that failed the first time and changes nothing else.
+    const { error: uploadError } = await supabase.storage
+      .from(IMPORTS_BUCKET)
+      .upload(chunkPath(caller.id, importId, seq), new Blob([stored], { type: "text/plain" }), {
+        contentType: "text/plain",
+        upsert: true,
+      });
+    if (uploadError) {
+      logFailure("append_chunk: upload", uploadError);
+      return fail(errChunkNotStored(seq));
+    }
+
+    const output = {
+      received: seq,
+      chunk_chars: chars,
+      chunks_so_far: appended.chunk_count,
+      chars_so_far: appended.total_chars,
+    };
+    const head = appended.outcome === "same"
+      ? `Chunk ${seq} was already stored with these exact contents; nothing was counted twice.`
+      : `Chunk ${seq} stored (${fmt(chars)} characters).`;
+    const n = appended.chunk_count;
+    return ok(`${head} ${n} chunk${n === 1 ? "" : "s"}, ${fmt(appended.total_chars)} characters so far.`, output);
+  }
+
+  // --- MC-02: finish through the pipe ----------------------------------------
+  // Seal (the chunk list freezes and appends stop), take the lease once, read
+  // the chunks the manifest names and check each against its hash, join,
+  // remove secrets again, hash, route, and write the one result under the
+  // lease. A retry reads that result. A finish that dies part way leaves the
+  // lease to lapse, and the next finish takes it again; after
+  // MAX_FINISH_ATTEMPTS the import is quarantined.
+  async function finishThroughPipe(
+    importId: string,
+    expected: number,
+    row: FinishRow,
+    call: FinishCall,
+    replay: (row: FinishRow) => Promise<ToolReply>,
+  ): Promise<ToolReply> {
+    call.stage = "claiming";
+    const { data: sealed, error: sealError } = await sealImport(supabase, importId, expected);
+    if (sealError || !sealed) {
+      const failure = pipeFailure(sealError);
+      if (failure.code === "BGNOF") {
+        call.end("rejected", "not_found");
+        return fail(ERR_IMPORT_NOT_FOUND);
+      }
+      if (failure.code === "BGCNF") {
+        call.end("rejected", "sealed_count");
+        return fail(errSealedCount(importId, failure.numbers.expected ?? expected));
+      }
+      logFailure("finish_import: seal", sealError);
+      call.end("rejected", "claim_failed", sealError);
+      return fail(ERR_FINISH_NOT_STARTED);
+    }
+
+    switch (sealed.state) {
+      case "parsed": {
+        // Parsed between the read and the seal: read it again and repeat the summary.
+        const { data: again } = await supabase
+          .from("import_sessions")
+          .select(FINISH_COLUMNS)
+          .eq("id", importId)
+          .maybeSingle()
+          .overrideTypes<FinishRow, { merge: false }>();
+        if (again) return await replay(again);
+        call.end("rejected", "read_failed");
+        return fail(ERR_FINISH_NOT_STARTED);
+      }
+      case "busy":
+        call.end("rejected", "being_assembled");
+        return fail(errImportBeingAssembled(importId));
+      case "quarantined":
+        call.end("rejected", "quarantined");
+        return fail(errQuarantined(importId));
+      case "closed": {
+        call.end("rejected", "not_finishable");
+        if (sealed.status === "duplicate") {
+          const twin = await readDuplicateTwin(importId);
+          if (twin) return fail(errDuplicate(twin.id, twin.created_at, now()));
+        }
+        return fail(row.error ?? errImportNotFinishable(importId, sealed.status));
+      }
+      case "waiting_for_chunks": {
+        call.see({ chunk_count: sealed.stored });
+        const missing = sealed.missing;
+        call.end("refused", missing.length > 0 ? "chunks_missing" : "chunks_extra");
+        return fail(missing.length > 0 ? errChunksMissing(missing, expected) : errChunksExtra(sealed.stored, expected));
+      }
+    }
+
+    // processing: this call holds the lease.
+    const lease = sealed.lease;
+    const manifest: ManifestEntry[] = sealed.manifest;
+    const seqs = manifest.map((m) => m.seq);
+    let measured: Record<string, unknown> = {};
+
+    const settle = async (outcome: "failed" | "failed_retryable", why: string) => {
+      const { error } = await completeImport(supabase, importId, lease, outcome, { ...measured, error: why });
+      if (error) throw error;
+    };
+    const failWith = async (why: string, reason: FinishReason) => {
+      await settle("failed", why);
+      call.end("failed", reason);
+      return fail(why);
+    };
+
+    try {
+      // 1. Every chunk the manifest names, each the bytes it recorded. A chunk
+      // whose object is missing or changed is taken out of the manifest and the
+      // import unsealed, so a resend can put it back.
+      call.stage = "checking chunks";
+      call.see({ chunk_count: manifest.length, total_chars: manifest.reduce((n, m) => n + m.chars, 0) });
+      const texts = await readChunksSettled(importId, seqs);
+      const changed: number[] = [];
+      for (let i = 0; i < manifest.length; i++) {
+        const body = texts[i];
+        if (body === null || (await sha256Hex(body)) !== manifest[i].stored_sha256) changed.push(manifest[i].seq);
+      }
+      if (changed.length > 0) {
+        const { error } = await completeImport(supabase, importId, lease, "waiting_for_chunks", { missing: changed });
+        if (error) throw error;
+        call.end("refused", "chunks_missing");
+        return fail(errChunksMissing(changed, expected));
+      }
+
+      // 2. One string, in numeric order (the manifest's order). The rest of a
+      // key whose first half was removed in its own chunk goes too.
+      call.stage = "joining chunks";
+      const assembled = joinRedacted(texts as string[]);
+      call.see({ total_chars: assembled.length });
+      measured = { total_chars: assembled.length };
+      if (assembled.length > MAX_TOTAL_CHARS) return await failWith(errTotalExceeded(assembled.length), "too_large");
+
+      // 3. Secrets again, on the whole: a key split across two chunks is
+      // whole only now. Each chunk's own findings were counted on arrival.
+      call.stage = "redacting";
+      const { text: redacted, findings } = call.compute(() => redactSecrets(assembled));
+      const allFindings = sumFindings(...manifest.map((m) => m.findings ?? []), findings);
+      measured = { ...measured, secret_findings: allFindings };
+
+      call.stage = "hashing";
+      const contentHash = await sha256Hex(redacted);
+      measured = { ...measured, content_hash: contentHash };
+
+      call.stage = "routing";
+      const registry = intakeRegistry();
+      const routed = call.compute(() =>
+        routeImport(registry, intakeFile(redacted), { session_id: importId, source_hint: row.source_hint })
+      );
+      if (!routed) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+      const result = routed.result;
+      call.see({ reader_id: result.reader.id });
+      measured = { ...measured, reader_id: result.reader.id, detection_reason: routed.reason };
+      if (result.outcome === READ_OUTCOME.SOURCE_ONLY) return await failWith(ERR_UNPARSEABLE, "source_only");
+      if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+
+      // 4. The one result. A duplicate is the same source again; a later
+      // version of a source session is a new revision, kept beside the first.
+      call.stage = "parking";
+      const { data: done, error: doneError } = await completeImport(supabase, importId, lease, "parsed", {
+        ...measured,
+        proposal: result.envelope,
+        source_session_id: result.source_session_id ?? null,
+      });
+      if (doneError || !done) {
+        if (pipeFailure(doneError).code === "BGLSE") {
+          call.end("rejected", "lease_lost");
+          return fail(errImportBeingAssembled(importId));
+        }
+        throw doneError ?? new Error("no result");
+      }
+      if (done.state === "duplicate") {
+        call.end("duplicate", null);
+        await removeChunks(supabase, caller.id, importId, seqs);
+        return fail(errDuplicate(done.twin_id, done.twin_created_at, now()));
+      }
+      call.end("parsed", null);
+      const chunks_removed = await removeChunks(supabase, caller.id, importId, seqs);
+
+      call.stage = "summarising";
+      return finishSummary({
+        import_id: importId,
+        reused: false,
+        reader: {
+          id: result.reader.id,
+          label: result.reader.label,
+          reason: routed.reason,
+          outcome: result.outcome,
+          uncertain: routed.uncertain,
+        },
+        turn_count: result.envelope.summary.turn_count,
+        event_count: result.envelope.summary.event_count,
+        node_count: result.envelope.summary.node_count,
+        secret_findings: allFindings as RedactFinding[],
+        total_chars: assembled.length,
+        declared_chars: row.declared_chars,
+        declared_turns: row.declared_turns,
+        target: row.target_build_id
+          ? { id: row.target_build_id, title: await readTargetTitle(supabase, row.target_build_id) }
+          : null,
+        chunks_removed,
+        source_revision: done.state === "parsed" ? done.source_revision : null,
+      });
+    } catch (error) {
+      logFailure("finish_import", error);
+      const why = errFinishRetryable(importId);
+      try {
+        await settle("failed_retryable", why);
+        call.end("retryable", "internal", error);
+      } catch (settleError) {
+        // The lease lapses and the next finish takes the import up again.
+        logFailure("finish_import: settle", settleError);
+        call.end("interrupted", "internal", error);
+      }
+      return fail(why);
+    }
+  }
+
+  /** Each chunk's text in the order given, or null for one that could not be read. */
+  async function readChunksSettled(importId: string, seqs: number[]): Promise<Array<string | null>> {
+    return await Promise.all(
+      seqs.map(async (seq) => {
+        const { data, error } = await supabase.storage.from(IMPORTS_BUCKET).download(chunkPath(caller.id, importId, seq));
+        if (error || !data) return null;
+        return await data.text();
+      }),
+    );
+  }
+
+  /** The import a duplicate points at: its id and when it was made. Null when it cannot be read. */
+  async function readDuplicateTwin(importId: string): Promise<{ id: string; created_at: string } | null> {
+    const { data, error } = await supabase
+      .from("import_sessions")
+      .select("duplicate_of")
+      .eq("id", importId)
+      .maybeSingle();
+    const twinId = (data as { duplicate_of?: string | null } | null)?.duplicate_of;
+    if (error || !twinId) return null;
+    const { data: twin } = await supabase
+      .from("import_sessions")
+      .select("id, created_at")
+      .eq("id", twinId)
+      .maybeSingle();
+    return twin ?? null;
+  }
+
   // --- openbuilds_whoami ---------------------------------------------------
   server.registerTool(
     "openbuilds_whoami",
@@ -1651,31 +2042,6 @@ export function buildServer(
       annotations: write,
     },
     guard("openbuilds_begin_import", async ({ client, model, source_hint, fingerprint, declared_turns, declared_chars, target_build_id }) => {
-      // EX-P13. Expire the caller's own overdue imports FIRST, so the ceiling
-      // trigger on the insert below counts a current picture rather than a
-      // stale one. It is best-effort and never fails the open; see
-      // expireOverdueImports.
-      await expireOverdueImports(supabase, caller.id, new Date(now()).toISOString());
-
-      // A target is verified before anything is written: it must exist, be
-      // the caller's own, and still be a draft. Anything else is one of the
-      // two draft errors, and no row is created.
-      if (target_build_id) {
-        const { data: build, error } = await supabase
-          .from("builds")
-          .select("id, status")
-          .eq("id", target_build_id)
-          .eq("creator_id", caller.id)
-          .maybeSingle();
-
-        if (error) {
-          logFailure("begin_import: target read", error);
-          return fail(ERR_IMPORT_NOT_OPENED);
-        }
-        if (!build) return fail(ERR_DRAFT_NOT_FOUND);
-        if (build.status !== "draft") return fail(ERR_TARGET_PUBLISHED);
-      }
-
       const respond = (opened: OpenedImport, reused: boolean) => {
         const output = {
           import_id: opened.id,
@@ -1700,6 +2066,62 @@ export function buildServer(
         ].join("\n");
         return ok(text, output);
       };
+
+      // MC-02. The burst limit first, and the probe: "absent" means the
+      // migration is not applied, and the path below it runs as before.
+      const rate = await rateHit(supabase, "begin");
+      if (rate === "limited") return fail(errBurst("openbuilds_begin_import", "begin"));
+      if (rate === "unavailable") return fail(ERR_RATE_UNAVAILABLE);
+
+      // EX-P13. Expire the caller's own overdue imports FIRST, so the ceiling
+      // trigger on the insert below counts a current picture rather than a
+      // stale one. It is best-effort and never fails the open; see
+      // expireOverdueImports. On the MC-02 path import_begin expires them
+      // again inside its own transaction; this sweep is what removes their
+      // chunk objects, which the database cannot reach.
+      await expireOverdueImports(supabase, caller.id, new Date(now()).toISOString());
+
+      // MC-02. One transaction: reuse a live fingerprint, bind the target to
+      // the caller, count the ceilings and open, under one lock.
+      if (rate === "ok") {
+        const { data: opened, error } = await beginImport(supabase, {
+          client: normaliseClient(client),
+          model: model?.trim() || null,
+          source_hint: source_hint ?? null,
+          fingerprint: fingerprint ?? null,
+          declared_turns: declared_turns ?? null,
+          declared_chars: declared_chars ?? null,
+          target_build_id: target_build_id ?? null,
+        });
+        if (!error && opened) return respond(opened, opened.reused === true);
+        const ceiling = ceilingMessage(error);
+        if (ceiling) return fail(ceiling);
+        const failure = pipeFailure(error);
+        if (failure.code === "BGDRF") return fail(ERR_DRAFT_NOT_FOUND);
+        if (failure.code === "BGPUB") return fail(ERR_TARGET_PUBLISHED);
+        logFailure("begin_import", error);
+        return fail(ERR_IMPORT_NOT_OPENED);
+      }
+
+      // A target is verified before anything is written: it must exist, be
+      // the caller's own, and still be a draft. Anything else is one of the
+      // two draft errors, and no row is created.
+      if (target_build_id) {
+        const { data: build, error } = await supabase
+          .from("builds")
+          .select("id, status")
+          .eq("id", target_build_id)
+          .eq("creator_id", caller.id)
+          .maybeSingle();
+
+        if (error) {
+          logFailure("begin_import: target read", error);
+          return fail(ERR_IMPORT_NOT_OPENED);
+        }
+        if (!build) return fail(ERR_DRAFT_NOT_FOUND);
+        if (build.status !== "draft") return fail(ERR_TARGET_PUBLISHED);
+      }
+
 
       // IDEMPOTENCY, MECHANISM ONE. The same fingerprint, still live, is the
       // same import. Looked up first; and if two begins race past the lookup,
@@ -1773,6 +2195,11 @@ export function buildServer(
     guard("openbuilds_append_chunk", async ({ import_id, seq, text }) => {
       const chars = text.length;
       if (chars > MAX_CHUNK_CHARS) return fail(errChunkTooLarge(seq, chars));
+
+      const rate = await rateHit(supabase, "append");
+      if (rate === "limited") return fail(errBurst("openbuilds_append_chunk", "append"));
+      if (rate === "unavailable") return fail(ERR_RATE_UNAVAILABLE);
+      if (rate === "ok") return await appendThroughPipe(import_id, seq, text);
 
       const { data: row, error: readError } = await supabase
         .from("import_sessions")
@@ -1863,6 +2290,17 @@ export function buildServer(
       // counts and how long it took. The guard emits it however the call ends.
       const call = probe.finish(import_id, expected_chunks);
 
+      // MC-02. The burst limit, and the probe for the migration.
+      const rate = await rateHit(supabase, "finish");
+      if (rate === "limited") {
+        call.end("rejected", "rate_limited");
+        return fail(errBurst("openbuilds_finish_import", "finish"));
+      }
+      if (rate === "unavailable") {
+        call.end("rejected", "rate_limited");
+        return fail(ERR_RATE_UNAVAILABLE);
+      }
+
       const { data: row, error: readError } = await supabase
         .from("import_sessions")
         .select(FINISH_COLUMNS)
@@ -1886,7 +2324,7 @@ export function buildServer(
 
       // A finish retried on an import already parsed repeats its summary and
       // changes nothing: the chunks are gone and the proposal is waiting.
-      if (row.status === "parsed") {
+      const replay = async (row: FinishRow) => {
         call.end("replayed", null);
         let chunks_removed = false;
         try {
@@ -1919,7 +2357,12 @@ export function buildServer(
             : null,
           chunks_removed,
         });
-      }
+      };
+      if (row.status === "parsed") return await replay(row);
+
+      // MC-02: seal, lease, one result (finishThroughPipe).
+      if (rate === "ok") return await finishThroughPipe(import_id, expected_chunks, row, call, replay);
+
       if (row.status === "assembling") {
         call.end("rejected", "being_assembled");
         return fail(errImportBeingAssembled(import_id));
@@ -2331,6 +2774,15 @@ export async function serveCaller(
   build: typeof buildServer = buildServer,
 ): Promise<Response> {
   const seen: ErrorFacts[] = [];
+
+  // MC-02. Bytes before JSON: a body over MAX_REQUEST_BYTES is refused before
+  // the SDK parses it, by its declared length when it gives one and by
+  // counting otherwise. Characters do not bound bytes, and bytes are what a
+  // parser allocates for.
+  const capped = await capRequest(req);
+  if (capped instanceof Response) return capped;
+  req = capped;
+
   try {
     const handler = createMcpHandler(
       () => build(supabase, caller, Date.now, monitor),
@@ -2363,6 +2815,54 @@ export async function serveCaller(
       { status: 500 },
     );
   }
+}
+
+/** MC-02: the 413 for a request over MAX_REQUEST_BYTES. Sizes only. */
+function tooLarge(bytes: number | null): Response {
+  const size = bytes === null ? "over the limit" : `${fmt(bytes)} bytes`;
+  return Response.json(
+    {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32600,
+        message: `The request is ${size}; the limit is ${fmt(MAX_REQUEST_BYTES)} bytes. ` +
+          "Send the work in smaller chunks with openbuilds_append_chunk.",
+      },
+    },
+    { status: 413 },
+  );
+}
+
+/**
+ * MC-02: the request with its body read into memory, at most MAX_REQUEST_BYTES
+ * of it, or the 413. A request without a body is returned as it came.
+ */
+async function capRequest(req: Request): Promise<Request | Response> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) return tooLarge(declared);
+  if (!req.body) return req;
+
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_REQUEST_BYTES) {
+      await reader.cancel().catch(() => {});
+      return tooLarge(null);
+    }
+    parts.push(value);
+  }
+  const body = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    body.set(part, at);
+    at += part.byteLength;
+  }
+  return new Request(req.url, { method: req.method, headers: req.headers, body, signal: req.signal });
 }
 
 /**

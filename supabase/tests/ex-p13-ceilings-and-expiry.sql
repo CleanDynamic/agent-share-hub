@@ -180,6 +180,9 @@ $$;
 -- Run as authenticated so RLS applies and the count the trigger takes is the
 -- count a real caller's insert would produce.
 SET LOCAL ROLE authenticated;
+-- MC-02: import_sessions now refuses direct writes outside the import functions, so these fixtures are
+-- written as those functions write them. The ceilings under test are unchanged.
+SELECT set_config('openbuilds.import_pipe', 'on', true);
 SELECT set_config('request.jwt.claim.sub', current_setting('ex_p13.user_a_id'), true);
 SELECT set_config(
   'request.jwt.claims',
@@ -474,6 +477,9 @@ $$;
 -- User A's overdue row, written as user A under RLS, so it is a genuine
 -- creator-owned row and not one the job's role planted for itself.
 SET LOCAL ROLE authenticated;
+-- MC-02: import_sessions now refuses direct writes outside the import functions, so these fixtures are
+-- written as those functions write them. The ceilings under test are unchanged.
+SELECT set_config('openbuilds.import_pipe', 'on', true);
 SELECT set_config('request.jwt.claim.sub', current_setting('ex_p13.user_a_id'), true);
 SELECT set_config(
   'request.jwt.claims',
@@ -484,7 +490,8 @@ SELECT set_config(
 INSERT INTO public.import_sessions (user_id, status, expires_at, source_hint)
 VALUES (
   current_setting('ex_p13.user_a_id')::uuid,
-  'parsed',
+  -- 'open', not 'parsed': since CA-12 (20261021120000) the sweep never expires a parsed import.
+  'open',
   now() - interval '1 day',
   'ex-p13-job-role-check'
 );
@@ -531,6 +538,9 @@ $$;
 -- Three rows for user A: one overdue 'open', one overdue 'claimed' (a terminal
 -- state, must be left alone), one 'open' that is not due yet.
 SET LOCAL ROLE authenticated;
+-- MC-02: import_sessions now refuses direct writes outside the import functions, so these fixtures are
+-- written as those functions write them. The ceilings under test are unchanged.
+SELECT set_config('openbuilds.import_pipe', 'on', true);
 SELECT set_config('request.jwt.claim.sub', current_setting('ex_p13.user_a_id'), true);
 SELECT set_config(
   'request.jwt.claims',

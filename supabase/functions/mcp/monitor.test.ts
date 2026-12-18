@@ -218,6 +218,9 @@ Deno.test("EX-P16 monitor: failed and stuck are errors, refused is a warning, an
     failed: { log: "error", event: "error" },
     stuck: { log: "error", event: "error" },
     rejected: { log: "warn", event: null },
+    // MC-02: a finish that stopped part way is an error whether or not it can be taken up again.
+    retryable: { log: "error", event: "error" },
+    interrupted: { log: "error", event: "error" },
   };
   assertEquals(Object.keys(expected).sort(), [...FINISH_OUTCOMES].sort(), "every outcome is covered");
 

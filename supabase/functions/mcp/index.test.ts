@@ -248,12 +248,28 @@ interface Builder extends PromiseLike<{ data: unknown; error: unknown; count: nu
   overrideTypes(): Builder;
 }
 
-function fakeClient(respond: Respond, bucket = new FakeBucket()): {
+/** One recorded call to a database function. */
+interface RpcCall {
+  fn: string;
+  args: Record<string, unknown>;
+}
+
+/**
+ * MC-02: how the fake answers a database function. The default is PostgREST's
+ * answer before the migration is applied, "no such function", which keeps every
+ * tool on its pre-MC-02 path.
+ */
+type RpcRespond = (call: RpcCall) => Answer;
+const NOT_APPLIED: RpcRespond = () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
+
+function fakeClient(respond: Respond, bucket = new FakeBucket(), rpcRespond: RpcRespond = NOT_APPLIED): {
   client: CallerClient;
   queries: Query[];
   bucket: FakeBucket;
+  rpcs: RpcCall[];
 } {
   const queries: Query[] = [];
+  const rpcs: RpcCall[] = [];
 
   const client = {
     from(table: string) {
@@ -327,9 +343,15 @@ function fakeClient(respond: Respond, bucket = new FakeBucket()): {
       return builder;
     },
     storage: { from: (name: string) => bucket.from(name) },
+    rpc(fn: string, args: Record<string, unknown>) {
+      const recorded = { fn, args };
+      rpcs.push(recorded);
+      const a = rpcRespond(recorded);
+      return Promise.resolve({ data: a.data ?? null, error: a.error ?? null });
+    },
   };
 
-  return { client: client as unknown as CallerClient, queries, bucket };
+  return { client: client as unknown as CallerClient, queries, bucket, rpcs };
 }
 
 /** Answers every query with nothing; enough for tools/list. */
@@ -1967,12 +1989,15 @@ Deno.test("EX-P13: the sweep only touches the caller's own rows, only live ones,
   // relies only on RLS is one policy change away from expiring the world.
   assertEquals(sweep.filters.find((f) => f.column === "user_id")?.value, CALLER.id);
 
-  // Only open and assembling. A parsed import stays its creator's until they
-  // remove or claim it; a claimed, failed or already-expired row is terminal.
+  // Only states that never finished arriving: open and assembling, and MC-02's
+  // waiting_for_chunks, sealed and failed_retryable. A parsed import stays its
+  // creator's until they remove or claim it; a claimed, failed, quarantined or
+  // already-expired row is terminal. (processing is the database's to expire:
+  // only it can see whether the lease has lapsed.)
   assertEquals(sweep.filters.find((f) => f.column === "status"), {
     kind: "in",
     column: "status",
-    value: ["open", "assembling"],
+    value: ["open", "assembling", "waiting_for_chunks", "sealed", "failed_retryable"],
   });
 
   // Past expires_at, measured on the injected clock so this is pinnable.

@@ -19,6 +19,8 @@
 //   EX-P06  import_sessions the pipe, in full — 20260917120000_import_sessions.sql
 //           builds          begin_import verifies a target; list_drafts lists
 //           build_nodes     list_drafts counts a draft's parts
+//   MC-02   import_sessions' new columns and the five import functions —
+//           20261225120000_mc02_imports_that_hold.sql
 //   EX-P19  node_types      the vocabulary resource reads four columns, filters
 //                           on is_active and orders by sort — from
 //                           20260823120000_build_record_core_schema.sql
@@ -70,6 +72,12 @@ export interface Database {
           created_at: string;
           updated_at: string;
           expires_at: string;
+          // MC-02 (20261225120000_mc02_imports_that_hold.sql). Read only on the path that runs once it is applied.
+          total_bytes: number;
+          duplicate_of: string | null;
+          source_session_id: string | null;
+          source_revision: number | null;
+          revision_of: string | null;
         };
         Insert: {
           id?: string;
@@ -199,7 +207,36 @@ export interface Database {
       };
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    // MC-02: the import functions, 20261225120000_mc02_imports_that_hold.sql. Each answers jsonb.
+    Functions: {
+      import_rate_hit: { Args: { _action: string }; Returns: boolean };
+      import_begin: {
+        Args: {
+          _client?: string | null;
+          _model?: string | null;
+          _source_hint?: string | null;
+          _fingerprint?: string | null;
+          _declared_turns?: number | null;
+          _declared_chars?: number | null;
+          _target_build_id?: string | null;
+        };
+        Returns: unknown;
+      };
+      import_append: {
+        Args: {
+          _import_id: string;
+          _seq: number;
+          _sent_sha256: string;
+          _stored_sha256: string;
+          _chars: number;
+          _bytes: number;
+          _findings: unknown;
+        };
+        Returns: unknown;
+      };
+      import_seal: { Args: { _import_id: string; _expected_chunks: number }; Returns: unknown };
+      import_complete: { Args: { _import_id: string; _lease: string; _outcome: string; _result: unknown }; Returns: unknown };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };
