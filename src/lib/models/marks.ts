@@ -35,7 +35,8 @@ const loose = (raw: string | null | undefined): string =>
 /** A model is shown with its maker's product mark, not the company's. Where the pack has no file for the product, the company's own
     mark (BP-05), never a different product's: GLM has none, so Z.ai; marks go by lab, so MiniMax's Hailuo shows MiniMax.
     LG-02: Alibaba's models show Alibaba's own mark, not Qwen's; TypeSafe's show TypeSafe's. Base44 has none (logos.csv: missing). */
-const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
+/** LG-04: exported for the logo board (`/dev/logos`). */
+export const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Anthropic: "claude-color",
   OpenAI: "openai",
   Google: "gemini-color",
