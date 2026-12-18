@@ -3,7 +3,7 @@
    stack away from the edge, each overlapping the one before by 3px, the row on the border in front. Pointing at a tab or
    focusing it opens it to the full name and the step it came from or goes to. */
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { linkRow, stepOfTab } from "@/components/build/edgeLink";
 
@@ -54,6 +54,34 @@ export function EdgeTabs({ tabs, edge, inset = T.inset, onSelect, label }: EdgeT
   );
 }
 
+/** LC-03 (R5): the tag's own look, used by the tab on an edge and by the chip in running text, so the two cannot differ in size. */
+export function tagStyle(ink: string): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 5,
+    height: TAB_HEIGHT,
+    padding: `0 ${T.pad}px`,
+    borderRadius: T.radius,
+    background: t.bg,
+    boxShadow: `inset 0 0 0 1px ${ink}`,
+    fontFamily: DM_MONO,
+    fontSize: T.font,
+    lineHeight: `${TAB_HEIGHT}px`,
+    color: ink,
+    whiteSpace: "nowrap",
+  };
+}
+
+/** LC-03: an output named in running text, as the tag on a tile's edge, inline and the same size. */
+export function OutputChip({ name, ink, id }: { name: string; ink: string; id?: string }) {
+  return (
+    <span data-output-chip={id ?? ""} data-edge-tag-size="" style={{ ...tagStyle(ink), verticalAlign: "middle", margin: "0 1px" }}>
+      {name}
+    </span>
+  );
+}
+
 function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const ink = tab.colour ?? t.text2;
@@ -92,22 +120,10 @@ function Tab({ tab, onSelect }: { tab: EdgeTab; onSelect?: (id: string) => void 
         if (selects && tab.open) onSelect?.(tab.open);
       }}
       style={{
+        ...tagStyle(ink),
         pointerEvents: "auto",
         cursor: selects ? "pointer" : "default",
         border: "none",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        height: TAB_HEIGHT,
-        padding: `0 ${T.pad}px`,
-        borderRadius: T.radius,
-        background: t.bg,
-        boxShadow: `inset 0 0 0 1px ${ink}`,
-        fontFamily: DM_MONO,
-        fontSize: T.font,
-        lineHeight: `${TAB_HEIGHT}px`,
-        color: ink,
-        whiteSpace: "nowrap",
         minWidth: 0,
         maxWidth: open ? "none" : T.nameCut,
         flexShrink: open ? 0 : 1,

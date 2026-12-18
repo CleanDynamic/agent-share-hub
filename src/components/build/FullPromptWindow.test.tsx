@@ -118,7 +118,7 @@ describe("the title", () => {
     open("p3", { mode: "reader", onTitle: undefined });
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(screen.getByRole("heading", { name: "Fix the mobile layout" })).toBeTruthy();
-    expect(screen.getByText("Before you send it")).toBeTruthy();
+    expect(screen.getByText("Paste before you send it")).toBeTruthy();
   });
 });
 
@@ -130,7 +130,7 @@ describe("the window", () => {
     expect(screen.queryByTestId("full-prompt-line")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
-    expect(within(screen.getByTestId("edge-inputs")).getByText("Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText("Step 2 · Prompt 2")).toBeTruthy();
     expect(within(screen.getByTestId("edge-inputs")).getByText("2 · Prompt")).toBeTruthy();
     expect(screen.getByText("menu.pdf")).toBeTruthy();
     expect(screen.queryByText("Esc Close · ← → Previous or next prompt")).toBeNull();

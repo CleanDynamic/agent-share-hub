@@ -112,15 +112,17 @@ export interface InputsProps {
   onRemove?: (row: EdgeRow) => void;
   /** A builder's "Add an input": the control that picks one, drawn on the head's right. */
   add?: ReactNode;
+  /** LC-03 (Decision 8): a reader's section is headed "Paste before you send it". */
+  label?: string;
 }
 
 /** "Inputs · 3", one row per top tab, in the tab's order. Left out when there are none and nothing can be added. */
-export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add }: InputsProps) {
+export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, label }: InputsProps) {
   const id = useId();
   if (rows.length === 0 && !add) return null;
   return (
     <section data-testid="edge-inputs" aria-labelledby={id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <Head id={id} label={EDGES_COPY.inputs} count={rows.length} action={add} />
+      <Head id={id} label={label ?? EDGES_COPY.inputs} count={rows.length} action={add} />
       {rows.map((row) => (
         <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={row.sent ? [row.place, row.how ?? EDGES_COPY.sentWith].join(" · ") : row.place} />
       ))}

@@ -49,7 +49,9 @@ import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { tabsReach, type EdgeTab } from "@/lib/build/edgeStack";
 import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
-import { stepEdgesOf, topTabsOf, bottomTabsOf } from "@/lib/build/stepEdges";
+import type { ThemeKey } from "@/lib/theme/resolve";
+import { stepEdgesOf, topTabsOf, bottomTabsOf, mentionableOutputs, outputUseOf } from "@/lib/build/stepEdges";
+import { OutputProse } from "@/components/build/OutputProse";
 import { EdgeTabs } from "@/pages/site/build/EdgeTabs";
 import { MOMENT_MAP } from "@/pages/site/build/momentMapRecipes";
 import { fileInk } from "./canvasRecipes";
@@ -1138,6 +1140,20 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   );
 }
 
+/** LC-03: the files a step's words may name: those some other step made and a step takes in. A step's own files are not chips in its own words. */
+function mentionedIn(step: Step, props: BuildListProps) {
+  const made = props.outputs ?? {};
+  const others = Object.fromEntries(Object.entries(made).filter(([id]) => id !== step.id));
+  return mentionableOutputs({ steps: props.steps, names: props.names ?? {} }, others);
+}
+
+/** LC-03: when this step's own result is taken in by a later step, its Response label is in the output's colour and says where it is used. */
+function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey): { ink?: string; usedIn?: string } {
+  const use = outputUseOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? [], step.id);
+  if (!use) return {};
+  return { ink: fileInk(use.order, theme), usedIn: use.line };
+}
+
 /** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
 function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
   const selected = props.selectedId === output.id;
@@ -1146,11 +1162,16 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   const full = useTileFull();
   /* LC-02 R1: the section heading "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
   const label = repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
+  /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
+  const theme = useResolvedTheme();
+  const used = outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
+  const ink = used ? fileInk(used.order, theme) : null;
   return (
     <div
       role="group"
       aria-label={`${stepLabel(output.number)} · ${STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
       data-testid="output-tile"
+      data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
       data-skel-id={output.id}
       data-selected={selected ? "true" : undefined}
@@ -1167,12 +1188,13 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
           props.onSelect(output.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
       <div style={ITEM_HEAD}>
-        <span style={ITEM_NAME}>{output.name}</span>
+        <span data-output-title="" style={ink ? { ...ITEM_NAME, color: ink } : ITEM_NAME}>{output.name}</span>
+        {used ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), marginLeft: "auto", whiteSpace: "nowrap" }}>{used.line}</span> : null}
         {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
       </div>
@@ -1627,6 +1649,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const [draft, setDraft] = useState("");
   const [over, setOver] = useState(false);
   const { ref: textRef } = useClamped<HTMLParagraphElement>(step.text);
+  const outputTheme = useResolvedTheme();
   const open = props.onOpenPrompt ? () => props.onOpenPrompt?.(step.id) : undefined;
   const editable = step.kind === "prompt";
 
@@ -1814,11 +1837,11 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         }
       >
         {/* F19: plain words; a prompt with marked changes keeps its text as written, so the marks stay on their words. */}
-        <ChangedText text={step.changes?.length || full ? step.text : plainPreview(step.text)} changes={step.changes} />
+        {step.changes?.length ? <ChangedText text={step.text} changes={step.changes} /> : <OutputProse text={full ? step.text : plainPreview(step.text)} outputs={mentionedIn(step, props)} />}
       </p>
       </KeyText>
       ) : null}
-      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean /> : null}
+      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />

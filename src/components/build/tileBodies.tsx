@@ -285,14 +285,18 @@ export function triggerLine(step: Pick<Step, "runs" | "changesEachRound">): stri
  * What came back. In a list tile (`lean`) it is one line: "Response" in `--label`, then the start of the reply. Elsewhere its
  * first 2 lines, indented under a 2px hairline, with "Read all" when there is more.
  */
-export function ReplyBlock({ reply, kind = null, onRead, indent = 0, lean = false }: { reply: string; /** WD-05: the label says "Response summary" for a summary. */ kind?: ReplyKind | null; onRead?: () => void; indent?: number; lean?: boolean }): ReactNode {
+export function ReplyBlock({ reply, kind = null, onRead, indent = 0, lean = false, ink, usedIn, prose }: { reply: string; /** WD-05: the label says "Response summary" for a summary. */ kind?: ReplyKind | null; onRead?: () => void; indent?: number; lean?: boolean; /** LC-03: the Response is an output a later step uses: its label is in that colour, and "Used in Step 2" sits beside it. */ ink?: string; usedIn?: string; /** LC-03: the reply's own words, with the files a later step uses drawn as chips. */ prose?: (text: string) => ReactNode }): ReactNode {
   /* BP-04: in a step shown in full the response line holds the whole reply, with its line breaks. */
   const full = useTileFull();
   if (lean) {
     return (
       <p data-testid="prompt-reply" style={wholeIf(full, { ...RESPONSE_LINE, marginLeft: indent, ...measure })}>
-        <span style={RESPONSE_WORD}>{replyLabelOf(kind)} </span>
-        {full ? reply.trim() : reply.replace(/\s+/g, " ").trim()}
+        <span data-response-word="" style={ink ? { ...RESPONSE_WORD, color: ink } : RESPONSE_WORD}>{replyLabelOf(kind)} </span>
+        {usedIn ? <span data-used-in="" style={{ ...RESPONSE_WORD, color: ink }}>{`${usedIn} · `}</span> : null}
+        {(() => {
+          const words = full ? reply.trim() : reply.replace(/\s+/g, " ").trim();
+          return prose ? prose(words) : words;
+        })()}
       </p>
     );
   }
