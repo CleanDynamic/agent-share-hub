@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { Row } from "@/components/brand/Row";
 import { ClassificationSection } from "@/components/build/ClassificationSection";
 import { WorksWithPicker } from "@/components/WorksWithPicker";
 import { emptyClassification } from "@/lib/classify/facets";
@@ -155,5 +156,19 @@ describe("LG-03: the places", () => {
     expect(section.querySelectorAll("[data-mark]")).toHaveLength(1);
     expect(section.querySelector("[data-mark='python']")).not.toBeNull();
     expect(section.textContent).toContain("SQL");
+  });
+
+  it("the classification row wraps: the label keeps its width, the value shrinks, and each logo and name is one unit", () => {
+    const { container } = render(<Row label="Tools and stack" value="a long value" />);
+    const [label, value] = [...(container.firstElementChild as HTMLElement).children] as HTMLElement[];
+    expect(label.style.flexShrink).toBe("0");
+    expect(value.style.flexShrink).toBe("1");
+    expect(parseFloat(value.style.minWidth)).toBe(0);
+    cleanup();
+    const c = { ...emptyClassification(), derived: { ...emptyClassification().derived, stack: { values: ["languages.python"], from: [] } } };
+    render(<MemoryRouter><ClassificationSection classification={c} /></MemoryRouter>);
+    const unit = (screen.getByTestId("build-classification").querySelector("[data-mark='python']") as HTMLElement).parentElement as HTMLElement;
+    expect(unit.style.whiteSpace).toBe("nowrap");
+    expect(unit.textContent).toBe("Python");
   });
 });

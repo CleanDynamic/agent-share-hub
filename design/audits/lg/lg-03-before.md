@@ -55,6 +55,12 @@
 
 - **The build's classification block overflows on desktop** when a build has many stack values: `Row`'s value is
   `flex-shrink: 0`, so a long value line never wraps, and the logos add width (see `pictures/lg03-classification-1440.png`,
-  six values). This was true of long plain text before LG-03. Should the value wrap?
-- **Codeium and Windsurf.** The reference README says they share one logo; `logos.csv` gives Codeium `windsurf` and Windsurf
-  `devin-color` (through the tool list). The rows were followed.
+  six values). This was true of long plain text before LG-03. Should the value wrap? (Answered below: yes.)
+
+## Answers (follow-up)
+
+- **The classification row wraps.** `Row`'s value now shrinks and wraps (right-aligned) and the label keeps its width, so a row
+  is never wider than its column; this covers long plain text too, in every `Row`. In the classification block each logo and its
+  name are one `nowrap` unit, so the units wrap and never break inside (`pictures/lg03-classification-wraps-1440.png`).
+- **Codeium and Windsurf.** `logos.csv` was right: Windsurf became Devin Desktop on 2 June 2026, so Windsurf takes `devin-color`
+  and Codeium the `windsurf` mark. The reference README now says so.

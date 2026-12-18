@@ -73,10 +73,10 @@ export const DERIVED_NOTE = "Derived from the build";
 
 /** One value: its words, or a link to Builds filtered by it (SV-25). A derived value carries where it came from; a stated one carries nothing extra. */
 function Value({ value }: { value: Shown }) {
-  /* LG-03: a Tools and stack value's logo sits before its name. */
+  /* LG-03: a Tools and stack value's logo sits before its name, the two one unit that never breaks: the units wrap, not inside. */
   const stack = value.key?.startsWith("stack:") ? value.key.slice("stack:".length) : null;
   const inner = stack ? (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, verticalAlign: "middle" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, verticalAlign: "middle", whiteSpace: "nowrap" }}>
       <ModelMark stack={stack} size={14} />
       <ValueLabel value={value} />
     </span>
