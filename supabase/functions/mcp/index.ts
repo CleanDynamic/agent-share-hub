@@ -186,7 +186,7 @@ import {
   EXTRACT_PROMPT_TEXT,
   EXTRACT_PROMPT_TITLE,
 } from "./extract.ts";
-import { createMonitor, errorFacts, FinishCall, traceFrom } from "./monitor.ts";
+import { createMonitor, errorFacts, failureLine, FinishCall, traceFrom } from "./monitor.ts";
 import {
   appendChunk,
   beginImport,
@@ -571,12 +571,9 @@ function ceilingMessage(error: unknown): string | null {
   return message ? message : null;
 }
 
-/** One line per failure, code only. Never a message, never content. */
+/** One line per failure, code only, through the monitor's field allowlist (MC-02). Never a message, never content. */
 function logFailure(where: string, error: unknown): void {
-  const code = (error as { code?: string; name?: string } | null)?.code ??
-    (error as { name?: string } | null)?.name ??
-    "unknown";
-  console.error(`mcp ${where} failed`, code);
+  failureLine(where, error);
 }
 
 // -----------------------------------------------------------------------------
@@ -1401,7 +1398,11 @@ const ProposalCounts = z.object({
 
 const GetImportStatusOutput = z.object({
   import_id: z.string().describe("The import's id."),
-  status: z.string().describe('One of "open", "assembling", "parsed", "claimed", "failed", "duplicate", "expired".'),
+  status: z
+    .string()
+    .describe(
+      'One of "open", "waiting_for_chunks", "sealed", "processing", "parsed", "claimed", "failed_retryable", "failed", "quarantined", "duplicate", "expired", or "assembling" for an import from before these states.',
+    ),
   chunk_count: z.number().int().describe("Chunks actually stored, e.g. 9."),
   total_chars: z.number().int().describe("Characters actually stored, e.g. 212000."),
   expected_chunks: z.number().int().nullable().describe("Chunks declared at finish, e.g. 12, or null before then."),
@@ -2789,10 +2790,7 @@ export async function serveCaller(
       {
         // Sizes, counts, states and ids only. Never conversation content.
         onerror: (error: unknown) => {
-          console.error(
-            "mcp request failed",
-            error instanceof Error ? error.name : "unknown",
-          );
+          failureLine("request", error);
           seen.push(errorFacts(error));
         },
       },
@@ -2901,7 +2899,7 @@ const gated = pipeline(
 
     // No issuer to check against is a misconfigured function, never an open one.
     if (!issuer) {
-      console.error("connect: no issuer configured");
+      failureLine("connect: no issuer", null);
       return Response.json({ error: "unavailable" }, { status: 503 });
     }
 

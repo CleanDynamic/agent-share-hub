@@ -3105,12 +3105,14 @@ Deno.test("EX-P16: the caller's trace context rides on the report; tracestate an
     assert(!seen.raw.join("\n").includes(value), `${value} is counted, never forwarded`);
   }
 
-  // A traceparent that is not one is ignored: no trace, and nothing of it said.
+  // MC-02: a traceparent that is not one is replaced: a fresh trace of our own, no parent, and nothing of it said.
   const bad = await watchedFinish(1, { 1: SOURCE_ONLY_JSON }, finishRespond(), new FakeBucket(), {
     traceparent: HOSTILE_LINE,
   });
   assertEquals(finishLine(bad.seen).trace_id, null);
-  assertEquals(onlyEvent(bad.seen).event.contexts, undefined);
+  const fresh = (onlyEvent(bad.seen).event.contexts as { trace: Record<string, string> }).trace;
+  assert(/^[0-9a-f]{32}$/.test(fresh.trace_id), "a fresh trace id");
+  assertEquals(fresh.parent_span_id, undefined, "no parent from a traceparent that is not one");
   assertNothingLeaked(bad.seen, "a hostile traceparent");
 });
 
@@ -3595,7 +3597,11 @@ Deno.test("EX-P19: a registry the database refuses is answered with fixed wordin
   assertEquals(error.message, ERR_VOCABULARY);
   assertNoEcho(payload, "resources/read");
   for (const leak of [DB_QUOTE, FAKE_KEY, "Failing row"]) assert(!JSON.stringify(payload).includes(leak), leak);
-  assertEquals(printed, ["mcp node_types read failed 23514"], "the code, and nothing else");
+  assertEquals(
+    printed.map((line) => JSON.parse(line)),
+    [{ mcp: "failure", where: "node_types read", error_code: "23514", error_name: null, error_status: null }],
+    "the code, and nothing else",
+  );
   assertEquals(seen.lines.filter((l) => l.mcp === "unhandled").length, 0, "a refused read is logged, not reported");
 });
 
