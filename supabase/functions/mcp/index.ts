@@ -163,6 +163,7 @@ import {
   CONNECTOR_OUTPUT_IS_DATA,
   CONNECTOR_STATEMENT,
   DEFAULT_PAGE_SIZE,
+  DRAFT_FILES_BUCKET,
   EXPIRY_SWEEP_LIMIT,
   FORMAT_CACHE_SCOPE,
   FORMAT_TTL_MS,
@@ -175,6 +176,10 @@ import {
   MAX_CHUNK_CHARS,
   MAX_CHUNKS,
   MAX_COMPOSED_CHARS,
+  MAX_COMPOSED_PER_DAY,
+  MAX_DRAFT_PATCHES,
+  MAX_FILE_BYTES,
+  MAX_FILES_PER_DRAFT,
   MAX_FINISH_ATTEMPTS,
   MAX_HELD_IMPORT_BYTES,
   MAX_PAGE_SIZE,
@@ -190,6 +195,7 @@ import {
   SHORTFALL_WARNING_RATIO,
   STORAGE_LIST_PAGE_SIZE,
   TOKEN_AUDIENCE,
+  UPLOAD_TARGET_SECONDS,
   RAW_SEND_INSTRUCTION,
 } from "./constants.ts";
 import type { Database } from "./database.types.ts";
@@ -209,8 +215,35 @@ import {
   FORMAT_RESULT_MAX_CHARS,
   GET_BUILD_FORMAT_DESCRIPTION,
 } from "./format.ts";
-import { checkBuild, FORMAT_FILES, FORMAT_NAME, FORMAT_SCHEMA, FORMAT_VERSION, readDocument } from "../_shared/format/index.ts";
-import type { CheckResult } from "../_shared/format/index.ts";
+import { checkBuild, draftOf, FORMAT_FILES, FORMAT_NAME, FORMAT_SCHEMA, FORMAT_VERSION, patchesOf, readDocument, redactDocument } from "../_shared/format/index.ts";
+import type { CheckResult, DraftPatchIn } from "../_shared/format/index.ts";
+import {
+  COMPOSE_NOTE,
+  composeFailure,
+  composeLive,
+  CREATE_DRAFT_DESCRIPTION,
+  ERR_COMPOSE_NOT_LIVE,
+  ERR_COMPOSED_DRAFT_NOT_FOUND,
+  ERR_DRAFT_TOO_LARGE,
+  ERR_NO_SCOPE,
+  ERR_NOT_A_DRAFT,
+  ERR_REVOKED,
+  ERR_TOO_MANY_PATCHES,
+  errChecked,
+  errDailyComposed,
+  errPatchEdited,
+  errPatchKey,
+  errPatchType,
+  errPatchUnread,
+  errTooManyFiles,
+  knownTypes,
+  PREVIEW_DRAFT_DESCRIPTION,
+  reviewUrl,
+  scopeAllows,
+  scopesOfClaims,
+  UPDATE_DRAFT_DESCRIPTION,
+  UPLOAD_FILES_DESCRIPTION,
+} from "./compose.ts";
 import { createMonitor, errorFacts, failureLine, FinishCall, traceFrom } from "./monitor.ts";
 import {
   appendChunk,
@@ -241,6 +274,8 @@ export type CallerClient = SupabaseClient<Database>;
 export interface CallerIdentity {
   id: string;
   email: string | null;
+  /** MC-06: the scopes the verified token carries, or null when it carries none (a token from before MC-09). */
+  scopes?: readonly string[] | null;
 }
 
 // -----------------------------------------------------------------------------
@@ -862,6 +897,149 @@ const CheckBuildOutput = z.object({
     })
     .describe('The classification as ids, what is stored, e.g. { "stack": ["applications.n8n"] }. A value that matched no id, or more than one, is a gap and is left out.'),
 });
+
+// -----------------------------------------------------------------------------
+// MC-06 — composed drafts: the four tools' shapes
+// -----------------------------------------------------------------------------
+
+/** The step node types a draft's steps are stored as (draft.ts STEP_TYPE). */
+const STEP_NODE_TYPES = ["prompt", "manual_step", "eval_run"] as const;
+
+/** The connected tools a send can name, by name, for "Composed by …". */
+const CLIENT_NAMES: Record<string, string> = { claude: "Claude", "claude-code": "Claude Code", chatgpt: "ChatGPT", cursor: "Cursor" };
+
+const Uuid = z.string().uuid();
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, "64 lower-case hex characters");
+
+const CreateDraftInput = z
+  .object({
+    document: z
+      .union([z.record(z.string(), z.unknown()), z.string()])
+      .describe(`The build, in ${FORMAT_NAME} v${FORMAT_VERSION}, that openbuilds_check_build passed: the object or its JSON text.`),
+    idempotency_key: z
+      .string()
+      .min(8)
+      .max(200)
+      .optional()
+      .describe('Any string you choose, the same on a retry, e.g. "iht-draft-2026-12-18". Without one, the same document is the same draft.'),
+    source_ids: z
+      .array(Uuid)
+      .max(200)
+      .optional()
+      .describe('The ids of the builder\'s Sources the build was composed from, e.g. ["6d0f4a2e-1c3b-4e5f-9a7b-8c9d0e1f2a3b"].'),
+    bundles: z
+      .array(Uuid)
+      .max(200)
+      .optional()
+      .describe("The ids of bundles the build was composed from, when the plugin sent them. Kept with the sources."),
+    client: z
+      .enum(KNOWN_CLIENTS)
+      .optional()
+      .describe('The connected tool composing it: "claude", "claude-code", "chatgpt", "cursor", "web" or "unknown".'),
+  })
+  .strict();
+
+const NotStoredOutput = z.object({
+  key: z.string().nullable().describe('The document\'s key for it, e.g. "engine-1.4".'),
+  kind: z.string().describe('What it is, e.g. "command".'),
+  why: z.string().describe('"no_node_type": the site does not hold this kind yet. "no_setup_kind": the composer keeps no setup item of this kind.'),
+});
+
+const CreateDraftOutput = z.object({
+  draft_id: z.string().describe("The draft's id. Pass it to update_draft, preview_draft and upload_files."),
+  revision: z.number().int().describe("Its revision, 1 when made. Pass it to update_draft as base_revision."),
+  reused: z.boolean().describe("True when this send was already stored: nothing new was made."),
+  review_url: z.string().describe("Where the builder opens it, on the composer."),
+  counts: CheckBuildOutput.shape.counts,
+  gaps: z.number().int().describe("Gaps the check found and the document listed."),
+  rebuilt: z.number().int().describe("Prompts marked rebuilt."),
+  secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })).describe("Secrets removed before anything was stored, by kind and count."),
+  not_stored: z.array(NotStoredOutput).describe("Pieces the site cannot hold yet. Tell the builder."),
+  sources_linked: z.number().int().describe("Sources of the builder's that the draft now points at."),
+});
+
+const DraftPatchInput = z
+  .object({
+    op: z.enum(["replace", "remove", "set_title", "set_description"]).describe('"replace" a step or piece by key, "remove" one, "set_title" or "set_description".'),
+    key: z.string().min(1).max(200).optional().describe('The key you composed it with, e.g. "engine-1" or "engine-1.3".'),
+    step: z.record(z.string(), z.unknown()).optional().describe("For replace: the step as the format writes it, without its pieces."),
+    piece: z.record(z.string(), z.unknown()).optional().describe("For replace: the piece as the format writes it."),
+    value: z.record(z.string(), z.unknown()).optional().describe('For set_title and set_description: a value, e.g. { "value": "Invoices to Sheets", "source": "ai_written" }.'),
+  })
+  .strict();
+
+const UpdateDraftInput = z
+  .object({
+    draft_id: Uuid.describe("The draft's id, from create_draft."),
+    base_revision: z.number().int().min(1).describe("The revision your changes are against, e.g. 1."),
+    patches: z.array(DraftPatchInput).min(1).describe(`The changes, applied in order, all or none. At most ${MAX_DRAFT_PATCHES}.`),
+  })
+  .strict();
+
+const UpdateDraftOutput = z.object({
+  draft_id: z.string(),
+  revision: z.number().int().describe("The draft's revision now."),
+  stale: z.boolean().describe("True when base_revision was not the draft's: nothing changed."),
+  changed: z.number().int().describe("How many changes applied."),
+  review_url: z.string(),
+  secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })),
+});
+
+const PreviewDraftInput = z.object({ draft_id: Uuid.describe("The draft's id.") }).strict();
+
+const PreviewDraftOutput = z.object({
+  draft_id: z.string(),
+  title: z.string(),
+  review_url: z.string().describe("Where the builder opens it."),
+  sessions: z.array(z.object({ number: z.number().int(), title: z.string().nullable(), tool: z.string().nullable() })),
+  steps: z.number().int(),
+  pieces: z.number().int(),
+  composed: z
+    .object({ revision: z.number().int(), gaps: z.number().int(), rebuilt: z.number().int() })
+    .nullable()
+    .describe("For a composed draft: its revision, gaps and rebuilt prompts not yet removed. Null otherwise."),
+});
+
+const UploadFilesInput = z
+  .object({
+    draft_id: Uuid.describe("The draft the files belong to, from create_draft."),
+    files: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(200).describe('The file\'s name, e.g. "waterfall-style-3.png".'),
+            media_type: z.string().min(3).max(100).describe('Its media type, e.g. "image/png".'),
+            size: z.number().int().min(1).max(MAX_FILE_BYTES).describe("Its size in bytes, e.g. 412000."),
+            sha256: Sha256.describe("Its SHA-256, in hex."),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_FILES_PER_DRAFT)
+      .describe(`The files, at most ${MAX_FILES_PER_DRAFT}.`),
+  })
+  .strict();
+
+const UploadFilesOutput = z.object({
+  draft_id: z.string(),
+  files: z.array(
+    z.object({
+      name: z.string(),
+      sha256: z.string(),
+      state: z.string().describe('"declared": upload it. "checked": its bytes match. "refused": they did not, and it was removed.'),
+      upload: z
+        .object({ url: z.string(), method: z.string(), content_type: z.string(), expires_in_seconds: z.number().int() })
+        .optional()
+        .describe("Where to PUT the bytes, for a file still to upload."),
+    }),
+  ),
+});
+
+/** SHA-256 of bytes, in hex. */
+async function sha256Bytes(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** The six files as get_build_format returns them, for one part or all. */
 function formatReply(part: (typeof FORMAT_PARTS)[number]) {
@@ -3095,6 +3273,265 @@ export function buildServer(
     }),
   );
 
+  // --- MC-06: composed drafts ------------------------------------------------
+  // upload_files ends the raw sends' group; create_draft, update_draft and
+  // preview_draft are the composed drafts' group (the contract's order). Each
+  // write goes through one of the constrained functions of
+  // 20261227120000_mc06_composed_drafts.sql, which decide ownership, draft
+  // status, node types and limits. Before that migration, composeLive is false
+  // and each answers that composing is not available yet.
+  const callFn = (fn: string, args: Record<string, unknown>) =>
+    (supabase as unknown as { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }).rpc(fn, args);
+
+  /** A refusal from one of the draft functions, as the contract's wording. Null when it is not one of theirs. */
+  const draftRefusal = (error: unknown): string | null => {
+    const f = composeFailure(error);
+    switch (f.code) {
+      case "BGBLK": return ERR_REVOKED;
+      case "BGNOF": return ERR_COMPOSED_DRAFT_NOT_FOUND;
+      case "BGPUB": return ERR_NOT_A_DRAFT;
+      case "BGDAY": return errDailyComposed(f.limit ?? MAX_COMPOSED_PER_DAY);
+      case "BGBIG": return ERR_DRAFT_TOO_LARGE;
+      case "BGKEY": return errPatchKey(f.index);
+      case "BGTYP": return errPatchType(f.index);
+      case "BGEDT": return errPatchEdited(f.index);
+      case "BGFIL": return errTooManyFiles(f.limit ?? MAX_FILES_PER_DRAFT);
+      default: return null;
+    }
+  };
+
+  // --- openbuilds_upload_files (MC-06) ---------------------------------------
+  server.registerTool(
+    "openbuilds_upload_files",
+    {
+      title: `Send files with a draft to ${SITE_NAME}`,
+      description: UPLOAD_FILES_DESCRIPTION,
+      inputSchema: UploadFilesInput,
+      outputSchema: UploadFilesOutput,
+      annotations: write,
+    },
+    guard("openbuilds_upload_files", async ({ draft_id, files }) => {
+      if (!scopeAllows(caller.scopes)) return fail(ERR_NO_SCOPE);
+      if (!(await composeLive(supabase))) return fail(ERR_COMPOSE_NOT_LIVE);
+      const out: Array<Record<string, unknown>> = [];
+      for (const file of files) {
+        const { data, error } = await callFn("declare_draft_file", {
+          _draft_id: draft_id, _name: file.name, _media_type: file.media_type, _size: file.size, _sha256: file.sha256,
+        });
+        if (error || !data) {
+          const said = draftRefusal(error);
+          if (said) return fail(said);
+          logFailure("upload_files: declare", error);
+          return fail(errUnexpected("openbuilds_upload_files"));
+        }
+        const row = data as { path: string; state: string };
+        let state = row.state;
+        if (state === "declared") {
+          // Uploaded since the last call? Check its bytes against what was declared.
+          const { data: blob } = await supabase.storage.from(DRAFT_FILES_BUCKET).download(row.path);
+          if (blob) {
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            const matched = bytes.byteLength === file.size && (await sha256Bytes(bytes)) === file.sha256;
+            const { data: checked, error: checkError } = await callFn("check_draft_file", { _draft_id: draft_id, _sha256: file.sha256, _matched: matched });
+            if (checkError) {
+              logFailure("upload_files: check", checkError);
+              return fail(errUnexpected("openbuilds_upload_files"));
+            }
+            state = String(checked);
+            if (state === "refused") await supabase.storage.from(DRAFT_FILES_BUCKET).remove([row.path]).catch(() => undefined);
+          }
+        }
+        const entry: Record<string, unknown> = { name: file.name, sha256: file.sha256, state };
+        if (state === "declared") {
+          const { data: target, error: targetError } = await supabase.storage.from(DRAFT_FILES_BUCKET).createSignedUploadUrl(row.path);
+          if (targetError || !target) {
+            logFailure("upload_files: target", targetError);
+            return fail(errUnexpected("openbuilds_upload_files"));
+          }
+          entry.upload = { url: target.signedUrl, method: "PUT", content_type: file.media_type, expires_in_seconds: UPLOAD_TARGET_SECONDS };
+        }
+        out.push(entry);
+      }
+      const word: Record<string, string> = { declared: "upload it to its target", checked: "checked", refused: "did not match what was declared and was removed; declare it again" };
+      const lines = [`# ${files.length} file${files.length === 1 ? "" : "s"} for draft ${draft_id}`, ""];
+      for (const f of out) lines.push(`- **${f.name}**: ${word[String(f.state)] ?? String(f.state)}`);
+      if (out.some((f) => f.state === "declared")) lines.push("", "Upload each with a PUT to its url, then call openbuilds_upload_files again with the same list.");
+      lines.push("", COMPOSE_NOTE);
+      return ok(lines.join("\n"), { draft_id, files: out });
+    }),
+  );
+
+  // --- openbuilds_create_draft (MC-06) ---------------------------------------
+  // Secrets out of every value, the check, the rows, the function. The reply
+  // holds ids, counts, codes and a link: nothing from the document.
+  server.registerTool(
+    "openbuilds_create_draft",
+    {
+      title: `Store a composed draft on ${SITE_NAME}`,
+      description: CREATE_DRAFT_DESCRIPTION,
+      inputSchema: CreateDraftInput,
+      outputSchema: CreateDraftOutput,
+      annotations: write,
+    },
+    guard("openbuilds_create_draft", async ({ document, idempotency_key, source_ids, bundles, client }) => {
+      if (!scopeAllows(caller.scopes)) return fail(ERR_NO_SCOPE);
+      const { doc, chars, error: readError } = readDocument(document);
+      if (chars > MAX_COMPOSED_CHARS) return fail(errDocumentTooLarge(chars));
+      if (readError) return fail(checkReceipt(checkBuild(document)));
+      if (!(await composeLive(supabase))) return fail(ERR_COMPOSE_NOT_LIVE);
+
+      // 1. Secrets, from every decoded value and property name, before anything else reads the document.
+      const { doc: clean, findings } = redactDocument(doc);
+      // 2. The check, on what would be stored.
+      const checked = checkBuild(clean);
+      if (checked.errors.length > 0) return fail(`${errChecked(checked.errors.length)}\n\n${checkReceipt(checked)}`);
+      // 3. The rows, with the registry's types; a kind it lacks is named, never refused.
+      const types = await knownTypes(supabase);
+      const rows = draftOf(clean, (t) => types === null || types.has(t));
+      const key = idempotency_key ?? `doc:${await sha256Hex(JSON.stringify(clean))}`;
+      const { data, error } = await callFn("create_composed_draft", {
+        _rows: { ...rows, secrets_removed: findings },
+        _check: { errors: checked.errors, counts: checked.counts, classification: checked.classification },
+        _idempotency_key: key,
+        _source_ids: [...new Set([...(source_ids ?? []), ...(bundles ?? [])])],
+        _composed_by: CLIENT_NAMES[normaliseClient(client) ?? ""] ?? null,
+      });
+      if (error || !data) {
+        if (composeFailure(error).code === "BGCHK") return fail(errChecked(checked.errors.length || 1));
+        const said = draftRefusal(error);
+        if (said) return fail(said);
+        logFailure("create_draft", error);
+        return fail(errUnexpected("openbuilds_create_draft"));
+      }
+      const made = data as { build_id: string; revision: number; reused: boolean; skipped: Array<{ key: string | null; kind: string; why: string }>; sources?: string[] };
+      const link = reviewUrl(made.build_id);
+      const output = {
+        draft_id: made.build_id,
+        revision: made.revision,
+        reused: made.reused,
+        review_url: link,
+        counts: checked.counts,
+        gaps: checked.gaps.length,
+        rebuilt: rows.rebuilt.length,
+        secrets_removed: findings,
+        not_stored: made.skipped ?? [],
+        sources_linked: made.sources?.length ?? 0,
+      };
+      const by = Object.entries(checked.counts.by_source).filter(([, n]) => n > 0).map(([s, n]) => `${fmt(n)} ${s.replace(/_/g, " ")}`).join(", ");
+      const lines = [
+        made.reused ? `# Already stored: draft ${made.build_id}` : `# Draft stored (${made.build_id})`,
+        "",
+        `Review it: ${link}`,
+        "",
+        `Revision ${made.revision} · ${checked.counts.sessions} sessions · ${checked.counts.steps} steps · ${checked.counts.pieces} pieces · ` +
+          `${fmt(checked.counts.values)} values${by ? ` (${by})` : ""} · ${checked.gaps.length} gaps`,
+      ];
+      if (findings.length) lines.push(`Secrets removed: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
+      if (output.not_stored.length) {
+        lines.push(`Not stored yet, because ${SITE_NAME} does not hold these kinds: ${output.not_stored.map((s) => `${s.kind}${s.key ? ` (${s.key})` : ""}`).join(", ")}. Tell the builder.`);
+      }
+      if (rows.rebuilt.length) lines.push(`${rows.rebuilt.length} rebuilt prompt${rows.rebuilt.length === 1 ? "" : "s"}: the builder will be asked to keep or remove ${rows.rebuilt.length === 1 ? "it" : "each"}.`);
+      lines.push("", COMPOSE_NOTE);
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- openbuilds_update_draft (MC-06) ---------------------------------------
+  server.registerTool(
+    "openbuilds_update_draft",
+    {
+      title: `Change a composed draft on ${SITE_NAME}`,
+      description: UPDATE_DRAFT_DESCRIPTION,
+      inputSchema: UpdateDraftInput,
+      outputSchema: UpdateDraftOutput,
+      annotations: write,
+    },
+    guard("openbuilds_update_draft", async ({ draft_id, base_revision, patches }) => {
+      if (!scopeAllows(caller.scopes)) return fail(ERR_NO_SCOPE);
+      if (patches.length > MAX_DRAFT_PATCHES) return fail(ERR_TOO_MANY_PATCHES);
+      if (!(await composeLive(supabase))) return fail(ERR_COMPOSE_NOT_LIVE);
+      const { doc: clean, findings } = redactDocument(patches);
+      const types = await knownTypes(supabase);
+      const { patches: rows, refused } = patchesOf(clean as unknown as DraftPatchIn[], (t) => types === null || types.has(t));
+      if (refused.length) return fail(errPatchUnread(refused));
+      const { data, error } = await callFn("update_composed_draft", { _draft_id: draft_id, _base_revision: base_revision, _patches: rows });
+      if (error || !data) {
+        const said = draftRefusal(error);
+        if (said) return fail(said);
+        logFailure("update_draft", error);
+        return fail(errUnexpected("openbuilds_update_draft"));
+      }
+      const r = data as { revision: number; stale: boolean; changed: number };
+      const output = { draft_id, revision: r.revision, stale: r.stale, changed: r.changed, review_url: reviewUrl(draft_id), secrets_removed: findings };
+      const head = r.stale
+        ? `# Nothing changed: the draft is at revision ${r.revision}, not ${base_revision}. Read it again with the builder, then send the changes against revision ${r.revision}.`
+        : `# ${r.changed} change${r.changed === 1 ? "" : "s"} applied; the draft is at revision ${r.revision}`;
+      const lines = [head, "", `Review it: ${output.review_url}`];
+      if (findings.length) lines.push(`Secrets removed: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
+      lines.push("", COMPOSE_NOTE);
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- openbuilds_preview_draft (MC-06) --------------------------------------
+  // Titles and counts only. Counts are read as counts, never by loading rows.
+  server.registerTool(
+    "openbuilds_preview_draft",
+    {
+      title: `Preview a draft on ${SITE_NAME}`,
+      description: PREVIEW_DRAFT_DESCRIPTION,
+      inputSchema: PreviewDraftInput,
+      outputSchema: PreviewDraftOutput,
+      annotations: readOnly,
+    },
+    guard("openbuilds_preview_draft", async ({ draft_id }) => {
+      const { data: build, error } = await supabase
+        .from("builds")
+        .select("id, title, making")
+        .eq("id", draft_id)
+        .eq("creator_id", caller.id)
+        .eq("status", "draft")
+        .maybeSingle()
+        .overrideTypes<{ id: string; title: string; making: Record<string, unknown> | null } | null, { merge: false }>();
+      if (error) {
+        logFailure("preview_draft", error);
+        return fail(ERR_LIST_FAILED);
+      }
+      if (!build) return fail(ERR_COMPOSED_DRAFT_NOT_FOUND);
+      const counted = async (types: string[], top: boolean | null) => {
+        let q = supabase.from("build_nodes").select("id", { count: "exact", head: true }).eq("build_id", draft_id);
+        q = types.length ? q.in("type", types) : q.not("type", "in", `(${[...STEP_NODE_TYPES, "result"].join(",")})`);
+        if (top === true) q = q.is("parent_id", null);
+        const { count } = await q;
+        return count ?? 0;
+      };
+      const steps = await counted([...STEP_NODE_TYPES], true);
+      const pieces = await counted([], null);
+      const making = (build.making ?? {}) as { session_order?: unknown; sessions_meta?: Record<string, { title?: unknown; tool?: unknown }> };
+      const order = Array.isArray(making.session_order) ? making.session_order.filter((k): k is string => typeof k === "string") : [];
+      const sessions = order.map((k, i) => {
+        const meta = making.sessions_meta?.[k] ?? {};
+        return { number: i + 1, title: typeof meta.title === "string" ? meta.title : null, tool: typeof meta.tool === "string" ? meta.tool : null };
+      });
+      let composed: { revision: number; gaps: number; rebuilt: number } | null = null;
+      if (await composeLive(supabase)) {
+        const { data: rec } = await (supabase as unknown as {
+          from: (t: string) => { select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { revision: number; gaps: unknown[]; rebuilt: Array<{ settled: unknown }> } | null }> } } };
+        }).from("composed_drafts").select("revision, gaps, rebuilt").eq("build_id", draft_id).maybeSingle();
+        if (rec) composed = { revision: rec.revision, gaps: rec.gaps?.length ?? 0, rebuilt: (rec.rebuilt ?? []).filter((r) => r.settled !== "removed").length };
+      }
+      const link = reviewUrl(draft_id);
+      const output = { draft_id, title: build.title, review_url: link, sessions, steps, pieces, composed };
+      const lines = [`# ${build.title} (${draft_id})`, "", `Review it: ${link}`, "",
+        `${sessions.length} sessions · ${steps} steps · ${pieces} pieces` +
+          (composed ? ` · revision ${composed.revision} · ${composed.gaps} gaps · ${composed.rebuilt} rebuilt prompts` : "")];
+      if (sessions.length) lines.push("");
+      for (const s of sessions) lines.push(`${s.number}. ${s.title ?? "Untitled session"}${s.tool ? ` · ${s.tool}` : ""}`);
+      lines.push("", CONNECTOR_OUTPUT_IS_DATA);
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
   // --- buildgallery://node-types (EX-P19) ------------------------------------
   // Written on every read from node_types, through the caller's own client.
   // The cache hint puts ttlMs and cacheScope on the read result on the
@@ -3328,6 +3765,7 @@ const gated = pipeline(
     const caller: CallerIdentity = {
       id: userId,
       email: ctx.userClaims?.email ?? null,
+      scopes: scopesOfClaims(ctx.jwtClaims),
     };
 
     return await serveCaller(req, ctx.supabase, caller);
