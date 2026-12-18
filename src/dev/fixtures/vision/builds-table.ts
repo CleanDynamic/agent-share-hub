@@ -79,7 +79,7 @@ export const visionBuildsSections: FilterSection[] = [
     ],
   },
   /* BF-07: every filter is drawn in its group; the board's closed rows are checklists. */
-  { kind: "word", id: "stack", name: "Tools and stack", group: "Classification", order: "count", value: "Claude Code", options: words([["Claude Code", 34, true], ["Cursor", 21, false], ["n8n", 9, false]]) },
+  { kind: "word", id: "stack", name: "Tools and stack", group: "Classification", order: "count", value: "Claude Code", options: words([["Claude Code", 34, true], ["Cursor", 21, false], ["n8n", 9, false], ["Python", 7, false], ["Supabase", 5, false], ["SQL", 3, false]]).map((option) => ({ ...option, stack: option.label })) }, /* LG-03: a stack option carries its value, so its logo draws (SQL has none). */
   { kind: "word", id: "task", name: "Task", group: "Classification", order: "count", value: "Any", options: words([["Drafting", 12, false], ["Research", 8, false]]) },
   { kind: "word", id: "built", name: "What was built", group: "Classification", order: "count", value: "Any", options: words([["Automation workflow", 9, false], ["Configured assistant", 6, false]]) },
   { kind: "word", id: "technique", name: "Techniques", group: "Classification", order: "count", value: "Any", options: [] },

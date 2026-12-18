@@ -25,3 +25,36 @@
   by id or label -> verified by: `lg03.stack.test.ts` (by id, by label, a missing row has none, the csv agrees).
 - Part 2: the logo before the name, size 14, in the four places -> verified by: render tests on each place.
 - Part 3: `WorksWithPicker` asks `markFor` by name -> verified by: a test that its names resolve.
+
+## Result
+
+- Part 1: `TaxonomyValue.logo` (stack only). The base list reads `STACK_LOGOS` (88 labels, from `logos.csv`); a value built
+  from the tool list takes `tool.logo`. `markFor` takes `stack` (id, else label through `stackFor`) and `name` (tool, then
+  stack, then `NAME_MARKS`: 42 names only the old picker holds, from `logos.csv`). Order: tool, model, lab, stack, name.
+  `ModelMark` passes `stack` and `name` through, so no place imports a logo.
+- Part 2: the logo before the name, through `ModelMark`:
+  - Builds filters: the Harness/Tools and stack checklist (`WordOption.stack`, set by `facetOptions`), 14 on desktop, 16 on
+    the phone sheet (its text is 15).
+  - Classification chips: `ChosenValue` (`stack` prop), the chosen values and the "from the build" values, 14.
+  - The composer's classification picker: each typeahead row of the stack facet, 14.
+  - The build's classification block: each stack value, 14.
+- Part 3: `/upload/blueprint` is still reached: remixing a remixable post on `/content/:id` navigates there
+  (`ContentDetail.tsx`), and a draft of the wrong type is redirected there. So the old picker was polished: its grid and
+  chosen pills ask `markFor({ name })`.
+
+## Differences from the prompt
+
+- **"The size each place already uses for a tool's logo."** None of the four places drew a logo before, so 14 (the inline size
+  used beside 12-13px text) was taken; 16 on the phone filter sheet.
+- **The active-filter chips above the Builds table** were not changed: the prompt lists the filters and the classification
+  chips, and the chips on Builds are a separate piece (`ActiveFilterChip`).
+- **The dev fixture** for the Builds filters (`vision/builds-table.ts`) gives its Tools and stack options their value, plus
+  three more (Python, Supabase, SQL), so the picture shows the logos and a missing row.
+
+## Questions
+
+- **The build's classification block overflows on desktop** when a build has many stack values: `Row`'s value is
+  `flex-shrink: 0`, so a long value line never wraps, and the logos add width (see `pictures/lg03-classification-1440.png`,
+  six values). This was true of long plain text before LG-03. Should the value wrap?
+- **Codeium and Windsurf.** The reference README says they share one logo; `logos.csv` gives Codeium `windsurf` and Windsurf
+  `devin-color` (through the tool list). The rows were followed.
