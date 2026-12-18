@@ -39,6 +39,16 @@
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'sha256-vYwqDuq9611KXkGq/535nk/SrAnD49HJv1FYNXsOlRI=' 'sha256-Jihd92I6JqT2CplVwABTR5EWHt9Gm0PgHAN+LQ9j4HA=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://zybdotagjwektucfdkri.supabase.co wss://zybdotagjwektucfdkri.supabase.co https://api.microlink.io; frame-src https:; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
+# MC-04. The build format (public/format/): the schema, the guide and the examples, public and read only, so any AI can
+# fetch them, a browser-based one included. Any origin, reading only, and never with cookies or credentials:
+# no Access-Control-Allow-Credentials, and nothing else on the site sends Access-Control-Allow-Origin. The connector's
+# own endpoint is a Supabase function, not served from here, and keeps its Origin check (supabase/functions/mcp/connect.ts).
+[[headers]]
+  for = "/format/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Access-Control-Allow-Methods = "GET, HEAD, OPTIONS"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]

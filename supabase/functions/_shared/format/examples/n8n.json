@@ -1,0 +1,439 @@
+{
+  "format": "openbuilds-build",
+  "version": 1,
+  "title": {
+    "value": "Invoices to Sheets",
+    "source": "ai_written"
+  },
+  "description": {
+    "value": "An n8n workflow that reads each invoice that arrives in Gmail, pulls out its supplier, date, total and VAT with Claude, and adds a row to a Google Sheet.",
+    "source": "ai_written"
+  },
+  "made_for": [
+    {
+      "value": "A small business that pays its suppliers from a shared inbox",
+      "source": "from_conversation"
+    }
+  ],
+  "result": {
+    "summary": {
+      "value": "Every new invoice in the accounts inbox becomes a row in the payments sheet, usually within a minute.",
+      "source": "from_conversation"
+    },
+    "kind": "workflow",
+    "files": [
+      "workflow-1.1"
+    ]
+  },
+  "sessions": [
+    {
+      "key": "fields",
+      "title": {
+        "value": "Invoice fields to extract",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude",
+        "source": "from_conversation"
+      },
+      "model": {
+        "value": "Sonnet 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-invoice-fields-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/0/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-12",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-invoice-fields-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/0/created_at"
+        }
+      },
+      "steps": [
+        {
+          "key": "fields-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Here are three supplier invoices. Which fields should I pull out of every invoice so I can pay it and file the VAT? Give me the field, where it usually sits, and what to do when it's missing.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-invoice-fields-claude",
+              "entry": "conversations.json",
+              "record_id": "msg-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "Seven fields: supplier, invoice number, date, due date, net, VAT and total, each with where it sits and a fallback.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "fields-1.1",
+              "kind": "file",
+              "role": "sent",
+              "order": 1,
+              "name": {
+                "value": "invoices.pdf",
+                "source": "quoted",
+                "source_ref": {
+                  "source_id": "src-invoice-fields-claude",
+                  "entry": "conversations.json",
+                  "record_id": "msg-1"
+                }
+              },
+              "fields": {
+                "file": {
+                  "value": "Three supplier invoices, merged into one PDF",
+                  "source": "from_conversation"
+                }
+              }
+            },
+            {
+              "key": "fields-1.2",
+              "kind": "text",
+              "role": "came_back",
+              "order": 2,
+              "text": {
+                "variant": null,
+                "heading": {
+                  "value": "Fields to extract",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-invoice-fields-claude",
+                    "entry": "conversations.json",
+                    "record_id": "msg-2"
+                  }
+                },
+                "body": {
+                  "value": "supplier, invoice_number, date, due_date, net, vat, total. If VAT is missing, record 0 and flag the row.",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-invoice-fields-claude",
+                    "entry": "conversations.json",
+                    "record_id": "msg-2"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "workflow",
+      "title": {
+        "value": "The workflow",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude",
+        "source": "from_conversation"
+      },
+      "model": {
+        "value": "Opus 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-invoices-workflow-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/0/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-13",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-invoices-workflow-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/0/created_at"
+        }
+      },
+      "steps": [
+        {
+          "key": "workflow-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Write an n8n workflow as importable JSON: when a Gmail message with a PDF arrives in the accounts label, send the PDF to Claude with the field list, and append one row per invoice to the Payments sheet. Use credential names only.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-invoices-workflow-claude",
+              "entry": "conversations.json",
+              "record_id": "msg-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "An importable workflow of five nodes, with the credentials named and the sheet ID left to replace.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "workflow-1.1",
+              "kind": "file",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "Invoices to Sheets.json",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-invoices-to-sheets-json",
+                  "entry": "Invoices to Sheets.json"
+                }
+              },
+              "fields": {
+                "file": {
+                  "value": "The workflow, exported from n8n after import",
+                  "source": "from_conversation"
+                }
+              },
+              "workflow": {
+                "platform": "n8n",
+                "nodes": [
+                  {
+                    "key": "n1",
+                    "name": {
+                      "value": "New invoice in Gmail",
+                      "source": "read_from_file",
+                      "source_ref": {
+                        "source_id": "src-invoices-to-sheets-json",
+                        "entry": "Invoices to Sheets.json",
+                        "json_pointer": "/nodes/n1/name"
+                      }
+                    },
+                    "type": "n8n-nodes-base.gmailTrigger",
+                    "credential": "Accounts Gmail"
+                  },
+                  {
+                    "key": "n2",
+                    "name": {
+                      "value": "Has a PDF?",
+                      "source": "read_from_file",
+                      "source_ref": {
+                        "source_id": "src-invoices-to-sheets-json",
+                        "entry": "Invoices to Sheets.json",
+                        "json_pointer": "/nodes/n2/name"
+                      }
+                    },
+                    "type": "n8n-nodes-base.if"
+                  },
+                  {
+                    "key": "n3",
+                    "name": {
+                      "value": "Read the invoice",
+                      "source": "read_from_file",
+                      "source_ref": {
+                        "source_id": "src-invoices-to-sheets-json",
+                        "entry": "Invoices to Sheets.json",
+                        "json_pointer": "/nodes/n3/name"
+                      }
+                    },
+                    "type": "@n8n/n8n-nodes-langchain.anthropic",
+                    "credential": "Anthropic API"
+                  },
+                  {
+                    "key": "n4",
+                    "name": {
+                      "value": "Shape the row",
+                      "source": "read_from_file",
+                      "source_ref": {
+                        "source_id": "src-invoices-to-sheets-json",
+                        "entry": "Invoices to Sheets.json",
+                        "json_pointer": "/nodes/n4/name"
+                      }
+                    },
+                    "type": "n8n-nodes-base.set"
+                  },
+                  {
+                    "key": "n5",
+                    "name": {
+                      "value": "Add to Payments sheet",
+                      "source": "read_from_file",
+                      "source_ref": {
+                        "source_id": "src-invoices-to-sheets-json",
+                        "entry": "Invoices to Sheets.json",
+                        "json_pointer": "/nodes/n5/name"
+                      }
+                    },
+                    "type": "n8n-nodes-base.googleSheets",
+                    "credential": "Finance Google Sheets"
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "n1",
+                    "to": "n2"
+                  },
+                  {
+                    "from": "n2",
+                    "to": "n3",
+                    "label": "true"
+                  },
+                  {
+                    "from": "n3",
+                    "to": "n4"
+                  },
+                  {
+                    "from": "n4",
+                    "to": "n5"
+                  }
+                ],
+                "to_use": [
+                  {
+                    "action": "connect",
+                    "what": {
+                      "value": "Gmail, with a label for invoices",
+                      "source": "from_conversation"
+                    },
+                    "where": "n1"
+                  },
+                  {
+                    "action": "connect",
+                    "what": {
+                      "value": "An Anthropic API key",
+                      "source": "from_conversation"
+                    },
+                    "where": "n3"
+                  },
+                  {
+                    "action": "connect",
+                    "what": {
+                      "value": "Google Sheets",
+                      "source": "from_conversation"
+                    },
+                    "where": "n5"
+                  },
+                  {
+                    "action": "replace",
+                    "what": {
+                      "value": "The Payments sheet's ID",
+                      "source": "from_conversation"
+                    },
+                    "where": "n5"
+                  }
+                ],
+                "importable": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "n8n",
+      "title": {
+        "value": "Running it in n8n",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "n8n",
+        "source": "from_conversation"
+      },
+      "date": {
+        "value": "2026-11-13",
+        "source": "from_conversation"
+      },
+      "steps": [
+        {
+          "key": "n8n-1",
+          "kind": "manual",
+          "text": {
+            "value": "Imported the workflow into n8n, connected Gmail, Anthropic and Google Sheets, and set the sheet ID",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "where": {
+              "value": "n8n",
+              "source": "from_conversation"
+            }
+          },
+          "pieces": []
+        },
+        {
+          "key": "n8n-2",
+          "kind": "check",
+          "text": {
+            "value": "Ran it on the twelve invoices from last month",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "passing": {
+              "value": "Every invoice is one row, with its total matching the PDF",
+              "source": "from_conversation"
+            }
+          },
+          "pieces": []
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": "fields-1.1",
+      "to": "workflow-1"
+    },
+    {
+      "from": "fields-1.2",
+      "to": "workflow-1"
+    },
+    {
+      "from": "workflow-1.1",
+      "to": "n8n-1"
+    }
+  ],
+  "classification": {
+    "built": [
+      {
+        "value": "automation-workflow",
+        "source": "ai_written"
+      }
+    ],
+    "method": [
+      {
+        "value": "chat-assistant",
+        "source": "ai_written"
+      },
+      {
+        "value": "automation-platform",
+        "source": "ai_written"
+      }
+    ],
+    "autonomy": {
+      "value": "fully-autonomous",
+      "source": "ai_written"
+    },
+    "stack": [
+      {
+        "value": "applications.n8n",
+        "source": "ai_written"
+      },
+      {
+        "value": "ai-applications.claude",
+        "source": "ai_written"
+      },
+      {
+        "value": "applications.gmail",
+        "source": "ai_written"
+      },
+      {
+        "value": "applications.google-sheets",
+        "source": "ai_written"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "where": "n8n-2",
+      "text": {
+        "value": "n8n's execution log for the twelve test runs was not exported, so the check is the builder's own account.",
+        "source": "from_conversation"
+      }
+    }
+  ]
+}

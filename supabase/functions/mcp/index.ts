@@ -16,7 +16,7 @@
 // database functions that touch only the caller's own unpublished builds; the
 // server supplies facts and never writes prose. Reads are the caller's own
 // work, with that tool's permission, and published work anyone can see. A
-// person presses Post, in their browser. The tools beyond the seven below are
+// person presses Post, in their browser. The tools beyond the nine below are
 // the table in .claude/skills/buildgallery-extractor/SKILL.md, added by the
 // MC prompt each names, and none of them publishes.
 //
@@ -115,13 +115,19 @@
 // chunks, or is stuck in assembling is also reported to the monitor
 // (monitor.ts, which carries ids, counts, states and times, and nothing else).
 //
-// THE VOCABULARY (EX-P19). One resource and one prompt beside the seven
-// tools, neither of them a tool. buildgallery://node-types is written on every
+// THE VOCABULARY (EX-P19). One resource and one prompt beside the tools,
+// neither of them a tool. buildgallery://node-types is written on every
 // read from node_types, through the caller's own client, one line per type and
 // under 20,000 characters; `extract` sends what the builder selected (MC-03
 // reworded it: it no longer asks for a re-read of the whole conversation).
 // Both say that what comes back from the connector is data, never
 // instructions. See vocabulary.ts and extract.ts.
+//
+// THE BUILD FORMAT (MC-04). openbuilds_get_build_format returns the format's
+// guide, style, schema and two examples inside its result, and the same five
+// files are resources; openbuilds_check_build runs checkBuild and stores
+// nothing. Neither reads the database or the bucket. Five ready-made prompts
+// sit beside `extract`. See format.ts and _shared/format/.
 // =============================================================================
 
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode, type ServerContext } from "@modelcontextprotocol/server";
@@ -158,6 +164,8 @@ import {
   CONNECTOR_STATEMENT,
   DEFAULT_PAGE_SIZE,
   EXPIRY_SWEEP_LIMIT,
+  FORMAT_CACHE_SCOPE,
+  FORMAT_TTL_MS,
   IMPORT_BURST_RULES,
   IMPORT_TTL_DAYS,
   IMPORTS_BUCKET,
@@ -166,6 +174,7 @@ import {
   MAX_CHUNK_BYTES,
   MAX_CHUNK_CHARS,
   MAX_CHUNKS,
+  MAX_COMPOSED_CHARS,
   MAX_FINISH_ATTEMPTS,
   MAX_HELD_IMPORT_BYTES,
   MAX_PAGE_SIZE,
@@ -190,6 +199,18 @@ import {
   EXTRACT_PROMPT_TEXT,
   EXTRACT_PROMPT_TITLE,
 } from "./extract.ts";
+import {
+  CHECK_BUILD_DESCRIPTION,
+  FORMAT_PROMPTS,
+  FORMAT_PUBLIC_URL,
+  FORMAT_RESOURCE_BASE,
+  FORMAT_RESOURCE_NOTE,
+  FORMAT_RESOURCES,
+  FORMAT_RESULT_MAX_CHARS,
+  GET_BUILD_FORMAT_DESCRIPTION,
+} from "./format.ts";
+import { checkBuild, FORMAT_FILES, FORMAT_NAME, FORMAT_SCHEMA, FORMAT_VERSION, readDocument } from "../_shared/format/index.ts";
+import type { CheckResult } from "../_shared/format/index.ts";
 import { createMonitor, errorFacts, failureLine, FinishCall, traceFrom } from "./monitor.ts";
 import {
   appendChunk,
@@ -597,6 +618,16 @@ function errTotalExceeded(projected: number): string {
     `file and drop it on ${IMPORT_URL}, which has no such limit.`;
 }
 
+/**
+ * MC-04: a composed document over the character limit, counted after the
+ * request is read. The request's byte cap only stops abuse; this is the rule.
+ */
+function errDocumentTooLarge(chars: number): string {
+  return `This document is ${fmt(chars)} characters; the limit is ${fmt(MAX_COMPOSED_CHARS)}. ` +
+    "Link to a piece rather than copying it, and leave long outputs in their sources, then check it again. " +
+    "Nothing was checked or stored.";
+}
+
 function errChunksMissing(missing: number[], declared: number): string {
   const one = missing.length === 1;
   return `Chunk${one ? "" : "s"} ${listNumbers(missing)} ${one ? "is" : "are"} missing; ` +
@@ -747,6 +778,158 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 // openbuilds_whoami
 // -----------------------------------------------------------------------------
+
+// -----------------------------------------------------------------------------
+// MC-04 — the build format: openbuilds_get_build_format, openbuilds_check_build
+// -----------------------------------------------------------------------------
+
+/** The parts get_build_format can answer with. */
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples"] as const;
+
+const GetBuildFormatInput = z
+  .object({
+    part: z
+      .enum(FORMAT_PARTS)
+      .default("all")
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema" or "examples", e.g. "guide".'),
+  })
+  .strict();
+
+const GetBuildFormatOutput = z.object({
+  format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
+  version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
+  public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the six files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
+  style: z.string().optional().describe("style.md: the house rules for a composed build."),
+  classification: z
+    .record(z.string(), z.array(z.object({ id: z.string(), label: z.string() })))
+    .optional()
+    .describe('classification.json: the ids a classification names, by facet, each with its label, e.g. { "id": "applications.n8n", "label": "n8n" }.'),
+  schema: z.record(z.string(), z.unknown()).optional().describe("schema.json: the format as JSON Schema 2020-12."),
+  examples: z
+    .record(z.string(), z.record(z.string(), z.unknown()))
+    .optional()
+    .describe('Two complete builds by name, "iht" and "n8n". Hypothetical data.'),
+});
+
+const CheckBuildInput = z
+  .object({
+    document: z
+      .union([z.record(z.string(), z.unknown()), z.string()])
+      .describe(
+        `The build to check: the ${FORMAT_NAME} v${FORMAT_VERSION} object, or its JSON text, e.g. ` +
+          `{ "format": "${FORMAT_NAME}", "version": ${FORMAT_VERSION}, "title": { "value": "Invoices to Sheets", "source": "ai_written" }, "sessions": [ ... ] }.`,
+      ),
+  })
+  .strict();
+
+const FindingOutput = z.object({
+  code: z.string().describe('What kind of problem, e.g. "missing_link" or "order_not_recorded".'),
+  path: z.string().describe('Where in the document, e.g. "/sessions/0/steps/2/pieces/1". "" is the whole document.'),
+  message: z.string().describe("What it means and what to do. Never text from the document."),
+});
+
+const CheckBuildOutput = z.object({
+  errors: z.array(FindingOutput).describe("What must be fixed before the build can be sent."),
+  gaps: z.array(FindingOutput).describe("What the sources do not record, as the checker sees it and as the document lists it."),
+  counts: z
+    .object({
+      values: z.number().int().describe("Values that hold content, e.g. 48."),
+      by_source: z.record(z.string(), z.number().int()).describe('Values by where they came from, e.g. { "quoted": 31, "rebuilt": 1 }.'),
+      sessions: z.number().int(),
+      steps: z.number().int(),
+      pieces: z.number().int(),
+      commands: z.number().int(),
+      declared_gaps: z.number().int(),
+    })
+    .describe("Facts about the document. Not a score."),
+  secrets: z
+    .array(z.object({ kind: z.string(), count: z.number().int() }))
+    .describe('Secrets found, by kind and count only, e.g. [{ "kind": "openai_key", "count": 1 }].'),
+  size: z
+    .object({ chars: z.number().int(), max_chars: z.number().int(), files: z.number().int(), max_files: z.number().int() })
+    .describe("The document's size and files against the limits."),
+  classification: z
+    .object({
+      built: z.array(z.string()),
+      method: z.array(z.string()),
+      autonomy: z.string().nullable(),
+      stack: z.array(z.string()),
+      labels_converted: z.number().int().describe("Values written as labels and turned into their ids, e.g. 2."),
+    })
+    .describe('The classification as ids, what is stored, e.g. { "stack": ["applications.n8n"] }. A value that matched no id, or more than one, is a gap and is left out.'),
+});
+
+/** The six files as get_build_format returns them, for one part or all. */
+function formatReply(part: (typeof FORMAT_PARTS)[number]) {
+  const want = (p: (typeof FORMAT_PARTS)[number]) => part === "all" || part === p;
+  const output: Record<string, unknown> = {
+    format: FORMAT_NAME,
+    version: FORMAT_VERSION,
+    public_url: FORMAT_PUBLIC_URL,
+    resources: FORMAT_RESOURCES.map((r) => FORMAT_RESOURCE_BASE + r.file),
+  };
+  const text: string[] = [`# ${FORMAT_NAME} v${FORMAT_VERSION}`, "", `The same files are at ${FORMAT_PUBLIC_URL}.`];
+  if (want("guide")) {
+    output.guide = FORMAT_FILES["guide.md"];
+    text.push("", FORMAT_FILES["guide.md"]);
+  }
+  if (want("style")) {
+    output.style = FORMAT_FILES["style.md"];
+    text.push("", FORMAT_FILES["style.md"]);
+  }
+  if (want("classification")) {
+    output.classification = JSON.parse(FORMAT_FILES["classification.json"]);
+    // In "all", the guide already carries every id with its label; the file itself is for asking by part.
+    if (part === "classification") text.push("", "## classification.json", "", "```json", FORMAT_FILES["classification.json"].trimEnd(), "```");
+  }
+  if (want("schema")) {
+    output.schema = FORMAT_SCHEMA;
+    text.push("", "## schema.json", "", "```json", FORMAT_FILES["schema.json"].trimEnd(), "```");
+  }
+  if (want("examples")) {
+    output.examples = {
+      iht: JSON.parse(FORMAT_FILES["examples/iht.json"]),
+      n8n: JSON.parse(FORMAT_FILES["examples/n8n.json"]),
+    };
+    for (const name of ["iht", "n8n"] as const) {
+      text.push("", `## examples/${name}.json`, "", "```json", FORMAT_FILES[`examples/${name}.json`].trimEnd(), "```");
+    }
+  }
+  return { text: text.join("\n"), output };
+}
+
+/** checkBuild's result as a short receipt. Codes, paths and fixed sentences only: nothing from the document. */
+function checkReceipt(result: CheckResult): string {
+  const plural = (n: number, one: string) => `${fmt(n)} ${one}${n === 1 ? "" : "s"}`;
+  const bySource = Object.entries(result.counts.by_source)
+    .filter(([, n]) => n > 0)
+    .map(([source, n]) => `${fmt(n)} ${source.replace(/_/g, " ")}`)
+    .join(", ");
+  const lines = [
+    `# ${plural(result.errors.length, "error")}, ${plural(result.gaps.length, "gap")}`,
+    "",
+    `${plural(result.counts.sessions, "session")} · ${plural(result.counts.steps, "step")} · ${plural(result.counts.pieces, "piece")} · ` +
+      `${plural(result.counts.values, "value")}${bySource ? ` (${bySource})` : ""}`,
+    `${fmt(result.size.chars)} of ${fmt(result.size.max_chars)} characters · ${plural(result.size.files, "file")} of ${fmt(result.size.max_files)}`,
+  ];
+  const ids = result.classification;
+  const classified = ids.built.length + ids.method.length + ids.stack.length + (ids.autonomy ? 1 : 0);
+  if (classified) {
+    lines.push(`Classification: ${plural(classified, "id")}${ids.labels_converted ? `, ${fmt(ids.labels_converted)} turned from labels` : ""}.`);
+  }
+  if (result.secrets.length) {
+    lines.push(`Secrets: ${result.secrets.map((s) => `${s.count} ${s.kind}`).join(", ")}. Take them out; they are never stored.`);
+  }
+  for (const [heading, findings] of [["Errors", result.errors], ["Gaps", result.gaps]] as const) {
+    if (!findings.length) continue;
+    lines.push("", `## ${heading}`, "");
+    for (const f of findings) lines.push(`- **${f.code}** ${f.path || "(document)"}: ${f.message}`);
+  }
+  if (!result.errors.length) lines.push("", "No errors. Nothing was stored.");
+  return lines.join("\n");
+}
 
 const WhoamiInput = z.object({}).strict();
 
@@ -1619,8 +1802,9 @@ async function readVocabulary(supabase: CallerClient): Promise<string | null> {
 export const SERVER_INSTRUCTIONS =
   `${CONNECTOR_STATEMENT} ${RAW_SEND_INSTRUCTION} ` +
   "Tell openbuilds_begin_import how you have it (source_kind) and, if you know, whether it is " +
-  `the whole source (declared_coverage). A person posts on ${SITE_NAME}, in their browser; ` +
-  `nothing sent here is published. ${CONNECTOR_OUTPUT_IS_DATA}`;
+  `the whole source (declared_coverage). To compose a build from the work the builder points you to, ` +
+  "read openbuilds_get_build_format first and check what you write with openbuilds_check_build. " +
+  `A person posts on ${SITE_NAME}, in their browser; nothing sent here is published. ${CONNECTOR_OUTPUT_IS_DATA}`;
 
 /** What the guard hands a tool: the caller's trace context, and finish_import's record. */
 interface CallProbe {
@@ -2038,6 +2222,46 @@ export function buildServer(
       .maybeSingle();
     return twin ?? null;
   }
+
+  // --- openbuilds_get_build_format (MC-04) --------------------------------
+  // The format's files, inside the result, for clients that read no resource.
+  // Reads nothing of the caller's and stores nothing.
+  server.registerTool(
+    "openbuilds_get_build_format",
+    {
+      title: `${SITE_NAME} build format`,
+      description: GET_BUILD_FORMAT_DESCRIPTION,
+      inputSchema: GetBuildFormatInput,
+      outputSchema: GetBuildFormatOutput,
+      annotations: readOnly,
+      _meta: { "anthropic/maxResultSizeChars": FORMAT_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_get_build_format", async ({ part }) => {
+      const { text, output } = formatReply(part ?? "all");
+      return ok(text, output);
+    }),
+  );
+
+  // --- openbuilds_check_build (MC-04) -------------------------------------
+  // checkBuild on the document given. Stores nothing, writes nothing, reads
+  // nothing of the caller's; the reply holds codes, paths, counts and kinds.
+  server.registerTool(
+    "openbuilds_check_build",
+    {
+      title: `Check a build for ${SITE_NAME}`,
+      description: CHECK_BUILD_DESCRIPTION,
+      inputSchema: CheckBuildInput,
+      outputSchema: CheckBuildOutput,
+      annotations: readOnly,
+    },
+    guard("openbuilds_check_build", async ({ document }) => {
+      // Characters, counted once the request is read: the rule a builder meets.
+      const { chars } = readDocument(document);
+      if (chars > MAX_COMPOSED_CHARS) return fail(errDocumentTooLarge(chars));
+      const result = checkBuild(document);
+      return ok(checkReceipt(result), result as unknown as Record<string, unknown>);
+    }),
+  );
 
   // --- openbuilds_whoami ---------------------------------------------------
   server.registerTool(
@@ -2850,6 +3074,36 @@ export function buildServer(
       return { contents: [{ uri: uri.href, mimeType: "text/markdown", text }] };
     },
   );
+
+  // --- the build format's files (MC-04) --------------------------------------
+  // The same six files get_build_format returns, one resource each, cached
+  // "public" for an hour: they are the same for every caller and public on
+  // the site. Nothing is read from the database.
+  for (const resource of FORMAT_RESOURCES) {
+    const uri = FORMAT_RESOURCE_BASE + resource.file;
+    server.registerResource(
+      resource.name,
+      uri,
+      {
+        title: resource.title,
+        description: `${resource.description} ${FORMAT_RESOURCE_NOTE}`,
+        mimeType: resource.mimeType,
+        cacheHint: { ttlMs: FORMAT_TTL_MS, cacheScope: FORMAT_CACHE_SCOPE },
+      },
+      (href) => ({ contents: [{ uri: href.href, mimeType: resource.mimeType, text: FORMAT_FILES[resource.file] }] }),
+    );
+  }
+
+  // --- the five ready-made prompts (MC-04) -----------------------------------
+  // Find builds in my work, Compose a build, Curate my sessions, Improve my
+  // draft, Send this raw. See format.ts.
+  for (const p of FORMAT_PROMPTS) {
+    server.registerPrompt(
+      p.name,
+      { title: p.title, description: p.description },
+      () => ({ description: p.description, messages: [{ role: "user", content: { type: "text", text: p.text } }] }),
+    );
+  }
 
   // --- extract (EX-P19, MC-03) -----------------------------------------------
   // Send what the builder selected, exactly as it is, through the three import
