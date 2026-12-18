@@ -8,6 +8,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { ModelMark } from "@/components/brand/ModelMark";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -31,8 +32,11 @@ export function ChosenValue({
   onRemove,
   menu,
   readOnly = false,
+  stack,
 }: {
   label: string;
+  /** LG-03: a Tools and stack value's id; its logo, if it has one, sits before the label. */
+  stack?: string;
   /** The maker's own entry: transparent, with a dashed edge. */
   own?: boolean;
   phone: boolean;
@@ -62,6 +66,7 @@ export function ChosenValue({
   };
   return (
     <li style={box} data-custom={own ? "true" : undefined}>
+      {stack ? <ModelMark stack={stack} size={14} /> : null}
       <span style={{ ...ellipsis, minWidth: 0 }}>{label}</span>
       {menu}
       {readOnly ? null : (

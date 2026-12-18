@@ -3,6 +3,7 @@
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 
+import { ModelMark } from "@/components/brand/ModelMark";
 import { Row } from "@/components/brand/Row";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -72,7 +73,16 @@ export const DERIVED_NOTE = "Derived from the build";
 
 /** One value: its words, or a link to Builds filtered by it (SV-25). A derived value carries where it came from; a stated one carries nothing extra. */
 function Value({ value }: { value: Shown }) {
-  const inner = <ValueLabel value={value} />;
+  /* LG-03: a Tools and stack value's logo sits before its name. */
+  const stack = value.key?.startsWith("stack:") ? value.key.slice("stack:".length) : null;
+  const inner = stack ? (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, verticalAlign: "middle" }}>
+      <ModelMark stack={stack} size={14} />
+      <ValueLabel value={value} />
+    </span>
+  ) : (
+    <ValueLabel value={value} />
+  );
   return value.provenance === "derived" ? (
     <span role="group" title={DERIVED_NOTE} aria-label={`${value.label}. ${DERIVED_NOTE}`}>
       {inner}

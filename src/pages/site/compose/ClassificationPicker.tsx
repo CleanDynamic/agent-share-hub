@@ -16,6 +16,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { ModelMark } from "@/components/brand/ModelMark";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -173,6 +174,7 @@ export function ClassificationPicker({ id, facet, label, entries, onChange, max,
                 key={isCustomEntry(entry) ? `c:${entry.custom}` : entry.id}
                 label={name}
                 own={isCustomEntry(entry)}
+                stack={facet === "stack" && !isCustomEntry(entry) ? entry.id : undefined}
                 phone={phone}
                 removeLabel={`Remove ${labelOfEntry(facet, entry)}`}
                 onRemove={() => commit(entries.filter((_, at) => at !== index))}
@@ -237,7 +239,16 @@ export function ClassificationPicker({ id, facet, label, entries, onChange, max,
                 style={typeaheadRow(index === activeIndex, phone)}
               >
                 <span style={phone ? ellipsis : { ...ellipsis, flexShrink: 0, maxWidth: "55%" }}>
-                  <Matched label={value.label} query={trimmed} />
+                  {facet === "stack" ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "100%" }}>
+                      <ModelMark stack={value.id} size={14} />
+                      <span style={{ ...ellipsis, minWidth: 0 }}>
+                        <Matched label={value.label} query={trimmed} />
+                      </span>
+                    </span>
+                  ) : (
+                    <Matched label={value.label} query={trimmed} />
+                  )}
                 </span>
                 <span style={typeaheadNote(phone)}>{resultNote(facet, value, trimmed)}</span>
               </li>
