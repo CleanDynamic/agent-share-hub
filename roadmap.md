@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Apply CM-01, CM-10, CM-11 still-open, and CM-11 runner-standing in order — waiting for the fixed CM-01 PR to reach this project; use suntzu (a1d32f43-b788-4505-9251-17d94037cfb0) as the four starting spaces' runner. Preflight CM-10's CHECK subqueries; do not rewrite supplied SQL.
+- [x] Apply CM-01, CM-10, CM-11 still-open, and CM-11 runner-standing unchanged in separate transactions; verified four starting spaces use suntzu and create_post retains kind writes. Generated types refreshed.
 
 - [x] TB-02: verified existing footer pages, closed presentation/test gaps, refreshed screenshots and handoff; review flags preserved. Wider audits remain incomplete/failing as documented.
 

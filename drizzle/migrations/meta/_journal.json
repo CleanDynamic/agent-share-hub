@@ -505,6 +505,34 @@
       "when": 1797501783413,
       "tag": "0071_cm06_reply_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797583521164,
+      "tag": "0072_cm01_drop_rewards",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797583546554,
+      "tag": "0073_cm10_spaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797583563080,
+      "tag": "0074_cm11_still_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797583576811,
+      "tag": "0075_cm11_runner_standing",
+      "breakpoints": true
     }
   ]
 }

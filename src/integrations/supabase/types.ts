@@ -4872,6 +4872,9 @@ export type Database = {
       post_attachments: {
         Row: {
           build_id: string | null
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
           kind: string
           media_kind: string | null
           media_path: string | null
@@ -4879,14 +4882,19 @@ export type Database = {
           part_key: string | null
           position: number
           post_id: string
+          review_asked_at: string | null
           session_key: string | null
           snapshot: Json | null
           used_at: string | null
           used_by: string | null
+          work_key: string | null
         }
         ComputedFields: never
         Insert: {
           build_id?: string | null
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           kind: string
           media_kind?: string | null
           media_path?: string | null
@@ -4894,13 +4902,18 @@ export type Database = {
           part_key?: string | null
           position: number
           post_id: string
+          review_asked_at?: string | null
           session_key?: string | null
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
+          work_key?: never
         }
         Update: {
           build_id?: string | null
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
           kind?: string
           media_kind?: string | null
           media_path?: string | null
@@ -4908,10 +4921,12 @@ export type Database = {
           part_key?: string | null
           position?: number
           post_id?: string
+          review_asked_at?: string | null
           session_key?: string | null
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
+          work_key?: never
         }
         Relationships: [
           {
@@ -4919,6 +4934,20 @@ export type Database = {
             columns: ["build_id"]
             isOneToOne: false
             referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_attachments_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "post_attachments_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -5070,6 +5099,73 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_moves: {
+        Row: {
+          from_space_id: string
+          id: string
+          moved_at: string
+          moved_by: string | null
+          post_id: string
+          reason: string
+          to_space_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          from_space_id: string
+          id?: string
+          moved_at?: string
+          moved_by?: string | null
+          post_id: string
+          reason: string
+          to_space_id: string
+        }
+        Update: {
+          from_space_id?: string
+          id?: string
+          moved_at?: string
+          moved_by?: string | null
+          post_id?: string
+          reason?: string
+          to_space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_moves_from_space_id_fkey"
+            columns: ["from_space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_moves_moved_by_fkey"
+            columns: ["moved_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "post_moves_moved_by_fkey"
+            columns: ["moved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_moves_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_moves_to_space_id_fkey"
+            columns: ["to_space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
             referencedColumns: ["id"]
           },
         ]
@@ -6367,6 +6463,67 @@ export type Database = {
           },
         ]
       }
+      space_handovers: {
+        Row: {
+          from_user: string | null
+          handed_at: string
+          id: string
+          space_id: string
+          to_user: string
+        }
+        ComputedFields: never
+        Insert: {
+          from_user?: string | null
+          handed_at?: string
+          id?: string
+          space_id: string
+          to_user: string
+        }
+        Update: {
+          from_user?: string | null
+          handed_at?: string
+          id?: string
+          space_id?: string
+          to_user?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_handovers_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "space_handovers_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_handovers_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_handovers_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "space_handovers_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       space_members: {
         Row: {
           created_at: string
@@ -6414,6 +6571,74 @@ export type Database = {
           },
         ]
       }
+      space_proposals: {
+        Row: {
+          closest_space_ids: string[]
+          created_at: string
+          decided_at: string | null
+          decline_reason: string | null
+          example_posts: string[]
+          id: string
+          name: string
+          proposer_id: string
+          purpose: string
+          runner_ids: string[]
+          space_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          closest_space_ids?: string[]
+          created_at?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          example_posts: string[]
+          id?: string
+          name: string
+          proposer_id: string
+          purpose: string
+          runner_ids?: string[]
+          space_id?: string | null
+          status?: string
+        }
+        Update: {
+          closest_space_ids?: string[]
+          created_at?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          example_posts?: string[]
+          id?: string
+          name?: string
+          proposer_id?: string
+          purpose?: string
+          runner_ids?: string[]
+          space_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_proposals_proposer_id_fkey"
+            columns: ["proposer_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "space_proposals_proposer_id_fkey"
+            columns: ["proposer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_proposals_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spaces: {
         Row: {
           created_at: string
@@ -6422,11 +6647,14 @@ export type Database = {
           description: string
           id: string
           name: string
+          not_for: string
           post_order: string
+          purpose_examples: string[]
           reactions: string[]
           rewards_allowed: boolean
           rules: string
           slug: string
+          space_info: NonNullable<Json>
           who_can_post: string
         }
         ComputedFields: never
@@ -6437,11 +6665,14 @@ export type Database = {
           description?: string
           id?: string
           name: string
+          not_for?: string
           post_order?: string
+          purpose_examples?: string[]
           reactions?: string[]
           rewards_allowed?: boolean
           rules?: string
           slug: string
+          space_info?: NonNullable<Json>
           who_can_post?: string
         }
         Update: {
@@ -6451,11 +6682,14 @@ export type Database = {
           description?: string
           id?: string
           name?: string
+          not_for?: string
           post_order?: string
+          purpose_examples?: string[]
           reactions?: string[]
           rewards_allowed?: boolean
           rules?: string
           slug?: string
+          space_info?: NonNullable<Json>
           who_can_post?: string
         }
         Relationships: [
@@ -7087,6 +7321,68 @@ export type Database = {
           },
         ]
       }
+      work_reports: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          note: string | null
+          position: number
+          post_id: string
+          reason: string
+          reporter_id: string
+          status: string
+          work_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string | null
+          position: number
+          post_id: string
+          reason: string
+          reporter_id: string
+          status?: string
+          work_key: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          position?: number
+          post_id?: string
+          reason?: string
+          reporter_id?: string
+          status?: string
+          work_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_reports_post_id_position_fkey"
+            columns: ["post_id", "position"]
+            isOneToOne: false
+            referencedRelation: "post_attachments"
+            referencedColumns: ["post_id", "position"]
+          },
+          {
+            foreignKeyName: "work_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "work_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       xp_events: {
         Row: {
           amount: number
@@ -7159,6 +7455,22 @@ export type Database = {
         Args: { _user_id: string; _value: boolean }
         Returns: undefined
       }
+      admin_set_runner: {
+        Args: { _space: string; _to: string }
+        Returns: undefined
+      }
+      admin_spaces_without_runner: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          slug: string
+        }[]
+      }
+      ask_work_review: {
+        Args: { _position: number; _post: string }
+        Returns: undefined
+      }
       award_xp: {
         Args: {
           _amount: number
@@ -7198,6 +7510,10 @@ export type Database = {
       data_export_wait_seconds: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      decline_space_proposal: {
+        Args: { _proposal: string; _reason: string }
+        Returns: undefined
       }
       delete_account_rows: { Args: { _uid: string }; Returns: undefined }
       delete_build_comment: { Args: { _comment_id: string }; Returns: string }
@@ -7297,6 +7613,10 @@ export type Database = {
       get_profile_side: { Args: { p_username: string }; Returns: Json }
       get_quest_state: { Args: { _user_id?: string }; Returns: Json }
       get_visible_surfaces: { Args: { _user_id?: string }; Returns: Json }
+      hand_over_space: {
+        Args: { _space: string; _to: string }
+        Returns: undefined
+      }
       has_open_ask: {
         Args: {
           b: Omit<
@@ -7307,6 +7627,10 @@ export type Database = {
         Returns: boolean
       }
       has_perk: { Args: { _slug: string; _user_id: string }; Returns: boolean }
+      hide_work: {
+        Args: { _position: number; _post: string; _reason: string }
+        Returns: number
+      }
       increment_content_view_count: {
         Args: { _content_id: string }
         Returns: undefined
@@ -7390,8 +7714,16 @@ export type Database = {
         Returns: string
       }
       model_key: { Args: { raw: string }; Returns: string }
+      move_post: {
+        Args: { _post: string; _reason: string; _to: string }
+        Returns: undefined
+      }
       notification_pref_key: {
         Args: { kind: string; target_type: string }
+        Returns: string
+      }
+      open_space_proposal: {
+        Args: { _proposal: string; _slug: string }
         Returns: string
       }
       post_attachment_owner: {
@@ -7399,7 +7731,6 @@ export type Database = {
         Returns: string
       }
       post_author: { Args: { _post: string }; Returns: string }
-      post_spaces_allow_rewards: { Args: { _post: string }; Returns: boolean }
       posts_tags_ok: { Args: { tags: string[] }; Returns: boolean }
       profile_crop_ok: { Args: { c: Json }; Returns: boolean }
       profile_level_of: { Args: { p_user: string }; Returns: number }
@@ -7419,6 +7750,8 @@ export type Database = {
         }[]
       }
       profile_settings_ok: { Args: { s: Json }; Returns: boolean }
+      proposal_examples_ok: { Args: { examples: string[] }; Returns: boolean }
+      purpose_examples_ok: { Args: { examples: string[] }; Returns: boolean }
       rc_grant_xp: {
         Args: {
           amount: number
@@ -7550,11 +7883,20 @@ export type Database = {
         Args: { _answered: boolean; _post_id: string }
         Returns: string
       }
+      set_space_info: {
+        Args: { _info: Json; _space: string }
+        Returns: undefined
+      }
+      set_space_moderator: {
+        Args: { _on: boolean; _space: string; _user: string }
+        Returns: undefined
+      }
       set_user_track: { Args: { _track: string }; Returns: undefined }
       soft_delete_primitive_comment: {
         Args: { _comment_id: string }
         Returns: undefined
       }
+      space_info_ok: { Args: { info: Json }; Returns: boolean }
       still_open_topic_count: {
         Args: {
           b: Omit<
@@ -7577,6 +7919,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      unhide_work: {
+        Args: { _position: number; _post: string }
+        Returns: undefined
+      }
       use_build_suggestion: { Args: { _comment_id: string }; Returns: string }
       use_post_suggestion: {
         Args: { _position: number; _post_id: string }
@@ -7585,7 +7931,19 @@ export type Database = {
       viewer_can_post_in: { Args: { _space: string }; Returns: boolean }
       viewer_can_reply_in: { Args: { _root: string }; Returns: boolean }
       viewer_moderates_post: { Args: { _root: string }; Returns: boolean }
+      viewer_moderates_space: { Args: { _space: string }; Returns: boolean }
       viewer_owns_root: { Args: { _root: string }; Returns: boolean }
+      viewer_runs_space: { Args: { _space: string }; Returns: boolean }
+      viewer_sees_hidden_work: { Args: { _post: string }; Returns: boolean }
+      work_appearances: {
+        Args: { _position: number; _post: string }
+        Returns: {
+          hidden: boolean
+          position: number
+          post_id: string
+          root_id: string
+        }[]
+      }
       works_on_model_counts: {
         Args: Record<PropertyKey, never>
         Returns: {

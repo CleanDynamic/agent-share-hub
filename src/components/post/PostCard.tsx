@@ -225,7 +225,7 @@ export const MOVE_COPY = { item: "Move", choose: "Move to", reason: "Reason for 
 function MoveForm({ spaces, onMove, onCancel }: { spaces: readonly { id: string; name: string }[]; onMove: (spaceId: string, reason: string) => void; onCancel: () => void }) {
   const [to, setTo] = useState(spaces[0]?.id ?? "");
   const [reason, setReason] = useState("");
-  const field = { height: 32, boxSizing: "border-box" as const, padding: "0 10px", borderRadius: radiusVar("r-field"), border: 0, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 15 };
+  const field = { height: 32, boxSizing: "border-box" as const, padding: "0 10px", borderRadius: radiusVar("r-control"), border: 0, boxShadow: `inset 0 0 0 1px ${t.fieldEdge}`, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 15 };
   return (
     <form
       onSubmit={(event) => {
