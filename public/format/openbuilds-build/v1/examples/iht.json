@@ -1,0 +1,1460 @@
+{
+  "format": "openbuilds-build",
+  "version": 1,
+  "title": {
+    "value": "Inheritance tax desk calculator",
+    "source": "ai_written"
+  },
+  "description": {
+    "value": "A Claude artifact a private banker uses to work out a client's inheritance tax bill under the 2026/27 rules, from hypothetical test data to a printed summary.",
+    "source": "ai_written"
+  },
+  "made_for": [
+    {
+      "value": "Private bankers on a wealth planning desk",
+      "source": "from_conversation"
+    }
+  ],
+  "result": {
+    "summary": {
+      "value": "The calculator in daily use on the planning desk; a full estate takes four minutes instead of an afternoon.",
+      "source": "from_conversation"
+    },
+    "kind": "deployed",
+    "files": [
+      "artifact-1.1"
+    ]
+  },
+  "parts": [
+    {
+      "key": "w1",
+      "name": {
+        "value": "Rules and data",
+        "source": "from_conversation"
+      },
+      "sessions": [
+        "rules",
+        "data"
+      ]
+    },
+    {
+      "key": "w2",
+      "name": {
+        "value": "Engine",
+        "source": "from_conversation"
+      },
+      "sessions": [
+        "engine",
+        "edges",
+        "gifts"
+      ]
+    },
+    {
+      "key": "w3",
+      "name": {
+        "value": "The calculator",
+        "source": "from_conversation"
+      },
+      "sessions": [
+        "artifact",
+        "chart"
+      ]
+    },
+    {
+      "key": "w4",
+      "name": {
+        "value": "Checks and rollout",
+        "source": "from_conversation"
+      },
+      "sessions": [
+        "rollout"
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "key": "rules",
+      "title": {
+        "value": "The rules as at 2026/27",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "gemini",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rules-gemini",
+          "entry": "conversation.json",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "Gemini 3.1 Pro",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rules-gemini",
+          "entry": "conversation.json",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-24",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rules-gemini",
+          "entry": "conversation.json",
+          "json_pointer": "/created_at"
+        }
+      },
+      "setup": [
+        {
+          "key": "rules-setup-1",
+          "kind": "instruction",
+          "name": {
+            "value": "Desk voice",
+            "source": "from_conversation"
+          },
+          "state": "loaded",
+          "content": {
+            "value": "You support a private banker on a London wealth planning desk. Write in plain British English. Quote every figure in pounds with its tax year, cite the gov.uk page it comes from, and never give a client-specific recommendation: say what the rules do, not what the client should do.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-rules-gemini",
+              "entry": "conversation.json",
+              "record_id": "system"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "key": "rules-1",
+          "kind": "prompt",
+          "text": {
+            "value": "List every UK inheritance tax rule an estate can meet for a death between 6 April 2026 and 5 April 2028. For each: the rule, the figure, the date it starts or ends, and the gov.uk page. Cover the nil-rate band and its freeze, the residence nil-rate band and its taper above £2m, transfers between spouses, the new £2.5m allowance for 100% agricultural and business relief and the 50% rate above it, unused pensions coming into the estate from 6 April 2027, gifts and taper relief, the annual exemption, the 36% charity rate and the ten-year instalment option. Table first, then any rule you are unsure of.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-rules-gemini",
+              "entry": "conversation.json",
+              "record_id": "turn-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "A table of 14 rules with figures, start dates and gov.uk sources. Flagged as uncertain: how the nil-rate band is shared between the free estate and a pension.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "rules-1.1",
+              "kind": "file",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "iht-rules-2026-27.md",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-rules-gemini",
+                  "entry": "iht-rules-2026-27.md"
+                }
+              },
+              "fields": {
+                "file": {
+                  "value": "The 14 rules as a table, with sources",
+                  "source": "ai_written"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "data",
+      "title": {
+        "value": "Test data",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-data-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "Opus 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-data-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-24",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-data-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/created_at"
+        }
+      },
+      "steps": [
+        {
+          "key": "data-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Here are two CSVs: client estates and their gift ledger, both made up for testing. Using the rules table, check every row: a residence passed to descendants needs a residence value; a transferred band can't exceed 100%; a gift older than seven years can be dropped; a CLT into a trust needs its own flag. Give me the rows you changed and why, then the cleaned files.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-data-claude",
+              "entry": "conversations.json",
+              "record_id": "msg-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "238 estates kept, 2 dropped (residence missing). 41 gifts older than seven years removed. 6 CLTs flagged for the trust rules.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "data-1.1",
+              "kind": "dataset",
+              "role": "sent",
+              "order": 1,
+              "name": {
+                "value": "Client estates (hypothetical)",
+                "source": "from_conversation"
+              },
+              "fields": {
+                "description": {
+                  "value": "240 made-up client estates in the shape the desk's planning sheet uses. No real client is in it.",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-data-claude",
+                    "entry": "client-estates.csv"
+                  }
+                },
+                "structure": [
+                  {
+                    "value": "client_ref",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "age",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "marital_status",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "residence_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "to_descendants",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "investments_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "pension_dc_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "aim_bpr_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "farmland_apr_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "charity_pct",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "transferred_nrb_pct",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "transferred_rnrb_pct",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "json_pointer": "/header"
+                    }
+                  }
+                ],
+                "sample": [
+                  {
+                    "value": "C-0147,78,widowed,2850000,yes,4100000,1650000,600000,0,10,100,100",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "record_id": "row-1"
+                    }
+                  },
+                  {
+                    "value": "C-0212,64,married,1900000,yes,2250000,980000,0,3200000,0,0,0",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "client-estates.csv",
+                      "record_id": "row-2"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "key": "data-1.2",
+              "kind": "dataset",
+              "role": "sent",
+              "order": 2,
+              "name": {
+                "value": "Gift ledger (hypothetical)",
+                "source": "from_conversation"
+              },
+              "fields": {
+                "description": {
+                  "value": "Lifetime gifts for the same 240 estates, seven years back.",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-data-claude",
+                    "entry": "gift-ledger.csv"
+                  }
+                },
+                "structure": [
+                  {
+                    "value": "client_ref",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "gift-ledger.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "date",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "gift-ledger.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "recipient",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "gift-ledger.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "amount_gbp",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "gift-ledger.csv",
+                      "json_pointer": "/header"
+                    }
+                  },
+                  {
+                    "value": "type",
+                    "source": "read_from_file",
+                    "source_ref": {
+                      "source_id": "src-data-claude",
+                      "entry": "gift-ledger.csv",
+                      "json_pointer": "/header"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "key": "data-1.3",
+              "kind": "file",
+              "role": "came_back",
+              "order": 3,
+              "name": {
+                "value": "estates-clean.csv",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-data-claude",
+                  "entry": "estates-clean.csv"
+                }
+              },
+              "fields": {
+                "file": {
+                  "value": "238 estates, checked",
+                  "source": "ai_written"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "engine",
+      "title": {
+        "value": "The engine",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude-code",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "Opus 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-25",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/created_at"
+        }
+      },
+      "effort": {
+        "value": "high",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/effort"
+        }
+      },
+      "cost": {
+        "value": 18.4,
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "result.json",
+          "json_pointer": "/total_cost"
+        }
+      },
+      "currency": "GBP",
+      "tokens": {
+        "value": 1840000,
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-engine-claude-code",
+          "entry": "result.json",
+          "json_pointer": "/usage/total_tokens"
+        }
+      },
+      "steps": [
+        {
+          "key": "engine-1",
+          "kind": "prompt",
+          "text": {
+            "value": "In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the £2.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-engine-claude-code",
+              "entry": "session.jsonl",
+              "record_id": "msg_0003"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "Wrote iht.ts with 5 constants and 4 functions. Ran 238 estates; C-0147 owes £2,575,800 for a death after 6 April 2027 and £2,041,200 before it.",
+              "source": "quoted",
+              "source_ref": {
+                "source_id": "src-engine-claude-code",
+                "entry": "session.jsonl",
+                "record_id": "msg_0041"
+              }
+            }
+          },
+          "pieces": [
+            {
+              "key": "engine-1.1",
+              "kind": "repo",
+              "role": "sent",
+              "order": 1,
+              "fields": {
+                "url": {
+                  "value": "github.com/planning-desk/iht-engine",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "json_pointer": "/cwd_remote"
+                  }
+                },
+                "ownership": {
+                  "value": "Our own",
+                  "source": "from_conversation"
+                },
+                "description": {
+                  "value": "The desk's calculation engine and its tests.",
+                  "source": "from_conversation"
+                }
+              }
+            },
+            {
+              "key": "engine-1.2",
+              "kind": "text",
+              "role": "came_back",
+              "order": 2,
+              "text": {
+                "variant": "plan",
+                "heading": {
+                  "value": "Engine first, then a run over the estates",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "msg_0005"
+                  }
+                },
+                "body": {
+                  "value": "I'll write the engine as pure functions from the rules table, type-check it, test it, then run the cleaned estates.",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "msg_0005"
+                  }
+                },
+                "plan": {
+                  "kind": "task_list",
+                  "items": [
+                    {
+                      "text": {
+                        "value": "Read iht-rules-2026-27.md and list every figure",
+                        "source": "quoted",
+                        "source_ref": {
+                          "source_id": "src-engine-claude-code",
+                          "entry": "session.jsonl",
+                          "record_id": "todo_1"
+                        }
+                      },
+                      "recorded_state": "completed"
+                    },
+                    {
+                      "text": {
+                        "value": "Write the constants and four functions in src/engine/iht.ts",
+                        "source": "quoted",
+                        "source_ref": {
+                          "source_id": "src-engine-claude-code",
+                          "entry": "session.jsonl",
+                          "record_id": "todo_2"
+                        }
+                      },
+                      "recorded_state": "completed"
+                    },
+                    {
+                      "text": {
+                        "value": "Type-check and run the unit tests",
+                        "source": "quoted",
+                        "source_ref": {
+                          "source_id": "src-engine-claude-code",
+                          "entry": "session.jsonl",
+                          "record_id": "todo_3"
+                        }
+                      },
+                      "recorded_state": "completed"
+                    },
+                    {
+                      "text": {
+                        "value": "Run estates-clean.csv and show five estates in full",
+                        "source": "quoted",
+                        "source_ref": {
+                          "source_id": "src-engine-claude-code",
+                          "entry": "session.jsonl",
+                          "record_id": "todo_4"
+                        }
+                      },
+                      "recorded_state": "completed"
+                    }
+                  ],
+                  "states_from": "Claude Code's to-do list",
+                  "states_at": "end of the session"
+                }
+              }
+            },
+            {
+              "key": "engine-1.3",
+              "kind": "code",
+              "role": "came_back",
+              "order": 3,
+              "name": {
+                "value": "src/engine/iht.ts",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-engine-claude-code",
+                  "entry": "src/engine/iht.ts"
+                }
+              },
+              "fields": {
+                "code": {
+                  "value": "// src/engine/iht.ts: UK inheritance tax for deaths from 6 April 2026\nexport const NIL_RATE_BAND = 325_000; // frozen to April 2031\nexport const RESIDENCE_BAND = 175_000;\nexport const TAPER_FROM = 2_000_000; // £1 lost for every £2 over\nexport const RELIEF_ALLOWANCE = 2_500_000; // 100% APR and BPR, then 50%\nexport const PENSIONS_FROM = \"2027-04-06\";\n\nexport function residenceBand(estate: number, home: number, toDescendants: boolean, transferredPct = 0): number {\n  if (!toDescendants) return 0;\n  const max = RESIDENCE_BAND * (1 + transferredPct / 100);\n  const tapered = Math.max(0, max - Math.max(0, estate - TAPER_FROM) / 2);\n  return Math.min(tapered, home);\n}\n\nexport function reliefOn(qualifying: number, allowanceLeft = RELIEF_ALLOWANCE): number {\n  const full = Math.min(qualifying, allowanceLeft);\n  return full + (qualifying - full) * 0.5;\n}\n\nexport function estateOf(c: ClientEstate, dateOfDeath: string): number {\n  const pension = dateOfDeath >= PENSIONS_FROM ? c.pensionDc : 0;\n  return c.residence + c.investments + pension + c.aimBpr + c.farmlandApr;\n}\n\nexport const rateFor = (charityShareOfBaseline: number) => (charityShareOfBaseline >= 0.1 ? 0.36 : 0.4);\n",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "src/engine/iht.ts"
+                  }
+                },
+                "filename": {
+                  "value": "src/engine/iht.ts",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "tool_0012"
+                  }
+                }
+              }
+            },
+            {
+              "key": "engine-1.4",
+              "kind": "command",
+              "role": "came_back",
+              "order": 4,
+              "command": {
+                "text": {
+                  "value": "npx tsc --noEmit",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "tool_0015"
+                  }
+                },
+                "requested_by": "harness",
+                "harness": "claude-code",
+                "where": "project root",
+                "end": {
+                  "kind": "exit",
+                  "code": 0
+                },
+                "duration_ms": 3100
+              }
+            },
+            {
+              "key": "engine-1.5",
+              "kind": "command",
+              "role": "came_back",
+              "order": 5,
+              "command": {
+                "text": {
+                  "value": "npx vitest run tests/iht.test.ts",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "tool_0018"
+                  }
+                },
+                "requested_by": "harness",
+                "harness": "claude-code",
+                "where": "project root",
+                "end": {
+                  "kind": "exit",
+                  "code": 1
+                },
+                "duration_ms": 1900,
+                "output": {
+                  "text": {
+                    "value": "FAIL tests/iht.test.ts > residenceBand > keeps a transferred band on second death\nexpected 175000 to be 350000",
+                    "source": "quoted",
+                    "source_ref": {
+                      "source_id": "src-engine-claude-code",
+                      "entry": "session.jsonl",
+                      "record_id": "tool_0018"
+                    }
+                  },
+                  "lines": 28
+                }
+              }
+            },
+            {
+              "key": "engine-1.6",
+              "kind": "command",
+              "role": "came_back",
+              "order": 6,
+              "command": {
+                "text": {
+                  "value": "npx vitest run tests/iht.test.ts",
+                  "source": "quoted",
+                  "source_ref": {
+                    "source_id": "src-engine-claude-code",
+                    "entry": "session.jsonl",
+                    "record_id": "tool_0022"
+                  }
+                },
+                "requested_by": "harness",
+                "harness": "claude-code",
+                "where": "project root",
+                "end": {
+                  "kind": "exit",
+                  "code": 0
+                },
+                "duration_ms": 1700
+              }
+            }
+          ],
+          "events": [
+            {
+              "kind": "breakage",
+              "text": {
+                "value": "The transferred residence band test failed on the first run and passed after the fix.",
+                "source": "ai_written"
+              }
+            }
+          ]
+        },
+        {
+          "key": "engine-2",
+          "kind": "check",
+          "text": {
+            "value": "Runs iht.ts over 40 estates worked by hand by the desk's tax specialist",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "passing": {
+              "value": "Every tax figure matches to the pound",
+              "source": "from_conversation"
+            },
+            "lastRun": {
+              "value": "2026-11-26",
+              "source": "from_conversation"
+            },
+            "cases": [
+              {
+                "value": "C-0147, death 1 May 2027: expected £2,575,800, got £2,575,800",
+                "source": "from_conversation"
+              },
+              {
+                "value": "C-0147, death 1 Dec 2026: expected £2,041,200, got £2,041,200",
+                "source": "from_conversation"
+              },
+              {
+                "value": "C-0212, farmland £3.2m: expected £2,062,000, got £2,062,000",
+                "source": "from_conversation"
+              },
+              {
+                "value": "C-0455, second death: expected £132,000, got £132,000",
+                "source": "from_conversation"
+              }
+            ]
+          },
+          "tried_with": [
+            "engine-1.6"
+          ],
+          "pieces": []
+        },
+        {
+          "key": "engine-3",
+          "kind": "prompt",
+          "model": {
+            "value": "Sonnet 5.5",
+            "source": "read_from_file",
+            "source_ref": {
+              "source_id": "src-engine-claude-code",
+              "entry": "session.jsonl",
+              "record_id": "msg_0050",
+              "json_pointer": "/model"
+            }
+          },
+          "text": {
+            "value": "Add property-based tests with fast-check: the residence band never rises as the estate grows; relief is never more than the qualifying value; moving a death across 6 April 2027 changes the estate by exactly the pension value.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-engine-claude-code",
+              "entry": "session.jsonl",
+              "record_id": "msg_0050"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "3 properties, 1,000 runs each, all pass.",
+              "source": "quoted",
+              "source_ref": {
+                "source_id": "src-engine-claude-code",
+                "entry": "session.jsonl",
+                "record_id": "msg_0063"
+              }
+            }
+          },
+          "pieces": []
+        }
+      ]
+    },
+    {
+      "key": "edges",
+      "title": {
+        "value": "Edge cases",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "cursor",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-edges-cursor",
+          "entry": "chat.json",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "GPT-5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-edges-cursor",
+          "entry": "chat.json",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-26",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-edges-cursor",
+          "entry": "chat.json",
+          "json_pointer": "/created_at"
+        }
+      },
+      "steps": [
+        {
+          "key": "edges-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Read src/engine/iht.ts. List the estates where a banker's rough sum goes wrong: an estate over £2.35m with one residence band, a second death with both bands transferred, a pension that pushes an estate past the taper, farmland over £2.5m with a spouse's unused allowance. Write each as a failing test first.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-edges-cursor",
+              "entry": "chat.json",
+              "record_id": "bubble-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "7 edge cases; 2 failed first (transferred residence band, the pension date) and pass now.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "edges-1.1",
+              "kind": "code",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "tests/edge-cases.test.ts",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-edges-cursor",
+                  "entry": "tests/edge-cases.test.ts"
+                }
+              },
+              "fields": {
+                "code": {
+                  "value": "// tests/edge-cases.test.ts\nit(\"loses the whole residence band at £2.35m with one band\", () => {\n  expect(residenceBand(2_350_000, 900_000, true)).toBe(0);\n});\nit(\"keeps a transferred residence band on second death\", () => {\n  expect(residenceBand(1_330_000, 780_000, true, 100)).toBe(350_000);\n});\nit(\"adds a pension only for deaths from 6 April 2027\", () => {\n  expect(estateOf(C0147, \"2027-04-05\")).toBe(7_550_000);\n  expect(estateOf(C0147, \"2027-04-06\")).toBe(9_200_000);\n});\n",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-edges-cursor",
+                    "entry": "tests/edge-cases.test.ts"
+                  }
+                },
+                "filename": {
+                  "value": "tests/edge-cases.test.ts",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-edges-cursor",
+                    "entry": "tests/edge-cases.test.ts"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "gifts",
+      "title": {
+        "value": "Gift timeline",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "codex",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-gifts-codex",
+          "entry": "rollout.jsonl",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "GPT-5.3-Codex",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-gifts-codex",
+          "entry": "rollout.jsonl",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-26",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-gifts-codex",
+          "entry": "rollout.jsonl",
+          "json_pointer": "/created_at"
+        }
+      },
+      "steps": [
+        {
+          "key": "gifts-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Write src/engine/gifts.ts: taperFactor for 3 to 7 years, the £3,000 annual exemption with one year carried forward, and a timeline for each client in gift-ledger.csv showing when each gift falls out of the estate.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-gifts-codex",
+              "entry": "rollout.jsonl",
+              "record_id": "turn-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "gifts.ts with taper bands and the exemption; 612 gifts placed on 238 timelines.",
+              "source": "ai_written"
+            }
+          },
+          "pieces": [
+            {
+              "key": "gifts-1.1",
+              "kind": "code",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "src/engine/gifts.ts",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-gifts-codex",
+                  "entry": "src/engine/gifts.ts"
+                }
+              },
+              "fields": {
+                "code": {
+                  "value": "// src/engine/gifts.ts: gifts in the seven years before death\nconst BANDS: [years: number, chargeable: number][] = [\n  [3, 1.0], // 40%\n  [4, 0.8], // 32%\n  [5, 0.6], // 24%\n  [6, 0.4], // 16%\n  [7, 0.2], //  8%\n];\n\nexport function taperFactor(yearsBeforeDeath: number): number {\n  for (const [upTo, factor] of BANDS) if (yearsBeforeDeath < upTo) return factor;\n  return 0;\n}\n\nexport function annualExemption(gifts: Gift[], taxYear: string): number {\n  const used = gifts.filter((g) => g.taxYear === taxYear).reduce((s, g) => s + g.amount, 0);\n  return Math.max(0, 3_000 - used);\n}\n",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-gifts-codex",
+                    "entry": "src/engine/gifts.ts"
+                  }
+                },
+                "filename": {
+                  "value": "src/engine/gifts.ts",
+                  "source": "read_from_file",
+                  "source_ref": {
+                    "source_id": "src-gifts-codex",
+                    "entry": "src/engine/gifts.ts"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "artifact",
+      "title": {
+        "value": "The artifact",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-artifact-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "Sonnet 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-artifact-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-11-27",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-artifact-claude",
+          "entry": "conversations.json",
+          "json_pointer": "/created_at"
+        }
+      },
+      "setup": [
+        {
+          "key": "artifact-setup-1",
+          "kind": "mcp",
+          "name": {
+            "value": "Microsoft 365",
+            "source": "from_conversation"
+          },
+          "state": "called",
+          "content": {
+            "value": "Save the printed summary as a PDF to the desk's client folder",
+            "source": "from_conversation"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "key": "artifact-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.",
+            "source": "quoted",
+            "source_ref": {
+              "source_id": "src-artifact-claude",
+              "entry": "conversations.json",
+              "record_id": "msg-1"
+            }
+          },
+          "fields": {
+            "response": {
+              "value": "Built the artifact: two columns, a waterfall chart, the pension toggle and a one-page print view.",
+              "source": "ai_written"
+            },
+            "variables": [
+              {
+                "value": "client ref: the desk's reference, never a name",
+                "source": "from_conversation"
+              }
+            ]
+          },
+          "pieces": [
+            {
+              "key": "artifact-1.1",
+              "kind": "file",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "iht-desk-calculator.html",
+                "source": "read_from_file",
+                "source_ref": {
+                  "source_id": "src-artifact-claude",
+                  "entry": "iht-desk-calculator.html"
+                }
+              },
+              "fields": {
+                "file": {
+                  "value": "The artifact, as published",
+                  "source": "ai_written"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "chart",
+      "title": {
+        "value": "Chart style",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "chatgpt",
+        "source": "from_conversation"
+      },
+      "model": {
+        "value": "GPT Image 2",
+        "source": "from_conversation"
+      },
+      "date": {
+        "value": "2026-11-27",
+        "source": "from_conversation"
+      },
+      "steps": [
+        {
+          "key": "chart-1",
+          "kind": "prompt",
+          "text": {
+            "value": "Draw a waterfall chart style for an estate summary: gross estate, reliefs, nil-rate band, residence band, charity, tax. Navy and stone on white, large numerals, no gradients, labels in sentence case.",
+            "source": "rebuilt"
+          },
+          "fields": {
+            "response": {
+              "value": "Four versions; the third chosen.",
+              "source": "from_conversation"
+            }
+          },
+          "pieces": [
+            {
+              "key": "chart-1.1",
+              "kind": "file",
+              "role": "came_back",
+              "order": 1,
+              "name": {
+                "value": "waterfall-style-3.png",
+                "source": "from_conversation"
+              },
+              "fields": {
+                "file": {
+                  "value": "The chosen chart style",
+                  "source": "from_conversation"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rollout",
+      "title": {
+        "value": "Letters and review",
+        "source": "from_conversation"
+      },
+      "harness": {
+        "value": "claude-code",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rollout-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/client"
+        }
+      },
+      "model": {
+        "value": "Haiku 5.5",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rollout-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/model"
+        }
+      },
+      "date": {
+        "value": "2026-12-01",
+        "source": "read_from_file",
+        "source_ref": {
+          "source_id": "src-rollout-claude-code",
+          "entry": "session.jsonl",
+          "json_pointer": "/created_at"
+        }
+      },
+      "pieces": [
+        {
+          "key": "rollout-agent",
+          "kind": "agent",
+          "role": "came_back",
+          "order": null,
+          "producing_step": "not_recorded",
+          "name": {
+            "value": "Estate letter drafter",
+            "source": "read_from_file",
+            "source_ref": {
+              "source_id": "src-rollout-claude-code",
+              "entry": ".claude/agents/letter-drafter.md"
+            }
+          },
+          "fields": {
+            "model": {
+              "value": "Haiku 5.5",
+              "source": "read_from_file",
+              "source_ref": {
+                "source_id": "src-rollout-claude-code",
+                "entry": ".claude/agents/letter-drafter.md",
+                "json_pointer": "/model"
+              }
+            },
+            "instructions": {
+              "value": "When a calculation is saved, draft a one-page letter that explains the figures to the client in plain English, lists each assumption, and ends with the line the compliance team requires. Never recommend an action.",
+              "source": "read_from_file",
+              "source_ref": {
+                "source_id": "src-rollout-claude-code",
+                "entry": ".claude/agents/letter-drafter.md"
+              }
+            },
+            "starts": {
+              "value": "When a calculation is saved in the calculator",
+              "source": "from_conversation"
+            }
+          }
+        },
+        {
+          "key": "rollout-decision",
+          "kind": "decision",
+          "role": "came_back",
+          "order": null,
+          "producing_step": "not_recorded",
+          "name": {
+            "value": "Who reviews this estate",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "questions": [
+              {
+                "value": "Who must review this estate before it goes to the client?",
+                "source": "from_conversation"
+              }
+            ],
+            "provider": {
+              "value": "Anthropic",
+              "source": "from_conversation"
+            },
+            "version": {
+              "value": "Haiku 5.5",
+              "source": "from_conversation"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "key": "rollout-1",
+          "kind": "check",
+          "text": {
+            "value": "Twelve draft letters from the agent",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "passing": {
+              "value": "Each has the required line, no recommendation, every figure sourced",
+              "source": "from_conversation"
+            },
+            "lastRun": {
+              "value": "2026-12-01",
+              "source": "from_conversation"
+            }
+          },
+          "pieces": []
+        },
+        {
+          "key": "rollout-2",
+          "kind": "manual",
+          "text": {
+            "value": "Book thirty minutes with the tax specialist\nWalk through the 40 worked cases\nSign off the letter wording\nRecord the sign-off in the desk log",
+            "source": "from_conversation"
+          },
+          "fields": {
+            "where": {
+              "value": "Microsoft Teams",
+              "source": "from_conversation"
+            }
+          },
+          "pieces": []
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": "rules-1.1",
+      "to": "data-1"
+    },
+    {
+      "from": "rules-1.1",
+      "to": "engine-1"
+    },
+    {
+      "from": "data-1.3",
+      "to": "engine-1"
+    },
+    {
+      "from": "engine-1.3",
+      "to": "engine-2"
+    },
+    {
+      "from": "engine-1.3",
+      "to": "engine-3"
+    },
+    {
+      "from": "engine-1.3",
+      "to": "edges-1"
+    },
+    {
+      "from": "data-1.3",
+      "to": "gifts-1"
+    },
+    {
+      "from": "engine-1.3",
+      "to": "gifts-1"
+    },
+    {
+      "from": "engine-1.3",
+      "to": "artifact-1"
+    },
+    {
+      "from": "gifts-1.1",
+      "to": "artifact-1"
+    },
+    {
+      "from": "edges-1.1",
+      "to": "artifact-1"
+    },
+    {
+      "from": "artifact-1.1",
+      "to": "rollout-agent"
+    },
+    {
+      "from": "rollout-agent",
+      "to": "rollout-1"
+    }
+  ],
+  "classification": {
+    "built": [
+      {
+        "value": "AI feature in a product",
+        "source": "ai_written"
+      }
+    ],
+    "method": [
+      {
+        "value": "Chat assistant",
+        "source": "ai_written"
+      },
+      {
+        "value": "AI coding agent",
+        "source": "ai_written"
+      }
+    ],
+    "autonomy": {
+      "value": "AI suggests and you approve",
+      "source": "ai_written"
+    },
+    "stack": [
+      {
+        "value": "Gemini",
+        "source": "ai_written"
+      },
+      {
+        "value": "Claude",
+        "source": "ai_written"
+      },
+      {
+        "value": "Claude Code",
+        "source": "ai_written"
+      },
+      {
+        "value": "Cursor",
+        "source": "ai_written"
+      },
+      {
+        "value": "Codex",
+        "source": "ai_written"
+      },
+      {
+        "value": "ChatGPT",
+        "source": "ai_written"
+      },
+      {
+        "value": "TypeScript",
+        "source": "ai_written"
+      },
+      {
+        "value": "Microsoft 365",
+        "source": "ai_written"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "where": "chart-1",
+      "text": {
+        "value": "The ChatGPT conversation for the chart style was not exported, so its prompt is rebuilt from memory.",
+        "source": "from_conversation"
+      }
+    },
+    {
+      "where": "rollout-agent",
+      "text": {
+        "value": "The session log does not say which step set up the letter drafter or the reviewer decision.",
+        "source": "from_conversation"
+      }
+    }
+  ]
+}
