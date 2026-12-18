@@ -107,7 +107,8 @@ describe("the logos the pack has (BP-05, README Decision 10)", () => {
   it("ships a file for every key, and ModelMark draws each one", () => {
     for (const key of LOGO_KEYS) {
       if (key === "mail") continue;
-      const file = [`node_modules/@lobehub/icons-static-svg/icons/${key}.svg`, `src/assets/tool-logos/${key}.svg`].find((path) => existsSync(path));
+      /* LG-01: a one-colour file in `tool-logos/` is named `<key>-mono.svg`. */
+      const file = [`node_modules/@lobehub/icons-static-svg/icons/${key}.svg`, `src/assets/tool-logos/${key}.svg`, `src/assets/tool-logos/${key}-mono.svg`].find((path) => existsSync(path));
       expect(file, key).toBeDefined();
       const { container } = render(<ModelMark mark={key} size={20} />);
       expect(container.querySelector(`[data-mark="${key}"]`), key).not.toBeNull();
@@ -135,7 +136,7 @@ describe("the logos the pack has (BP-05, README Decision 10)", () => {
     const minimax = MODEL_VERSIONS.filter((version) => version.lab === "MiniMax");
     expect(minimax.length).toBeGreaterThan(0);
     for (const version of minimax) expect(markFor({ model: version.name }), version.name).toBe("minimax-color");
-    expect(LOGO_KEYS).not.toContain("langchain-color");
+    /* LG-01 adds `langchain-color` for LangChain itself (logos.csv); which rows take it is LG-02's. */
     expect(LOGO_KEYS).not.toContain("chatglm-color");
     expect(LOGO_KEYS).not.toContain("hailuo-color");
   });

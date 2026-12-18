@@ -182,7 +182,7 @@ Qdrant,Classification: data-storage,add,,qdrant-icon,qdrant-icon.svg,"gilbarbara
 Qwen,Classification: models; Upload page (old picker),add,,qwen-color,Lobe pack: qwen-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 R,Classification: languages,add,,r-lang,r-lang.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Rails,Classification: frameworks,add,,rubyonrails,rubyonrails-mono.svg,"Simple Icons via @iconify-json/simple-icons, CC0, one colour",
-Raspberry Pi,Classification: applications,add,,raspberry-pi,raspberry-pi.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
+Raspberry Pi,Classification: applications,missing,,,,,removed after LG-01 at the product owner's request: the full-colour mark did not suit Dusk
 React,Classification: frameworks,add,,react,react.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 React Native,Classification: frameworks,add,,react,react.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Redis,Classification: data-storage,add,,redis,redis.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
