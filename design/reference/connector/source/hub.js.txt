@@ -1,0 +1,50 @@
+(function(){
+const T='font-family:var(--font-ui,Geist,system-ui,sans-serif);';
+const h1=(t)=>`<h1 style="margin:0;${T}font-size:20px;font-weight:600;line-height:24px;letter-spacing:-.01em;color:var(--text)">${t}</h1>`;
+const h2=(t)=>`<h2 style="margin:0;${T}font-size:20px;font-weight:600;line-height:24px;color:var(--text)">${t}</h2>`;
+const btn=(t,primary)=>`<span data-ui="button" style="box-sizing:border-box;height:32px;padding:0 14px;border-radius:var(--r-control);${primary?'color:var(--on-brand-accent);background:var(--brand-accent)':'color:var(--text);background:var(--control)'};${T}font-size:13px;font-weight:500;display:inline-flex;align-items:center;white-space:nowrap">${t}</span>`;
+const chip=(t)=>`<span style="display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;background:var(--control);color:var(--text2);font-size:12px;white-space:nowrap">${t}</span>`;
+const sec=(inner,pad='16px 0 20px')=>`<section style="background:var(--surface);border-radius:12px;overflow:clip;min-width:0;box-sizing:border-box;padding:${pad}">${inner}</section>`;
+const head=(l,r='')=>`<header style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px 8px;min-height:40px">${l}${r}</header>`;
+const sub='color:var(--label);font-size:13px;line-height:16px';
+const groups=[
+ ['Inheritance tax calculator',['Claude Code · 3','Cursor · 1','ChatGPT export · 1'],'Same repo iht-desk · 4 files in common','26 Nov to today'],
+ ['Invoices to Sheets',['n8n workflow · 1','Claude · 2'],'invoices.pdf in all three','9 to 12 Dec'],
+ ['Dance studio bookings',['Lovable code · 1','Cursor · 1'],'Same repo dance-studio','14 Dec']];
+const groupCard=(g,i)=>`<li style="list-style:none;margin:0 16px 8px;padding:14px 16px;border-radius:var(--r-card);border:1px solid var(--control)">
+ <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start"><div style="min-width:0"><div style="font-size:15px;font-weight:600;line-height:20px">${g[0]}</div><div style="${sub};margin-top:2px">${g[2]} · ${g[3]}</div></div><div style="display:flex;gap:8px">${btn('Compose here',i===0)}${btn('Ask your AI')}</div></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${g[1].map(chip).join('')}</div></li>`;
+const src=[
+ ['Claude Code','Build the IHT calculator engine','iht-desk','Session file','2 h ago','Inheritance tax calculator'],
+ ['Claude Code','Fix the residence band taper','iht-desk','Session file','yesterday','Inheritance tax calculator'],
+ ['Cursor','Gift timeline chart','iht-desk','Connector','2 days ago','Inheritance tax calculator'],
+ ['ChatGPT','Rules research, 2026/27 bands','conversations.json','Export','3 days ago','Inheritance tax calculator'],
+ ['Claude','Invoice fields to extract','Claude chat','Connector','6 days ago','Invoices to Sheets'],
+ ['n8n','Invoices to Sheets.json','workflow file','File','9 Dec','Invoices to Sheets'],
+ ['Codex','Add dark mode','portfolio','Session file','2 Dec','Not in a build']];
+const row=(r)=>`<li style="list-style:none;padding:0 8px"><div style="display:grid;grid-template-columns:120px minmax(0,1fr) 120px 110px;column-gap:16px;align-items:center;min-height:56px;padding:0 8px;border-radius:var(--r-card)">
+ <span style="font-size:13px;font-weight:600">${r[0]}</span>
+ <span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r[1]}</span><span style="${sub}">${r[2]} · ${r[5]}</span></span>
+ <span style="${sub}">${r[3]}</span><span style="${sub};text-align:right">${r[4]}</span></div></li>`;
+const left=sec(head(h1('1 draft'),btn('New build',true))+`<a style="display:flex;align-items:center;min-height:48px;margin:0 16px 8px;padding:0 16px;border-radius:var(--r-card);border:1px dashed var(--label);color:var(--text2);font-size:13px">Drop a session here to start a build</a><ul style="margin:0;padding:0"><li style="list-style:none;padding:0 8px"><div style="display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;padding:0 8px"><span style="font-size:15px;font-weight:600">Inheritance tax desk calculator</span><span style="${sub}">6 sessions · edited 3w ago</span></div></li></ul>`)
+ +sec(head(h2('3 builds found in your sources'))+`<p style="margin:0 16px 12px;${sub}">Grouped by shared repos, files and projects. Nothing is built until you choose.</p><ul style="margin:0;padding:0">${groups.map(groupCard).join('')}</ul>`)
+ +sec(head(h2('14 sources'),`<span style="display:flex;gap:6px">${chip('All tools')}${chip('Not in a build · 3')}</span>`)+`<ul style="margin:0;padding:0">${src.map(row).join('')}</ul><p style="margin:8px 16px 0;${sub}">Show 7 more</p>`);
+const tools=[['Claude Code','Sent 2 h ago','Send · read'],['Claude','Sent 6 days ago','Send · read · prepare'],['Cursor','Sent 2 days ago','Send'],['ChatGPT','File drops only','—'],['Codex','Sent 2 Dec','Send']];
+const right=`<aside style="background:var(--surface);border-radius:12px;overflow:clip;min-width:0;box-sizing:border-box;padding:16px 0;display:flex;flex-direction:column;gap:24px">
+ <section>${head(h2('4 connected tools'))}<ul style="margin:0;padding:0 8px">${tools.filter(t=>t[0]!=='ChatGPT').map(t=>`<li style="list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:52px;padding:0 8px"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">${t[0]}</span><span style="${sub}">${t[1]} · ${t[2]}</span></span><span style="${sub}">Manage</span></li>`).join('')}</ul><div style="padding:4px 16px 0">${btn('Connect a tool')}</div></section>
+ <section>${head(h2('2 reads today'))}<ul style="margin:0;padding:0 16px;display:flex;flex-direction:column;gap:10px">${[['Claude read 3 sources','14:02 · Inheritance tax calculator'],['Claude Code read 1 source','11:40 · Fix the residence band taper']].map(r=>`<li style="list-style:none"><div style="font-size:13px;font-weight:600">${r[0]}</div><div style="${sub}">${r[1]}</div></li>`).join('')}</ul></section>
+ <section>${head(h2('Kept until you delete'))}<p style="margin:0 16px;${sub}">Sources are stored with keys and passwords removed. Raw files are deleted after 7 days. Only your connected tools can read them, and only with your permission.</p></section></aside>`;
+window.HUB=()=>{const v=document.querySelector('[data-testid="drafts-view"]');v.innerHTML=`<div style="display:flex;flex-direction:column;gap:8px;min-width:0">${left}</div>`+right;};
+// group panel
+window.HUBPANEL=()=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;justify-content:flex-end';
+ const items=[['Claude Code','Build the IHT calculator engine','186 turns · 2 subagents · 12 tool outputs','26 Nov'],['ChatGPT export','Rules research, 2026/27 bands','34 messages · 2 branches','27 Nov'],['Claude Code','Fix the residence band taper','41 turns','yesterday'],['Cursor','Gift timeline chart','22 turns · tool calls not in export','2 days ago'],['Claude Code','Edge-case tests','58 turns · 38 tests run','2 h ago']];
+ ov.innerHTML=`<div style="width:560px;height:100%;background:var(--surface);${T}color:var(--text);padding:20px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:auto">
+ <div>${h1('Inheritance tax calculator')}<div style="${sub};margin-top:4px">5 sources from 3 tools · 26 Nov to today</div></div>
+ <div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:13px;font-weight:600">Why these belong together</div><div style="${sub}">Same repo iht-desk · engine/iht.ts and estates-clean.csv appear in four of them · ChatGPT research named in the first Claude Code prompt</div></div>
+ <ol style="margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${items.map((s,i)=>`<li style="list-style:none;display:grid;grid-template-columns:24px 1fr auto;gap:12px;padding:8px 12px;border-radius:var(--r-card);background:var(--control)"><span style="${sub}">${i+1}</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--text2)">${s[0]}</span><span style="font-size:15px;font-weight:600">${s[1]}</span><span style="${sub}">${s[2]}</span></span><span style="${sub}">${s[3]}</span></li>`).join('')}</ol>
+ <div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:13px;font-weight:600">Missing</div><div style="${sub}">How the chart in source 4 reached the calculator · Cursor's export left out tool calls</div></div>
+ <div style="display:flex;flex-direction:column;gap:10px;padding-top:8px;border-top:1px solid var(--control)"><div style="font-size:13px;font-weight:600">Ask your AI</div><div style="padding:10px 12px;border-radius:var(--r-control);background:var(--control);font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:18px;color:var(--text2)">Compose a build from my "Inheritance tax calculator" sources on OpenBuilds. Quote prompts from the sources, and list what's missing.</div>
+ <div style="display:flex;gap:8px">${btn('Open in Claude',true)}${btn('Open in ChatGPT')}${btn('Copy')}</div></div>
+ <div style="display:flex;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--control)">${btn('Compose here')}${btn('Send raw to a draft')}</div></div>`;
+ document.body.appendChild(ov);};
+})();
