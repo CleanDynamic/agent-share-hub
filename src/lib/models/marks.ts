@@ -24,7 +24,8 @@ const loose = (raw: string | null | undefined): string =>
   typeof raw === "string" ? raw.trim().toLowerCase().replace(/[\s_-]+/g, " ") : "";
 
 /** A model is shown with its maker's product mark, not the company's. Where the pack has no file for the product, the company's own
-    mark (BP-05), never a different product's: GLM has none, so Z.ai; marks go by lab, so MiniMax's Hailuo shows MiniMax. */
+    mark (BP-05), never a different product's: GLM has none, so Z.ai; marks go by lab, so MiniMax's Hailuo shows MiniMax.
+    LG-02: Alibaba's models show Alibaba's own mark, not Qwen's; TypeSafe's show TypeSafe's. Base44 has none (logos.csv: missing). */
 const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Anthropic: "claude-color",
   OpenAI: "openai",
@@ -32,7 +33,7 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   xAI: "grok",
   DeepSeek: "deepseek-color",
   Meta: "meta-color",
-  TypeSafe: null,
+  TypeSafe: "typesafeai",
   Moonshot: "kimi-color",
   "Z.ai": "zai",
   NVIDIA: "nvidia-color",
@@ -46,7 +47,7 @@ const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   Suno: "suno",
   ElevenLabs: "elevenlabs",
   ByteDance: "bytedance-color",
-  Alibaba: "qwen-color",
+  Alibaba: "alibaba-color",
   MiniMax: "minimax-color",
   "Black Forest Labs": "flux",
   Ideogram: "ideogram",
@@ -74,6 +75,7 @@ const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
   nvidia: "nvidia-color",
   bytedance: "bytedance-color",
   alibaba: "alibaba-color",
+  typesafe: "typesafeai",
   minimax: "minimax-color",
   "black forest labs": "bfl",
   ideogram: "ideogram",
