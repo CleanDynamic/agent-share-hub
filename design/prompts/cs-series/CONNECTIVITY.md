@@ -72,7 +72,7 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Model | The model used: Sonnet 5.5, Opus 5.5 |
 | Tool | Something a model called: a search, a file write, an MCP server |
 | Output | What a step produced: text, an image, a file, a link |
-| Result | What the whole build made. One per build |
+| Result | What the whole build made. A build can make more than one; the builder marks one as main |
 
 ### Step windows (WD series)
 
@@ -91,6 +91,34 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Whole file, Part of a file, Changes to a file, Not sure | What a piece of code is | |
 | Changes, Resulting code | The difference from the earlier version, and this version in full | Diff (on screen) |
 | Changed after the AI wrote it? | Whether made code was edited before use: Used without changes, Changed by a person, Changed with more AI help, Changed by a person and AI, Not sure | Edited by me |
+
+### Classification (CL series)
+
+The words below replace the old ones, on screen and in prompts.
+
+| Today | Becomes |
+| --- | --- |
+| Field | Subject |
+| What was built | Result |
+| Setting | Use context (with Audience, Research context and Organisation type) |
+| Role of AI | AI to make it, and AI when used |
+| Modality | Inputs and outputs |
+| Build method | How it was built |
+| Autonomy | Actions without approval |
+| Tools and stack | Tools |
+| Data handled | Information |
+| Human oversight | Review |
+| Age suitability | Content notices |
+| Skill needed | Code changes, and Setup |
+| Cost to run, Cost to use | Paid service |
+| Regulated area | Sensitive use |
+| Facets shown | Labels shown |
+| Classification (the filters group) | About the build |
+
+How classification reads:
+- **Every label says what it describes and where it came from.** What it describes is one of Made with (how the work was made), Result (what was made and how it behaves when used) or To rebuild (what a reader needs). Where it came from is You said, From n steps, Corrected or From the file.
+- **Missing is never no.** A rule that can't tell gives no value. "No review", "No code changes needed" or "No paid service required" is only ever the builder's answer, or the result of a complete route the builder confirmed.
+- **An answer has four states, never values in a list:** Not recorded (nobody said), Unknown (the builder said they don't know), Not applicable, Not shared.
 
 ### People and actions
 
