@@ -1,4 +1,4 @@
-// CM-01: the migration that drops dislikes, ratings and the reward columns, read as text. Written, not applied: Miles applies it.
+// CM-01: the migration that retires dislikes, ratings and the reward columns, read as text. Written, not applied: Miles applies it.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -10,26 +10,22 @@ const at = (needle: RegExp) => code.search(needle);
 describe("the CM-01 migration", () => {
   it("exists", () => expect(file).toBeTruthy());
 
-  it("drops the columns, the function and the table, each only if present, with no CASCADE", () => {
-    for (const drop of [
-      /ALTER TABLE public\.openbuild_posts DROP COLUMN IF EXISTS reward_gbp;/,
-      /ALTER TABLE public\.openbuild_posts DROP COLUMN IF EXISTS closes_at;/,
-      /ALTER TABLE public\.spaces\s+DROP COLUMN IF EXISTS rewards_allowed;/,
-      /DROP FUNCTION IF EXISTS public\.post_spaces_allow_rewards\(uuid\);/,
-      /DROP TABLE IF EXISTS public\.post_reactions;/,
-    ]) expect(code).toMatch(drop);
+  it("drops the rewards function and closes post_reactions, but removes no column or table, with no CASCADE", () => {
+    expect(code).toMatch(/DROP FUNCTION IF EXISTS public\.post_spaces_allow_rewards\(uuid\);/);
+    expect(code).toMatch(/REVOKE ALL ON public\.post_reactions FROM anon, authenticated;/);
+    expect(code).not.toMatch(/DROP\s+COLUMN|DROP\s+TABLE/i);
     expect(code).not.toMatch(/CASCADE/i);
     expect(code).not.toContain("openbuild_spaces");
   });
 
-  it("recreates everything that names the columns before it drops them", () => {
-    const firstDrop = at(/DROP COLUMN IF EXISTS reward_gbp/);
+  it("recreates everything that names the columns before it closes post_reactions", () => {
+    const end = at(/REVOKE ALL ON public\.post_reactions/);
     expect(at(/CREATE OR REPLACE FUNCTION public\.create_post\(p jsonb\)/)).toBeGreaterThan(-1);
-    expect(at(/CREATE OR REPLACE FUNCTION public\.create_post\(p jsonb\)/)).toBeLessThan(firstDrop);
-    expect(at(/posts_guard_update/)).toBeLessThan(firstDrop);
-    expect(at(/CREATE POLICY "Authors edit, owners and moderators pin and hide"/)).toBeLessThan(firstDrop);
-    expect(at(/CREATE POLICY "Authors put their root post in a space"/)).toBeLessThan(firstDrop);
-    expect(at(/get_build_feed/)).toBeLessThan(firstDrop);
+    expect(at(/CREATE OR REPLACE FUNCTION public\.create_post\(p jsonb\)/)).toBeLessThan(end);
+    expect(at(/posts_guard_update/)).toBeLessThan(end);
+    expect(at(/CREATE POLICY "Authors edit, owners and moderators pin and hide"/)).toBeLessThan(end);
+    expect(at(/CREATE POLICY "Authors put their root post in a space"/)).toBeLessThan(end);
+    expect(at(/get_build_feed/)).toBeLessThan(end);
     expect(at(/DROP FUNCTION IF EXISTS public\.post_spaces_allow_rewards/)).toBeGreaterThan(at(/CREATE POLICY "Authors edit/));
   });
 
