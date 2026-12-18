@@ -90,10 +90,16 @@ beforeEach(() => {
 });
 
 describe("REPORT_REASONS", () => {
-  it("offers four reasons until the migration is applied, most likely first and Something else last", () => {
-    expect(REPORT_PRIVATE_READY).toBe(false);
-    expect(REPORT_REASONS.map((reason) => reason.label)).toEqual(["Spam", "Harmful", "Not theirs", "Something else"]);
-    expect(REPORT_REASONS.map((reason) => reason.value)).toEqual(["spam", "harmful", "stolen", "other"]);
+  it("offers five reasons now the migration is applied, most likely first and Something else last", () => {
+    expect(REPORT_PRIVATE_READY).toBe(true);
+    expect(REPORT_REASONS.map((reason) => reason.label)).toEqual([
+      "Spam",
+      "Shows a key or personal details",
+      "Harmful",
+      "Not theirs",
+      "Something else",
+    ]);
+    expect(REPORT_REASONS.map((reason) => reason.value)).toEqual(["spam", "private", "harmful", "stolen", "other"]);
     expect(REPORT_NOTE_MAX).toBe(500);
   });
 
@@ -158,10 +164,14 @@ describe("reportTarget", () => {
     expect(requests()).toHaveLength(0);
   });
 
-  it("FX-02: refuses a reason that is not offered, broken always and private until the migration is applied", async () => {
+  it("FX-02: refuses broken, which is no longer offered, before any request", async () => {
     await expect(reportTarget({ targetType: "build", targetId: "build-1", reason: "broken" })).rejects.toMatchObject({ kind: "invalid" });
-    await expect(reportTarget({ targetType: "build", targetId: "build-1", reason: "private" })).rejects.toMatchObject({ kind: "invalid" });
     expect(requests()).toHaveLength(0);
+  });
+
+  it("FX-02: files private now the migration is applied", async () => {
+    await reportTarget({ targetType: "build", targetId: "build-1", reason: "private", note: "In step 3's prompt." });
+    expect(callOf("content_reports", "insert")?.args[0]).toMatchObject({ reason: "private", note: "In step 3's prompt." });
   });
 
   it("asks nothing of a signed-out reader and says no access", async () => {
