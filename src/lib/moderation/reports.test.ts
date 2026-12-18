@@ -51,7 +51,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import {
   REPORT_NOTE_MAX,
+  REPORT_PRIVATE_READY,
   REPORT_REASONS,
+  REPORT_REASON_LABELS,
+  offeredReportReasons,
   isBuildHidden,
   listOpenReports,
   reportTarget,
@@ -86,16 +89,29 @@ beforeEach(() => {
 });
 
 describe("REPORT_REASONS", () => {
-  it("offers five reasons, most likely first and Something else last", () => {
-    expect(REPORT_REASONS.map((reason) => reason.label)).toEqual([
+  it("offers four reasons until the migration is applied, most likely first and Something else last", () => {
+    expect(REPORT_PRIVATE_READY).toBe(false);
+    expect(REPORT_REASONS.map((reason) => reason.label)).toEqual(["Spam", "Harmful", "Not theirs", "Something else"]);
+    expect(REPORT_REASONS.map((reason) => reason.value)).toEqual(["spam", "harmful", "stolen", "other"]);
+    expect(REPORT_NOTE_MAX).toBe(500);
+  });
+
+  it("FX-02: offers five once the database accepts private, in order", () => {
+    expect(offeredReportReasons(false).map((reason) => reason.value)).toEqual(["spam", "harmful", "stolen", "other"]);
+    expect(offeredReportReasons(true).map((reason) => reason.label)).toEqual([
       "Spam",
-      "Doesn't work",
+      "Shows a key or personal details",
       "Harmful",
       "Not theirs",
       "Something else",
     ]);
-    expect(REPORT_REASONS.map((reason) => reason.value)).toEqual(["spam", "broken", "harmful", "stolen", "other"]);
-    expect(REPORT_NOTE_MAX).toBe(500);
+    expect(offeredReportReasons(true).map((reason) => reason.value)).toEqual(["spam", "private", "harmful", "stolen", "other"]);
+  });
+
+  it("FX-02: never offers broken, and labels all six stored values", () => {
+    for (const ready of [false, true]) expect(offeredReportReasons(ready).some((reason) => reason.value === "broken")).toBe(false);
+    expect(Object.keys(REPORT_REASON_LABELS).sort()).toEqual(["broken", "harmful", "other", "private", "spam", "stolen"]);
+    expect(REPORT_REASON_LABELS.broken).toBe("Doesn't work (no longer offered)");
   });
 });
 
@@ -132,6 +148,12 @@ describe("reportTarget", () => {
     await expect(
       reportTarget({ targetType: "build", targetId: "build-1", reason: "other", note: "x".repeat(501) }),
     ).rejects.toMatchObject({ kind: "invalid" });
+    expect(requests()).toHaveLength(0);
+  });
+
+  it("FX-02: refuses a reason that is not offered, broken always and private until the migration is applied", async () => {
+    await expect(reportTarget({ targetType: "build", targetId: "build-1", reason: "broken" })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(reportTarget({ targetType: "build", targetId: "build-1", reason: "private" })).rejects.toMatchObject({ kind: "invalid" });
     expect(requests()).toHaveLength(0);
   });
 

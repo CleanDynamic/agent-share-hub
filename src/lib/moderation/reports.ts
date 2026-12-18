@@ -1,7 +1,7 @@
 // Reporting a build, a comment or (UX-09 P8) a topic or a reply, and the admin's queue of reports (RC-P17b).
 //
 // A report is one content_reports row per (target, reporter): a build or a
-// comment, a reason from five, an optional note of at most 500 characters. The
+// comment, a reason from those offered, an optional note of at most 500 characters. The
 // reader files it and reads back only their own; admins read every one, and a
 // report closes only through resolve_report, which hides the target or does not
 // (20261001190000_rc_reports.sql).
@@ -27,16 +27,31 @@ import {
 
 /** UX-09 P8: `openbuild_post` is a topic or a reply (openbuild_posts), reported to the site's moderation, not the space's. */
 export type ReportTargetType = "build" | "comment" | "openbuild_post";
-export type ReportReason = "spam" | "broken" | "harmful" | "stolen" | "other";
+/** FX-02: `broken` ("Doesn't work") is a stored value that is read but never offered; the site makes no claim that a build works. */
+export type ReportReason = "spam" | "broken" | "harmful" | "stolen" | "private" | "other";
 
-/** The five reasons, most likely first and "Something else" last ⟦hicks-law › Budgets: dialog⟧. */
-export const REPORT_REASONS: ReadonlyArray<{ value: ReportReason; label: string }> = [
-  { value: "spam", label: "Spam" },
-  { value: "broken", label: "Doesn't work" },
-  { value: "harmful", label: "Harmful" },
-  { value: "stolen", label: "Not theirs" },
-  { value: "other", label: "Something else" },
-];
+/** Every stored reason's label, so the admin queue can name old reports too. Readers never see `broken`. */
+export const REPORT_REASON_LABELS: Readonly<Record<ReportReason, string>> = {
+  spam: "Spam",
+  private: "Shows a key or personal details",
+  harmful: "Harmful",
+  stolen: "Not theirs",
+  other: "Something else",
+  broken: "Doesn't work (no longer offered)",
+};
+
+/** Set to true once supabase/migrations/20261223120000_fx02_report_reason_private.sql is applied. */
+export const REPORT_PRIVATE_READY = false;
+
+const OFFERED: ReadonlyArray<ReportReason> = ["spam", "private", "harmful", "stolen", "other"];
+
+/** The reasons offered, most likely first and "Something else" last ⟦hicks-law › Budgets: dialog⟧; `private` only once the database accepts it. */
+export function offeredReportReasons(privateReady: boolean): ReadonlyArray<{ value: ReportReason; label: string }> {
+  return OFFERED.filter((value) => privateReady || value !== "private").map((value) => ({ value, label: REPORT_REASON_LABELS[value] }));
+}
+
+/** The reasons the dialog offers: five, or four until the migration is applied. */
+export const REPORT_REASONS = offeredReportReasons(REPORT_PRIVATE_READY);
 
 /** The longest note the database accepts. */
 export const REPORT_NOTE_MAX = 500;
