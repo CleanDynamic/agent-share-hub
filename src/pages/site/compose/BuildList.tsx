@@ -92,7 +92,7 @@ import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, KIND_NAME, kindNameOf, plainPreview, resultHolds, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
@@ -286,7 +286,7 @@ export const LIST_COPY = {
   open: (noun: string) => `Open ${/^GitHub/.test(noun) ? noun : noun.charAt(0).toLowerCase() + noun.slice(1)}`,
   /** F15: the composer's field says what it does; the agent's field the same, for its agent. */
   placeholder: "Add a prompt to this session",
-  placeholderAgent: "Add a prompt to this agent",
+  placeholderAgent: "Add a prompt",
   /** F15: the composer's one button, in words; Enter still adds. */
   add: "Add",
   /** CA-15 P10: the one link in a prompt tile's footer. */
@@ -1390,7 +1390,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <ColourMenuRow step={step} phone={phone} anchor={() => cardOf(step.id)} />
           <UngroupRow step={step} phone={phone} />
           <SessionTileRows step={step} phone={phone} />
-          <RemoveRow label={MENU_COPY.removeTile} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
+          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removeStep(step.number)} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>
@@ -1769,7 +1769,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <ColourMenuRow step={step} phone={phone} anchor={() => cardOf(step.id)} />
           <UngroupRow step={step} phone={phone} />
               <SessionTileRows step={step} phone={phone} />
-              <RemoveRow label={MENU_COPY.removeTile} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
+              <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removeStep(step.number)} phone={phone} shortcut={phone ? undefined : <span aria-hidden="true" style={COUNT}>{shortcutLabel("remove")}</span>} onSelect={() => props.onRemove(step.id)} />
               </MenuContent>
             </Menu.Portal>
           </Menu.Root>
@@ -2122,7 +2122,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         ) : adding ? (
           <AgentPromptField agent={step} props={props} onDone={() => setAdding(false)} />
         ) : (
-          <GhostAdd label="Add a prompt to this agent" phone={props.phone} onClick={() => setAdding(true)} />
+          <GhostAdd label={LIST_COPY.placeholderAgent} phone={props.phone} onClick={() => setAdding(true)} />
         )}
         {props.onAddFromLibrary && !adding ? <GhostAdd label={isTeam ? "Add an agent from Library" : "Add a prompt from Library"} phone={props.phone} onClick={() => props.onAddFromLibrary?.(step.id)} /> : null}
       </div>
@@ -2497,7 +2497,7 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
         <ResultTileBody facts={result.facts} />
         {/* UX-02 P5: a result has no menu: its one link opens its window, where it is read and changed. */}
         <TileFooter
-          facts={[resultHolds(result.facts) ? result.holds : null, result.from ? `from ${stepLabel(result.from).toLowerCase()}` : null]}
+          facts={result.from ? [`From ${stepLabel(result.from)}`] : [resultHolds(result.facts) ? result.holds : null]}
           link={
             onEdit ? (
               <TextButton
@@ -2507,7 +2507,7 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
                   onEdit(result.id);
                 }}
               >
-                {LIST_COPY.open("result")}
+                {resultOpenWord(result.facts)}
               </TextButton>
             ) : null
           }

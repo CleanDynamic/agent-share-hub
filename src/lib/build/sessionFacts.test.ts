@@ -157,12 +157,12 @@ describe("SV-30 P6: how the session was driven", () => {
   it("saves messages and compactions, and says them beside the other figures", () => {
     expect(extrasOf({ messages: 3714, compactions: 2 })).toEqual({ messages: 3714, compactions: 2 });
     expect(sessionFactsLine({ extras: { messages: 3714, compactions: 2, tokens: 52_000, showCost: true, background: true } }, "reader")).toBe("52,000 tokens · Ran in the background");
-    expect(sessionDetailLines({ extras: { messages: 3714, compactions: 2 } }, "reader")).toEqual(["Length: 3,714 messages · 2 compactions"]);
-    expect(sessionDetailLines({ extras: { compactions: 1 } }, "maker")).toEqual(["Length: 1 compaction"]);
+    expect(sessionDetailLines({ extras: { messages: 3714, compactions: 2 } }, "reader")).toEqual(["3,714 messages · 2 compactions"]);
+    expect(sessionDetailLines({ extras: { compactions: 1 } }, "maker")).toEqual(["1 compaction"]);
   });
   it("uses what the run showed when the maker gave no figure, and the maker's own figure over it", () => {
-    expect(sessionDetailLines({ run: { messages: 90, compactions: 2 } }, "reader")).toEqual(["Length: 90 messages · 2 compactions"]);
-    expect(sessionDetailLines({ extras: { messages: 12 }, run: { messages: 90 } }, "reader")).toEqual(["Length: 12 messages"]);
+    expect(sessionDetailLines({ run: { messages: 90, compactions: 2 } }, "reader")).toEqual(["90 messages · 2 compactions"]);
+    expect(sessionDetailLines({ extras: { messages: 12 }, run: { messages: 90 } }, "reader")).toEqual(["12 messages"]);
     expect(figureOf(undefined, 2)).toEqual({ value: 2, from: "run" });
     expect(figureOf(5, 2)).toEqual({ value: 5, from: "maker" });
     expect(figureOf(undefined, 0)).toBeNull();

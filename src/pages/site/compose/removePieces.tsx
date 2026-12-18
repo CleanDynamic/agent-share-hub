@@ -168,11 +168,11 @@ export function SessionRemoveWindow({ removal, onClose, onChoose }: { removal: S
  * The one Remove item at the end of every menu: a rule above it, then the words in the danger text colour. `shortcut` is the
  * keys at the right, drawn by the menu (P8).
  */
-export function RemoveRow({ label, phone, onSelect, shortcut, testId }: { label: string; phone: boolean; onSelect: () => void; shortcut?: ReactNode; testId?: string }) {
+export function RemoveRow({ label, phone, onSelect, shortcut, testId, ariaLabel }: { label: string; phone: boolean; ariaLabel?: string; onSelect: () => void; shortcut?: ReactNode; testId?: string }) {
   return (
     <>
       <Menu.Separator style={{ height: 1, margin: "4px 0", background: t.hairline }} />
-      <Menu.Item data-tone="danger" data-testid={testId} onSelect={onSelect} style={{ ...menuItem(true, phone), color: DANGER, justifyContent: "space-between", gap: 12 }}>
+      <Menu.Item data-tone="danger" data-testid={testId} aria-label={ariaLabel} onSelect={onSelect} style={{ ...menuItem(true, phone), color: DANGER, justifyContent: "space-between", gap: 12 }}>
         <span>{label}</span>
         {shortcut}
       </Menu.Item>

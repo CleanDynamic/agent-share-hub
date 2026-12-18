@@ -429,7 +429,7 @@ describe("agents and teams (UI-P69)", () => {
     // CA-15 P10: one line of its instructions shows. It has no prompts of its own to fold, so the way to add one stays.
     expect(within(card).getByTestId("agent-instructions-line").textContent).toBe("Check the menu and reply with any item that has no price.");
     expect(within(card).queryByRole("button", { name: "Show prompts" })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: "Add a prompt to this agent" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Add a prompt" }));
     const field = screen.getByLabelText("Add a prompt to agent 5") as HTMLTextAreaElement;
     // No tool or model chips: the agent's model applies.
     expect(within(screen.getByTestId("agent-prompt-field")).queryByText("model")).toBeNull();
@@ -442,7 +442,7 @@ describe("agents and teams (UI-P69)", () => {
 
   it("keeps the field open when the prompt was not saved, and closes it on Esc", async () => {
     const props = list({ onAddAgentPrompt: vi.fn(() => Promise.resolve(false)) });
-    fireEvent.click(screen.getByRole("button", { name: "Add a prompt to this agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a prompt" }));
     const field = screen.getByLabelText("Add a prompt to agent 5");
     fireEvent.change(field, { target: { value: "Try this" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -569,7 +569,7 @@ describe("a manual step (UI-P70)", () => {
   it("has Rename, Move up, Move down and Remove tile, and no 'Read all'", async () => {
     const props = manualList();
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
-    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Move up", "Move down", "Remove step"]);
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Move up", "Move down", "Remove"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     expect(props.onMove).toHaveBeenCalledWith("m3", -1);
   });
@@ -577,7 +577,7 @@ describe("a manual step (UI-P70)", () => {
   it("removes, and cannot move up from the first step or down from the last", async () => {
     const props = manualList();
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove step" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Remove Step/ }));
     expect(props.onRemove).toHaveBeenCalledWith("m3");
     cleanup();
     const fixture = sandboxManualFixture().list;
@@ -631,7 +631,7 @@ describe("the refined look (UI-P93)", () => {
     expect(markup()).toContain("height:28px;padding:0 4px 0 8px;box-sizing:border-box;border-radius:6px;border:1px dashed var(--line)");
   });
 
-  it("draws how the agent ran as a quiet line with a 7px --label dot, and Add a prompt to this agent as a dashed, text-only row", () => {
+  it("draws how the agent ran as a quiet line with a 7px --label dot, and Add a prompt as a dashed, text-only row", () => {
     list();
     const agent = screen.getByRole("group", { name: /^Step 5:/ });
     const runs = within(agent).getByTestId("runs-line");
@@ -639,9 +639,9 @@ describe("the refined look (UI-P93)", () => {
     const dot = runs.firstElementChild as HTMLElement;
     expect([dot.style.width, dot.style.height]).toEqual(["7px", "7px"]);
     expect(markup()).toMatch(/width:7px;height:7px;border-radius:50%;background:var\(--label\)/);
-    const add = within(agent).getByRole("button", { name: "Add a prompt to this agent" });
+    const add = within(agent).getByRole("button", { name: "Add a prompt" });
     expect(add.querySelector("svg")).toBeNull();
-    expect(add.textContent).toBe("Add a prompt to this agent");
+    expect(add.textContent).toBe("Add a prompt");
   });
 
   it("has Attach a file after Read all, and calls onAttach for that prompt", async () => {
@@ -649,7 +649,7 @@ describe("the refined look (UI-P93)", () => {
     list({ onAttach, onOpenPrompt: vi.fn() });
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Move up", "Move down", "Remove step"]);
+    expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Move up", "Move down", "Remove"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Attach a file" }));
     expect(onAttach).toHaveBeenCalledWith("p2");
   });
@@ -659,7 +659,7 @@ describe("the refined look (UI-P93)", () => {
     list({ onAttach: vi.fn(), onNameMade, onOpenPrompt: vi.fn() });
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Add file name", "Move up", "Move down", "Remove step"]);
+    expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Add file name", "Move up", "Move down", "Remove"]);
     expect(items.at(-1)?.getAttribute("data-tone")).toBe("danger");
     fireEvent.click(screen.getByRole("menuitem", { name: "Add file name" }));
     // CA-10: asked once the menu has let go of focus, so it cannot take it back from the field.
@@ -742,14 +742,14 @@ describe("a check in the List (CA-03 P5)", () => {
     expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
     expect(within(card).getByTestId("check-criteria").textContent).toBe("Pass criteria: The total shows £9.00");
     const status = within(card).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 14 of 14 rounds · since 12 Oct");
+    expect(status.textContent).toBe("Passed 14 of 14 · since 12 Oct");
     expect(dotOf(checkStep(14, 14, "2026-10-12"))).toBe("evidence");
   });
 
   it("marks a failing run with a --cat-breakage dot, and leaves out since without a last run", () => {
     list(withCheck(checkStep(13, 14, null)));
     const status = within(screen.getByRole("group", { name: /^Step 9:/ })).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 13 of 14 rounds");
+    expect(status.textContent).toBe("Passed 13 of 14");
     expect(dotOf(checkStep(13, 14, null))).toBe("cat-breakage");
   });
 });

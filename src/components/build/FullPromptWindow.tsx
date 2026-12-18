@@ -146,7 +146,8 @@ export interface FullPromptWindowProps {
 
 export const FULL_PROMPT_COPY = {
   copied: DONE.copied,
-  copy: "Copy prompt",
+  copy: "Copy",
+  copyAria: (place: string) => `Copy the prompt of ${place}`,
   /** F30 (D5), WD-01 (Decision 4): the window writes on every change, so its one button, unfilled, closes it, and "Saved" stands at
       the footer's left after each write. */
   close: "Done",
@@ -233,7 +234,7 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
   const uses = step.uses.filter((use) => !(use.kind === "file" && attached.has(use.node_id))).flatMap((use) => {
     if (use.kind === "output") {
       const from = all.find((candidate) => candidate.id === use.node_id);
-      return from ? [{ key: `${use.kind}:${use.node_id}`, label: stepTitle(from), paste: `Paste in: what step ${from.number} gave you` }] : [];
+      return from ? [{ key: `${use.kind}:${use.node_id}`, label: stepTitle(from), paste: `${stepLabel(from.number)} · ${stepTitle(from)}` }] : [];
     }
     const name = names[use.node_id];
     return name ? [{ key: `${use.kind}:${use.node_id}`, label: name, paste: use.kind === "file" ? `Attach ${name}` : null }] : [];
@@ -834,7 +835,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                   {existing ? FULL_PROMPT_COPY.keepAsWritten : FULL_PROMPT_COPY.readerChanges}
                 </RecipeButton>
               ) : null}
-              <RecipeButton small phone={phone} onClick={() => void copy()}>
+              <RecipeButton small phone={phone} aria-label={FULL_PROMPT_COPY.copyAria(name)} onClick={() => void copy()}>
                 {FULL_PROMPT_COPY.copy}
               </RecipeButton>
             </BlockHead>
@@ -915,7 +916,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             </Block>
           ) : null}
           {readerKit && !isInstructions(step) && step.kind === "prompt" ? (
-            <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
+            <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.comment, aria: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
           ) : null}
           {!isInstructions(step) && step.kind === "prompt" ? <PromptOptional key={`optional-${step.id}`} props={props} step={step} tool={tool} model={model} phone={phone} picked={picked} onMarked={() => setPicked(null)} modelElsewhere={Boolean(maker && props.details && props.handlers)} inSession={sessionLine} /> : null}
           <HideButton />

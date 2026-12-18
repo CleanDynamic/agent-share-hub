@@ -11,7 +11,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { asksHowRun } from "@/lib/build/modelRun";
-import { stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { windowNeighboursOf, windowOrder, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import { AddAgentDialog } from "./AddAgentDialog";
@@ -250,7 +250,7 @@ function CodeInsideEdit({ view, handlers, onClose }: TileEditDialogProps & { vie
       onOpen={onNavigate}
       edit={{
         ...head,
-        eyebrow: [inside.number, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
+        eyebrow: [inside.number ? stepLabel(inside.number) : null, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
         // Made code sits beside its step, not in the List's order: no neighbours.
         nav: inside.role === "made" ? null : head.nav,
         onSave: (input) => {

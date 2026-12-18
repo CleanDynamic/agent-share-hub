@@ -50,7 +50,7 @@ describe("the windows of a group (SW-02 P4)", () => {
 
   it("names a tile inside a step by its number and the step it is part of, with a row that opens that step", () => {
     const onGo = open("d1");
-    expect(screen.getByRole("dialog").textContent).toContain("1.2 · Dataset · Part of Step 1");
+    expect(screen.getByRole("dialog").textContent).toContain("Step 1.2 · Dataset · Part of Step 1");
     fireEvent.click(within(screen.getByTestId("part-of-row")).getByTestId("part-row"));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "c1" }));
   });

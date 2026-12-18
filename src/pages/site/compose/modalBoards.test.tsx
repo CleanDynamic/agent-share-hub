@@ -67,7 +67,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Image or video" }));
     header("Add a result", "What this prompt gave");
     const body = screen.getByTestId("modal-body").textContent ?? "";
-    expect(inOrder(body, ["Output type", "12 types", "Link", "Image or video", "File", "Model", "Text", "Audio", "Deployed app or website", "Data table", "Sent message", "Change in an external app", "Metric", "Offline outcome", "Images and videos", "0 files", "Drop images or videos", "Select files", "1 optional detail"])).toEqual([]);
+    expect(inOrder(body, ["Output type", "12 types", "Link", "Image or video", "File", "Model", "Text", "Audio", "Deployed app", "Data table", "Sent message", "Change in an external app", "Metric", "Offline outcome", "Images and videos", "0 files", "Drop images or videos", "Select files", "1 optional detail"])).toEqual([]);
     expect(optionalRows()).toEqual([["Caption", "One line"]]);
     footer("Required: Images and videos");
   });
@@ -176,7 +176,7 @@ describe("each modal as its board (CA-15b P2)", () => {
     const window = screen.getByTestId("full-prompt-window");
     expect(within(window).getByRole("button", { name: "Rename prompt" })).toBeTruthy();
     expect(within(window).getByRole("button", { name: "Close" })).toBeTruthy();
-    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy prompt", "Response", "0 / 4,000", "Done"])).toEqual([]);
+    expect(inOrder(window.textContent ?? "", ["Prompt", "3 words", "Copy", "Response", "0 / 4,000", "Done"])).toEqual([]);
     // WD-10: the window's optional sections (Inputs, Response, Outputs, Facts and the More details rows) have one button between them and the filled ones.
     expect(screen.getByTestId("hide-optional").textContent).toMatch(/^Hide \d+ optional$/);
     expect(optionalRows()).toEqual([

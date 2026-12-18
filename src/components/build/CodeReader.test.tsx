@@ -35,7 +35,7 @@ function open(id: string, tree: NodeTree[] = wdCodeTree(), onGo = vi.fn()) {
 describe("the code reader window (WD-14)", () => {
   it("opens with the same line the tile carries, and says where the code sits", () => {
     const { steps } = open(C.router);
-    expect(screen.getByTestId("part-eyebrow").textContent).toBe("3.2 · Code · Sent with Step 3");
+    expect(screen.getByTestId("part-eyebrow").textContent).toBe("Step 3.2 · Code · Sent with Step 3");
     const sent = steps[2].sentWith?.find((tile) => tile.id === C.router);
     expect(screen.getByTestId("code-line").textContent).toBe("Whole file · src/router.ts · TypeScript");
     expect(screen.getByTestId("code-line").textContent).toBe(codeMonoLineOf(sent as NonNullable<typeof sent>));
@@ -43,7 +43,7 @@ describe("the code reader window (WD-14)", () => {
 
   it("a code prompt opens with what was asked as text above the code", () => {
     const { win } = open(C.step4);
-    expect(screen.getByTestId("part-eyebrow").textContent).toBe("4 · Code prompt");
+    expect(screen.getByTestId("part-eyebrow").textContent).toBe("Step 4 · Code prompt");
     expect(screen.getByTestId("code-ask").textContent).toContain("Why does this filter ignore case?");
     const heads = [...win.querySelectorAll("[data-section-head]")].map((el) => el.textContent);
     expect(heads.slice(0, 2)).toEqual(["What did you ask?", "Code"]);
@@ -52,7 +52,7 @@ describe("the code reader window (WD-14)", () => {
   it("made code shows Changes and Resulting code, Made by, what changed, and Versions, with two copy buttons that never mix", async () => {
     const onGo = vi.fn();
     const { win } = open(C.searchV2, wdCodeTree(), onGo);
-    expect(screen.getByTestId("part-eyebrow").textContent).toBe("3.3 · Code · Made by Step 3");
+    expect(screen.getByTestId("part-eyebrow").textContent).toBe("Step 3.3 · Code · Made by Step 3");
     expect(screen.getByTestId("code-line").textContent).toBe("Changes to Search.tsx · based on Step 1 · TypeScript (TSX)");
     expect(screen.getAllByTestId("code-change-line").length).toBeGreaterThan(0);
     const heads = [...win.querySelectorAll("[data-section-head]")].map((el) => el.textContent?.replace(/\s*·.*$/, ""));

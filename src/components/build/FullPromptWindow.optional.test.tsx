@@ -148,19 +148,27 @@ describe("the prompt window's detail sections (reader, CS-04)", () => {
     expect(within(settings).getByText("Instructions").nextElementSibling?.textContent).toBe("Plain words only");
     const applied = screen.getByTestId("reader-section-applied");
     expect(within(applied).getByText("Sent from").nextElementSibling?.textContent).toBe("A harness · Claude Code");
-    expect(within(applied).getByText("It could see").nextElementSibling?.textContent).toBe("Web search, Project files");
+    expect(within(applied).getByText("Could see").nextElementSibling?.textContent).toBe("Web search, Project files");
     expect(within(applied).getByText("Earlier messages").nextElementSibling?.textContent).toBe("3");
-    expect(within(applied).getByText("Connectors used").nextElementSibling?.textContent).toBe("Vercel, Linear");
+    expect(within(applied).getByText("Connectors").nextElementSibling?.textContent).toBe("Vercel, Linear");
     const variables = screen.getByTestId("reader-section-variables");
     expect(within(variables).getByText("{customer}")).toBeTruthy();
     expect(within(variables).getByText("{shop}")).toBeTruthy();
+  });
+
+  it("LC-01: no window says Copy prompt, Output of, Paste in:, What the app added or rounds ·, and the short verbs keep their full names", () => {
+    open(FULL, { ...reader });
+    const text = screen.getByRole("dialog").textContent ?? "";
+    for (const old of ["Copy prompt", "Output of", "Paste in:", "What the app added", "rounds ·", "It could see", "Connectors used"]) expect(text, old).not.toContain(old);
+    expect(within(screen.getByTestId("reader-section-applied")).getByRole("heading").textContent).toMatch(/^What (Claude Code|was) added$/);
+    expect(screen.getByRole("button", { name: /^Copy the prompt of Step \d/ }).textContent).toBe("Copy");
   });
 
   it("draws a section only when a field in it is filled", () => {
     open({ context: { web_search: true }, text: "Write a welcome email." }, { ...reader });
     expect(screen.queryByTestId("reader-section-settings")).toBeNull();
     expect(screen.queryByTestId("reader-section-variables")).toBeNull();
-    expect(within(screen.getByTestId("reader-section-applied")).getByText("It could see")).toBeTruthy();
+    expect(within(screen.getByTestId("reader-section-applied")).getByText("Could see")).toBeTruthy();
   });
 
   it("draws nothing for a prompt that holds none of it", () => {

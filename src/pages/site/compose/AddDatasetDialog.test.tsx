@@ -55,7 +55,7 @@ const saved = {
 const openEditing = (payload: Record<string, unknown> = saved, over: Partial<DatasetEditMode> = {}) => {
   const onChange = vi.fn();
   const onOpenChange = vi.fn();
-  const edit: DatasetEditMode = { title: "tickets.csv", eyebrow: "1.2 · Dataset · Part of Step 1", place: "Session 1 · Claude Code", onChange, ...over };
+  const edit: DatasetEditMode = { title: "tickets.csv", eyebrow: "Step 1.2 · Dataset · Part of Step 1", place: "Session 1 · Claude Code", onChange, ...over };
   const view = render(
     <MemoryRouter>
       <AddDatasetDialog open onOpenChange={onOpenChange} current={draftOf(payload, "tickets.csv")} edit={edit} />
@@ -259,7 +259,7 @@ describe("adding", () => {
 describe("editing", () => {
   it("draws the saved dataset: its place, name, source, use, structure, rebuild rows and footer", () => {
     openEditing();
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("1.2 · Dataset · Part of Step 1");
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Step 1.2 · Dataset · Part of Step 1");
     expect(screen.getByTestId("modal-title").textContent).toBe("tickets.csv");
     expect(screen.getByTestId("modal-place").textContent).toBe("Session 1 · Claude Code");
     expect(screen.getByText("From the file")).toBeTruthy();

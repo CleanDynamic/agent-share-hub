@@ -38,7 +38,7 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
       "Model",
       "Text",
       "Audio",
-      "Deployed app or website",
+      "Deployed app",
       "Data table",
       "Sent message",
       "Change in an external app",
@@ -112,7 +112,7 @@ describe("Add › Result (CA-12 P9, CA-15 P3)", () => {
 
   it("a deployed app or website needs a URL", () => {
     const onAdd = open();
-    type("Deployed app or website");
+    type("Deployed app");
     type_("URL", "app.plumandrye.example");
     fireEvent.click(add());
     expect(onAdd).toHaveBeenCalledWith({ kind: "deployed", url: "app.plumandrye.example", caption: "" });
@@ -234,7 +234,7 @@ describe("what a result holds (CA-12 P9, CA-15 P3)", () => {
     expect(label({ media_id: "m", file_name: "a.pdf" })).toBe("File");
     expect(label({ kind: "trained-model", base_model: "X" })).toBe("Model");
     expect(label({ kind: "metric", value: "4", label: "x" })).toBe("Metric");
-    expect(label({ kind: "deployed", url: "a.example" })).toBe("Deployed app or website");
+    expect(label({ kind: "deployed", url: "a.example" })).toBe("Deployed app");
     expect(label({})).toBeNull();
   });
 

@@ -21,7 +21,7 @@ import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { CODE_CHANGED_AFTER, type CodeChangedAfter, type CodeFacts } from "@/lib/build/codeFields";
 import { CODE_INSIDE_COPY as COPY, changesCounts, patchOfChanges, resultingCodeOf, shownDiffLines, type CodeInside } from "@/lib/build/codeInside";
 import { lineDiff } from "@/lib/build/lineDiff";
-import { CODE_FILENAME_MAX, CODE_LANGUAGES, CODE_MAX, type CodeLanguage } from "@/lib/build/graph";
+import { CODE_FILENAME_MAX, CODE_LANGUAGES, CODE_MAX, stepLabel, type CodeLanguage } from "@/lib/build/graph";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { copyText } from "@/lib/connect/copyText";
 import { scanForSecrets } from "@/lib/secrets/scan";
@@ -474,7 +474,7 @@ function Form({ inside, seed, earlierChoices = [], onOpen, edit, phone }: Pick<C
 
 export function CodeInsideDialog({ open, onOpenChange, inside, seed, earlierChoices, onOpen, edit }: CodeInsideDialogProps) {
   const phone = useIsPhone();
-  const eyebrow = edit.eyebrow ?? [inside.number, COPY.kind, inside.role === "sent" || inside.role === "made" ? inside.placeWords : null].filter(Boolean).join(" · ");
+  const eyebrow = edit.eyebrow ?? [inside.number ? stepLabel(inside.number) : null, COPY.kind, inside.role === "sent" || inside.role === "made" ? inside.placeWords : null].filter(Boolean).join(" · ");
   return (
     <ModalShell open={open} onOpenChange={onOpenChange} title={edit.title} eyebrow={eyebrow} place={edit.place} nav={edit.nav} width={MODAL_WIDTH.standard} testId="edit-code-inside-dialog">
       <Form inside={inside} seed={seed} earlierChoices={earlierChoices} onOpen={onOpen} edit={{ ...edit, onSave: (input) => { edit.onSave(input); onOpenChange(false); } }} phone={phone} />

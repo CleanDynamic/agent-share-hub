@@ -76,10 +76,10 @@ describe("the fields each kind's window shows", () => {
 describe("the credit and the footer", () => {
   const tool = node({ id: "t", type: "manual_step", payload: { text: "Deploy it", credit: { kind: "from", by: "ana", build: "Starter" } } });
 
-  it("draws the credit line, Comment on this step, and Suggest an edit as the footer's one button", () => {
+  it("draws the credit line, Comment on Step n, and Suggest an edit as the footer's one button", () => {
     const { kit, onClose } = open([tool], "t");
     expect(screen.getByTestId("window-credit").textContent).toBe("From Starter by @ana");
-    fireEvent.click(screen.getByRole("button", { name: "Comment on this step" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Comment on Step/ }));
     expect(kit?.onComment).toHaveBeenCalledWith({ kind: "step", id: "t" });
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Suggest an edit" }));

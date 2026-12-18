@@ -99,9 +99,9 @@ describe("every other place (Part 3)", () => {
   const steps = buildSteps(tree);
 
   it("windows say where code sits", () => {
-    expect(windowEyebrowOf(find(steps, C.router) as Step)).toBe("3.2 · Code · Sent with Step 3");
-    expect(windowEyebrowOf(find(steps, C.step4) as Step)).toBe("4 · Code prompt");
-    expect(windowEyebrowOf(find(steps, C.deploy) as Step)).toBe("6.1 · Code");
+    expect(windowEyebrowOf(find(steps, C.router) as Step)).toBe("Step 3.2 · Code · Sent with Step 3");
+    expect(windowEyebrowOf(find(steps, C.step4) as Step)).toBe("Step 4 · Code prompt");
+    expect(windowEyebrowOf(find(steps, C.deploy) as Step)).toBe("Step 6.1 · Code");
     expect(windowEyebrowOf(madeCodeSteps(tree).find((entry) => entry.step.id === C.searchV2)?.step as Step)).toContain("Made by Step 3");
   });
   it("quotes and rows call a code prompt a Code prompt and code inside a step Code", () => {

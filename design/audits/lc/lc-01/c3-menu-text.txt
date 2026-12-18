@@ -1,0 +1,118 @@
+Skip to build
+Home
+Builds
+OpenBuilds
+Library
+/
+New build
+MO
+Drafts
+Session 1 ·
+Claude Code
+Ticket router
+2 Nov
+3 messages
+tickets.csv
+owner/support-bot
+categories.png
+1
+Prompt
+Plan the ticket router
+
+Here is a sample of our support tickets and the repository for our current bot. Propose how to route tickets to billing, delivery or product, and say which categories in the screenshot we can drop.
+
+Response summary Route on the subject first, then the body. Three teams cover 96% of the sample; drop the Feedback and Other categories.
+
+Sent with it
+1.2
+Dataset · Examples · Part of Step 1
+tickets.csv
+A sample of last month’s support tickets, 240 of the 1,212, with names and emails removed. Step 1 read it to propose which team each kind of ticket should go to.
+CSV · 240 rows · 4 fields
+Not shared
+1.3
+Part of Step 1
+GitHub repository · owner/support-bot
+
+Our current support bot.
+
+1.4
+Part of Step 1
+File · categories.png
+Output
+1.5
+Output
+routing-plan.md
+routing-plan.md
+2
+Prompt
+Build the router
+
+Build the router from routing-plan.md. Read each ticket's subject first, then its body.
+
+Response Added router/route.py and the Ticket router agent.
+
+3
+Agent · Opus 5.5
+Ticket router
+Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.
+Manual
+3.1
+Instructions
+
+Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.
+
+Add a prompt
+1 prompt
+4
+Check
+Routing accuracy
+
+Pass criteria: 38 of 40 or better
+
+Passed 38 of 40 · since 2 Nov
+Last used 2 Nov 2026
+routing-plan.md
+help-articles.json
+5
+Prompt
+Write the team guide
+
+Write a one-page guide for the support team from routing-plan.md, quoting the help articles where they agree.
+
+5.2
+Dataset · Retrieval · Part of Step 5
+help-articles.json
+The public help centre: every article, split into passages for search.
+JSON · 312 rows
+Public · CC BY 4.0
+6
+Manual step · Notion
+Review the guide
+
+Read the guide with the support lead and marked the two rules they disagreed with.
+
+7
+Code prompt · Claude Code
+router/route.ts
+TypeScript · 5 lines
+How it starts
+8
+Decision
+team
+team: billing, delivery, product
+9
+Tool · MCP server
+Gmail
+Read the support inbox
+Read only
+About
+Connect a tool
+Sign out
+Rename
+Move up
+Alt+↑
+Move down
+Alt+↓
+Remove
+Delete

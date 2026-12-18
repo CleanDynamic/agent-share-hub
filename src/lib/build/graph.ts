@@ -2854,7 +2854,7 @@ export function checkStatus(check: Pick<CheckFacts, "passed" | "total" | "runAt"
   const since = check.runAt ? ` · since ${checkDay(check.runAt)}` : "";
   // SV-29 P4: "Passed 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
   if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Passed ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
-  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total} ${check.total === 1 ? "round" : "rounds"}${since}` };
+  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total}${since}` };
 }
 
 /** CA-12 P12: what a check can test: any step but another check. It no longer needs an agent or code. */
@@ -3555,7 +3555,7 @@ export const RESULT_TYPE_LABEL: Record<"link" | "pictures" | "file" | "model" | 
   model: "Model",
   text: "Text",
   audio: "Audio",
-  deployed: "Deployed app or website",
+  deployed: "Deployed app",
   table: "Data table",
   message: "Sent message",
   external_change: "Change in an external app",
@@ -3571,6 +3571,16 @@ export function resultTypeLabel(facts: ResultFacts): string | null {
   if (facts.file) return RESULT_TYPE_LABEL.file;
   if (facts.mediaIds.length > 0) return RESULT_TYPE_LABEL.pictures;
   return null;
+}
+
+/** What a result's one link says it opens (LC-01): a site, a link, a file or a table; "Open" for the rest. */
+export function resultOpenWord(facts: ResultFacts): string {
+  const kind = facts.detail?.kind;
+  if (kind === "deployed") return "Open site";
+  if (kind === "table") return "Open table";
+  if (!facts.detail && !facts.model && !facts.link && facts.file) return "Open file";
+  if (facts.link && !facts.detail) return "Open link";
+  return "Open";
 }
 
 /** One line for what a result holds, for the rows that name it: never "text". */

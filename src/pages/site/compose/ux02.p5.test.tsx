@@ -80,7 +80,7 @@ describe("UX-02 P5 · every step type has a visible open control and a visible e
 
   it("a result: its link opens its window, where it is read and changed (it has no menu)", () => {
     const props = list([], { results: [{ id: "r1", title: "Done", holds: "a link", facts: { link: null, mediaIds: [], file: null, model: null }, from: null }] });
-    fireEvent.click(within(screen.getByTestId("result-card")).getByRole("button", { name: "Open result" }));
+    fireEvent.click(within(screen.getByTestId("result-card")).getByRole("button", { name: "Open" }));
     expect(props.onEditTile).toHaveBeenCalledWith("r1");
   });
 

@@ -204,7 +204,7 @@ describe("what a tile folds away (CA-15 P10)", () => {
     show([node("ag", "agent_config", { system_prompt: "", model: "Opus 5.5" }, { title: "Empty" })]);
     const agent = (document.querySelector('[data-testid="step-card"][data-kind="agent"]') as HTMLElement);
     expect(within(agent).queryByRole("button", { name: /^Show prompts/ })).toBeNull();
-    expect(within(agent).getByRole("button", { name: "Add a prompt to this agent" })).toBeTruthy();
+    expect(within(agent).getByRole("button", { name: "Add a prompt" })).toBeTruthy();
   });
 
   it("opening a link never selects the tile", () => {

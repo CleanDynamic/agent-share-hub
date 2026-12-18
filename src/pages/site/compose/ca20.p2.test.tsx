@@ -55,9 +55,9 @@ describe("a tile", () => {
     const row = { ...nodeRow(IDS.p2) };
     await openMenu("Step 2 options");
     const items = screen.getAllByRole("menuitem");
-    expect(items.at(-1)?.textContent).toMatch(/^Remove step(Delete)?$/);
+    expect(items.at(-1)?.textContent).toMatch(/^Remove(Delete)?$/);
     expect(items.at(-1)?.getAttribute("data-tone")).toBe("danger");
-    await choose("Remove step");
+    await choose(/^Remove Step/);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(ids()).not.toContain(IDS.p2), { timeout: 15_000 });
     expect(await said("Removed Prompt 2")).toBeTruthy();
@@ -71,7 +71,7 @@ describe("a tile", () => {
     await mountCa20(seedCa20);
     const before = shape();
     await openMenu(/^Step 3 options/);
-    await choose("Remove step");
+    await choose(/^Remove Step/);
     await waitFor(() => expect(ids()).not.toContain(IDS.team), { timeout: 15_000 });
     expect(ids()).not.toContain(IDS.g1);
     expect(ids()).not.toContain(IDS.g3);
@@ -88,7 +88,7 @@ describe("a tile", () => {
     const used = JSON.stringify(nodeRow(IDS.p4)?.payload);
     // Prompt 4 makes orders.csv; Prompt 5 uses it.
     await openMenu("Step 4 options");
-    await choose("Remove step");
+    await choose(/^Remove Step/);
     await waitFor(() => expect(ids()).not.toContain(IDS.p3), { timeout: 15_000 });
     expect(ids()).not.toContain(IDS.file);
     expect(JSON.stringify(nodeRow(IDS.p4)?.payload)).not.toContain(IDS.file);
@@ -203,7 +203,7 @@ describe("groups and the post's links", () => {
     await mountCa20(seedCa20);
     expect(linked()).toContain(`node:${IDS.p1}`);
     await openMenu("Step 1 options");
-    await choose("Remove step");
+    await choose(/^Remove Step/);
     await waitFor(() => expect(ids()).not.toContain(IDS.p1), { timeout: 15_000 });
     // The size rule: the group of two is down to one, so it ends and the one left keeps its colour.
     await waitFor(() => expect(referenceGroupsOf(draftRow()?.making)).toEqual([]), { timeout: 15_000 });
