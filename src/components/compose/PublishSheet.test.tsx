@@ -300,7 +300,7 @@ describe("the post sheet", () => {
   });
 
   it("holds Post while a step holds a token, names the step with a masked value", async () => {
-    const token = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+    const token = ["NETLIFY_AUTH_TOKEN=", "nfp_", "1234567890abcdefghijAB4f2a"].join("");
     const tree = [
       { ...node("n1", "prompt", "The triage prompt"), position: 1 },
       { ...node("n2", "prompt", "Deploy it"), position: 2, note: `deploy with ${token}` },

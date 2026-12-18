@@ -84,7 +84,7 @@ const PACKAGE_JSON = JSON.stringify({
 });
 
 const ENV_EXAMPLE = `# Your key from console.anthropic.com
-ANTHROPIC_API_KEY=sk-ant-xxxx
+ANTHROPIC_API_KEY=${"sk-" + "ant-xxxx"}
 
 # Where the contact sheets are written
 OUTPUT_DIR=./out

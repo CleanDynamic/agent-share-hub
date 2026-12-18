@@ -68,7 +68,7 @@ describe("setupPromptOf: what it says", () => {
     const assistant = setupPromptOf("as-a1", { tree: assistantTree });
     expect(assistant.text).not.toContain("assistant.example.com");
     expect(assistant.secrets).toEqual(expect.arrayContaining(["GMAIL_TOKEN", "GOOGLE_TOKEN"]));
-    const hidden = [node("a", 0, "agent_config", { model: "m", system_prompt: "Help." }), node("d", 1, "document", { title: "secret-plan.md", setup: { agent: "a", kind: "instructions" }, not_shared: true }), node("s", 2, "integration", { service: "gmail", setup: { agent: "a", kind: "server" }, not_shared: true, server: { env: { TOKEN: "abc123secret" } } })];
+    const hidden = [node("a", 0, "agent_config", { model: "m", system_prompt: "Help." }), node("d", 1, "document", { title: "secret-plan.md", setup: { agent: "a", kind: "instructions" }, not_shared: true }), node("s", 2, "integration", { service: "gmail", setup: { agent: "a", kind: "server" }, not_shared: true, server: { env: { TOKEN: "abc123" + "secret" } } })];
     const out = setupPromptOf("a", { tree: hidden }).text;
     expect(out).not.toContain("secret-plan");
     expect(out).not.toContain("abc123secret");

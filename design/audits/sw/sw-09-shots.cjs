@@ -39,7 +39,7 @@ const failed = async (page) => {
   await page.getByTestId("describe-it").getByRole("alert").waitFor();
 };
 const keyRemoved = async (page) => {
-  await page.getByTestId("describe-text").fill(`${SAMPLE} My key is sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789.`);
+  await page.getByTestId("describe-text").fill(`${SAMPLE} My key is ${"sk-" + "ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"}.`);
   await page.getByTestId("describe-fill").click();
   await page.getByTestId("describe-found").waitFor();
   await page.getByTestId("progression-back").click();

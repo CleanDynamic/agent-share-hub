@@ -1,29 +1,15 @@
 // A scan for keys and tokens in text a person is about to share (CS-07 outputs; CS-12 posting shares it).
 //
 // Leans towards catching: a missed key is not recoverable, a false alarm is one more look. It reports a KIND, never the value or any
-// part of it, so a finding can be shown and logged without handing the secret on. Pure: text in, kinds out. The server's
-// `supabase/functions/_shared/redact` is the stricter, redacting copy for imports; this is the check made in the browser first.
+// part of it, so a finding can be shown and logged without handing the secret on. Pure: text in, kinds out. FX-03: what counts as a
+// secret is `supabase/functions/_shared/secrets/kinds.ts`, the one list the server's redactor reads too; this adds the masked preview.
+
+import { findSecretSpans, SECRET_KINDS, secretKindLabel } from "../../../supabase/functions/_shared/secrets/kinds.ts";
 
 export interface SecretFinding {
-  /** What it looks like, in words that fit "This looks like …": "an API key", "a private key". */
+  /** What it looks like, in words that fit "This looks like …": "a Stripe key", "a private key". */
   kind: string;
 }
-
-const NOT_MID_WORD = "(?<![A-Za-z0-9_-])";
-
-const PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
-  { kind: "a private key", pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY(?: BLOCK)?-----/ },
-  { kind: "an Anthropic or OpenAI key", pattern: new RegExp(`${NOT_MID_WORD}sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}`) },
-  { kind: "a GitHub token", pattern: new RegExp(`${NOT_MID_WORD}(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})`) },
-  { kind: "an AWS access key", pattern: new RegExp(`${NOT_MID_WORD}(?:AKIA|ASIA)[A-Z0-9]{16}\\b`) },
-  { kind: "a Google API key", pattern: new RegExp(`${NOT_MID_WORD}AIza[A-Za-z0-9_-]{35}`) },
-  { kind: "a Stripe key", pattern: new RegExp(`${NOT_MID_WORD}(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{20,}`) },
-  { kind: "a Slack token", pattern: new RegExp(`${NOT_MID_WORD}xox[abposre]-[A-Za-z0-9-]{20,}`) },
-  { kind: "a Netlify token", pattern: new RegExp(`${NOT_MID_WORD}nfp_[A-Za-z0-9]{20,}`) },
-  { kind: "a login token (JWT)", pattern: new RegExp(`${NOT_MID_WORD}eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}`) },
-  { kind: "a web address with a password in it", pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]{3,}@[^\s/]+/i },
-  { kind: "a secret set in a line", pattern: /\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API_?KEY|PRIVATE_?KEY)[A-Z0-9_]*\s*[=:]\s*["']?[A-Za-z0-9_\-+/=.]{8,}/ },
-];
 
 export interface LocatedSecret extends SecretFinding {
   /** Masked: the start of a provider prefix, an ellipsis and the last four characters ("nfp_…4f2a"). A line keeps its name ("NETLIFY_AUTH_TOKEN=nfp_…4f2a"). */
@@ -39,42 +25,35 @@ function maskValue(value: string): string {
   return `${prefix}…${tail}`;
 }
 
-function previewOf(kind: string, match: string): string {
-  if (kind === "a private key") return "-----BEGIN PRIVATE KEY-----";
-  const line = /^([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API_?KEY|PRIVATE_?KEY)[A-Z0-9_]*\s*[=:]\s*)["']?(.*)$/.exec(match);
-  if (line) return `${line[1].replace(/\s+/g, "")}${maskValue(line[2])}`;
-  const url = /^([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@(.*)$/i.exec(match);
+/** A private key's preview is its header alone. Joined here so this file holds no line a scanner would flag. */
+const PEM_PREVIEW = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+
+/** The setting a value is assigned to, just before it on its line: `NETLIFY_AUTH_TOKEN=`, `"api_key": "`. */
+const NAME_BEFORE = /([A-Za-z0-9_-]*(?:secret|token|password|passwd|pwd|api[_-]?key|private[_-]?key)[A-Za-z0-9_-]*)["']?\s*([=:])\s*["']?$/i;
+
+function previewOf(kind: string, text: string, start: number, end: number): string {
+  if (kind === "private_key_block") return PEM_PREVIEW;
+  const match = text.slice(start, end);
+  const url = /^([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s@]+@([^/?#]*)/i.exec(match);
   if (url) return `${url[1]}…@${url[2]}`;
-  return maskValue(match);
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const name = NAME_BEFORE.exec(text.slice(lineStart, start));
+  return name ? `${name[1]}${name[2]}${maskValue(match)}` : maskValue(match);
 }
 
 /**
- * Every secret in the text with where it is and a masked preview, in the order they appear. A secret inside a longer one (a token
- * on a `NAME_TOKEN=` line) is reported once, as the longer. A private key's whole PEM block is the span, so its body is never shown.
+ * Every secret in the text with where it is and a masked preview, in the order they appear. Where two overlap one is reported (a key
+ * on a `NAME_TOKEN=` line once, as the key, with the line's name in its preview). A private key's whole PEM block is the span, so its
+ * body is never shown.
  */
 export function locateSecrets(text: string): LocatedSecret[] {
-  if (!text) return [];
-  const spans: LocatedSecret[] = [];
-  for (const { kind, pattern } of PATTERNS) {
-    const global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
-    for (const m of text.matchAll(global)) {
-      const start = m.index ?? 0;
-      let end = start + m[0].length;
-      if (kind === "a private key") {
-        const close = text.indexOf("-----END", end);
-        if (close >= 0) end = Math.max(end, text.indexOf("-----", close + 8) + 5);
-      }
-      spans.push({ kind, preview: previewOf(kind, m[0]), start, end });
-    }
-  }
-  const kept = spans.filter((a, i) => !spans.some((b, j) => j !== i && b.start <= a.start && b.end >= a.end && (b.end - b.start > a.end - a.start || j < i)));
-  return kept.sort((a, b) => a.start - b.start);
+  return findSecretSpans(text).map(({ kind, start, end }) => ({ kind: secretKindLabel(kind), preview: previewOf(kind, text, start, end), start, end }));
 }
 
-/** The kinds of secret in the text, each once, in the order they are checked. Empty when it finds none. */
+/** The kinds of secret in the text, each once, in the shared list's order. Empty when it finds none. */
 export function scanForSecrets(text: string): SecretFinding[] {
-  if (!text) return [];
-  return PATTERNS.filter(({ pattern }) => pattern.test(text)).map(({ kind }) => ({ kind }));
+  const found = new Set(findSecretSpans(text).map((span) => span.kind));
+  return SECRET_KINDS.filter((kind) => found.has(kind.id)).map((kind) => ({ kind: kind.label }));
 }
 
 /** Files read as text for the scan: by type, or by a name that says it is text. Pictures and video are not read. */

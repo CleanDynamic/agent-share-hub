@@ -46,6 +46,7 @@ import {
   type MaterialiseCounts,
   type TranscriptProposal,
 } from "./intake";
+import { secretKindLabel } from "../../../supabase/functions/_shared/secrets/kinds.ts";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError } from "./types";
 
@@ -255,8 +256,16 @@ export async function readRemovedKeys(buildId: string): Promise<Record<string, n
   }
 }
 
-/** "1 key removed on import", "3 keys removed on import". The words of the Sessions row and of the waiting list. */
-export const keysRemovedLine = (count: number): string => `${count} ${count === 1 ? "key" : "keys"} removed on import`;
+/**
+ * "1 key removed on import", "3 keys removed on import". The words of the Sessions row and of the waiting list. FX-03: given the
+ * findings' kinds, the waiting list names each once by its shared label ("3 keys removed on import: an OpenAI key, a GitHub token"),
+ * and a kind the list doesn't know by its id.
+ */
+export const keysRemovedLine = (count: number, kinds: readonly string[] = []): string => {
+  const line = `${count} ${count === 1 ? "key" : "keys"} removed on import`;
+  const labels = [...new Set(kinds.map(secretKindLabel))];
+  return labels.length ? `${line}: ${labels.join(", ")}` : line;
+};
 
 function asCount(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;

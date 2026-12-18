@@ -45,7 +45,7 @@ describe("the words", () => {
     const key = anthropicKey();
     const reply = await checkPost(post({ text: `It fails with ANTHROPIC_API_KEY=${key} set` }), deps());
     expect(reply.status).toBe(200);
-    expect(reply.body).toMatchObject({ ok: false, found: [{ message: expect.stringMatching(/^An Anthropic API key in your post$|in your post$/) }] });
+    expect(reply.body).toMatchObject({ ok: false, found: [{ message: expect.stringMatching(/^An Anthropic key in your post$|in your post$/) }] });
     expect(JSON.stringify(reply.body)).not.toContain(key);
     expect(JSON.stringify(reply.body)).not.toContain(key.slice(8, 20));
   });

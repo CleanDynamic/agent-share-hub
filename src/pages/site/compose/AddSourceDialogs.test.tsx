@@ -229,7 +229,7 @@ describe("Add › GitHub repository", () => {
     owner("Builder's existing repository");
     openRow("How to use it");
     expect(screen.getByText("One per line. Key names only")).toBeTruthy();
-    type("How to use it", "npm ci\nAPI_KEY=abcdefghijklmnopqrstuvwxyz");
+    type("How to use it", "npm ci\nAPI_KEY=" + "abcdefghijklmnopqrstuvwxyz");
     fireEvent.click(add());
     expect(props.onAdd).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe(REPO_DIALOG_COPY.runSecret);

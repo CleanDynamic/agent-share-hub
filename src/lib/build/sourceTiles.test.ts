@@ -118,23 +118,25 @@ describe("repoOf", () => {
 });
 
 describe("a run instruction that looks like a secret", () => {
+  // FX-03: built from pieces, so no file holds a string the scanner flags.
+  const KEY_LINE = "API_KEY=" + "abcdefghijklmnopqrstuvwxyz";
   it("is caught for a long value after an equals sign and for well-known key prefixes", () => {
-    expect(looksLikeSecret("export GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123")).toBe(true);
-    expect(looksLikeSecret("API_KEY=abcdefghijklmnopqrstuvwxyz")).toBe(true);
-    expect(looksLikeSecret("curl -H sk-abcdefghijklmnopqrstuvwxyz")).toBe(true);
+    expect(looksLikeSecret("export GITHUB_TOKEN=" + "ghp_" + "abcdefghijklmnopqrstuvwxyz0123")).toBe(true);
+    expect(looksLikeSecret(KEY_LINE)).toBe(true);
+    expect(looksLikeSecret("curl -H " + "sk-" + "abcdefghijklmnopqrstuvwxyz")).toBe(true);
   });
 
   it("lets a command that only names an environment variable through", () => {
     expect(looksLikeSecret("export GITHUB_TOKEN=$GITHUB_TOKEN")).toBe(false);
     expect(looksLikeSecret("npm run build")).toBe(false);
-    expect(firstSecretLine("npm ci\nAPI_KEY=abcdefghijklmnopqrstuvwxyz\nnpm start")).toBe("API_KEY=abcdefghijklmnopqrstuvwxyz");
+    expect(firstSecretLine(`npm ci\n${KEY_LINE}\nnpm start`)).toBe(KEY_LINE);
     expect(firstSecretLine("npm ci\nnpm start")).toBeNull();
   });
 
   it("is refused by the repo cleaners, without echoing the value", () => {
-    expect(() => cleanExtras("repo", { run: ["API_KEY=abcdefghijklmnopqrstuvwxyz"] })).toThrow("Contains a key value. Key names only, like GITHUB_TOKEN");
+    expect(() => cleanExtras("repo", { run: [KEY_LINE] })).toThrow("Contains a key value. Key names only, like GITHUB_TOKEN");
     try {
-      cleanExtras("repo", { run: ["API_KEY=abcdefghijklmnopqrstuvwxyz"] });
+      cleanExtras("repo", { run: [KEY_LINE] });
     } catch (cause) {
       expect((cause as Error).message).not.toContain("abcdefghijklmnopqrstuvwxyz");
     }

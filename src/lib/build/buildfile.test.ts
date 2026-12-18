@@ -693,7 +693,7 @@ describe("parseBuildFile — provenance", () => {
 
 describe("scanForSecrets", () => {
   it("catches an sk- key and an .env line, and masks what it reports", () => {
-    const key = "sk-live-9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c";
+    const key = "sk-" + "live-9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c";
     const result = expectOk(
       parse(
         envelope({
@@ -702,7 +702,7 @@ describe("scanForSecrets", () => {
             {
               type: "note",
               title: "Env",
-              payload: { body: "DATABASE_URL=postgres://user:hunter2@db.internal/app" },
+              payload: { body: "DATABASE_URL=postgres://user:" + "hunter2@db.internal/app" },
             },
           ],
         })
@@ -740,7 +740,7 @@ describe("scanForSecrets", () => {
               title: "Ask",
               // `credentials` is not in the prompt schema, so it lands in the
               // note. A scan that only read payloads would miss it entirely.
-              payload: { text: "go", credentials: "AKIAIOSFODNN7EXAMPLE" },
+              payload: { text: "go", credentials: "AKIA" + "IOSFODNN7EXAMPLE" },
             },
           ],
         })

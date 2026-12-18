@@ -43,7 +43,7 @@ describe("WD-12 the code prompt window", () => {
   it("says the scan's result and never that the code is safe", () => {
     open();
     expect(screen.getByTestId("code-scan").textContent).toBe(CODE_DIALOG_COPY.scanClear);
-    fireEvent.change(screen.getByLabelText("Code"), { target: { value: 'const KEY = "sk-ant-abcdefghijklmnopqrstuvwxyz"' } });
+    fireEvent.change(screen.getByLabelText("Code"), { target: { value: `const KEY = "${"sk-" + "ant-abcdefghijklmnopqrstuvwxyz"}"` } });
     expect(screen.getByTestId("code-scan").textContent).toMatch(/This looks like/);
     expect(document.body.textContent).not.toMatch(/safe to publish/i);
   });

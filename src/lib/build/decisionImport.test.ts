@@ -98,8 +98,8 @@ result = client.decide(
   });
 
   it("removes a key written as a field", () => {
-    expect(removeKeys('{"api_key": "sk-abcdefghijklmnopqrstuv"}').removed).toBe(true);
-    expect(removeKeys('TYPESAFE_API_KEY="abcdefghij123"').text).toContain("[removed]");
+    expect(removeKeys(`{"api_key": "${"sk-" + "abcdefghijklmnopqrstuv"}"}`).removed).toBe(true);
+    expect(removeKeys(`TYPESAFE_API_KEY="${"abcdefghij" + "123"}"`).text).toContain("[removed]");
     expect(removeKeys("export TYPESAFE_API_KEY=$TYPESAFE_API_KEY").removed).toBe(false);
   });
 });

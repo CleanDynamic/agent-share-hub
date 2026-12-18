@@ -129,7 +129,7 @@ function countsLine(item: WaitingImport): string {
 function secretsLine(item: WaitingImport): string | null {
   const total = item.secret_findings.reduce((sum, finding) => sum + finding.count, 0);
   if (total === 0) return null;
-  return keysRemovedLine(total);
+  return keysRemovedLine(total, item.secret_findings.map((finding) => finding.kind));
 }
 
 /** Secondary: a hairline on the glass-2 ground, the page's own treatment. */

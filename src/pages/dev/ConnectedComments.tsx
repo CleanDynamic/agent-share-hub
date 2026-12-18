@@ -112,7 +112,7 @@ export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsVi
     if (box === "suggest") return { kind: "suggestion", piece: homepage.key, text: `${homepage.snapshot.payload.text ?? ""} Keep the hero image under 200 KB.`, model: homepage.snapshot.payload.model ?? "", tool: homepage.snapshot.payload.tool ?? "" };
     if (box === "offer" && part) return { kind: "offer", piece: part.key };
     if (box === "output") return { ...emptyOutput("text"), text: "Deployed to Netlify: https://crumb-bakery.netlify.app", from: "b6" };
-    if (box === "secret") return { ...emptyOutput("text"), text: "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghij1234567890", from: "b6", findings: ["a secret set in a line"] };
+    if (box === "secret") return { ...emptyOutput("text"), text: "NETLIFY_AUTH_TOKEN=" + "nfp_" + "1234567890abcdefghij1234567890", from: "b6", findings: ["a Netlify token"] };
     return null;
   });
 

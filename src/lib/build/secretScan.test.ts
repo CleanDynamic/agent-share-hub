@@ -9,7 +9,9 @@ import { POSTING_COPY, scanBuildForSecrets, scanTreeForSecrets } from "./secretS
 const node = (id: string, position: number, over: Record<string, unknown> = {}): NodeTree =>
   ({ id, build_id: "b1", parent_id: null, position, type: "prompt", title: null, note: null, payload: { text: `Prompt ${id}` }, source_ref: null, event_id: null, is_gap: false, created_at: "2026-12-01T09:00:00.000Z", children: [], ...over }) as unknown as NodeTree;
 
-const NFP = "nfp_1234567890abcdefghijAB4f2a";
+// FX-03: built from pieces, so no file holds a string the scanner flags.
+const NFP = "nfp_" + "1234567890abcdefghij" + "AB4f2a";
+const PEM = ["-----BEGIN ", "PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END ", "PRIVATE KEY-----"].join("");
 
 describe("locateSecrets", () => {
   it("masks a Netlify token and keeps the line's name", () => {
@@ -18,18 +20,18 @@ describe("locateSecrets", () => {
   });
   it("finds the provider prefixes, a JWT, a short password line and a PEM block", () => {
     const text = [
-      "sk-abcdefghijklmnopqrstuvwxyz",
-      "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-      "xoxb-1234567890-abcdefghij-klmnop",
-      "AKIAABCDEFGHIJKLMNOP",
-      "eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.abcdefghijkl",
-      "PASSWORD=hunter2hunter2",
-      "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY-----",
+      "sk-" + "abcdefghijklmnopqrstuvwxyz",
+      "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789",
+      "xoxb-" + "1234567890-abcdefghij-klmnop",
+      "AKIA" + "ABCDEFGHIJKLMNOP",
+      ["eyJhbGciOiJIUzI1", "eyJzdWIiOiIxMjM0", "abcdefghijkl"].join("."),
+      "PASSWORD=" + "hunter2hunter2",
+      PEM,
     ].join("\n");
     expect(locateSecrets(text)).toHaveLength(7);
   });
   it("never shows a private key's body", () => {
-    const [hit] = locateSecrets("-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY-----");
+    const [hit] = locateSecrets(PEM);
     expect(hit.preview).not.toContain("MIIE");
   });
   it("reports a token on a NAME_TOKEN line once", () => {

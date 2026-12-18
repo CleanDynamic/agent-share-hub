@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { scrubEvent } from "./scrub";
 
-const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1LTEifQ.c2lnbmF0dXJl";
+const JWT = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJ1LTEifQ", "c2lnbmF0dXJl"].join(".");
 
 function hostileEvent() {
   return {

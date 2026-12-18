@@ -402,10 +402,10 @@ describe("CM-02: checked before it is written", () => {
 
   it("writes nothing when the check found a key, and says the kind and the place, never the value", async () => {
     const key = keyed();
-    checkAnswer = { data: { ok: false, found: [{ kind: "anthropic_key", message: "An Anthropic API key in your post" }], unchecked: [] }, error: null };
+    checkAnswer = { data: { ok: false, found: [{ kind: "anthropic_key", message: "An Anthropic key in your post" }], unchecked: [] }, error: null };
     const error = await createPost({ body: `KEY=${key}` }).catch((caught) => caught);
     expect(error).toBeInstanceOf(PostCheckError);
-    expect(error.lines).toEqual(["Your post hasn't been shared. We found:", "An Anthropic API key in your post."]);
+    expect(error.lines).toEqual(["Your post hasn't been shared. We found:", "An Anthropic key in your post."]);
     expect(error.unfinished).toBe(false);
     expect(JSON.stringify(error.lines)).not.toContain(key);
     expect(of("rpc", "create_post")).toHaveLength(0);
