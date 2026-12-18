@@ -65,7 +65,7 @@ describe("the refined window does what the window does", () => {
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("full-prompt-text")));
     expect(screen.getByText("19 words")).toBeTruthy();
-    expect(within(screen.getByTestId("edge-inputs")).getByText("Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText("Step 2 · Prompt 2")).toBeTruthy();
     expect(within(screen.getByTestId("edge-inputs")).getByText("2 · Prompt")).toBeTruthy();
     fireEvent.click(screen.getByTestId("prompt-close"));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -84,7 +84,7 @@ describe("the refined window does what the window does", () => {
     open("p3", { mode: "reader", onTitle: undefined });
     expect(screen.queryByLabelText("Title")).toBeNull();
     expect(screen.getByRole("heading", { name: "Fix the mobile layout" })).toBeTruthy();
-    expect(screen.getByText("Before you send it")).toBeTruthy();
+    expect(screen.getByText("Paste before you send it")).toBeTruthy();
   });
 });
 

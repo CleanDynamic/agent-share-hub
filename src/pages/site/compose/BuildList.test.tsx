@@ -105,7 +105,7 @@ describe("step cards", () => {
     fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
     expect(props.onSelect).toHaveBeenCalledWith("p3");
     // MV-03: what a step takes in is a tab on its top edge: the name, and the step that made it.
-    expect(screen.getAllByTitle("Prompt 2, Step 2").length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle("Step 2 · Prompt 2, Step 2").length).toBeGreaterThan(0);
     expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
     expect(screen.getByText(/Step 1 · Homepage copy · 38 words match/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -556,7 +556,7 @@ describe("a manual step (UI-P70)", () => {
     manualList();
     const line = within(card()).getByText(/Laid out the hero/);
     expect(line.getAttribute("style")).not.toMatch(/line-clamp/);
-    expect(card().closest("[data-uses-tabs-wrap]")?.querySelector('[title="Prompt 2, Step 2"]')).toBeTruthy();
+    expect(card().closest("[data-uses-tabs-wrap]")?.querySelector('[title="Step 2 · Prompt 2, Step 2"]')).toBeTruthy();
     expect(within(card()).getByText("1 screenshot")).toBeTruthy();
   });
 
@@ -601,7 +601,7 @@ describe("a manual step (UI-P70)", () => {
   it("takes the next number: the prompt after it shows as 4 and uses its output", () => {
     manualList();
     expect(screen.getByRole("group", { name: /^Step 4:/ })).toBeTruthy();
-    expect(screen.getByRole("group", { name: /^Step 4:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[title="Manual step 3, Step 3"]')).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Step 4:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[title="Step 3 · Manual step 3, Step 3"]')).toBeTruthy();
   });
 });
 
@@ -865,8 +865,8 @@ describe("file tabs (MV-03)", () => {
 
   it("puts a step's output on its bottom edge and on the top edge of the step that takes it in, in one colour", () => {
     list();
-    const made = wrapOf(/^Step 2:/).querySelector<HTMLElement>('[data-edge-tabs="bottom"] [title="Prompt 2, Used in Step 3"]') as HTMLElement;
-    const taken = wrapOf(/^Step 3:/).querySelector<HTMLElement>('[data-edge-tabs="top"] [title="Prompt 2, Step 2"]') as HTMLElement;
+    const made = wrapOf(/^Step 2:/).querySelector<HTMLElement>('[data-edge-tabs="bottom"] [title="Step 2 · Prompt 2, Used in Step 3"]') as HTMLElement;
+    const taken = wrapOf(/^Step 3:/).querySelector<HTMLElement>('[data-edge-tabs="top"] [title="Step 2 · Prompt 2, Step 2"]') as HTMLElement;
     expect(made).toBeTruthy();
     expect(taken).toBeTruthy();
     expect(made.style.color).toBe(taken.style.color);
@@ -874,7 +874,7 @@ describe("file tabs (MV-03)", () => {
 
   it("selects the step a tab points to", () => {
     const props = list();
-    fireEvent.click(wrapOf(/^Step 3:/).querySelector('[title="Prompt 2, Step 2"]') as HTMLElement);
+    fireEvent.click(wrapOf(/^Step 3:/).querySelector('[title="Step 2 · Prompt 2, Step 2"]') as HTMLElement);
     expect(props.onSelect).toHaveBeenLastCalledWith("p2");
   });
 
@@ -885,6 +885,5 @@ describe("file tabs (MV-03)", () => {
     const file = p3.uses.find((use) => use.kind === "file") as Step["uses"][number];
     list({ steps: base.map((step) => (step.id === "p3" ? { ...step, attachments: [{ id: file.node_id, name: "menu.pdf", kind: "file" } as never] } : step)) });
     expect(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"] [title="menu.pdf"]')).toBeNull();
-    expect(screen.queryByText("Step 2 · Prompt 2")).toBeNull();
   });
 });

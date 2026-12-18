@@ -19,6 +19,8 @@ export const EDGES_COPY = {
   testCase: "test case",
   madeHere: "Made here",
   usedIn: MOMENT_MAP_COPY.usedInSteps,
+  /** LC-03 (README Decision 7): a reader's Inputs, the paste instruction. */
+  pasteBefore: "Paste before you send it",
   /** The row's place line: "1.2 · Dataset", or the kind alone for a file or tool that has no number. */
   place: (number: string | null, kind: string) => (number ? `${number} · ${kind}` : kind),
 } as const;
@@ -60,6 +62,9 @@ export interface EdgeContext {
   names: Readonly<Record<string, string>>;
 }
 
+/** LC-03 (R3, Decision 2): a step's own output, named by its step: "Step 2 · Homepage copy". A file it makes is named by its file. */
+export const outputNameOf = (step: Pick<Step, "number" | "title" | "defaultTitle">): string => `${stepLabel(step.number)} · ${stepTitle(step)}`;
+
 export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
 
 /** The tiles sent with a step, nested to any depth. */
@@ -72,7 +77,7 @@ const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => [
 export function tabOfUse(use: Use, user: Step, ctx: EdgeContext): { name: string; maker: Step | null } | null {
   if (use.kind === "file" && (user.attachments ?? []).some((attachment) => attachment.id === use.node_id)) return null;
   const maker = everyStep(ctx.steps).find((one) => one.id === use.node_id) ?? null;
-  const name = use.kind === "output" ? (maker ? stepTitle(maker) : null) : (ctx.names[use.node_id] ?? null);
+  const name = use.kind === "output" ? (maker ? outputNameOf(maker) : null) : (ctx.names[use.node_id] ?? null);
   return name ? { name, maker } : null;
 }
 
@@ -142,7 +147,7 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   }
 
   const outputs: EdgeRow[] = [];
-  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: stepTitle(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
+  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: outputNameOf(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
   for (const piece of offered) {
     const users = new Map<string, string>();
     for (const user of all) {
@@ -178,4 +183,44 @@ export function topTabsOf(rows: readonly EdgeRow[], ink: (order: number) => stri
 /** The tabs on a tile's bottom edge: the outputs something takes in. An output nobody takes in is no tab: its row says "Made here". */
 export function bottomTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
   return rows.filter((row) => row.usedIn.length > 0).map((row) => ({ key: row.key, name: row.name, note: EDGES_COPY.usedIn(stepsWords(row.usedIn)), colour: ink(row.order), open: row.open }));
+}
+
+/** LC-03: where an output of this step is used, for the step that makes it: its colour's place and the steps that take it in. Null when nothing takes it in (no colour, no line). */
+export function outputUseOf(step: Step, ctx: EdgeContext, made: readonly MadeFile[], id: string): { order: number; usedIn: string[]; line: string; name: string } | null {
+  const row = stepEdgesOf(step, ctx, made).outputs.find((one) => one.id === id);
+  if (!row || row.usedIn.length === 0) return null;
+  return { order: row.order, usedIn: row.usedIn, line: EDGES_COPY.usedIn(stepsWords(row.usedIn)), name: row.name };
+}
+
+/** LC-03: every output a later step takes in, by the name a prompt may mention (a file's name), with its colour's place. Only files are matched in prose. */
+export function mentionableOutputs(ctx: EdgeContext, made: Readonly<Record<string, readonly MadeFile[]>>): { id: string; name: string; order: number }[] {
+  const order = takenOrderOf(ctx);
+  const out: { id: string; name: string; order: number }[] = [];
+  for (const files of Object.values(made)) for (const file of files) if (order.has(file.id)) out.push({ id: file.id, name: file.name, order: order.get(file.id) as number });
+  return out;
+}
+
+/** LC-03: a prompt's text cut into plain runs and whole-file-name mentions, longest name first, never inside a ``` block or `code`. */
+export type ProseRun = { text: string; output?: { id: string; name: string; order: number } };
+export function proseRuns(text: string, outputs: readonly { id: string; name: string; order: number }[]): ProseRun[] {
+  if (outputs.length === 0 || !text) return [{ text }];
+  const names = [...outputs].sort((a, b) => b.name.length - a.name.length);
+  const escaped = names.map((one) => one.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const match = new RegExp(`(?<![\\w.-])(?:${escaped.join("|")})(?![\\w-]|\\.\\w)`, "g");
+  const runs: ProseRun[] = [];
+  // Code is left alone: split on fenced blocks and inline code first.
+  for (const part of text.split(/(```[\s\S]*?```|`[^`\n]*`)/g)) {
+    if (!part) continue;
+    if (part.startsWith("`")) { runs.push({ text: part }); continue; }
+    let at = 0;
+    for (const m of part.matchAll(match)) {
+      const found = names.find((one) => one.name === m[0]);
+      if (!found || m.index === undefined) continue;
+      if (m.index > at) runs.push({ text: part.slice(at, m.index) });
+      runs.push({ text: m[0], output: found });
+      at = m.index + m[0].length;
+    }
+    if (at < part.length) runs.push({ text: part.slice(at) });
+  }
+  return runs;
 }

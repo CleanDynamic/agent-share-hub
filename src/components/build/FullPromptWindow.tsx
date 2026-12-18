@@ -80,9 +80,11 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 
 import { JOB_COPY } from "@/lib/build/teamFields";
 import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
-import { InputsSection, OutputsSection } from "./EdgeSections";
+import { useResolvedTheme } from "@/contexts/ThemeContext";
+import { InputsSection, OutputsSection, RowTab } from "./EdgeSections";
+import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
-import { stepEdgesOf } from "@/lib/build/stepEdges";
+import { EDGES_COPY, stepEdgesOf, stepsWords } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
 import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
@@ -409,7 +411,7 @@ function GapsLine({ gaps }: { gaps: readonly string[] }) {
  * CA-12 P12, CA-15 P2, WD-05: "Response". The builder picks Verbatim or Summary, then writes it (up to 4,000 characters) in the
  * field named for the kind; a reader sees it as text under "Response" or "Response summary", with, for a summary, whose words it is.
  */
-function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false }: { step: Step; onReply?: (id: string, reply: string) => void; onReplyKind?: (id: string, kind: ReplyKind) => void; phone: boolean; /** The step makes an output: a summary says where the full words are. */ hasOutput?: boolean }) {
+function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, usedIn }: { step: Step; onReply?: (id: string, reply: string) => void; onReplyKind?: (id: string, kind: ReplyKind) => void; phone: boolean; /** The step makes an output: a summary says where the full words are. */ hasOutput?: boolean; /** LC-03 (Decision 7): the response is the output a later step uses; "Used in Step 9" sits beside its heading, in its colour. */ usedIn?: { line: string; ink: string } | null }) {
   const [draft, setDraft] = useState(step.reply ?? "");
   const save = () => {
     if (draft.trim() !== (step.reply ?? "")) onReply?.(step.id, draft);
@@ -423,7 +425,10 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false }: { 
     const title = boxTitleOf(step, FULL_PROMPT_COPY.response, REPLY_KIND_COPY.summary);
     return (
       <Block testId="reply-read">
-        <BlockHead label={label} heading>{title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}</BlockHead>
+        <BlockHead label={label} heading>
+          {usedIn ? <span data-testid="reply-used-in"><RowTab name={usedIn.line} ink={usedIn.ink} /></span> : null}
+          {title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}
+        </BlockHead>
         <p style={{ ...geist(textStep.body, 400, t.text), margin: 0, lineHeight: "22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
         {step.replyKind === "summary" ? (
           <p data-testid="reply-summary-note" style={{ ...geist(textStep.meta, 400, t.label), margin: 0, lineHeight: "20px" }}>{hasOutput ? REPLY_KIND_COPY.writtenByBuilder : REPLY_KIND_COPY.writtenByBuilderNoFile}</p>
@@ -708,7 +713,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       <PromptEdits key={`inputs-${step.id}`} part="inputs" view={editView} handlers={props.handlers as PromptEditHandlers} phone={phone} />
     ) : edges.inputs.length > 0 ? (
       <Block noRule>
-        <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={mode === "reader" ? openPiece : undefined} />
+        <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={mode === "reader" ? openPiece : undefined} label={mode === "reader" ? EDGES_COPY.pasteBefore : undefined} />
       </Block>
     ) : null
   ) : null;
@@ -721,6 +726,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       </Block>
     ) : null
   ) : null;
+  const theme = useResolvedTheme();
+  const ownRow = edges?.outputs.find((row) => row.id === step.id && row.usedIn.length > 0);
+  const ownUse = ownRow ? { line: EDGES_COPY.usedIn(stepsWords(ownRow.usedIn)), ink: fileInk(ownRow.order, theme) } : null;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length;
   /* WD-10: what each section holds now. A value read from the session (the model line) counts as filled; so does what the tile's tabs carry. */
   const hideOn = maker && step.kind === "prompt" && !isInstructions(step);
@@ -862,7 +870,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           {mode === "reader" ? null : sentWithBlock ? <HideSection id="partof">{sentWithBlock}</HideSection> : null}
           {!isInstructions(step) && step.kind === "prompt" ? (
             <Sec scoped={drawn.response} id="response">
-              <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} />
+              <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} usedIn={ownUse} />
             </Sec>
           ) : null}
           {mode === "reader" ? sentWithBlock : null}
@@ -905,7 +913,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             </HideSection>
           ) : null}
           {mode === "reader" && props.renderBefore ? <Block>{props.renderBefore(step)}</Block> : null}
-          {mode === "reader" && !props.renderBefore && before.length > 0 ? (
+          {mode === "reader" && !props.renderBefore && before.length > 0 && !inputsHeld ? (
             <Block>
               <BlockHead label={FULL_PROMPT_COPY.before} heading />
               {before.map((line) => (
