@@ -214,18 +214,6 @@ export default function ContentEditPage() {
       } as any);
       if (changelogError) throw changelogError;
 
-      // 3. Fire notification edge function
-      supabase.functions.invoke("notify-version-update", {
-        body: {
-          content_id: id,
-          version_number: versionLabel.trim() || item.current_version,
-          changelog: changeNote.trim().slice(0, 140),
-          content_title: editTitle || item.title,
-        },
-      }).then(({ error: notifyError }) => {
-        if (notifyError) reportError(notifyError, { source: "notify-version-update", context: "content-edit", route: window.location.pathname });
-      });
-
       // 4. Mark library updates
       const { error: libraryError } = await supabase
         .from("user_library" as any)

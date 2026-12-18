@@ -2,7 +2,7 @@
 //
 // THE EXISTING DIALOG (STATES.md row 17): --r-panel, overlay elevation and its
 // scrim, so the page recedes in both rooms and the dialog is the only figure
-// ⟦law-of-figure-ground › Overlays and scrims⟧. Five reasons as radios, most
+// ⟦law-of-figure-ground › Overlays and scrims⟧. The offered reasons as radios, most
 // likely first and "Something else" last ⟦hicks-law › Budgets: dialog, ≤ 5⟧,
 // none chosen until the reader chooses; an optional note of at most 500
 // characters; one filled button, and it says what it does: "Send report"
@@ -12,6 +12,9 @@
 // The note is the reader's own words and never reaches an error or a log
 // ⟦neoscale-error-monitoring › Privacy⟧; a refusal is one sentence (row 21) and
 // what the reader wrote stays in the dialog.
+//
+// FX-02: "Shows a key or personal details" asks for where it is, never the key
+// or the details themselves, in the note's placeholder.
 
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +34,10 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { body, label as labelType } from "@/lib/theme/type";
+
+export const REPORT_DIALOG_COPY = {
+  privateNotePlaceholder: "Say where it is. Don't paste the key or the details.",
+} as const;
 
 export interface ReportDialogProps {
   /** What is being reported; null closes the dialog. `what` names a topic or a reply (UX-09 P8: both are `openbuild_post`). */
@@ -120,6 +127,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                 id={noteId}
                 value={note}
                 maxLength={REPORT_NOTE_MAX}
+                placeholder={reason === "private" ? REPORT_DIALOG_COPY.privateNotePlaceholder : undefined}
                 rows={3}
                 onChange={(event) => setNote(event.target.value)}
                 {...field.handlers}

@@ -1,7 +1,8 @@
 // RC-P17b — the report dialog, rendered.
 //
-// The claims: five reasons as radios, in the order Spam, Doesn't work,
-// Harmful, Not theirs, Something else, none chosen; one filled button, and it
+// The claims: the offered reasons as radios, in the order Spam, (FX-02: Shows
+// a key or personal details, once the migration is applied,) Harmful, Not
+// theirs, Something else, none chosen, and never Doesn't work; one filled button, and it
 // says "Send report"; nothing is sent until a reason is chosen; what is sent is
 // the target, the reason and the note; once sent the dialog says "Thanks. An
 // admin will look at it."; a refusal is one sentence and the reader's note
@@ -12,13 +13,21 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const reportTarget = vi.fn();
-vi.mock("@/lib/moderation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/moderation")>()),
-  reportTarget: (...args: unknown[]) => reportTarget(...args),
-}));
+/** FX-02: stands in for REPORT_PRIVATE_READY, so the dialog can be drawn before and after the migration. */
+const privateReady = vi.hoisted(() => ({ value: false }));
+vi.mock("@/lib/moderation", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/moderation")>();
+  return {
+    ...real,
+    get REPORT_REASONS() {
+      return real.offeredReportReasons(privateReady.value);
+    },
+    reportTarget: (...args: unknown[]) => reportTarget(...args),
+  };
+});
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { ReportDialog } from "@/components/moderation/ReportDialog";
+import { REPORT_DIALOG_COPY, ReportDialog } from "@/components/moderation/ReportDialog";
 import { SocialError } from "@/lib/social";
 
 // jsdom has no ResizeObserver, and Radix's radio measures itself with one.
@@ -41,6 +50,7 @@ const filled = (dialog: HTMLElement) => [...dialog.querySelectorAll('[data-visua
 
 beforeEach(() => {
   vi.clearAllMocks();
+  privateReady.value = false;
 });
 
 describe("ReportDialog", () => {
@@ -49,14 +59,13 @@ describe("ReportDialog", () => {
     expect(within(dialog).getByRole("heading", { name: "Report this build" })).toBeTruthy();
   });
 
-  it("offers five reasons in order, none chosen, and one filled button that says Send report", () => {
+  it("offers four reasons in order until the migration is applied, none chosen, and one filled button that says Send report", () => {
     const { dialog } = open();
 
     expect(within(dialog).getByRole("heading", { name: "Report this comment" })).toBeTruthy();
     const radios = within(dialog).getAllByRole("radio");
     expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual([
       "Spam",
-      "Doesn't work",
       "Harmful",
       "Not theirs",
       "Something else",
@@ -114,6 +123,48 @@ describe("ReportDialog", () => {
     expect(alert.textContent).toBe("You don't have access to this.");
     expect((within(dialog).getByLabelText("Anything to add? (optional)") as HTMLTextAreaElement).value).toBe(note);
     expect(alert.textContent).not.toContain("Jordan");
+  });
+
+  it("FX-02: offers five reasons once private is accepted, and never Doesn't work", () => {
+    privateReady.value = true;
+    const { dialog } = open();
+    expect(within(dialog).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([
+      "Spam",
+      "Shows a key or personal details",
+      "Harmful",
+      "Not theirs",
+      "Something else",
+    ]);
+    expect(within(dialog).queryByText(/Doesn't work/)).toBeNull();
+  });
+
+  it("FX-02: asks for where the key or details are, not the key or details, for private only", () => {
+    privateReady.value = true;
+    const { dialog } = open();
+    const box = () => within(dialog).getByLabelText("Anything to add? (optional)");
+
+    expect(box().getAttribute("placeholder")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Shows a key or personal details" }));
+    expect(box().getAttribute("placeholder")).toBe(REPORT_DIALOG_COPY.privateNotePlaceholder);
+    expect(REPORT_DIALOG_COPY.privateNotePlaceholder).toBe("Say where it is. Don't paste the key or the details.");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Spam" }));
+    expect(box().getAttribute("placeholder")).toBeNull();
+  });
+
+  it("FX-02: a private report the database refuses shows the refusal sentence, keeps the note, and sends no other reason", async () => {
+    privateReady.value = true;
+    reportTarget.mockRejectedValue(new SocialError("reportTarget", "failed", { commentId: "comment-9" }, "23514", 400));
+    const { dialog } = open();
+
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Shows a key or personal details" }));
+    fireEvent.change(within(dialog).getByLabelText("Anything to add? (optional)"), { target: { value: "In step 3's prompt." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send report" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Something went wrong.");
+    expect((within(dialog).getByLabelText("Anything to add? (optional)") as HTMLTextAreaElement).value).toBe("In step 3's prompt.");
+    expect(reportTarget).toHaveBeenCalledTimes(1);
+    expect(reportTarget).toHaveBeenCalledWith(expect.objectContaining({ reason: "private" }));
+    expect(within(dialog).queryByText("Thanks. An admin will look at it.")).toBeNull();
   });
 
   it("closes on Cancel without sending", () => {

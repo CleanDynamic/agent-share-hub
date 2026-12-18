@@ -1,7 +1,11 @@
 export {
   REPORTS_PAGE_SIZE,
   REPORT_NOTE_MAX,
+  REPORT_PRIVATE_READY,
   REPORT_REASONS,
+  REPORT_REASON_LABELS,
+  offeredReportReasons,
+  reportReasonInSentence,
   isBuildHidden,
   listOpenReports,
   reportTarget,

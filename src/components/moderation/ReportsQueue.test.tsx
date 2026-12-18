@@ -122,8 +122,20 @@ describe("ReportsQueue", () => {
 
     await waitFor(() => expect(resolveReport).toHaveBeenCalledWith("r1", "dismiss"));
     await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0].textContent).toContain("Doesn't work");
+    expect(rows()[0].textContent).toContain("Doesn't work (no longer offered)");
   });
+
+  it("FX-02: names every stored reason, an old broken report and a private one included", async () => {
+    listOpenReports.mockResolvedValue({
+      reports: [report("r1", { reason: "broken" }), report("r2", { reason: "private" })],
+      nextBefore: null,
+    });
+    renderQueue();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0].textContent).toContain("Doesn't work (no longer offered)");
+    expect(rows()[1].textContent).toContain("Shows a key or personal details");
+  });
+
 
   it("asks before hiding, in a dialog whose one filled button says Hide it, then clears every row about that target", async () => {
     listOpenReports.mockResolvedValue({

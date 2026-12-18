@@ -17,14 +17,16 @@ import { AdminConfirm } from "@/components/admin/AdminDialogs";
 import { AdminDetail, AdminEmpty, AdminRowsLoading, AdminSection, AdminTable, DetailActions, DetailFact, ADMIN_META, RowAction, adminText, countOf } from "@/components/admin/AdminFrame";
 import { isPermissionError } from "@/lib/errors/permission";
 import {
-  REPORT_REASONS,
+  REPORT_REASON_LABELS,
   listOpenReports,
+  reportReasonInSentence,
   listSiteHiddenPosts,
   resolveReport,
   unhideForSite,
   type OpenReport,
   type OpenReportsPage,
   type ReportAction,
+  type ReportReason,
 } from "@/lib/moderation";
 import { commentTime } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
@@ -47,7 +49,8 @@ function hideWords(report: OpenReport | null): { title: string; description: str
   return { title: "Hide this build?", description: "Only its creator and admins will see it. Every open report on it closes." };
 }
 
-const reasonLabel = (value: string) => REPORT_REASONS.find((reason) => reason.value === value)?.label ?? value;
+/** FX-02: every stored reason, so an old `broken` report is still named. */
+const reasonLabel = (value: ReportReason) => REPORT_REASON_LABELS[value] ?? value;
 
 /** What kind of thing was reported, in one word. */
 const kindOf = (report: OpenReport) => (report.targetType === "build" ? "Build" : report.targetType === "comment" ? "Comment" : "OpenBuilds");
@@ -201,7 +204,7 @@ export function ReportsQueue() {
       </AdminSection>
 
       {picked ? (
-        <AdminDetail fact={`${kindOf(picked)} reported as ${reasonLabel(picked.reason).toLowerCase()}`} onClose={() => setSelected(null)}>
+        <AdminDetail fact={`${kindOf(picked)} reported as ${reportReasonInSentence(picked.reason)}`} onClose={() => setSelected(null)}>
           <DetailFact label="What">
             <Target report={picked} />
           </DetailFact>
