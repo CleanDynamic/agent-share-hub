@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
-import { deriveClassification, languageNamedIn, type DeriveBuild } from "./derive";
+import { asksForCode, deriveClassification, GAP_QUESTION_COPY, languageNamedIn, type DeriveBuild } from "./derive";
 import type { Facet } from "./taxonomy";
 
 let counter = 0;
@@ -346,6 +346,8 @@ describe("deriveClassification: gap questions", () => {
     expect(ids([prompt(), r, tool("Slack")])).not.toContain("deployed-no-source");
     expect(ids([prompt(), r], { repo_url: "https://github.com/a/b" })).not.toContain("deployed-no-source");
     expect(run([prompt(), r]).questions[0].action).toBe("add-code");
+    // CL-02 Part 4: it asks how a reader opens or rebuilds the result, never where its code is.
+    expect(run([prompt(), r]).questions[0].text).toBe("How can a reader open or rebuild this result?");
   });
 
   it("asks about a scheduled agent with no result or run evidence", () => {
@@ -353,6 +355,7 @@ describe("deriveClassification: gap questions", () => {
     expect(ids([a])).toContain(`trigger-no-run:${a.id}`);
     expect(ids([agent({ runs: { how: "schedule" } }), result()])).toEqual([]);
     expect(ids([agent()])).toEqual([]);
+    expect(run([a]).questions[0].text).toBe("Is this a plan, a set-up workflow, or an example that ran?");
   });
 
   it("asks about a tool naming a paid plan with no cost entry", () => {
@@ -360,16 +363,45 @@ describe("deriveClassification: gap questions", () => {
     expect(ids([t])).toContain(`paid-plan-no-cost:${t.id}`);
     expect(ids([t], { cost_monthly: 8 })).toEqual([]);
     expect(ids([t, agent({ build_cost: { cost: 3, currency: "GBP", source: "maker" } })])).toEqual([]);
+    expect(run([t]).questions[0].text).toBe("Does a reader need this plan, or is it the one you used?");
   });
 
-  it("asks about a language named in a prompt with no Code tile", () => {
+  // CL-02 Part 4: was "asks about a language named in a prompt with no Code tile".
+  it("asks for the code only when a step asks for code to be made or run, and no file is linked", () => {
     expect(ids([prompt("Write a Python script that renames files")])).toContain("language-no-code:python");
+    expect(run([prompt("Write a Python script that renames files")]).questions[0].text).toBe("A step asks for Python code, and no file is linked. Add the code?");
+    expect(ids([prompt("Run this in Python and give me the function")])).toContain("language-no-code:python");
     expect(ids([prompt("Write a Python script"), code("x", "python")])).toEqual([]);
+    expect(ids([prompt("Write a Python script"), file("rename.py")])).toEqual([]);
+    expect(ids([prompt("Write a Python script"), result({ media_id: "m1", file_name: "rename.py", file_mime: "text/x-python" })])).toEqual([]);
+    expect(ids([prompt("Explain in plain words why Python is popular with scientists")])).toEqual([]);
     expect(ids([prompt("Write a poem")])).toEqual([]);
+    expect(asksForCode("Write a short essay on the history of Python")).toBe(false);
   });
 
-  it("leaves out a dismissed question", () => {
+  it("leaves out a dismissed question, and it never returns for the same tile", () => {
     expect(ids([prompt("Write a Python script")], { dismissed: ["language-no-code:python"] })).toEqual([]);
+    const a = agent({ runs: { how: "schedule" } });
+    const t = tool("Notion", { required_plan: "Plus £8" });
+    const r = result({ url: "https://x.example", kind: "deployed" });
+    const dismissed = ["deployed-no-source", `trigger-no-run:${a.id}`, `paid-plan-no-cost:${t.id}`];
+    expect(ids([a, t], { dismissed })).toEqual([]);
+    expect(ids([prompt(), r], { dismissed })).toEqual([]);
+    // Another tile with the same gap is asked about on its own.
+    const b = agent({ runs: { how: "event" } });
+    expect(ids([a, b, t], { dismissed })).toEqual([`trigger-no-run:${b.id}`]);
+  });
+
+  it("keeps every question's words in GAP_QUESTION_COPY", () => {
+    const asked = [
+      ...run([prompt(), result({ url: "https://x.example", kind: "deployed" })]).questions,
+      ...run([agent({ runs: { how: "schedule" } }), tool("Notion", { required_plan: "Plus £8" })]).questions,
+    ];
+    const words: unknown[] = Object.values(GAP_QUESTION_COPY).filter((value) => typeof value === "string");
+    for (const question of asked) {
+      expect(words).toContain(question.text);
+      expect(words).toContain(question.actionLabel);
+    }
   });
 
   it("reads languages carefully", () => {
