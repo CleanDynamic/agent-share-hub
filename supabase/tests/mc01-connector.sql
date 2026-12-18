@@ -210,7 +210,8 @@ FROM routes;
 SELECT pg_temp.become((SELECT a FROM ids), 'claude-client');
 SELECT pg_temp.check(pg_temp.state(format($$INSERT INTO public.import_sessions (id, user_id, client) VALUES (%L, %L, 'claude')$$, (SELECT a_import FROM ids), (SELECT a FROM ids))) = 'none',
   '4 A connector opens its own import');
-SELECT pg_temp.check(pg_temp.touched(format($$UPDATE public.import_sessions SET expected_chunks = 2 WHERE id = %L$$, (SELECT a_import FROM ids))) = 1,
+-- MC-02: outside its import functions a token changes only what the browser does, such as the model.
+SELECT pg_temp.check(pg_temp.touched(format($$UPDATE public.import_sessions SET model = 'claude-test-1' WHERE id = %L$$, (SELECT a_import FROM ids))) = 1,
   '4 A connector updates its own import');
 
 SELECT pg_temp.become((SELECT b FROM ids), 'chatgpt-client');
@@ -322,14 +323,15 @@ SELECT pg_temp.check(NOT EXISTS (
    WHERE n.nspname = 'public' AND p.prosecdef AND l.lanname = 'plpgsql' AND p.prorettype <> 'trigger'::regtype
      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
      AND p.prosrc ~* '\m(insert|update|delete)\M'
-     AND p.proname NOT IN ('refuse_connector', 'connector_blocked')
+     -- import_rate_hit (MC-02) counts a connected tool's own calls; connected tools are who it is for.
+     AND p.proname NOT IN ('refuse_connector', 'connector_blocked', 'import_rate_hit')
      AND position('PERFORM public.refuse_connector();' IN p.prosrc) = 0),
   '1 every definer function a signed-in caller can run that writes refuses a connector first');
 SELECT pg_temp.check(NOT EXISTS (
   SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relname NOT IN ('import_sessions', 'blocked_grants')
+   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity AND c.relname NOT IN ('import_sessions', 'import_chunks', 'blocked_grants')
      AND (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.policyname LIKE 'MC-01 connector tokens do not %') <> 3),
-  '1 every RLS table but import_sessions refuses connector writes');
+  '1 every RLS table but the connector''s own (import_sessions, import_chunks) refuses connector writes');
 
 -- A trigger fires whatever the caller's privileges: B's browser likes A's live build, and the count follows.
 SET ROLE authenticated;

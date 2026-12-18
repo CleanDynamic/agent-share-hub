@@ -33,6 +33,8 @@ export const RATE_RULES: Record<string, RateRule> = {
   "describe-step": { limit: 20, windowSeconds: 3600 },
   // CM-02: per signed-in person (withinLimitFor). A post that is refused and sent again is a call each time.
   "check-post": { limit: 120, windowSeconds: 3600 },
+  // MC-02: the public HTTP API, per caller address (withinLimitFor), in place of its in-memory count.
+  "public-api": { limit: 60, windowSeconds: 60 },
 };
 
 /** What a handler is given to check the limit: null to go on, or the answer to send. */

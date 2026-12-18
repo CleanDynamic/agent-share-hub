@@ -248,12 +248,28 @@ interface Builder extends PromiseLike<{ data: unknown; error: unknown; count: nu
   overrideTypes(): Builder;
 }
 
-function fakeClient(respond: Respond, bucket = new FakeBucket()): {
+/** One recorded call to a database function. */
+interface RpcCall {
+  fn: string;
+  args: Record<string, unknown>;
+}
+
+/**
+ * MC-02: how the fake answers a database function. The default is PostgREST's
+ * answer before the migration is applied, "no such function", which keeps every
+ * tool on its pre-MC-02 path.
+ */
+type RpcRespond = (call: RpcCall) => Answer;
+const NOT_APPLIED: RpcRespond = () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
+
+function fakeClient(respond: Respond, bucket = new FakeBucket(), rpcRespond: RpcRespond = NOT_APPLIED): {
   client: CallerClient;
   queries: Query[];
   bucket: FakeBucket;
+  rpcs: RpcCall[];
 } {
   const queries: Query[] = [];
+  const rpcs: RpcCall[] = [];
 
   const client = {
     from(table: string) {
@@ -327,9 +343,15 @@ function fakeClient(respond: Respond, bucket = new FakeBucket()): {
       return builder;
     },
     storage: { from: (name: string) => bucket.from(name) },
+    rpc(fn: string, args: Record<string, unknown>) {
+      const recorded = { fn, args };
+      rpcs.push(recorded);
+      const a = rpcRespond(recorded);
+      return Promise.resolve({ data: a.data ?? null, error: a.error ?? null });
+    },
   };
 
-  return { client: client as unknown as CallerClient, queries, bucket };
+  return { client: client as unknown as CallerClient, queries, bucket, rpcs };
 }
 
 /** Answers every query with nothing; enough for tools/list. */
@@ -1967,12 +1989,15 @@ Deno.test("EX-P13: the sweep only touches the caller's own rows, only live ones,
   // relies only on RLS is one policy change away from expiring the world.
   assertEquals(sweep.filters.find((f) => f.column === "user_id")?.value, CALLER.id);
 
-  // Only open and assembling. A parsed import stays its creator's until they
-  // remove or claim it; a claimed, failed or already-expired row is terminal.
+  // Only states that never finished arriving: open and assembling, and MC-02's
+  // waiting_for_chunks, sealed and failed_retryable. A parsed import stays its
+  // creator's until they remove or claim it; a claimed, failed, quarantined or
+  // already-expired row is terminal. (processing is the database's to expire:
+  // only it can see whether the lease has lapsed.)
   assertEquals(sweep.filters.find((f) => f.column === "status"), {
     kind: "in",
     column: "status",
-    value: ["open", "assembling"],
+    value: ["open", "assembling", "waiting_for_chunks", "sealed", "failed_retryable"],
   });
 
   // Past expires_at, measured on the injected clock so this is pinnable.
@@ -3080,12 +3105,14 @@ Deno.test("EX-P16: the caller's trace context rides on the report; tracestate an
     assert(!seen.raw.join("\n").includes(value), `${value} is counted, never forwarded`);
   }
 
-  // A traceparent that is not one is ignored: no trace, and nothing of it said.
+  // MC-02: a traceparent that is not one is replaced: a fresh trace of our own, no parent, and nothing of it said.
   const bad = await watchedFinish(1, { 1: SOURCE_ONLY_JSON }, finishRespond(), new FakeBucket(), {
     traceparent: HOSTILE_LINE,
   });
   assertEquals(finishLine(bad.seen).trace_id, null);
-  assertEquals(onlyEvent(bad.seen).event.contexts, undefined);
+  const fresh = (onlyEvent(bad.seen).event.contexts as { trace: Record<string, string> }).trace;
+  assert(/^[0-9a-f]{32}$/.test(fresh.trace_id), "a fresh trace id");
+  assertEquals(fresh.parent_span_id, undefined, "no parent from a traceparent that is not one");
   assertNothingLeaked(bad.seen, "a hostile traceparent");
 });
 
@@ -3570,7 +3597,11 @@ Deno.test("EX-P19: a registry the database refuses is answered with fixed wordin
   assertEquals(error.message, ERR_VOCABULARY);
   assertNoEcho(payload, "resources/read");
   for (const leak of [DB_QUOTE, FAKE_KEY, "Failing row"]) assert(!JSON.stringify(payload).includes(leak), leak);
-  assertEquals(printed, ["mcp node_types read failed 23514"], "the code, and nothing else");
+  assertEquals(
+    printed.map((line) => JSON.parse(line)),
+    [{ mcp: "failure", where: "node_types read", error_code: "23514", error_name: null, error_status: null }],
+    "the code, and nothing else",
+  );
   assertEquals(seen.lines.filter((l) => l.mcp === "unhandled").length, 0, "a refused read is logged, not reported");
 });
 

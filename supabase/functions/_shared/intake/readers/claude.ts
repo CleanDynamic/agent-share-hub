@@ -741,6 +741,20 @@ export const claudeReader: IntakeReader<DetectedFormat, "claude", "prompt"> = {
     const outcome = envelope.summary.turn_count === 0
       ? READ_OUTCOME.UNRECOGNISED
       : READ_OUTCOME.SESSION;
-    return readerResult(claudeReader, outcome, envelope);
+    return readerResult(claudeReader, outcome, envelope, outcome === READ_OUTCOME.SESSION ? conversationId(file.text) : null);
   },
 };
+
+/**
+ * MC-02: the conversation's own uuid, when the file holds exactly one conversation and it has one. Several
+ * conversations in one file are not one session, so they have no id between them. Only its shape is checked
+ * (readerResult); it is never shown.
+ */
+function conversationId(text: string): string | null {
+  const root = parseJson(text.trim());
+  const candidates = (Array.isArray(root) ? root : [root])
+    .filter((c) => isRecord(c) && Array.isArray(c.chat_messages));
+  if (candidates.length !== 1) return null;
+  const uuid = (candidates[0] as Record<string, unknown>).uuid;
+  return typeof uuid === "string" ? uuid : null;
+}

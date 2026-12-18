@@ -242,14 +242,28 @@ export async function listLibrarySessions({ limit = LIBRARY_PAGE, offset = 0 }: 
 /** CA-12: the line a failed or duplicate import is listed with. Never a stack: the first line, short. */
 export function unfinishedReason(status: string, error: unknown): string | undefined {
   if (status === "duplicate") return "You had already sent this one.";
+  if (status === "quarantined") return "It couldn't be read after three tries.";
   if (status !== "failed") return undefined;
   const line = typeof error === "string" ? error.split("\n")[0].trim().slice(0, REASON_MAX).trimEnd() : "";
   return line || "It couldn't be read.";
 }
 
 /**
- * CA-12: the imports that are not sessions yet: still arriving (`open`, `assembling`) and the ones that did not finish
- * (`failed`, `duplicate`). Newest first.
+ * MC-02: the states of an import still arriving. `assembling` is the name before MC-02 and stays readable; the others
+ * are MC-02's (supabase/migrations/20261225120000_mc02_imports_that_hold.sql). `failed_retryable` is a finish that can
+ * run again, so it is still arriving.
+ */
+export const ARRIVING_STATUSES = ["open", "assembling", "waiting_for_chunks", "sealed", "processing", "failed_retryable"] as const;
+/** MC-02: the states of an import that did not finish. */
+export const DIDNT_FINISH_STATUSES = ["failed", "duplicate", "quarantined"] as const;
+
+export function isArriving(status: string): boolean {
+  return (ARRIVING_STATUSES as readonly string[]).includes(status);
+}
+
+/**
+ * CA-12: the imports that are not sessions yet: still arriving (ARRIVING_STATUSES) and the ones that did not finish
+ * (DIDNT_FINISH_STATUSES). Newest first.
  */
 export async function listUnfinishedSessions({ limit = UNFINISHED_LIMIT }: { limit?: number } = {}): Promise<UnfinishedSession[]> {
   interface Row {
@@ -261,7 +275,7 @@ export async function listUnfinishedSessions({ limit = UNFINISHED_LIMIT }: { lim
   }
   const { data, error } = await sessionsTable()
     .select<Row>("id, status, client, created_at, error")
-    .in("status", ["open", "assembling", "failed", "duplicate"])
+    .in("status", [...ARRIVING_STATUSES, ...DIDNT_FINISH_STATUSES])
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw buildLayerError("listUnfinishedSessions", error);

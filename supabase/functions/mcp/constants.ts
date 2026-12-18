@@ -108,6 +108,51 @@ export const IMPORT_TTL_DAYS = 7;
  */
 export const CEILING_ERRCODE = "BGCAP";
 
+// --- MC-02: imports that hold ------------------------------------------------
+// Each limit below is enforced in the database by
+// supabase/migrations/20261225120000_mc02_imports_that_hold.sql, which names the
+// constant beside its number; a test in index.test.ts reads both. The edge
+// function checks the same numbers first only to name the limit in its reply.
+
+/**
+ * UTF-8 bytes in one chunk, after secrets are removed. The imports bucket's own
+ * file_size_limit (20260917120000_import_sessions.sql), so a chunk that passes
+ * the character limit is not refused later by storage with no limit named.
+ */
+export const MAX_CHUNK_BYTES = 50_000;
+
+/** UTF-8 bytes in one import: three bytes for each of MAX_TOTAL_CHARS, the most a character takes. */
+export const MAX_TOTAL_BYTES = 1_200_000;
+
+/** Chunks in one import. 400,000 characters in chunks of 2,000. */
+export const MAX_CHUNKS = 200;
+
+/** UTF-8 bytes all of one builder's unfinished imports may hold at once. */
+export const MAX_HELD_IMPORT_BYTES = 2_000_000;
+
+/** A source's own session id, as a reader found it. */
+export const MAX_SOURCE_ID_CHARS = 200;
+
+/** How long one finish holds an import before another may take it over. */
+export const IMPORT_LEASE_SECONDS = 90;
+
+/** Finishes that may be interrupted before an import is quarantined. */
+export const MAX_FINISH_ATTEMPTS = 3;
+
+/**
+ * Bytes in one request, checked before the JSON is parsed. A chunk of
+ * MAX_CHUNK_CHARS characters escaped as \uXXXX is 240,000 bytes; this leaves
+ * room for that and the envelope, and no more.
+ */
+export const MAX_REQUEST_BYTES = 524_288;
+
+/** The burst limit per builder and connected tool, counted by public.import_rate_hit. */
+export const IMPORT_BURST_RULES = {
+  begin: { limit: 10, windowSeconds: 60 },
+  append: { limit: 240, windowSeconds: 60 },
+  finish: { limit: 30, windowSeconds: 60 },
+} as const;
+
 /**
  * How many of a caller's overdue imports one begin_import sweep will expire.
  *

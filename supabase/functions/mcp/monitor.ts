@@ -68,7 +68,7 @@ import { MONITOR_SEND_TIMEOUT_MS, SENTRY_DSN_ENV, SERVER_NAME, SERVER_VERSION } 
 // fixed shape.
 // -----------------------------------------------------------------------------
 
-/** The seven states the import_sessions CHECK admits. */
+/** The states the import_sessions CHECK admits: the seven before MC-02, and MC-02's five. */
 export const IMPORT_STATUSES = [
   "open",
   "assembling",
@@ -77,6 +77,11 @@ export const IMPORT_STATUSES = [
   "failed",
   "duplicate",
   "expired",
+  "waiting_for_chunks",
+  "sealed",
+  "processing",
+  "failed_retryable",
+  "quarantined",
 ] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
@@ -89,6 +94,8 @@ export const FINISH_OUTCOMES = [
   "failed", // the import ended failed
   "stuck", // the import could not be moved out of assembling
   "rejected", // nothing was changed: not found, not finishable, busy, or unreadable
+  "retryable", // MC-02: the import is failed_retryable; the next finish takes it up again
+  "interrupted", // MC-02: the result could not be written; the lease lapses and the next finish takes it up again
 ] as const;
 export type FinishOutcome = (typeof FINISH_OUTCOMES)[number];
 
@@ -105,6 +112,10 @@ export const FINISH_REASONS = [
   "being_assembled",
   "read_failed",
   "claim_failed",
+  "rate_limited", // MC-02: the burst limit, or it could not be counted
+  "quarantined", // MC-02: too many interrupted attempts
+  "lease_lost", // MC-02: another finish took the import over
+  "sealed_count", // MC-02: sealed with another expected count
 ] as const;
 export type FinishReason = (typeof FINISH_REASONS)[number];
 
@@ -130,12 +141,16 @@ const OUTCOME_STATUS: Partial<Record<FinishOutcome, ImportStatus>> = {
   refused: "open",
   failed: "failed",
   stuck: "assembling",
+  retryable: "failed_retryable",
+  interrupted: "processing",
 };
 
 /** The outcomes that are reported, and how loudly. Every other outcome is logged only. */
 const REPORTED: Partial<Record<FinishOutcome, "error" | "warning">> = {
   failed: "error",
   stuck: "error",
+  retryable: "error",
+  interrupted: "error",
   refused: "warning",
 };
 
@@ -498,6 +513,63 @@ export const fetchTransport: Transport = async (url, body) => {
   }
 };
 
+/**
+ * MC-02: the one list of fields a log line may carry. Every line this server writes, the monitor's and index.ts's
+ * failure lines alike, goes through writeLine, which drops any other key whole. Each field holds an id, a count, a
+ * state, a time, a class name or a code: never text from a source, a message or a header.
+ */
+export const LOG_FIELDS = [
+  "mcp",
+  "outcome",
+  "reason",
+  "failed_at",
+  "status",
+  "where",
+  "import_id",
+  "user_id",
+  "reader_id",
+  "chunk_count",
+  "total_chars",
+  "expected_chunks",
+  "duration_ms",
+  "compute_ms",
+  "error_name",
+  "error_code",
+  "error_status",
+  "http_status",
+  "delivered",
+  "failed",
+  "trace_id",
+  "execution_id",
+] as const;
+export type LogField = (typeof LOG_FIELDS)[number];
+const LOG_FIELD_SET: ReadonlySet<string> = new Set(LOG_FIELDS);
+
+/** Writes one JSON line holding only the allowlisted fields. */
+export function writeLine(sink: LogSink, level: LogLevel, fields: Record<string, string | number | boolean | null>): void {
+  const kept: Record<string, string | number | boolean | null> = {};
+  for (const [key, value] of Object.entries(fields)) if (LOG_FIELD_SET.has(key)) kept[key] = value;
+  sink(level, JSON.stringify(kept));
+}
+
+// "append_chunk: upload", "finish_import", "node_types read": the step that failed, in the code's own words.
+const FAILURE_WHERE = /^[a-z_]{1,40}(?:[: ] ?[a-z ]{1,40})?$/;
+
+/**
+ * MC-02: index.ts's line for a step that failed: where, and the error's code or class. Never its message, which can
+ * carry a database's words or a quoted value.
+ */
+export function failureLine(where: string, error: unknown, sink: LogSink = consoleLog): void {
+  const facts = errorFacts(error);
+  writeLine(sink, "error", {
+    mcp: "failure",
+    where: FAILURE_WHERE.test(where) ? where : "unknown",
+    error_code: shaped(facts.code, ERROR_CODE),
+    error_name: shaped(facts.name, ERROR_NAME),
+    error_status: httpStatusOrNull(facts.status),
+  });
+}
+
 const consoleLog: LogSink = (level, line) => {
   if (level === "error") console.error(line);
   else if (level === "warn") console.warn(line);
@@ -576,7 +648,7 @@ interface EventParts {
 /**
  * One Sentry event, from values that have already passed their shape checks.
  * The message is composed from those same values, so it says nothing a field
- * could not. The trace context joins the caller's trace when it sent one.
+ * could not. The trace context joins the caller's trace when it sent a valid one, and is fresh otherwise.
  */
 function sentryEvent(parts: EventParts, env: MonitorEnv, at: number): Record<string, unknown> {
   const tags: Record<string, string> = {};
@@ -607,18 +679,17 @@ function sentryEvent(parts: EventParts, env: MonitorEnv, at: number): Record<str
     tags,
     extra,
     ...(typeof parts.user_id === "string" ? { user: { id: parts.user_id } } : {}),
-    ...(traceId
-      ? {
-        contexts: {
-          trace: {
-            trace_id: traceId,
-            span_id: hexId(8),
-            op: "mcp.tool",
-            ...(parentSpanId ? { parent_span_id: parentSpanId } : {}),
-          },
-        },
-      }
-      : {}),
+    // MC-02: a valid caller trace is joined; an absent or invalid one is replaced by a fresh trace of our own, so the
+    // event is always traceable and nothing the caller sent that is not W3C trace context is carried. A trace id is
+    // never authority: nothing is allowed or refused by it.
+    contexts: {
+      trace: {
+        trace_id: traceId ?? hexId(16),
+        span_id: hexId(8),
+        op: "mcp.tool",
+        ...(traceId && parentSpanId ? { parent_span_id: parentSpanId } : {}),
+      },
+    },
     fingerprint: parts.fingerprint,
   };
 }
@@ -630,6 +701,10 @@ function finishEvent(line: Line, level: "error" | "warning", trace: TraceFacts |
     ? `finish_import refused at ${where}: ${why}; the import is open again for a resend`
     : line.outcome === "stuck"
     ? `finish_import stuck in assembling after failing at ${where}: ${why}`
+    : line.outcome === "retryable"
+    ? `finish_import failed at ${where}: ${why}; the import can be finished again`
+    : line.outcome === "interrupted"
+    ? `finish_import interrupted at ${where}: ${why}; the lease will lapse and the next finish takes it up`
     : `finish_import failed at ${where}: ${why}`;
   return sentryEvent({
     level,
@@ -683,10 +758,10 @@ async function deliver(target: SentryTarget, body: string, transport: Transport,
   try {
     const status = await transport(target.url, body);
     if (status < 200 || status > 299) {
-      log("warn", JSON.stringify({ mcp: "monitor", delivered: false, http_status: status }));
+      writeLine(log, "warn", { mcp: "monitor", delivered: false, http_status: status });
     }
   } catch (error) {
-    log("warn", JSON.stringify({ mcp: "monitor", delivered: false, error_name: errorFacts(error).name }));
+    writeLine(log, "warn", { mcp: "monitor", delivered: false, error_name: errorFacts(error).name });
   }
 }
 
@@ -710,7 +785,7 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
       // Unset is the documented log-only mode. Set but unusable is worth a line.
       if (env.dsn) {
         const reason = `${SENTRY_DSN_ENV} is not a usable https DSN`;
-        log("warn", JSON.stringify({ mcp: "monitor", delivered: false, reason }));
+        writeLine(log, "warn", { mcp: "monitor", delivered: false, reason });
       }
       return;
     }
@@ -722,7 +797,7 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
   // here would replace a tool's reply with the SDK's raw error message.
   const broken = (error: unknown) => {
     try {
-      log("error", JSON.stringify({ mcp: "monitor", failed: true, error_name: errorFacts(error).name }));
+      writeLine(log, "error", { mcp: "monitor", failed: true, error_name: errorFacts(error).name });
     } catch {
       // Nothing is left to tell.
     }
@@ -734,7 +809,7 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
         const line = finishLine(call, env);
         const level = REPORTED[line.outcome as FinishOutcome];
         const quiet = line.outcome === "parsed" || line.outcome === "replayed" || line.outcome === "duplicate";
-        log(level === "error" ? "error" : quiet ? "info" : "warn", JSON.stringify(line));
+        writeLine(log, level === "error" ? "error" : quiet ? "info" : "warn", line);
         if (level) await send(finishEvent(line, level, call.trace, env, now()));
       } catch (error) {
         broken(error);
@@ -744,7 +819,7 @@ export function createMonitor(options: MonitorOptions = {}): Monitor {
     async unhandled(report) {
       try {
         const line = unhandledLine(report, env);
-        log("error", JSON.stringify(line));
+        writeLine(log, "error", line);
         await send(unhandledEvent(line, report.trace, env, now()));
       } catch (error) {
         broken(error);

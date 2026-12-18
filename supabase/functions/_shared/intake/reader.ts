@@ -171,7 +171,16 @@ export interface ReaderResult<
   reader: ReaderTag;
   outcome: ReadOutcome;
   envelope: Envelope<Format, Source, Kind>;
+  /**
+   * MC-02: the session id the source itself carries, when it carries exactly one (a Claude.ai export of one
+   * conversation, its uuid). Duplicates are found by it, and a later version of the same session is a new
+   * revision. Absent when the source has none. Never shown and never returned by a tool.
+   */
+  source_session_id?: string | null;
 }
+
+/** MC-02: the shape a source's own session id may have. Anything else is not one. */
+export const SOURCE_SESSION_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 
 export interface IntakeReader<
   Format extends string = string,
@@ -193,6 +202,7 @@ export function readerResult<
   reader: ReaderTag,
   outcome: ReadOutcome,
   envelope: Envelope<Format, Source, Kind>,
+  sourceSessionId: string | null = null,
 ): ReaderResult<Format, Source, Kind> {
   return {
     reader: {
@@ -203,5 +213,8 @@ export function readerResult<
     },
     outcome,
     envelope,
+    ...(sourceSessionId !== null && SOURCE_SESSION_ID.test(sourceSessionId)
+      ? { source_session_id: sourceSessionId }
+      : {}),
   };
 }

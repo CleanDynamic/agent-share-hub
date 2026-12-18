@@ -16,12 +16,15 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@^1.0
 import {
   createMonitor,
   errorFacts,
+  failureLine,
   fetchTransport,
   FINISH_OUTCOMES,
   FinishCall,
+  LOG_FIELDS,
   readMonitorEnv,
   sentryTarget,
   traceFrom,
+  writeLine,
 } from "./monitor.ts";
 import type { FinishFacts, FinishOutcome, MonitorEnv, TraceFacts } from "./monitor.ts";
 import { SENTRY_DSN_ENV, SERVER_VERSION } from "./constants.ts";
@@ -218,6 +221,9 @@ Deno.test("EX-P16 monitor: failed and stuck are errors, refused is a warning, an
     failed: { log: "error", event: "error" },
     stuck: { log: "error", event: "error" },
     rejected: { log: "warn", event: null },
+    // MC-02: a finish that stopped part way is an error whether or not it can be taken up again.
+    retryable: { log: "error", event: "error" },
+    interrupted: { log: "error", event: "error" },
   };
   assertEquals(Object.keys(expected).sort(), [...FINISH_OUTCOMES].sort(), "every outcome is covered");
 
@@ -318,7 +324,10 @@ Deno.test("EX-P16 monitor: conversation text, keys and messages in every field a
   for (const post of r.posts) {
     const event = eventOf(post.body);
     assertEquals(event.user, undefined, "no user id that is not a uuid");
-    assertEquals(event.contexts, undefined, "no trace that is not a trace");
+    // MC-02: a trace that is not a trace is replaced by a fresh one of our own, with no parent.
+    assert(/^[0-9a-f]{32}$/.test(event.contexts?.trace.trace_id ?? ""), "a fresh trace id");
+    assert(!JSON.stringify(event.contexts).includes(HOSTILE), "nothing of the hostile trace");
+    assertEquals(event.contexts?.trace.parent_span_id, undefined, "no parent from a trace that is not one");
   }
 });
 
@@ -625,4 +634,48 @@ Deno.test("EX-P16 monitor: unhandled reports carry where, who, which import and 
   assertEquals(event.user, { id: USER });
   assertEquals(event.contexts?.trace.trace_id, "4bf92f3577b34da6a3ce929d0e0e4736");
   assertEquals(event.fingerprint, ["unhandled", "openbuilds_append_chunk", "TypeError"]);
+});
+
+// -----------------------------------------------------------------------------
+// MC-02 Part 4: one allowlist of log fields, and no SDK that captures input or output.
+// -----------------------------------------------------------------------------
+
+Deno.test("MC-02: every line the monitor writes holds only LOG_FIELDS", async () => {
+  const r = recorder();
+  const call = new FinishCall(IMPORT, USER, 3, traceFrom({ traceparent: TRACEPARENT }));
+  call.end("failed", "source_only");
+  await r.monitor.finishCall(call);
+  await r.monitor.unhandled({ where: "request", user_id: USER, error: errorFacts(new Error("x")) });
+  const allowed = new Set<string>(LOG_FIELDS);
+  assert(r.lines.length >= 2);
+  for (const { line } of r.lines) for (const key of Object.keys(JSON.parse(line))) assert(allowed.has(key), `${key} is allowlisted`);
+});
+
+Deno.test("MC-02: writeLine drops a field that is not on the list, and failureLine keeps the code, never the message", () => {
+  const lines: string[] = [];
+  const sink = (_level: string, line: string) => lines.push(line);
+  writeLine(sink, "info", { mcp: "x", text: "hostile content", prompt: "p" } as Record<string, string>);
+  failureLine("append_chunk: upload", Object.assign(new Error("the database quoted sk-live-secret"), { code: "BGCAP" }), sink);
+  failureLine("<script>", null, sink);
+  assertEquals(JSON.parse(lines[0]), { mcp: "x" });
+  assertEquals(JSON.parse(lines[1]), { mcp: "failure", where: "append_chunk: upload", error_code: "BGCAP", error_name: "Error", error_status: null });
+  assertEquals(JSON.parse(lines[2]).where, "unknown");
+  assert(!lines.join("\n").includes("sk-live"));
+});
+
+Deno.test("MC-02: no Sentry SDK or other capturing SDK is imported by the mcp function", async () => {
+  const dir = new URL(".", import.meta.url);
+  const files: string[] = [];
+  const walk = async (url: URL) => {
+    for await (const entry of Deno.readDir(url)) {
+      const next = new URL(entry.name + (entry.isDirectory ? "/" : ""), url);
+      if (entry.isDirectory) await walk(next);
+      else if (/\.(ts|json)$/.test(entry.name) && !entry.name.endsWith(".test.ts")) files.push(await Deno.readTextFile(next));
+    }
+  };
+  await walk(dir);
+  assert(files.length > 3);
+  for (const text of files) {
+    assert(!/@sentry\/|opentelemetry|@opentelemetry/.test(text), "no SDK that captures a tool's input or output");
+  }
 });
