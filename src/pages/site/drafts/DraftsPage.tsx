@@ -37,6 +37,7 @@ import { useOnScreen } from "@/hooks/useOnScreen";
 import { librarySessionsKey, useLibrarySessions } from "@/hooks/useLibrarySessions";
 import { listDraftFirstPrompts, listDraftTopics, listDraftsWithSessions, listEmptyDraftIds, removeEmptyDrafts, type DraftListItem } from "@/lib/build/drafts";
 import { attachSession } from "@/lib/build/sessions";
+import { deleteSource, listSources, type SourceSummary } from "@/lib/build/sources";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { shownState } from "@/components/pagestate/pageStateModel";
 
@@ -81,6 +82,14 @@ export function DraftsPage() {
     enabled: userId !== null,
     staleTime: STALE_MS,
   });
+  /* MC-05: the builder's kept sources, how many and the latest few. Until the migration is applied the read says
+     `live: false` and the side panel is as it was. */
+  const sourcesQuery = useQuery({
+    queryKey: ["build", "listSources", userId],
+    queryFn: () => listSources(userId),
+    enabled: userId !== null,
+    staleTime: STALE_MS,
+  });
   const [sessionsAnchor, sessionsOnScreen] = useOnScreen<HTMLSpanElement>();
   /* CA-12: every finished session, newest first, in pages of 100. Waiting, in a draft, in several, or expired: none is
      hidden and none expires, so there is no second list of "already in a build". */
@@ -94,6 +103,7 @@ export function DraftsPage() {
         qc.invalidateQueries({ queryKey: librarySessionsKey }),
         qc.invalidateQueries({ queryKey: ["build", "listBuildSessions"] }),
         qc.invalidateQueries({ queryKey: ["build", "countDraftBuilds"] }),
+        qc.invalidateQueries({ queryKey: ["build", "listSources"] }),
       ]),
     [qc],
   );
@@ -145,6 +155,23 @@ export function DraftsPage() {
     }
   }, [userId, refresh]);
 
+  const removeSource = useCallback(
+    async (source: SourceSummary) => {
+      if (!userId) return;
+      try {
+        await deleteSource(userId, source.id);
+        toast("Source deleted.");
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] deleteSource failed", error);
+        failed("Couldn't delete that source. Try again.");
+      } finally {
+        void refresh();
+      }
+    },
+    [userId, refresh],
+  );
+
   /* G1: a read that never answers fails at READ_TIMEOUT_MS by itself, so the page keeps no timer of its own. */
   const draftsLoading = shownState([draftsQuery]) === "loading";
   usePageReady("drafts", !draftsLoading);
@@ -165,6 +192,8 @@ export function DraftsPage() {
           onAddToNew={addToNew}
           onAddToDraft={addToDraft}
           onConnect={connector.open}
+          sources={sourcesQuery.data}
+          onDeleteSource={(source) => void removeSource(source)}
           emptyDrafts={emptyQuery.data && emptyQuery.data.length > 0 ? { count: emptyQuery.data.length, onRemove: () => void removeEmpty() } : undefined}
         />
       </PageArrival>

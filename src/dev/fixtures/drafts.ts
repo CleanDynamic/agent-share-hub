@@ -8,6 +8,7 @@
 import { readOf } from "@/components/pagestate/pageStateModel";
 import type { DraftListItem } from "@/lib/build/drafts";
 import type { SessionSummary } from "@/lib/build/sessions";
+import type { SourcesRead } from "@/lib/build/sources";
 import type { DesignState } from "@/dev/useDesignTheme";
 import type { DraftsViewProps } from "@/pages/site/drafts/DraftsView";
 
@@ -62,3 +63,18 @@ export function draftsViewProps(state: DesignState = "populated"): DraftsViewPro
   if (state === "empty") return { ...base, drafts: [], sessions: [], draftsRead: readOf("ready", []), sessionsRead: readOf("ready", []) };
   return base;
 }
+
+const HOUR = 3_600_000;
+const ago = (ms: number): string => new Date(DRAFTS_NOW - ms).toISOString();
+
+/** MC-05: the builder's kept sources, from the connector reference's sample data (design/reference/connector/README.md). */
+export const sourcesFixture: SourcesRead = {
+  live: true,
+  count: 14,
+  latest: [
+    { id: "src-1", tool: "Claude Code", title: "Build the IHT calculator engine", sourceKind: "session_log", revision: 1, createdAt: ago(2 * HOUR), updatedAt: ago(2 * HOUR), deletedAt: null },
+    { id: "src-2", tool: "Claude Code", title: "Fix the residence band taper", sourceKind: "session_log", revision: 2, createdAt: ago(30 * HOUR), updatedAt: ago(26 * HOUR), deletedAt: null },
+    { id: "src-3", tool: "Cursor", title: "Gift timeline chart", sourceKind: null, revision: 1, createdAt: ago(50 * HOUR), updatedAt: ago(50 * HOUR), deletedAt: null },
+    { id: "src-4", tool: "ChatGPT", title: "Rules research, 2026/27 bands", sourceKind: "export_file", revision: 1, createdAt: ago(74 * HOUR), updatedAt: ago(74 * HOUR), deletedAt: null },
+  ],
+};

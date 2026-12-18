@@ -345,3 +345,50 @@ describe("DraftsView on a phone", () => {
     expect(p.onAddToNew).toHaveBeenCalledWith("s1");
   });
 });
+
+describe("DraftsView sources (MC-05)", () => {
+  const NOW = Date.parse("2026-12-18T15:00:00Z");
+  const sources = {
+    live: true,
+    count: 14,
+    latest: [
+      { id: "s1", tool: "Claude Code", title: "Build the IHT calculator engine", sourceKind: "session_log", revision: 1, createdAt: "2026-12-18T13:00:00Z", updatedAt: "2026-12-18T13:00:00Z", deletedAt: null },
+      { id: "s2", tool: "ChatGPT", title: "Rules research, 2026/27 bands", sourceKind: "export_file", revision: 2, createdAt: "2026-12-15T09:00:00Z", updatedAt: "2026-12-15T09:00:00Z", deletedAt: null },
+      { id: "s3", tool: "Claude", title: null, sourceKind: null, revision: 1, createdAt: "2026-12-12T09:00:00Z", updatedAt: "2026-12-12T09:00:00Z", deletedAt: null },
+    ],
+  };
+
+  it("heads the side panel with the count of sources and lists the latest, each with its tool, how it arrived and when", () => {
+    view({ now: NOW, sources });
+    expect(screen.getByRole("heading", { level: 2, name: "14 sources" })).toBeInTheDocument();
+    const rows = screen.getAllByTestId("source-row");
+    expect(rows).toHaveLength(3);
+    expect(rows[0].textContent).toContain("Build the IHT calculator engine");
+    expect(rows[0].textContent).toContain("Claude Code · Session file · Today");
+    expect(rows[1].textContent).toContain("ChatGPT · Export · 15 Dec · revision 2");
+    expect(rows[2].textContent).toContain("Untitled source");
+    expect(rows[2].textContent).toContain("Claude · Connector · 12 Dec");
+    // How long they are kept, on the page.
+    expect(screen.getByText(/Kept until you delete them, with keys and passwords removed\. Raw files are deleted after 7 days\./)).toBeInTheDocument();
+    // The sessions stay, with their own fact.
+    expect(screen.getByRole("heading", { level: 2, name: "5 sessions" })).toBeInTheDocument();
+  });
+
+  it("is absent until the table is live", () => {
+    view({ sources: { live: false, count: 0, latest: [] } });
+    expect(screen.queryAllByTestId("source-row")).toHaveLength(0);
+    expect(screen.queryByRole("heading", { name: /sources?$/ })).toBeNull();
+  });
+
+  it("deletes a source only after the confirm", () => {
+    const onDeleteSource = vi.fn();
+    view({ now: NOW, sources, onDeleteSource });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Build the IHT calculator engine" }));
+    expect(onDeleteSource).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText("Delete this source?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Drafts made from it keep their text/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(onDeleteSource).toHaveBeenCalledWith(sources.latest[0]);
+  });
+});

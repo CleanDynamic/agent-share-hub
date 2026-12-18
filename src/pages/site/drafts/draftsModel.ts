@@ -204,3 +204,39 @@ export function attachedMenuItems(session: SessionSummary, drafts: readonly Draf
   if (!session.buildId) return [];
   return [{ key: "open", kind: "open", buildId: session.buildId, label: `Open ${attachedTitle(session, drafts)}` }];
 }
+
+/* ── MC-05: sources ── */
+
+/** "14 sources", "1 source", "No sources". */
+export function sourcesMeta(count: number): string {
+  return count === 0 ? "No sources" : `${count} ${count === 1 ? "source" : "sources"}`;
+}
+
+/** How a source arrived, in the site's words (MC-03's kinds). A send that did not say came through the connector. */
+const ARRIVED: Record<string, string> = {
+  export_file: "Export",
+  session_log: "Session file",
+  paste: "Pasted",
+  model_supplied: "From the conversation",
+};
+
+export function sourceArrived(source: { sourceKind: string | null }): string {
+  return ARRIVED[source.sourceKind ?? ""] ?? "Connector";
+}
+
+/** A source's title, "Untitled source" with none, and "Source deleted" once the builder has deleted it. */
+export function sourceLabel(source: { title: string | null; deletedAt: string | null }): string {
+  if (source.deletedAt) return "Source deleted";
+  const title = (source.title ?? "").replace(/\s+/g, " ").trim();
+  return title || "Untitled source";
+}
+
+/** A source's detail line: the tool, how it arrived, when, and the revision past the first. "Claude Code · Session file · Today". */
+export function sourceMeta(
+  source: { tool: string | null; sourceKind: string | null; updatedAt: string; revision: number },
+  now: number,
+): string {
+  return [source.tool, sourceArrived(source), sessionDate(source.updatedAt, now), source.revision > 1 ? `revision ${source.revision}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
