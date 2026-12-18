@@ -32,7 +32,6 @@ import { MobileIcon } from "@/components/brand/MobileIcon";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { PatternMarks } from "@/components/gallery/PatternMarks";
 import type { Pattern } from "@/lib/build/patterns";
-import { RegulatedTag } from "@/components/classify/ClassificationBits";
 import { classificationFacts, classificationLines } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
 import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
@@ -62,7 +61,7 @@ export interface FeedPostProps {
   modelsUsed: readonly string[];
   /** CA-13 P12: the patterns the build uses; at most two are marked. */
   patterns?: readonly Pattern[];
-  /** CA-16 P6: the build's classification: its facts after the build's name, and a Regulated area tag beside them. Nothing when absent or empty. */
+  /** CA-16 P6: the build's classification: its facts after the build's name. Nothing when absent or empty. */
   classification?: Classification | null;
   /** The reader's share of the page's engagement. Absent: no action row. */
   engagement?: RowEngagement;
@@ -323,7 +322,6 @@ export function FeedPost({
               {facts}
             </span>
           ) : null}
-          {lines.regulated ? <RegulatedTag /> : null}
           {preview ? (
             <span data-testid="feed-draft" style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: t.text2 }}>
               Draft

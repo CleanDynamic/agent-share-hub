@@ -5,10 +5,9 @@
    `vision-builds-classification` and the view's tests). Every name, number and sentence is sample content.
 
    EACH BUILD IS MADE INTO A REAL `Classification` and drawn by `cardOf`, the live page's own path. A label the lists know
-   becomes its id (so it links); one they do not become the maker's own words (so it is text, drawn the same). The board's
-   "Regulated area" is put on a card whose classification does not make it regulated (the sample says "Personal data"). */
+   becomes its id (so it links); one they do not become the maker's own words (so it is text, drawn the same). CL-02: the
+   board's "Regulated area" is gone with the tag. */
 
-import { REGULATED_TAG } from "@/lib/classify/lines";
 import { emptyClassification } from "@/lib/classify/facets";
 import { valueByLabel, type Facet } from "@/lib/classify/taxonomy";
 import type { Classification, Entry } from "@/lib/classify/types";
@@ -24,30 +23,30 @@ export const CLASSIFICATION_NOW = Date.parse("2026-10-26T12:00:00Z");
 
 /** [facet label, values, how: "s" stated, "t" from tiles, "c" corrected, tiles]. */
 type Row = readonly [facet: string, values: readonly string[], how: "s" | "t" | "c", tiles?: number];
-type Sample = readonly [title: string, maker: string, shape: string, regulated: boolean, rows: readonly Row[]];
+type Sample = readonly [title: string, maker: string, shape: string, rows: readonly Row[]];
 
 const SAMPLES: readonly Sample[] = [
-  ["Call notes that write themselves", "maya", "workflow", true, [
+  ["Call notes that write themselves", "maya", "workflow", [
     ["Field", ["Sales"], "s"], ["Task", ["Summarise calls"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Single agent", "Structured output"], "t", 4],
     ["Autonomy", ["AI acts with approval gates"], "t", 2], ["Tools and stack", ["Claude", "Notion", "Zoom"], "t", 6], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "c"],
   ]],
-  ["Account research brief", "mira", "agent", false, [
+  ["Account research brief", "mira", "agent", [
     ["Field", ["Sales"], "s"], ["Task", ["Research accounts"], "s"], ["What was built", ["Multi-agent system"], "t", 4], ["Techniques", ["Multi-agent orchestration", "Browser use", "Tool use"], "t", 7],
     ["Autonomy", ["Fully autonomous"], "t", 3], ["Tools and stack", ["Claude", "GPT-5", "Exa"], "t", 5], ["Data handled", ["Public data only"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 3],
   ]],
-  ["Inbox triage in one prompt", "kit", "prompt", false, [
+  ["Inbox triage in one prompt", "kit", "prompt", [
     ["Field", ["Sales"], "s"], ["Task", ["Sort email"], "s"], ["What was built", ["Configured assistant"], "t", 1], ["Techniques", ["System prompt", "Classification"], "t", 1],
     ["Autonomy", ["AI suggests and you approve"], "t", 1], ["Tools and stack", ["Claude", "Gmail"], "t", 2], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Free plans are enough"], "t", 1],
   ]],
-  ["Quote to invoice", "suntzu", "app", true, [
+  ["Quote to invoice", "suntzu", "app", [
     ["Field", ["Sales", "Finance"], "s"], ["Task", ["Create invoices"], "s"], ["What was built", ["Web app"], "t", 2], ["Techniques", ["Code execution"], "t", 3],
     ["Autonomy", ["You do each step"], "t", 4], ["Tools and stack", ["Claude Code", "Supabase", "Stripe"], "t", 9], ["Data handled", ["Financial data"], "s"], ["Cost to run", ["Needs a paid plan"], "t", 1],
   ]],
-  ["Cold email personaliser", "jay", "agent", true, [
+  ["Cold email personaliser", "jay", "agent", [
     ["Field", ["Sales"], "s"], ["Task", ["Write outreach"], "s"], ["What was built", ["Autonomous agent"], "t", 2], ["Techniques", ["Retrieval (RAG)", "Tool use"], "t", 5],
     ["Autonomy", ["Fully autonomous"], "c"], ["Tools and stack", ["Claude", "Linear"], "t", 3], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 2],
   ]],
-  ["Weekly pipeline digest", "dax", "workflow", false, [
+  ["Weekly pipeline digest", "dax", "workflow", [
     ["Field", ["Sales"], "s"], ["Task", ["Report on pipeline"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Prompt chain", "Structured output"], "t", 4],
     ["Autonomy", ["Fully autonomous"], "t", 1], ["Tools and stack", ["Claude", "Zapier", "HubSpot"], "t", 5], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "t", 2],
   ]],
@@ -78,8 +77,8 @@ function classificationOf(rows: readonly Row[]): Classification {
   return c;
 }
 
-function buildOf(sample: Sample, index: number): { build: BuildsTableBuild; regulated: boolean } {
-  const [title, maker, shape, regulated, rows] = sample;
+function buildOf(sample: Sample, index: number): { build: BuildsTableBuild } {
+  const [title, maker, shape, rows] = sample;
   return {
     build: {
       id: `class-${index + 1}`,
@@ -93,7 +92,6 @@ function buildOf(sample: Sample, index: number): { build: BuildsTableBuild; regu
       open: { count: 0 },
       classifiedAs: classificationOf(rows),
     },
-    regulated,
   };
 }
 
@@ -112,10 +110,7 @@ export function visionBuildsClassificationProps(over: Partial<BuildsClassificati
     filters: undefined,
     facets: DEFAULT_FACETS,
     onFacets: noop,
-    cards: SAMPLES.map(buildOf).map(({ build, regulated }) => {
-      const card = cardOf(build, DEFAULT_FACETS, () => "#", CLASSIFICATION_NOW);
-      return regulated && !card.subtitle.endsWith(REGULATED_TAG) ? { ...card, subtitle: `${card.subtitle} · ${REGULATED_TAG}` } : card;
-    }),
+    cards: SAMPLES.map(buildOf).map(({ build }) => cardOf(build, DEFAULT_FACETS, () => "#", CLASSIFICATION_NOW)),
     ...over,
   };
 }

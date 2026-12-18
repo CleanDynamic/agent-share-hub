@@ -1,10 +1,10 @@
-/* CA-16: the small pieces every surface that shows a classification shares: the two card lines, the Regulated area tag
-   and the provenance dot. The Gallery card, the Classification Card's preview and the build page all draw these, so the
+/* CA-16: the small pieces every surface that shows a classification shares: the two card lines and the provenance dot
+   (CL-02: the Regulated area tag is gone). The Gallery card, the Classification Card's preview and the build page all draw these, so the
    words and the look cannot drift apart. Tokens only; mono is Geist Mono. */
 
 import type { CSSProperties } from "react";
 
-import { REGULATED_TAG, type CardLines } from "@/lib/classify/lines";
+import type { CardLines } from "@/lib/classify/lines";
 import type { Provenance } from "@/lib/classify/types";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
@@ -25,36 +25,6 @@ export function ClassificationLines({ lines, gap = 3 }: { lines: CardLines; gap?
         </p>
       ) : null}
     </div>
-  );
-}
-
-/** A small neutral tag beside a title when the build works in a regulated area: never amber. */
-export function RegulatedTag() {
-  return (
-    <span
-      data-card-part="regulated-tag"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        height: 18,
-        padding: "0 6px",
-        boxSizing: "border-box",
-        borderRadius: 4,
-        background: t.control,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: `var(--seg-on-border, ${t.controlBorder})`,
-        fontFamily: FIGTREE,
-        fontSize: 13,
-        fontWeight: 400,
-        lineHeight: "normal",
-        color: t.text,
-        whiteSpace: "nowrap",
-        verticalAlign: "middle",
-      }}
-    >
-      {REGULATED_TAG}
-    </span>
   );
 }
 

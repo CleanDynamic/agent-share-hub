@@ -3,7 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { emptyClassification } from "@/lib/classify/facets";
-import { REGULATED_NOTICE } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
 
 import { ClassificationSection, classificationRows } from "./ClassificationSection";
@@ -88,13 +87,4 @@ describe("ClassificationSection", () => {
     expect(within(section).getByRole("heading", { level: 2, name: "1 fact" })).toBeTruthy();
   });
 
-  it("shows the Regulated area notice when the flag is true, and only then", () => {
-    const { rerender } = render(<ClassificationSection classification={make({}, { field: [{ id: "law.contracts" }] })} />);
-    expect(screen.getByTestId("regulated-notice").textContent).toBe(REGULATED_NOTICE);
-    expect(REGULATED_NOTICE).toBe("This build works in a regulated area. Check the rules that apply to you before using it.");
-    rerender(<ClassificationSection classification={make({}, { data: [{ id: "student-or-child-data" }] })} />);
-    expect(screen.getByTestId("regulated-notice")).toBeTruthy();
-    rerender(<ClassificationSection classification={make({}, { field: [{ id: "ai-ml.nlp" }] })} />);
-    expect(screen.queryByTestId("regulated-notice")).toBeNull();
-  });
 });

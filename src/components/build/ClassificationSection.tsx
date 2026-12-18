@@ -1,5 +1,5 @@
-/* CA-16 P7: the build page's Classification section: three lines, one module of label and value rows (UX-03 follow-up P17), and the Regulated area
-   notice. Nothing at all for a build that has no classification (P9): old builds read exactly as before. */
+/* CA-16 P7: the build page's Classification section: three lines, one module of label and value rows (UX-03 follow-up P17).
+   CL-02: the Regulated area notice is gone; Sensitive use arrives in CL-04. Nothing at all for a build that has no classification (P9): old builds read exactly as before. */
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 
@@ -8,8 +8,8 @@ import { Row } from "@/components/brand/Row";
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SectionHead } from "@/components/vision/SectionHead";
-import { hasClassification, regulatedArea, shownValues } from "@/lib/classify/facets";
-import { REGULATED_NOTICE, labelFor } from "@/lib/classify/lines";
+import { hasClassification, shownValues } from "@/lib/classify/facets";
+import { labelFor } from "@/lib/classify/lines";
 import { FACET_LABEL, type Facet } from "@/lib/classify/taxonomy";
 import { isCustomEntry, type Classification, type Entry, type Provenance } from "@/lib/classify/types";
 import { useInRouterContext } from "react-router-dom";
@@ -144,11 +144,6 @@ export function ClassificationSection({ classification, maker }: { classificatio
             {OPEN_CLASSIFICATION}
           </PageLink>
         ) : null}
-        {regulatedArea(classification) ? (
-          <p role="note" data-testid="regulated-notice" style={{ margin: 0, padding: `8px ${PHONE_MARGIN}px 0`, fontSize: 13, lineHeight: "18px", color: t.text2 }}>
-            {REGULATED_NOTICE}
-          </p>
-        ) : null}
       </section>
     );
   }
@@ -193,11 +188,6 @@ export function ClassificationSection({ classification, maker }: { classificatio
         <PageLink to={maker.editHref} data-testid="classification-open" style={{ alignSelf: "flex-start", fontFamily: FIGTREE, fontSize: textStep.meta, color: t.text2, textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
           {OPEN_CLASSIFICATION}
         </PageLink>
-      ) : null}
-      {regulatedArea(classification) ? (
-        <p role="note" data-testid="regulated-notice" style={{ margin: 0, fontFamily: FIGTREE, fontSize: textStep.meta, lineHeight: 1.5, color: t.text2 }}>
-          {REGULATED_NOTICE}
-        </p>
       ) : null}
     </section>
   );

@@ -13,8 +13,8 @@
    is in try/catch, and a choice that cannot be read is the default eight. */
 
 import type { BuildsTableBuild } from "@/lib/build/gallery";
-import { regulatedArea, shownValues } from "@/lib/classify/facets";
-import { REGULATED_TAG, labelFor } from "@/lib/classify/lines";
+import { shownValues } from "@/lib/classify/facets";
+import { labelFor } from "@/lib/classify/lines";
 import { FACET_LABEL, FACETS, isKnown, type Facet } from "@/lib/classify/taxonomy";
 import { isCustomEntry, type Classification, type Entry } from "@/lib/classify/types";
 
@@ -44,7 +44,7 @@ export interface ClassCardView {
   id: string;
   href: string;
   title: string;
-  /** "@maya · Workflow · Regulated area". */
+  /** "@maya · Workflow". */
   subtitle: string;
   rows: ClassRowView[];
 }
@@ -100,7 +100,7 @@ export function rowOf(c: Classification | undefined, facet: Facet, hrefOf: (key:
 export function cardOf(build: BuildsTableBuild, facets: readonly Facet[], hrefOf: (key: string) => string, _now?: number): ClassCardView {
   const c = build.classifiedAs;
   const shape = build.shape ? shapeWord(build.shape) : "";
-  const parts = [build.maker?.handle ? `@${build.maker.handle}` : "", shape, c && regulatedArea(c) ? REGULATED_TAG : ""].filter(Boolean);
+  const parts = [build.maker?.handle ? `@${build.maker.handle}` : "", shape].filter(Boolean);
   return {
     id: build.id,
     href: `/b2/${build.slug}`,

@@ -1132,12 +1132,6 @@ export function findAcross(text: string): { facet: Facet; value: TaxonomyValue }
 /** Whether a Field id sits in the technical branch. */
 export const isTechnicalField = (id: string): boolean => valueOf("field", id)?.branch === "technical";
 
-/** The roots of the Field list whose builds count as a regulated area. */
-export const REGULATED_FIELD_ROOTS: readonly string[] = ["medicine", "law", "finance", "quant-finance"];
-
-/** The Data handled ids that make a build a regulated area. */
-export const REGULATED_DATA: readonly string[] = ["health-data", "student-or-child-data", "financial-data"];
-
 export const FIELD_MAX = 3;
 export const TASK_MAX = 3;
 export const SETTING_MAX = 2;

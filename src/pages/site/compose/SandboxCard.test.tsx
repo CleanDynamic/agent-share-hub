@@ -12,6 +12,7 @@ import { sandboxViewProps } from "@/dev/fixtures/sandbox";
 import { buildSteps } from "@/lib/build/graph";
 import type { Build, NodeTree } from "@/lib/build/types";
 import { resetClassificationColumns } from "@/lib/classify/storage";
+import { GAP_QUESTION_COPY } from "@/lib/classify/derive";
 
 const updateBuild = vi.fn();
 const maybeSingle = vi.fn();
@@ -41,11 +42,13 @@ const node = (type: string, payload: Record<string, unknown>): NodeTree => {
   return { id: `n${counter}`, build_id: "b1", type, title: null, payload, position: counter, parent_id: null, source_ref: null, is_gap: false, created_at: "2026-10-22T00:00:00Z", children: [] } as unknown as NodeTree;
 };
 
-/** A build with tiles: two prompts (one names hybrid search and one names Python), a result with a link, no code. */
+/** A build with tiles: two prompts (one names hybrid search and one names Python), a result with a link, a dataset, no code. */
 const TREE: NodeTree[] = [
   node("prompt", { text: "Build hybrid search over our policy documents" }),
   node("prompt", { text: "Write a Python script that loads them" }),
   node("result", { summary: "Deployed", url: "https://example.com", kind: "deployed" }),
+  // CL-02: a deployed link is no longer a Web app, so a dataset gives What was built a value and the old shape a write.
+  node("document", { title: "policies.csv" }),
 ];
 
 const BUILD = { id: "b1", making: null, repo_url: null, live_url: null, cost_monthly: null, cost_setup: null } as unknown as Build;
@@ -141,7 +144,7 @@ describe("Classification: the sheet", () => {
     expect(rows[3]).toBe("SettingNot set");
     expect(rows[5]).toBe("Data handledNot set");
     expect(rows[6]).toBe("Age suitabilityNot set");
-    expect(rows[7]).toMatch(/Web app/);
+    expect(rows[7]).toMatch(/Dataset/);
     expect(rows[7]).toMatch(/\d questions?$/);
     expect(rows[8]).toContain("Known issue, Build cost, Ongoing cost per month, Time to first result");
   });
@@ -407,16 +410,18 @@ describe("Classification: acceptance", () => {
     expect(classification.declared.field).toEqual([{ id: "ai-ml.retrieval.hybrid-search" }]);
     expect(classification.declared.task).toEqual([{ custom: "Sorting socks", primary: true }]);
     expect(classification.disputes.skill).toMatchObject({ values: ["writing-code"], reason: "I wrote it by hand" });
-    expect(classification.derived.skill.values).toEqual(["no-coding"]);
-    expect(classification.derived.built.values).toContain("web-app");
+    // CL-02: no code seen is no longer No coding, and a deployed link is no longer a Web app.
+    expect(classification.derived.skill).toBeUndefined();
+    expect(classification.derived.built.values).toEqual(["dataset"]);
 
     const facets = written?.facets as string[];
-    expect(facets).toEqual(expect.arrayContaining(["field:ai-ml", "field:ai-ml.retrieval", "field:ai-ml.retrieval.hybrid-search", "skill:writing-code", "built:web-app"]));
+    expect(facets).toEqual(expect.arrayContaining(["field:ai-ml", "field:ai-ml.retrieval", "field:ai-ml.retrieval.hybrid-search", "skill:writing-code", "built:dataset"]));
     expect(facets).not.toContain("skill:no-coding");
+    expect(facets).not.toContain("built:web-app");
     expect(facets.some((facet) => facet.includes("Sorting"))).toBe(false);
 
-    // What was built is Web app, so the old shape follows it, in its own write
-    expect(updateBuild).toHaveBeenCalledWith("b1", { shape: "app" });
+    // What was built is Dataset, so the old shape follows it, in its own write
+    expect(updateBuild).toHaveBeenCalledWith("b1", { shape: "dataset" });
   });
 
   it("selects the tile a value came from with Source, and shows a gap question first with Add code and Dismiss", async () => {
@@ -425,10 +430,10 @@ describe("Classification: acceptance", () => {
     await screen.findByTestId("sandbox-card");
     fireEvent.click(row("From the build"));
     const questions = screen.getByRole("region", { name: "Questions" });
-    expect(within(questions).getByText(/deployed, but it shows no code/)).toBeTruthy();
+    expect(within(questions).getByText(GAP_QUESTION_COPY.deployed)).toBeTruthy();
     expect(within(questions).getAllByRole("button", { name: "Add code" }).length).toBeGreaterThan(0);
     fireEvent.click(within(questions).getAllByRole("button", { name: "Dismiss" })[0]);
-    expect(screen.queryByText(/deployed, but it shows no code/)).toBeNull();
+    expect(screen.queryByText(GAP_QUESTION_COPY.deployed)).toBeNull();
     expect(screen.getByRole("button", { name: "Source of What was built" })).toBeTruthy();
   });
 });
@@ -455,7 +460,7 @@ describe("SV-05 P7 · Classification when its columns are missing", () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(onTitle).toHaveBeenCalledWith("Policy finder");
     // the shape still lands, because it needs no new column
-    expect(updateBuild).toHaveBeenCalledWith("b1", { shape: "app" });
+    expect(updateBuild).toHaveBeenCalledWith("b1", { shape: "dataset" });
   });
 
   it("builds from steps the page already has: nothing breaks for a build with no tiles", async () => {
