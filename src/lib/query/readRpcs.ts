@@ -28,6 +28,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
 export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "accept_legal_terms",
   "admin_set_curator",
+  "block_connector",
   "create_post",
   "delete_build_comment",
   "increment_content_view_count",

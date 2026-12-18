@@ -7,7 +7,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const oauth = vi.hoisted(() => ({ listGrants: vi.fn(), revokeGrant: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { oauth }, rpc: vi.fn(), from: vi.fn() } }));
+const rpc = vi.hoisted(() => vi.fn(async () => ({ data: null, error: null })));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { oauth }, rpc, from: vi.fn() } }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
 const toasts = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: Object.assign(toasts, { error: toasts }) }));
@@ -81,7 +82,30 @@ describe("Revoke", () => {
     expect(screen.getByRole("group", { name: "Confirm" })).toBeTruthy();
   });
 
+  it("blocks the app first (MC-01), so a token it already holds stops at once", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    oauth.revokeGrant.mockResolvedValueOnce({ data: {}, error: null });
+    await revokeApp("client-1");
+    expect(rpc).toHaveBeenCalledWith("block_connector", { _client_id: "client-1", _reason: "revoked" });
+    expect(rpc.mock.invocationCallOrder[rpc.mock.invocationCallOrder.length - 1]).toBeLessThan(
+      oauth.revokeGrant.mock.invocationCallOrder[oauth.revokeGrant.mock.invocationCallOrder.length - 1],
+    );
+  });
+
+  it("still revokes while the block list is not applied, and revokes nothing when blocking fails", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+    oauth.revokeGrant.mockResolvedValueOnce({ data: {}, error: null });
+    await revokeApp("client-2");
+    expect(oauth.revokeGrant).toHaveBeenCalledWith({ clientId: "client-2" });
+
+    oauth.revokeGrant.mockClear();
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "no" } });
+    await expect(revokeApp("client-3")).rejects.toBeTruthy();
+    expect(oauth.revokeGrant).not.toHaveBeenCalled();
+  });
+
   it("calls the auth server's revokeGrant with the client id", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
     oauth.revokeGrant.mockResolvedValueOnce({ data: {}, error: null });
     await revokeApp("client-1");
     expect(oauth.revokeGrant).toHaveBeenCalledWith({ clientId: "client-1" });
