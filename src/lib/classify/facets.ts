@@ -4,7 +4,7 @@
 
 import type { BuildShape } from "@/lib/build/types";
 
-import { ancestorsOf, isKnown, REGULATED_DATA, REGULATED_FIELD_ROOTS, TAXONOMY_VERSION, DERIVED_FACETS, type Facet } from "./taxonomy";
+import { ancestorsOf, isKnown, REGULATED_DATA, REGULATED_FIELD_ROOTS, rootOf, TAXONOMY_VERSION, DERIVED_FACETS, type Facet } from "./taxonomy";
 import { isCustomEntry, type Classification, type Declared, type Entry, type Provenance } from "./types";
 
 export const CUSTOM_PREFIX = "custom:";
@@ -78,7 +78,7 @@ const add = (out: Set<string>, facet: Facet, id: string) => {
   if (!id.startsWith(CUSTOM_PREFIX) && isKnown(facet, id)) out.add(`${facet}:${id}`);
 };
 
-/** A value and every ancestor of it: a Field brings its Domain or Area, a Task its group, a Setting its group, a tool its group. */
+/** A value and every ancestor of it, walked up `parent` and `parents`: a Field brings its Domain or Area, a Task its group, a Setting its group, a tool its group. */
 const addWithAncestors = (out: Set<string>, facet: Facet, id: string) => {
   add(out, facet, id);
   for (const ancestor of ancestorsOf(id, facet)) add(out, facet, ancestor);
@@ -105,7 +105,7 @@ export function computeFacets(c: Classification): string[] {
 
 /** Regulated area: a Field under Medicine and health, Law, Finance and investing or Quantitative finance; or Health, Student or child, or Financial data. */
 export function regulatedArea(c: Classification): boolean {
-  const fieldHit = c.declared.field.some((entry) => !isCustomEntry(entry) && REGULATED_FIELD_ROOTS.includes(entry.id.split(".")[0]));
+  const fieldHit = c.declared.field.some((entry) => !isCustomEntry(entry) && REGULATED_FIELD_ROOTS.includes(rootOf(entry.id, "field") ?? ""));
   const dataHit = c.declared.data.some((entry) => !isCustomEntry(entry) && REGULATED_DATA.includes(entry.id));
   return fieldHit || dataHit;
 }

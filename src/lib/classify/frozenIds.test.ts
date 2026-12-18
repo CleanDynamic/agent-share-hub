@@ -17,7 +17,7 @@ import { visionHomeItems } from "@/dev/fixtures/vision/home";
 import { deriveClassification } from "./derive";
 import { computeFacets, emptyClassification } from "./facets";
 import { FROZEN_IDS } from "./frozenIds";
-import { FACETS, TAXONOMY, valueOf } from "./taxonomy";
+import { FACETS, TAXONOMY, ancestorsWithin, isTechnicalField, parse, pathOf, rootOf, valueOf, type TaxonomyValue } from "./taxonomy";
 import type { Classification } from "./types";
 
 describe("frozen ids", () => {
@@ -86,6 +86,57 @@ function fixtureClassifications(): [string, Classification][] {
   });
   return out;
 }
+
+describe("explicit ids and parents", () => {
+  const before = `
+Education #education
+  Primary teaching
+    Lesson planning
+Teaching tools #teaching-tools
+`;
+  // The same list after a move: Lesson planning now sits under Teaching tools, and keeps its id.
+  const after = `
+Education #education
+  Primary teaching
+Teaching tools #teaching-tools
+  Lesson planning {education.primary-teaching.lesson-planning}
+    Termly plans
+`;
+  const lookupOf = (values: TaxonomyValue[]) => (id: string) => values.find((value) => value.id === id) ?? null;
+
+  it("keeps an id given a new parent, and its ancestors are the new parent's", () => {
+    const old = parse("field", before, { headings: false });
+    const moved = parse("field", after, { headings: false });
+    const id = "education.primary-teaching.lesson-planning";
+    expect(old.map((value) => value.id)).toContain(id);
+    const value = moved.find((one) => one.label === "Lesson planning");
+    expect(value?.id).toBe(id);
+    expect(value?.parent).toBe("teaching-tools");
+    expect(ancestorsWithin(id, lookupOf(old))).toEqual(["education.primary-teaching", "education"]);
+    expect(ancestorsWithin(id, lookupOf(moved))).toEqual(["teaching-tools"]);
+    // A value written under the moved one takes its id as its parent.
+    const child = moved.find((one) => one.label === "Termly plans");
+    expect(child?.parent).toBe(id);
+    expect(ancestorsWithin(child?.id ?? "", lookupOf(moved))).toEqual([id, "teaching-tools"]);
+  });
+
+  it("walks extra browse parents after the main line, each once", () => {
+    const values = parse("field", after, { headings: false }).map((value) => (value.label === "Lesson planning" ? { ...value, parents: ["education.primary-teaching", "teaching-tools"] } : value));
+    expect(ancestorsWithin("education.primary-teaching.lesson-planning", lookupOf(values))).toEqual(["teaching-tools", "education.primary-teaching", "education"]);
+  });
+
+  it("finds roots and branches by walking parents, not by reading ids", () => {
+    expect(rootOf("medicine.medical-research.clinical-text-mining")).toBe("medicine");
+    expect(rootOf("medicine")).toBe("medicine");
+    expect(rootOf("medicine.not-a-value")).toBeNull();
+    expect(isTechnicalField("ai-ml.retrieval.hybrid-search")).toBe(true);
+    expect(isTechnicalField("medicine.medical-research")).toBe(false);
+    expect(pathOf("ai-ml.retrieval.hybrid-search")).toBe(FROZEN_PATH);
+  });
+});
+
+/** The path this value showed before CL-01. */
+const FROZEN_PATH = ["ai-ml", "ai-ml.retrieval", "ai-ml.retrieval.hybrid-search"].map((id) => valueOf("field", id)?.label).join(" \u203A ");
 
 describe("computeFacets on the fixture builds", () => {
   it("is unchanged", () => {
