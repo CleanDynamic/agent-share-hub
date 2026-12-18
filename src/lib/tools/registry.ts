@@ -103,7 +103,7 @@ export const LOGO_KEYS = [
   "grafana", "hume-icon", "java", "javascript", "jax", "jira", "julia", "kotlin-icon", "kubernetes", "laravel",
   "librechat", "linear-icon", "llama-cpp-server", "localai", "mem0-icon", "mongodb-icon", "netlify-icon", "nextjs-icon",
   "pinecone-icon", "pipedream", "postgresql", "prometheus", "python", "pytorch-icon", "qdrant-icon", "r-lang",
-  "raspberry-pi", "react", "redis", "resend-icon", "rust", "shopify", "slack-icon", "solidity", "supabase-icon",
+  "react", "redis", "resend-icon", "rust", "shopify", "slack-icon", "solidity", "supabase-icon",
   "svelte-icon", "swift", "tailscale", "telegram", "tensorflow", "terraform-icon", "twilio-icon", "typescript-icon",
   "unity", "unrealengine-icon", "vue", "whatsapp-icon",
   /* LG-01: one-colour files in `src/assets/tool-logos/`, each `<key>-mono.svg`, drawn as a mask over `currentColor`. */

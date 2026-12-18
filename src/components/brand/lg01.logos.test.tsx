@@ -4,8 +4,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { LOGO_KEYS, type LogoKey } from "@/lib/tools/registry";
 
@@ -68,7 +68,8 @@ describe("LG-01: every key resolves to a file", () => {
     const own = imports.filter((entry) => entry.spec.startsWith("@/assets/tool-logos/"));
     for (const entry of own) expect(entry.lazy, entry.spec).toBe(true);
     const svgs = readdirSync(LOGOS).filter((file) => file.endsWith(".svg"));
-    expect(svgs).toHaveLength(86);
+    expect(svgs).toHaveLength(85);
+    expect(svgs).not.toContain("raspberry-pi.svg");
     expect(new Set(own.map((entry) => entry.spec.replace("@/assets/tool-logos/", "")))).toEqual(new Set(svgs));
   });
 
@@ -115,6 +116,66 @@ describe("LG-01: how a file draws", () => {
   it("draws a new one-colour pack key as a mask", () => {
     const { container } = render(<ModelMark mark="typesafeai" size={16} />);
     expect((container.querySelector("[data-mark]") as HTMLElement).tagName).toBe("SPAN");
+  });
+});
+
+describe("LG-01 follow-up: near-black logos on Dusk", () => {
+  const DUSK_INK = ["apple", "flowise", "gpt4all", "hume-icon", "linear-icon", "localai", "pipedream", "resend-icon", "rust", "solidity", "unity", "unrealengine-icon"] as const;
+  const setRoom = (room: "noon" | "dusk") => act(() => { document.documentElement.dataset.theme = room; });
+  afterEach(() => { delete document.documentElement.dataset.theme; });
+
+  it("draws each as an unaltered image on Noon and as a mask over currentColor on Dusk", () => {
+    for (const key of DUSK_INK) {
+      setRoom("noon");
+      const noon = render(<ModelMark mark={key} size={16} />);
+      expect(noon.container.querySelector("img")?.dataset.mark, key).toBe(key);
+      noon.unmount();
+      setRoom("dusk");
+      const dusk = render(<ModelMark mark={key} size={16} />);
+      const el = dusk.container.querySelector(`[data-mark="${key}"]`) as HTMLElement;
+      expect(el.tagName, key).toBe("SPAN");
+      expect(el.getAttribute("style") ?? "", key).toMatch(/background-color:\s*currentcolor/i);
+      dusk.unmount();
+    }
+  });
+
+  it("follows the room when it changes, with no new render from the caller", async () => {
+    setRoom("noon");
+    const { container } = render(<ModelMark mark="rust" size={16} />);
+    expect(container.querySelector("img")).not.toBeNull();
+    /* useRoom hears the attribute through a MutationObserver, which reports after the change. */
+    await act(async () => {
+      document.documentElement.dataset.theme = "dusk";
+    });
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('[data-mark="rust"]')?.tagName).toBe("SPAN");
+  });
+
+  it("draws Next.js as an image on Noon and as a disc with its N cut out on Dusk", () => {
+    setRoom("noon");
+    const noon = render(<ModelMark mark="nextjs-icon" size={20} />);
+    expect(noon.container.querySelector("img")?.dataset.mark).toBe("nextjs-icon");
+    noon.unmount();
+    setRoom("dusk");
+    const dusk = render(<ModelMark mark="nextjs-icon" size={20} />);
+    const el = dusk.container.querySelector('[data-mark="nextjs-icon"]') as HTMLElement;
+    expect(el.dataset.roomInk).toBe("cut-out");
+    const css = el.getAttribute("style") ?? "";
+    expect(css).toMatch(/background-color:\s*currentcolor/i);
+    expect(css).toMatch(/mask-composite:\s*subtract/i);
+  });
+
+  it("leaves every other full-colour file an image on Dusk", () => {
+    setRoom("dusk");
+    for (const key of ["python", "postgresql", "claude-color"] as const) {
+      const { container, unmount } = render(<ModelMark mark={key} size={16} />);
+      expect(container.querySelector("img")?.dataset.mark, key).toBe(key);
+      unmount();
+    }
+  });
+
+  it("has no Raspberry Pi logo", () => {
+    expect(LOGO_KEYS as readonly string[]).not.toContain("raspberry-pi");
   });
 });
 

@@ -64,7 +64,6 @@ One line per file, from `design/reference/logos/logos.csv` (LG-01). Every mark i
 | `pytorch-icon.svg` | `pytorch-icon` | PyTorch | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `qdrant-icon.svg` | `qdrant-icon` | Qdrant | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `r-lang.svg` | `r-lang` | R | gilbarbara/logos via @iconify-json/logos, CC0 |
-| `raspberry-pi.svg` | `raspberry-pi` | Raspberry Pi | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `react.svg` | `react` | React, React Native | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `redis.svg` | `redis` | Redis | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `resend-icon.svg` | `resend-icon` | Resend | gilbarbara/logos via @iconify-json/logos, CC0 |

@@ -7,6 +7,8 @@
 // brand's own colours and is drawn as an image, unaltered. A mono file (a Lobe file with no `-color`, or a `-mono` file in
 // `tool-logos/`) is one flat shape, so it is drawn as a mask over `currentColor` and takes the ink of whatever it sits in
 // (`--text` unless a parent sets one). No other component imports a logo. `mail` is not a brand: it is the refined glyph.
+// On Dusk only, a near-black full-colour file (`DUSK_INK`) draws as a mask over `currentColor` too, and Next.js's mark draws
+// as a disc with its N cut out (`DUSK_CUT_OUT`); on Noon both draw as an image, unaltered. The room is `useRoom()`.
 //
 // Decorative: the name beside it is the label, so the mark is `aria-hidden` with an empty alt. No key, no output.
 
@@ -162,7 +164,6 @@ import python from "@/assets/tool-logos/python.svg?no-inline";
 import pytorchIcon from "@/assets/tool-logos/pytorch-icon.svg?no-inline";
 import qdrantIcon from "@/assets/tool-logos/qdrant-icon.svg?no-inline";
 import rLang from "@/assets/tool-logos/r-lang.svg?no-inline";
-import raspberryPi from "@/assets/tool-logos/raspberry-pi.svg?no-inline";
 import react from "@/assets/tool-logos/react.svg?no-inline";
 import redis from "@/assets/tool-logos/redis.svg?no-inline";
 import resendIcon from "@/assets/tool-logos/resend-icon.svg?no-inline";
@@ -198,6 +199,7 @@ import { markFor } from "@/lib/models/marks";
 import type { LogoKey } from "@/lib/tools/registry";
 
 import { Glyph } from "./Glyph";
+import { useRoom } from "./useRoom";
 
 /** BP-03: 40 and 44 are the harness mark that leads a session row on the build page (phone and desktop). */
 export type ModelMarkSize = 14 | 16 | 18 | 20 | 24 | 28 | 40 | 44;
@@ -362,7 +364,6 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "pytorch-icon": pytorchIcon,
   "qdrant-icon": qdrantIcon,
   "r-lang": rLang,
-  "raspberry-pi": raspberryPi,
   "react": react,
   "redis": redis,
   "resend-icon": resendIcon,
@@ -404,13 +405,25 @@ const OWN_COLOUR: ReadonlySet<LogoKey> = new Set<LogoKey>([
   "google-gmail", "gpt4all", "grafana", "hume-icon", "java", "javascript", "jax", "jira",
   "julia", "kotlin-icon", "kubernetes", "laravel", "librechat", "linear-icon", "llama-cpp-server", "localai",
   "mem0-icon", "mongodb-icon", "netlify-icon", "nextjs-icon", "pinecone-icon", "pipedream", "postgresql", "prometheus",
-  "python", "pytorch-icon", "qdrant-icon", "r-lang", "raspberry-pi", "react", "redis", "resend-icon",
+  "python", "pytorch-icon", "qdrant-icon", "r-lang", "react", "redis", "resend-icon",
   "rust", "shopify", "slack-icon", "solidity", "supabase-icon", "svelte-icon", "swift", "tailscale",
   "telegram", "tensorflow", "terraform-icon", "twilio-icon", "typescript-icon", "unity", "unrealengine-icon", "vue",
   "whatsapp-icon",
 ]);
 
+/** LG-01 follow-up (Miles): full-colour files that are black or near-black, so on Dusk they vanish. On Noon they draw as an
+    image, unaltered; on Dusk the same file draws as a mask over `currentColor`, the text colour. */
+const DUSK_INK: ReadonlySet<LogoKey> = new Set<LogoKey>([
+  "apple", "flowise", "gpt4all", "hume-icon", "linear-icon", "localai", "pipedream", "resend-icon", "rust", "solidity",
+  "unity", "unrealengine-icon",
+]);
+
+/** LG-01 follow-up: Next.js's mark is a black disc with a white N. On Dusk it draws as Next.js's own dark mark: a disc in
+    `currentColor` with the N cut out of it (the file's shape, less the file's light parts). */
+const DUSK_CUT_OUT: ReadonlySet<LogoKey> = new Set<LogoKey>(["nextjs-icon"]);
+
 export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
+  const room = useRoom();
   const key = mark ?? markFor({ tool, model, lab });
   if (key === null) return null;
 
@@ -432,7 +445,30 @@ export function ModelMark({ tool, model, lab, mark, size }: ModelMarkProps) {
 
   const file = FILES[key];
 
-  if (key.endsWith("-color") || OWN_COLOUR.has(key)) {
+  const dusk = room === "dusk";
+
+  if (dusk && DUSK_CUT_OUT.has(key)) {
+    const layer = `url("${file}")`;
+    return (
+      <span
+        aria-hidden="true"
+        data-mark={key}
+        data-room-ink="cut-out"
+        style={{
+          ...box,
+          backgroundColor: "currentColor",
+          maskImage: `${layer}, ${layer}`,
+          maskMode: "alpha, luminance",
+          maskComposite: "subtract",
+          maskSize: "contain",
+          maskRepeat: "no-repeat",
+          maskPosition: "center",
+        }}
+      />
+    );
+  }
+
+  if ((key.endsWith("-color") || OWN_COLOUR.has(key)) && !(dusk && DUSK_INK.has(key))) {
     return (
       <img
         src={file}

@@ -66,3 +66,18 @@
 ## Pictures
 
 - `pictures/lg01-light.png` and `pictures/lg01-dark.png`: every key `ModelMark` draws (181 files), drawn by its rule.
+
+## Follow-up: dark logos on Dusk (answer to the question)
+
+Miles's answer: use the text colour on Dusk only, and remove Raspberry Pi.
+
+- `DUSK_INK` in `ModelMark`: `apple`, `flowise`, `gpt4all`, `hume-icon`, `linear-icon`, `localai`, `pipedream`, `resend-icon`,
+  `rust`, `solidity`, `unity`, `unrealengine-icon`. On Noon each draws as an image, unaltered; on Dusk the same file draws as a
+  mask over `currentColor`. The room comes from `useRoom()`, which reads `<html data-theme>`, so a mark follows the switch.
+- `nextjs-icon`: as a plain mask its N vanished (a solid disc). On Dusk it now draws as Next.js's own dark mark: a disc in
+  `currentColor` with the N cut out (`mask-composite: subtract` of the file's light parts). On Noon it is the image, unaltered.
+- Raspberry Pi: `raspberry-pi.svg`, its key, its import and its `LICENCES.md` line are removed. `logos.csv` marks the row
+  `missing` with a note, and the reference README's counts (add 137, missing 39) and missing list say so.
+- Tests: `lg01.logos.test.tsx` now also checks each of the twelve on both rooms, that a mark follows a room change, the Next.js
+  cut-out, that other full-colour files stay images on Dusk, and that there is no `raspberry-pi` key (15 tests).
+- Picture: `pictures/lg01-dusk-ink.png`, the real `ModelMark` rendered by Vite in Chromium on Noon and Dusk.

@@ -11,15 +11,15 @@ They make 251 rows in `logos.csv` (16 December 2026).
 | Status | Rows | Meaning |
 | --- | --- | --- |
 | has it | 75 | Drawn with a logo today, and the logo is right |
-| add | 138 | A logo exists: in the Lobe pack at 1.107.0, or as a file in `files/` |
-| missing | 38 | No open library has a mark; the file has to come from the company |
+| add | 137 | A logo exists: in the Lobe pack at 1.107.0, or as a file in `files/` |
+| missing | 39 | No open library has a mark; the file has to come from the company |
 
 ## The files
 
 | Where | What |
 | --- | --- |
 | `logos.csv` | Every row, with its columns (listed below) |
-| `files/` | 83 SVGs not in the Lobe pack. A `-mono` file is one colour and is drawn as a mask over the ink |
+| `files/` | 83 SVGs not in the Lobe pack (`raspberry-pi.svg` stays here but is not used). A `-mono` file is one colour and is drawn as a mask over the ink |
 | `pictures/from-the-lobe-pack.png` | The 52 pack logos the rows will use. `muse-color` and `typesafeai` are new in 1.107.0 |
 | `pictures/new-files.png` | The 83 files in `files/` |
 
@@ -63,7 +63,7 @@ Every mark is its owner's trademark. It is shown only to name the product, never
 These are in no open library checked. Their files have to come from each company's press or brand page.
 
 - **tool list:** Base44, Character.AI, Gamma, Letta, ScaleDown Classify, ScaleDown Compress, ScaleDown Extract, ScaleDown Summarize.
-- **classification:** SQL, Stata, pgvector.
+- **classification:** SQL, Stata, pgvector, Raspberry Pi (its file was removed after LG-01: the full-colour mark did not suit Dusk).
 - **old picker only:** Bardeen, Botpress, Consensus, Copy.ai, Elicit, Gumloop, HeyGen, Jan.ai, Jasper, KoboldCpp, Leonardo AI, Lindy AI, Msty, NightCafe, Playground AI, Relevance AI, SciSpace, Stack AI, Synthesia, Tabnine, Text Generation WebUI, Typebot, Voiceflow, Writesonic, You.com, llamafile.
 
 Character.AI's theSVG file is only its wordmark, so it is counted as missing. SQL has no brand. Base44 is listed twice, as a tool and as a model maker.
