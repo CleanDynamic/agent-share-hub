@@ -46,7 +46,7 @@ export function reportReasonInSentence(reason: ReportReason): string {
 }
 
 /** Set to true once supabase/migrations/20261223120000_fx02_report_reason_private.sql is applied. */
-export const REPORT_PRIVATE_READY = false;
+export const REPORT_PRIVATE_READY = true;
 
 const OFFERED: ReadonlyArray<ReportReason> = ["spam", "private", "harmful", "stolen", "other"];
 
