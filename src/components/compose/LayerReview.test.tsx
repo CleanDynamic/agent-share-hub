@@ -171,7 +171,8 @@ async function pressPublish(name: "Post" | "Posted" = "Post") {
 
 /** The sheet's primary action. Lazy-loaded, so it is awaited rather than got. */
 async function confirmInSheet() {
-  const confirm = await screen.findByTestId("publish-confirm");
+  // The sheet is loaded lazily, which under the whole suite can take longer than the default second.
+  const confirm = await screen.findByTestId("publish-confirm", {}, { timeout: 5000 });
   await waitFor(() => expect(confirm).not.toBeDisabled());
   fireEvent.click(confirm);
 }

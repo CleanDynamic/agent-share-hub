@@ -40,6 +40,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { createBuild, getBuildHeader, listDraftBuildsByCreator } from "./builds";
+import { asImportProvenance, type ImportProvenance } from "./importProvenance";
 import {
   materialiseProposal,
   type IntakeSelections,
@@ -132,6 +133,8 @@ export interface WaitingImport {
   node_count: number;
   /** The reader's own word for how it split the text. "unstructured" is kept whole. */
   detected_format: string | null;
+  /** MC-03: what the send says about itself. Absent or null for an import from before it was recorded. */
+  provenance?: ImportProvenance | null;
 }
 
 /** The select for the list. One literal, PostgREST JSON-path aliases and all. */
@@ -141,7 +144,8 @@ const WAITING_COLUMNS =
   "turn_count:proposal->summary->turn_count, " +
   "event_count:proposal->summary->event_count, " +
   "node_count:proposal->summary->node_count, " +
-  "detected_format:proposal->summary->detected_format";
+  "detected_format:proposal->summary->detected_format, " +
+  "provenance:proposal->provenance";
 
 interface WaitingRow {
   id: string;
@@ -158,6 +162,7 @@ interface WaitingRow {
   event_count: unknown;
   node_count: unknown;
   detected_format: unknown;
+  provenance?: unknown;
 }
 
 interface ProposalRow {
@@ -330,6 +335,7 @@ export async function listWaitingImports(): Promise<WaitingImport[]> {
     event_count: asCount(row.event_count),
     node_count: asCount(row.node_count),
     detected_format: typeof row.detected_format === "string" ? row.detected_format : null,
+    provenance: asImportProvenance(row.provenance),
   }));
 }
 

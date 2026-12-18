@@ -105,6 +105,7 @@ interface Imp {
   duplicate_of: string | null;
   proposal: unknown;
   error: string | null;
+  source_hint: string | null;
 }
 
 class World {
@@ -147,6 +148,7 @@ class World {
           created_at: new Date(NOW - 60_000).toISOString(), chunks: new Map(), expected: null, lease: null,
           lease_live: false, attempts: 0, content_hash: null, reader_id: null, source_session_id: null,
           source_revision: null, duplicate_of: null, proposal: null, error: null,
+          source_hint: (a._source_hint as string | null) ?? null,
         };
         this.imports.set(imp.id, imp);
         return { data: { id: imp.id, target_build_id: imp.target_build_id, created_at: imp.created_at, reused: false }, error: null };
@@ -267,7 +269,7 @@ class World {
       const total_chars = [...imp.chunks.values()].reduce((n, c) => n + c.chars, 0);
       return {
         data: {
-          id: imp.id, status: imp.status, source_hint: null, chunk_count: imp.chunks.size, total_chars,
+          id: imp.id, status: imp.status, source_hint: imp.source_hint, chunk_count: imp.chunks.size, total_chars,
           declared_turns: null, declared_chars: null, reader_id: imp.reader_id, detection_reason: "seen",
           secret_findings: [], error: imp.error, target_build_id: imp.target_build_id, turn_count: 1,
           event_count: 1, node_count: 0, duplicate_of: imp.duplicate_of, created_at: imp.created_at,
@@ -783,4 +785,50 @@ Deno.test("MC-02: redacting a chunk and then the joined text counts a secret onc
   const twice = redactSecrets(once.text);
   assertEquals(twice.findings, []);
   assertEquals(twice.text, once.text);
+});
+
+// -----------------------------------------------------------------------------
+// MC-03: what a send says about itself, through the database functions
+// -----------------------------------------------------------------------------
+
+Deno.test("MC-03: source_kind and declared_coverage travel from begin to finish and are stored beside the envelope", async () => {
+  const world = new World();
+  const id = await begin(world, { client: "claude-code", source_kind: "session_log", declared_coverage: "whole", source_hint: "claude-code-jsonl" });
+  const opened = world.rpcs.find((r) => r.fn === "import_begin")!;
+  assertEquals(opened.args._source_hint, "[openbuilds kind=session_log coverage=whole] claude-code-jsonl");
+
+  const parts = thirds(TRANSCRIPT);
+  for (let i = 0; i < 3; i++) assert(!(await append(world, id, i + 1, parts[i])).isError);
+  const done = await finish(world, id, 3);
+  assert(!done.isError, done.text);
+
+  const expected = {
+    source_kind: "session_log",
+    declared_coverage: "whole",
+    source_coverage: "whole",
+    transport_complete: true,
+    known_losses: ["secrets_removed"],
+  };
+  assertEquals(done.structured?.provenance, expected);
+  const proposal = world.only().proposal as { provenance: unknown; summary: { source_hint: string | null } };
+  assertEquals(proposal.provenance, expected);
+  // The reader was given the sender's own hint, never the packed form.
+  assertEquals(proposal.summary.source_hint, "claude-code-jsonl");
+  assertStringIncludes(done.text, "- **Source**: a session file · whole source, as declared · every chunk arrived");
+});
+
+Deno.test("MC-03: a send that says nothing about itself is recorded as not said, coverage not known", async () => {
+  const world = new World();
+  const id = await begin(world, { client: "claude" });
+  assertEquals(world.rpcs.find((r) => r.fn === "import_begin")!.args._source_hint, null);
+  assert(!(await append(world, id, 1, "User: hello\n\nAssistant: hi\n")).isError);
+  const done = await finish(world, id, 1);
+  assertEquals(done.structured?.provenance, {
+    source_kind: null,
+    declared_coverage: null,
+    source_coverage: "unknown",
+    transport_complete: true,
+    known_losses: [],
+  });
+  assertStringIncludes(done.text, "not said how it was obtained · coverage not known");
 });

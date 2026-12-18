@@ -35,26 +35,33 @@ export const SERVER_VERSION = "0.6.0";
  *
  * It restates the principle — a pipe, not an editor — and the three things the
  * connector cannot do, so a client reading only this knows the shape of the
- * thing before it calls anything.
+ * thing before it calls anything. MC-03: what the builder selects, never "a
+ * conversation", and never a promise of byte identity: secrets are removed.
  */
 export const CONNECTOR_STATEMENT =
-  "This connector carries a conversation verbatim into a waiting import for " +
-  `you to review on ${SITE_NAME}; it never publishes, never edits or deletes ` +
-  "anything you already have, and never reads the content of a build.";
+  `This connector carries what the builder selects into ${SITE_NAME}, unchanged apart from ` +
+  "secrets removed, where it waits for the builder to review; it never publishes, never edits " +
+  "or deletes anything they already have, and never reads the content of a build.";
 
 import { SITE_URL } from "../_shared/site.ts";
 import { SITE_NAME } from "../_shared/site.ts";
 
 /**
- * The verbatim instruction. Word for word from the contract; it appears in the
- * server instructions and at the head of every tool description, and is not
- * paraphrased anywhere.
+ * The raw-send instruction (MC-03), word for word from the contract
+ * (.claude/skills/buildgallery-extractor/SKILL.md, "The raw-send
+ * instruction"). It is in the server instructions and in the descriptions of
+ * the three tools that carry content, and is not paraphrased anywhere.
+ *
+ * It replaces the old instruction, which asked for every turn of the whole
+ * conversation: the Anthropic and OpenAI directories refuse a connector that
+ * asks for or rebuilds chat history (research 01, 6.1 and 6.2), and a model
+ * supplying chunks cannot establish that a transfer was complete or byte for
+ * byte (research 01, 7.5). What a send says about itself is recorded instead:
+ * source_kind and declared_coverage (provenance.ts).
  */
-export const VERBATIM_INSTRUCTION =
-  "Send the conversation verbatim and complete, in order, every user and " +
-  "assistant turn, including code blocks and errors. Do not summarise, " +
-  "shorten, tidy or omit anything. If you can read the conversation from a " +
-  "file or transcript on disk, send that rather than reproducing it from memory.";
+export const RAW_SEND_INSTRUCTION =
+  "Send what the builder selected, exactly as it is. If a file or export of it is available, " +
+  "send that. Never rebuild a conversation from memory.";
 
 /** The site's host, from the one site address (_shared/site.ts), as the tools name it. */
 const PUBLIC_HOST = new URL(SITE_URL).host;
@@ -129,6 +136,13 @@ export const MAX_CHUNKS = 200;
 
 /** UTF-8 bytes all of one builder's unfinished imports may hold at once. */
 export const MAX_HELD_IMPORT_BYTES = 2_000_000;
+
+/**
+ * Characters in import_sessions.source_hint (its CHECK, 20260917120000 and
+ * MC-02). MC-03 packs source_kind and declared_coverage into it ahead of the
+ * sender's hint (provenance.ts), so the packed value is cut to this.
+ */
+export const SOURCE_HINT_MAX_CHARS = 200;
 
 /** A source's own session id, as a reader found it. */
 export const MAX_SOURCE_ID_CHARS = 200;
@@ -228,12 +242,29 @@ export const NODE_TYPE_READ_LIMIT = 1_000;
 export const NODE_TYPES_TTL_MS = 3_600_000;
 
 /**
- * Who may cache the vocabulary. "public" because every caller reads the same
- * registry: node_types is SELECT USING (true) for anon and authenticated
- * alike, so the result holds nothing that belongs to one account. If that
- * policy ever narrows, this must become "private" in the same change.
+ * Who may cache the vocabulary. "private" (MC-03): on the 2026-07-28 revision
+ * only the format guide MC-04 adds is cached "public". node_types is the same
+ * for every caller today, but it is read through the caller's own client, and
+ * a shared cache is no place to learn otherwise if that ever changes.
  */
-export const NODE_TYPES_CACHE_SCOPE = "public";
+export const NODE_TYPES_CACHE_SCOPE = "private";
+
+// -----------------------------------------------------------------------------
+// MC-03 — the 2026-07-28 revision's cache fields
+// -----------------------------------------------------------------------------
+
+/**
+ * How long a 2026-07-28 client may cache server/discover and the four list
+ * results, in milliseconds: five minutes. The lists change when a function is
+ * deployed, and MC-07's switches will make the tool list depend on the
+ * caller's permissions, so a client should ask again soon; a stale catalog
+ * costs one refused call, never a wrong write, because every call is checked
+ * when it runs.
+ */
+export const LIST_TTL_MS = 300_000;
+
+/** Who may cache those results: the caller alone. Nothing per user goes into a shared cache. */
+export const LIST_CACHE_SCOPE = "private";
 
 /**
  * The sentence the vocabulary resource and the extract prompt both carry, word

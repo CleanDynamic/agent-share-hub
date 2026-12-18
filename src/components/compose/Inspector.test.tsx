@@ -422,7 +422,7 @@ describe("Inspector", () => {
       });
       await settle();
 
-      expect(lastPayload().variables).toEqual([{ name: "post" }, { name: "tone" }]);
+      expect(lastPayload().variables).toEqual([{ name: "topic" }, { name: "tone" }]);
     });
 
     it("persists the new array order after a reorder", async () => {
@@ -572,7 +572,8 @@ describe("Inspector", () => {
       const pascal = (key: string) =>
         key.split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
       for (const type of REGISTRY) {
-        const named = files.filter((file) => file.includes(pascal(type.key)));
+        // A component is a .tsx file; rebuildDecisions.ts (CS-09b) is a context for the matcher's decisions, not a form for the decision type.
+        const named = files.filter((file) => file.endsWith(".tsx") && file.includes(pascal(type.key)));
         expect(named, `a component is named after ${type.key}`).toEqual([]);
       }
     });

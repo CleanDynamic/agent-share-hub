@@ -46,6 +46,13 @@ vi.mock("@/lib/build/builds", async (importOriginal) => {
   };
 });
 
+/** CS-09b's first change and light flag go to Supabase directly; here they are written nowhere, as before the migration. */
+const writeRebuildStored = vi.fn().mockResolvedValue(false);
+vi.mock("@/lib/build/rebuildStored", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/build/rebuildStored")>();
+  return { ...actual, writeRebuildStored: (id: string, stored: unknown) => writeRebuildStored(id, stored) };
+});
+
 vi.mock("@/lib/build", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/build")>();
   return {
@@ -175,7 +182,8 @@ function serve(draft: ReturnType<typeof draftRecord>) {
 /** Press the pill and wait for the lazily-loaded sheet. */
 async function openSheet(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole("button", { name: "Post" }));
-  return screen.findByTestId("publish-sheet");
+  // The sheet is loaded lazily, which under the whole suite can take longer than the default second.
+  return screen.findByTestId("publish-sheet", {}, { timeout: 5000 });
 }
 
 function closeSheet() {
@@ -238,7 +246,7 @@ describe("the post sheet, on a rebuild", () => {
     fireEvent.change(within(sheet).getByTestId("rebuild-note"), { target: { value: "Shorter reply." } });
     expect(sheet).not.toHaveTextContent(NOTE_REQUIRED_REASON);
     expect(screen.getByTestId("publish-confirm")).toBeEnabled();
-  });
+  }, 15_000); // two openings of the lazily loaded sheet and a save cycle between them
 
   it("shows the credit the post will carry, on the card and beside it, and says it is permanent", async () => {
     serve(draftRecord());
@@ -262,7 +270,7 @@ describe("the post sheet, on a rebuild", () => {
 
   // ACCEPTANCE 2 (the client half; the trigger and the counter are proven
   // against a real database by scripts/verify-rebuild.ts, from NS-P37).
-  it("writes the note before it flips the status, and publishes a blank note as null", async () => {
+  it("writes the note before it flips the status", async () => {
     serve(draftRecord([...inheritedTree(), node("d1n4", "A third prompt", { text: "Summarise." }, 3)]));
     renderCompose();
 
