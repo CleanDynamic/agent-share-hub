@@ -84,7 +84,7 @@ describe("the CM-10 migration", () => {
     const seed = code.slice(code.lastIndexOf("INSERT INTO public.spaces"));
     expect(seed.match(/\('[a-z-]+', '[^']+'/g)?.length).toBeGreaterThanOrEqual(4);
     expect(seed.match(/, _runner, 'anyone'\)/g)?.length).toBe(4);
-    expect(code).toMatch(/_runner_id constant text := ''/);
+    expect(code).toMatch(/_runner_id constant text := '(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?'/);
     expect(code).toMatch(/IF btrim\(_runner_id\) = '' THEN[\s\S]*?RETURN;/);
     expect(code).toMatch(/WHERE p\.id = btrim\(_runner_id\)::uuid;\s*IF _runner IS NULL THEN[\s\S]*?RETURN;/);
     expect(code).not.toMatch(/is_admin ORDER BY p\.created_at/);

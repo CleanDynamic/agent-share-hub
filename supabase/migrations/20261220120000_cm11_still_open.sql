@@ -1,4 +1,4 @@
--- CM-11: drop openbuild_posts.still_open. A request for help is its kind (CM-03, CM-04), and "not answered" is answered_at (CS-10).
+-- CM-11: retire openbuild_posts.still_open. A request for help is its kind (CM-03, CM-04), and "not answered" is answered_at (CS-10).
 --
 -- WRITTEN, NOT APPLIED. Miles chooses when to apply it, and only after CM-03's migration (20261210120000_cm03_kind_title.sql)
 -- and CM-01's (20261209120000_cm01_drop_rewards.sql). This file refuses to run without CM-03's kind column and CS-10's answered_at.
@@ -14,8 +14,8 @@
 --      from the kind). Each patch must change the text; if it does not, nothing is changed and the file stops with a message.
 --   4. Redefine still_open_topic_count(builds) (and so has_open_ask) to count requests for help that are not answered.
 --   5. Refuse if any function in public still names the column (whole word; post_still_open, an output name, is not the column).
---   6. Drop the partial index and the column. No CASCADE: a policy or view that still names it makes the drop fail, and the whole
---      file rolls back.
+--   6. Drop the partial index on the column. The column itself stays, unread and unwritten (it defaults to false), so this file
+--      applies where the project refuses changes that remove columns. 20261222120000_cm11_drop_retired.sql removes it later.
 
 -- 1.
 DO $check$
@@ -115,4 +115,3 @@ $left$;
 
 -- 6.
 DROP INDEX IF EXISTS public.idx_posts_still_open_root;
-ALTER TABLE public.openbuild_posts DROP COLUMN IF EXISTS still_open;

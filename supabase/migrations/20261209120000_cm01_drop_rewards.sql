@@ -1,16 +1,18 @@
--- CM-01: nothing ranks. Drops dislikes, ratings and the reward columns.
+-- CM-01: nothing ranks. Retires dislikes, ratings and the reward columns.
 --
 -- WRITTEN, NOT APPLIED. Miles chooses when to apply it. The app reads none of what it drops, so it works whether this file is applied
 -- or not (CM-01's code no longer selects spaces.reactions, post_reactions, reward_gbp, closes_at or rewards_allowed, and no longer
 -- writes them).
 --
--- It drops:
---   * openbuild_posts.reward_gbp and closes_at, and spaces.rewards_allowed;
---   * post_spaces_allow_rewards(uuid);
---   * post_reactions (dislikes and ratings), with its trigger function check_post_reaction().
+-- It removes no column and no table, so it applies where the project refuses changes that remove them. It:
+--   * stops everything from naming openbuild_posts.reward_gbp and closes_at, and spaces.rewards_allowed (steps 1 to 4);
+--   * drops post_spaces_allow_rewards(uuid);
+--   * takes away every reader's and writer's access to post_reactions (dislikes and ratings), so none can be added or read.
+-- The columns and the table stay, unread. 20261222120000_cm11_drop_retired.sql removes them, with check_post_reaction(), once the
+-- project allows changes that remove columns and tables. Until then nothing reads or writes them.
 -- It does NOT drop spaces.reactions: its check constraint is harmless and the column is read by nothing. A later clean-up can.
 --
--- Before it drops the columns it recreates, without them, everything that names them:
+-- It recreates, without the columns, everything that names them:
 --   1. create_post(jsonb)                              (the text CS-14 also writes; skipped where it no longer names reward_gbp)
 --   2. posts_guard_update()                            (the author-only edit check, patched from its live text)
 --   3. the update policy on openbuild_posts and the insert policy on post_spaces
@@ -162,9 +164,11 @@ CREATE POLICY "Authors put their root post in a space"
 -- 5. What nothing reads any more.
 DROP FUNCTION IF EXISTS public.post_spaces_allow_rewards(uuid);
 
-ALTER TABLE public.openbuild_posts DROP COLUMN IF EXISTS reward_gbp;
-ALTER TABLE public.openbuild_posts DROP COLUMN IF EXISTS closes_at;
-ALTER TABLE public.spaces          DROP COLUMN IF EXISTS rewards_allowed;
-
-DROP TABLE IF EXISTS public.post_reactions;
-DROP FUNCTION IF EXISTS public.check_post_reaction();
+-- The columns and post_reactions stay until 20261222120000_cm11_drop_retired.sql. No one can read or write post_reactions meanwhile.
+DO $cm01_reactions$
+BEGIN
+  IF to_regclass('public.post_reactions') IS NOT NULL THEN
+    REVOKE ALL ON public.post_reactions FROM anon, authenticated;
+  END IF;
+END;
+$cm01_reactions$;
