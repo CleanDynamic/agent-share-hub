@@ -471,9 +471,9 @@ BEGIN
           RAISE EXCEPTION 'type' USING ERRCODE = 'BGTYP', DETAIL = json_build_object('index', _at)::text;
         END IF;
         -- Content changes; where it sits does not.
-        _payload := (_p -> 'payload') - ARRAY['session', 'made_by', 'uses', 'setup', 'tried_with', 'order']
+        _payload := (_p -> 'payload') - ARRAY['session', 'made_by', 'uses', 'setup', 'tried_with', 'order', 'step']
           || (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(_node.payload) AS e(k, v)
-               WHERE k IN ('session', 'made_by', 'uses', 'setup', 'tried_with', 'order'));
+               WHERE k IN ('session', 'made_by', 'uses', 'setup', 'tried_with', 'order', 'step'));
         UPDATE public.build_nodes
            SET payload = _payload,
                title = CASE WHEN _p ? 'title' THEN left(_p ->> 'title', 500) ELSE title END,

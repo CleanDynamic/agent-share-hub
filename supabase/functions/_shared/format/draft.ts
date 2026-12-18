@@ -90,6 +90,9 @@ export const STEP_TYPE: Record<string, string> = {
 };
 
 /** A piece's kind as its node type (graph.ts's *_TYPE constants; retrieval.ts; the tile rule's two new types). */
+/** The node types the composer draws inside a step only with `payload.step: true` (graph.ts isStepTile). */
+export const SENT_TILE_TYPES: ReadonlySet<string> = new Set(["integration", "system_prompt", "dataset", "repo"]);
+
 export const PIECE_TYPE: Record<string, string> = {
   code: "code",
   file: "document",
@@ -309,6 +312,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     if (isObj(piece.workflow)) payload.workflow = unwrap(piece.workflow);
     if (isObj(piece.completeness)) payload.completeness = unwrap(piece.completeness);
     const sent = step !== null && piece.role === "sent";
+    // CA-12 P7, CA-15 P9: a tool, system prompt, dataset or repository is a tile in its step only when it says so.
+    if (sent && SENT_TILE_TYPES.has(type)) payload.step = true;
     const order = typeof piece.order === "number" ? piece.order : null;
     if (step !== null) payload.order = order;
     const title = str(name?.value) ?? (kind === "code" ? str(payload.filename) : null);
