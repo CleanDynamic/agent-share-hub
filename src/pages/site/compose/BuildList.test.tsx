@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { shapeListProps } from "@/dev/fixtures/shapes";
-import type { Step } from "@/lib/build/graph";
+import { untitledName, type Step } from "@/lib/build/graph";
 import { sandboxListProps, sandboxManualFixture, sandboxTeamFixture } from "@/dev/fixtures/sandbox";
 
 import type { BuildListProps } from "./BuildList";
@@ -32,6 +32,11 @@ function noToolFirst(): Partial<BuildListProps> {
   const [first, ...rest] = [...base.dividers.entries()];
   return { dividers: new Map([[first[0], { ...first[1], tool: NO_APP }], ...rest]) };
 }
+
+/** LC-04 (Decision 4): Step 2 has no title; a tab or a menu names it by its first words in quotes. */
+const P2_NAME = (): string => untitledName(sandboxListProps("bakery").steps.find((step) => step.id === "p2") as Step);
+/** An element by its exact title, which may hold quotes a CSS selector would need escaped. */
+const byTitle = (root: ParentNode | null | undefined, title: string): HTMLElement | null => [...(root?.querySelectorAll<HTMLElement>("[title]") ?? [])].find((element) => element.getAttribute("title") === title) ?? null;
 
 function list(over: Partial<BuildListProps> = {}) {
   const base = sandboxListProps("bakery");
@@ -80,11 +85,12 @@ describe("step cards", () => {
   it("F42: heads a prompt with its badge, its type line and its title alone: the typed one, else its first eight words", () => {
     const props = list();
     const card = (name: RegExp) => screen.getByRole("group", { name });
-    const quiet = within(card(/^Step 2:/)).getByRole("heading", { level: 3 });
     const named = within(card(/^Step 1:/)).getByRole("heading", { level: 3 });
     const second = props.steps.find((step) => step.id === "p2");
-    expect(quiet.textContent).toBe(second?.defaultTitle);
-    expect(quiet.getAttribute("data-default-title")).toBe("true");
+    // LC-04 (Decision 4): an untitled prompt draws no title line in its own tile, where its text shows; its menu names it by its words.
+    expect(second?.title).toBeNull();
+    expect(within(card(/^Step 2:/)).queryByRole("heading", { level: 3 })).toBeNull();
+    expect(within(card(/^Step 2:/)).getByRole("button", { name: `${P2_NAME()} options` })).toBeTruthy();
     expect(within(card(/^Step 2:/)).queryByTestId("prompt-place")).toBeNull();
     expect(named.textContent).toBe("Homepage copy");
     expect(named.getAttribute("data-default-title")).toBeNull();
@@ -105,7 +111,7 @@ describe("step cards", () => {
     fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
     expect(props.onSelect).toHaveBeenCalledWith("p3");
     // MV-03: what a step takes in is a tab on its top edge: the name, and the step that made it.
-    expect(screen.getAllByTitle("Step 2 · Prompt 2, Step 2").length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle(`${P2_NAME()}, Step 2`).length).toBeGreaterThan(0);
     expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
     expect(screen.getByText(/Step 1 · Homepage copy · 38 words match/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
@@ -138,7 +144,7 @@ describe("step cards", () => {
   it("renames in place: Enter saves, Esc cancels", async () => {
     const props = list();
     const openRename = async () => {
-      const trigger = screen.getByRole("button", { name: "Step 2 options" });
+      const trigger = screen.getByRole("button", { name: /^Step 2( · .+)? options$/ });
       fireEvent.keyDown(trigger, { key: "Enter" });
       fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
       return screen.findByLabelText("Title of step 2");
@@ -152,7 +158,7 @@ describe("step cards", () => {
 
   it("offers Move up and Move down, none past either end", async () => {
     const props = list();
-    const trigger = screen.getByRole("button", { name: "Step 1 options" });
+    const trigger = screen.getByRole("button", { name: /^Step 1( · .+)? options$/ });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const up = await screen.findByRole("menuitem", { name: "Move up" });
     expect(up.getAttribute("aria-disabled") ?? up.getAttribute("data-disabled")).not.toBeNull();
@@ -426,8 +432,9 @@ describe("agents and teams (UI-P69)", () => {
   it("shows an agent's instructions first, and adds a prompt to it from a ghost row", async () => {
     const props = list();
     const card = screen.getByRole("group", { name: /^Step 5:/ });
-    // CA-15 P10: one line of its instructions shows. It has no prompts of its own to fold, so the way to add one stays.
-    expect(within(card).getByTestId("agent-instructions-line").textContent).toBe("Check the menu and reply with any item that has no price.");
+    // CA-15 P10: its instructions show. LC-04: once, in its Instructions item, not again in a line above it. It has no prompts of its own to fold, so the way to add one stays.
+    expect(within(card).queryByTestId("agent-instructions-line")).toBeNull();
+    expect(within(card).getByTestId("agent-instructions").textContent).toBe("Check the menu and reply with any item that has no price.");
     expect(within(card).queryByRole("button", { name: "Show prompts" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Add a prompt" }));
     const field = screen.getByLabelText("Add a prompt to agent 5") as HTMLTextAreaElement;
@@ -556,7 +563,8 @@ describe("a manual step (UI-P70)", () => {
     manualList();
     const line = within(card()).getByText(/Laid out the hero/);
     expect(line.getAttribute("style")).not.toMatch(/line-clamp/);
-    expect(card().closest("[data-uses-tabs-wrap]")?.querySelector('[title="Step 2 · Prompt 2, Step 2"]')).toBeTruthy();
+    const p2 = sandboxManualFixture().list.steps.find((step) => step.id === "p2") as Step;
+    expect(byTitle(card().closest("[data-uses-tabs-wrap]"), `${untitledName(p2)}, Step 2`)).toBeTruthy();
     expect(within(card()).getByText("1 screenshot")).toBeTruthy();
   });
 
@@ -568,7 +576,7 @@ describe("a manual step (UI-P70)", () => {
 
   it("has Rename, Move up, Move down and Remove tile, and no 'Read all'", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 3( · .+)? options$/ }), { key: "Enter" });
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Move up", "Move down", "Remove"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     expect(props.onMove).toHaveBeenCalledWith("m3", -1);
@@ -576,21 +584,21 @@ describe("a manual step (UI-P70)", () => {
 
   it("removes, and cannot move up from the first step or down from the last", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 3( · .+)? options$/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /^Remove Step/ }));
     expect(props.onRemove).toHaveBeenCalledWith("m3");
     cleanup();
     const fixture = sandboxManualFixture().list;
     const only = fixture.steps.filter((step) => step.id === "m3");
     list({ steps: only, dividers: new Map(), intoResult: new Set(), selectedId: null });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 3( · .+)? options$/ }), { key: "Enter" });
     expect((await screen.findByRole("menuitem", { name: "Move up" })).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("menuitem", { name: "Move down" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("renames in place: Enter saves", async () => {
     const props = manualList();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 3( · .+)? options$/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     const field = await screen.findByLabelText("Title of step 3");
     fireEvent.change(field, { target: { value: "Hero in Figma" } });
@@ -647,7 +655,7 @@ describe("the refined look (UI-P93)", () => {
   it("has Attach a file after Read all, and calls onAttach for that prompt", async () => {
     const onAttach = vi.fn();
     list({ onAttach, onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 2( · .+)? options$/ }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Move up", "Move down", "Remove"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Attach a file" }));
@@ -657,7 +665,7 @@ describe("the refined look (UI-P93)", () => {
   it("has Name a file it makes after Attach a file, and Remove tile last", async () => {
     const onNameMade = vi.fn();
     list({ onAttach: vi.fn(), onNameMade, onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 2( · .+)? options$/ }), { key: "Enter" });
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent?.replace(/(Alt\+[↑↓]|Delete)$/, ""))).toEqual(["Rename", "Read all", "Attach a file", "Add file name", "Move up", "Move down", "Remove"]);
     expect(items.at(-1)?.getAttribute("data-tone")).toBe("danger");
@@ -668,7 +676,7 @@ describe("the refined look (UI-P93)", () => {
 
   it("shows no Name a file it makes item when nothing handles it", async () => {
     list({ onOpenPrompt: vi.fn() });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Step 2( · .+)? options$/ }), { key: "Enter" });
     await screen.findAllByRole("menuitem");
     expect(screen.queryByRole("menuitem", { name: "Add file name" })).toBeNull();
   });
@@ -865,8 +873,8 @@ describe("file tabs (MV-03)", () => {
 
   it("puts a step's output on its bottom edge and on the top edge of the step that takes it in, in one colour", () => {
     list();
-    const made = wrapOf(/^Step 2:/).querySelector<HTMLElement>('[data-edge-tabs="bottom"] [title="Step 2 · Prompt 2, Used in Step 3"]') as HTMLElement;
-    const taken = wrapOf(/^Step 3:/).querySelector<HTMLElement>('[data-edge-tabs="top"] [title="Step 2 · Prompt 2, Step 2"]') as HTMLElement;
+    const made = byTitle(wrapOf(/^Step 2:/).querySelector('[data-edge-tabs="bottom"]'), `${P2_NAME()}, Used in Step 3`) as HTMLElement;
+    const taken = byTitle(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"]'), `${P2_NAME()}, Step 2`) as HTMLElement;
     expect(made).toBeTruthy();
     expect(taken).toBeTruthy();
     expect(made.style.color).toBe(taken.style.color);
@@ -874,7 +882,7 @@ describe("file tabs (MV-03)", () => {
 
   it("selects the step a tab points to", () => {
     const props = list();
-    fireEvent.click(wrapOf(/^Step 3:/).querySelector('[title="Step 2 · Prompt 2, Step 2"]') as HTMLElement);
+    fireEvent.click(byTitle(wrapOf(/^Step 3:/), `${P2_NAME()}, Step 2`) as HTMLElement);
     expect(props.onSelect).toHaveBeenLastCalledWith("p2");
   });
 

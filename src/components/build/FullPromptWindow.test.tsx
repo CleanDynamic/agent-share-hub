@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
+import { untitledName } from "@/lib/build/graph";
 
 import type { SessionGroup } from "@/lib/build/graph";
 
@@ -130,7 +131,7 @@ describe("the window", () => {
     expect(screen.queryByTestId("full-prompt-line")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Fix the mobile layout" })).toBeTruthy();
     expect(screen.getByText("19 words")).toBeTruthy();
-    expect(within(screen.getByTestId("edge-inputs")).getByText("Step 2 · Prompt 2")).toBeTruthy();
+    expect(within(screen.getByTestId("edge-inputs")).getByText(untitledName(list.steps.find((step) => step.id === "p2")!))).toBeTruthy();
     expect(within(screen.getByTestId("edge-inputs")).getByText("2 · Prompt")).toBeTruthy();
     expect(screen.getByText("menu.pdf")).toBeTruthy();
     expect(screen.queryByText("Esc Close · ← → Previous or next prompt")).toBeNull();

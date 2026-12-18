@@ -21,6 +21,8 @@ import {
   RESULT_TYPE,
   stepLabel,
   stepTitle,
+  isUntitled,
+  untitledWords,
   TOOL_TYPE,
   toolConnectionOf,
   toolsUsedOf,
@@ -579,7 +581,8 @@ export function buildFactsOf({ steps, groups, names, results = [] }: { steps: re
       if (step) {
         const group = groupOfStep(groups, step);
         const dated = group && groupKind(group) !== "legacy";
-        return { id, number: step.number, name: stepTitle(step), kind: KIND_WORD[step.kind] ?? null, session: dated && group ? `Session ${group.number}` : null };
+        /* LC-04 Decision 4: the badge says the step's number, so an untitled prompt is named by its first words. */
+        return { id, number: step.number, name: isUntitled(step) ? untitledWords(step) : stepTitle(step), kind: KIND_WORD[step.kind] ?? null, session: dated && group ? `Session ${group.number}` : null };
       }
       const result = results.find((candidate) => candidate.id === id);
       if (result) return { id, number: null, name: result.title, kind: "Result", session: null };

@@ -96,7 +96,9 @@ describe("the Check's lines", () => {
   it("are in the List: the history is a line, and the cases are a counted fact in the footer (CA-15 P10)", () => {
     list(buildSteps(tree({ runs: RUNS }, [file("f1", "cases.csv", 40)])));
     expect(screen.queryByTestId("check-cases")).toBeNull();
-    expect(within((document.querySelector('[data-testid="step-card"][data-kind="check"]') as HTMLElement)).getByTestId("tile-footer-facts").textContent).toBe("40 test cases · Last used 14 Oct 2026");
+    expect(within((document.querySelector('[data-testid="step-card"][data-kind="check"]') as HTMLElement)).getByTestId("tile-footer-facts").textContent).toBe("40 test cases");
+    // LC-04: the status line above says when it last ran ("since 14 Oct"), so the foot does not say Last used again.
+    expect(screen.getByTestId("check-status").textContent).toMatch(/since 14 Oct/);
     expect(screen.getByTestId("check-history").textContent).toBe("31 of 40 → 37 of 40 → 40 of 40");
   });
 

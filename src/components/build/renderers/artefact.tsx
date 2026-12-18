@@ -13,7 +13,7 @@
 
 import type { CSSProperties } from "react";
 import { hexToRgba } from "../tokens";
-import { saidProps, useSaidAbove } from "@/lib/build/saidAbove";
+import { repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -91,7 +91,12 @@ export function ArtefactRenderer(props: NodeProps) {
   // CA-02 P7: code the composer saved names what it was written with; no other artefact carries these.
   const writtenTool = str(payload, "tool")?.trim();
   const said = useSaidAbove();
-  const writtenWith = [writtenTool ? (toolName(writtenTool) ?? writtenTool) : null, str(payload, "model") ? modelLabel(str(payload, "model")) : null].filter(Boolean).join(" · ");
+  /* LC-04: "Generated with Claude Code" goes under a session that names the same harness; code made in another harness keeps it.
+     The model goes the same way when the head already names it (R1). Where nothing above says them, both stay (R2). */
+  const writtenHarness = writtenTool ? (toolName(writtenTool) ?? writtenTool) : null;
+  const writtenModel = str(payload, "model") ? modelLabel(str(payload, "model")) : null;
+  const harnessSaid = writtenHarness !== null && repeats(said, { kind: "generatedWith", harness: writtenHarness });
+  const writtenWith = harnessSaid ? "" : [writtenHarness, writtenModel && !repeats(said, { kind: "model", model: writtenModel }) ? writtenModel : null].filter(Boolean).join(" · ");
   const url = str(payload, URL_KEY);
   const summary = str(payload, "summary");
   // A file the composer adds keeps its name in `title` and none on the node; then the card above has no title to repeat (CA-02 P9).
@@ -161,11 +166,7 @@ export function ArtefactRenderer(props: NodeProps) {
 
         {source ? <CodeLines text={source} maxLines={24} testId="artefact-code" label="Code" /> : null}
 
-        {writtenWith ? (
-          <span {...saidProps(said, { kind: "generatedWith", harness: writtenTool ? (toolName(writtenTool) ?? writtenTool) : "" })}>
-            <Caption>{`Generated with ${writtenWith}`}</Caption>
-          </span>
-        ) : null}
+        {writtenWith ? <Caption>{`Generated with ${writtenWith}`}</Caption> : null}
 
         {summary ? <Prose>{summary}</Prose> : null}
 

@@ -1100,6 +1100,28 @@ export function promptTitleOf(textValue: string, number: string): string {
   return words.length > 0 ? words.join(" ") : `Prompt ${number}`;
 }
 
+/** LC-04 (Decision 4): how many of an untitled prompt's first words name it where its text does not show. */
+const UNTITLED_WORDS = 8;
+
+/** Whether a step has no title of its own and is called by its words: a prompt its maker never named (not a Summary, not a Trigger). */
+export const isUntitled = (step: Pick<Step, "kind" | "title" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): boolean =>
+  step.kind === "prompt" && step.title === null && !step.summary && !step.trigger && plainPreview(step.text) !== "";
+
+/** LC-04 (Decision 4): an untitled prompt's first words, in quotes: `"Write three reply…"`, with "…" only when they are cut. */
+export function untitledWords(step: Pick<Step, "text">): string {
+  const all = plainPreview(step.text).split(" ").filter(Boolean);
+  return `"${all.slice(0, UNTITLED_WORDS).join(" ")}${all.length > UNTITLED_WORDS ? "…" : ""}"`;
+}
+
+/**
+ * LC-04 (Decision 4): a step's name wherever its text does not show (a menu, a tag, a link, a notification): "Step 4 · Build the
+ * homepage", and for an untitled prompt `Step 4 · "Write three reply…"`. `promptTitleOf` still gives the stored default title;
+ * only what is drawn changes.
+ */
+export function untitledName(step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string {
+  return `Step ${step.number} · ${isUntitled(step) ? untitledWords(step) : (step.title ?? step.defaultTitle)}`;
+}
+
 /** CA-12 P8: a file tile's facts, from its payload. */
 function fileFactsOf(payload: Payload): FileTileFacts {
   const name = stringOf(payload.title)?.trim() ?? "Untitled file";

@@ -193,7 +193,11 @@ describe("Expand all and Collapse all", () => {
   it("Expand all opens every step in full; Collapse all puts every one back", () => {
     mount();
     fireEvent.click(screen.getByTestId("expand-all"));
-    for (const id of ["p1", "d1", "c1", "g1"]) expect(showAll(id).textContent).toBe("Show less");
+    /* LC-04 (Decision 6): while Expand all is on, Collapse all is the one control: no step draws its own Show less. */
+    for (const id of ["p1", "d1", "c1", "g1"]) {
+      expect(within(card(id)).queryAllByTestId("show-all").filter((button) => button.parentElement === card(id))).toHaveLength(0);
+      expect(card(id).querySelector(":scope > [data-shown-full]")).not.toBeNull();
+    }
     fireEvent.click(screen.getByTestId("expand-all"));
     expect(card("p1")).toBeNull();
     openSession();

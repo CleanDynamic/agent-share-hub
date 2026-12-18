@@ -116,9 +116,10 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     for (const card of screen.getAllByTestId("step-card")) {
       const badge = within(card).getByTestId("number-badge");
       const eyebrow = card.querySelector('[data-testid$="-eyebrow"]') as HTMLElement;
-      const title = within(card).getByRole("heading", { level: 3 });
+      // LC-04 (Decision 4): an untitled prompt has no title line in its own tile; its text, under the head, names it.
+      const title = within(card).queryByRole("heading", { level: 3 }) ?? eyebrow;
       expect(before(badge, eyebrow), card.getAttribute("aria-label") ?? "").toBe(true);
-      expect(before(eyebrow, title)).toBe(true);
+      if (title !== eyebrow) expect(before(eyebrow, title)).toBe(true);
       const foot = within(card).queryByTestId("tile-footer");
       if (foot) expect(before(title, foot)).toBe(true);
     }

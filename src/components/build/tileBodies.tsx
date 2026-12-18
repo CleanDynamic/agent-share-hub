@@ -4,7 +4,7 @@
 
    PURE. Every body takes the `Step` the graph already makes (`buildSteps`), so the maker sees what readers see. */
 
-import { saidProps, useSaidAbove } from "@/lib/build/saidAbove";
+import { repeats, saidProps, useSaidAbove } from "@/lib/build/saidAbove";
 import { replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
 import { File as FileIcon, FileCode, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
@@ -60,7 +60,10 @@ const clamp = (lines: number): CSSProperties => ({ display: "-webkit-box", Webki
 /** The app's mark and name, how it was connected, and what it did. Absent parts are not drawn. */
 export function ToolTileBody({ step, indent = 0, lean = false }: { step: Step; indent?: number; lean?: boolean }) {
   const name = step.tool ?? step.title ?? "Tool";
-  const connection = step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null;
+  /* LC-04: the connection is left out when the kind line above already says it ("Tool · MCP server"); in a window it stays (R2). */
+  const said = useSaidAbove();
+  const label = step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null;
+  const connection = label && !repeats(said, { kind: "kindLabel", label }) ? label : null;
   const where = step.app?.connection === "mcp" && step.app.runsAt ? (step.app.runsAt === "web" ? "Remote (HTTP)" : "Local (stdio)") : null;
   const how = [connection, where].filter(Boolean).join(" · ");
   /* BP-04: a step shown in full also says how it was connected, and its scopes uncut. */
@@ -479,11 +482,14 @@ export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly
   if (shown.length === 0 && !link && !extra) return null;
   return (
     <div data-testid="tile-footer" style={{ ...TILE_FOOT, paddingLeft: indent }}>
-      <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full, FOOT_FACTS)}>
-        {shown.join(" · ")}
-      </span>
-      {extra ? <span style={{ flexShrink: 0 }}>{extra}</span> : null}
-      {link ? <span style={{ flexShrink: 0 }}>{link}</span> : null}
+      {shown.length > 0 ? (
+        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full, FOOT_FACTS)}>
+          {shown.join(" · ")}
+        </span>
+      ) : null}
+      {/* LC-04 (R6): "Open code", "Open check" and "Open tool" keep to the right of the row whether or not a fact is on its left. */}
+      {extra ? <span style={{ flexShrink: 0, marginLeft: "auto" }}>{extra}</span> : null}
+      {link ? <span style={{ flexShrink: 0, marginLeft: extra ? undefined : "auto" }}>{link}</span> : null}
     </div>
   );
 }

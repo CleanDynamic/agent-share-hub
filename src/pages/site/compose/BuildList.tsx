@@ -73,7 +73,7 @@ import { PREVIEW, WHOLE, wholeIf } from "@/lib/theme/truncate";
 import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
-import { repeats, SaidAboveProvider, saidProps, useSaidAbove } from "@/lib/build/saidAbove";
+import { repeats, SaidAboveProvider, saidProps, useSaidAbove, type SaidAbove } from "@/lib/build/saidAbove";
 import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -94,7 +94,7 @@ import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, isUntitled, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, untitledName, untitledWords, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
@@ -170,7 +170,7 @@ function ReaderMenu({ step, noun, phone, inStep }: { step: Step; noun: string; p
   const own = useMemo(() => (copy ? { copy: (_size: WorkSize, piece: PieceRef) => (piece.id ? copy(piece.id) : undefined) } : {}), [copy]);
   return (
     <PieceActionsProvider value={own}>
-      <PieceMenu size="step" piece={{ id: step.id, name: stepLabel(step.number) }} phone={phone} inStep={inStep} />
+      <PieceMenu size="step" piece={{ id: step.id, name: menuName(step) }} phone={phone} inStep={inStep} />
     </PieceActionsProvider>
   );
 }
@@ -191,6 +191,16 @@ function useTitleStyle(): CSSProperties {
   const { variant, level } = useTileVariant();
   return variant === "map" && level ? { ...TILE_TITLE, fontSize: textStep.meta } : TILE_TITLE;
 }
+/**
+ * LC-04 (Decision 5): whether the session head above already says this step's title: the session holds this one step and has the
+ * same title. Only a top-level step; an item inside it ("4.1") has its own name.
+ */
+function useTitleSaid(step: Step): boolean {
+  const said = useSaidAbove();
+  return !step.number.includes(".") && step.title !== null && repeats(said, { kind: "stepTitle", title: step.title });
+}
+/** LC-04 (Decision 4): how a menu names its step: "Step 4", and an untitled prompt `Step 4 · "Write three reply…"`. */
+const menuName = (step: Step): string => (isUntitled(step) ? untitledName(step) : stepLabel(step.number));
 /** MS-10: a prompt's attachments the map shows: Files are the documents, Picture the pictures. The List shows them all. */
 function useShownAttachments(step: Step): Attachment[] {
   const files = useShows("files");
@@ -1410,7 +1420,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+        <TileOptions label={`${menuName(step)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()} onCloseAutoFocus={rename.onCloseAutoFocus}>
@@ -1440,8 +1450,11 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
 function BoxRows({ step, phone }: { step: Step; phone: boolean }) {
   const { onOpenBox } = useContext(ListRefsContext);
   const { reader } = useReader();
+  /* LC-04: the Response box ("What it built") is not a row of its own where the tile draws its Response line. */
+  const said = useSaidAbove();
+  const responseSaid = repeats(said, { kind: "whatItBuilt" });
   /* CS-02: a build's own titled text boxes (`payload.text_boxes`, Synth 08) are rows too, so a reader keeps what it had: `box:<n>`. */
-  const boxes = [...(step.boxTitles ?? []), ...(reader ? (step.boxes ?? []).map((box, at) => ({ field: `box:${at}`, title: box.title })) : [])];
+  const boxes = [...(step.boxTitles ?? []).filter((box) => !(responseSaid && box.field === "Response")), ...(reader ? (step.boxes ?? []).map((box, at) => ({ field: `box:${at}`, title: box.title })) : [])];
   if (boxes.length === 0) return null;
   return (
     <ul data-testid="tile-box-rows" data-no-drag="" style={BOX_ROWS}>
@@ -1520,6 +1533,9 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
   const isDefault = step.title === null;
   const titleStyle = useTitleStyle();
   const full = useTileFull();
+  /* LC-04 (Decision 5): the session's head says this title once. */
+  const sessionSaid = useTitleSaid(step);
+  if (sessionSaid && !rename.renaming) return null;
   return rename.renaming ? (
     <RenameField label={`Title of step ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
@@ -1602,15 +1618,14 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   /* SW-03 P1: on the map a group's tiles are counted, not drawn. */
   const group = useMapGroupCounts(step, props);
   const counts = [group, talk].filter(Boolean).join(" · ") || null;
+  /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
+  const said = useSaidAbove();
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      {/* LC-00: the check tile draws a "since" line above, which says what the foot's "Last used" says. */}
-      <SaidAboveProvider said={step.check?.runAt && step.check && checkStatus(step.check) ? SAID_SINCE : {}}>
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
-      </SaidAboveProvider>
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
     </>
@@ -1643,6 +1658,10 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const selected = selectedId === step.id || picked;
   const title = stepTitle(step);
   const isDefault = step.title === null;
+  /* LC-04 (Decision 4): a prompt its maker never named. Its text is its name inside its own tile, so it draws no title line there. */
+  const untitled = isUntitled(step);
+  /* LC-04 (Decision 5): the one step of a session whose title it shares: the session's head says the title once. */
+  const sessionSaid = useTitleSaid(step);
   const { alsoIn: repeated } = useContext(ListRefsContext);
   const alsoIn = repeated?.get(step.id);
   const [renaming, setRenaming] = useState(false);
@@ -1720,6 +1739,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       } : undefined}
       style={{ ...tileCard(selected || over, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected || over), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
     >
+      {/* LC-04: the Response line under the text says what the "What it built" box row would. */}
+      <SaidAboveProvider said={step.reply ? { responseShown: true } : {}}>
       <TileHeader
         selected={selected}
         step={step}
@@ -1742,12 +1763,13 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         title={
           renaming ? (
             <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
-          ) : isDefault && props.reader && showText && !step.trigger ? null : (
+          ) : (showText && (untitled || (isDefault && props.reader && !step.trigger))) || sessionSaid ? null : (
             /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
             <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
-              <FindHit text={title} />
+              {/* LC-04 (Decision 4): where its text does not show, an untitled prompt is called by its first words, in quotes. */}
+              <FindHit text={untitled ? untitledWords(step) : title} />
             </h3>
           )
         }
@@ -1755,7 +1777,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           props.reader ? <ReaderMenu step={step} noun="Prompt" phone={phone} /> : editable ? (
           <Menu.Root>
             <Menu.Trigger asChild>
-              <TileOptions label={`${stepLabel(step.number)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+              <TileOptions label={`${menuName(step)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
             </Menu.Trigger>
             <Menu.Portal>
               <MenuContent
@@ -1815,6 +1837,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         ) : null
         }
       />
+      </SaidAboveProvider>
       {step.origin || step.asksFor ? (
         <p data-testid="prompt-origin" style={{ ...text(textStep.meta, 400, t.label), margin: 0, paddingLeft: INDENT }}>
           {[step.origin ? originLine(step.origin) : null, step.asksFor ? ASKS_FOR_LABEL[step.asksFor] : null].filter(Boolean).join(" · ")}
@@ -2057,6 +2080,10 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   /* A team folds its agents; an agent folds its prompts. An agent's own instructions are no prompt of its own, so an agent with only them has nothing to fold. */
   const folds = isTeam ? step.children.length > 0 : step.children.some((child) => !child.id.endsWith(":instructions"));
   const shown = unfolded || !folds || full;
+  /* LC-04: an agent's prompts listed inside it are not counted again in its foot, and its line of instructions is not said again
+     over the 3.1 Instructions item that shows the same words. Folded, both stay (R2). */
+  const insideSaid: SaidAbove = !isTeam && shown ? { promptsListed: true, instructionsShown: step.children.find((child) => child.id.endsWith(":instructions"))?.text ?? "" } : {};
+  const noteSaid = repeats(insideSaid, { kind: "agentNote", text: instructions });
   return (
     <div
       ref={cardRef}
@@ -2087,7 +2114,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         </>
       ) : (
         <>
-        {instructions ? (
+        {instructions && !noteSaid ? (
           <KeyText phone={phone} flush={props.reader}>
             <span data-testid="agent-instructions-line" style={wholeIf(full, { ...text(textStep.body, 400, t.text), ...ellipsis, display: "block" })}>
               {instructions}
@@ -2167,6 +2194,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       </div>
       ) : null}
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
+      <SaidAboveProvider said={insideSaid}>
       <TileFoot
         step={step}
         props={props}
@@ -2180,6 +2208,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           )
         }
       />
+      </SaidAboveProvider>
       <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
@@ -2235,7 +2264,8 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}
       />
-      {showText ? body(INDENT) : null}
+      {/* LC-04: the body does not say a kind word the kind line above already says ("MCP server" under "Tool · MCP server"). */}
+      {showText ? <SaidAboveProvider said={{ kindLine: typeof typeLine === "string" ? typeLine : typeLineOf(step) }}>{body(INDENT)}</SaidAboveProvider> : null}
       {after}
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
@@ -2472,7 +2502,10 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       ) : null}
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
       <SentWithList step={step} props={props} />
-      <TileFoot step={step} props={props} link={openLink(step, "Check", props)} />
+      {/* LC-04: the status line above says when it last ran ("since 6 Oct"), so the foot's "Last used" goes, where that line is drawn (R2). */}
+      <SaidAboveProvider said={showText && status && step.check?.runAt ? SAID_SINCE : {}}>
+        <TileFoot step={step} props={props} link={openLink(step, "Check", props)} />
+      </SaidAboveProvider>
       <ShowAll id={step.id} phone={phone} label={stepLabel(step.number)} />
     </div>
   );
@@ -3168,7 +3201,7 @@ export function BuildList(raw: BuildListProps) {
               />
             ) : null}
             {run.head ? (
-              <SessionTiles id={tilesId} sessionKey={run.head.key} said={saidBySession(run.head)} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : props.reader && shut ? { ...RUN, display: "none" } : RUN) : undefined}>
+              <SessionTiles id={tilesId} sessionKey={run.head.key} said={saidBySession(run.head, run.steps.length)} hidden={shut} skip={steps.length >= WINDOW_FROM} style={headed ? (closed && !shut ? { ...RUN, ...foldShut(SESSION_GAP) } : props.reader && shut ? { ...RUN, display: "none" } : RUN) : undefined}>
                 {shut ? null : (
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />

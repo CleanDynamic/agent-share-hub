@@ -321,7 +321,9 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     const meta_ = meta[key];
     const tool = groups.get(key)?.tool ?? meta_?.tool ?? null;
     const model = groups.get(key)?.model ?? meta_?.model ?? null;
-    return { ...(tool ? { harness: toolName(tool) ?? tool } : null), ...(model ? { model } : null), ...(dayOf(meta_?.date) ? { date: dayOf(meta_?.date) } : null), ...(titleOf(key) ? { sessionTitle: titleOf(key) } : null) };
+    /* LC-04 (Decision 5): how many steps the box holds, so the one step of a box with its title draws no title of its own. */
+    const steps_ = placed.list.filter((p) => p.session === key).length;
+    return { ...(tool ? { harness: toolName(tool) ?? tool } : null), ...(model ? { model } : null), ...(dayOf(meta_?.date) ? { date: dayOf(meta_?.date) } : null), ...(titleOf(key) ? { sessionTitle: titleOf(key), sessionSteps: steps_ } : null) };
   };
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
     <SaidAboveProvider key={p.step.id} said={{ ...saidOfBox(p.session), ...saidByStep(p.step) }}>

@@ -50,7 +50,7 @@ function inside(html: string): HTMLElement {
 describe("G8: a mouse picks a tile up from anywhere on it", () => {
   it("on a 150ms hold on its text, with no movement", () => {
     mountList();
-    down(card().querySelector("h3") as Element);
+    down(card().querySelector("h3, p") as Element);
     wait(149);
     expect(held()).toBe(false);
     wait(2);
@@ -60,7 +60,7 @@ describe("G8: a mouse picks a tile up from anywhere on it", () => {
 
   it("at once on a 4px move, before the hold time (D10)", () => {
     mountList();
-    down(card().querySelector("h3") as Element);
+    down(card().querySelector("h3, p") as Element);
     wait(20);
     moveTo(200, 155);
     expect(held()).toBe(true);
@@ -77,7 +77,7 @@ describe("G8: a mouse picks a tile up from anywhere on it", () => {
 
   it("treats a pen as a mouse", () => {
     mountList();
-    down(card().querySelector("h3") as Element, "pen");
+    down(card().querySelector("h3, p") as Element, "pen");
     wait(151);
     expect(held()).toBe(true);
     up("pen");
@@ -88,7 +88,7 @@ describe("G9: a click still selects, and a hold released in place puts back and 
   it("selects on a press and release shorter than the hold, with no movement, and picks nothing up", () => {
     const onSelect = vi.fn();
     mountList({ onSelect });
-    const target = card().querySelector("h3") as Element;
+    const target = card().querySelector("h3, p") as Element;
     down(target);
     wait(100);
     up();
@@ -101,7 +101,7 @@ describe("G9: a click still selects, and a hold released in place puts back and 
     const onSelect = vi.fn();
     const { props } = mountList({ onSelect });
     const id = tiles()[1].getAttribute("data-skel-id");
-    down(card().querySelector("h3") as Element);
+    down(card().querySelector("h3, p") as Element);
     wait(160);
     expect(held()).toBe(true);
     up();
@@ -169,7 +169,7 @@ describe("G9: a click still selects, and a hold released in place puts back and 
 describe("G10: a finger picks a tile up by a 250ms hold within 6px, from anywhere on it, on any device", () => {
   it("not at 200ms, and at 250ms", () => {
     mountList();
-    const target = card().querySelector("h3") as Element;
+    const target = card().querySelector("h3, p") as Element;
     touch("touchstart", target, 200, 150);
     wait(200);
     expect(held()).toBe(false);
@@ -180,7 +180,7 @@ describe("G10: a finger picks a tile up by a 250ms hold within 6px, from anywher
 
   it("not when the finger moves more than 6px before 250ms: that scrolls", () => {
     mountList();
-    const target = card().querySelector("h3") as Element;
+    const target = card().querySelector("h3, p") as Element;
     touch("touchstart", target, 200, 150);
     wait(100);
     touch("touchmove", target, 200, 158);

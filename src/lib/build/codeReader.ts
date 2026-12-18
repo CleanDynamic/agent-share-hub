@@ -84,6 +84,8 @@ export interface CodeView {
   number: string;
   /** The mono line: the tile's second line and the window's first. */
   line: string;
+  /** LC-04: the same line where every line of the code is on screen, so it does not count them ("CSS", not "CSS · 8 lines"). */
+  lineInFull: string;
   /** "Not recorded: what it needs", or null when nothing was marked as not recorded. */
   gaps: string | null;
   /** A code prompt's "What did you ask?", as text above the code. */
@@ -121,7 +123,9 @@ export function codeViewOf(tree: readonly NodeTree[], id: string): CodeView | nu
   const p = payloadOf(node);
   const facts = codeFactsOf(p);
   const source = typeof p.source === "string" ? p.source : "";
-  const line = codeLineOf({ facts, filename: typeof p.filename === "string" && p.filename.trim() ? p.filename.trim() : null, language: typeof p.language === "string" ? p.language : null, lines: lineCount(source), earlier: inside.earlier ? { name: inside.earlier.name, stepNumber: inside.earlier.stepNumber } : null });
+  const lineInput = { facts, filename: typeof p.filename === "string" && p.filename.trim() ? p.filename.trim() : null, language: typeof p.language === "string" ? p.language : null, lines: lineCount(source), earlier: inside.earlier ? { name: inside.earlier.name, stepNumber: inside.earlier.stepNumber } : null };
+  const line = codeLineOf(lineInput);
+  const lineInFull = codeLineOf({ ...lineInput, said: { codeShownInFull: true } });
   const states = facts.states;
   const gapKeys = (Object.keys(states) as (keyof typeof CODE_READER_COPY.gapNames)[]).filter((key) => states[key] === "not_recorded" && key in CODE_READER_COPY.gapNames);
   const { versions } = codeVersionsOf(tree, id);
@@ -139,6 +143,7 @@ export function codeViewOf(tree: readonly NodeTree[], id: string): CodeView | nu
     role,
     number: inside.number,
     line,
+    lineInFull,
     gaps: gapKeys.length > 0 ? CODE_READER_COPY.gaps(gapKeys.map((key) => CODE_READER_COPY.gapNames[key])) : null,
     ask: role === "prompt" ? facts.ask : null,
     notShared: facts.shared === "none" ? { purpose: facts.purpose, reason: facts.notSharedReason && CODE_READER_COPY.reasons[facts.notSharedReason] ? CODE_READER_COPY.reasons[facts.notSharedReason] : null } : null,

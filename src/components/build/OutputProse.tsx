@@ -4,6 +4,7 @@
 
 import { Fragment } from "react";
 
+import { FindHit, useFindView } from "@/components/build/FindHit";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { proseRuns } from "@/lib/build/stepEdges";
 import { OutputChip } from "@/pages/site/build/EdgeTabs";
@@ -17,11 +18,13 @@ export interface MentionableOutput {
 
 export function OutputProse({ text, outputs }: { text: string; outputs: readonly MentionableOutput[] }) {
   const theme = useResolvedTheme();
+  /* LC-04: an untitled prompt's words are its name in its own tile (Decision 4), so Find marks a match in them as it does in a title. */
+  const { query } = useFindView();
   const runs = proseRuns(text, outputs);
   return (
     <>
       {runs.map((run, i) =>
-        run.output ? <OutputChip key={i} id={run.output.id} name={run.text} ink={fileInk(run.output.order, theme)} /> : <Fragment key={i}>{run.text}</Fragment>,
+        run.output ? <OutputChip key={i} id={run.output.id} name={run.text} ink={fileInk(run.output.order, theme)} /> : <Fragment key={i}>{query ? <FindHit text={run.text} /> : run.text}</Fragment>,
       )}
     </>
   );
