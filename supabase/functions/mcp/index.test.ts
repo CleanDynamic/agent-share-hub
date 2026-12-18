@@ -45,6 +45,8 @@ import {
   DEFAULT_PAGE_SIZE,
   EXPIRY_SWEEP_LIMIT,
   IMPORT_TTL_DAYS,
+  LIST_CACHE_SCOPE,
+  LIST_TTL_MS,
   MAX_CHUNK_CHARS,
   MAX_IMPORTS_PER_DAY,
   MAX_OPEN_IMPORTS,
@@ -3632,7 +3634,7 @@ Deno.test("EX-P19: on the 2026-07-28 revision the read result carries ttlMs and 
   assertEquals(result?.resultType, "complete");
   assertEquals(result?.ttlMs, NODE_TYPES_TTL_MS);
   assertEquals(result?.cacheScope, NODE_TYPES_CACHE_SCOPE);
-  assertEquals([NODE_TYPES_TTL_MS, NODE_TYPES_CACHE_SCOPE], [3_600_000, "public"], "one hour, and the same for every caller");
+  assertEquals([NODE_TYPES_TTL_MS, NODE_TYPES_CACHE_SCOPE], [3_600_000, "private"], "one hour, for the caller alone (MC-03)");
   assertStringIncludes(text, "26 active types in 6 categories");
 });
 
@@ -3759,5 +3761,82 @@ Deno.test("SW-04: the tools that take a conversation, and begin's instructions, 
   for (const name of ["openbuilds_begin_import", "openbuilds_append_chunk", "openbuilds_finish_import"]) {
     const tool = tools.find((candidate) => candidate.name === name)!;
     assertStringIncludes(tool.description as string, sentWith, name);
+  }
+});
+
+// -----------------------------------------------------------------------------
+// MC-03 — the 2026-07-28 revision: discovery, cache fields, results
+// -----------------------------------------------------------------------------
+// The SDK speaks the revision; these hold what the connector configures on it.
+// Discovery and every list carry ttlMs and cacheScope (private: everything here
+// is the caller's own), every result says it is complete, the tools come back
+// in the contract's order, and a 2025-era reply is left exactly as it was.
+
+const DEPS = new URL("./deno.json", import.meta.url);
+
+/** A modern request with no params of its own, through a server over the fake client. */
+async function askModern(method: string, params: Record<string, unknown> = {}, name?: string) {
+  return (await ask(modernRpc(method, params, name))).result as Record<string, unknown>;
+}
+
+Deno.test("MC-03: the SDK is pinned to one exact, tested version", () => {
+  const imports = JSON.parse(Deno.readTextFileSync(DEPS)).imports as Record<string, string>;
+  assertEquals(imports["@modelcontextprotocol/server"], "npm:@modelcontextprotocol/server@2.5.0");
+});
+
+Deno.test("MC-03: server/discover offers 2026-07-28, names the server, and may be cached privately for five minutes", async () => {
+  const result = await askModern("server/discover");
+  assertEquals(result.supportedVersions, ["2026-07-28"]);
+  assertEquals(result.resultType, "complete");
+  assertEquals([result.ttlMs, result.cacheScope], [LIST_TTL_MS, LIST_CACHE_SCOPE]);
+  assertEquals([LIST_TTL_MS, LIST_CACHE_SCOPE], [300_000, "private"]);
+  const info = (result._meta as Record<string, { name: string }>)["io.modelcontextprotocol/serverInfo"];
+  assertEquals(info.name, SERVER_NAME);
+});
+
+Deno.test("MC-03: every list on 2026-07-28 carries ttlMs and cacheScope, private", async () => {
+  for (const method of ["tools/list", "prompts/list", "resources/list", "resources/templates/list"]) {
+    const result = await askModern(method);
+    assertEquals(result.resultType, "complete", method);
+    assertEquals([result.ttlMs, result.cacheScope], [LIST_TTL_MS, "private"], method);
+  }
+});
+
+Deno.test("MC-03: tools/list is the same fixed order on both revisions", async () => {
+  const modern = (await askModern("tools/list")).tools as Array<{ name: string }>;
+  assertEquals(modern.map((t) => t.name), TOOLS);
+  assertEquals((await listTools()).map((t) => t.name), TOOLS);
+});
+
+Deno.test("MC-03: a 2025-era list is the plain result it always was, with no cache fields and no resultType", async () => {
+  const payload = await ask(rpc("tools/list"));
+  assertEquals(Object.keys(payload.result as Record<string, unknown>), ["tools"]);
+});
+
+Deno.test("MC-03: a tool call on 2026-07-28 is complete, with a text receipt beside structuredContent", async () => {
+  const result = await askModern("tools/call", { name: "openbuilds_whoami", arguments: {} }, "openbuilds_whoami");
+  assertEquals(result.resultType, "complete");
+  const content = result.content as Array<{ type: string; text: string }>;
+  assertEquals(content[0].type, "text");
+  assert(content[0].text.length > 0);
+  assert(result.structuredContent, "structuredContent beside the receipt");
+});
+
+Deno.test("MC-03: every tool answers with a short text receipt, and a success carries structuredContent too", async () => {
+  const args: Record<string, Record<string, unknown>> = {
+    openbuilds_whoami: {},
+    openbuilds_list_drafts: {},
+    openbuilds_begin_import: {},
+    openbuilds_append_chunk: { import_id: IMPORT_ID, seq: 1, text: "hello" },
+    openbuilds_finish_import: { import_id: IMPORT_ID, expected_chunks: 1 },
+    openbuilds_get_import_status: { import_id: IMPORT_ID },
+    openbuilds_list_imports: {},
+  };
+  for (const name of TOOLS) {
+    const { result } = await call(name, args[name]);
+    const receipt = text(result);
+    assert(receipt.length > 0, `${name} answers with text`);
+    assert(receipt.length < 2_000, `${name}'s receipt is ${receipt.length} characters`);
+    if (!result?.isError) assert(result?.structuredContent, `${name} carries structuredContent`);
   }
 });

@@ -228,12 +228,29 @@ export const NODE_TYPE_READ_LIMIT = 1_000;
 export const NODE_TYPES_TTL_MS = 3_600_000;
 
 /**
- * Who may cache the vocabulary. "public" because every caller reads the same
- * registry: node_types is SELECT USING (true) for anon and authenticated
- * alike, so the result holds nothing that belongs to one account. If that
- * policy ever narrows, this must become "private" in the same change.
+ * Who may cache the vocabulary. "private" (MC-03): on the 2026-07-28 revision
+ * only the format guide MC-04 adds is cached "public". node_types is the same
+ * for every caller today, but it is read through the caller's own client, and
+ * a shared cache is no place to learn otherwise if that ever changes.
  */
-export const NODE_TYPES_CACHE_SCOPE = "public";
+export const NODE_TYPES_CACHE_SCOPE = "private";
+
+// -----------------------------------------------------------------------------
+// MC-03 — the 2026-07-28 revision's cache fields
+// -----------------------------------------------------------------------------
+
+/**
+ * How long a 2026-07-28 client may cache server/discover and the four list
+ * results, in milliseconds: five minutes. The lists change when a function is
+ * deployed, and MC-07's switches will make the tool list depend on the
+ * caller's permissions, so a client should ask again soon; a stale catalog
+ * costs one refused call, never a wrong write, because every call is checked
+ * when it runs.
+ */
+export const LIST_TTL_MS = 300_000;
+
+/** Who may cache those results: the caller alone. Nothing per user goes into a shared cache. */
+export const LIST_CACHE_SCOPE = "private";
 
 /**
  * The sentence the vocabulary resource and the extract prompt both carry, word

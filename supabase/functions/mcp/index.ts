@@ -159,6 +159,8 @@ import {
   IMPORT_BURST_RULES,
   IMPORT_TTL_DAYS,
   IMPORTS_BUCKET,
+  LIST_CACHE_SCOPE,
+  LIST_TTL_MS,
   MAX_CHUNK_BYTES,
   MAX_CHUNK_CHARS,
   MAX_CHUNKS,
@@ -1563,6 +1565,9 @@ async function readVocabulary(supabase: CallerClient): Promise<string | null> {
 // The server
 // -----------------------------------------------------------------------------
 
+/** The server's instructions: what it is, then how to send. */
+const SERVER_INSTRUCTIONS = `${CONNECTOR_STATEMENT} ${VERBATIM_INSTRUCTION}`;
+
 /** What the guard hands a tool: the caller's trace context, and finish_import's record. */
 interface CallProbe {
   trace: TraceFacts | null;
@@ -1591,9 +1596,23 @@ export function buildServer(
   now: () => number = Date.now,
   monitor: Monitor = createMonitor(),
 ): McpServer {
+  // MC-03. The 2026-07-28 revision requires ttlMs and cacheScope on discovery,
+  // the lists and resource reads; the SDK stamps them from these hints on a
+  // modern reply and never touches a 2025-era one. Every list here is the
+  // caller's own: private. A resource's own cacheHint wins for its reads.
+  const listHint = { ttlMs: LIST_TTL_MS, cacheScope: LIST_CACHE_SCOPE } as const;
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
-    { instructions: `${CONNECTOR_STATEMENT} ${VERBATIM_INSTRUCTION}` },
+    {
+      instructions: SERVER_INSTRUCTIONS,
+      cacheHints: {
+        "server/discover": listHint,
+        "tools/list": listHint,
+        "prompts/list": listHint,
+        "resources/list": listHint,
+        "resources/templates/list": listHint,
+      },
+    },
   );
 
   const readOnly = {
