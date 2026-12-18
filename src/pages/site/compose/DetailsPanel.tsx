@@ -87,6 +87,7 @@ import type { ApprovalMode } from "@/lib/build/agentFields";
 import type { SessionGoal } from "@/lib/build/making";
 import type { SetupLoaded, SetupPlugin } from "@/lib/build/setup";
 import { Swap } from "./buildMotion";
+import { WrittenByTag } from "./ComposedPanel";
 import { BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, iconButtonSide } from "./modalRecipes";
 
 import { textStep } from "@/lib/theme/type";
@@ -491,6 +492,10 @@ export interface DetailsPanelProps extends DetailsHandlers {
   onEdit?: () => void;
   /** CA-18 P4: the columns Details is laid out in. Absent: one. */
   plan?: DetailsPlan;
+  /** MC-06: shown in place of the empty line with nothing selected (a composed draft's panel). Absent: the line. */
+  empty?: ReactNode;
+  /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
+  writtenBy?: { tool: string | null } | null;
 }
 
 /** CA-18 P4: Details laid out in columns: which section sits in which, how wide each is, and how tall a prose section may be before Read all. */
@@ -834,13 +839,14 @@ export function DetailsLoading() {
 /** SV-28: an agent's or a team's handoffs, unmatched mentions and trust boundary, in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt }: DetailsPanelProps) {
-  if (!view) return <DetailsFade view={null}><p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p></DetailsFade>;
+export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy }: DetailsPanelProps) {
+  if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
   return (
     <DetailsFade view={view}>
       <div data-testid="details-panel" data-kind={view.kind} style={{ ...COLUMN, fontSize: textStep.body }}>
+        {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
         <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
         {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
           <Suspense fallback={null}>
