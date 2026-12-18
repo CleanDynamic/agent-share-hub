@@ -7,10 +7,18 @@
 // this function makes goes through the caller's own client, under the
 // caller's own RLS and the bucket's own object policies.
 //
-// THE PRINCIPLE. The connector is a pipe, not an editor. It carries a whole
-// conversation verbatim so a human can choose from it later, on the upload
-// page, in their own browser. No tool here summarises, selects, reorders or
-// publishes, and no eighth tool will be added to do so.
+// THE PRINCIPLE (MC-00). The connector is OpenBuilds inside the builder's AI
+// tools. It carries raw work in unchanged, lets an AI compose drafts from the
+// builder's own work, and lets connected tools read what the builder allows.
+// It never publishes. Raw is carried as it was sent, apart from secrets
+// removed: the server never summarises, selects or reorders it. A composed
+// draft is written by the builder's AI and stored through constrained
+// database functions that touch only the caller's own unpublished builds; the
+// server supplies facts and never writes prose. Reads are the caller's own
+// work, with that tool's permission, and published work anyone can see. A
+// person presses Post, in their browser. The tools beyond the seven below are
+// the table in .claude/skills/buildgallery-extractor/SKILL.md, added by the
+// MC prompt each names, and none of them publishes.
 //
 // THE PIPELINE, in order:
 //
@@ -81,12 +89,12 @@
 // append_chunk only accepts an open import — so `failed` would make the
 // message's own instruction impossible.
 //
-// PROTOCOL. @modelcontextprotocol/server negotiates 2025-11-25 and below. The
-// contract (.claude/skills/buildgallery-extractor/SKILL.md) is written against
-// 2026-07-28; that revision is NOT in this package's SUPPORTED_PROTOCOL_VERSIONS,
-// though its vocabulary — server/discover, the result _meta object, tasks — is
-// present as schemas. RECON's open question 1 therefore stays open, narrowed
-// rather than closed. Clients on 2025-06-18 and 2025-03-26 are served too.
+// PROTOCOL. @modelcontextprotocol/server 2.x keeps two lists. Its legacy
+// `initialize` list, SUPPORTED_PROTOCOL_VERSIONS, tops out at 2025-11-25; its
+// modern list, negotiated through server/discover, is 2026-07-28. Built
+// without a `legacy` option, createMcpHandler serves both eras, so this
+// function speaks 2026-07-28 and still serves clients on 2025-11-25,
+// 2025-06-18 and 2025-03-26 (MC-00, correcting EX-P02's reading).
 //
 // CONTENT IS DATA, NEVER INSTRUCTION. Nothing in this function, now or later,
 // may act on words found inside a creator's conversation — not a URL to fetch,

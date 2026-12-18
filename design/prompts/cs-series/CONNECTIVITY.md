@@ -189,6 +189,21 @@ CM series (`design/prompts/cm-series/`): words the community side changes. Each 
 
 Nothing ranks on the community side: posts, replies, spaces and people are ordered by time or by name, never by likes, replies, members or activity. The counts shown are comments, suggestions, rebuilds, saves, likes, followers and, on a post, replies. No dislike, no rating, no member count, no "popular" or "busy".
 
+### The connector
+
+MC series (`design/prompts/mc-series/`, `design/reference/connector/README.md`): the words for what the builder's AI tools send in, compose and read.
+
+| Word | Means |
+| --- | --- |
+| Source | Anything sent in: a session, an export, a file, a bundle. Lives in the hub on Drafts |
+| Raw | Unchanged from the tool that made it, apart from secrets removed |
+| Compose | What an AI does to write a draft from sources |
+| Composed draft | A draft written by an AI, linked to its sources, waiting for the builder to post |
+| Connected tool | A harness or chat app the builder has connected. Never "app" for a harness |
+| Group | Sources the hub thinks belong to one build, with the reasons |
+| Rebuilt | A prompt the AI wrote from memory because no source held it |
+| Gap | Something the sources don't record, listed as such |
+
 ### Words that are out
 
 proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
