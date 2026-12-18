@@ -9,6 +9,8 @@
 // (`--text` unless a parent sets one). No other component imports a logo. `mail` is not a brand: it is the refined glyph.
 // On Dusk only, a near-black full-colour file (`DUSK_INK`) draws as a mask over `currentColor` too, and Next.js's mark draws
 // as a disc with its N cut out (`DUSK_CUT_OUT`); on Noon both draw as an image, unaltered. The room is `useRoom()`.
+// LG-04: a full-colour pack file that cannot be seen in one room draws, in that room only, as the pack's own one-colour file of the
+// same mark over `currentColor` (`ROOM_ONE_COLOUR`).
 //
 // Decorative: the name beside it is the label, so the mark is `aria-hidden` with an empty alt. No key, no output.
 
@@ -117,7 +119,6 @@ import aider from "@/assets/tool-logos/aider.svg?no-inline";
 import airtable from "@/assets/tool-logos/airtable.svg?no-inline";
 import anythingllm from "@/assets/tool-logos/anythingllm.svg?no-inline";
 import apple from "@/assets/tool-logos/apple.svg?no-inline";
-import arduino from "@/assets/tool-logos/arduino.svg?no-inline";
 import c from "@/assets/tool-logos/c.svg?no-inline";
 import cPlusplus from "@/assets/tool-logos/c-plusplus.svg?no-inline";
 import cSharp from "@/assets/tool-logos/c-sharp.svg?no-inline";
@@ -144,7 +145,6 @@ import java from "@/assets/tool-logos/java.svg?no-inline";
 import javascript from "@/assets/tool-logos/javascript.svg?no-inline";
 import jax from "@/assets/tool-logos/jax.svg?no-inline";
 import jira from "@/assets/tool-logos/jira.svg?no-inline";
-import julia from "@/assets/tool-logos/julia.svg?no-inline";
 import kotlinIcon from "@/assets/tool-logos/kotlin-icon.svg?no-inline";
 import kubernetes from "@/assets/tool-logos/kubernetes.svg?no-inline";
 import laravel from "@/assets/tool-logos/laravel.svg?no-inline";
@@ -194,6 +194,21 @@ import rubyonrails from "@/assets/tool-logos/rubyonrails-mono.svg?no-inline";
 import semanticscholar from "@/assets/tool-logos/semanticscholar-mono.svg?no-inline";
 import sqlite from "@/assets/tool-logos/sqlite-mono.svg?no-inline";
 import stripe from "@/assets/tool-logos/stripe-mono.svg?no-inline";
+/* LG-04: Julia and Arduino as their icons, not their wordmarks, which could not be read at 16. */
+import arduino from "@/assets/tool-logos/arduino-mono.svg?no-inline";
+import julia from "@/assets/tool-logos/julia-mono.svg?no-inline";
+/* LG-04: the pack's own one-colour file of a full-colour logo that cannot be seen in one room (ROOM_ONE_COLOUR). */
+import awsOne from "@lobehub/icons-static-svg/icons/aws.svg?no-inline";
+import crewaiOne from "@lobehub/icons-static-svg/icons/crewai.svg?no-inline";
+import langchainOne from "@lobehub/icons-static-svg/icons/langchain.svg?no-inline";
+import langgraphOne from "@lobehub/icons-static-svg/icons/langgraph.svg?no-inline";
+import langsmithOne from "@lobehub/icons-static-svg/icons/langsmith.svg?no-inline";
+import llamaindexOne from "@lobehub/icons-static-svg/icons/llamaindex.svg?no-inline";
+import poeOne from "@lobehub/icons-static-svg/icons/poe.svg?no-inline";
+import kimiOne from "@lobehub/icons-static-svg/icons/kimi.svg?no-inline";
+import comfyuiOne from "@lobehub/icons-static-svg/icons/comfyui.svg?no-inline";
+import nanobananaOne from "@lobehub/icons-static-svg/icons/nanobanana.svg?no-inline";
+import openrouterOne from "@lobehub/icons-static-svg/icons/openrouter.svg?no-inline";
 
 import { markFor } from "@/lib/models/marks";
 import type { LogoKey } from "@/lib/tools/registry";
@@ -403,11 +418,11 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
 /** LG-01: the files in `src/assets/tool-logos/` that are full colour without a `-color` name. Drawn as an image, unaltered, like a
     `-color` file; a `-mono` file, and every other key, is drawn as a mask over `currentColor`. */
 const OWN_COLOUR: ReadonlySet<LogoKey> = new Set<LogoKey>([
-  "activepieces", "aider", "airtable", "anythingllm", "apple", "arduino", "c", "c-plusplus",
+  "activepieces", "aider", "airtable", "anythingllm", "apple", "c", "c-plusplus",
   "c-sharp", "continue", "descript-icon", "django-icon", "docker-icon", "dspy", "duckdb-icon", "fastapi-icon",
   "flowise", "flutter-icon", "github-actions", "gitlab-icon", "go", "godot-icon", "google-calendar", "google-drive",
   "google-gmail", "gpt4all", "grafana", "hume-icon", "java", "javascript", "jax", "jira",
-  "julia", "kotlin-icon", "kubernetes", "laravel", "librechat", "linear-icon", "llama-cpp-server", "localai",
+  "kotlin-icon", "kubernetes", "laravel", "librechat", "linear-icon", "llama-cpp-server", "localai",
   "mem0-icon", "mongodb-icon", "netlify-icon", "nextjs-icon", "pinecone-icon", "pipedream", "postgresql", "prometheus",
   "python", "pytorch-icon", "qdrant-icon", "r-lang", "react", "redis", "resend-icon",
   "rust", "shopify", "slack-icon", "solidity", "supabase-icon", "svelte-icon", "swift", "tailscale",
@@ -420,7 +435,32 @@ const OWN_COLOUR: ReadonlySet<LogoKey> = new Set<LogoKey>([
 const DUSK_INK: ReadonlySet<LogoKey> = new Set<LogoKey>([
   "apple", "flowise", "gpt4all", "hume-icon", "linear-icon", "localai", "pipedream", "resend-icon", "rust", "solidity",
   "unity", "unrealengine-icon",
+  /* LG-04: near-black on Dusk too. */
+  "mem0-icon", "pinecone-icon", "tailscale",
 ]);
+
+/** LG-04: full-colour pack files that cannot be seen in one room, each with the pack's own one-colour file of the same mark.
+    In that room the one-colour file draws as a mask over `currentColor`; in the other the full-colour file draws as an image.
+    On Dusk: AWS's and Poe's letters are `currentColor`, which is black inside an image; LangGraph's and LangSmith's dark pills and
+    CrewAI's maroon are too dark, and Kimi's K is black. On Noon: LlamaIndex's and LangChain's pale colours, ComfyUI's and Nano
+    Banana's yellow and OpenRouter's lime are too light. */
+const ROOM_ONE_COLOUR: Readonly<Record<"noon" | "dusk", Partial<Record<LogoKey, string>>>> = {
+  dusk: {
+    "aws-color": awsOne,
+    "poe-color": poeOne,
+    "langgraph-color": langgraphOne,
+    "langsmith-color": langsmithOne,
+    "crewai-color": crewaiOne,
+    "kimi-color": kimiOne,
+  },
+  noon: {
+    "llamaindex-color": llamaindexOne,
+    "langchain-color": langchainOne,
+    "comfyui-color": comfyuiOne,
+    "nanobanana-color": nanobananaOne,
+    "openrouter-color": openrouterOne,
+  },
+};
 
 /** LG-01 follow-up: Next.js's mark is a black disc with a white N. On Dusk it draws as Next.js's own dark mark: a disc in
     `currentColor` with the N cut out of it (the file's shape, less the file's light parts). */
@@ -447,7 +487,8 @@ export function ModelMark({ tool, model, lab, stack, name, mark, size }: ModelMa
     );
   }
 
-  const file = FILES[key];
+  const oneColour = ROOM_ONE_COLOUR[room][key];
+  const file = oneColour ?? FILES[key];
 
   const dusk = room === "dusk";
 
@@ -472,7 +513,7 @@ export function ModelMark({ tool, model, lab, stack, name, mark, size }: ModelMa
     );
   }
 
-  if ((key.endsWith("-color") || OWN_COLOUR.has(key)) && !(dusk && DUSK_INK.has(key))) {
+  if (!oneColour && (key.endsWith("-color") || OWN_COLOUR.has(key)) && !(dusk && DUSK_INK.has(key))) {
     return (
       <img
         src={file}

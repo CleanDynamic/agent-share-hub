@@ -19,7 +19,7 @@ They make 251 rows in `logos.csv` (16 December 2026).
 | Where | What |
 | --- | --- |
 | `logos.csv` | Every row, with its columns (listed below) |
-| `files/` | 83 SVGs not in the Lobe pack (`raspberry-pi.svg` stays here but is not used). A `-mono` file is one colour and is drawn as a mask over the ink |
+| `files/` | 83 SVGs not in the Lobe pack (`raspberry-pi.svg` stays here but is not used), plus `julia-mono.svg` and `arduino-mono.svg` (LG-04), which replace `julia.svg` and `arduino.svg` in the site. A `-mono` file is one colour and is drawn as a mask over the ink |
 | `pictures/from-the-lobe-pack.png` | The 52 pack logos the rows will use. `muse-color` and `typesafeai` are new in 1.107.0 |
 | `pictures/new-files.png` | The 83 files in `files/` |
 

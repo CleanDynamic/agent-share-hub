@@ -35,3 +35,22 @@
   logo", "1 model maker with no logo", "12 stack values with no logo", each with the group it sits in.
 - Part 2: `pictures/lg04-board-noon-1440.png` and `pictures/lg04-board-dusk-1440.png`. The list of logos that read badly is in
   the pull request's report. No file was changed.
+
+## Follow-up: every logo visible in both rooms
+
+Asked after Part 2: fix every logo the check listed, so each one reads at 16 and 20 in both rooms. Nothing is recoloured, cropped
+or redrawn: each fix uses a file the brand's own library already has, or the existing `DUSK_INK` rule.
+
+- **Near-black on Dusk:** `mem0-icon`, `pinecone-icon`, `tailscale` join `DUSK_INK` (drawn in the text colour on Dusk only).
+- **A full-colour pack file that fails in one room** draws, in that room only, as the pack's own one-colour file of the same mark
+  over `currentColor` (`ROOM_ONE_COLOUR` in `ModelMark.tsx`). In the other room the full-colour file draws, unaltered.
+  - Dusk: `aws-color` and `poe-color` (their letters are `currentColor`, black inside an image), `langgraph-color`,
+    `langsmith-color`, `crewai-color`, `kimi-color` (Moonshot's K is black; found on the board after the first fix).
+  - Noon: `llamaindex-color`, `langchain-color`, `comfyui-color`, `nanobanana-color`, `openrouter-color` (too pale on the light ground).
+- **Wordmarks unreadable at 16:** Julia and Arduino take their Simple Icons icons (`julia-mono.svg`, three dots;
+  `arduino-mono.svg`, the infinity mark; CC0), drawn in the ink in both rooms. The old wordmark files leave
+  `src/assets/tool-logos/`; `logos.csv` and `LICENCES.md` follow. The new files are also in `design/reference/logos/files/`.
+- **Left as they are:** Zapier (its real mark is the orange underscore, and the pack's only other file is the same shape), Go and
+  JAX (the reference's rule keeps their wordmarks, having no icon), n8n (thin but visible).
+- Tests: `src/components/brand/lg04.logos.test.tsx`; LG-01's count of `-mono` files goes from 10 to 12.
+- Pictures: `pictures/lg04-board-noon-1440.png` and `pictures/lg04-board-dusk-1440.png` are retaken after the fix.

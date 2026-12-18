@@ -9,7 +9,7 @@ One line per file, from `design/reference/logos/logos.csv` (LG-01). Every mark i
 | `airtable.svg` | `airtable` | Airtable | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `anythingllm.svg` | `anythingllm` | AnythingLLM | @thesvg/icons 4.1.4, MIT |
 | `apple.svg` | `apple` | MLX | gilbarbara/logos via @iconify-json/logos, CC0 |
-| `arduino.svg` | `arduino` | Arduino | gilbarbara/logos via @iconify-json/logos, CC0 |
+| `arduino-mono.svg` | `arduino` | Arduino | Simple Icons via @iconify-json/simple-icons, CC0, one colour |
 | `bolt-color.svg` | `bolt-color` | Bolt | Already in the repo before LG-01; `logos.csv` gives no source |
 | `c-plusplus.svg` | `c-plusplus` | C++ | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `c-sharp.svg` | `c-sharp` | C# | gilbarbara/logos via @iconify-json/logos, CC0 |
@@ -43,7 +43,7 @@ One line per file, from `design/reference/logos/logos.csv` (LG-01). Every mark i
 | `javascript.svg` | `javascript` | JavaScript | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `jax.svg` | `jax` | JAX | gilbarbara/logos via @iconify-json/logos, CC0; wordmark: no separate mark exists |
 | `jira.svg` | `jira` | Jira | gilbarbara/logos via @iconify-json/logos, CC0 |
-| `julia.svg` | `julia` | Julia | gilbarbara/logos via @iconify-json/logos, CC0 |
+| `julia-mono.svg` | `julia` | Julia | Simple Icons via @iconify-json/simple-icons, CC0, one colour |
 | `kotlin-icon.svg` | `kotlin-icon` | Kotlin | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `kubernetes.svg` | `kubernetes` | Kubernetes | gilbarbara/logos via @iconify-json/logos, CC0 |
 | `langflow-mono.svg` | `langflow` | Langflow | Simple Icons via @iconify-json/simple-icons, CC0, one colour |
