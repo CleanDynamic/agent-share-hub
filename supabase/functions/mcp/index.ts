@@ -126,6 +126,7 @@
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode, type ServerContext } from "@modelcontextprotocol/server";
 import { pipeline } from "@supabase/middleware";
 import { withOAuthProtectedResource, withSupabase } from "@supabase/server";
+import { admitConnector, type BlockReader, isDiscovery, originRefusal, tokenIssuer, withCors } from "./connect.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod/v4";
 
@@ -167,6 +168,7 @@ import {
   SERVER_VERSION,
   SHORTFALL_WARNING_RATIO,
   STORAGE_LIST_PAGE_SIZE,
+  TOKEN_AUDIENCE,
   VERBATIM_INSTRUCTION,
 } from "./constants.ts";
 import type { Database } from "./database.types.ts";
@@ -2363,29 +2365,66 @@ export async function serveCaller(
   }
 }
 
+/**
+ * The door, locked (EX-P04) and checked (MC-01).
+ *
+ * In order: discovery answers anyone; a present Origin that is not the site's is a 403; a preflight is answered here;
+ * withSupabase verifies the signature, expiry, issuer and audience; admitConnector refuses a token without a
+ * client_id, with the wrong role, or from a tool the builder has revoked. Every answer but discovery carries this
+ * endpoint's CORS headers (connect.ts).
+ */
+const issuer = tokenIssuer((name) => Deno.env.get(name));
+
+const gated = pipeline(
+  [
+    withOAuthProtectedResource(),
+    withSupabase<Database>({
+      auth: "user",
+      audience: TOKEN_AUDIENCE,
+      ...(issuer ? { issuer } : {}),
+      cors: "disabled",
+    }),
+  ],
+  async (req: Request, ctx): Promise<Response> => {
+    // withSupabase has already rejected anything without a verified user
+    // JWT, so userClaims is present by the time this runs. The guard below
+    // is not redundant defence: without it a missing claim would become the
+    // empty string, and an empty string is a value a query will happily run
+    // with. An identity this function cannot name is a 401, never a lookup.
+    const userId = ctx.userClaims?.id;
+    if (!userId) {
+      return Response.json(
+        { error: "unauthenticated" },
+        { status: 401, headers: { "content-type": "application/json" } },
+      );
+    }
+
+    // No issuer to check against is a misconfigured function, never an open one.
+    if (!issuer) {
+      console.error("connect: no issuer configured");
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
+
+    const admission = await admitConnector(ctx.jwtClaims, ctx.supabase as unknown as BlockReader);
+    if (!admission.ok) {
+      return Response.json({ error: admission.error }, { status: admission.status });
+    }
+
+    const caller: CallerIdentity = {
+      id: userId,
+      email: ctx.userClaims?.email ?? null,
+    };
+
+    return await serveCaller(req, ctx.supabase, caller);
+  },
+);
+
 export default {
-  fetch: pipeline(
-    [withOAuthProtectedResource(), withSupabase<Database>({ auth: "user" })],
-    async (req: Request, ctx): Promise<Response> => {
-      // withSupabase has already rejected anything without a verified user
-      // JWT, so userClaims is present by the time this runs. The guard below
-      // is not redundant defence: without it a missing claim would become the
-      // empty string, and an empty string is a value a query will happily run
-      // with. An identity this function cannot name is a 401, never a lookup.
-      const userId = ctx.userClaims?.id;
-      if (!userId) {
-        return Response.json(
-          { error: "unauthenticated" },
-          { status: 401, headers: { "content-type": "application/json" } },
-        );
-      }
-
-      const caller: CallerIdentity = {
-        id: userId,
-        email: ctx.userClaims?.email ?? null,
-      };
-
-      return await serveCaller(req, ctx.supabase, caller);
-    },
-  ),
+  fetch: async (req: Request): Promise<Response> => {
+    if (isDiscovery(req)) return await gated(req);
+    const refused = originRefusal(req);
+    if (refused) return refused;
+    if (req.method === "OPTIONS") return withCors(req, new Response(null, { status: 204 }));
+    return withCors(req, await gated(req));
+  },
 };
