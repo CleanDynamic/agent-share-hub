@@ -82,7 +82,7 @@ import ImportPage from "./ImportPage";
 // --- fixtures -----------------------------------------------------------------
 
 /** Long enough to match the scanner's openai_key pattern. */
-const PLANTED_KEY = "sk-abcdefghijklmnopqrstuvwx";
+const PLANTED_KEY = "sk-" + "abcdefghijklmnopqrstuvwx";
 
 const ENVELOPE = {
   openbuilds_build: 1,

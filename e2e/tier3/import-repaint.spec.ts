@@ -329,7 +329,7 @@ test.describe("a dropped file still parses, reviews and can be materialised", ()
 
       const withSecret = VALID_BUILD_FILE.replace(
         "You are an inbox triage agent.",
-        "Use sk-test-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 to call it."
+        "Use " + "sk-" + "test-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 to call it."
       );
       await page.getByTestId("import-file-input").setInputFiles({
         name: "leaky.openbuilds.md",

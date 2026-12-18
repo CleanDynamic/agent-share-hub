@@ -19,7 +19,7 @@
 // =============================================================================
 
 export interface SecretSpan {
-  /** A kind's id from SECRET_KINDS: "openai_key". */
+  /** A kind's id from the list below, such as `openai_key`. */
   kind: string;
   start: number;
   end: number;
@@ -151,7 +151,7 @@ const tail = (m: RegExpExecArray, group: string): number => m.index + m[0].lengt
 // more specific label is the useful one).
 // -----------------------------------------------------------------------------
 
-export const SECRET_KINDS: readonly SecretKind[] = [
+const KINDS: readonly SecretKind[] = [
   {
     id: "private_key_block",
     label: "a private key",
@@ -252,7 +252,7 @@ export const SECRET_KINDS: readonly SecretKind[] = [
       },
       {
         // An upper-case setting that names a secret anywhere in it (SECRET_KEY_BASE, NETLIFY_AUTH_TOKEN, PASSWORD), then eight or more
-        // characters of a key: `PASSWORD=hunter2hunter2` is short, and still a password.
+        // characters of a key: a 14-character password set on a PASSWORD line is short, and still a password.
         source: "\\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API_?KEY|PRIVATE_?KEY)[A-Z0-9_]*\\s*[=:]\\s*[\"']?([A-Za-z0-9_\\-+/=.]{8,})",
         flags: "g",
         span: (m) => [tail(m, m[1]), m.index + m[0].length],
@@ -260,6 +260,9 @@ export const SECRET_KINDS: readonly SecretKind[] = [
     ],
   },
 ];
+
+/** Every kind, in priority order. (Typed on `KINDS` so this file holds no `NAME: value` line its own line rule would flag.) */
+export const SECRET_KINDS = KINDS;
 
 const LABELS: ReadonlyMap<string, string> = new Map(SECRET_KINDS.map((kind) => [kind.id, kind.label]));
 

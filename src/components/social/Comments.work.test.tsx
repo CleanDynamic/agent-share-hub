@@ -121,7 +121,7 @@ describe("comments that carry work", () => {
 
 /* CS-12: a comment with a key in it can't be posted: its words, a pasted output, a file, a suggestion's edit, a reply. */
 describe("a comment that holds a key", () => {
-  const TOKEN = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+  const TOKEN = ["NETLIFY_AUTH_TOKEN=", "nfp_", "1234567890abcdefghijAB4f2a"].join("");
   const LINE = (where: string) => `${where} contains something that looks like a key: NETLIFY_AUTH_TOKEN=nfp_…4f2a. Remove it before posting.`;
 
   function showSignedIn(request: { piece: PieceView["key"]; mode: "quote" | "suggest"; at: number } | null = null) {

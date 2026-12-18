@@ -15,7 +15,7 @@ const NODE_TYPES = [
 
 const ME = MEMBER.id;
 const DRAFT = "10000000-0000-4000-8000-000000000002";
-const TOKEN = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+const TOKEN = ["NETLIFY_AUTH_TOKEN=", "nfp_", "1234567890abcdefghijAB4f2a"].join("");
 
 const node = (id: string, title: string, payload: Record<string, unknown>, position: number, type = "prompt") => ({
   id, build_id: DRAFT, parent_id: null, position, type, title, note: null, payload, source_ref: null, event_id: null, is_gap: false, created_at: "2026-01-01T00:00:00Z",

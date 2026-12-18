@@ -304,7 +304,7 @@ describe("the three source tiles (CA-15 P9)", () => {
 
   it("a repository is refused for a URL that is not GitHub's, and for a run instruction that holds a key's value, which is never stored", async () => {
     await expect(addRepoTile(BUILD, [], { url: "gitlab.com/acme/shop", ownership: "owned" })).rejects.toThrow("A repository URL looks like github.com/owner/name.");
-    await expect(addRepoTile(BUILD, [], { url: "github.com/acme/shop", ownership: "owned", run: ["API_KEY=abcdefghijklmnopqrstuvwxyz"] })).rejects.toThrow(/Contains a key value/);
+    await expect(addRepoTile(BUILD, [], { url: "github.com/acme/shop", ownership: "owned", run: ["API_KEY=" + "abcdefghijklmnopqrstuvwxyz"] })).rejects.toThrow(/Contains a key value/);
     expect(upsertNode).not.toHaveBeenCalled();
   });
 

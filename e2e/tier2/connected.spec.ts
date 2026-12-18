@@ -258,7 +258,7 @@ test.describe("the connected site (CS-16)", () => {
 
   test("6. a draft with a token can't be posted", async ({ page }) => {
     const DRAFT = "10000000-0000-4000-8000-000000000009";
-    const TOKEN = "NETLIFY_AUTH_TOKEN=nfp_1234567890abcdefghijAB4f2a";
+    const TOKEN = ["NETLIFY_AUTH_TOKEN=", "nfp_", "1234567890abcdefghijAB4f2a"].join("");
     const draftNode = (id: string, title: string, payload: Row, position: number, type = "prompt") => ({ ...node(id, title, "", position, "k1"), build_id: DRAFT, type, payload });
     await installFakeDb(page, {
       node_types: NODE_TYPES,

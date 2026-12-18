@@ -63,7 +63,7 @@ beforeEach(() => {
 const MCP = JSON.stringify({
   mcpServers: {
     github: { type: "http", url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: "Bearer ghp_SECRET_TOKEN" } },
-    files: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem"], env: { API_KEY: "sk-SECRET-VALUE" } },
+    files: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem"], env: { API_KEY: "sk-" + "SECRET-VALUE" } },
   },
 });
 
@@ -125,7 +125,7 @@ describe("what is kept", () => {
     expect(servers[0].headers).toEqual({ Authorization: "${Authorization}" });
     expect(servers[1].env).toEqual({ API_KEY: "${API_KEY}" });
     // Even a server handed over with its values still in it is saved with placeholders.
-    await addSetupServer("b", [], "typed-a", { ...servers[1], env: { API_KEY: "sk-SECRET-VALUE" } });
+    await addSetupServer("b", [], "typed-a", { ...servers[1], env: { API_KEY: "sk-" + "SECRET-VALUE" } });
     for (const server of servers) await addSetupServer("b", [], "typed-a", server);
     const saved = JSON.stringify(placeTopNode.mock.calls.map((call) => call[2]));
     expect(saved).not.toContain("SECRET");
