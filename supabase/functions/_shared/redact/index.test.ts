@@ -106,11 +106,29 @@ Deno.test("service_role_jwt: a JWT whose payload carries role service_role", () 
   assertRedacted("service_role_jwt", SERVICE_JWT, (s) => `SUPABASE_SERVICE_ROLE_KEY: ${s}\n`);
 });
 
+Deno.test("netlify_token: nfp_ (FX-03)", () => {
+  assertRedacted("netlify_token", "nfp_" + body("FAKEnet0", 40));
+});
+
+Deno.test("url_with_password: any other scheme with user:password@ (FX-03)", () => {
+  assertRedacted("url_with_password", "https://deploy:" + "FAKEpassw0rd@git.example.com/team/app.git", (s) => `git clone ${s}\n`);
+});
+
+Deno.test("jwt: a JWT with any other role, or none, is a login token (FX-03)", () => {
+  assertRedacted("jwt", jwt({ iss: "supabase", sub: "6d0f4a2e", role: "authenticated", iat: 1, exp: 2 }));
+  assertRedacted("jwt", jwt({ sub: "6d0f4a2e", aud: "app", iat: 1, exp: 2 }));
+});
+
+Deno.test("negative: the anon key alone is public and stays (FX-03)", () => {
+  assertUntouched(ANON_JWT);
+  assertUntouched(`const supabase = createClient(url, "${ANON_JWT}");\n`);
+});
+
 Deno.test("private_key_block: BEGIN through END inclusive", () => {
   const block =
-    "-----BEGIN RSA PRIVATE KEY-----\n" +
+    "-----BEGIN RSA " + "PRIVATE KEY-----\n" +
     `${body("MIIEfake0", 64)}\n${body("AQIDfake1", 64)}\n${body("BBBBfake2", 20)}=\n` +
-    "-----END RSA PRIVATE KEY-----";
+    "-----END RSA " + "PRIVATE KEY-----";
   const { text, findings } = redactSecrets(`here is my key\n${block}\ndone`);
   assertEquals(text, "here is my key\n[REDACTED:private_key_block]\ndone");
   assertEquals(findings, [{ kind: "private_key_block", count: 1 }]);
@@ -118,10 +136,10 @@ Deno.test("private_key_block: BEGIN through END inclusive", () => {
 
 Deno.test("database_url: postgres, mysql and mongodb+srv with a password", () => {
   for (const url of [
-    "postgres://app:FAKEpassw0rd@db.example.com:5432/app",
-    "postgresql://app:FAKEpassw0rd@db.example.com/app",
-    "mysql://root:FAKEpassw0rd@127.0.0.1/app",
-    "mongodb+srv://app:FAKEpassw0rd@cluster0.example.mongodb.net/app?retryWrites=true",
+    "postgres://app:" + "FAKEpassw0rd@db.example.com:5432/app",
+    "postgresql://app:" + "FAKEpassw0rd@db.example.com/app",
+    "mysql://root:" + "FAKEpassw0rd@127.0.0.1/app",
+    "mongodb+srv://app:" + "FAKEpassw0rd@cluster0.example.mongodb.net/app?retryWrites=true",
   ]) {
     assertRedacted("database_url", url, (s) => `DATABASE_URL=${s}\n`);
   }
