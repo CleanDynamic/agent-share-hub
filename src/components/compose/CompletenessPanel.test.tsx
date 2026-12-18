@@ -3,8 +3,8 @@
 // Two claims, both about what happens after a click. Every row names something
 // in plain language and puts the creator in front of the thing that would tick
 // it — a focused field, a selected node, or a node created and handed to the
-// inspector. And filling two of those rows in raises builds.completeness in the
-// row, through the same debounced write as a title.
+// inspector. And filling two of those rows in carries the columns, and no longer
+// builds.completeness (CS-14), through the same debounced write as a title.
 //
 // Rendered through the compose route so the write path is the real one: the
 // panel's onPatch is the hook's patchBuild, and what this asserts on is the
@@ -222,14 +222,14 @@ describe("CompletenessPanel", () => {
     await screen.findByLabelText("Build title");
 
     // Ticked rows read as a fact about the record, and say what did it.
-    expect(screen.getByText("output that it worked")).toBeTruthy();
-    fireEvent.click(row("output that it worked"));
+    expect(screen.getByText("an output from it")).toBeTruthy();
+    fireEvent.click(row("an output from it"));
 
     const title = (await screen.findByLabelText("Title")) as HTMLInputElement;
     expect(title.value).toBe("91% agreement");
   });
 
-  it("raises builds.completeness when cost and made_for are filled in", async () => {
+  it("writes cost and made_for, and no completeness, when they are filled in", async () => {
     getBuild.mockResolvedValue(record(emptyDraft()));
 
     renderCompose();
@@ -256,9 +256,8 @@ describe("CompletenessPanel", () => {
     const patch = calls[calls.length - 1][1] as Record<string, unknown>;
     expect(patch.made_for).toEqual(["founders", "solo developers"]);
     expect(patch.cost_setup).toBe(40);
-    expect(patch.completeness).toBeGreaterThan(0);
-    // Two of an app's nine rules, weighted 6 each out of 100.
-    expect(patch.completeness).toBe(12);
+    // CS-14: builds.completeness is no longer written; the list of what is missing is all that is kept.
+    expect(patch).not.toHaveProperty("completeness");
     await waitFor(() =>
       expect(screen.getByText("7 things left to add")).toBeTruthy()
     );
