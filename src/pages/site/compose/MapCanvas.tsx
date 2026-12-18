@@ -20,6 +20,7 @@
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
       canvas looks the same in either theme. */
 
+import { SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
 import { createContext, Fragment, forwardRef, memo, useContext, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
@@ -218,6 +219,12 @@ const NONE: readonly string[] = [];
 const NO_BUILT: readonly BuiltPiece[] = [];
 
 /** SW-03 P1: the files each step made, by step id, for the map's tiles to count in their feet ("2 outputs"). */
+/**
+ * LC-02: the map draws a step's made files as tiles of their own beside it, so the tile's foot need not count them. Only when every
+ * output is a tile the map holds; otherwise the count stays (R2).
+ */
+const outputsDrawnOf = (outputs: ReturnType<typeof outputsOfFiles>, steps: readonly Step[], id: string): SaidAbove => ({ outputsShown: (outputs[id] ?? []).every((output) => steps.some((one) => one.id === output.id)) });
+
 const MapOutputsContext = createContext<ReturnType<typeof outputsOfFiles>>({});
 
 export function MapCanvas({
@@ -807,7 +814,7 @@ function MeasuringLayer({
               <BuiltTile piece={piece} sessionNumber={sessionNumberOf(piece.step.id)} phone={false} selected={false} onSelect={() => undefined} />
             ) : step ? (
               <>
-                <StepTile tile={{ step }} steps={steps} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} />
+                <SaidAboveProvider said={outputsDrawnOf(outputs, steps, step.id)}><StepTile tile={{ step }} steps={steps} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} /></SaidAboveProvider>
                 <TileWords words={words?.get(step.id)} />
               </>
             ) : result ? (
@@ -1185,7 +1192,7 @@ function BoxItemView({
                     <BuiltTile piece={piece} sessionNumber={sessionNumberOf(id)} phone={false} selected={selected.includes(id)} onSelect={onClick} />
                   ) : step ? (
                     <>
-                      <StepTile tile={{ step }} steps={steps} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} />
+                      <SaidAboveProvider said={outputsDrawnOf(outputs, steps, id)}><StepTile tile={{ step }} steps={steps} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} /></SaidAboveProvider>
                       <TileWords words={tileWords?.get(id)} />
                     </>
                   ) : result ? (

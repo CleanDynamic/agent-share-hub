@@ -931,7 +931,10 @@ function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hi
           ) : null}
           {/* A compact agent or team is cut to one tile's height: its prompts open with the tile. */}
           <div data-compact={open ? "false" : "true"} style={{ borderRadius: 12, ...(!open && (step.kind === "agent" || step.kind === "team") ? { maxHeight: M.compactMax, overflow: "hidden" } : null) }}>
-            <StepTile tile={{ step }} steps={steps} show={open ? MAP_TILE_PARTS : []} badge={String(placed.moment)} selected={selected} onSelect={onPick} />
+            {/* LC-02: this map draws the step's outputs beside the tile (tabs and chips), so the tile's foot does not count them. */}
+            <SaidAboveProvider said={{ outputsShown: true }}>
+              <StepTile tile={{ step }} steps={steps} show={open ? MAP_TILE_PARTS : []} badge={String(placed.moment)} selected={selected} onSelect={onPick} />
+            </SaidAboveProvider>
           </div>
           <button
             type="button"

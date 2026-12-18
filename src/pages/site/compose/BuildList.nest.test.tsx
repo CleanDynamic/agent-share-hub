@@ -69,9 +69,10 @@ describe("the List (CA-04 P2)", () => {
     list(buildSteps(tree()));
     const tiles = screen.getAllByTestId("sent-with-tile");
     expect(tiles.map((tile) => tile.getAttribute("data-kind"))).toEqual(["code", "file"]);
-    expect(within(tiles[0]).getAllByText("Part of Step 2")).toHaveLength(1);
+    // LC-02 R1: inside its own step a tile says no "Part of Step 2"; its number says where it sits.
+    expect(within(tiles[0]).queryByText("Part of Step 2")).toBeNull();
     expect(within(tiles[0]).getAllByText("2.2")).toHaveLength(1);
-    expect(within(tiles[1]).getByText("Part of Step 2.2")).toBeTruthy();
+    expect(within(tiles[1]).queryByText("Part of Step 2.2")).toBeNull();
     expect(within(tiles[1]).getByText("2.2.2")).toBeTruthy();
   });
 
@@ -114,16 +115,18 @@ describe("the List (CA-04 P2)", () => {
     expect(within(screen.getByRole("group", { name: /^Step 1:/ })).queryByRole("button", { name: NEST_LIST_COPY.sendWithAbove("1") })).toBeNull();
   });
 
-  it("SW-02 P2: draws what a step made after what was sent with it, each labelled only when the step holds both", () => {
+  it("SW-02 P2, LC-02: draws what a step made after what was attached to it, each headed once", () => {
     list(buildSteps(tree()), { outputs: { p2: [{ id: "o1", number: "2.3", name: "form.png" }], p1: [{ id: "o2", number: "1.2", name: "plan.md" }] } });
     const second = screen.getByRole("group", { name: /^Step 2:/ });
-    expect(within(second).getByTestId("group-label-sent").textContent).toBe("Sent with it");
+    // The code tile sent with it holds a file of its own, headed by its own count; the step's comes first.
+    expect(within(second).getAllByTestId("group-label-sent").map((label) => label.textContent)).toEqual(["1 attached", "1 attached"]);
     expect(within(second).getByTestId("group-label-output").textContent).toBe("Output");
     const output = within(second).getByTestId("output-tile");
     expect(output.getAttribute("aria-label")).toBe("Step 2.3 · Output · Part of Step 2: form.png");
-    // Step 1 sent nothing with it: its output follows with no label.
+    // Step 1 had nothing attached: no count, but its output is headed, as the item says no "Output" itself.
     const first = screen.getByRole("group", { name: /^Step 1:/ });
-    expect(within(first).queryByTestId("group-label-output")).toBeNull();
+    expect(within(first).queryByTestId("group-label-sent")).toBeNull();
+    expect(within(first).getByTestId("group-label-output").textContent).toBe("Output");
     expect(within(first).getByTestId("output-tile").textContent).toContain("1.2");
   });
 
@@ -214,7 +217,8 @@ describe("the build page (CA-04 P2)", () => {
     const card = screen.getAllByTestId("step-card")[1];
     const blocks = within(card).getAllByTestId("sent-with");
     expect(blocks).toHaveLength(2);
-    expect(within(blocks[0]).getAllByText("Part of Step 2")).toHaveLength(1);
+    expect(within(blocks[0]).queryByText("Part of Step 2")).toBeNull();
+    expect(within(blocks[0]).getAllByText("2.2").length).toBeGreaterThan(0);
     // CS-02: a file sent with a step is the composer's File tile, named in its title.
     expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });

@@ -921,14 +921,14 @@ body {
   scrollbar-width: none;
 }
 .scrollbar-hide::-webkit-scrollbar {
-  display: none;
+  display: none !important;
 }
 
 /* UI-P19 — the sideways chip rows (ScrollRow) hide their scrollbar. The standard
    property is set inline on the element; WebKit has no inline equivalent for its
    pseudo-element, so this is the one rule the row needs. */
 .bg-scroll-row::-webkit-scrollbar {
-  display: none;
+  display: none !important;
 }
 
 /* Custom scrollbar.
@@ -1766,4 +1766,9 @@ input:-webkit-autofill:focus {
     ) {
     font-size: 16px !important;
   }
+}
+
+/* LC-02: the trailing lines of an item inside a step: left out while empty, so no empty row (and its gap) is left. */
+[data-item-tail]:empty {
+  display: none !important;
 }

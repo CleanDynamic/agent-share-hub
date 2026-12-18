@@ -310,7 +310,7 @@ describe("CA-04 P7: one sitting, then agents; and a session that runs on GitHub"
     const { container } = render(createElement(MemoryRouter, null, createElement("div", null, createElement(StepsList, { view, phone: false, announce: () => undefined }), createElement(NeedPanel, { view, onOpenOther: () => undefined }))));
     openSessions();
     const text = container.textContent ?? "";
-    for (const said of ["Part of Step 2", "Part of Step 2.2", "menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
+    for (const said of ["menu.pdf", "Worked until the order form passes its tests · at most 40 turns · reached in 12", "Order page team", "MCP server · at a web address · sign in with your github account", "Before you connect"]) {
       expect(text, said).toContain(said);
     }
     // CS-02: the session heads are the composer's; Setup is read in the session's window (CS-04).

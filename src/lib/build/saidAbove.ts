@@ -30,6 +30,8 @@ export interface SaidAbove {
   responseShown?: boolean;
   /** A "since 2 Nov" line is on screen: it says the date a check last ran. */
   sinceShown?: boolean;
+  /** LC-02: the outputs of the steps in this container are drawn beside their tiles, so a count of them is a repeat. */
+  outputsShown?: boolean;
   /** How many comments a heading or line in this window already counts. */
   commentCountShown?: number;
 }
