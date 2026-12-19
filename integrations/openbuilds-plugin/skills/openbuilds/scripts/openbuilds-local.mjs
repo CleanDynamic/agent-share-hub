@@ -409,6 +409,9 @@ return { findSecretSpans, redactSecrets, SECRET_KINDS };
 })();
 // <<< END OF COPY
 
+/** The copied scanner, so a test can hold it against the server's. */
+export const scanner = { findSecretSpans, redactSecrets, SECRET_KINDS, CHUNK_SIZE_CHARS, MAX_CHUNK_CHARS, MAX_TOTAL_CHARS };
+
 // -----------------------------------------------------------------------------
 // Limits
 // -----------------------------------------------------------------------------
@@ -579,7 +582,7 @@ function claudeSummary(root, s) {
       ended = r.timestamp;
     }
     if (!project && typeof r.cwd === "string") project = r.cwd;
-    if (r.type !== "user" && r.type !== "assistant") continue;
+    if ((r.type !== "user" && r.type !== "assistant") || r.isMeta) continue;
     messages += 1;
     if (!first && r.type === "user" && !r.isMeta && !r.isSidechain && isObj(r.message)) {
       const t = textOf(r.message.content);
@@ -808,16 +811,86 @@ function redactValue(value, key, tally) {
   return pieces.join("");
 }
 
-/** Walks a decoded JSON value and redacts every string in it. Keys and structure are kept. */
-function redactTree(value, key, tally) {
-  if (typeof value === "string") return redactValue(value, key, tally);
-  if (Array.isArray(value)) return value.map((v) => redactTree(v, key, tally));
+/** How deep JSON held inside a string (Codex's function-call arguments) is decoded. */
+const MAX_NESTED_JSON = 3;
+
+/** A string that is itself a JSON object or array, decoded; null for anything else. */
+function nestedJson(value, depth) {
+  if (depth >= MAX_NESTED_JSON) return null;
+  const t = value.trimStart();
+  if (!t.startsWith("{") && !t.startsWith("[")) return null;
+  try {
+    const decoded = JSON.parse(value);
+    return isObj(decoded) || Array.isArray(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Walks a decoded JSON value and redacts every string in it. Keys and
+ * structure are kept. A string that is itself JSON is decoded and redacted the
+ * same way, and written back only if something was removed from it.
+ */
+function redactTree(value, key, tally, depth = 0) {
+  if (typeof value === "string") {
+    const inner = nestedJson(value, depth);
+    if (inner === null) return redactValue(value, key, tally);
+    const found = new Map();
+    const redacted = redactTree(inner, key, found, depth + 1);
+    if (found.size === 0) return value;
+    addFindings(tally, [...found].map(([kind, count]) => ({ kind, count })));
+    return JSON.stringify(redacted);
+  }
+  if (Array.isArray(value)) return value.map((v) => redactTree(v, key, tally, depth));
   if (isObj(value)) {
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = redactTree(v, k, tally);
+    for (const [k, v] of Object.entries(value)) out[k] = redactTree(v, k, tally, depth);
     return out;
   }
   return value;
+}
+
+/** Secrets still in a decoded value: every string, read with its key, and every key itself. */
+function countTree(value, key, depth = 0) {
+  if (typeof value === "string") {
+    const inner = nestedJson(value, depth);
+    if (inner !== null) return countTree(inner, key, depth + 1);
+    const lead = typeof key === "string" && key.length > 0 && key.length <= 64 ? `${key}=` : "";
+    return findSecretSpans(lead + value).filter((s) => s.end > lead.length).length;
+  }
+  if (Array.isArray(value)) return value.reduce((n, v) => n + countTree(v, key, depth), 0);
+  if (isObj(value)) return Object.entries(value).reduce((n, [k, v]) => n + findSecretSpans(k).length + countTree(v, k, depth), 0);
+  return 0;
+}
+
+/**
+ * How many secrets are left in what would be written. JSON is decoded again and
+ * scanned value by value, as the redaction was: scanning its serialized text
+ * would read escaped line breaks as code and find secrets that are not there.
+ */
+function leftovers(name, text) {
+  const asText = (t) => findSecretSpans(t).length;
+  if (name.endsWith(".jsonl")) {
+    let n = 0;
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        n += countTree(JSON.parse(line), null);
+      } catch {
+        n += asText(line);
+      }
+    }
+    return n;
+  }
+  if (name.endsWith(".json")) {
+    try {
+      return countTree(JSON.parse(text), null);
+    } catch {
+      return asText(text);
+    }
+  }
+  return asText(text);
 }
 
 /**
@@ -863,9 +936,9 @@ export function redactEntry(name, text) {
     addFindings(tally, r.findings);
     out = r.text;
   }
-  // The last scan: what would be written must hold no secret, read as text too.
-  const left = findSecretSpans(out);
-  if (left.length > 0) throw new RedactionError(name, left.length);
+  // The last scan: what would be written must hold no secret, in any value or key.
+  const left = leftovers(name, out);
+  if (left > 0) throw new RedactionError(name, left);
   return { text: out, findings: orderedFindings(tally) };
 }
 
