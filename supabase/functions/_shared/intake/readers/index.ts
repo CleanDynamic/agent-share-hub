@@ -25,7 +25,10 @@ import { chatgptReader } from "./chatgpt.ts";
 import { claudeCodeReader } from "./claude-code.ts";
 import { codexReader } from "./codex.ts";
 import { geminiCliReader } from "./gemini-cli.ts";
+import { comfyUiReader } from "./comfyui.ts";
 import { lovableReader } from "./lovable.ts";
+import { n8nReader } from "./n8n.ts";
+import { notebookReader } from "./notebook.ts";
 import { transcriptReader } from "./transcript.ts";
 
 export { claudeReader } from "./claude.ts";
@@ -33,11 +36,25 @@ export { chatgptReader } from "./chatgpt.ts";
 export { claudeCodeReader } from "./claude-code.ts";
 export { codexReader } from "./codex.ts";
 export { geminiCliReader } from "./gemini-cli.ts";
+export { comfyUiReader } from "./comfyui.ts";
 export { lovableReader } from "./lovable.ts";
+export { n8nReader } from "./n8n.ts";
+export { notebookReader } from "./notebook.ts";
 export { transcriptReader } from "./transcript.ts";
 
 /** Every reader NeoScale reads intake with, most specific first. */
-export const INTAKE_READERS = [lovableReader, claudeReader, chatgptReader, claudeCodeReader, codexReader, geminiCliReader, transcriptReader];
+export const INTAKE_READERS = [
+  lovableReader,
+  claudeReader,
+  chatgptReader,
+  claudeCodeReader,
+  codexReader,
+  geminiCliReader,
+  notebookReader,
+  n8nReader,
+  comfyUiReader,
+  transcriptReader,
+];
 
 /**
  * The registry the platform routes with.

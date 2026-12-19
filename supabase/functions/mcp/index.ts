@@ -156,7 +156,7 @@ import { z } from "zod/v4";
 // be tested against a fake client with nothing running. Nothing here imports
 // from src/lib/build/ — that is the browser's data layer, and the connector
 // never writes a build.
-import { emptyReading, READ_OUTCOME, ROUTING_FLOOR } from "../_shared/intake/index.ts";
+import { emptyReading, filledSource, READ_OUTCOME, readAs, ROUTING_FLOOR } from "../_shared/intake/index.ts";
 import type {
   IntakeFile,
   ParseOptions,
@@ -2534,7 +2534,9 @@ export function buildServer(
       const result = routed.result;
       call.see({ reader_id: result.reader.id });
       measured = { ...measured, reader_id: result.reader.id, detection_reason: routed.reason };
-      if (result.outcome === READ_OUTCOME.SOURCE_ONLY) return await failWith(ERR_UNPARSEABLE, "source_only");
+      // MC-12: a source that is not a session (a notebook, a workflow) is kept with what its reader filled;
+      // one that filled nothing is still the wrong file.
+      if (result.outcome === READ_OUTCOME.SOURCE_ONLY && !filledSource(result)) return await failWith(ERR_UNPARSEABLE, "source_only");
       if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
 
       // MC-11: pieces of a kind the registry does not hold yet wait in the kept
@@ -2559,7 +2561,8 @@ export function buildServer(
         ...measured,
         // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
         // MC-11: and the reading, when the reader gave one.
-        proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}) },
+        // MC-12: and, for a source that is not a session, that it was read as one.
+        proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}), ...readAs(result) },
         source_session_id: result.source_session_id ?? null,
       };
 
@@ -3278,7 +3281,8 @@ export function buildServer(
         // A source-code download is recognised, not unreadable: the reader knows
         // what it is and says so. The caller gets the contract's wording; the
         // reader's own line stays on the row.
-        if (result.outcome === READ_OUTCOME.SOURCE_ONLY) return await failWith(ERR_UNPARSEABLE, "source_only");
+        // MC-12: unless it filled something: a notebook or a workflow is kept as a source.
+        if (result.outcome === READ_OUTCOME.SOURCE_ONLY && !filledSource(result)) return await failWith(ERR_UNPARSEABLE, "source_only");
         // Everything, including the fallback, found nothing. Only a genuinely
         // empty import reaches this line.
         if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
@@ -3305,7 +3309,7 @@ export function buildServer(
             ...measured,
             status: "parsed",
             // MC-03: the facts of the send, beside the reader's envelope.
-            proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}) } as unknown as ImportSessionPatch["proposal"],
+            proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}), ...readAs(result) } as unknown as ImportSessionPatch["proposal"],
             error: null,
             updated_at: stamp(),
           })
