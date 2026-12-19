@@ -21,15 +21,19 @@
 
 import { createReaderRegistry, ReaderRegistry } from "../registry.ts";
 import { claudeReader } from "./claude.ts";
+import { claudeCodeReader } from "./claude-code.ts";
+import { codexReader } from "./codex.ts";
 import { lovableReader } from "./lovable.ts";
 import { transcriptReader } from "./transcript.ts";
 
 export { claudeReader } from "./claude.ts";
+export { claudeCodeReader } from "./claude-code.ts";
+export { codexReader } from "./codex.ts";
 export { lovableReader } from "./lovable.ts";
 export { transcriptReader } from "./transcript.ts";
 
 /** Every reader NeoScale reads intake with, most specific first. */
-export const INTAKE_READERS = [lovableReader, claudeReader, transcriptReader];
+export const INTAKE_READERS = [lovableReader, claudeReader, claudeCodeReader, codexReader, transcriptReader];
 
 /**
  * The registry the platform routes with.
