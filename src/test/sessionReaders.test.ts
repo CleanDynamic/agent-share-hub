@@ -237,7 +237,7 @@ describe("MC-11 Part 2: the Claude Code reader", () => {
   it("routes to the Claude Code reader, ahead of the transcript fallback", () => {
     const routed = intakeRegistry().route(prepared.file)!;
     expect(routed.reader.id).toBe("claude-code");
-    expect(INTAKE_READERS.map((r) => r.id)).toEqual(["lovable", "claude", "claude-code", "codex", "transcript"]);
+    expect(INTAKE_READERS.map((r) => r.id)).toEqual(["lovable", "claude", "chatgpt", "claude-code", "codex", "gemini-cli", "transcript"]);
     expect(result.outcome).toBe("session");
     expect(result.source_session_id).toBe("5d1c7e2a-0b4f-4c1e-9d55-7f3a2b6c8e01");
   });

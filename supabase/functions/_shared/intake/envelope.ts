@@ -161,6 +161,47 @@ export interface ParseResult<
   warnings: ParseWarning[];
   /** MC-11: session changes with their turn, from readers that record them. Absent otherwise. */
   session_events?: SessionEvent[];
+  /**
+   * MC-12: the other branches the source holds (an edit, a regeneration, a
+   * rewind), offered in review and never read as prompts that followed. Absent
+   * from readers whose sources have none.
+   */
+  branches?: ProposedBranch[];
+  /**
+   * MC-12: the source's own operations, in order, apart from the conversation
+   * rebuilt from them (Gemini CLI's `$set`, `$patch`, `$rewindTo`). Ids and
+   * operation names only, never text.
+   */
+  source_history?: SourceOperation[];
+}
+
+/**
+ * MC-12: a branch the source kept beside the one read as the session.
+ *
+ *   edit          the person changed a message; the branch is the earlier wording and what followed it
+ *   regeneration  another answer to the same message
+ *   rewind        the harness was rewound to before this message; the branch is what was removed
+ *   alternative   a leaf the source does not mark as current, when it marks none
+ */
+export interface ProposedBranch {
+  kind: "edit" | "regeneration" | "rewind" | "alternative";
+  /** The conversation it belongs to, as the source names it, when a file holds several. */
+  conversation: string | null;
+  /** The last turn of the session read that the branch shares; 0 when it leaves before the first. */
+  from_turn: number;
+  /** The person's messages on the branch, in order, as the source holds them. */
+  prompts: { text: string; at: string | null; record_id: string | null }[];
+  /** Replies on the branch, counted. */
+  replies: number;
+}
+
+/** MC-12: one operation of the source, as recorded. */
+export interface SourceOperation {
+  /** The line it was read from, counted from 1. */
+  record_index: number;
+  op: "message" | "set" | "checkpoint" | "patch" | "remove" | "order" | "rewind" | "metadata" | "unknown";
+  /** The message ids it names, when it names any. */
+  ids?: string[];
 }
 
 export interface ParseOptions {

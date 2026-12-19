@@ -1,0 +1,95 @@
+[
+ {
+  "title": "Name for the app",
+  "create_time": 1764902000.0,
+  "update_time": 1764902600.0,
+  "mapping": {
+   "r": {
+    "id": "r",
+    "message": null,
+    "parent": null
+   },
+   "q1": {
+    "id": "q1",
+    "message": {
+     "id": "q1",
+     "author": {
+      "role": "user",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764902010.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Suggest a name for a shopping list app."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "r"
+   },
+   "b1": {
+    "id": "b1",
+    "message": {
+     "id": "b1",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764902020.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Listwise."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "q1"
+   },
+   "b2": {
+    "id": "b2",
+    "message": {
+     "id": "b2",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764902030.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Basket Notes."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "q1"
+   }
+  },
+  "conversation_id": "conv-0002",
+  "id": "conv-0002",
+  "default_model_slug": "gpt-5"
+ }
+]

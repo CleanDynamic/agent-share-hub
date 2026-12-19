@@ -1,0 +1,334 @@
+[
+ {
+  "title": "Shopping list parser",
+  "create_time": 1764900000.0,
+  "update_time": 1764900900.0,
+  "mapping": {
+   "root": {
+    "id": "root",
+    "message": null,
+    "parent": null,
+    "children": [
+     "sys"
+    ]
+   },
+   "sys": {
+    "id": "sys",
+    "message": {
+     "id": "sys",
+     "author": {
+      "role": "system",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900001.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       ""
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     },
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "root",
+    "children": [
+     "u1"
+    ]
+   },
+   "u1": {
+    "id": "u1",
+    "message": {
+     "id": "u1",
+     "author": {
+      "role": "user",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900010.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Write a parser for my shopping list notes. The notes file is attached."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {
+      "attachments": [
+       {
+        "id": "file-Att1",
+        "name": "notes.md",
+        "size": 58,
+        "mime_type": "text/markdown"
+       },
+       {
+        "id": "file-Gone2",
+        "name": "old-list.pdf",
+        "size": 20480,
+        "mime_type": "application/pdf"
+       }
+      ]
+     },
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "sys",
+    "children": [
+     "c1"
+    ]
+   },
+   "c1": {
+    "id": "c1",
+    "message": {
+     "id": "c1",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900020.0,
+     "update_time": null,
+     "content": {
+      "content_type": "code",
+      "language": "unknown",
+      "text": "print(open('/mnt/data/notes.md').read()[:200])"
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "python",
+     "channel": null
+    },
+    "parent": "u1",
+    "children": [
+     "t1"
+    ]
+   },
+   "t1": {
+    "id": "t1",
+    "message": {
+     "id": "t1",
+     "author": {
+      "role": "tool",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900025.0,
+     "update_time": null,
+     "content": {
+      "content_type": "execution_output",
+      "text": "- eggs x6\n- flour 1kg"
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "c1",
+    "children": [
+     "a1"
+    ]
+   },
+   "a1": {
+    "id": "a1",
+    "message": {
+     "id": "a1",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900030.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Here is a parser that reads one item per line, with an optional count after an x."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "t1",
+    "children": [
+     "u2",
+     "u2b"
+    ]
+   },
+   "u2": {
+    "id": "u2",
+    "message": {
+     "id": "u2",
+     "author": {
+      "role": "user",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900040.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Make it handle grams."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "a1",
+    "children": [
+     "a2"
+    ]
+   },
+   "a2": {
+    "id": "a2",
+    "message": {
+     "id": "a2",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900050.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Grams are now read as a unit."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "u2",
+    "children": []
+   },
+   "u2b": {
+    "id": "u2b",
+    "message": {
+     "id": "u2b",
+     "author": {
+      "role": "user",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900060.0,
+     "update_time": null,
+     "content": {
+      "content_type": "multimodal_text",
+      "parts": [
+       {
+        "content_type": "image_asset_pointer",
+        "asset_pointer": "file-service://file-Img3",
+        "size_bytes": 40211,
+        "width": 800,
+        "height": 600
+       },
+       "Make it handle grams and kilograms, like the list in this photo."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "a1",
+    "children": [
+     "a2b",
+     "a2c"
+    ]
+   },
+   "a2b": {
+    "id": "a2b",
+    "message": {
+     "id": "a2b",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900070.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Units are now read: g and kg."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "u2b",
+    "children": []
+   },
+   "a2c": {
+    "id": "a2c",
+    "message": {
+     "id": "a2c",
+     "author": {
+      "role": "assistant",
+      "name": null,
+      "metadata": {}
+     },
+     "create_time": 1764900080.0,
+     "update_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Both units are read now, and kilograms are turned into grams."
+      ]
+     },
+     "status": "finished_successfully",
+     "end_turn": true,
+     "weight": 1.0,
+     "metadata": {},
+     "recipient": "all",
+     "channel": null
+    },
+    "parent": "u2b",
+    "children": []
+   }
+  },
+  "moderation_results": [],
+  "current_node": "a2c",
+  "plugin_ids": null,
+  "conversation_id": "conv-0001",
+  "conversation_template_id": null,
+  "gizmo_id": null,
+  "is_archived": false,
+  "safe_urls": [],
+  "default_model_slug": "gpt-5",
+  "id": "conv-0001"
+ }
+]
