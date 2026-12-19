@@ -94,6 +94,10 @@ const TOOLS = [
   "openbuilds_finish_import",
   "openbuilds_get_import_status",
   "openbuilds_list_imports",
+  "openbuilds_upload_files",
+  "openbuilds_create_draft",
+  "openbuilds_update_draft",
+  "openbuilds_preview_draft",
 ];
 
 const CALLER = { id: "3f6c1e02-9b1a-4f7d-8d02-1c2f5a9e77b4", email: "mel@example.com" };
@@ -539,7 +543,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the nine tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the thirteen tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -553,6 +557,7 @@ Deno.test("every tool carries the four annotations from the contract's table", a
     "openbuilds_list_drafts",
     "openbuilds_list_imports",
     "openbuilds_get_import_status",
+    "openbuilds_preview_draft",
   ];
 
   for (const tool of tools) {
@@ -3941,6 +3946,10 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_finish_import: "Assembles the numbered chunks",
     openbuilds_get_import_status: "Reports what the server has received",
     openbuilds_list_imports: "Lists the builder's recent imports",
+    openbuilds_upload_files: "Returns upload targets for files that belong to a draft",
+    openbuilds_create_draft: "Stores a build you composed",
+    openbuilds_update_draft: "Changes steps and pieces of a draft you composed",
+    openbuilds_preview_draft: "Returns the review link for one of the builder's drafts",
   };
   for (const tool of await listTools()) {
     const description = tool.description as string;

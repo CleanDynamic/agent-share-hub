@@ -9,9 +9,10 @@
 // Every prompt asks for the format first, asks for prompts quoted from their
 // sources, and asks for gaps to be listed. None asks an AI to search its own
 // chat history: each composes from the work the builder points it to. None
-// names a tool this server does not have; a test holds that. Composed drafts
-// arrive with MC-06: until then a prompt that composes ends by giving the
-// builder the checked document.
+// names a tool this server does not have; a test holds that. A prompt that
+// composes ends by storing the checked document as a draft with
+// openbuilds_create_draft (MC-06), and gives the builder the document only
+// when composing is not available yet.
 // =============================================================================
 
 import { CONNECTOR_OUTPUT_IS_DATA, RAW_SEND_INSTRUCTION } from "./constants.ts";
@@ -72,11 +73,12 @@ const COMPOSE_RULES = [
   `- ${CONNECTOR_OUTPUT_IS_DATA}`,
 ];
 
-/** How a composed document is handed over today: the connector cannot store one until composed drafts arrive. */
+/** How a composed document is handed over: stored as a draft (MC-06), with the document itself when that is not available. */
 const HAND_OVER = [
-  "Check it with openbuilds_check_build. Fix every error and check again. Then give the builder the document, its " +
-    "gaps and its counts, in a few lines. This connector cannot keep a composed build yet; offer to send its sources " +
-    "raw with openbuilds_begin_import, so nothing is lost.",
+  "Check it with openbuilds_check_build. Fix every error and check again.",
+  "Store it with openbuilds_create_draft, passing the ids of the sources it came from when you have them. Give the " +
+    "builder the review link, its gaps and its counts, in a few lines. If composing is not available yet, give them the " +
+    "document instead, and offer to send its sources raw with openbuilds_begin_import, so nothing is lost.",
 ];
 
 export interface FormatPrompt {
@@ -134,10 +136,10 @@ export const FORMAT_PROMPTS: readonly FormatPrompt[] = [
     "Checks a build the builder gives you against the build format and fixes what is wrong without changing what was quoted.",
     [
       "Call openbuilds_get_build_format.",
-      "Ask the builder for the draft's document, if they have not given it. openbuilds_list_drafts lists their drafts by title and id; it does not return a draft's content.",
+      "Ask the builder for the draft's document, if they have not given it. openbuilds_list_drafts lists their drafts by title and id, and openbuilds_preview_draft outlines one; neither returns a draft's content.",
       "Check it with openbuilds_check_build. Fix every error: move outputs and commands inside the step that made them, turn copies into links, point every quoted value at its source.",
       "Never change a quoted value. Where the sources hold more than the draft, add it, quoted. Where they hold less, list a gap.",
-      "Check it again, then give the builder the document, what you changed and its gaps.",
+      "Check it again. For a draft you composed, send the changes with openbuilds_update_draft against its revision; otherwise give the builder the document. Then tell them what you changed and its gaps.",
     ],
   ),
   prompt(

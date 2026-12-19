@@ -119,6 +119,8 @@ import { ATTACHMENT_COPY, ATTACHMENTS_MAX, placeholderFor, type Attachment } fro
 import { PictureEditor } from "@/components/build/PictureEditor";
 import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
+import { ComposedPanel } from "./ComposedPanel";
+import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { builtBySession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
@@ -1398,6 +1400,29 @@ function SandboxPageBody() {
     [buildId],
   );
   /* CM-04: the requests for help that attach this build's pieces, for the line under each. */
+  /* MC-06: a draft a connected tool composed opens on its panel where the empty line shows; its tool's own text is tagged where it sits. */
+  const composedQuery = useQuery({ queryKey: composedDraftKey(buildId), queryFn: () => readComposedDraft(buildId as string), enabled: Boolean(buildId), staleTime: 60_000 });
+  const composed = composedQuery.data?.live ? composedQuery.data.draft : null;
+  const stepNumbers = useMemo(() => new Map(steps.map((step) => [step.id, step.number])), [steps]);
+  const settleComposed = useCallback(
+    async (nodeId: string, choice: "kept" | "removed") => {
+      if (!buildId) return;
+      await settleRebuilt(buildId, nodeId, choice);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: composedDraftKey(buildId), exact: true }),
+        choice === "removed" ? queryClient.refetchQueries({ queryKey: composeBuildQueryKey(buildId), exact: true }) : null,
+      ]);
+    },
+    [buildId, queryClient],
+  );
+  const composedPanel = composed ? (
+    <ComposedPanel
+      draft={composed}
+      stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
+      onSettle={compose.isOwner ? settleComposed : undefined}
+    />
+  ) : undefined;
+  const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) ? { tool: composed.composedBy } : null;
   const helpRequests = useQuery({ queryKey: ["openbuilds", "listHelpRequests", buildId], queryFn: () => listHelpRequests(buildId as string), enabled: Boolean(buildId), staleTime: 60_000 });
   const [promptFor, setPromptFor] = useState<string | null>(null);
   const copySetup = (text: string) => void navigator.clipboard?.writeText(text).then(() => buildHistory.notify(DONE.setupCopied, { undo: false }), () => undefined);
@@ -3219,10 +3244,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} plan={plan} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}

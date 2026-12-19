@@ -266,6 +266,28 @@ export const NODE_TYPES_CACHE_SCOPE = "private";
  */
 export { MAX_COMPOSED_CHARS, MAX_FILES_PER_DRAFT } from "../_shared/format/limits.ts";
 
+// -----------------------------------------------------------------------------
+// MC-06 — composed drafts
+// -----------------------------------------------------------------------------
+
+/** Composed drafts a builder may create in a day (reference README, Limits). create_composed_draft counts them, and says the same number. */
+export const MAX_COMPOSED_PER_DAY = 10;
+
+/** The largest file a draft takes, in bytes: 20 MiB. The draft-files bucket and declare_draft_file say the same number. */
+export const MAX_FILE_BYTES = 20_971_520;
+
+/** The private bucket a draft's files are uploaded to, at {user}/{draft}/{sha256}. Nothing in it is public. */
+export const DRAFT_FILES_BUCKET = "draft-files";
+
+/** How long an upload target works: Supabase's signed upload URLs last two hours, and cannot be made shorter. */
+export const UPLOAD_TARGET_SECONDS = 7_200;
+
+/** The changes one update_draft call takes. update_composed_draft says the same number. */
+export const MAX_DRAFT_PATCHES = 200;
+
+/** The scope a connected tool needs to compose (MC-09 sets it; reference README, Permissions). */
+export const DRAFTS_WRITE_SCOPE = "drafts:write";
+
 /**
  * How long a 2026-07-28 client may cache a read of the format's files: one
  * hour. They change only when the function is deployed with a new version.
