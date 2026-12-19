@@ -1,0 +1,8 @@
+{
+  "name": "openbuilds",
+  "version": "1.0.0",
+  "description": "Share coding work on OpenBuilds.ai: find your past sessions on this computer, remove secrets here, and send only the ones you pick through the OpenBuilds connector. Never posts.",
+  "author": { "name": "OpenBuilds.ai", "url": "https://openbuilds.ai" },
+  "homepage": "https://openbuilds.ai/connect",
+  "keywords": ["openbuilds", "sessions", "share"]
+}

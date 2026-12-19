@@ -1,0 +1,76 @@
+# The OpenBuilds plugin for coding tools (MC-10)
+
+Finds a builder's past coding sessions on their computer, removes secrets there, and sends only the sessions they pick to OpenBuilds.ai through the OpenBuilds connector their tool already has. It never posts: the builder presses Post in their browser.
+
+It is the second of the connector's two packages (`.claude/skills/buildgallery-extractor/SKILL.md`, decision 7). The listed connector never asks an AI to search its own chat history; reading local session logs is this plugin's job.
+
+## What is in it
+
+| Path | What it is | For |
+| --- | --- | --- |
+| `skills/openbuilds/SKILL.md` | The method: format first, find the sessions, let the builder pick, bundle, ask, send raw, composed or both | Claude Code, Codex, Gemini CLI, Cursor |
+| `skills/openbuilds/scripts/openbuilds-local.mjs` | `list` and `bundle`. Node 18 or later, no dependencies | All four |
+| `commands/openbuilds.md` | `/openbuilds share`, `find`, `compose` | Claude Code |
+| `commands/openbuilds.toml` | The same command | Gemini CLI |
+| `cursor/openbuilds.md` | The same command, as plain Markdown | Cursor (unverified, below) |
+| `.claude-plugin/plugin.json` | The manifest | Claude Code |
+| `.codex-plugin/plugin.json` | The manifest; Codex has no commands any more (custom prompts are deprecated), so the skill is the command | Codex |
+| `gemini-extension.json` | The manifest | Gemini CLI |
+| `build.mjs` | Copies the server's secret scanner into the script | Building |
+
+## Installing, as each tool documents it (read 19 December 2026)
+
+Publishing to a marketplace is Miles's decision; until then, from a checkout of this repository:
+
+- **Claude Code**: `claude --plugin-dir ./integrations/openbuilds-plugin` for one session. Once it is in a marketplace: `claude plugin marketplace add <marketplace>`, then `claude plugin install openbuilds@<marketplace>`.
+- **Codex**: add a marketplace that lists this folder with `codex plugin marketplace add <owner/repo or path>`, then install it from the ChatGPT desktop app, which Codex's documentation names as the place to install. The skill alone also works: copy `skills/openbuilds/` to `~/.agents/skills/openbuilds/`.
+- **Gemini CLI**: `gemini extensions install ./integrations/openbuilds-plugin` (or the repository's GitHub URL). Its documentation now carries "Gemini CLI was replaced by Antigravity CLI on June 18th, 2026".
+- **Cursor**: its documentation could not be read (every page redirected to another host), so nothing here is confirmed. Cursor reads `SKILL.md` folders in the open skills format and Markdown commands, as research 02 observed; copy `skills/openbuilds/` and `cursor/openbuilds.md` where your Cursor version keeps skills and commands. Until its local format is documented, the script does not read Cursor's own storage: use Cursor's export of a chat and send it raw.
+
+The plugin needs the OpenBuilds connector added to the same tool (openbuilds.ai/connect). The script never reads or reuses the tool's own sign-in.
+
+## Where each tool keeps sessions
+
+| Tool | Folder | Status |
+| --- | --- | --- |
+| Claude Code | `~/.claude/projects/<project>/<session>.jsonl`, with `<session>/subagents/`, `<session>/tool-results/` and `~/.claude/file-history/<session>/`; the root moves with `CLAUDE_CONFIG_DIR` | Documented; the record shape is observed and "may change between versions" |
+| Codex | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (`CODEX_HOME` defaults to `~/.codex`) | `CODEX_HOME` holding sessions is documented; the `sessions/` layout is observed |
+| Gemini CLI | `~/.gemini/tmp/<project_hash>/chats/`, JSON or JSONL | The folder is documented; the format is observed |
+| Cursor | Not read | Not documented |
+
+## The script
+
+```
+node openbuilds-local.mjs list   [--harness claude-code|codex|gemini-cli|all] [--project <text>] [--limit <n>] [--json]
+node openbuilds-local.mjs bundle <harness> <session-id> [--out <folder>] [--with-file-history] [--repo <folder> --include <file>...] [--json]
+```
+
+`list` shows each session's tool, project, date, length and first prompt (secrets removed, cut to 80 characters). It never shows a session's content.
+
+`bundle` reads the one session named and its own companion files, removes secrets from each, and writes, by default to `<temp>/openbuilds/<harness>-<session-id>/`:
+
+- `manifest.json`: `format: "openbuilds-bundle"`, `version: 1`, the session's id, project and dates, the values for `openbuilds_begin_import` (`client`, `source_kind: "session_log"`, `fingerprint`, `declared_coverage`), the secrets removed as counts by kind, every entry with its role, size, media type and SHA-256, anything left out and why, and the sends;
+- `entries/`: the session log and its companions, secrets removed;
+- `sends/<n>/<nnnn>.txt`: the session log cut at line ends into chunks of at most `CHUNK_SIZE_CHARS`, in sends of at most `MAX_TOTAL_CHARS` (`supabase/functions/mcp/constants.ts`), each send one import.
+
+Until MC-11 the server reads one string per import, so a raw send carries the session log; the companions go with a composed draft through `openbuilds_upload_files`. MC-11 lets a raw send carry the whole bundle.
+
+### Removing secrets
+
+The scanner is the server's own (`supabase/functions/_shared/secrets/kinds.ts` and `_shared/redact/index.ts`), copied into the script by `build.mjs` between two marker lines. After changing either file, run:
+
+```
+node integrations/openbuilds-plugin/build.mjs
+```
+
+`src/test/openbuildsPlugin.test.ts` fails when the copy is out of date, and runs every shared case through both.
+
+JSONL lines and JSON files are decoded first and redacted value by value, each value read with its key, so structure and ids survive (research 02, 12.2). Anything else is redacted as text. A last scan over everything about to be written stops the bundle if a secret is still found. Binary files and files over 20 MiB are listed as left out, never bundled unchecked.
+
+### What it never does
+
+- Reads outside the tool's session folder and folders named with `--repo`, or follows a path written in a log. Links are resolved and refused when they lead out.
+- Bundles a session that was not named, or another session's files.
+- Runs anything: no subprocess, no network, no evaluation. It sends nothing.
+- Writes anywhere but the bundle folder, or inside a tool's session folder.
+- Writes a bundle when redaction fails. The bundle is written beside its folder and moved into place, so a failure leaves nothing.
