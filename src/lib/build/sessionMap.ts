@@ -71,6 +71,8 @@ export interface TileLink {
   sentence: string;
   /** What it is that is used: a file's name, or the tile's own. */
   what: string;
+  /** LC-07: the id of what the link carries (the output, file or tool used), for a line drawn in an output's colour. Absent for calls, starts after, is defined in. */
+  carries?: string;
 }
 
 /** A file or tool a build holds, as the old map drew them: `madeBy` is the tile that makes a file. */
@@ -99,22 +101,22 @@ export function tileLinksOf(steps: readonly Step[], files: readonly MapPieceLike
   const nameOfFile = new Map(files.map((file) => [file.id, file.name]));
   const out: TileLink[] = [];
   const seen = new Set<string>();
-  const add = (to: Step, fromId: string, verb: TileVerb, what?: string) => {
+  const add = (to: Step, fromId: string, verb: TileVerb, what?: string, carries?: string) => {
     const from = byId.get(fromId);
     if (!from || from.id === to.id) return;
     const key = `${to.id}>${from.id}:${verb}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ to: to.id, from: from.id, verb, sentence: `${tileName(to)} ${verb} ${tileName(from)}`, what: what ?? whatOf(from) });
+    out.push({ to: to.id, from: from.id, verb, sentence: `${tileName(to)} ${verb} ${tileName(from)}`, what: what ?? whatOf(from), ...(carries ? { carries } : null) });
   };
   for (const step of all) {
     for (const use of step.uses) {
       if (use.kind === "file") {
         const maker = makerOf.get(use.node_id);
-        if (maker) add(step, maker, "reads", nameOfFile.get(use.node_id));
-        else if (byId.has(use.node_id)) add(step, use.node_id, "reads");
-      } else if (use.kind === "output") add(step, use.node_id, step.kind === "check" ? "tests" : "uses");
-      else if (byId.has(use.node_id)) add(step, use.node_id, "uses");
+        if (maker) add(step, maker, "reads", nameOfFile.get(use.node_id), use.node_id);
+        else if (byId.has(use.node_id)) add(step, use.node_id, "reads", undefined, use.node_id);
+      } else if (use.kind === "output") add(step, use.node_id, step.kind === "check" ? "tests" : "uses", undefined, use.node_id);
+      else if (byId.has(use.node_id)) add(step, use.node_id, "uses", undefined, use.node_id);
     }
     // A Code tile's call to the Decision it calls: the code is the one that uses the decision.
     for (const id of step.decision?.calledFrom ?? []) {

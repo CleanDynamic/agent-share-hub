@@ -3,14 +3,23 @@
    No markup lives here. `BuildList.tsx` exports the card dispatcher the List itself draws with (`ListTile`), the Result's
    card (`ListResultTile`) and `TileVariantContext`, which tells a card it is on the map: it then leaves out the drag handle,
    the List's menu, the colour button, the footer link, Uses chips and nest buttons, shows the map's number, and draws only
-   the parts in `show`. The List's handlers the map has no use for are no-ops: nothing on the map edits a step. */
+   the parts in `show`. The List's handlers the map has no use for are no-ops: nothing on the map edits a step.
+
+   LC-07 (LC-03's Maps, R4): a tile that is an output a later step takes in wears its colour on the map: a 2px left edge (drawn
+   here, over the card, so the card keeps its size), its title in the colour and "Used in …" at the right of its kind line
+   (`TileHeader`). The colour is the List's, from the one reader of a step's ins and outs (`outputUseOf`). */
 
 import { SaidAboveProvider } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { useMemo, type ReactNode } from "react";
 
+import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { Step } from "@/lib/build/graph";
 import type { MapTilePart } from "@/lib/build/mapLayout";
+import { outputUseOf } from "@/lib/build/stepEdges";
+import { r } from "@/lib/theme/radius";
+
+import { fileInk } from "./canvasRecipes";
 
 import { ListResultTile, ListTile, TileVariantContext, type BuildListProps, type TileVariant } from "./BuildList";
 import type { ListResult } from "./buildListModel";
@@ -37,10 +46,20 @@ export interface StepTileProps {
   onSelect?: (id: string) => void;
   /** SW-03 P1: the files each step made, by step id, which the map's tile counts in its foot ("2 outputs"). */
   outputs?: BuildListProps["outputs"];
+  /** LC-07: room at the right of the kind line for what the map draws over the tile's top right corner. */
+  headRoom?: number;
+}
+
+/** LC-07: what a map tile says of itself as an output: its colour, its colour's place and where it is used. Undefined when nothing takes it in. */
+function mapOutputOf(step: Step, steps: readonly Step[], names: Readonly<Record<string, string>>, theme: Parameters<typeof fileInk>[1]): { ink: string; usedIn: string; order: number } | undefined {
+  const use = outputUseOf(step, { steps, names }, [], step.id);
+  return use ? { ink: fileInk(use.order, theme), usedIn: use.line, order: use.order } : undefined;
 }
 
 /** One tile as the List draws it, for the map. */
-export function StepTile({ tile, steps, names = {}, variant = "map", show, badge, menu, level, selected = false, onSelect = none, outputs }: StepTileProps) {
+const NO_NAMES: Readonly<Record<string, string>> = {};
+
+export function StepTile({ tile, steps, names = NO_NAMES, variant = "map", show, badge, menu, level, selected = false, onSelect = none, outputs, headRoom }: StepTileProps) {
   const id = "step" in tile ? tile.step.id : tile.result.id;
   const props = useMemo<BuildListProps>(
     () => ({
@@ -65,14 +84,25 @@ export function StepTile({ tile, steps, names = {}, variant = "map", show, badge
     }),
     [steps, names, selected, id, onSelect, outputs],
   );
-  const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu, level }), [variant, show, badge, menu, level]);
+  const theme = useResolvedTheme();
+  const step = "step" in tile ? tile.step : null;
+  const output = useMemo(() => (variant === "map" && step ? mapOutputOf(step, steps, names, theme) : undefined), [variant, step, steps, names, theme]);
+  const context = useMemo<TileVariant>(() => ({ variant, show, badge, menu, level, output, headRoom }), [variant, show, badge, menu, level, output, headRoom]);
+  const card = step ? (
+    <SaidAboveProvider said={saidByStep(step)}>
+      <ListTile step={step} index={0} last props={props} />
+    </SaidAboveProvider>
+  ) : "result" in tile ? <ListResultTile result={tile.result} selected={selected} onSelect={onSelect} /> : null;
   return (
     <TileVariantContext.Provider value={context}>
-      {"step" in tile ? (
-        <SaidAboveProvider said={saidByStep(tile.step)}>
-          <ListTile step={tile.step} index={0} last props={props} />
-        </SaidAboveProvider>
-      ) : <ListResultTile result={tile.result} selected={selected} onSelect={onSelect} />}
+      {output ? (
+        <div data-output-tile="" data-output-order={output.order} style={{ position: "relative" }}>
+          {card}
+          <span aria-hidden="true" data-testid="map-output-edge" data-output-ink={output.ink} style={{ position: "absolute", inset: 0, borderRadius: r.panel, boxShadow: `inset 2px 0 0 ${output.ink}`, pointerEvents: "none" }} />
+        </div>
+      ) : (
+        card
+      )}
     </TileVariantContext.Provider>
   );
 }

@@ -50,6 +50,8 @@ export interface MapLine {
   hidden: boolean;
   /** The two tiles' slots touch in one box: a short drop line inside the box, not routed through gutters. */
   inner: boolean;
+  /** LC-07: what the first link that hands something on carries (an output, a file, a tool), by id: an output's line is drawn in its colour. */
+  carries?: string;
 }
 
 /** What a Result needs here: its id, its title, and the number of the step it came from (`ListResult`). */
@@ -85,11 +87,11 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
   const boxOf = new Map<string, MapBox>();
   boxes(layout).forEach((box) => box.tiles.forEach((tile) => boxOf.set(tile, box)));
 
-  const raw: { from: string; to: string; verb: LineVerb; sentence: string }[] = [];
+  const raw: { from: string; to: string; verb: LineVerb; sentence: string; carries?: string }[] = [];
   for (const link of tileLinksOf(steps, files)) {
     const from = topOf.get(link.from);
     const to = topOf.get(link.to);
-    if (from && to) raw.push({ from, to, verb: link.verb, sentence: link.sentence });
+    if (from && to) raw.push({ from, to, verb: link.verb, sentence: link.sentence, ...(link.carries && (link.verb === "uses" || link.verb === "reads" || link.verb === "tests") ? { carries: link.carries } : null) });
   }
   for (const result of results) {
     const step = steps.find((candidate) => candidate.number === result.from);
@@ -107,10 +109,11 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
       found.linkIds.push(id);
       found.sentences.push(link.sentence);
       found.verbs.push(link.verb);
+      if (!found.carries && link.carries) found.carries = link.carries;
       continue;
     }
     const box = boxOf.get(link.from) as MapBox;
-    byPair.set(pair, { id, from: link.from, to: link.to, linkIds: [id], sentences: [link.sentence], verbs: [link.verb], label: "", dashed: false, hidden: false, inner: box === boxOf.get(link.to) && touching(box, link.from, link.to) });
+    byPair.set(pair, { id, from: link.from, to: link.to, linkIds: [id], sentences: [link.sentence], verbs: [link.verb], label: "", dashed: false, hidden: false, inner: box === boxOf.get(link.to) && touching(box, link.from, link.to), ...(link.carries ? { carries: link.carries } : null) });
   }
   return [...byPair.values()].map(({ verbs, ...line }) => ({
     ...line,
