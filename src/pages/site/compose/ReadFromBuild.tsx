@@ -14,7 +14,7 @@ import { ProvenanceDot } from "@/components/classify/ClassificationBits";
 import type { GapQuestion, QuestionAction } from "@/lib/classify/derive";
 import { shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
-import { DERIVED_FACETS, DISPUTABLE_FACETS, FACET_LABEL, TAXONOMY, type Facet } from "@/lib/classify/taxonomy";
+import { DERIVED_FACETS, FACET_LABEL, TAXONOMY, type Facet } from "@/lib/classify/taxonomy";
 import type { Classification, Dispute } from "@/lib/classify/types";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -133,7 +133,6 @@ export function ReadFromBuild({ classification, questions, phone, onDispute, onD
         {DERIVED_FACETS.map((facet) => {
           const shown = shownValues(classification, facet);
           const from = classification.derived[facet]?.from ?? [];
-          const disputable = DISPUTABLE_FACETS.includes(facet);
           const disputed = classification.disputes[facet];
           const name = FACET_LABEL[facet];
           const labels = shown.values.map((id) => labelFor(facet, id));
@@ -161,7 +160,8 @@ export function ReadFromBuild({ classification, questions, phone, onDispute, onD
                     Source
                   </LinkButton>
                 ) : null}
-                {disputable && editing !== facet ? (
+                {/* CL-04 (Decision 10): every worked-out list can be corrected, with a reason. */}
+                {editing !== facet ? (
                   <LinkButton label={`Dispute ${name}`} phone={phone} onClick={() => setEditing(facet)}>
                     Dispute
                   </LinkButton>

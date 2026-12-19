@@ -61,3 +61,19 @@ Read against main at `5b6dcd9` (19 December 2026). The series was written agains
 ## Differences
 
 - **Branch.** The prompt asks for `cl-04-record`; this session must work on `claude/jolly-cray-0naz06`.
+
+Found while doing the work:
+
+- **The new lists sit beside `FACETS`, not in it.** `Facet` stays the 15 lists, so the Builds table's column picker, the Builds search (`findAcross`) and `FROZEN_IDS` are unchanged. The record's 35 lists are `RECORD_LISTS`; `List` is either kind, and `LISTS` and `LIST_LABEL` hold both. `valueOf`, `isKnown`, `ancestorsOf`, `findValues` and the rest take any `List`.
+- **States live in `declared.states`,** one per answer key, not inside the answer's array. An answer with values drops its state on read. This keeps every `Entry[]` reader as it is, and a state can never reach `facets` or `classification_custom_entries`.
+- **`scope` is per list,** as `derived` is list by list, from one table (`SCOPE_OF` in `record.ts`) that the reader and `deriveClassification` share. It is optional in the type and always set by both, so a version 1 build whose tiles have not changed is not written again by the derived-values write.
+- **Derived tools are all `used` today.** No rule reads a tool from a prompt's words, and nothing yet marks the route a reader takes (CL-05), so `mentioned` and `required` are written only by the builder for now.
+- **No Setting, Data or Age value is upgraded.** `migration.csv` gives none of them one successor. The upgrade is written generally, so a successor added to the CSV is picked up.
+- **`execution` and `where-it-ran`.** `migration.csv` names `execution:on-your-device` as `method:local-models`' successor; the register's list is `where-it-ran`. Its action is `recompute`, so nothing reads it here.
+- **Legacy values.** "Legacy" is the register's `legacy` flag. A legacy value writes no key of its own; its headings that are still offered are written, so an old build is still found under them (the moved "Lesson planning" keeps `field:education`). The fixture snapshot in `frozenIds.test.ts` loses exactly five keys: `technique:classification` (three builds) and `technique:single-agent`, which the rules still derive but which moved to other lists, and `field:education.primary-teaching.lesson-planning`. Setting, Data and Age are not register lists: their keys are still written while the Card still offers them (until CL-07).
+- **The three moved Field values are legacy in the register,** so the migration has no rows for them. Its 141 rows are all Tools and stack (139 values; two have a second heading).
+- **Every derived row in "From the build" now offers Dispute,** as `DISPUTABLE_FACETS` went (Decision 10). This is the one visible change.
+- **`TAXONOMY_VERSION` is 2,** as its comment asks when the lists grow. The record's own version is the new `CLASSIFICATION_VERSION` (2), which `emptyClassification`, `applyDraft` and the derived-values write now use.
+- **`applyDraft` keeps the answers the Card doesn't edit.** It rebuilt `declared` from six keys, which would have dropped every version 2 answer on Save.
+- **The migration** is `20261231120000_cl04_facets_moved_values.sql` (the latest existing one is `20261230120000`). It is written by `scripts/classify/build-cl04-migration.ts`. It turns `trg_builds_updated_at` off for its one statement, so no build looks edited (which would also renew SV-21 request claims). It was run against an empty Postgres 16 with a stand-in `builds` table: it parses, adds the new heading, removes nothing, leaves `updated_at` alone and changes nothing on a second run.
+- **The GBP band** counts `quantity` (three seats at £6 a month is £18), and a range whose ends fall in different bands has none.

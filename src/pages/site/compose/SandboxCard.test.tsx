@@ -406,7 +406,7 @@ describe("Classification: acceptance", () => {
     const written = updateBuild.mock.calls.map((call) => call[1] as Record<string, unknown>).find((patch) => "classification" in patch);
     expect(written).toBeTruthy();
     const classification = written?.classification as { declared: { field: unknown[]; task: unknown[] }; disputes: Record<string, { values: string[]; reason: string }>; derived: Record<string, { values: string[] }>; version: number };
-    expect(classification.version).toBe(1);
+    expect(classification.version).toBe(2);
     expect(classification.declared.field).toEqual([{ id: "ai-ml.retrieval.hybrid-search" }]);
     expect(classification.declared.task).toEqual([{ custom: "Sorting socks", primary: true }]);
     expect(classification.disputes.skill).toMatchObject({ values: ["writing-code"], reason: "I wrote it by hand" });

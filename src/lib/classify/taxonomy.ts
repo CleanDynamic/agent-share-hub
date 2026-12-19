@@ -8,7 +8,8 @@
    longer holds, stays readable on old builds and is never offered, suggested or searched (`legacy: true`).
 
    The other lists (Setting, Role of AI, Modality, Data handled, Human oversight, Age suitability, Skill needed, Cost to use)
-   are still blocks of indented text below, until CL-04 splits them into the register's new lists. One value per line;
+   are still blocks of indented text below: old builds hold them. CL-04 adds the register's new lists beside them
+   (`RECORD_LISTS`, `LISTS`), which the record's answers use. One value per line;
    indent two spaces to put a value under the one above it; ` | ` starts its search terms, comma separated; `#slug` sets
    its id segment. When the lists grow, raise TAXONOMY_VERSION by one.
 
@@ -21,7 +22,7 @@ import { TOOLS, type LogoKey, type Tool } from "@/lib/tools/registry";
 
 import { MIGRATION_ROWS, REGISTER_ROWS, type MigrationRow, type RegisterRow, type RegisterShown } from "./data/register.generated";
 
-export const TAXONOMY_VERSION = 1;
+export const TAXONOMY_VERSION = 2;
 
 export type Facet =
   | "field"
@@ -40,11 +41,26 @@ export type Facet =
   | "skill"
   | "cost";
 
+/** CL-04: the register's lists that the record adds (Decision 5, 8, 14, 15, 16). Their keys are the register's own `list`
+    names, so a facet key is `<list>:<id>` (`use-context:work`). `record.test.ts` checks this is every register list the
+    15 lists above do not hold. They are not in `FACETS`: the screens that read `FACETS` stay as they are until CL-07. */
+export const RECORD_LISTS = [
+  "accessibility", "ai-function", "ai-interaction", "ai-making", "ai-when-used", "app-pattern", "audience", "backbone",
+  "based-on", "code-changes", "compute", "content-notices", "deployment", "generative-process", "information",
+  "information-route", "information-sources", "input", "lifecycle", "model-access", "organisation-type", "output",
+  "parameter-organisation", "payment", "rebuild-time", "research-context", "reuse-terms", "review", "sensitive-use",
+  "sequence-structure", "setup", "stage", "tool-role", "use-context", "where-it-ran",
+] as const;
+export type RecordList = (typeof RECORD_LISTS)[number];
+
+/** Any list a value can sit in: the 15 lists, and the record's. */
+export type List = Facet | RecordList;
+
 export interface TaxonomyValue {
   /** A lowercase dotted slug, unique within its facet. Stored with the value and fixed once written: never read a parent from it. */
   id: string;
   label: string;
-  facet: Facet;
+  facet: List;
   /** The id of the heading it sits under, or null for a root. */
   parent: string | null;
   /** CL-01: extra headings it can also be browsed under (Decision 1). Their ids, never its own path. */
@@ -278,7 +294,7 @@ const OLD_LABEL: ReadonlyMap<string, string> = new Map(MIGRATION_ROWS.map((row) 
 export const isReadableOnly = (row: MigrationRow): boolean => !/^(kept|regrouped|moved|added)$|^renamed: |^label changes;/.test(row.outcome);
 
 /** Every value of one list from the register, then the old ids the register no longer holds, kept to label old builds. */
-function registerValues(facet: Facet): TaxonomyValue[] {
+function registerValues(facet: List): TaxonomyValue[] {
   const rows = REGISTER_ROWS.filter((row) => row.list === facet);
   const ids = new Set(rows.map((row) => row.id));
   const hasChildren = new Set(rows.flatMap((row) => (row.parent ? [row.parent] : [])));
@@ -469,29 +485,53 @@ export const TAXONOMY: Readonly<Record<Facet, readonly TaxonomyValue[]>> = {
 
 export const FACETS = Object.keys(TAXONOMY) as Facet[];
 
+/** CL-04: a list's name where no word for it is written yet: its key in sentence case, with the series' words where they differ. */
+const RECORD_LIST_WORDS: Readonly<Partial<Record<RecordList, string>>> = {
+  "ai-function": "AI function",
+  "ai-interaction": "AI interaction",
+  "ai-making": "AI to make it",
+  "ai-when-used": "AI when used",
+  input: "Inputs",
+  output: "Outputs",
+  payment: "Paid service",
+};
+
+/** CL-04: the record's lists, read from the register. */
+export const RECORD_TAXONOMY: Readonly<Record<RecordList, readonly TaxonomyValue[]>> = Object.fromEntries(RECORD_LISTS.map((list) => [list, registerValues(list)])) as unknown as Record<RecordList, readonly TaxonomyValue[]>;
+
+/** Every list, the 15 and the record's. */
+export const LISTS: Readonly<Record<List, readonly TaxonomyValue[]>> = { ...TAXONOMY, ...RECORD_TAXONOMY };
+
+/** The name of any list. */
+export const LIST_LABEL: Readonly<Record<List, string>> = {
+  ...FACET_LABEL,
+  ...(Object.fromEntries(RECORD_LISTS.map((list) => [list, RECORD_LIST_WORDS[list] ?? list.charAt(0).toUpperCase() + list.slice(1).replace(/-/g, " ")])) as Record<RecordList, string>),
+};
+
+export const isList = (key: string): key is List => Object.prototype.hasOwnProperty.call(LISTS, key);
+
 /** The facets the maker sets in the Card; the rest are read from the build (and the maker can dispute some). */
 export const DECLARED_FACETS: readonly Facet[] = ["field", "task", "setting", "data", "age", "stack"];
 /** The facets that are worked out from the build. */
 export const DERIVED_FACETS: readonly Facet[] = ["built", "role", "technique", "modality", "method", "autonomy", "stack", "oversight", "skill", "cost"];
-/** The derived facets whose value the maker can dispute. */
-export const DISPUTABLE_FACETS: readonly Facet[] = ["oversight", "skill", "cost", "built"];
+/* CL-04 (Decision 10): every worked-out list can be corrected, with a reason. `DISPUTABLE_FACETS` is gone. */
 
-const BY_KEY: ReadonlyMap<string, TaxonomyValue> = new Map(FACETS.flatMap((facet) => TAXONOMY[facet].map((value) => [`${facet}:${value.id}`, value] as const)));
+const BY_KEY: ReadonlyMap<string, TaxonomyValue> = new Map((Object.keys(LISTS) as List[]).flatMap((list) => LISTS[list].map((value) => [`${list}:${value.id}`, value] as const)));
 
 /** The value with this id in this facet, or null. */
-export function valueOf(facet: Facet, id: string): TaxonomyValue | null {
+export function valueOf(facet: List, id: string): TaxonomyValue | null {
   return BY_KEY.get(`${facet}:${id}`) ?? null;
 }
 
-export function isKnown(facet: Facet, id: string): boolean {
+export function isKnown(facet: List, id: string): boolean {
   return BY_KEY.has(`${facet}:${id}`);
 }
 
 /** The value whose label (or a synonym) is exactly this, ignoring case; null when none. */
-export function valueByLabel(facet: Facet, text: string): TaxonomyValue | null {
+export function valueByLabel(facet: List, text: string): TaxonomyValue | null {
   const key = text.trim().toLowerCase();
   if (!key) return null;
-  return TAXONOMY[facet].find((value) => value.label.toLowerCase() === key) ?? null;
+  return LISTS[facet].find((value) => value.label.toLowerCase() === key) ?? null;
 }
 
 /**
@@ -526,12 +566,12 @@ export function ancestorsWithin(id: string, lookup: (id: string) => Pick<Taxonom
 }
 
 /** The ids above this one, nearest first: its parent, then that one's parent, then any extra browse parents and theirs. */
-export function ancestorsOf(id: string, facet: Facet = "field"): string[] {
+export function ancestorsOf(id: string, facet: List = "field"): string[] {
   return ancestorsWithin(id, (one) => valueOf(facet, one));
 }
 
 /** The ids on the main line above this one only (`parent`, never `parents`), nearest first. */
-function mainLineOf(id: string, facet: Facet): string[] {
+function mainLineOf(id: string, facet: List): string[] {
   const out: string[] = [];
   let current = valueOf(facet, id);
   while (current?.parent && !out.includes(current.parent)) {
@@ -542,20 +582,20 @@ function mainLineOf(id: string, facet: Facet): string[] {
 }
 
 /** CL-01: the root a value sits under on its main line (itself for a root), or null for an id the list doesn't know. */
-export function rootOf(id: string, facet: Facet = "field"): string | null {
+export function rootOf(id: string, facet: List = "field"): string | null {
   if (!isKnown(facet, id)) return null;
   return mainLineOf(id, facet).at(-1) ?? id;
 }
 
 /** "Area › Field › Specialism": the labels from the top down, along the main line. */
-export function pathOf(id: string, facet: Facet = "field"): string {
+export function pathOf(id: string, facet: List = "field"): string {
   const value = valueOf(facet, id);
   if (!value) return id;
   return [...mainLineOf(id, facet).reverse(), id].map((part) => valueOf(facet, part)?.label ?? part).join(" › ");
 }
 
 /** The facet a bare id belongs to is not known from the id; callers pass it. This finds the label for display. */
-export function labelOf(facet: Facet, id: string): string {
+export function labelOf(facet: List, id: string): string {
   return valueOf(facet, id)?.label ?? id;
 }
 
@@ -566,11 +606,11 @@ const norm = (text: string): string => text.trim().toLowerCase().replace(/\s+/g,
  * does, then whose label contains it, then a synonym. An entry point also offers the values it points to, straight
  * after it. Only values that can be chosen are returned.
  */
-export function findValues(facet: Facet, text: string, limit?: number): TaxonomyValue[] {
+export function findValues(facet: List, text: string, limit?: number): TaxonomyValue[] {
   const q = norm(text);
   if (!q) return [];
   const tiers: TaxonomyValue[][] = [[], [], [], []];
-  for (const value of TAXONOMY[facet]) {
+  for (const value of LISTS[facet]) {
     if (!value.selectable) continue;
     const label = value.label.toLowerCase();
     const synonyms = value.searchTerms.map((term) => term.toLowerCase());

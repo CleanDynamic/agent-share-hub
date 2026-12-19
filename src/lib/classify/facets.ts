@@ -1,104 +1,80 @@
-/* CA-16 P2: what is computed from a classification: its `facets` array and the old `shape`.
+/* CA-16 P2, CL-04: what is computed from a classification: its `facets` array and the old `shape`.
 
    PURE. The `facets` array is rebuilt from `classification` on every save, so it can never disagree with it. */
 
 import type { BuildShape } from "@/lib/build/types";
 
-import { ancestorsOf, isKnown, TAXONOMY_VERSION, DERIVED_FACETS, type Facet } from "./taxonomy";
-import { isCustomEntry, type Classification, type Declared, type Entry, type Provenance } from "./types";
+import { emptyClassification, readClassification } from "./record";
+import { ancestorsOf, DERIVED_FACETS, isList, valueOf, type List } from "./taxonomy";
+import { DECLARED_LISTS, isCustomEntry, type Classification, type DeclaredListKey, type Entry, type Provenance } from "./types";
 
 export const CUSTOM_PREFIX = "custom:";
 
-const EMPTY_DECLARED: Declared = { field: [], task: [], setting: [], data: [], age: null, stack: [] };
+/* CL-04: the reader is `record.ts`; these names stay so older imports work. */
+export { emptyClassification, readClassification };
 
-export function emptyClassification(): Classification {
-  return { version: TAXONOMY_VERSION, declared: { ...EMPTY_DECLARED, field: [], task: [], setting: [], data: [], stack: [] }, derived: {}, disputes: {}, questions_dismissed: [] };
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
-
-function entriesOf(value: unknown): Entry[] {
-  if (!Array.isArray(value)) return [];
-  const out: Entry[] = [];
-  for (const raw of value) {
-    if (!isRecord(raw)) continue;
-    const primary = raw.primary === true ? ({ primary: true } as const) : null;
-    if (typeof raw.id === "string" && raw.id) out.push({ id: raw.id, ...primary });
-    else if (typeof raw.custom === "string" && raw.custom.trim()) out.push({ custom: raw.custom.trim(), ...primary });
-  }
-  return out;
-}
-
-/** What the column holds, read defensively: anything that is not a classification reads as an empty one. */
-export function readClassification(raw: unknown): Classification {
-  const out = emptyClassification();
-  if (!isRecord(raw)) return out;
-  if (typeof raw.version === "number") out.version = raw.version;
-  if (isRecord(raw.declared)) {
-    const declared = raw.declared;
-    out.declared = {
-      field: entriesOf(declared.field),
-      task: entriesOf(declared.task),
-      setting: entriesOf(declared.setting),
-      data: entriesOf(declared.data),
-      age: typeof declared.age === "string" && declared.age ? declared.age : null,
-      stack: entriesOf(declared.stack),
-    };
-  }
-  if (isRecord(raw.derived)) {
-    for (const [facet, value] of Object.entries(raw.derived)) {
-      if (isRecord(value)) out.derived[facet as Facet] = { values: strings(value.values), from: strings(value.from) };
-    }
-  }
-  if (isRecord(raw.disputes)) {
-    for (const [facet, value] of Object.entries(raw.disputes)) {
-      if (isRecord(value)) out.disputes[facet as Facet] = { values: strings(value.values), reason: typeof value.reason === "string" ? value.reason : "", at: typeof value.at === "string" ? value.at : "" };
-    }
-  }
-  out.questions_dismissed = strings(raw.questions_dismissed);
-  return out;
-}
+const DECLARED_KEYS = Object.keys(DECLARED_LISTS) as DeclaredListKey[];
 
 /** True when the maker has said anything, or a derived value is stored. */
 export const hasClassification = (c: Classification): boolean => {
   const d = c.declared;
-  return d.field.length + d.task.length + d.setting.length + d.data.length + d.stack.length > 0 || d.age !== null || Object.keys(c.derived).length > 0 || Object.keys(c.disputes).length > 0;
+  const lists = [d.field, d.task, d.setting, d.data, d.stack, d.cost_estimates, d.language, ...DECLARED_KEYS.map((key) => d[key])];
+  return lists.some((list) => list.length > 0) || d.age !== null || d.organisation_size !== null || Object.keys(d.states).length > 0 || Object.keys(c.derived).length > 0 || Object.keys(c.disputes).length > 0;
 };
 
-/** A derived facet's values after any dispute: the disputed values replace the derived ones. */
-export function shownValues(c: Classification, facet: Facet): { values: string[]; provenance: Provenance } {
-  const dispute = c.disputes[facet];
+/** A derived list's values after any correction: the corrected values replace the derived ones (any list, Decision 10). */
+export function shownValues(c: Classification, list: List): { values: string[]; provenance: Provenance } {
+  const dispute = c.disputes[list];
   if (dispute && dispute.values.length > 0) return { values: dispute.values, provenance: "stated" };
-  const derived = c.derived[facet]?.values ?? [];
+  const derived = c.derived[list]?.values ?? [];
   return { values: derived, provenance: derived.length > 0 ? "derived" : "none" };
 }
 
-const add = (out: Set<string>, facet: Facet, id: string) => {
-  if (!id.startsWith(CUSTOM_PREFIX) && isKnown(facet, id)) out.add(`${facet}:${id}`);
-};
-
-/** A value and every ancestor of it, walked up `parent` and `parents`: a Field brings its Domain or Area, a Task its group, a Setting its group, a tool its group. */
-const addWithAncestors = (out: Set<string>, facet: Facet, id: string) => {
-  add(out, facet, id);
-  for (const ancestor of ancestorsOf(id, facet)) add(out, facet, ancestor);
+/** CL-04: a key is written for a value its list knows and offers; never a custom entry, a state or a legacy value. */
+const add = (out: Set<string>, list: List, id: string) => {
+  if (id.startsWith(CUSTOM_PREFIX)) return;
+  const value = valueOf(list, id);
+  if (value && !value.legacy) out.add(`${list}:${id}`);
 };
 
 /**
- * The `facets` array: `<facet>:<id>`. A Field value brings every ancestor, so filtering by an Area or a Domain finds
- * everything beneath it; Task, Setting and Tools and stack bring their group the same way, so a group's count is the
- * number of builds and not a sum. Custom entries never appear. A dispute replaces the derived value.
+ * A value and every ancestor of it, walked up `parent` and `parents`: a Field brings its Domain or Area, a Task its group, a
+ * Setting its group, a tool its group. A legacy value writes no key of its own, but its headings that are still offered
+ * are written, so an old build is still found under them.
+ */
+const addWithAncestors = (out: Set<string>, list: List, id: string) => {
+  if (!valueOf(list, id)) return;
+  add(out, list, id);
+  for (const ancestor of ancestorsOf(id, list)) add(out, list, ancestor);
+};
+
+const idsOf = (entries: readonly Entry[]): string[] => entries.flatMap((entry) => (isCustomEntry(entry) ? [] : [entry.id]));
+
+/**
+ * The `facets` array: `<list>:<id>`. A value brings every ancestor, so filtering by an Area or a Domain finds everything
+ * beneath it, and a group's count is the number of builds and not a sum. A dispute replaces the derived value.
+ *
+ * CL-04: every list the build answers is written, and a tool's role as `tool-role:<id>`. Never written: a state (they
+ * are kept apart, in `declared.states`), a custom entry, a legacy value, or a tool that is only `mentioned`.
  */
 export function computeFacets(c: Classification): string[] {
   const out = new Set<string>();
   const { declared } = c;
-  for (const facet of ["field", "task", "setting", "stack"] as const) {
-    for (const entry of declared[facet]) if (!isCustomEntry(entry)) addWithAncestors(out, facet, entry.id);
+  for (const list of ["field", "task", "setting"] as const) for (const id of idsOf(declared[list])) addWithAncestors(out, list, id);
+  for (const tool of declared.stack) {
+    if (tool.relation === "mentioned") continue;
+    if (!isCustomEntry(tool)) addWithAncestors(out, "stack", tool.id);
+    if (tool.role) add(out, "tool-role", tool.role);
   }
-  for (const entry of declared.data) if (!isCustomEntry(entry)) add(out, "data", entry.id);
+  for (const id of idsOf(declared.data)) add(out, "data", id);
   if (declared.age) add(out, "age", declared.age);
-  for (const facet of DERIVED_FACETS) {
-    for (const id of shownValues(c, facet).values) addWithAncestors(out, facet, id);
+  for (const key of DECLARED_KEYS) for (const id of idsOf(declared[key])) addWithAncestors(out, DECLARED_LISTS[key], id);
+  const derivedLists = new Set<List>([...DERIVED_FACETS, ...(Object.keys(c.derived) as List[]), ...(Object.keys(c.disputes) as List[])]);
+  for (const list of derivedLists) {
+    if (!isList(list)) continue;
+    const shown = shownValues(c, list);
+    const relations = shown.provenance === "derived" ? c.derived[list]?.relations : undefined;
+    for (const id of shown.values) if (relations?.[id] !== "mentioned") addWithAncestors(out, list, id);
   }
   return [...out].sort();
 }
@@ -125,13 +101,14 @@ export function shapeFromBuilt(built: readonly string[]): BuildShape | null {
 }
 
 /** The custom entries of a classification, as `{ facet, text }`, for review. */
-export function customEntriesOf(c: Classification): { facet: Facet; text: string }[] {
-  const out: { facet: Facet; text: string }[] = [];
+export function customEntriesOf(c: Classification): { facet: List; text: string }[] {
+  const out: { facet: List; text: string }[] = [];
   for (const facet of ["field", "task", "setting", "data", "stack"] as const) {
     for (const entry of c.declared[facet]) if (isCustomEntry(entry)) out.push({ facet, text: entry.custom });
   }
+  for (const key of DECLARED_KEYS) for (const entry of c.declared[key]) if (isCustomEntry(entry)) out.push({ facet: DECLARED_LISTS[key], text: entry.custom });
   for (const [facet, derived] of Object.entries(c.derived)) {
-    for (const value of derived?.values ?? []) if (value.startsWith(CUSTOM_PREFIX)) out.push({ facet: facet as Facet, text: value.slice(CUSTOM_PREFIX.length) });
+    for (const value of derived?.values ?? []) if (value.startsWith(CUSTOM_PREFIX)) out.push({ facet: facet as List, text: value.slice(CUSTOM_PREFIX.length) });
   }
   return out;
 }

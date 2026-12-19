@@ -103,7 +103,8 @@ describe("readClassification", () => {
     expect(read.declared.field).toEqual([{ id: "law" }, { custom: "Bees" }]);
     expect(read.declared.task).toEqual([{ id: "create.writing", primary: true }]);
     expect(read.declared.age).toBe("13-and-over");
-    expect(read.derived.skill).toEqual({ values: ["no-coding"], from: ["n1"] });
+    // CL-04: a version 1 list gains the scope its rules give it.
+    expect(read.derived.skill).toEqual({ values: ["no-coding"], from: ["n1"], scope: "to_rebuild" });
     expect(read.disputes.cost?.reason).toBe("Because");
     expect(read.questions_dismissed).toEqual(["a"]);
   });
