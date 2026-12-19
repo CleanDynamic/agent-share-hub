@@ -65,14 +65,18 @@ export function composeFailure(error: unknown): { code: string | null; index: nu
   return { code, index, limit };
 }
 
+/** The switches that are On until the builder turns them off (reference README, Permissions). */
+const ON_BY_DEFAULT = new Set(["sources:write", DRAFTS_WRITE_SCOPE]);
+
 /**
- * Whether the token may compose. MC-09 puts the four switches' scopes on a connected tool's token. A token that carries
- * none of them predates MC-09 and keeps the switch's default, which is On; a token that carries them must carry
- * drafts:write.
+ * Whether the token may do what a scope allows: compose, by default. MC-09 puts the four switches' scopes on a connected
+ * tool's token. A token that carries none of them predates MC-09 and keeps each switch's default: On for sending and
+ * composing, Off for reading Sources (MC-08) and preparing posts. A token that carries them must carry the one needed.
+ * public.connector_may says the same in the database.
  */
 export function scopeAllows(scopes: readonly string[] | null | undefined, need: string = DRAFTS_WRITE_SCOPE): boolean {
   const ours = (scopes ?? []).filter((s) => /^(sources|drafts|proposals|builds):/.test(s));
-  return ours.length === 0 || ours.includes(need);
+  return ours.length === 0 ? ON_BY_DEFAULT.has(need) : ours.includes(need);
 }
 
 /** The scopes a verified token carries, from its `scope` claim (space-separated, RFC 8693) or a `scopes` list. */

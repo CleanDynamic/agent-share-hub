@@ -288,6 +288,31 @@ export const MAX_DRAFT_PATCHES = 200;
 /** The scope a connected tool needs to compose (MC-09 sets it; reference README, Permissions). */
 export const DRAFTS_WRITE_SCOPE = "drafts:write";
 
+// -----------------------------------------------------------------------------
+// MC-08 — reading the hub
+// -----------------------------------------------------------------------------
+
+/** The scope a connected tool needs to read the builder's Sources: Read your Sources, off by default (reference README, Permissions). */
+export const SOURCES_READ_SCOPE = "sources:read";
+
+/** Reads of Sources one connected tool may make in an hour (reference README, Limits). public.log_source_read counts them, and says the same number. */
+export const MAX_SOURCE_READS_PER_HOUR = 60;
+
+/** How long the read log is kept, in days (reference README, Retention). public.log_source_read removes older rows. */
+export const READ_LOG_DAYS = 90;
+
+/** The most characters of a source openbuilds_get_source returns at once: the size a raw send is chunked at. */
+export const SOURCE_PAGE_MAX_CHARS = CHUNK_SIZE_CHARS;
+
+/** The fewest a caller may ask for, so every page moves on. */
+export const SOURCE_PAGE_MIN_CHARS = 1_000;
+
+/** Sources one openbuilds_group_sources call takes. public.group_sources says the same number. */
+export const MAX_GROUP_SOURCES = 200;
+
+/** The bound on a hub reply: a page of text twice (the markdown and the structured copy), escaped, and its facts. */
+export const HUB_RESULT_MAX_CHARS = 80_000;
+
 /**
  * How long a 2026-07-28 client may cache a read of the format's files: one
  * hour. They change only when the function is deployed with a new version.
