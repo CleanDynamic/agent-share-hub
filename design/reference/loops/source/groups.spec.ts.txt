@@ -1,0 +1,70 @@
+import { test, type Page } from "@playwright/test";
+import { installFakeDb } from "../a11y/fakeDb";
+import { signIn } from "../pagestate/network";
+import { seedFor } from "../fixtures/map-visualiser";
+import { draftSeed } from "../map-visualiser/composer";
+import { servePictures } from "../fixtures/map-visualiser/storage";
+const O = "/home/claude/nt/shots3";
+const ONLY = process.env.NT_ONLY || "";
+const want = (n: string) => !ONLY || ONLY.split(",").includes(n);
+async function open(browser: any, seed: any, url: string, w = 1440, h = 900) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: w < 500, hasTouch: w < 500 });
+  const page: Page = await ctx.newPage();
+  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await installFakeDb(page, seed); await servePictures(page); await signIn(page);
+  await page.goto(url, { waitUntil: "load" });
+  await page.locator("[data-testid=step-card]").first().waitFor({ timeout: 60000 }); await page.waitForTimeout(3000);
+  await page.evaluate(() => { const w = document.querySelector('[data-testid="code-well-small"]') as HTMLElement | null; document.documentElement.style.setProperty("--wellbg", w ? getComputedStyle(w).backgroundColor : "#0d0f0e"); });
+  for (const p of ["/home/claude/cl/wd.js", "/home/claude/nt/nt2.js", "/home/claude/nt/nt3.js"]) await page.addScriptTag({ path: p });
+  return { ctx, page };
+}
+async function expand(page: Page, ns: number[]) {
+  for (const n of ns) {
+    const has = await page.evaluate((n) => { const h = document.querySelectorAll('[data-testid="session-head"]')[n - 1]; const t = h?.parentElement?.querySelector('[data-testid="session-tiles"]') as HTMLElement | null; return !!(t && t.offsetHeight > 0); }, n);
+    if (!has) { await page.evaluate((n) => { const h = document.querySelectorAll('[data-testid="session-head"]')[n - 1] as HTMLElement; const b = h.querySelector(`button[aria-label="Expand Session ${n}"]`) as HTMLElement; b?.click(); }, n); await page.waitForTimeout(900); }
+    console.log("session", n, await page.evaluate((n) => { const h = document.querySelectorAll('[data-testid="session-head"]')[n - 1]; const t = h?.parentElement?.querySelector('[data-testid="session-tiles"]') as HTMLElement | null; return t ? t.offsetHeight : -1; }, n));
+  }
+}
+const top = (page: Page, sel: string, off: number) => page.evaluate(([s, o]) => { const e = document.querySelector(s as string) as HTMLElement; window.scrollBy(0, e.getBoundingClientRect().top - (o as number)); }, [sel, off]);
+async function win(page: Page, name: string) {
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+  const h = await page.evaluate(() => Math.ceil((document.querySelector("[data-wd] > div") as HTMLElement).getBoundingClientRect().bottom + 48));
+  await page.screenshot({ path: `${O}/${name}.jpg`, quality: 92, fullPage: true, clip: { x: 0, y: 0, width: 1440, height: Math.max(900, h) } });
+  await page.evaluate(() => document.querySelectorAll("[data-wd]").forEach((d) => d.remove()));
+}
+test("lp1", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const cli = seedFor("cli" as any);
+  if (want("bp")) {
+    const { ctx, page } = await open(browser, cli, "/b2/cli-typed-config#node-30000003-0000-4000-8000-000000000001");
+    await expand(page, [1, 2, 6]);
+    await page.evaluate(() => { const L = (window as any).LP; L.planner(); L.swarm(); L.loop(); L.parallel(); });
+    await top(page, '[data-lp="planner"]', 200); await page.waitForTimeout(400); await page.screenshot({ path: `${O}/bp-planner.jpg`, quality: 92 });
+    await top(page, '[data-lp="swarm"]', 200); await page.waitForTimeout(300); await page.screenshot({ path: `${O}/bp-swarm.jpg`, quality: 92 });
+    await top(page, '[data-lp="parallel"]', 120); await page.waitForTimeout(300); await page.screenshot({ path: `${O}/bp-parallel.jpg`, quality: 92 });
+    await top(page, '[data-lp="join"]', 120); await page.waitForTimeout(300); await page.screenshot({ path: `${O}/bp-join.jpg`, quality: 92 });
+    await top(page, '[data-lp="loop"]', 150); await page.waitForTimeout(300); await page.screenshot({ path: `${O}/bp-loop.jpg`, quality: 92 });
+    await page.evaluate(() => (window as any).LP.groupWindow()); await win(page, "w-group");
+    await page.evaluate(() => (window as any).LP.loopWindow()); await win(page, "w-loop");
+    await page.evaluate(() => (window as any).LP.swarmWindow()); await win(page, "w-swarm");
+    await page.evaluate(() => (window as any).LP.copyLoop()); await win(page, "w-copy");
+    await ctx.close();
+  }
+  if (want("comp")) {
+    const { ctx, page } = await open(browser, draftSeed("cli" as any), "/compose/10000000-0000-4000-8000-0000000000b3", 1440, 1180);
+    await page.locator('[data-node-id="30000003-0000-4000-8000-000000000013"]').first().scrollIntoViewIfNeeded();
+    await page.locator('[data-node-id="30000003-0000-4000-8000-000000000013"]').first().click(); await page.waitForTimeout(1200);
+    await page.evaluate(() => (window as any).LP.composerProposal());
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${O}/comp-proposal.jpg`, quality: 92 });
+    await ctx.close();
+  }
+  if (want("mob")) {
+    const { ctx, page } = await open(browser, cli, "/b2/cli-typed-config#node-30000003-0000-4000-8000-000000000001", 390, 844);
+    await expand(page, [6]);
+    await page.evaluate(() => { const L = (window as any).LP; L.loop(); L.parallel(); });
+    await top(page, '[data-lp="parallel"]', 70); await page.waitForTimeout(400); await page.screenshot({ path: `${O}/mob-parallel.jpg`, quality: 92 });
+    await top(page, '[data-lp="loop"]', 70); await page.waitForTimeout(300); await page.screenshot({ path: `${O}/mob-loop.jpg`, quality: 92 });
+    await ctx.close();
+  }
+});

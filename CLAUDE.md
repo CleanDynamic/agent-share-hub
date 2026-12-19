@@ -86,3 +86,7 @@ The prompts **MC-00 to MC-15** are in `design/prompts/mc-series/`: `README.md` h
 ## TR series (the tile rule)
 
 The prompts **TR-00 to TR-12** are in `design/prompts/tr-series/`: `README.md` holds the order, the rules and what the series changes, and each prompt is `TR-nn-<name>.md`. When asked to run "TR-01", "tr 1" or similar, open the file with that number and follow it. The rule, decisions, stored shapes, words, pictures and the four research reports are in `design/reference/tile-rule/`. It runs after the SW series; the MC series' format and readers produce the kinds it defines.
+
+## LP series (loops, parallel sessions, planners and fan-out)
+
+The prompts **LP-00 to LP-13** are in `design/prompts/lp-series/`: `README.md` holds the order, the rules and what the series changes, and each prompt is `LP-nn-<name>.md`. When asked to run "LP-01", "lp 1" or similar, open the file with that number and follow it. The decisions, stored shape, words, pictures and research are in `design/reference/loops/`. It runs after AG-08 and TR-10.

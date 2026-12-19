@@ -16,6 +16,10 @@ Imported values keep their source line ("From the session log, 4 Nov"). A builde
 
 A piece an import could not place inside a step goes to the session with "Producing step not recorded"; the builder can move it into a step in review. No prompt or manual step is invented for it.
 
-## Part 4: tests
+## Part 4: by hand
+
+Wherever a builder pastes content (Text, a Command's output, Code), one tick: "I pasted only part of it". It sets `cut_by_source` with no count, shown as "Cut by the source · how much not known". A builder can add the count if they know it.
+
+## Part 5: tests
 
 A command whose output the source cut at 200 lines says so and Show all shows the 200; a file with two removed keys says "Secrets removed · 2"; an unplaced piece sits on the session and moves into a step without changing its id.
