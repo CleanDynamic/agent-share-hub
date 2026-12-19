@@ -15,6 +15,8 @@ Research 04, section 6, and research 06, the cross-server rows of section 2, are
 
 `public.source_reads (user_id, client_id, tool, source_ids, group_id, at)`, written by every list and get. Kept 90 days. Drafts shows "N reads today" and Manage shows a tool's reads. Reads per tool per hour are limited (reference README).
 
+**Take the shape from the walk, not from scratch.** MC-07's walk already serves read rows: `readRow` in `e2e/connector/support/connectorWorld.ts`, and the hub reads them in `readHub` (`src/lib/build/hub.ts`). Build the table from those rows: the same column names, types and meanings (`source_ids` an array of `import_sources` ids, `group_id` a `source_groups` id or null, `at` a timestamp). Any column this prompt has to add (an id, a kind of read, a count) is listed in `design/audits/mc/mc-08-before.md` with why, and added to `readRow` in the same commit, so the walk and the table never disagree.
+
 ## Part 3: guarding against one source steering another
 
 - No source text ever enters a tool description, the server instructions or a prompt template.

@@ -32,6 +32,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./fork", () => ({ forkBuild: mocks.forkBuild }));
 
+// MC-06 follow-up: no files private to a draft here; draftFiles.test.ts holds the guard.
+vi.mock("./draftFiles", () => ({ refusePrivateFiles: () => Promise.resolve() }));
+
 vi.mock("./builds", () => ({
   BUILD_COLUMNS: "id",
   getBuildHeader: mocks.getBuildHeader,

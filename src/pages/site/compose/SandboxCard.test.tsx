@@ -559,3 +559,23 @@ describe("F10 · closing Classification with changes", () => {
     expect(screen.queryByTestId("card-close-choice")).toBeNull();
   });
 });
+
+describe("MC-06 follow-up: the summary a connected tool wrote", () => {
+  it("says Written by Claude under it until the builder edits it", async () => {
+    live();
+    mount({ summaryWrittenBy: { tool: "Claude" } });
+    await screen.findByRole("dialog", { name: "Classification" });
+    fireEvent.click(row("Summary"));
+    expect(within(card()).getByTestId("written-by").textContent).toBe("Written by Claude");
+    fireEvent.change(screen.getByRole("textbox", { name: "Summary" }), { target: { value: "Finds it fast." } });
+    expect(within(card()).queryByTestId("written-by")).toBeNull();
+  });
+
+  it("says nothing when the builder wrote it", async () => {
+    live();
+    mount({ summaryWrittenBy: null });
+    await screen.findByRole("dialog", { name: "Classification" });
+    fireEvent.click(row("Summary"));
+    expect(within(card()).queryByTestId("written-by")).toBeNull();
+  });
+});

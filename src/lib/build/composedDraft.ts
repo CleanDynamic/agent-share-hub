@@ -48,6 +48,8 @@ export interface ComposedDraft {
   rebuilt: ComposedRebuilt[];
   /** The steps and pieces whose text the tool wrote itself. */
   aiWritten: string[];
+  /** The build's description is as the tool wrote it: shown "Written by <tool>" until the builder edits it. */
+  descriptionWritten: boolean;
   secrets: ComposedSecret[];
 }
 
@@ -66,6 +68,7 @@ interface ComposedRow {
   gaps: unknown;
   rebuilt: unknown;
   ai_written: unknown;
+  description_ai?: unknown;
   secrets: unknown;
 }
 
@@ -81,7 +84,7 @@ export interface ComposedClient {
 
 const db = (): ComposedClient => supabase as unknown as ComposedClient;
 
-const COLUMNS = "build_id, composed_by, composed_at, revision, source_ids, tools, counts, gaps, rebuilt, ai_written, secrets";
+const COLUMNS = "build_id, composed_by, composed_at, revision, source_ids, tools, counts, gaps, rebuilt, ai_written, description_ai, secrets";
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const str = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
@@ -109,6 +112,7 @@ export function composedOf(row: ComposedRow): ComposedDraft {
       return nodeId ? [{ nodeId, settled: settled === "kept" || settled === "removed" ? settled : null }] : [];
     }),
     aiWritten: list(row.ai_written).map(str).filter((id): id is string => id !== null),
+    descriptionWritten: row.description_ai === true,
     secrets: list(row.secrets).flatMap((s) => {
       const kind = str((s as { kind?: unknown } | null)?.kind);
       return kind ? [{ kind, count: num((s as { count?: unknown }).count) }] : [];

@@ -58,3 +58,8 @@ Supabase's OAuth 2.1 server keeps each user's consents itself (`auth.oauth_conse
 
 - The page treats the hub as live only when `source_groups` answers and `suggest_source_groups()` returns a number. A table read alone is not enough: the fake backends in older e2e specs answer every table with `[]`, and a missing function answers PGRST202 or 42883.
 - Connected tools are listed by last sent, then by when connected, to match picture 01.
+
+## Decided after the work
+
+- **Splitting and merging groups:** left out. No picture shows it and no prompt in the series plans it. A follow-up after MC-08, once the hub shows real groups.
+- **Read-log and permission rows:** MC-08 and MC-09 take the shape the walk's rows use (`readRow` and `perms` in `e2e/connector/support/connectorWorld.ts`) and list any field they add. Both prompts say so.
