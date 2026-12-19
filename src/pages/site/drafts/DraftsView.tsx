@@ -16,7 +16,7 @@
    dragging a file or a link over it does nothing. The pointer is never held in state while a drag runs: the row that is
    being dragged is the one piece of state, set once at the start. */
 
-import { useState, type CSSProperties, type DragEvent, type Ref } from "react";
+import { useState, type CSSProperties, type DragEvent, type ReactNode, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 
@@ -41,6 +41,7 @@ import {
 import type { DraftListItem } from "@/lib/build/drafts";
 import type { SessionSummary } from "@/lib/build/sessions";
 import type { SourceSummary, SourcesRead } from "@/lib/build/sources";
+import type { HubData, HubGroup, HubSource, HubState, HubTool, Scope } from "@/lib/build/hub";
 import { MENU_ITEM_CLASS, ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { TOUCH_MIN } from "@/lib/theme/density";
@@ -50,6 +51,8 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { DraftsPhone } from "./DraftsPhone";
+import { GroupsSection, KeptSection, ReadsSection, SourcesSection, ToolsSection } from "./HubSections";
+import { GroupPanel, ManagePanel } from "./HubPanels";
 import {
   ControlButton,
   DraftsHead,
@@ -117,6 +120,77 @@ export interface DraftsViewProps {
   sources?: SourcesRead;
   /** MC-05: delete a source (after the confirm). */
   onDeleteSource?: (source: SourceSummary) => void;
+  /** MC-07: the hub. Live once its migration is applied: then the page is the hub and Sessions gives way to Sources. */
+  hub?: HubState;
+  /** MC-07: Compose here: a new draft from the group's sources, through the intake path. */
+  onComposeGroup?: (group: HubGroup) => void;
+  /** MC-07: Send raw to a draft: the group's sources added to a draft the builder picks. */
+  onSendRawGroup?: (group: HubGroup, draft: DraftListItem) => void;
+  /** MC-07: "Not one build": a suggestion dismissed. */
+  onDismissGroup?: (group: HubGroup) => void;
+  /** MC-07: a tool's switch (MC-09's table, once it is there). */
+  onSwitch?: (tool: HubTool, key: Scope, on: boolean) => void;
+  /** MC-07: Disconnect: the block and the revoke. Its sources stay. */
+  onDisconnect?: (tool: HubTool) => void;
+}
+
+/** A source as the + menu reads it: its latest import, in no draft as far as the menu knows. */
+export const sourceAsSession = (source: HubSource): SessionSummary =>
+  ({ id: source.importId ?? source.id, draftIds: [], buildId: null, targetBuildId: null, firstPrompt: source.title, createdAt: source.createdAt }) as unknown as SessionSummary;
+
+/** MC-07: the hub's sections and its two panels, for either column layout. Which group or tool is open is held here. */
+export function useHubParts(props: DraftsViewProps, extra: { renderAdd?: (source: HubSource) => ReactNode; dragFor?: (source: HubSource) => { onStart: (event: DragEvent) => void; onEnd: () => void } | undefined }) {
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [toolId, setToolId] = useState<string | null>(null);
+  const hub = props.hub?.live ? (props.hub as HubData) : null;
+  if (!hub) return null;
+  const noop = () => undefined;
+  const group = hub.groups.find((g) => g.id === groupId) ?? null;
+  const tool = hub.tools.find((t) => t.clientId === toolId) ?? null;
+  const titles = new Map(props.drafts.map((d) => [d.id, d.title ?? ""]));
+  return {
+    groups: <GroupsSection hub={hub} now={props.now} onCompose={props.onComposeGroup ?? noop} onOpen={(g) => setGroupId(g.id)} />,
+    sources: <SourcesSection hub={hub} now={props.now} renderAdd={extra.renderAdd} dragFor={extra.dragFor} />,
+    tools: <ToolsSection hub={hub} now={props.now} onManage={(t) => setToolId(t.clientId)} onConnect={props.onConnect} />,
+    reads: hub.readsLive ? <ReadsSection hub={hub} now={props.now} /> : null,
+    kept: <KeptSection />,
+    panels: (
+      <>
+        <GroupPanel
+          hub={hub}
+          group={group}
+          drafts={props.drafts}
+          now={props.now}
+          onClose={() => setGroupId(null)}
+          onCompose={(g) => {
+            setGroupId(null);
+            props.onComposeGroup?.(g);
+          }}
+          onSendRaw={(g, d) => {
+            setGroupId(null);
+            props.onSendRawGroup?.(g, d);
+          }}
+          onDismiss={(g) => {
+            setGroupId(null);
+            props.onDismissGroup?.(g);
+          }}
+        />
+        <ManagePanel
+          ConfirmDialog={ConfirmDialog}
+          hub={hub}
+          tool={tool}
+          now={props.now}
+          draftTitles={titles}
+          onClose={() => setToolId(null)}
+          onSwitch={props.onSwitch ?? noop}
+          onDisconnect={(t) => {
+            setToolId(null);
+            props.onDisconnect?.(t);
+          }}
+        />
+      </>
+    ),
+  };
 }
 
 /* ── The drafts ── */
@@ -444,7 +518,8 @@ function Connections({ tools, onConnect }: { tools: ReturnType<typeof connectedT
 
 const list: CSSProperties = { margin: 0, padding: 0 };
 
-function DraftsDesktop({
+function DraftsDesktop(props: DraftsViewProps) {
+  const {
   now,
   draftsRead,
   sessionsRead,
@@ -458,7 +533,7 @@ function DraftsDesktop({
   emptyDrafts,
   sources,
   onDeleteSource,
-}: DraftsViewProps) {
+  } = props;
   const phone = useIsPhone();
   const [confirmingEmpty, setConfirmingEmpty] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -604,6 +679,39 @@ function DraftsDesktop({
 
   const tools = sessionsShown ? connectedTools(sessions, now) : [];
 
+  /* MC-07: a source joins a draft as its session did: through its + menu, or dragged onto a draft. */
+  const hubParts = useHubParts(props, {
+    renderAdd: (source) => {
+      const session = sourceAsSession(source);
+      return <AddMenu session={session} items={menuItems(session, drafts)} phone={phone} onPick={pick(session)} />;
+    },
+    dragFor: canDrag
+      ? (source) => ({ onStart: dragStart(sourceAsSession(source)), onEnd: () => setDragging(null) })
+      : undefined,
+  });
+
+  if (hubParts) {
+    return (
+      <>
+        <DraftsLayout
+          head={<DraftsHead fact={draftsShown ? draftsMeta(drafts.length) : null} />}
+          draftsSection={draftsSection}
+          sessionsSection={null}
+          connectionsSection={null}
+          hubMain={[hubParts.groups, hubParts.sources]}
+          hubSide={
+            <>
+              {hubParts.tools}
+              {hubParts.reads}
+              {hubParts.kept}
+            </>
+          }
+        />
+        {hubParts.panels}
+      </>
+    );
+  }
+
   return (
     <DraftsLayout
       head={<DraftsHead fact={draftsShown ? draftsMeta(drafts.length) : null} />}
@@ -617,7 +725,7 @@ function DraftsDesktop({
 
 /** Below 768 the page is the phone's (`DraftsPhone`); from 768 up it is the two panels, unchanged. */
 export function DraftsView(props: DraftsViewProps) {
-  return useIsPhone() ? <DraftsPhone {...props} ConfirmDialog={ConfirmDialog} /> : <DraftsDesktop {...props} />;
+  return useIsPhone() ? <DraftsPhone {...props} ConfirmDialog={ConfirmDialog} useHub={useHubParts} /> : <DraftsDesktop {...props} />;
 }
 
 export default DraftsView;

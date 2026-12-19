@@ -38,6 +38,7 @@ import { librarySessionsKey, useLibrarySessions } from "@/hooks/useLibrarySessio
 import { listDraftFirstPrompts, listDraftTopics, listDraftsWithSessions, listEmptyDraftIds, removeEmptyDrafts, type DraftListItem } from "@/lib/build/drafts";
 import { attachSession } from "@/lib/build/sessions";
 import { deleteSource, listSources, type SourceSummary } from "@/lib/build/sources";
+import { disconnectTool, dismissGroup, readHub, setPermission, type HubData, type HubGroup, type HubTool, type Scope } from "@/lib/build/hub";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { shownState } from "@/components/pagestate/pageStateModel";
 
@@ -90,6 +91,14 @@ export function DraftsPage() {
     enabled: userId !== null,
     staleTime: STALE_MS,
   });
+  /* MC-07: the hub: connected tools, groups, every source, reads. Until its migration is applied the read says
+     `live: false` and the page is as it was. */
+  const hubQuery = useQuery({
+    queryKey: ["build", "readHub", userId],
+    queryFn: () => readHub(userId),
+    enabled: userId !== null,
+    staleTime: STALE_MS,
+  });
   const [sessionsAnchor, sessionsOnScreen] = useOnScreen<HTMLSpanElement>();
   /* CA-12: every finished session, newest first, in pages of 100. Waiting, in a draft, in several, or expired: none is
      hidden and none expires, so there is no second list of "already in a build". */
@@ -104,6 +113,7 @@ export function DraftsPage() {
         qc.invalidateQueries({ queryKey: ["build", "listBuildSessions"] }),
         qc.invalidateQueries({ queryKey: ["build", "countDraftBuilds"] }),
         qc.invalidateQueries({ queryKey: ["build", "listSources"] }),
+        qc.invalidateQueries({ queryKey: ["build", "readHub"] }),
       ]),
     [qc],
   );
@@ -172,6 +182,102 @@ export function DraftsPage() {
     [userId, refresh],
   );
 
+  const hub = hubQuery.data?.live ? (hubQuery.data as HubData) : null;
+
+  /** The group's sources, oldest first, that can join a draft (each through its latest import). */
+  const groupImports = useCallback(
+    (group: HubGroup) => group.sourceIds.map((id) => hub?.sources.find((s) => s.id === id)?.importId).filter((id): id is string => Boolean(id)),
+    [hub],
+  );
+
+  /* MC-07: Compose here: a new draft from the group's sources, each materialised by the intake path (attachSession). */
+  const composeGroup = useCallback(
+    async (group: HubGroup) => {
+      const imports = groupImports(group);
+      if (imports.length === 0) {
+        failed("These sources have nothing to add to a draft yet.");
+        return;
+      }
+      try {
+        const id = await attachSession(imports[0], { kind: "new" });
+        for (const importId of imports.slice(1)) await attachSession(importId, { kind: "existing", buildId: id });
+        void refresh();
+        navigate(`/compose/${id}`);
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] compose group failed", error);
+        void refresh();
+        failed("Couldn't start a draft from those sources. Try again.");
+      }
+    },
+    [groupImports, navigate, refresh],
+  );
+
+  /* MC-07: Send raw to a draft: each source added, unchanged, to the draft the builder picked. */
+  const sendGroupRaw = useCallback(
+    async (group: HubGroup, draft: Pick<DraftListItem, "id" | "title">) => {
+      const imports = groupImports(group);
+      try {
+        for (const importId of imports) await attachSession(importId, { kind: "existing", buildId: draft.id });
+        void refresh();
+        toast(`Added ${imports.length === 1 ? "1 source" : `${imports.length} sources`} to ${draftTitle(draft.title)}.`);
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] send group raw failed", error);
+        void refresh();
+        failed("Couldn't add those sources. Try again.");
+      }
+    },
+    [groupImports, refresh],
+  );
+
+  const notOneBuild = useCallback(
+    async (group: HubGroup) => {
+      try {
+        await dismissGroup(group.id);
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] dismissGroup failed", error);
+        failed("Couldn't change that. Try again.");
+      } finally {
+        void refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const switchTool = useCallback(
+    async (tool: HubTool, key: Scope, on: boolean) => {
+      if (!userId) return;
+      try {
+        await setPermission(userId, tool.clientId, tool.permissions, key, on);
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] setPermission failed", error);
+        failed("Couldn't change that switch. Try again.");
+      } finally {
+        void refresh();
+      }
+    },
+    [userId, refresh],
+  );
+
+  const disconnect = useCallback(
+    async (tool: HubTool) => {
+      try {
+        await disconnectTool(tool.clientId);
+        toast(`${tool.name} is disconnected. What it sent stays in your Sources.`);
+      } catch (error) {
+        // eslint-disable-next-line no-console -- a deliberate, structured log, as the page's other writes
+        console.error("[Drafts] disconnectTool failed", error);
+        failed(`Couldn't disconnect ${tool.name}. Try again.`);
+      } finally {
+        void refresh();
+      }
+    },
+    [refresh],
+  );
+
   /* G1: a read that never answers fails at READ_TIMEOUT_MS by itself, so the page keeps no timer of its own. */
   const draftsLoading = shownState([draftsQuery]) === "loading";
   usePageReady("drafts", !draftsLoading);
@@ -194,6 +300,12 @@ export function DraftsPage() {
           onConnect={connector.open}
           sources={sourcesQuery.data}
           onDeleteSource={(source) => void removeSource(source)}
+          hub={hubQuery.data}
+          onComposeGroup={(group) => void composeGroup(group)}
+          onSendRawGroup={(group, draft) => void sendGroupRaw(group, draft)}
+          onDismissGroup={(group) => void notOneBuild(group)}
+          onSwitch={(tool, key, on) => void switchTool(tool, key, on)}
+          onDisconnect={(tool) => void disconnect(tool)}
           emptyDrafts={emptyQuery.data && emptyQuery.data.length > 0 ? { count: emptyQuery.data.length, onRemove: () => void removeEmpty() } : undefined}
         />
       </PageArrival>

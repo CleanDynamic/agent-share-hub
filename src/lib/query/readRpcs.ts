@@ -41,4 +41,5 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "set_notification_preference",
   "settle_composed_rebuilt",
   "soft_delete_primitive_comment",
+  "suggest_source_groups",
 ]);
