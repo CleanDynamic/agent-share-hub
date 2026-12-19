@@ -62,12 +62,12 @@ describe("Link a step", () => {
     expect(options.map((option) => option.getAttribute("data-ref-option"))).toEqual(["node:p2", "node:t4", "node:a42"]);
   });
 
-  it("links the grid to the chosen step, reads Linked to step, and Not linked clears it", async () => {
+  it("links the grid to the chosen step, reads Linked to Step, and Not linked clears it", async () => {
     const { editor } = await mountWith(grid(null, pic("a")));
     fireEvent.click(within(links()).getByRole("button", { name: "Link a step" }));
     fireEvent.click(screen.getByRole("option", { name: /Build agent/ }));
     expect(gridAttrs(editor).step).toBe("node:a42");
-    const button = within(links()).getByRole("button", { name: "Linked to step 4.2 Build agent" });
+    const button = within(links()).getByRole("button", { name: "Linked to Step 4.2 · Build agent" });
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("option", { name: "Not linked" }));
     expect(gridAttrs(editor).step).toBeNull();
@@ -120,9 +120,9 @@ describe("the readers' line", () => {
     return { onGo, ...render(provider ? <PostRefsProvider value={{ lookup: LOOKUP, onGo }}>{tree}</PostRefsProvider> : tree) };
   };
 
-  it("says From step 4.2 Build agent under the grid, linked to the step on the build page", () => {
+  it("says From Step 4.2 · Build agent under the grid, linked to the step on the build page", () => {
     const { onGo } = body("node:a42");
-    const link = screen.getByRole("link", { name: "From step 4.2 Build agent" });
+    const link = screen.getByRole("link", { name: "From Step 4.2 · Build agent" });
     expect(link.getAttribute("href")).toBe("#node-a42");
     expect(link.querySelector("svg")?.getAttribute("width")).toBe("15");
     fireEvent.click(link);
@@ -131,9 +131,9 @@ describe("the readers' line", () => {
 
   it("is not drawn when the step is gone, nor on a Gallery card (no provider)", () => {
     body("node:gone");
-    expect(screen.queryByText(/From step/)).toBeNull();
+    expect(screen.queryByText(/From Step/)).toBeNull();
     cleanup();
     body("node:a42", false);
-    expect(screen.queryByText(/From step/)).toBeNull();
+    expect(screen.queryByText(/From Step/)).toBeNull();
   });
 });

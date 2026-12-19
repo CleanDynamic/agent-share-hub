@@ -69,6 +69,21 @@ export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessio
 }
 
 /**
+ * LC-06 (R1, R3): a session's window is headed as a step's is: the eyebrow "Session 4", the title the session's own ("Build and
+ * deploy"), the place line its harness and date. An untitled session keeps "Session 4 · Claude Code" as its title, and its place
+ * line then says the date alone, because the title already names the harness.
+ */
+export function sessionWindowTitle(group: Pick<SessionGroup, "number" | "tool" | "title">): string {
+  const own = group.title?.trim();
+  return own || [WINDOW_PLACE_COPY.session(group.number), group.tool].filter(Boolean).join(" · ");
+}
+
+export function sessionWindowPlace(group: Pick<SessionGroup, "tool" | "title" | "startedAt" | "kind" | "sessionId">): string {
+  const harness = group.title?.trim() ? group.tool : null;
+  return [harness, groupKind(group) === "legacy" ? null : placeDate(group.startedAt)].filter(Boolean).join(" · ");
+}
+
+/**
  * LC-05 (R1): what the place line says, for the window's `SaidAboveContext`: the harness and the date, exactly when
  * `windowPlaceLineOf` draws them. A line inside the window that says either again ("Sent from · A harness · Claude Code", a
  * Harness or Date fact) is then left out. Nothing when the step sits in no session (R2).

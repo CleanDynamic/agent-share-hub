@@ -10,9 +10,10 @@ import { gridStepOf, type ThreadBlock, type ThreadDoc } from "./thread";
 /** Every sentence the row under the grid, and the readers' line, say. */
 export const GRID_LINKS_COPY = {
   link: "Link a step",
-  linked: (entry: Pick<RefEntry, "number" | "title">) => `Linked to step ${stepName(entry)}`,
+  /** LC-06 (R3): the step is named as everywhere else, "Step 9 · Deploy". */
+  linked: (entry: Pick<RefEntry, "number" | "title">) => `Linked to ${stepRefName(entry)}`,
   notLinked: "Not linked",
-  from: (entry: Pick<RefEntry, "number" | "title">) => `From step ${stepName(entry)}`,
+  from: (entry: Pick<RefEntry, "number" | "title">) => `From ${stepRefName(entry)}`,
   describe: "Add description",
   describeMany: "Add descriptions",
   described: "Description added",
@@ -21,6 +22,12 @@ export const GRID_LINKS_COPY = {
 /** "4.2 Build agent". */
 export function stepName(entry: Pick<RefEntry, "number" | "title">): string {
   return `${entry.number} ${entry.title}`.trim();
+}
+
+/** LC-06 (R3): "Step 9 · Deploy", or "Step 4.2 · Build agent" for an item; "Step 9" when it has no title. */
+export function stepRefName(entry: Pick<RefEntry, "number" | "title">): string {
+  const title = entry.title.trim();
+  return title ? `Step ${entry.number} · ${title}` : `Step ${entry.number}`;
 }
 
 /** The picker's groups with only the build's tiles: a picture comes from a step, not a whole session. */

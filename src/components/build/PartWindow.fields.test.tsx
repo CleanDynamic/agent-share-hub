@@ -103,7 +103,7 @@ describe("the credit and the footer", () => {
 describe("the session window", () => {
   const nodes = [node({ id: "p1", position: 1, payload: { text: "One", session: "typed-a" } }), node({ id: "p2", position: 2, payload: { text: "Two", session: "typed-a" } })];
 
-  it("has Comment on this session, Rebuild from here and the comment count with its facts", async () => {
+  it("has Comment on this session, Rebuild from here and the comment count, once, in its footer (LC-06)", async () => {
     const steps = buildSteps(nodes);
     const groups = sessionGroups(steps, [], {}, { "typed-a": { tool: "claude-code", date: "2026-10-12" } });
     listComments.mockResolvedValue({ comments: [], rows: [comment("c1", "p1"), comment("c2", "p2")], nextAfter: null });
@@ -116,8 +116,9 @@ describe("the session window", () => {
         </StepWindowKitProvider>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("session-comment-count").textContent).toBe("2 comments"));
     const footer = screen.getByTestId("modal-footer");
+    await waitFor(() => expect(within(footer).getByTestId("window-comment-count").textContent).toBe("2 comments"));
+    expect(screen.queryByTestId("session-comment-count")).toBeNull();
     fireEvent.click(within(footer).getByRole("button", { name: "Rebuild from here" }));
     expect(kit.onRebuild).toHaveBeenCalledWith(key);
     expect(within(footer).queryByRole("button", { name: "Suggest an edit" })).toBeNull();

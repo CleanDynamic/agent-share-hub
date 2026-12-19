@@ -94,7 +94,7 @@ import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
 import { usedFooter } from "@/lib/build/useThis";
-import { checkHistoryLine, checkStatus, isUntitled, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, untitledName, untitledWords, withSentWith } from "@/lib/build/graph";
+import { checkHistoryLine, checkStatus, isUntitled, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, resultTitleSaysIt, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, untitledName, untitledWords, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
 import { ATTACHMENT_SIZE, AttachmentItem } from "@/components/build/AttachmentStrip";
@@ -2534,8 +2534,22 @@ function PendingAddCard({ kind }: { kind: PendingAdd }) {
   );
 }
 
+/** LC-06: the result's footer: "From Step 9" on the left, its one action ("Open site") on the right. */
+export const RESULT_CARD_COPY = {
+  from: (number: string) => `From ${stepLabel(number)}`,
+} as const;
+
+/**
+ * LC-06 (R1): the result is said once. The eyebrow is "Result · <kind>", the title the result itself (its address, file or table
+ * name) and, when the title is its address, the title is the link to it: the link row under it, which said the address and the
+ * kind again, is left out. A title in the maker's own words keeps the row (R2).
+ */
 function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { result: ListResult; selected: boolean; ringed?: boolean; onSelect: (id: string) => void; onEdit?: (id: string) => void }) {
   const focus = useItemRing(result.id);
+  const titled = resultTitleSaysIt(result.title, result.facts);
+  const address = titled ? result.facts.link : null;
+  const titleStyle: CSSProperties = { ...text(textStep.body, 500, t.text), ...ellipsis };
+  const link = useInteractive<HTMLAnchorElement>();
   return (
     <div
       data-testid="result-card"
@@ -2563,13 +2577,29 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
         <span data-testid="result-eyebrow" style={{ ...text(textStep.meta, 400, t.label), ...ellipsis }}>
           {resultTypeLine(result.facts)}
         </span>
-        <span title={result.title} style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>
-          {result.title}
-        </span>
-        <ResultTileBody facts={result.facts} />
+        {address ? (
+          <a
+            data-testid="result-title-link"
+            href={address.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={result.title}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            {...link.handlers}
+            style={{ ...titleStyle, alignSelf: "flex-start", maxWidth: "100%", borderRadius: 4, textDecoration: link.state.hovered ? "underline" : "none", textUnderlineOffset: 3, outline: "none", ...ring(link.state.focusVisible) }}
+          >
+            {result.title}
+          </a>
+        ) : (
+          <span title={result.title} style={titleStyle}>
+            {result.title}
+          </span>
+        )}
+        <ResultTileBody facts={result.facts} titled={titled} />
         {/* UX-02 P5: a result has no menu: its one link opens its window, where it is read and changed. */}
         <TileFooter
-          facts={result.from ? [`From ${stepLabel(result.from)}`] : [resultHolds(result.facts) ? result.holds : null]}
+          facts={result.from ? [RESULT_CARD_COPY.from(result.from)] : [resultHolds(result.facts) ? result.holds : null]}
           link={
             onEdit ? (
               <TextButton

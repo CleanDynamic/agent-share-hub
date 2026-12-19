@@ -336,7 +336,7 @@ function SiteIcon({ host, size = 20 }: { host: string; size?: number }) {
 }
 
 /** What a result holds, the thing itself: a link as a card, up to 4 thumbnails, a file, or a model. Nothing yet reads "Nothing added yet". */
-export function ResultTileBody({ facts, indent = 0 }: { facts: ResultFacts; indent?: number }) {
+export function ResultTileBody({ facts, indent = 0, titled = false }: { facts: ResultFacts; indent?: number; /** LC-06 (R1): the title above is the result itself (`resultTitleSaysIt`), so its address or name is not drawn again. */ titled?: boolean }) {
   const wrap: CSSProperties = { display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 };
   if (!resultHolds(facts)) {
     return (
@@ -357,13 +357,13 @@ export function ResultTileBody({ facts, indent = 0 }: { facts: ResultFacts; inde
         ) : null}
         {detail.kind === "audio" ? (
           <div data-testid="result-audio" style={{ display: "flex", alignItems: "baseline", gap: space[2], minWidth: 0 }}>
-            <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{detail.name}</span>
+            {titled ? null : <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{detail.name}</span>}
             {detail.seconds ? <span style={{ ...text(textStep.meta, 400, t.label), fontFamily: DM_MONO, ...tnum }}>{durationOf(detail.seconds)}</span> : null}
           </div>
         ) : null}
         {detail.kind === "table" ? (
           <div data-testid="result-table" style={{ display: "flex", alignItems: "baseline", gap: space[2], minWidth: 0 }}>
-            <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{detail.name ?? TILE_COPY.pastedCsv}</span>
+            {titled ? null : <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{detail.name ?? TILE_COPY.pastedCsv}</span>}
             {detail.columns ? <Quiet>{`${detail.columns} columns`}</Quiet> : null}
           </div>
         ) : null}
@@ -407,6 +407,8 @@ export function ResultTileBody({ facts, indent = 0 }: { facts: ResultFacts; inde
     );
   }
   if (facts.link) {
+    /* LC-06 (R1): the title is the address and the eyebrow the kind ("Result · Deployed app"), so the link row would say both again. */
+    if (titled) return null;
     const { link } = facts;
     return (
       <div data-testid="result-tile" style={wrap}>
@@ -449,7 +451,7 @@ export function ResultTileBody({ facts, indent = 0 }: { facts: ResultFacts; inde
         <div data-testid="result-file" style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
           <FileMark kind={file.kind} />
           <span style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
-            <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{file.name}</span>
+            {titled ? null : <span style={{ ...text(textStep.body, 500, t.text), ...ellipsis }}>{file.name}</span>}
             <Quiet>{[FILE_WORD[file.kind], size].filter(Boolean).join(" · ")}</Quiet>
           </span>
         </div>
