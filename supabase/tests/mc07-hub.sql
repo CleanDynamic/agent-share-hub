@@ -233,7 +233,9 @@ SELECT pg_temp.check(pg_temp.state(format('INSERT INTO public.source_groups (use
 SELECT pg_temp.check(pg_temp.touched('DELETE FROM public.source_group_members') = 0
                      AND pg_temp.touched('UPDATE public.source_groups SET dismissed_at = now()') = 0,
   '7 ... nor remove a member or dismiss a group');
-SELECT pg_temp.check((SELECT count(*) FROM public.source_groups) > 0, '7 ... it can read its builder''s groups');
+-- Since MC-08 a connected tool reads groups only with Read your Sources (sources:read on its token).
+SELECT set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"scope": "sources:read"}')::text, true);
+SELECT pg_temp.check((SELECT count(*) FROM public.source_groups) > 0, '7 ... with Read your Sources it can read its builder''s groups');
 RESET ROLE;
 INSERT INTO public.blocked_grants (user_id, client_id, blocked_at) SELECT a, 'claude-client', now() + interval '1 minute' FROM ids;
 SET ROLE authenticated;

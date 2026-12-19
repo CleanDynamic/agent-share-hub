@@ -191,9 +191,16 @@ function sourceRow(source: SampleSource) {
   };
 }
 
-/** One read in the shape MC-08 names, at `at`, of `sources` (by title) or of the group list. */
-function readRow(tool: ToolName, at: string, titles: string[], group: GroupKey | null) {
+/** Which read it was (MC-08's `source_reads.kind`): a list of drafts and groups, a list of sources, or one source. */
+type ReadKind = "list_my_work" | "list_sources" | "get_source";
+
+/** One read as MC-08's `source_reads` row, at `at`, of `sources` (by title) or of the group list. `id` and `kind` are the
+ * two columns MC-08 added (design/audits/mc/mc-08-before.md). */
+function readRow(n: number, tool: ToolName, at: string, titles: string[], group: GroupKey | null) {
+  const kind: ReadKind = titles.length === 0 ? "list_my_work" : titles.length === 1 && !group ? "get_source" : "list_sources";
   return {
+    id: `6c000000-0000-4000-8000-0000000008${String(n).padStart(2, "0")}`,
+    kind,
     user_id: MEMBER.id,
     client_id: CLIENT_IDS[tool],
     tool,
@@ -218,11 +225,11 @@ function hubSeed(): Record<string, unknown[]> {
     source_groups: GROUPS.map((g, i) => ({ id: GROUP_IDS[g.key], user_id: MEMBER.id, name: g.name, origin: "suggested", reasons: GROUP_REASONS[g.key], dismissed_at: null, updated_at: `2026-12-18T1${4 - i}:00:00Z` })),
     source_group_members: SOURCES.filter((s) => s.group).map((s) => ({ group_id: GROUP_IDS[s.group as GroupKey], source_id: s.id, user_id: MEMBER.id })),
     source_reads: [
-      readRow("Claude", "2026-12-18T14:02:00Z", ["Build the IHT calculator engine", "Fix the residence band taper", "Gift timeline chart"], "iht"),
-      readRow("Claude Code", "2026-12-18T11:40:00Z", ["Fix the residence band taper"], null),
-      readRow("Claude", "2026-12-16T09:12:00Z", ["Invoice fields to extract"], null),
-      readRow("Claude", "2026-12-15T10:20:00Z", [], null),
-      readRow("Claude", "2026-12-14T16:05:00Z", ["Rules notes"], null),
+      readRow(1, "Claude", "2026-12-18T14:02:00Z", ["Build the IHT calculator engine", "Fix the residence band taper", "Gift timeline chart"], "iht"),
+      readRow(2, "Claude Code", "2026-12-18T11:40:00Z", ["Fix the residence band taper"], null),
+      readRow(3, "Claude", "2026-12-16T09:12:00Z", ["Invoice fields to extract"], null),
+      readRow(4, "Claude", "2026-12-15T10:20:00Z", [], null),
+      readRow(5, "Claude", "2026-12-14T16:05:00Z", ["Rules notes"], null),
     ],
     connector_permissions: TOOLS.map(perms),
     blocked_grants: [],
