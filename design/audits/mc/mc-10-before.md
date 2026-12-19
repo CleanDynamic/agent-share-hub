@@ -28,7 +28,7 @@ Branch `claude/elegant-archimedes-ucpspm` (the session's branch stands in for `m
 
 ### Baseline
 
-- vitest: recorded under Checks run. Deno is not installed in this container, so the Deno suites under `supabase/functions/` are not run here; nothing in them changes.
+- vitest: 19 tests already fail on main (listed under Checks run). Deno is not installed in this container, so the Deno suites under `supabase/functions/` are not run here; nothing in them changes.
 
 ## Plan
 
@@ -36,3 +36,58 @@ Branch `claude/elegant-archimedes-ucpspm` (the session's branch stands in for `m
 - Part 2: what it never does: reads confined to the harness's session folder and folders the builder names; bundles only the picked session and its own companions; no subprocess, network or evaluation in the script; writes only to the bundle folder; nothing written when redaction fails -> verified by: the same test file.
 - Part 3: per harness: Claude Code (log, `subagents/`, `tool-results/`, file history on request), Codex (rollout), Gemini CLI (JSON and JSONL sessions); Cursor gets the skill and command with its export, marked unverified -> verified by: fixture homes for the three readers.
 - Part 4: tests: synthetic fixtures with fake secrets split across lines, built at run time; list, bundle, redact; the copy matches the server on every shared case; no bundle entry outside the chosen session -> verified by: vitest.
+
+## After the work
+
+### Done
+
+- `integrations/openbuilds-plugin/`, one package for three harnesses: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json` and `gemini-extension.json`, all named `openbuilds` at 1.0.0. `claude plugin validate` passes.
+- One skill, `skills/openbuilds/SKILL.md`: `openbuilds_whoami`, then `openbuilds_get_build_format` first; find the sessions for the work the builder names; let them pick; bundle; tell them the secrets removed as counts; ask; send raw, composed or both as they say; quote prompts from the logs, mark `rebuilt` ones, list gaps, screenshots where the harness can run the result. Its never list is Part 2's.
+- `/openbuilds share | find | compose`: `commands/openbuilds.md` (Claude Code, `$ARGUMENTS`, `${CLAUDE_PLUGIN_ROOT}`), `commands/openbuilds.toml` (Gemini CLI, `{{args}}`), `cursor/openbuilds.md`. Codex has no commands (custom prompts are deprecated); the skill is its command.
+- `openbuilds-local.mjs`, Node 18+, no dependencies: `list` (tool, project, first prompt with secrets removed, date, length; never content) and `bundle` (the named session, its own companions, secrets removed, a manifest with the `begin_import` values and each entry's size, media type and SHA-256, and the log cut into the connector's chunks and sends).
+- `build.mjs` copies `_shared/secrets/kinds.ts`, `_shared/redact/index.ts` and three constants into the script, with Node's own type stripper. `--check` reports a stale copy.
+- Redaction on decoded values: JSONL by line and JSON whole, each value read with its key, JSON inside a string (Codex's function-call arguments) decoded too and re-encoded only when something was removed. A last scan, decoded the same way and including keys, stops the bundle if anything is left. Binary files and files over 20 MiB are listed as left out.
+- Confinement: reads only the harness's session folder (and Claude Code's `file-history/<session>/`, only with `--with-file-history`) and files named with `--include` inside folders named with `--repo`; links are resolved and refused when they lead out; a path written in a log is never followed. The bundle is written to a staging folder and moved into place; it may not land inside a harness's folder.
+- Tested against this container's own Claude Code session (2.1.353): 16 files, the log and 15 subagent files, one database URL removed, six sends. Nothing sent.
+
+### Differences from the prompt
+
+- Branch `claude/elegant-archimedes-ucpspm`, not `mc-10-plugin`.
+- "Sent with `upload_files` and `begin_import`": `upload_files` attaches files to a composed draft (it needs a `draft_id`), so the skill sends the session log raw through `begin_import`, `append_chunk` and `finish_import`, and the companions with `upload_files` only when it composes a draft. MC-11 lets a raw send carry the bundle.
+- The script ships its scanner inside itself, between marker lines, rather than as a separate copied file, so the plugin is one script as the prompt says. The copy includes `_shared/secrets/kinds.ts`, which `_shared/redact` imports (FX-03).
+- `client` is `unknown` for Codex and Gemini CLI: `KNOWN_CLIENTS` has neither. MC-11 can add them.
+- File history is left out unless the builder asks (`--with-file-history`), because it holds whole files (research 03, section 4: ask separately before sending file contents).
+- Cursor: its documentation could not be read (every page answered 308 to docs.grok.com, not followed). It gets the skill and the command as plain Markdown, marked unverified, and the script does not read its storage.
+- The Codex manifest leaves out `interface`, which Codex requires for listing; its fields were read only as a summary. No licence is named in any manifest: that is the owner's choice.
+- No walk frame: MC-10 changes no page.
+
+### Questions
+
+- **The install line on /connect.** `PLUGIN_INSTALL_COMMAND` is `claude plugin install openbuilds`. Claude Code's documented forms are `claude plugin install openbuilds@<marketplace>` after `claude plugin marketplace add <source>`, or `claude plugin install openbuilds --marketplace <source>`. Left unchanged until Miles chooses where the plugin is published; the line should then name that marketplace.
+- **Where to publish, and what each asks for:**
+  - Claude Code: a marketplace repository with `.claude-plugin/marketplace.json` (`name`, `owner.name`, `plugins[]` with `name` and `source`); a square PNG icon, 512 to 2048 px (the validator's one warning); listing in Anthropic's directory goes through its developer portal, which runs a safety scan and policy review.
+  - Codex: a marketplace at `.agents/plugins/marketplace.json` (or `.claude-plugin/marketplace.json`), each entry with `policy.installation`, `policy.authentication` and `category`; for OpenAI's directory, the manifest's `interface` (display name, short and long description, developer name, category, capabilities, website, support, privacy and terms URLs, icon and logo). Plugins with hooks cannot be submitted; this one has none.
+  - Gemini CLI: installable from the GitHub URL as it is. Its documentation says it was replaced by Antigravity CLI on 18 June 2026; whether to carry an Antigravity version is open.
+  - Cursor: unknown until its documentation can be read.
+- Gemini CLI expects an extension's name to match its folder; here the folder is `openbuilds-plugin` and the name `openbuilds`. An install copies it under its name; if Miles wants them equal in the repository, the folder can be renamed.
+
+### Dead code seen
+
+- None.
+
+### Migrations written
+
+- None.
+
+### Checks run
+
+- `src/test/openbuildsPlugin.test.ts`: 85 passed (the copy is current; constants equal; every shared case through the copy and the server, equal; list, filters and roots; bundles for each harness; confinement; redaction failure; the script's imports; the package).
+- `node integrations/openbuilds-plugin/build.mjs --check`: current.
+- `claude plugin validate ./integrations/openbuilds-plugin`: passed, one warning (no icon).
+- `eslint` on the new files: clean. `tsc -p tsconfig.app.json --noEmit`: clean.
+- Full vitest: 19 tests fail in 13 files (storage list, read RPCs, notification prefs, copy rules, type size, window shell, feed budgets, reader sessions, Sandbox Add, gallery, UX-10 migration, sitemap, words out). The same 19 fail on main at `3fc4713` when those files are run alone; none touches this work. In the full run five more timed out under load and passed alone.
+- Deno is not installed here; no Deno file changed.
+
+### Pictures
+
+- None: MC-10 changes no page.
