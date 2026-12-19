@@ -30,6 +30,8 @@
 // =============================================================================
 
 import type { Envelope, ParseOptions } from "./envelope.ts";
+import { entryText, mainEntry, textBundle } from "./bundle.ts";
+import type { SourceBundle } from "./bundle.ts";
 
 // -----------------------------------------------------------------------------
 // The file
@@ -45,11 +47,29 @@ import type { Envelope, ParseOptions } from "./envelope.ts";
 export interface IntakeFile {
   text: string;
   name?: string | null;
+  /**
+   * MC-11: the bundle this file is the main entry of, when it came as one (a
+   * session log with its companions). `text` is that main entry's text, so a
+   * reader that never asks reads exactly what it read before. A reader that
+   * wants a companion looks it up by name in here and nowhere else.
+   */
+  bundle?: SourceBundle | null;
 }
 
 /** Wraps a raw string, for the common case where there is no filename. */
 export function intakeFile(text: string, name: string | null = null): IntakeFile {
   return { text, name };
+}
+
+/** MC-11: the bundle a file belongs to; a file that came as a string is a one-entry bundle. */
+export function bundleOf(file: IntakeFile): SourceBundle {
+  return file.bundle ?? textBundle(file.text, file.name ?? null);
+}
+
+/** MC-11: a bundle as the file a reader is given: its main entry's text, its name, and the bundle beside it. */
+export function fileOfBundle(bundle: SourceBundle): IntakeFile {
+  const main = mainEntry(bundle);
+  return { text: main ? entryText(main) : "", name: main?.name ?? null, bundle };
 }
 
 // -----------------------------------------------------------------------------
@@ -177,6 +197,52 @@ export interface ReaderResult<
    * revision. Absent when the source has none. Never shown and never returned by a tool.
    */
   source_session_id?: string | null;
+  /**
+   * MC-11: what the reader knows it could not read, and why it placed things
+   * where it did. Absent from readers that do not say. Every line is the
+   * reader's own words with counts, never text from the source.
+   */
+  reading?: ReaderReading;
+}
+
+/**
+ * MC-11: the reader's account of a parse, beside the outcome. The 0 to 1
+ * confidence stays for routing only; these say what a builder needs to know.
+ *
+ *   known_losses        codes for what the source holds that the reader did not
+ *                       carry over, or that the source itself left out
+ *                       ("unknown_record_type", "output_cut_by_source")
+ *   recognition         how the source was recognised ("Claude Code saved
+ *                       transcript, version 2.1.353, 42 records")
+ *   missing_references  companions a record names that the bundle does not hold
+ *                       ("1 subagent log named but not supplied")
+ *   grouping_doubts     where placement was a judgement ("3 commands with no
+ *                       prompt before them: Producing step not recorded")
+ */
+export interface ReaderReading {
+  known_losses: KnownLoss[];
+  recognition: string[];
+  missing_references: string[];
+  grouping_doubts: string[];
+}
+
+/** One kind of loss and how many times it happened. */
+export interface KnownLoss {
+  code: string;
+  count: number;
+}
+
+/** An empty reading, to fill. */
+export function emptyReading(): ReaderReading {
+  return { known_losses: [], recognition: [], missing_references: [], grouping_doubts: [] };
+}
+
+/** Adds `count` to a loss code, keeping first-seen order. */
+export function noteLoss(reading: ReaderReading, code: string, count = 1): void {
+  if (count <= 0) return;
+  const found = reading.known_losses.find((loss) => loss.code === code);
+  if (found) found.count += count;
+  else reading.known_losses.push({ code, count });
 }
 
 /** MC-02: the shape a source's own session id may have. Anything else is not one. */
@@ -203,6 +269,7 @@ export function readerResult<
   outcome: ReadOutcome,
   envelope: Envelope<Format, Source, Kind>,
   sourceSessionId: string | null = null,
+  reading: ReaderReading | null = null,
 ): ReaderResult<Format, Source, Kind> {
   return {
     reader: {
@@ -216,5 +283,6 @@ export function readerResult<
     ...(sourceSessionId !== null && SOURCE_SESSION_ID.test(sourceSessionId)
       ? { source_session_id: sourceSessionId }
       : {}),
+    ...(reading !== null ? { reading } : {}),
   };
 }

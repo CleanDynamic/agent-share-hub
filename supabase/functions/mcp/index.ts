@@ -156,7 +156,7 @@ import { z } from "zod/v4";
 // be tested against a fake client with nothing running. Nothing here imports
 // from src/lib/build/ — that is the browser's data layer, and the connector
 // never writes a build.
-import { intakeFile, READ_OUTCOME, ROUTING_FLOOR } from "../_shared/intake/index.ts";
+import { emptyReading, READ_OUTCOME, ROUTING_FLOOR } from "../_shared/intake/index.ts";
 import type {
   IntakeFile,
   ParseOptions,
@@ -166,6 +166,9 @@ import type {
 } from "../_shared/intake/index.ts";
 import { intakeRegistry } from "../_shared/intake/readers/index.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { prepareSend } from "../_shared/intake/bundle-redact.ts";
+import type { BundleRefusal } from "../_shared/intake/bundle.ts";
+import { holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
 import type { RedactFinding } from "../_shared/redact/index.ts";
 
 import {
@@ -723,6 +726,42 @@ function errChunksMissing(missing: number[], declared: number): string {
 function errDuplicate(twinId: string, twinCreatedAt: string, now: number): string {
   return `This source is already waiting for review as import ${twinId}, created ` +
     `${humanTime(twinCreatedAt, now)}. Nothing new was created. Open ${DRAFTS_URL} to review it.`;
+}
+
+/** MC-11: a bundle refused before any reader ran. Counts and limits only, never a name or any text. */
+function errBundleRefused(refusal: BundleRefusal): string {
+  const again = "Make the bundle again with the OpenBuilds plugin, or send the session log on its own. Nothing was kept.";
+  switch (refusal.code) {
+    case "too_many_entries":
+      return `This bundle holds ${refusal.count} files; the limit is ${refusal.limit}. Send fewer companions with the session log. Nothing was kept.`;
+    case "too_large":
+      return `This bundle's files come to more than ${refusal.limit.toLocaleString("en-GB")} bytes, the limit. Send fewer companions with the session log. Nothing was kept.`;
+    case "too_deep":
+      return `File ${refusal.entry} of this bundle sits more than ${refusal.limit} folders deep, the limit. ${again}`;
+    case "bad_name":
+      return `File ${refusal.entry} of this bundle has a name that is not a plain relative path. ${again}`;
+    case "duplicate_name":
+      return `File ${refusal.entry} of this bundle repeats an earlier file's name. ${again}`;
+    case "nothing_selected":
+      return `This bundle selects no file to read. ${again}`;
+    default:
+      return `This send names the openbuilds-bundle format but is not a bundle the server can read. ${again}`;
+  }
+}
+
+/**
+ * MC-11: which of the tile rule's kinds the node registry holds. A kind it does
+ * not hold would be refused by build_nodes' foreign key, so its pieces wait in
+ * the kept source. Read fresh; an error holds them back.
+ */
+async function pieceTypesLive(supabase: CallerClient): Promise<Set<string>> {
+  try {
+    const { data, error } = await supabase.from("node_types").select("key").in("key", [...TILE_RULE_KINDS]);
+    if (error || !Array.isArray(data)) return new Set();
+    return new Set(data.map((row: { key: string }) => row.key));
+  } catch {
+    return new Set();
+  }
 }
 
 const ERR_UNPARSEABLE =
@@ -2473,8 +2512,12 @@ export function buildServer(
 
       // 3. Secrets again, on the whole: a key split across two chunks is
       // whole only now. Each chunk's own findings were counted on arrival.
+      // MC-11: a bundle document is unpacked, bounded, before anything reads
+      // it; every entry, and any other text, is redacted on decoded values.
       call.stage = "redacting";
-      const { text: redacted, findings } = call.compute(() => redactSecrets(assembled));
+      const prepared = call.compute(() => prepareSend(assembled));
+      if (prepared.kind === "refused") return await failWith(errBundleRefused(prepared.refusal), "bundle_refused");
+      const { stored: redacted, findings } = prepared;
       const allFindings = sumFindings(...manifest.map((m) => m.findings ?? []), findings);
       measured = { ...measured, secret_findings: allFindings };
 
@@ -2485,7 +2528,7 @@ export function buildServer(
       call.stage = "routing";
       const registry = intakeRegistry();
       const routed = call.compute(() =>
-        routeImport(registry, intakeFile(redacted), { session_id: importId, source_hint: unpackHint(row.source_hint).hint })
+        routeImport(registry, prepared.file, { session_id: importId, source_hint: unpackHint(row.source_hint).hint })
       );
       if (!routed) return await failWith(ERR_UNRECOGNISED, "unrecognised");
       const result = routed.result;
@@ -2493,6 +2536,11 @@ export function buildServer(
       measured = { ...measured, reader_id: result.reader.id, detection_reason: routed.reason };
       if (result.outcome === READ_OUTCOME.SOURCE_ONLY) return await failWith(ERR_UNPARSEABLE, "source_only");
       if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+
+      // MC-11: pieces of a kind the registry does not hold yet wait in the kept
+      // source; the reader's account of what it could not read goes beside.
+      const reading = result.reading ?? emptyReading();
+      const envelope = holdUnregistered(result.envelope, await pieceTypesLive(supabase), reading);
 
       // 4. The one result. A duplicate is the same source again; a later
       // version of a source session is a new revision, kept beside the first.
@@ -2504,13 +2552,14 @@ export function buildServer(
         secrets_removed: allFindings.reduce((n, f) => n + f.count, 0),
         total_chars: assembled.length,
         declared_chars: row.declared_chars,
-        turn_count: result.envelope.summary.turn_count,
+        turn_count: envelope.summary.turn_count,
         declared_turns: row.declared_turns,
       });
       const parsedResult = {
         ...measured,
         // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
-        proposal: { ...result.envelope, provenance },
+        // MC-11: and the reading, when the reader gave one.
+        proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}) },
         source_session_id: result.source_session_id ?? null,
       };
 
@@ -2532,7 +2581,9 @@ export function buildServer(
         ? await completeImportWithSource(supabase, importId, lease, parsedResult, {
           title: sourceTitle(result.envelope.summary.proposed_title?.value, hint),
           tool: toolOf(result.reader.id, row.client),
-          entries: [{ name: entryName(hint), media_type: "text/plain", size: byteLength(redacted), sha256: contentHash }],
+          entries: prepared.bundled
+            ? prepared.entries
+            : [{ name: entryName(hint), media_type: "text/plain", size: byteLength(redacted), sha256: contentHash }],
           project_hints: {},
           redacted_path: copyPath,
         })
@@ -2567,9 +2618,9 @@ export function buildServer(
           outcome: result.outcome,
           uncertain: routed.uncertain,
         },
-        turn_count: result.envelope.summary.turn_count,
-        event_count: result.envelope.summary.event_count,
-        node_count: result.envelope.summary.node_count,
+        turn_count: envelope.summary.turn_count,
+        event_count: envelope.summary.event_count,
+        node_count: envelope.summary.node_count,
         secret_findings: allFindings as RedactFinding[],
         total_chars: assembled.length,
         declared_chars: row.declared_chars,
@@ -3189,7 +3240,9 @@ export function buildServer(
         // the text. From here `assembled` is not used again. Timed: this and
         // the parse are where the CPU goes.
         call.stage = "redacting";
-        const { text: redacted, findings } = call.compute(() => redactSecrets(assembled));
+        const prepared = call.compute(() => prepareSend(assembled));
+        if (prepared.kind === "refused") return await failWith(errBundleRefused(prepared.refusal), "bundle_refused");
+        const { stored: redacted, findings } = prepared;
         measured = { ...measured, secret_findings: findings };
 
         // 4. Hash the redacted text. The same conversation already waiting for
@@ -3207,7 +3260,7 @@ export function buildServer(
         // decision was reached, not just who won. No filename: detection reads
         // content only.
         call.stage = "routing";
-        const file = intakeFile(redacted);
+        const file = prepared.file;
         const routed = call.compute(() =>
           routeImport(registry, file, {
             session_id: import_id,
@@ -3229,6 +3282,8 @@ export function buildServer(
         // Everything, including the fallback, found nothing. Only a genuinely
         // empty import reaches this line.
         if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+        const reading = result.reading ?? emptyReading();
+        const envelope = holdUnregistered(result.envelope, await pieceTypesLive(supabase), reading);
 
         // 6. Park the envelope unchanged. If the partial unique index refuses
         // the hash, a twin landed between the lookup and this write: that is
@@ -3241,7 +3296,7 @@ export function buildServer(
           secrets_removed: findings.reduce((n, f) => n + f.count, 0),
           total_chars: assembledChars,
           declared_chars: row.declared_chars,
-          turn_count: result.envelope.summary.turn_count,
+          turn_count: envelope.summary.turn_count,
           declared_turns: row.declared_turns,
         });
         const { error: parsedError } = await supabase
@@ -3250,7 +3305,7 @@ export function buildServer(
             ...measured,
             status: "parsed",
             // MC-03: the facts of the send, beside the reader's envelope.
-            proposal: { ...result.envelope, provenance } as unknown as ImportSessionPatch["proposal"],
+            proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}) } as unknown as ImportSessionPatch["proposal"],
             error: null,
             updated_at: stamp(),
           })
@@ -3277,9 +3332,9 @@ export function buildServer(
             outcome: result.outcome,
             uncertain: routed.uncertain,
           },
-          turn_count: result.envelope.summary.turn_count,
-          event_count: result.envelope.summary.event_count,
-          node_count: result.envelope.summary.node_count,
+          turn_count: envelope.summary.turn_count,
+          event_count: envelope.summary.event_count,
+          node_count: envelope.summary.node_count,
           secret_findings: findings,
           total_chars: assembledChars,
           declared_chars: row.declared_chars,

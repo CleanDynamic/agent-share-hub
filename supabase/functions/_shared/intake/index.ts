@@ -18,6 +18,7 @@ export type {
   ProposedEvent,
   ProposedField,
   ProposedNode,
+  SessionEvent,
   SourceRef,
 } from "./envelope.ts";
 
@@ -36,8 +37,12 @@ export { createOrdinalCounter, renumberOrdinals } from "./ordinals.ts";
 export { sourceRefFor } from "./source-ref.ts";
 
 export {
+  bundleOf,
   detection,
+  emptyReading,
+  fileOfBundle,
   intakeFile,
+  noteLoss,
   isWrongFile,
   MAX_CONFIDENCE,
   MIN_CONFIDENCE,
@@ -49,10 +54,31 @@ export type {
   IntakeFile,
   IntakeReader,
   ReadOutcome,
+  KnownLoss,
+  ReaderReading,
   ReaderResult,
   ReaderTag,
   SchemaProvenance,
 } from "./reader.ts";
+
+export {
+  BUNDLE_FORMAT,
+  BUNDLE_VERSION,
+  bundleDocument,
+  entriesUnder,
+  entryNamed,
+  entryOf,
+  entryText,
+  mainEntry,
+  MAX_BUNDLE_BYTES,
+  MAX_BUNDLE_ENTRIES,
+  MAX_ENTRY_DEPTH,
+  MAX_ENTRY_NAME,
+  plainName,
+  readBundleDocument,
+  textBundle,
+} from "./bundle.ts";
+export type { BundleAcquisition, BundleDocument, BundleEntry, BundleRefusal, SourceBundle } from "./bundle.ts";
 
 export { createReaderRegistry, ReaderRegistry, ROUTING_FLOOR } from "./registry.ts";
 export type { Routing } from "./registry.ts";

@@ -268,3 +268,30 @@ Recorded rather than fixed, because NS-P20a was not allowed to edit
 - **The client's routing copy.** `src/lib/build/lovable.ts` decides between the
   two functions with its own mirror of the Lovable detection. This registry
   exists to replace it; replacing it is a UI change and was out of scope here.
+
+---
+
+## Bundles and session logs (MC-11)
+
+- **`bundle.ts`.** A `SourceBundle` is named entries (bytes, media type, our own
+  SHA-256), the entries selected to be read, and how it was got (method,
+  exported at, producer version). A raw send may carry one as an
+  `openbuilds-bundle` v1 document; `readBundleDocument` unpacks it, bounded
+  (`MAX_BUNDLE_ENTRIES`, `MAX_BUNDLE_BYTES`, `MAX_ENTRY_DEPTH`, plain relative
+  names, no duplicates), before any reader runs. Anything else is a one-entry
+  bundle. A reader finds a companion with `entryNamed` and nowhere else: a path
+  written inside a record is never opened.
+- **`IntakeFile.bundle`.** `text` is still the selected entry's text, so a
+  reader that never asks reads what it read before. `bundleOf(file)` and
+  `fileOfBundle(bundle)` go between the two.
+- **`bundle-redact.ts`.** `prepareSend` is what `finish_import` runs on the
+  assembled send: unpack, then remove secrets from every entry on decoded
+  values (`_shared/redact/structured.ts`), keys and ids kept.
+- **`ReaderResult.reading`.** `known_losses` (codes and counts), and separate
+  lines for recognition, missing references and grouping doubts, in the
+  reader's own words. The 0 to 1 confidence stays for routing only.
+- **`readers/claude-code.ts` and `readers/codex.ts`**, registered before the
+  transcript fallback. Both place what they read by the tile rule through
+  `readers/pieces.ts`: a step per message the person sent; commands, plans and
+  code inside it. `holdUnregistered` keeps `command` and `text` nodes out of a
+  proposal until the node registry holds them.

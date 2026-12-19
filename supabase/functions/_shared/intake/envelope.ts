@@ -32,6 +32,27 @@ export interface SourceRef<Source extends string = string> {
   source: Source;
   session_id: string;
   index: number;
+  /** MC-11: the bundle entry the record was read from ("session.jsonl", "subagents/agent-a.jsonl"). */
+  entry?: string;
+  /** MC-11: the record's own id in the source (a Claude Code uuid, a Codex call_id), when it has one. */
+  record_id?: string;
+  /** MC-11: the record's line in its entry, counted from 1. */
+  record_index?: number;
+}
+
+/**
+ * MC-11: something that changed for the rest of the session, at the turn it
+ * was recorded: the model, the folder it worked in, the branch, the harness
+ * version, the approval or sandbox setting, the reasoning effort, a compaction.
+ * Never a step: the step's own turn says where it falls.
+ */
+export interface SessionEvent {
+  /** The turn it was recorded at, as `SourceRef.index` counts turns; 0 before the first. */
+  turn: number;
+  kind: "model" | "cwd" | "branch" | "version" | "approval" | "sandbox" | "effort" | "permission_mode" | "compaction";
+  /** The value as the source wrote it; for a folder, its last name only. Null for a compaction. */
+  value: string | null;
+  at: string | null;
 }
 
 /**
@@ -138,6 +159,8 @@ export interface ParseResult<
   nodes: ProposedNode<Source>[];
   summary: ParseSummary<Format, Source>;
   warnings: ParseWarning[];
+  /** MC-11: session changes with their turn, from readers that record them. Absent otherwise. */
+  session_events?: SessionEvent[];
 }
 
 export interface ParseOptions {

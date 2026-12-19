@@ -41,6 +41,8 @@ export function sourcePath(userId: string, importId: string): string {
 /** The harness a reader names, when it names one: the source came from that tool, whoever carried it. */
 const READER_TOOL: Record<string, string> = {
   claude: "Claude",
+  "claude-code": "Claude Code",
+  codex: "Codex",
   lovable: "Lovable",
 };
 
