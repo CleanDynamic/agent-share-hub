@@ -29,7 +29,7 @@ describe("computeFacets", () => {
         stack: [{ id: "applications.stata" }],
       }),
     );
-    expect(facets).toEqual(["age:18-and-over", "data:health-data", "setting:education", "setting:education.lecturer", "stack:applications", "stack:applications.stata", "task:analyse", "task:analyse.text-analysis-nlp"]);
+    expect(facets).toEqual(["age:18-and-over", "data:health-data", "setting:education", "setting:education.lecturer", "stack:applications.stata", "stack:business-applications-and-integrations", "task:analyse", "task:analyse.text-analysis-nlp"]);
   });
 
   it("counts a group once: two Tasks in one group give one group entry", () => {

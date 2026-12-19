@@ -52,7 +52,7 @@ describe("ClassificationSection", () => {
     expect(section.querySelectorAll("[data-ui='section-head']")).toHaveLength(1);
     expect(within(section).getByText("Hybrid search")).toBeTruthy();
     expect(within(section).getByText("Sorting socks")).toBeTruthy();
-    expect(within(section).getByText("Prompt chain")).toBeTruthy();
+    expect(within(section).getByText("Linked prompts")).toBeTruthy();
     expect(within(section).getByText("Python")).toBeTruthy();
     expect(within(section).getByText("Stata")).toBeTruthy();
     expect(within(section).getByText("Acme")).toBeTruthy();

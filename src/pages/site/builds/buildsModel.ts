@@ -58,9 +58,9 @@ export const HARNESS_LABEL = "Harness";
 /** The facets drawn as filters, in the board's order. Tools and stack is its own filter. */
 const PANEL_FACETS: readonly Facet[] = ["field", "task", "setting", "built", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "cost"];
 
-/** A facet's values in the panel: the top level, or the tools under their groups for Tools and stack. */
+/** A facet's values in the panel: the top level, or the tools under their groups for Tools and stack. A value kept only to label old builds is never offered (CL-03). */
 function panelValues(facet: Facet) {
-  return TAXONOMY[facet].filter((value) => (facet === "stack" ? value.depth === 1 : value.depth === 0));
+  return TAXONOMY[facet].filter((value) => !value.legacy && (facet === "stack" ? value.depth === 1 : value.depth === 0));
 }
 
 export type PanelOrder = "az" | "count";
@@ -449,10 +449,10 @@ export function tableRow(build: BuildsTableBuild, now: number, extras: readonly 
 /** A value to sort on: a number or a word; null is empty, and goes last in both directions. */
 type SortKey = number | string | null;
 
-/** A scale facet's value by its place in the taxonomy, so Autonomy runs from "You do each step" to "Fully autonomous". */
+/** A scale facet's value by its place in the taxonomy, so Autonomy runs from "You direct each step" to "No routine approval required". A label from before CL-03 is its value's search term, and sorts in the same place. */
 const scalePlace = (facet: Facet, label: string): SortKey => {
   if (!label) return null;
-  const at = TAXONOMY[facet].findIndex((value) => value.label === label);
+  const at = TAXONOMY[facet].findIndex((value) => value.label === label || value.searchTerms.includes(label));
   return at < 0 ? null : at;
 };
 const timeOf = (value: string | null | undefined): SortKey => {

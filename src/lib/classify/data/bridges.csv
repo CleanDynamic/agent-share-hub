@@ -1,0 +1,21 @@
+query,destination,relationship,warning
+vibe coding,AI-assisted code development / Prompt-to-app builder,related entry point,Not a synonym for one tool or for no coding
+Supabase auth,Supabase product + Authentication stack role + sign-in subject candidate,entity + role query,Do not tag every Supabase build as authentication
+chat with PDF,Question answering + RAG candidate + Document input,composite query,Only assert RAG if retrieval feeds generation
+AI wrapper,App with runtime model dependency,related entry point,"Not a quality judgement, product type or evidence of simplicity"
+train my own AI,Model adaptation / pre-training / assistant configuration,disambiguation,Prompt configuration is not weight training
+PEFT,Parameter-efficient fine-tuning,exact terminology,Does not identify LoRA as the only method
+SFT,Supervised fine-tuning,exact terminology,Independent of full-parameter or LoRA strategy
+DPO,Direct preference optimisation,exact terminology,"Preference objective, not synonym for LoRA or all RLHF"
+QLoRA,QLoRA training,exact terminology,Do not infer from loading a quantised LoRA at inference
+LoRA,LoRA training / LoRA application / Model adapter,disambiguation,Distinguish creating adapter from loading it
+KV cache,KV caching,exact terminology,Not response caching or provider prompt-cache billing
+local AI,On-device inference,related entry point,Local client may still call hosted models
+open source model,Downloadable weights + licence conditions,disambiguation,Weights access does not prove open-source licence
+agent team,Multi-agent coordination / Multi-agent system,scope disambiguation,Authoring team is not delivered architecture
+Chrome automation,Browser interaction + browser runtime,related entry point,Not necessarily a browser extension
+MCP,Model Context Protocol,exact terminology,"Protocol not synonym for agent, RAG, server or tool calling"
+RAG,Retrieval-augmented generation,exact terminology,Keyword retrieval may qualify; embeddings not required
+fixing a loop,Debugging episode / Critique and revision,disambiguation,"Could mean repeated failed fixes, not a deliberate agent loop"
+MVP,Prototype,close mapping,MVP has product-specific meaning; do not infer launched or users
+paper reproduction,Reproduction and analysis + reproduction target,related entry point,Implementation does not establish reproduced result
