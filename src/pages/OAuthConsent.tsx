@@ -71,6 +71,9 @@ import {
 } from "@/lib/theme/type";
 import { SITE_NAME } from "@/lib/site";
 import { screenError } from "@/lib/auth/authMessages";
+import { PermissionSwitches } from "@/components/connect/PermissionSwitches";
+import { DEFAULT_PERMISSIONS, readToolPermissions, saveToolPermissions, type Permissions, type Scope } from "@/lib/build/hub";
+import { CONNECT_COPY } from "@/lib/connect/connectCopy";
 
 /** The chip's own padding, matching `CategoryChip`: a label, not a target. */
 const CHIP_PAD = "2px 8px";
@@ -247,6 +250,24 @@ export default function OAuthConsent() {
 
   const read = load.data;
 
+  /* MC-09: what this tool may do. The builder's switches for it (connector_permissions), or the defaults, set here and
+     stored for this client before Allow is sent. Until the table answers they are shown as information and Allow
+     works as it did. */
+  const clientId = read?.kind === "consent" ? read.request.clientId : null;
+  const stored = useQuery({
+    queryKey: ["connector-permissions", user?.id ?? null, clientId],
+    enabled: Boolean(user?.id && clientId),
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: () => readToolPermissions(user!.id, clientId!),
+  });
+  const [chosen, setChosen] = useState<Permissions | null>(null);
+  const switches = chosen ?? stored.data?.permissions ?? DEFAULT_PERMISSIONS;
+  const switchesLive = stored.data?.live === true;
+  /* Allow waits for the stored switches, so a quick answer never skips storing the choice. */
+  const switchesLoading = Boolean(clientId) && stored.isLoading;
+  const turn = (key: Scope, on: boolean) => setChosen({ ...switches, [key]: on });
+
   /* The already-consented branch. The auth service answers a repeat request
      with a finished redirect instead of the details, and the only correct
      response is to follow it — asking a second time for a grant that already
@@ -264,6 +285,16 @@ export default function OAuthConsent() {
       if (decision) return;
       setDecision(choice);
       setDecisionError(null);
+      if (choice === "allow" && switchesLive && user?.id && clientId) {
+        try {
+          await saveToolPermissions(user.id, clientId, switches);
+        } catch (cause) {
+          screenError(cause, CONNECT_COPY.consentSaveFailed, { source: "oauth-consent" });
+          setDecisionError(CONNECT_COPY.consentSaveFailed);
+          setDecision(null);
+          return;
+        }
+      }
       try {
         const url =
           choice === "allow"
@@ -275,7 +306,7 @@ export default function OAuthConsent() {
         setDecision(null);
       }
     },
-    [authorizationId, decision],
+    [authorizationId, decision, switchesLive, user?.id, clientId, switches],
   );
 
   /* `noIndex` because a consent URL is one visitor's pending request, not a
@@ -375,6 +406,25 @@ export default function OAuthConsent() {
   /* Synth 13 Part D: "Acting as @handle"; the email where there is no handle yet. */
   const account = profile?.username ? `@${profile.username}` : user?.email || "your account";
   const busy = decision !== null;
+  const allowWaits = busy || switchesLoading;
+
+  /* MC-09: the four switches, then what none of them can do. Turnable once they can be stored. */
+  const switchList = (
+    <div data-testid="consent-switches" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <PermissionSwitches
+        permissions={switches}
+        lines={CONNECT_COPY.switchLines}
+        mode={switchesLive ? "set" : "show"}
+        disabled={busy}
+        onChange={turn}
+        label={CONNECT_COPY.switchesLabel}
+      />
+      <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>
+        {CONNECT_COPY.never}
+        {switchesLive ? ` ${CONNECT_COPY.consentLater}` : ""}
+      </p>
+    </div>
+  );
 
   if (phone) {
     return (
@@ -390,8 +440,9 @@ export default function OAuthConsent() {
             <p style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label, overflowWrap: "anywhere" }}>Acting as {account}</p>
           </div>
           <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text2 }}>
-            This will let {applicationName} upload conversations to your {SITE_NAME} account as waiting imports for you to review. It cannot publish anything, and it cannot change or delete anything you have already made.
+            {CONNECT_COPY.consentBody(applicationName)}
           </p>
+          {switchList}
           <div style={{ margin: "0 -16px" }}>
             <PhoneModule label={scopes.length === 1 ? "Scope requested" : "Scopes requested"} style={{ gap: 8 }}>
               <h2 style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: "16px", color: t.label }}>{scopes.length === 1 ? "Scope requested" : "Scopes requested"}</h2>
@@ -424,7 +475,7 @@ export default function OAuthConsent() {
             <BigButton onClick={() => decide("deny")} disabled={busy} style={{ flex: 1 }}>
               {decision === "deny" ? "Denying…" : "Deny"}
             </BigButton>
-            <BigButton main onClick={() => decide("allow")} disabled={busy} style={{ flex: 1 }}>
+            <BigButton main onClick={() => decide("allow")} disabled={allowWaits} style={{ flex: 1 }}>
               {decision === "allow" ? "Allowing…" : "Allow"}
             </BigButton>
           </div>
@@ -451,11 +502,9 @@ export default function OAuthConsent() {
         </p>
 
         <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text2 }}>
-          This will let {applicationName} upload conversations to your
-          {SITE_NAME} account as waiting imports for you to review. It cannot
-          post anything, and it cannot change or delete anything you have
-          already made.
+          {CONNECT_COPY.consentBody(applicationName)}
         </p>
+        {switchList}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>
@@ -514,7 +563,7 @@ export default function OAuthConsent() {
           <AuthButton
             type="button"
             onClick={() => decide("allow")}
-            disabled={busy}
+            disabled={allowWaits}
             isLoading={decision === "allow"}
             loadingText="Allowing…"
           >

@@ -52,6 +52,8 @@ interface Query { table: string; op: string; args: unknown[] }
 interface Call { fn: string; args: Record<string, unknown> }
 interface Setup {
   live?: boolean;
+  /** MC-09: what connector_switches answers. Missing by default (before the migration): the defaults hold. */
+  switches?: { data?: unknown; error?: Record<string, unknown> | null };
   rows?: Record<string, unknown[]>;
   counts?: Record<string, number>;
   blobs?: Map<string, string>;
@@ -96,6 +98,12 @@ function fake(setup: Setup = {}) {
       }),
     },
     rpc(fn: string, args: Record<string, unknown>) {
+      // MC-09: the switches are read on every call that needs one; answered apart from the tool's own calls.
+      if (fn === "connector_switches") {
+        // The builder turned Read your Sources on for the reader these tests call as, unless a test says otherwise.
+        const s = setup.switches ?? { data: { sources_write: true, drafts_write: true, sources_read: true, proposals_write: false } };
+        return Promise.resolve({ data: s.data ?? null, error: s.error ?? null });
+      }
       const c = { fn, args };
       rpcs.push(c);
       const a = setup.rpc?.(c) ?? {};
@@ -138,9 +146,8 @@ const HUB_CALLS: Array<[string, Record<string, unknown>]> = [
 // The switch
 // -----------------------------------------------------------------------------
 
-Deno.test("MC-08: a token with no series scopes may send and compose, and may not read Sources or prepare posts", () => {
-  assert(scopeAllows(null, "sources:write") && scopeAllows(null, "drafts:write") && scopeAllows([], "drafts:write"));
-  assert(!scopeAllows(null, "sources:read") && !scopeAllows(["openid"], "sources:read") && !scopeAllows(null, "proposals:write"));
+Deno.test("MC-09: a token with no series scopes leaves it to the switch; a token with them must carry the one needed", () => {
+  assert(scopeAllows(null, "sources:write") && scopeAllows(null, "sources:read") && scopeAllows(["openid"], "proposals:write"));
   assert(scopeAllows(["sources:read"], "sources:read") && !scopeAllows(["sources:read"], "drafts:write"));
 });
 
@@ -148,7 +155,9 @@ Deno.test("MC-08: without Read your Sources, every hub tool answers how to turn 
   for (const caller of [COMPOSER, OLD_TOKEN, { ...READER, scopes: ["sources:write"] }]) {
     for (const [name, args] of HUB_CALLS) {
       if (name === "openbuilds_list_my_work" && caller !== READER && scopeAllows(caller.scopes, "drafts:write")) continue;
-      const r = await call(name, args, { rows: { import_sources: [SOURCE_ROW] }, blobs: new Map([[PATH, HOSTILE]]) }, caller);
+      // MC-09: the builder's switch is off; a token without the series' scopes is decided by it.
+      const switches = { data: { sources_write: true, drafts_write: true, sources_read: false, proposals_write: false } };
+      const r = await call(name, args, { rows: { import_sources: [SOURCE_ROW] }, blobs: new Map([[PATH, HOSTILE]]), switches }, caller);
       assertEquals(r.result.isError, true, `${name} refused`);
       assertEquals(r.text, ERR_READ_OFF, `${name} says only how to turn it on`);
       assertEquals(r.queries.length, 0, `${name} read no table`);

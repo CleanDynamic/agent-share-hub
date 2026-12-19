@@ -30,6 +30,8 @@ const iht = () => JSON.parse(FORMAT_FILES["examples/iht.json"]);
 interface Call { fn: string; args: Record<string, unknown> }
 interface Setup {
   live?: boolean;
+  /** MC-09: what connector_switches answers. Missing by default (before the migration): the defaults hold. */
+  switches?: { data?: unknown; error?: Record<string, unknown> | null };
   rpc?: (c: Call) => { data?: unknown; error?: Record<string, unknown> | null };
   tables?: Record<string, unknown>;
   blobs?: Map<string, Uint8Array<ArrayBuffer>>;
@@ -80,6 +82,11 @@ function fake(setup: Setup = {}) {
       }),
     },
     rpc(fn: string, args: Record<string, unknown>) {
+      // MC-09: the switches are read on every call that needs one; answered apart from the tool's own calls.
+      if (fn === "connector_switches") {
+        const s = setup.switches ?? { error: { code: "PGRST202" } };
+        return Promise.resolve({ data: s.data ?? null, error: s.error ?? null });
+      }
       const c = { fn, args };
       rpcs.push(c);
       const a = setup.rpc?.(c) ?? {};

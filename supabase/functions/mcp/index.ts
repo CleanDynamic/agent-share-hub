@@ -134,6 +134,20 @@ import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode, type Ser
 import { pipeline } from "@supabase/middleware";
 import { withOAuthProtectedResource, withSupabase } from "@supabase/server";
 import { admitConnector, type BlockReader, isDiscovery, originRefusal, tokenIssuer, withCors } from "./connect.ts";
+import {
+  allows,
+  carriesScopes,
+  DEFAULT_SWITCHES,
+  ERR_SWITCHES_UNREADABLE,
+  errSwitchesOff,
+  readSwitches,
+  reconnectResponse,
+  requireScopes,
+  type SwitchReader,
+  type Switches,
+  TOOL_SWITCHES,
+  tokenAllows,
+} from "./switches.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod/v4";
 
@@ -2140,6 +2154,8 @@ export const SERVER_INSTRUCTIONS =
 /** What the guard hands a tool: the caller's trace context, and finish_import's record. */
 interface CallProbe {
   trace: TraceFacts | null;
+  /** MC-09: the builder's switches for this tool, read for this call (the defaults for a tool that needs none). */
+  switches: Switches;
   /** Opens the record the guard emits however the call ends. finish_import calls it once. */
   finish(importId: string, expectedChunks: number): FinishCall;
 }
@@ -2214,11 +2230,24 @@ export function buildServer(
       const opened: { call?: FinishCall } = {};
       const probe: CallProbe = {
         trace,
+        switches: DEFAULT_SWITCHES,
         finish: (importId, expectedChunks) =>
           (opened.call = new FinishCall(importId, caller.id, expectedChunks, trace)),
       };
 
       try {
+        // MC-09: the tool's switch, on every call. The token first, without a database call; then the builder's
+        // switches, read now, so a switch turned off takes effect on the next call. A tool that needs any one of
+        // several switches (list_drafts, list_my_work) goes on when one of them allows it.
+        const needs = TOOL_SWITCHES[tool];
+        if (needs) {
+          const byToken = needs.filter((need) => tokenAllows(caller.scopes, need));
+          if (byToken.length === 0) return fail(errSwitchesOff(needs));
+          const read = await readSwitches(supabase as unknown as SwitchReader);
+          if (!read.ok) return fail(ERR_SWITCHES_UNREADABLE);
+          if (!byToken.some((need) => allows(caller.scopes, read.switches, need))) return fail(errSwitchesOff(needs));
+          probe.switches = read.switches;
+        }
         return await run(args, probe);
       } catch (error) {
         // A finish_import that threw before it set an outcome had not claimed
@@ -3722,9 +3751,9 @@ export function buildServer(
       annotations: readOnly,
       _meta: { "anthropic/maxResultSizeChars": HUB_RESULT_MAX_CHARS },
     },
-    guard("openbuilds_list_my_work", async ({ limit, offset, response_format }) => {
-      const withGroups = mayReadSources();
-      const refused = await hubGate(withGroups || scopeAllows(caller.scopes, DRAFTS_WRITE_SCOPE));
+    guard("openbuilds_list_my_work", async ({ limit, offset, response_format }, probe) => {
+      const withGroups = allows(caller.scopes, probe.switches, SOURCES_READ_SCOPE);
+      const refused = await hubGate(withGroups || allows(caller.scopes, probe.switches, DRAFTS_WRITE_SCOPE));
       if (refused) return refused;
 
       const builds = (statuses: string[]) =>
@@ -4277,6 +4306,15 @@ const gated = pipeline(
     const admission = await admitConnector(ctx.jwtClaims, ctx.supabase as unknown as BlockReader);
     if (!admission.ok) {
       return Response.json({ error: admission.error }, { status: admission.status });
+    }
+
+    // MC-09: a token without the switches' scopes was issued before the builder could choose what the tool may do.
+    // Once MCP_REQUIRE_SCOPES is set, every request it makes is refused with the step-up challenge, so the client asks
+    // the builder to authorise again and the consent screen shows the four switches. Off until the authorisation
+    // server is seen to put the scopes on a token (design/audits/mc/mc-09-before.md).
+    if (requireScopes((name) => Deno.env.get(name)) && !carriesScopes(scopesOfClaims(ctx.jwtClaims))) {
+      const metadata = (ctx as { oauthProtectedResource?: { resourceMetadataUrl?: string } }).oauthProtectedResource?.resourceMetadataUrl ?? null;
+      return reconnectResponse(metadata);
     }
 
     const caller: CallerIdentity = {

@@ -12,13 +12,13 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Button } from "@/components/brand/Button";
+import { SwitchRow } from "@/components/connect/PermissionSwitches";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import type { DraftListItem } from "@/lib/build/drafts";
 import { SWITCHES, type HubData, type HubGroup, type HubTool, type Scope } from "@/lib/build/hub";
-import { MENU_ITEM_CLASS, ring } from "@/lib/theme/controls";
-import { useInteractive } from "@/lib/theme/interactive";
+import { MENU_ITEM_CLASS } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
@@ -178,27 +178,6 @@ export function GroupPanel({
 }
 
 /* ── a connected tool ── */
-
-function SwitchRow({ label: text, on, disabled, onChange }: { label: string; on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <li style={{ listStyle: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52, padding: "0 16px", borderRadius: r.card, background: t.control }}>
-      <span style={{ fontSize: 15, fontWeight: 600, lineHeight: "20px", color: t.text }}>{text}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={text}
-        disabled={disabled}
-        onClick={() => onChange(!on)}
-        {...handlers}
-        style={{ position: "relative", flexShrink: 0, width: 44, height: 24, padding: 0, borderRadius: r.full, border: `1px solid ${on ? t.action : t.line}`, background: on ? t.action : t.recess, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.7 : 1, ...ring(state.focusVisible) }}
-      >
-        <span aria-hidden="true" style={{ position: "absolute", top: 3, left: on ? 23 : 3, width: 16, height: 16, borderRadius: r.full, background: on ? t.onAction : t.text2 }} />
-      </button>
-    </li>
-  );
-}
 
 export function ManagePanel({
   hub,

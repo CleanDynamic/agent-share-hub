@@ -362,6 +362,8 @@ function fakeClient(respond: Respond, bucket = new FakeBucket(), rpcRespond: Rpc
     },
     storage: { from: (name: string) => bucket.from(name) },
     rpc(fn: string, args: Record<string, unknown>) {
+      // MC-09: the switches are read on every call that needs one; answered apart from the tool's own calls.
+      if (fn === "connector_switches") return Promise.resolve({ data: null, error: { code: "PGRST202", message: "not applied" } });
       const recorded = { fn, args };
       rpcs.push(recorded);
       const a = rpcRespond(recorded);

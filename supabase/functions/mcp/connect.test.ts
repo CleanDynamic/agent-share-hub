@@ -318,6 +318,69 @@ Deno.test("MC-01: admitConnector reads only the verified claims", async () => {
   assertEquals((await admitConnector(null, notBlocked)).ok, false);
 });
 
+
+// -----------------------------------------------------------------------------
+// MC-09: a token with no scopes, once MCP_REQUIRE_SCOPES is set
+// -----------------------------------------------------------------------------
+
+/** The same request as `rpc`, calling a tool. */
+function toolCall(token: string, name: string): Request {
+  return new Request(ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }),
+  });
+}
+
+async function requiring<T>(fn: () => Promise<T>): Promise<T> {
+  const before = Deno.env.get("MCP_REQUIRE_SCOPES");
+  Deno.env.set("MCP_REQUIRE_SCOPES", "1");
+  try {
+    return await fn();
+  } finally {
+    before === undefined ? Deno.env.delete("MCP_REQUIRE_SCOPES") : Deno.env.set("MCP_REQUIRE_SCOPES", before);
+  }
+}
+
+const TOOLS = [
+  "openbuilds_whoami", "openbuilds_list_drafts", "openbuilds_begin_import", "openbuilds_append_chunk", "openbuilds_finish_import",
+  "openbuilds_get_import_status", "openbuilds_list_imports", "openbuilds_upload_files", "openbuilds_create_draft",
+  "openbuilds_update_draft", "openbuilds_preview_draft", "openbuilds_list_my_work", "openbuilds_list_sources",
+  "openbuilds_get_source", "openbuilds_group_sources", "openbuilds_get_build_format", "openbuilds_check_build",
+];
+
+Deno.test({ name: "MC-09: with MCP_REQUIRE_SCOPES, a token with no scopes is refused by every tool and asked to authorise again", ...opts, fn: async () => {
+  blockAnswer = { status: 200, body: false };
+  const token = await connectorToken(USER_A, { scope: "openid email" });
+  for (const name of TOOLS) {
+    const res = await requiring(() => withEnv(() => door.fetch(toolCall(token, name))));
+    const body = await res.json();
+    assertEquals(res.status, 403, name);
+    const header = res.headers.get("www-authenticate") ?? "";
+    assert(header.includes('error="insufficient_scope"'), `${name}: ${header}`);
+    assert(header.includes('scope="sources:write drafts:write sources:read proposals:write"'), header);
+    assert(header.includes("resource_metadata="), header);
+    assert(String(body.error_description).includes("Connect the tool again"), name);
+  }
+} });
+
+Deno.test({ name: "MC-09: the same tool reconnected with scopes works", ...opts, fn: async () => {
+  blockAnswer = { status: 200, body: false };
+  const token = await connectorToken(USER_A, { scope: "openid sources:write drafts:write" });
+  const res = await requiring(() => withEnv(() => door.fetch(rpc(token))));
+  const text = await res.text();
+  assertEquals(res.status, 200, text);
+  assert(text.includes("openbuilds_whoami"));
+} });
+
+Deno.test({ name: "MC-09: without MCP_REQUIRE_SCOPES a token with no scopes is let in, and its switches decide", ...opts, fn: async () => {
+  blockAnswer = { status: 200, body: false };
+  const res = await call(await connectorToken());
+  await res.body?.cancel();
+  assertEquals(res.status, 200);
+} });
+
+// Last: every test above that reaches the stand-in has run.
 Deno.test({ name: "MC-01: stop the stand-in database", ...opts, fn: async () => {
   await db.shutdown();
 } });

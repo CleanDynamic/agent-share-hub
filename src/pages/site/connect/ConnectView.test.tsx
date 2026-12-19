@@ -22,7 +22,7 @@ describe("ConnectView", () => {
   it("heads the page 'Connect a tool' and lists the three steps as headings", () => {
     draw();
     expect(screen.getByRole("heading", { level: 1, name: "Connect a tool" })).toBeInTheDocument();
-    for (const step of ["Add the connector", "Send a session", "Use it in a build"]) {
+    for (const step of ["Add the connector", "Ask your AI", "Coding tools: add the plugin"]) {
       expect(screen.getByRole("heading", { level: 2, name: step })).toBeInTheDocument();
     }
   });
@@ -43,9 +43,40 @@ describe("ConnectView", () => {
     expect(onTool).toHaveBeenCalledWith("Cursor");
   });
 
-  it("sends a session with one line, and Go to Drafts leaves for Drafts", () => {
+  it("MC-09: shows the four switches under Add the connector, as information, then the never line, before the address", () => {
+    draw({ signedIn: true });
+    expect(screen.getByText("Paste this address and choose Add. Then choose what it may do.")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "What it may do" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((li) => li.textContent)).toEqual([
+      "Send to your SourcesRaw sessions and files you chooseOn",
+      "Compose draftsFinished builds written by your AI, waiting for you to postOn",
+      "Read your SourcesLets it build from work other tools sent. Every read is loggedOff",
+      "Prepare posts and repliesSaved privately until you post themOff",
+    ]);
+    expect(within(list).queryByRole("switch")).toBeNull();
+    expect(screen.getByText("It can never post, publish or read anyone else's drafts.")).toBeInTheDocument();
+    expect(screen.queryByText(/Sign in to choose these/)).toBeNull();
+    const switches = screen.getByTestId("connect-switches");
+    expect(switches.compareDocumentPosition(screen.getByTestId("connector-address")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("MC-09: signed out, the switches say they are set after sign-in, on Manage", () => {
+    draw({ signedIn: false });
+    expect(screen.getByText("Sign in to choose these for each tool you connect. You can change them later on Drafts, under Manage.")).toBeInTheDocument();
+  });
+
+  it("MC-09: Ask your AI has three phrases to copy and one line on where each lands", () => {
+    draw();
+    const phrases = within(screen.getByTestId("connect-phrases")).getAllByRole("listitem").map((li) => li.querySelector("span")!.textContent);
+    expect(phrases).toEqual(["“Send this session to OpenBuilds.ai raw”", "“Put this on OpenBuilds.ai”", "“Find builds in my work”"]);
+    expect(screen.getByRole("button", { name: "Copy “Find builds in my work”" })).toBeInTheDocument();
+    expect(screen.getByText("Raw goes to Sources. Composed goes to Drafts, linked to its sources. Keys and passwords are removed before anything is kept.")).toBeInTheDocument();
+  });
+
+  it("MC-09: Coding tools: add the plugin, with its install command, and Go to Drafts leaves for Drafts", () => {
     const { onDone } = draw();
-    expect(screen.getByText("Sends the whole conversation to Sessions on your Drafts page.")).toBeInTheDocument();
+    expect(screen.getByTestId("plugin-command").textContent).toBe("claude plugin install openbuilds");
     fireEvent.click(screen.getByRole("button", { name: "Go to Drafts" }));
     expect(onDone).toHaveBeenCalled();
   });

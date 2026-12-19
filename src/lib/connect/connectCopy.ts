@@ -1,0 +1,40 @@
+/* MC-09: the words of /connect and of the consent screen's switches.
+
+   Sentence case, British English, no em dashes. "Sources" is the hub's word for anything sent in, "compose" is what an
+   AI does to write a draft, and a harness is never an "app" (design/prompts/mc-series/README.md, House rules). The
+   switches' names and defaults are `SWITCHES` in src/lib/build/hub.ts, the one list Manage reads too; this file holds
+   what each one means and the line that says what none of them can do. */
+
+import { SITE_NAME } from "@/lib/site";
+
+import type { Scope } from "@/lib/build/hub";
+
+export const CONNECT_COPY = {
+  /** The page's three steps. */
+  steps: ["Add the connector", "Ask your AI", "Coding tools: add the plugin"] as const,
+  /** Joined to the last line before the address: where the builder chooses. */
+  choose: "Then choose what it may do.",
+  /** What each switch means, under its name on Connect and on the consent screen. */
+  switchLines: {
+    sources_write: "Raw sessions and files you choose",
+    drafts_write: "Finished builds written by your AI, waiting for you to post",
+    sources_read: "Lets it build from work other tools sent. Every read is logged",
+    proposals_write: "Saved privately until you post them",
+  } satisfies Record<Scope, string>,
+  never: "It can never post, publish or read anyone else's drafts.",
+  /** Signed out, under the switches: they are information until there is an account to set them on. */
+  signedOut: "Sign in to choose these for each tool you connect. You can change them later on Drafts, under Manage.",
+  switchesLabel: "What it may do",
+  askLead: "Say one of these in any connected tool.",
+  /** The site's name whole, as UX-14 has every shown use read it ("OpenBuilds" in the picture). */
+  phrases: [`Send this session to ${SITE_NAME} raw`, `Put this on ${SITE_NAME}`, "Find builds in my work"] as const,
+  lands: "Raw goes to Sources. Composed goes to Drafts, linked to its sources. Keys and passwords are removed before anything is kept.",
+  pluginLead: "For Claude Code, Codex, Cursor and Gemini CLI. It finds your past sessions on this computer and sends only the ones you pick.",
+  pluginLabel: "The plugin's install command",
+  noConnector: "No connector? Use the Extractor on the",
+  importPage: "Import page",
+  /** The consent screen. */
+  consentBody: (application: string) => `This will let ${application} work with your ${SITE_NAME} account, as you choose below.`,
+  consentSaveFailed: "Your choices could not be saved, so nothing was allowed. Try again.",
+  consentLater: "You can change these later on Drafts, under Manage.",
+} as const;

@@ -266,6 +266,18 @@ checks it again underneath (MC-01).
 Public reading (`builds:read`) needs no switch: it reads only what anyone can
 see.
 
+The builder's choice is stored in `public.connector_permissions` (MC-09), one
+row per builder and tool, and set on the consent screen and on Drafts, Manage;
+a connected tool can neither read nor write it. Every tool that needs a switch
+checks it on each call (`supabase/functions/mcp/switches.ts`, in `guard`): the
+token first (a token that carries these scopes must carry the one needed), then
+the builder's switch, read fresh, so a switch turned off takes effect on the
+next call. A refusal names the switch and says where to turn it on. A token
+that carries none of the scopes is decided by the switch; with
+`MCP_REQUIRE_SCOPES` set, it is refused at the door with the step-up challenge
+(`403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`) so
+the client asks the builder to authorise again.
+
 ---
 
 ## Annotations

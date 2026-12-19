@@ -129,6 +129,16 @@ SELECT pg_temp.check(public.connector_may('sources:write') AND public.connector_
   '1 a token with no series scopes keeps the defaults: send and compose, not read or prepare');
 SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'openid email');
 SELECT pg_temp.check(NOT public.connector_may('sources:read'), '1 ... other scopes are not series scopes');
+-- From MC-09 the builder's switch must be on as well as the scope (supabase/tests/mc09-connect.sql proves the switch);
+-- the builder turns Read your Sources on for both tools here. Without MC-09's table the token alone decides, as before.
+RESET ROLE;
+DO $$ BEGIN
+  IF to_regclass('public.connector_permissions') IS NOT NULL THEN
+    INSERT INTO public.connector_permissions (user_id, client_id, sources_read)
+    SELECT a, c, true FROM ids, unnest(ARRAY['claude', 'cursor']) AS c;
+  END IF;
+END $$;
+SET ROLE authenticated;
 SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'openid sources:write sources:read');
 SELECT pg_temp.check(public.connector_may('sources:read') AND NOT public.connector_may('drafts:write'),
   '1 a token with series scopes may exactly those');
@@ -138,10 +148,13 @@ SELECT pg_temp.check(public.connector_may('sources:read') AND NOT public.connect
 
 -- ---------------------------------------------------------------------------
 -- 2. One row per read
+--
+-- A tool without Read your Sources is a token with the other series scopes: from MC-09 a token with none of them is
+-- decided by the builder's switch, which this file turns on above.
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.become((SELECT a FROM ids));
 SELECT pg_temp.check(pg_temp.state('SELECT public.log_source_read(''list_sources'')') = 'BGAUT', '2 the browser does not log reads');
-SELECT pg_temp.become((SELECT a FROM ids), 'claude');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'sources:write drafts:write');
 SELECT pg_temp.check(pg_temp.state('SELECT public.log_source_read(''list_sources'')') = 'BGSCP', '2 a tool without Read your Sources is refused');
 SELECT pg_temp.check(pg_temp.state('SELECT public.log_source_read(''list_my_work'')') = 'none',
   '2 ... but may list drafts and builds with Compose drafts');
@@ -214,7 +227,7 @@ SELECT pg_temp.check(pg_temp.count_of(format('SELECT 1 FROM public.source_reads 
 -- ---------------------------------------------------------------------------
 -- 6. The switch, underneath
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.become((SELECT a FROM ids), 'claude');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'sources:write drafts:write');
 SELECT pg_temp.check(pg_temp.count_of('SELECT 1 FROM public.import_sources') = 2, '6 without Read your Sources a tool sees only the two sources it sent');
 SELECT pg_temp.check(pg_temp.count_of('SELECT 1 FROM public.source_groups') = 0
                      AND pg_temp.count_of('SELECT 1 FROM public.source_group_members') = 0, '6 ... and no groups');
@@ -228,7 +241,7 @@ SELECT pg_temp.check(pg_temp.count_of('SELECT 1 FROM public.import_sources') = 4
 -- A send from a tool without Read your Sources still writes its source and gets it back: MC-05's
 -- import_complete_source is invoker, and an INSERT ... RETURNING must pass the SELECT policies. The pipe's flag stands
 -- in for the function here.
-SELECT pg_temp.become((SELECT a FROM ids), 'claude');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'sources:write drafts:write');
 SELECT set_config('openbuilds.import_pipe', 'on', true);
 SELECT pg_temp.check(pg_temp.state(format(
   'INSERT INTO public.import_sources (user_id, client_id, title) VALUES (%L, ''claude'', ''Sent now'') RETURNING id',
@@ -241,7 +254,7 @@ SELECT set_config('openbuilds.import_pipe', '', true);
 -- ---------------------------------------------------------------------------
 -- 7. group_sources
 -- ---------------------------------------------------------------------------
-SELECT pg_temp.become((SELECT a FROM ids), 'claude');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'sources:write drafts:write');
 SELECT pg_temp.check(pg_temp.state(format('SELECT public.group_sources(ARRAY[%L]::uuid[], NULL, ''Mine'')', pg_temp.s('a2'))) = 'BGSCP',
   '7 a tool without Read your Sources cannot group');
 SELECT pg_temp.become((SELECT a FROM ids), 'claude', 'sources:read');

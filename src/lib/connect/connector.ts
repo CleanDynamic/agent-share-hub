@@ -42,3 +42,10 @@ export const GUIDE_LINKS: Partial<Record<ConnectorTool, GuideLink>> = {
     href: "https://cursor.com/docs/mcp",
   },
 };
+
+/**
+ * MC-09: the OpenBuilds plugin for coding tools, as `/connect` step 3 shows it. The plugin is MC-10's; this is the
+ * command the reference picture (design/reference/connector/pictures/04-proposed-connect.jpg) draws, for MC-10 to
+ * confirm against each harness's own install route.
+ */
+export const PLUGIN_INSTALL_COMMAND = "claude plugin install openbuilds";
