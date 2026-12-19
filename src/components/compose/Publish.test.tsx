@@ -50,6 +50,8 @@ vi.mock("@/lib/build", async (importOriginal) => {
 
 const auth = { user: { id: "me" }, isLoggedIn: true, loading: false };
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
+// MC-06 follow-up: no files private to a draft here; draftFiles.test.ts holds the guard.
+vi.mock("@/lib/build/draftFiles", () => ({ refusePrivateFiles: () => Promise.resolve() }));
 
 import Compose from "@/pages/Compose";
 
