@@ -1,0 +1,479 @@
+// =============================================================================
+// buildgallery — the Codex reader (MC-11)
+// =============================================================================
+// Reads a Codex rollout: the JSON Lines file Codex writes under
+// `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`. Research 02, section 9.2
+// is the specification, read against Codex's own `rollout_payload.rs`.
+//
+// THE TAGGED UNION, not five record types. Each line is
+// `{ timestamp, type, payload }`, and the reader handles the tags it knows:
+//
+//   session_meta   the session: id, folder, harness version, git branch
+//   turn_context   model, effort, approval and sandbox for the turns that
+//                  follow. A session event; it never makes a step on its own
+//   response_item  messages, reasoning, function and custom-tool calls, their
+//                  outputs, local shell calls
+//   event_msg      lifecycle facts. `user_message` is what the person typed
+//                  (Codex's own reconstruction reads it, not the user-role
+//                  response item, which also carries injected context);
+//                  `exec_command_end` gives a command's exit code and time;
+//                  `turn_aborted` marks what was running as interrupted
+//   compacted      a compaction: kept as a session event; its replacement
+//                  history is not another conversation
+//
+// Any other tag is kept in the source and counted. An older rollout (records
+// with no `payload` wrapper) is read as response items, as its own profile.
+//
+// WHERE THINGS LAND, by the tile rule (`pieces.ts`): a shell call
+// (`shell`, `shell_command`, `exec_command`, `local_shell_call`) is a command
+// inside the step; `update_plan` is a plan; `apply_patch` is code, one piece
+// per file it touches; calls and outputs are joined by `call_id`, and an output
+// that never came is "not recorded". A message whose content the rollout keeps
+// as missing stays missing: nothing is inferred about what was asked.
+//
+// Token counts are never added up. Reasoning is not carried.
+// =============================================================================
+
+import type { ParseOptions, ParseResult, ParseWarning, ProposedEvent, SourceRef } from "../envelope.ts";
+import { mark } from "../inferred.ts";
+import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
+import { jsonLines } from "./claude-code.ts";
+import { SessionDraft } from "./pieces.ts";
+import type { CommandEnd } from "./pieces.ts";
+
+export const READER_VERSION = "1.0.0";
+
+const SOURCE = "codex";
+type Source = typeof SOURCE;
+type DetectedFormat = "codex_rollout" | "codex_rollout_legacy";
+
+export const SCHEMA_PROVENANCE: SchemaProvenance[] = [
+  {
+    format: "codex_rollout",
+    source: "Codex's rollout JSON Lines, the RolloutItem tagged union in codex-rs/history/src/rollout_payload.rs and the reconstruction in codex-rs/core/src/session/rollout_reconstruction.rs (research 02, section 9.2)",
+    identifier: "openai/codex rust-v0.163.0",
+    read_on: "2026-12-19",
+  },
+  {
+    format: "codex_rollout_legacy",
+    source: "Codex's earlier rollout: a session header line, then response items with no payload wrapper (research 02, section 2)",
+    identifier: null,
+    read_on: "2026-12-19",
+  },
+];
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+const TAGS = new Set(["session_meta", "turn_context", "response_item", "event_msg", "compacted"]);
+const ITEM_TYPES = new Set(["message", "reasoning", "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output", "local_shell_call", "web_search_call"]);
+const SHELL_TOOLS = new Set(["shell", "shell_command", "exec_command", "container.exec", "local_shell"]);
+
+/** Injected context that arrives as a user-role message but was not typed by the person. */
+const INJECTED = /^\s*(<environment_context>|<user_instructions>|<user_shell_command>|# AGENTS\.md instructions|<INSTRUCTIONS>)/;
+
+function profileOf(lines: { rec: Rec }[]): { format: DetectedFormat; score: number; seen: string } | null {
+  let tagged = 0;
+  let legacy = 0;
+  let meta = false;
+  for (const { rec } of lines.slice(0, 400)) {
+    const type = str(rec.type);
+    if (type && TAGS.has(type) && isRec(rec.payload) && typeof rec.timestamp === "string") {
+      tagged += 1;
+      if (type === "session_meta") meta = true;
+    } else if (type && ITEM_TYPES.has(type) && !("sessionId" in rec) && !("session_id" in rec)) legacy += 1;
+    else if (rec.record_type === "state") legacy += 1;
+  }
+  if (tagged > 0) return { format: "codex_rollout", score: meta ? 0.95 : 0.8, seen: `${tagged} records tagged ${meta ? "with a session_meta header" : "timestamp, type and payload"}` };
+  const head = lines[0]?.rec;
+  if (legacy > 0 && head && typeof head.id === "string" && typeof head.timestamp === "string") {
+    return { format: "codex_rollout_legacy", score: 0.7, seen: `a session header and ${legacy} unwrapped response items` };
+  }
+  return null;
+}
+
+function textOf(content: unknown): string {
+  if (typeof content === "string") return content;
+  return arr(content)
+    .filter((b) => isRec(b) && typeof b.text === "string" && (b.type === "input_text" || b.type === "output_text" || b.type === "text"))
+    .map((b) => (b as Rec).text as string)
+    .join("\n\n");
+}
+
+/** A content block the rollout keeps as missing (not text, not an image). */
+const missingBlocks = (content: unknown): number =>
+  arr(content).filter((b) => isRec(b) && !["input_text", "output_text", "text", "input_image"].includes(str(b.type) ?? "")).length;
+
+function parseArgs(raw: unknown): Rec | null {
+  if (isRec(raw)) return raw;
+  if (typeof raw !== "string") return null;
+  try {
+    const v = JSON.parse(raw);
+    return isRec(v) ? v : null;
+  } catch {
+    return null; // invalid JSON stays an opaque argument string: not a command we can show
+  }
+}
+
+const quote = (a: string): string => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
+
+/** The command as typed, and the shell, from an argv or a string. */
+function commandOf(value: unknown): { command: string; shell: string | null } | null {
+  if (typeof value === "string" && value.trim()) return { command: value, shell: null };
+  const argv = arr(value).filter((a): a is string => typeof a === "string");
+  if (argv.length === 0) return null;
+  if (argv.length === 3 && /(^|\/)(ba|z|)sh$/.test(argv[0]) && /^-l?c$/.test(argv[1])) {
+    return { command: argv[2], shell: argv[0].split("/").pop() ?? null };
+  }
+  return { command: argv.map(quote).join(" "), shell: null };
+}
+
+/** An output's text, exit code and time, from the JSON or text forms Codex writes. */
+function readOutput(raw: unknown): { output: string; end: CommandEnd; duration_ms: number | null } {
+  let text = typeof raw === "string" ? raw : isRec(raw) && typeof raw.content === "string" ? raw.content : "";
+  let code: number | null = null;
+  let seconds: number | null = null;
+  const asJson = parseArgs(text);
+  if (asJson && typeof asJson.output === "string") {
+    text = asJson.output;
+    const meta = isRec(asJson.metadata) ? asJson.metadata : {};
+    if (typeof meta.exit_code === "number") code = meta.exit_code;
+    if (typeof meta.duration_seconds === "number") seconds = meta.duration_seconds;
+  } else {
+    const exit = text.match(/^(?:Exit code:|Process exited with code)\s*(-?\d+)/m);
+    if (exit) code = Number(exit[1]);
+    const wall = text.match(/^Wall time:\s*([\d.]+)\s*seconds?/m);
+    if (wall) seconds = Number(wall[1]);
+    const body = text.match(/^Output:\n([\s\S]*)$/m);
+    if (body && (exit || wall)) text = body[1];
+  }
+  return { output: text, end: code === null ? { kind: "not_recorded" } : { kind: "exit", code }, duration_ms: seconds === null ? null : seconds * 1000 };
+}
+
+/** The files an apply_patch touches: added files with their whole text, updated ones with their hunk. */
+function patchFiles(patch: string): { path: string; source: string | null; section: string; deleted: boolean }[] {
+  const files: { path: string; source: string | null; section: string; deleted: boolean }[] = [];
+  let current: { path: string; add: boolean; deleted: boolean; lines: string[] } | null = null;
+  const close = () => {
+    if (!current) return;
+    const section = current.lines.join("\n");
+    files.push({
+      path: current.path,
+      source: current.add ? current.lines.map((l) => (l.startsWith("+") ? l.slice(1) : l)).join("\n") : null,
+      section,
+      deleted: current.deleted,
+    });
+    current = null;
+  };
+  for (const line of patch.split("\n")) {
+    const m = line.match(/^\*\*\* (Add|Update|Delete) File: (.+)$/);
+    if (m) {
+      close();
+      current = { path: m[2].trim(), add: m[1] === "Add", deleted: m[1] === "Delete", lines: [] };
+      continue;
+    }
+    if (/^\*\*\* (Begin|End) Patch/.test(line)) {
+      close();
+      continue;
+    }
+    const move = line.match(/^\*\*\* Move to: (.+)$/);
+    if (move && current) {
+      current.path = move[1].trim();
+      continue;
+    }
+    if (current) current.lines.push(line);
+  }
+  close();
+  return files;
+}
+
+interface Pending {
+  localId: string | null;
+  step: ProposedEvent<Source, "prompt"> | null;
+}
+
+export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope: ParseResult<DetectedFormat, Source, "prompt">; reading: ReaderReading; sessionId: string | null; recognised: boolean } {
+  const bundle = bundleOf(file);
+  const entry = bundle.selected[0] ?? "session.jsonl";
+  const reading = emptyReading();
+  const { lines, unreadable } = jsonLines(file.text);
+  const profile = profileOf(lines);
+  const format: DetectedFormat = profile?.format ?? "codex_rollout";
+  const draft = new SessionDraft<Source>(SOURCE, options.session_id, "Codex", reading);
+  const pending = new Map<string, Pending>();
+  let sessionId: string | null = null;
+  let version: string | null = null;
+  let reasoning = 0;
+  let otherTools = 0;
+  let otherEvents = 0;
+  let injected = 0;
+  let missing = 0;
+  let outputs = 0;
+
+  // Codex's reconstruction reads the person's words from user_message events when the rollout has them.
+  const hasUserEvents = lines.some(({ rec }) => rec.type === "event_msg" && isRec(rec.payload) && rec.payload.type === "user_message");
+
+  const refOf = (index: number, id?: string | null): Partial<SourceRef> => ({ entry, record_index: index, ...(id ? { record_id: id } : {}) });
+
+  const prompt = (text: string, at: string | null, index: number, contentMissing: boolean) => {
+    draft.prompt(text, at, refOf(index));
+    if (contentMissing) {
+      const step = draft.openStep;
+      if (step) Object.assign(step, mark("The rollout keeps this message's content as missing; nothing is inferred about what was asked."));
+    }
+  };
+
+  const onCall = (name: string, args: Rec | null, rawInput: string | null, callId: string | null, at: string | null, index: number) => {
+    let localId: string | null = null;
+    if (SHELL_TOOLS.has(name) && args) {
+      const cmd = commandOf(args.command ?? args.cmd);
+      if (cmd) {
+        localId = draft.command({
+          command: cmd.command,
+          shell: cmd.shell ?? str(args.shell),
+          workdir: str(args.workdir) ?? str(args.working_directory),
+          tool: name,
+          end: { kind: "not_recorded" },
+          at,
+          ref: refOf(index, callId),
+        });
+      }
+    } else if (name === "update_plan" && args) {
+      const items = arr(args.plan).filter(isRec).map((p) => ({ text: str(p.step) ?? "", ...(str(p.status) ? { recorded_state: str(p.status) as string } : {}) }));
+      const explanation = str(args.explanation);
+      localId = draft.plan({ kind: "task_list", text: [explanation, ...items.map((i) => `- ${i.text}`)].filter(Boolean).join("\n"), items, states_from: "Codex's plan (update_plan)", at, ref: refOf(index, callId) });
+    } else if (name === "apply_patch") {
+      const patch = rawInput ?? (args ? str(args.input) ?? str(args.patch) : null);
+      if (patch) {
+        for (const f of patchFiles(patch)) {
+          if (f.deleted) continue;
+          draft.code({ path: f.path, source: f.source, patch: f.source === null ? f.section : null, tool: name, at, ref: refOf(index, callId) });
+        }
+      }
+    } else {
+      otherTools += 1;
+    }
+    if (callId) pending.set(callId, { localId, step: draft.openStep });
+  };
+
+  const onOutput = (callId: string | null, raw: unknown) => {
+    outputs += 1;
+    if (!callId) return;
+    const p = pending.get(callId);
+    if (!p) return;
+    pending.delete(callId);
+    if (!p.localId) return;
+    const read = readOutput(raw);
+    draft.completeCommand(p.localId, { end: read.end, output: read.output, duration_ms: read.duration_ms });
+  };
+
+  const onItem = (item: Rec, at: string | null, index: number) => {
+    const type = str(item.type);
+    switch (type) {
+      case "message": {
+        const role = str(item.role);
+        const text = textOf(item.content);
+        const lost = missingBlocks(item.content) + (item.status === "incomplete" ? 1 : 0);
+        if (role === "user") {
+          if (hasUserEvents) return; // the user_message event carries it
+          if (INJECTED.test(text)) {
+            injected += 1;
+            return;
+          }
+          if (lost > 0) {
+            missing += lost;
+            noteLoss(reading, "content_missing", lost);
+          }
+          if (text.trim() || lost > 0) prompt(text, at, index, lost > 0 && !text.trim());
+        } else if (role === "assistant") {
+          if (lost > 0) {
+            missing += lost;
+            noteLoss(reading, "content_missing", lost);
+          }
+          draft.reply(text);
+        }
+        return;
+      }
+      case "reasoning":
+        reasoning += 1;
+        return;
+      case "function_call":
+        onCall(str(item.name) ?? "", parseArgs(item.arguments), null, str(item.call_id), at, index);
+        return;
+      case "custom_tool_call":
+        onCall(str(item.name) ?? "", parseArgs(item.input), str(item.input), str(item.call_id), at, index);
+        return;
+      case "local_shell_call": {
+        const action = isRec(item.action) ? item.action : {};
+        onCall("local_shell", { command: action.command, working_directory: action.working_directory }, null, str(item.call_id) ?? str(item.id), at, index);
+        if (item.status === "incomplete") {
+          const p = pending.get(str(item.call_id) ?? str(item.id) ?? "");
+          if (p?.localId) draft.completeCommand(p.localId, { end: { kind: "interrupted" } });
+        }
+        return;
+      }
+      case "function_call_output":
+      case "custom_tool_call_output":
+        onOutput(str(item.call_id), item.output);
+        return;
+      case "web_search_call":
+        otherTools += 1;
+        return;
+      default:
+        noteLoss(reading, "unknown_record_type");
+    }
+  };
+
+  for (const { rec, index } of lines) {
+    const at = str(rec.timestamp);
+    if (format === "codex_rollout_legacy") {
+      if (index === lines[0].index && typeof rec.id === "string" && !rec.type) {
+        sessionId = rec.id;
+        continue;
+      }
+      if (rec.record_type === "state") continue;
+      onItem(rec, at, index);
+      continue;
+    }
+    const payload = isRec(rec.payload) ? rec.payload : {};
+    switch (str(rec.type)) {
+      case "session_meta": {
+        const meta = isRec(payload.meta) ? payload.meta : payload;
+        sessionId = str(meta.id) ?? sessionId;
+        const cwd = str(meta.cwd);
+        if (cwd && draft.cwd === null) {
+          draft.cwd = cwd;
+          draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
+        }
+        version = str(meta.cli_version) ?? version;
+        if (version) draft.session("version", version, at);
+        const git = isRec(payload.git) ? payload.git : isRec(meta.git) ? meta.git : {};
+        const branch = str(git.branch);
+        if (branch) draft.session("branch", branch, at);
+        break;
+      }
+      case "turn_context": {
+        const model = str(payload.model);
+        if (model) draft.session("model", model, at);
+        const effort = str(payload.effort) ?? str(payload.reasoning_effort);
+        if (effort) draft.session("effort", effort, at);
+        const approval = str(payload.approval_policy);
+        if (approval) draft.session("approval", approval, at);
+        const sandbox = typeof payload.sandbox_policy === "string"
+          ? payload.sandbox_policy
+          : isRec(payload.sandbox_policy) ? str(payload.sandbox_policy.mode) ?? str(payload.sandbox_policy.type) : null;
+        if (sandbox) draft.session("sandbox", sandbox, at);
+        const cwd = str(payload.cwd);
+        if (cwd) {
+          if (draft.cwd === null) draft.cwd = cwd;
+          draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
+        }
+        break;
+      }
+      case "response_item":
+        onItem(payload, at, index);
+        break;
+      case "event_msg": {
+        const t = str(payload.type);
+        if (t === "user_message") {
+          const text = str(payload.message) ?? "";
+          if (INJECTED.test(text)) injected += 1;
+          else prompt(text, at, index, false);
+        } else if (t === "exec_command_end") {
+          const callId = str(payload.call_id);
+          const p = callId ? pending.get(callId) : undefined;
+          if (p?.localId) {
+            const d = payload.duration;
+            const ms = typeof d === "number" ? d * 1000 : isRec(d) && typeof d.secs === "number" ? d.secs * 1000 + (typeof d.nanos === "number" ? d.nanos / 1e6 : 0) : null;
+            const output = str(payload.aggregated_output) ?? ([str(payload.stdout), str(payload.stderr)].filter(Boolean).join("\n") || null);
+            draft.completeCommand(p.localId, {
+              end: typeof payload.exit_code === "number" ? { kind: "exit", code: payload.exit_code } : undefined,
+              duration_ms: ms,
+              output,
+            });
+          }
+        } else if (t === "turn_aborted") {
+          for (const [id, p] of pending) {
+            if (p.localId) draft.completeCommand(p.localId, { end: { kind: "interrupted" } });
+            pending.delete(id);
+          }
+        } else {
+          otherEvents += 1; // agent messages repeat response items; token counts are never added up
+        }
+        break;
+      }
+      case "compacted":
+        draft.session("compaction", null, at);
+        break;
+      default:
+        noteLoss(reading, "unknown_record_type");
+    }
+  }
+
+  let open = 0;
+  for (const [, p] of pending) if (p.localId) open += 1;
+  noteLoss(reading, "result_not_recorded", open);
+  draft.finish();
+  noteLoss(reading, "unreadable_line", unreadable);
+  noteLoss(reading, "reasoning_not_carried", reasoning);
+
+  if (profile) {
+    reading.recognition.push(`${format === "codex_rollout" ? "Codex rollout" : "Codex rollout, earlier form"}${version ? `, version ${version}` : ""}: ${profile.seen}, ${lines.length} records.`);
+    reading.recognition.push(`${draft.stepCount} prompts${hasUserEvents ? " (from user_message events)" : ""}, ${draft.nodes.length} pieces inside them, ${outputs} call outputs joined by call_id.`);
+    if (injected > 0) reading.recognition.push(`${injected} injected context messages were not the person's words.`);
+    if (otherTools > 0) reading.recognition.push(`${otherTools} other tool calls stay in the source.`);
+    if (otherEvents > 0) reading.recognition.push(`${otherEvents} lifecycle events read as facts only.`);
+  }
+  if (missing > 0) reading.missing_references.push(`${missing} message ${missing === 1 ? "block is" : "blocks are"} kept by the rollout as missing.`);
+
+  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  return {
+    envelope: {
+      events: draft.events,
+      nodes: draft.nodes,
+      summary: {
+        session_id: options.session_id,
+        source_hint: options.source_hint ?? null,
+        detected_format: format,
+        detected_labels: { user: ["user"], assistant: ["assistant"] },
+        turn_count: draft.turn,
+        user_turn_count: draft.userTurns,
+        assistant_turn_count: draft.assistantTurns,
+        event_count: draft.events.length,
+        node_count: draft.nodes.length,
+        character_count: file.text.length,
+        line_count: file.text === "" ? 0 : file.text.split("\n").length,
+        proposed_title: null,
+        proposed_outcome: null,
+      },
+      warnings,
+      session_events: draft.sessionEvents,
+    },
+    reading,
+    sessionId,
+    recognised: profile !== null && (draft.events.length > 0 || draft.nodes.length > 0),
+  };
+}
+
+export const codexReader: IntakeReader<DetectedFormat, Source, "prompt"> = {
+  id: SOURCE,
+  label: "Codex session",
+  version: READER_VERSION,
+  provenance: SCHEMA_PROVENANCE,
+
+  detect(file: IntakeFile): Detection {
+    if (!file.text.trimStart().startsWith("{")) return detection(0, "Not JSON Lines.");
+    const { lines } = jsonLines(file.text.slice(0, 2_000_000));
+    const profile = profileOf(lines);
+    if (!profile) return detection(0, "JSON Lines without Codex's rollout records.");
+    return detection(profile.score, profile.seen);
+  },
+
+  parse(file: IntakeFile, options: ParseOptions): ReaderResult<DetectedFormat, Source, "prompt"> {
+    const read = parseCodex(file, options);
+    return readerResult(codexReader, read.recognised ? READ_OUTCOME.SESSION : READ_OUTCOME.UNRECOGNISED, read.envelope, read.sessionId, read.reading);
+  },
+};

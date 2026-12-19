@@ -10,6 +10,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { redactSecrets as serverRedact } from "../../supabase/functions/_shared/redact/index.ts";
 import { findSecretSpans as serverFind, SECRET_KINDS as SERVER_KINDS } from "../../supabase/functions/_shared/secrets/kinds.ts";
+import { entryText, MAX_BUNDLE_ENTRIES, readBundleDocument } from "../../supabase/functions/_shared/intake/bundle.ts";
+import { fileOfBundle } from "../../supabase/functions/_shared/intake/reader.ts";
+import { intakeRegistry } from "../../supabase/functions/_shared/intake/readers/index.ts";
 import { CHUNK_SIZE_CHARS, MAX_CHUNK_CHARS, MAX_TOTAL_CHARS } from "../../supabase/functions/mcp/constants.ts";
 import { scriptWithCopy } from "../../integrations/openbuilds-plugin/build.mjs";
 import * as plugin from "../../integrations/openbuilds-plugin/skills/openbuilds/scripts/openbuilds-local.mjs";
@@ -192,13 +195,36 @@ describe("bundle", () => {
     const lines = readFileSync(join(dir, "entries/session.jsonl"), "utf8").split("\n").filter(Boolean);
     expect(lines.slice(0, -1).every((l) => { try { JSON.parse(l); return true; } catch { return false; } })).toBe(true);
 
-    // The chunks are the log, in order, each under the chunk size.
+    // MC-11: the chunks are the whole bundle, in order, each under the chunk size: one document the server unpacks,
+    // holding every entry exactly as written, with the log selected.
+    expect(manifest.carries).toBe("bundle");
+    expect(manifest.sends).toHaveLength(1);
     const joined = manifest.sends.flatMap((s: { chunks: string[] }) => s.chunks).map((c: string) => readFileSync(join(dir, c), "utf8")).join("");
-    expect(joined).toBe(readFileSync(join(dir, "entries/session.jsonl"), "utf8"));
+    const read = readBundleDocument(joined);
+    expect(read.kind).toBe("bundle");
+    if (read.kind === "bundle") {
+      expect(read.bundle.selected).toEqual(["session.jsonl"]);
+      expect(read.bundle.acquisition).toMatchObject({ method: "local-exporter", producer_version: `openbuilds-local.mjs ${plugin.SCRIPT_VERSION}` });
+      expect(read.bundle.entries.map((e) => [`entries/${e.name}`, entryText(e)])).toEqual(
+        manifest.entries.map((e: { path: string }) => [e.path, readFileSync(join(dir, e.path), "utf8")]),
+      );
+      // The server reads it as a Claude Code session, its companions beside the log.
+      expect(intakeRegistry().route(fileOfBundle(read.bundle))?.reader.id).toBe("claude-code");
+    }
     for (const s of manifest.sends) for (const c of s.chunks) expect(readFileSync(join(dir, c), "utf8").length).toBeLessThanOrEqual(CHUNK_SIZE_CHARS);
 
     // Each entry's size and hash are what openbuilds_upload_files declares.
     for (const e of manifest.entries) expect(readFileSync(join(dir, e.path)).byteLength).toBe(e.bytes);
+  });
+
+  it("MC-11: a session with no companions sends its log alone, and the bundle limit matches the server's", () => {
+    const { manifest } = plugin.bundleSession({ harness: "codex", id: IDS.codex, out: join(out(), "b") });
+    expect(manifest.carries).toBe("session_log");
+    const src = readFileSync(SCRIPT, "utf8");
+    expect(src).toContain(`const MAX_BUNDLE_ENTRIES = ${MAX_BUNDLE_ENTRIES};`);
+    const many = Array.from({ length: MAX_BUNDLE_ENTRIES + 1 }, (_, i) => ({ path: `entries/f${i}.txt`, text: "x" }));
+    expect(plugin.bundleDocument(many, "session.jsonl", "2026-12-19T00:00:00.000Z")).toBeNull();
+    expect(plugin.bundleDocument([{ path: "entries/session.jsonl", text: "x".repeat(MAX_TOTAL_CHARS) }, { path: "entries/b.txt", text: "y" }], "session.jsonl", "t")).toBeNull();
   });
 
   it("leaves the file history out unless asked", () => {

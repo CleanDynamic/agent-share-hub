@@ -116,6 +116,7 @@ export const FINISH_REASONS = [
   "quarantined", // MC-02: too many interrupted attempts
   "lease_lost", // MC-02: another finish took the import over
   "sealed_count", // MC-02: sealed with another expected count
+  "bundle_refused", // MC-11: a bundle over a limit, or not one the server can read
 ] as const;
 export type FinishReason = (typeof FINISH_REASONS)[number];
 

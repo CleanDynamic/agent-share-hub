@@ -1,0 +1,9 @@
+{"id":"legacy-0001","timestamp":"2025-06-01T08:00:00.000Z","instructions":null}
+{"record_type":"state"}
+{"type":"message","role":"user","content":[{"type":"input_text","text":"<user_instructions>\nBe brief.\n</user_instructions>"}]}
+{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a retry to the fetch"}]}
+{"type":"reasoning","id":"rs_1","summary":[]}
+{"type":"function_call","name":"shell","arguments":"{\"command\":[\"bash\",\"-lc\",\"npm test\"]}","call_id":"l1"}
+{"type":"function_call_output","call_id":"l1","output":"{\"output\":\"ok\",\"metadata\":{\"exit_code\":0,\"duration_seconds\":0.8}}"}
+{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Added a retry."}]}
+{"record_type":"state"}
