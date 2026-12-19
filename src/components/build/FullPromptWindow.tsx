@@ -31,7 +31,7 @@
    a 5-row area), a "Response" block ("240 of 4,000 characters"), the Optional section (Model settings, Variables) and the
    footer ("Esc Close · ← → Previous or next prompt", Done). */
 
-import { SaidAboveProvider } from "@/lib/build/saidAbove";
+import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -73,7 +73,7 @@ import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
 import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
-import { windowEyebrowOf, windowPlaceLineOf } from "@/lib/build/windowPlace";
+import { windowEyebrowOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
 import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editKit";
@@ -81,13 +81,13 @@ import { PromptEdits, type PromptEditHandlers } from "@/pages/site/compose/editK
 import { JOB_COPY } from "@/lib/build/teamFields";
 import { JobBody, agentOfPrompt, jobSummary } from "./JobFields";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { InputsSection, OutputsSection, RowTab } from "./EdgeSections";
+import { InputsSection, OutputsSection, UsedInChips } from "./EdgeSections";
 import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
-import { EDGES_COPY, stepEdgesOf, stepsWords } from "@/lib/build/stepEdges";
+import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
-import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
+import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { DONE, COPY_TEXT_FAILED } from "@/lib/copy/copy";
@@ -158,7 +158,6 @@ export const FULL_PROMPT_COPY = {
   saved: DONE.saved,
   previous: "Previous step",
   next: "Next step",
-  before: "Before you send it",
   readerChanges: "A reader changes this",
   keepAsWritten: "Keep as written",
   prompt: "Prompt",
@@ -241,12 +240,11 @@ function bodyFacts(props: FullPromptWindowProps, step: Step, prompts: readonly S
     const name = names[use.node_id];
     return name ? [{ key: `${use.kind}:${use.node_id}`, label: name, paste: use.kind === "file" ? `Attach ${name}` : null }] : [];
   });
-  const before = uses.flatMap((use) => (use.paste ? [use.paste] : []));
   // SW-01 P4: in a chat harness's session, a prompt continues the chat after the prompt before it.
   const chat = settings?.session && toolFor(settings.session.tool)?.kind === "chat";
   const earlierPrompts = group ? group.stepNumbers.slice(0, Math.max(0, group.stepNumbers.indexOf(step.number))).filter((number) => steps.find((candidate) => candidate.number === number)?.kind === "prompt") : [];
   const continuesAfter = chat && earlierPrompts.length > 0 ? stepLabel(earlierPrompts[earlierPrompts.length - 1]) : null;
-  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, before, group, inSession, sessionTotal: sessionPrompts.length };
+  return { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, group, inSession, sessionTotal: sessionPrompts.length };
 }
 
 /* ── the refined look (UI-P94) ── */
@@ -411,7 +409,7 @@ function GapsLine({ gaps }: { gaps: readonly string[] }) {
  * CA-12 P12, CA-15 P2, WD-05: "Response". The builder picks Verbatim or Summary, then writes it (up to 4,000 characters) in the
  * field named for the kind; a reader sees it as text under "Response" or "Response summary", with, for a summary, whose words it is.
  */
-function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, usedIn }: { step: Step; onReply?: (id: string, reply: string) => void; onReplyKind?: (id: string, kind: ReplyKind) => void; phone: boolean; /** The step makes an output: a summary says where the full words are. */ hasOutput?: boolean; /** LC-03 (Decision 7): the response is the output a later step uses; "Used in Step 9" sits beside its heading, in its colour. */ usedIn?: { line: string; ink: string } | null }) {
+function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, usedIn }: { step: Step; onReply?: (id: string, reply: string) => void; onReplyKind?: (id: string, kind: ReplyKind) => void; phone: boolean; /** The step makes an output: a summary says where the full words are. */ hasOutput?: boolean; /** LC-03 (Decision 7): the response is the output a later step uses; "Used in" and a chip for each step sits beside its heading, in its colour. */ usedIn?: { names: string[]; ink: string } | null }) {
   const [draft, setDraft] = useState(step.reply ?? "");
   const save = () => {
     if (draft.trim() !== (step.reply ?? "")) onReply?.(step.id, draft);
@@ -426,7 +424,7 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, used
     return (
       <Block testId="reply-read">
         <BlockHead label={label} heading>
-          {usedIn ? <span data-testid="reply-used-in"><RowTab name={usedIn.line} ink={usedIn.ink} /></span> : null}
+          {usedIn ? <span data-testid="reply-used-in"><UsedInChips names={usedIn.names} ink={usedIn.ink} /></span> : null}
           {title ? <ExpandButton phone={phone} buttonRef={expand} onClick={() => setExpanded(true)} /> : null}
         </BlockHead>
         <p style={{ ...geist(textStep.body, 400, t.text), margin: 0, lineHeight: "22px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.reply}</p>
@@ -459,10 +457,12 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, used
 
 /** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. */
 function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
+  /* LC-05 (R1): the place line under the title already says the harness and the day, so the rows that say them again go. */
+  const said = useSaidAbove();
   const rows: { key: string; label: string; value: string }[] = [
     ...(model ? [{ key: "model", label: READER_SECTION_COPY.model, value: [modelLabel(model), modelFromSession ? FULL_PROMPT_COPY.fromSession(modelFromSession) : null].filter(Boolean).join(" · ") }] : []),
-    ...(tool ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: tool }] : []),
-    ...(date ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
+    ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: tool }] : []),
+    ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
   ];
   if (rows.length === 0) return null;
   return (
@@ -675,7 +675,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const existing = rangeAt(step.changes ?? [], picked ?? { start: -1, end: -1 });
   const markable = mode === "maker" && onChanges && !isInstructions(step) && picked !== null && (existing !== null || picked.end > picked.start);
   const textRef = useRef<HTMLDivElement>(null);
-  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, before, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
+  const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
 
   // Opening puts focus on the text box.
   useEffect(() => {
@@ -713,22 +713,28 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       <PromptEdits key={`inputs-${step.id}`} part="inputs" view={editView} handlers={props.handlers as PromptEditHandlers} phone={phone} />
     ) : edges.inputs.length > 0 ? (
       <Block noRule>
-        <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={mode === "reader" ? openPiece : undefined} label={mode === "reader" ? EDGES_COPY.pasteBefore : undefined} />
+        <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={mode === "reader" ? openPiece : undefined} label={mode === "reader" ? EDGES_COPY.pasteBefore : undefined} chips={mode === "reader"} />
+        {mode === "reader" && props.renderBefore ? props.renderBefore(step) : null}
       </Block>
     ) : null
   ) : null;
+  /* LC-05 (Decision 7): in a reader's window the response is the output, and its heading says "Used in ..." in the output's colour,
+     so the Outputs section does not name the step's own output a second time. Files the step made stay. */
+  const responseSaysUse = mode === "reader" && step.kind === "prompt" && Boolean(step.reply);
+  const outputRows = edges ? (responseSaysUse ? edges.outputs.filter((row) => !(row.id === step.id && row.usedIn.length > 0)) : edges.outputs) : [];
   const outputsBlock = edges ? (
     editsDetails && editView ? (
       <PromptEdits key={`outputs-${step.id}`} part="outputs" view={editView} handlers={props.handlers as PromptEditHandlers} phone={phone} />
-    ) : edges.outputs.length > 0 ? (
+    ) : outputRows.length > 0 ? (
       <Block>
-        <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} />
+        <OutputsSection stepId={step.id} rows={outputRows} phone={phone} onOpen={openPiece} />
       </Block>
     ) : null
   ) : null;
   const theme = useResolvedTheme();
   const ownRow = edges?.outputs.find((row) => row.id === step.id && row.usedIn.length > 0);
-  const ownUse = ownRow ? { line: EDGES_COPY.usedIn(stepsWords(ownRow.usedIn)), ink: fileInk(ownRow.order, theme) } : null;
+  const everyone = everyStep(props.steps);
+  const ownUse = ownRow ? { names: ownRow.usedInIds.flatMap((id) => { const later = everyone.find((candidate) => candidate.id === id); return later ? [outputNameOf(later)] : []; }), ink: fileInk(ownRow.order, theme) } : null;
   const extras = (step.kind === "prompt" && !isInstructions(step) && step.outputShape) || step.changes?.length;
   /* WD-10: what each section holds now. A value read from the session (the model line) counts as filled; so does what the tile's tabs carry. */
   const hideOn = maker && step.kind === "prompt" && !isInstructions(step);
@@ -753,7 +759,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const sectionsDrawn = useMemo(() => PROMPT_SECTIONS.filter((section) => drawnKey.split("|").includes(section.id)), [drawnKey]);
 
   return (
-    /* The global field rule makes a field inherit its size on a computer, so the window sets the fields' 13 here. */
+    /* LC-05 (R1): the window's header says the harness and the day; lines inside read them from here (`windowPlaceSaidOf`). */
+    <SaidAboveProvider said={windowPlaceSaidOf(step, props.groups ?? [], tool)}>
+    {/* The global field rule makes a field inherit its size on a computer, so the window sets the fields' 13 here. */}
     <div
       onPaste={attachable ? (event) => {
         const files = filesOf(event.clipboardData);
@@ -912,17 +920,6 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             </Block>
             </HideSection>
           ) : null}
-          {mode === "reader" && props.renderBefore ? <Block>{props.renderBefore(step)}</Block> : null}
-          {mode === "reader" && !props.renderBefore && before.length > 0 && !inputsHeld ? (
-            <Block>
-              <BlockHead label={FULL_PROMPT_COPY.before} heading />
-              {before.map((line) => (
-                <span key={line} style={geist(13, 400, t.text)}>
-                  {line}
-                </span>
-              ))}
-            </Block>
-          ) : null}
           {readerKit && !isInstructions(step) && step.kind === "prompt" ? (
             <StepConversation kit={readerKit} nodeIds={[step.id]} place={name} credit={step.credit} phone={phone} button={{ label: STEP_WINDOW_COPY.comment, aria: STEP_WINDOW_COPY.commentOn(name), onClick: () => { leave(); readerKit.onComment({ kind: "step", id: step.id }); } }} />
           ) : null}
@@ -941,7 +938,12 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         status={
           <>
             {props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null}
-            {readerKit && !isInstructions(step) ? <WindowCommentCount kit={readerKit} ids={[step.id]} /> : saved ? FULL_PROMPT_COPY.saved : null}
+            {readerKit && !isInstructions(step) ? (
+              /* LC-05 (R1): a prompt's conversation heading in the body counts its comments, so the footer does not. */
+              <CommentsHeaded kit={readerKit} ids={[step.id]} on={step.kind === "prompt"}>
+                <WindowCommentCount kit={readerKit} ids={[step.id]} />
+              </CommentsHeaded>
+            ) : saved ? FULL_PROMPT_COPY.saved : null}
           </>
         }
       >
@@ -964,6 +966,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       </WindowFooter>
       <span hidden data-testid="full-prompt-place">{place}</span>
     </div>
+    </SaidAboveProvider>
   );
 }
 

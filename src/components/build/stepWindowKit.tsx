@@ -15,6 +15,8 @@ import { WORK_COPY, commentTime, countsLine, type BuildComment } from "@/lib/soc
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { space } from "@/lib/theme/space";
+import { repeats, SaidAboveProvider, useSaidAbove } from "@/lib/build/saidAbove";
+import { saidComments } from "@/lib/build/saidSources";
 import { Block, BlockHead, RecipeButton, SUBTITLE } from "@/pages/site/compose/modalRecipes";
 
 /** What a window's Comment, Suggest an edit, Edit and Rebuild act on. */
@@ -101,12 +103,29 @@ export function useWindowComments(buildId: string, nodeIds: readonly string[], e
 
 const handleOf = (comment: BuildComment): string => comment.author?.username || comment.author?.displayName || "someone";
 
-/** WD-01 (Decision 4): a reader window's footer, at its left: "3 comments", "1 comment · 1 suggestion"; nothing when there are none. */
+/** WD-01 (Decision 4): a reader window's footer, at its left: "3 comments", "1 comment · 1 suggestion"; nothing when there are none.
+    LC-05 (R1): nothing either when the body's conversation heading already counts the same comments (`CommentsHeaded`). */
 export function WindowCommentCount({ kit, ids, sessionKey, testId = "window-comment-count" }: { kit: StepWindowKit; ids: readonly string[]; sessionKey?: string; testId?: string }) {
   const { rows } = useWindowComments(kit.buildId, ids, true, sessionKey);
+  const said = useSaidAbove();
+  if (rows.length > 0 && repeats(said, { kind: "commentCount", n: rows.length })) return null;
   const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
   const line = countsLine({ comments: rows.length - suggestions, suggestions });
   return line ? <span data-testid={testId}>{line}</span> : null;
+}
+
+/**
+ * LC-05: a window whose body draws the step's conversation says so to what it holds: its heading counts these comments, so the
+ * footer's count would say it twice. `on` false (no conversation in the body, a session's window): nothing is said and the footer
+ * keeps its count (R2). Reads the same cache as the conversation, so both count the same rows. Wrap only the footer's count in it.
+ */
+export function CommentsHeaded({ kit, ids, on, children }: { kit: StepWindowKit | null; ids: readonly string[]; on: boolean; children: ReactNode }) {
+  return kit && on ? <Counted kit={kit} ids={ids}>{children}</Counted> : <>{children}</>;
+}
+
+function Counted({ kit, ids, children }: { kit: StepWindowKit; ids: readonly string[]; children: ReactNode }) {
+  const { rows } = useWindowComments(kit.buildId, ids, true);
+  return <SaidAboveProvider said={saidComments(rows.length)}>{children}</SaidAboveProvider>;
 }
 
 /** The step's conversation: its counts, "Comment on Step 4", the used suggestion, then each comment in time order. */

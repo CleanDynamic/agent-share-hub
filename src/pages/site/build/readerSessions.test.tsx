@@ -134,7 +134,8 @@ describe("a prompt's name on the build page", () => {
     openSessions();
     const [first, second] = screen.getAllByTestId("step-card");
     expect(first.getAttribute("aria-label")).toMatch(/^Step 1:/);
-    expect(first.querySelector("h3")?.getAttribute("data-default-title")).toBe("true");
+    /* LC-04 (Decision 4): an untitled step draws no title inside its own tile; the words under it say it. */
+    expect(first.querySelector("h3")).toBeNull();
     expect(second.getAttribute("aria-label")).toBe("Step 2: ccc");
     expect(second.querySelector("h3")?.textContent).toBe("ccc");
   });

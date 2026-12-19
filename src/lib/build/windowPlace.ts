@@ -16,6 +16,8 @@ import { CODE_PROMPT_NAME, groupKind, stepLabel, groupOfStep, type SessionGroup,
 import { REF_KIND } from "./postRefs";
 import { STEP_GROUP_COPY } from "./stepGroups";
 import { instructionWord } from "./stepKind";
+import type { SaidAbove } from "./saidAbove";
+import { toolName } from "@/lib/tools/registry";
 
 export const WINDOW_PLACE_COPY = {
   session: (n: number) => `Session ${n}`,
@@ -64,6 +66,21 @@ export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessio
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/**
+ * LC-05 (R1): what the place line says, for the window's `SaidAboveContext`: the harness and the date, exactly when
+ * `windowPlaceLineOf` draws them. A line inside the window that says either again ("Sent from · A harness · Claude Code", a
+ * Harness or Date fact) is then left out. Nothing when the step sits in no session (R2).
+ */
+export function windowPlaceSaidOf(step: Pick<Step, "number" | "inside" | "sessionId">, groups: readonly SessionGroup[], tool?: string | null): SaidAbove {
+  const parent = parentNumberOf(step);
+  const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
+  if (!group) return {};
+  const shown = tool ?? group.tool ?? null;
+  const harness = shown ? (toolName(shown) ?? shown) : undefined;
+  const date = groupKind(group) !== "legacy" ? placeDate(group.startedAt) || undefined : undefined;
+  return { ...(harness ? { harness } : null), ...(date ? { date } : null) };
 }
 
 /** Both lines for a step. */

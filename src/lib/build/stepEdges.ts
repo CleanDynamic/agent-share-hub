@@ -19,6 +19,8 @@ export const EDGES_COPY = {
   testCase: "test case",
   madeHere: "Made here",
   usedIn: MOMENT_MAP_COPY.usedInSteps,
+  /** LC-05: the word before the chips of the steps that take an output in. */
+  usedInLabel: "Used in",
   /** LC-03 (README Decision 7): a reader's Inputs, the paste instruction. */
   pasteBefore: "Paste before you send it",
   /** The row's place line: "1.2 · Dataset", or the kind alone for a file or tool that has no number. */

@@ -98,7 +98,9 @@ describe("a result's window", () => {
   it("has the comment count, Comment and Suggest an edit in its footer for a reader", async () => {
     const kit = readerKit();
     open("r1", { kit });
-    await waitFor(() => expect(screen.getByTestId("result-comment-count").textContent).toBe("2 comments · 1 suggestion"));
+    /* LC-05 (R1): the conversation heading in the body counts them, so the footer does not say it again. */
+    await waitFor(() => expect(within(screen.getByTestId("step-conversation")).getByRole("heading").textContent).toBe("2 comments · 1 suggestion"));
+    expect(screen.queryByTestId("result-comment-count")).toBeNull();
     fireEvent.click(screen.getByTestId("window-suggest"));
     expect(kit.onSuggest).toHaveBeenCalledWith("r1");
     expect(screen.getByTestId("window-comment").textContent).toBe("Comment on this result");

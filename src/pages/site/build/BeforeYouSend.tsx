@@ -27,7 +27,8 @@ export interface BeforeYouSendProps {
 }
 
 /** True when there is something to show: a paste-in, an attachment, or (inside an agent or a team) a use. */
-export function hasBeforeYouSend(entry: ReaderStep): boolean {
+export function hasBeforeYouSend(entry: ReaderStep, inWindow = false): boolean {
+  if (inWindow) return !inside(entry) && entry.attach.length > 0;
   return inside(entry) ? entry.uses.length > 0 : entry.pasteIns.length > 0 || entry.attach.length > 0;
 }
 
@@ -80,8 +81,8 @@ function LinkButton({ children, onClick, label }: { children: string; onClick: (
   );
 }
 
-export function BeforeYouSend({ entry, toolOf, onSelect, bare = false }: BeforeYouSendProps & { /** In the side panel, under its own heading: no heading of its own. */ bare?: boolean }) {
-  if (!hasBeforeYouSend(entry)) return null;
+export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow = false }: BeforeYouSendProps & { /** In the side panel, under its own heading: no heading of its own. */ bare?: boolean; /** LC-05 (Decision 8): in a step's window, under the Inputs heading "Paste before you send it", which already names the steps to paste, so only what Inputs does not say stays: a file's Download. */ inWindow?: boolean }) {
+  if (!hasBeforeYouSend(entry, inWindow)) return null;
   return (
     <section data-testid="before-you-send" aria-label={bare ? undefined : BEFORE_YOU_SEND} style={{ display: "flex", flexDirection: "column" }}>
       {bare ? null : (
@@ -90,7 +91,7 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false }: BeforeY
         </h3>
       )}
       {inside(entry) ? (
-        entry.uses.map((use) => (
+        inWindow ? null : entry.uses.map((use) => (
           <div key={use} data-testid="before-row" style={row}>
             <span style={text(12, 500, t.text)}>Uses</span>
             <span style={{ ...text(12, 400, t.text2), minWidth: 0, overflowWrap: "anywhere" }}>{use}</span>
@@ -98,7 +99,7 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false }: BeforeY
         ))
       ) : (
         <>
-          {entry.pasteIns.map((paste) => {
+          {(inWindow ? [] : entry.pasteIns).map((paste) => {
             const tool = toolOf(paste.stepId);
             return (
               <div key={paste.stepId} data-testid="before-row" style={row}>
