@@ -137,22 +137,22 @@ describe("ClassificationPicker: chips, suggestions and limits", () => {
     const onEntries = vi.fn();
     render(<Harness facet="task" label="Task" primary max={3} initial={withPrimary([{ id: "create.writing" }, { id: "find.literature-review" }])} onEntries={onEntries} />);
     expect(screen.getAllByText("Primary")).toHaveLength(1);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Options for Literature review" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Options for Review research literature" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Make primary" }));
     expect(onEntries).toHaveBeenCalledWith([{ id: "find.literature-review", primary: true }, { id: "create.writing" }]);
   });
 
   it("F39: the chip menu behaves as the other menus: Enter and ArrowDown open it, Escape closes it", () => {
     render(<Harness facet="task" label="Task" primary max={3} initial={withPrimary([{ id: "create.writing" }, { id: "find.literature-review" }])} />);
-    const trigger = screen.getByRole("button", { name: "Options for Literature review" });
+    const trigger = screen.getByRole("button", { name: "Options for Review research literature" });
     expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
     fireEvent.keyDown(trigger, { key: "Enter" });
-    const menu = screen.getByRole("menu", { name: "Options for Literature review" });
+    const menu = screen.getByRole("menu", { name: "Options for Review research literature" });
     expect(within(menu).getByRole("menuitem", { name: "Make primary" })).toBeTruthy();
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
-    expect(screen.getByRole("menu", { name: "Options for Literature review" })).toBeTruthy();
+    expect(screen.getByRole("menu", { name: "Options for Review research literature" })).toBeTruthy();
   });
 
   it("gives chips and options 44 high targets on a phone", () => {
@@ -166,10 +166,11 @@ describe("ClassificationPicker: as the board draws it (CA-16b)", () => {
   it("puts the path at the right of each row, with Technical before a technical Field and Synonym match for a synonym", () => {
     render(<Harness />);
     type("retr");
-    const [first, second] = screen.getAllByRole("option");
-    expect(first.textContent).toContain("Retrieval systems");
-    expect(first.textContent).toContain("Technical › AI and machine learning › Retrieval systems");
-    expect(second.textContent).toContain("Synonym match · ");
+    // CL-03: the register adds more labels that start "Retr"; the synonym matches come after them.
+    const options = screen.getAllByRole("option");
+    expect(options[0].textContent).toContain("Retrieval systems");
+    expect(options[0].textContent).toContain("Technical › AI and machine learning › Retrieval systems");
+    expect(options.some((option) => option.textContent?.includes("Synonym match · "))).toBe(true);
   });
 
   it("draws the matched letters at 600 with no background", () => {

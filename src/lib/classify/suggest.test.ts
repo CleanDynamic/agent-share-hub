@@ -75,7 +75,7 @@ describe("classificationLines", () => {
       task: [{ id: "find.literature-review" }, { id: "create.writing", primary: true }],
       setting: [{ custom: "A choir" }, { id: "personal.hobby" }],
     });
-    expect(classificationLines(c).line2).toEqual(["Hybrid search", "Writing", "A choir"]);
+    expect(classificationLines(c).line2).toEqual(["Hybrid search", "Write text", "A choir"]);
   });
 
 });

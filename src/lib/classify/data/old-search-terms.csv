@@ -1,0 +1,437 @@
+list,id,search_terms
+field,software,programming; coding; development
+field,software.frontend-web,front end; UI; web development
+field,software.frontend-web.component-libraries,UI components; widgets
+field,software.frontend-web.state-management,Redux; global state
+field,software.frontend-web.rendering-and-performance,web performance; SSR
+field,software.frontend-web.forms-and-validation,form handling
+field,software.frontend-web.design-systems,style guide; tokens
+field,software.backend-and-apis,back end; server side
+field,software.backend-and-apis.authentication-and-authorisation,auth; login; OAuth
+field,software.backend-and-apis.background-jobs-and-queues,cron; workers; task queue
+field,software.backend-and-apis.real-time-and-websockets,websocket; live updates
+field,software.backend-and-apis.payments,checkout; billing
+field,software.mobile,iOS and Android; apps
+field,software.mobile.native-ios,Swift; iPhone
+field,software.mobile.native-android,Kotlin; Android
+field,software.mobile.cross-platform,React Native; Flutter
+field,software.mobile.offline-sync,offline first
+field,software.mobile.app-store-release,App Store; Play Store
+field,software.desktop,desktop apps
+field,software.desktop.native-desktop,Windows app; macOS app
+field,software.desktop.cross-platform-desktop,Electron; Tauri
+field,software.testing-and-quality,QA; quality assurance
+field,software.testing-and-quality.unit-and-integration-testing,unit tests; integration tests
+field,software.testing-and-quality.end-to-end-testing,e2e; Playwright; Cypress
+field,software.testing-and-quality.test-generation,generated tests
+field,software.testing-and-quality.code-review,pull request review; PR review
+field,software.developer-tooling,dev tools; DX
+field,software.developer-tooling.editor-extensions,VS Code extension; plugins
+field,software.developer-tooling.command-line-tools,CLI; terminal tools
+field,software.developer-tooling.code-generation,codegen; scaffolding
+field,software.developer-tooling.documentation-generation,docs; auto docs
+field,software.architecture-and-modernisation,architecture; system design
+field,software.architecture-and-modernisation.legacy-migration,migration; rewrite
+field,software.architecture-and-modernisation.refactoring,clean up code; tech debt
+field,software.architecture-and-modernisation.microservices,service architecture
+field,software.architecture-and-modernisation.monorepos,monorepo; workspaces
+field,software.game-development,gamedev; game programming
+field,software.game-development.gameplay-programming,game mechanics
+field,software.game-development.procedural-generation,procgen; level generation
+field,software.game-development.non-player-character-dialogue,NPC dialogue; NPC
+field,software.game-development.engine-tooling,game engine tools
+field,ai-ml,AI; ML; artificial intelligence
+field,ai-ml.training,training; ML training
+field,ai-ml.training.pre-training,foundation model
+field,ai-ml.training.fine-tuning,finetuning; tuning
+field,ai-ml.training.adapters-lora,LoRA; QLoRA; PEFT
+field,ai-ml.training.distillation,model distillation; knowledge distillation
+field,ai-ml.training.synthetic-training-data,synthetic data; generated data
+field,ai-ml.inference,serving; model serving
+field,ai-ml.inference.quantisation,quantization; GGUF; 4-bit
+field,ai-ml.inference.on-device-models,edge AI; on device
+field,ai-ml.inference.self-hosted-models,self hosted LLM; local LLM
+field,ai-ml.retrieval,retrieval; RAG; search
+field,ai-ml.retrieval.chunking-and-embedding,chunking; embeddings
+field,ai-ml.retrieval.vector-search,vector database; similarity search
+field,ai-ml.retrieval.hybrid-search,BM25; keyword and vector
+field,ai-ml.retrieval.reranking,re-ranking; cross-encoder
+field,ai-ml.retrieval.knowledge-graphs,graph RAG; ontology
+field,ai-ml.agents,agents; agentic
+field,ai-ml.agents.tool-calling,function calling; tools
+field,ai-ml.agents.planning-and-memory,agent memory; planning
+field,ai-ml.agents.multi-agent-systems,multi agent; agent teams
+field,ai-ml.agents.computer-and-browser-use,computer use; browser agent
+field,ai-ml.agents.mcp-servers,MCP; model context protocol
+field,ai-ml.evaluation,evals; evaluations
+field,ai-ml.evaluation.model-graded-evaluation,LLM as judge; LLM-as-a-judge
+field,ai-ml.evaluation.benchmarks,benchmarking; leaderboards
+field,ai-ml.evaluation.regression-testing,prompt regression; eval regression
+field,ai-ml.evaluation.human-evaluation,human review; annotation
+field,ai-ml.llmops,LLMOps; prompt ops
+field,ai-ml.llmops.prompt-management,prompt versioning; prompt registry
+field,ai-ml.llmops.tracing-and-observability,tracing; LLM observability
+field,ai-ml.llmops.cost-and-latency,token cost; latency
+field,ai-ml.llmops.model-routing,router; model router
+field,ai-ml.safety,AI safety; guardrails
+field,ai-ml.safety.prompt-injection-defence,prompt injection; jailbreak defence
+field,ai-ml.safety.content-filtering,moderation; content moderation
+field,ai-ml.safety.red-teaming,red team; adversarial testing
+field,ai-ml.nlp,NLP; natural language processing; text analysis
+field,ai-ml.nlp.text-classification,sentiment analysis; classifier
+field,ai-ml.nlp.entity-extraction,NER; named entity recognition
+field,ai-ml.nlp.summarisation,summarization; summaries
+field,ai-ml.nlp.machine-translation,translation
+field,ai-ml.computer-vision,CV; vision; image processing
+field,ai-ml.computer-vision.image-classification,image recognition
+field,ai-ml.computer-vision.object-detection,YOLO; detection
+field,ai-ml.computer-vision.segmentation,image segmentation
+field,ai-ml.computer-vision.document-ai-and-ocr,OCR; document understanding
+field,ai-ml.computer-vision.image-generation,text to image; diffusion
+field,ai-ml.speech-and-audio,speech; voice
+field,ai-ml.speech-and-audio.speech-recognition,ASR; speech to text; transcription
+field,ai-ml.speech-and-audio.speech-synthesis,TTS; text to speech
+field,ai-ml.speech-and-audio.voice-agents,voice bot; voice assistant
+field,ai-ml.speech-and-audio.music-generation,AI music
+field,ai-ml.recommender-systems,recommendation; recommenders
+field,ai-ml.recommender-systems.ranking,learning to rank
+field,ai-ml.recommender-systems.personalisation,personalization
+field,ai-ml.reinforcement-learning,RL
+field,ai-ml.reinforcement-learning.learning-from-human-feedback,RLHF; preference tuning
+field,ai-ml.reinforcement-learning.game-playing-agents,game AI
+field,ai-ml.reinforcement-learning.control-policies,policy learning
+field,data,data; analytics; data science
+field,data.pipelines,data pipelines
+field,data.pipelines.etl-and-elt,ETL; ELT; data integration
+field,data.pipelines.streaming,Kafka; real-time data
+field,data.pipelines.workflow-orchestration,Airflow; DAGs
+field,data.databases,database; DB
+field,data.databases.relational,SQL; relational database
+field,data.databases.document,NoSQL; document store
+field,data.databases.graph,graph database; Neo4j
+field,data.databases.vector,vector store
+field,data.databases.time-series,time-series; metrics store
+field,data.analytics-engineering,dbt; analytics
+field,data.analytics-engineering.data-modelling,data models; schema design
+field,data.analytics-engineering.semantic-layers,semantic layer; metrics layer
+field,data.analytics-engineering.natural-language-to-sql,text to SQL; NL2SQL
+field,data.data-quality,data validation
+field,data.data-quality.validation,data checks
+field,data.data-quality.deduplication,dedupe; duplicates
+field,data.data-quality.cleaning,data cleaning; data wrangling
+field,data.business-intelligence,BI; dashboards
+field,data.business-intelligence.dashboards,charts; KPI dashboard
+field,data.business-intelligence.automated-reporting,scheduled reports; reporting
+field,data.data-collection,data gathering
+field,data.data-collection.web-scraping,scraping; crawler
+field,data.data-collection.api-ingestion,API import; ingest
+field,infra,DevOps; ops; infrastructure
+field,infra.cloud-infrastructure,cloud
+field,infra.cloud-infrastructure.infrastructure-as-code,IaC; Terraform
+field,infra.cloud-infrastructure.serverless,lambda; functions
+field,infra.cloud-infrastructure.containers-and-orchestration,k8s; Kubernetes; Docker
+field,infra.delivery,CI/CD; release
+field,infra.delivery.continuous-integration,CI
+field,infra.delivery.continuous-deployment,CD; auto deploy
+field,infra.delivery.release-automation,release management
+field,infra.platform-engineering,platform team
+field,infra.platform-engineering.internal-developer-platforms,IDP; developer portal
+field,infra.observability,monitoring and logging
+field,infra.observability.logging,logs
+field,infra.observability.monitoring-and-alerting,alerts; uptime
+field,infra.observability.incident-response,incidents; on-call
+field,infra.site-reliability,SRE; reliability
+field,infra.site-reliability.capacity-planning,scaling; capacity
+field,infra.site-reliability.postmortems,post-mortem; retrospective
+field,infra.cloud-cost-management,FinOps; cloud costs
+field,infra.cloud-cost-management.usage-analysis,cost analysis
+field,infra.cloud-cost-management.cost-optimisation,cost optimization; savings
+field,security,cybersecurity; infosec; cyber security
+field,security.application-security,AppSec
+field,security.application-security.code-scanning,SAST; static analysis
+field,security.application-security.dependency-auditing,SCA; vulnerable dependencies
+field,security.application-security.secure-code-review,security review
+field,security.cloud-security,cloud posture
+field,security.cloud-security.configuration-review,misconfiguration; CSPM
+field,security.cloud-security.secrets-management,secrets; vault
+field,security.offensive-security,red team; hacking
+field,security.offensive-security.penetration-testing,pentest; pen test
+field,security.offensive-security.capture-the-flag,CTF
+field,security.defensive-security,blue team; SOC
+field,security.defensive-security.threat-detection,detection engineering; SIEM
+field,security.defensive-security.log-analysis,security logs
+field,security.defensive-security.phishing-analysis,phishing
+field,security.defensive-security.malware-analysis,malware; reverse engineering
+field,security.identity-and-access,IAM; SSO
+field,security.cryptography,encryption; crypto primitives
+field,security.privacy-engineering,privacy; GDPR
+field,security.privacy-engineering.anonymisation,anonymization; pseudonymisation
+field,security.privacy-engineering.data-retention,retention policy
+field,embedded,embedded; hardware; electronics
+field,embedded.microcontrollers-and-firmware,Arduino; firmware; MCU
+field,embedded.circuit-and-pcb-design,PCB; circuits; schematics
+field,embedded.fpga-and-digital-design,FPGA; Verilog; VHDL
+field,embedded.internet-of-things,IoT
+field,embedded.internet-of-things.sensor-networks,sensors
+field,embedded.internet-of-things.home-automation,smart home; Home Assistant
+field,embedded.signal-processing,DSP
+field,embedded.cad-and-3d-printing,CAD; 3D printing; 3D print
+field,robotics,robots; autonomy
+field,robotics.robot-control,robot arm; control systems
+field,robotics.perception,robot vision; SLAM
+field,robotics.motion-planning,path planning; trajectory
+field,robotics.drones,UAV; quadcopter
+field,robotics.simulation,simulator; sim
+field,sci-computing,scientific computing; research computing; computational science
+field,sci-computing.bioinformatics,computational biology
+field,sci-computing.bioinformatics.genomics,sequencing; DNA analysis
+field,sci-computing.bioinformatics.protein-structure,AlphaFold; proteins
+field,sci-computing.bioinformatics.single-cell-analysis,scRNA-seq; single cell
+field,sci-computing.computational-chemistry,cheminformatics
+field,sci-computing.computational-chemistry.molecular-dynamics,MD simulation
+field,sci-computing.computational-chemistry.drug-discovery,drug design; virtual screening
+field,sci-computing.physics-simulation,numerical simulation
+field,sci-computing.climate-and-earth-modelling,climate models; earth system
+field,sci-computing.high-performance-computing,HPC; supercomputer; cluster
+field,sci-computing.statistical-computing,stats; R
+field,sci-computing.statistical-computing.survey-analysis,survey data
+field,sci-computing.statistical-computing.econometrics,regression; panel data
+field,sci-computing.statistical-computing.reproducible-analysis,reproducibility; notebooks
+field,sci-computing.research-software-engineering,RSE; research software
+field,sci-computing.literature-mining,text mining papers; systematic review
+field,quant-finance,quant; quantitative analysis
+field,quant-finance.algo-trading,algo trading; trading algorithms
+field,quant-finance.algo-trading.signal-generation,alpha signals
+field,quant-finance.algo-trading.order-execution,execution algorithms
+field,quant-finance.backtesting,back testing; strategy testing
+field,quant-finance.risk-modelling,risk model; VaR
+field,quant-finance.market-data-engineering,market data; tick data
+field,quant-finance.portfolio-optimisation,portfolio optimization; asset allocation
+field,quant-finance.on-chain-analytics,on chain; blockchain analytics
+field,blockchain,blockchain; web3; distributed ledger
+field,blockchain.smart-contracts,Solidity; contracts on chain
+field,blockchain.smart-contracts.contract-auditing,smart contract audit
+field,blockchain.decentralised-applications,dapp; dApps; decentralized apps
+field,blockchain.wallets,crypto wallet
+field,networking,network; networks; comms
+field,networking.network-automation,netops; network scripts
+field,networking.protocol-analysis,packet analysis; Wireshark
+field,networking.self-hosting-and-home-labs,homelab; self hosting; home server
+field,formal,formal methods; theory; theoretical computer science
+field,formal.formal-verification,verification; model checking
+field,formal.proof-assistants,Lean; Coq; Isabelle
+field,formal.algorithm-design,algorithms; complexity
+field,formal.optimisation,optimization; operations research
+field,accessibility,accessibility; a11y
+field,accessibility.assistive-technology,screen reader; assistive tech
+field,accessibility.accessibility-auditing,WCAG; a11y audit
+field,accessibility.alternative-text-and-captions,alt text; captions; subtitles
+field,web-publishing,CMS; web content
+field,web-publishing.content-management,CMS; content management system
+field,web-publishing.static-sites,static site generator; Jekyll; Hugo
+field,web-publishing.search-optimisation-engineering,technical SEO
+task,analyse.text-analysis-nlp,sentiment analysis; text mining
+task,analyse.summarising,tl;dr
+built,web-app,website; web application; site
+built,mobile-app,iOS app; Android app; app
+built,browser-extension,Chrome extension; add-on
+built,api-or-service,API; backend; microservice
+built,script-or-tool,script; CLI; utility
+built,game,video game
+built,chatbot-or-assistant,chatbot; bot; assistant
+built,configured-assistant,custom GPT; GPT; Gem; project
+built,autonomous-agent,agent
+built,multi-agent-system,agent team; multi agent
+built,ai-feature-in-a-product,AI feature; embedded AI
+built,mcp-server,MCP; model context protocol
+built,automation-workflow,workflow; automation; Zap
+built,fine-tuned-model,fine tuned model; custom model
+built,dataset,data set; corpus
+built,evaluation-suite,eval suite; evals; test suite
+built,document-or-report,report; document; write-up
+built,presentation,slides; deck
+built,image-set,images; picture set
+built,video,clip; film
+built,audio,sound; podcast
+built,prompt-library,prompts; prompt pack
+technique,prompt-chain,chained prompts; multi-step prompting
+technique,system-prompt,system message; instructions
+technique,few-shot-examples,few shot; examples in prompt
+technique,zero-shot,zero shot; no examples
+technique,prompt-variables,template variables
+technique,retrieval-rag,RAG; retrieval augmented generation
+technique,reranking,re-ranking; rerank
+technique,long-documents,long context; large files
+technique,memory,agent memory; remembers
+technique,tool-use,tool calling
+technique,mcp,model context protocol
+technique,browser-use,browser agent; web browsing
+technique,computer-use,computer control; desktop agent
+technique,code-execution,sandbox
+technique,multi-agent-orchestration,multi agent; orchestration
+technique,human-approval-steps,human in the loop; HITL; approvals
+technique,structured-output,JSON output; schema output
+technique,fine-tuning,fine tuning
+technique,embeddings,embedding; vectors
+technique,evaluations,evals; testing prompts
+technique,guardrails,safety rails; limits
+method,chat-assistant,chatbot app
+method,app-builder,no-code builder
+method,ai-coding-agent,agentic coding
+method,automation-platform,automation tool; no-code automation
+method,agent-framework,agent SDK; orchestration framework
+method,direct-api,API; own code; SDK
+autonomy,you-do-each-step,manual; hands on
+autonomy,ai-suggests-and-you-approve,human approves; approval
+autonomy,ai-acts-with-approval-gates,approval gates; guarded autonomy
+autonomy,fully-autonomous,autonomous; unattended
+stack,ai-applications.chatgpt,OpenAI chat
+stack,ai-applications.claude,Anthropic
+stack,ai-applications.gemini,Google Gemini
+stack,ai-applications.lovable,lovable.dev
+stack,ai-applications.cursor,Cursor AI
+stack,ai-applications.claude-code,claudecode
+stack,ai-applications.v0,v0.dev
+stack,ai-applications.bolt,bolt.new
+stack,models.claude,Anthropic model; Sonnet; Opus
+stack,models.gpt,OpenAI model; GPT-5
+stack,models.gemini,Google model
+stack,models.llama,Meta Llama
+stack,models.mistral,Mistral AI
+stack,models.qwen,Alibaba Qwen
+stack,models.deepseek,DeepSeek model
+stack,models.whisper,OpenAI Whisper
+stack,models.stable-diffusion,SDXL
+stack,models.flux,Flux image model
+stack,languages.python,py
+stack,languages.typescript,TS
+stack,languages.javascript,JS; node
+stack,languages.rust,rustlang
+stack,languages.go,golang
+stack,languages.java,JVM
+stack,languages.kotlin,kt
+stack,languages.swift,swiftlang
+stack,languages.c,C language
+stack,languages.cpp,c plus plus
+stack,languages.csharp,csharp; dotnet
+stack,languages.r,R language
+stack,languages.sql,structured query language
+stack,languages.julia,julialang
+stack,languages.solidity,smart contract language
+stack,frameworks.react,reactjs
+stack,frameworks.next-js,nextjs; next
+stack,frameworks.vue,vuejs
+stack,frameworks.svelte,sveltekit
+stack,frameworks.react-native,RN
+stack,frameworks.flutter,Dart
+stack,frameworks.django,django python
+stack,frameworks.fastapi,fast api
+stack,frameworks.rails,Ruby on Rails; RoR
+stack,frameworks.laravel,PHP framework
+stack,frameworks.unity,Unity engine
+stack,frameworks.unreal-engine,Unreal; UE5
+stack,frameworks.godot,Godot engine
+stack,ai-frameworks.pytorch,torch
+stack,ai-frameworks.tensorflow,tf
+stack,ai-frameworks.jax,Google JAX
+stack,ai-frameworks.transformers,Hugging Face; huggingface
+stack,ai-frameworks.langchain,lang chain
+stack,ai-frameworks.langgraph,lang graph
+stack,ai-frameworks.llamaindex,llama index
+stack,ai-frameworks.dspy,Stanford DSPy
+stack,ai-frameworks.crewai,crew ai
+stack,ai-frameworks.ollama,ollama.com
+stack,ai-frameworks.vllm,v-llm
+stack,data-storage.postgresql,Postgres; pg
+stack,data-storage.supabase,supabase.com
+stack,data-storage.mongodb,Mongo
+stack,data-storage.redis,redis cache
+stack,data-storage.sqlite,sqlite3
+stack,data-storage.duckdb,duck db
+stack,data-storage.bigquery,Google BigQuery; BQ
+stack,data-storage.snowflake,snowflake data
+stack,data-storage.pgvector,pg vector
+stack,data-storage.pinecone,pinecone db
+stack,data-storage.qdrant,qdrant db
+stack,cloud.aws,Amazon Web Services
+stack,cloud.google-cloud,GCP
+stack,cloud.azure,Microsoft Azure
+stack,cloud.vercel,vercel.com
+stack,cloud.cloudflare,workers
+stack,cloud.docker,containers
+stack,cloud.kubernetes,k8s
+stack,cloud.terraform,IaC
+stack,cloud.github-actions,GH Actions; CI
+stack,applications.n8n,n8n.io
+stack,applications.zapier,zaps
+stack,applications.make,Integromat; make.com
+stack,applications.shopify,shopify store
+stack,applications.stata,stata stats
+stack,applications.excel,Microsoft Excel; spreadsheet
+stack,applications.google-classroom,classroom
+stack,applications.arduino,arduino board
+stack,applications.raspberry-pi,rpi; pi
+stack,applications.ros-2,ROS; robot operating system
+stack,applications.cuda,nvidia cuda; GPU
+stack,ai-applications.deepseek,deep seek; chat.deepseek.com
+stack,ai-applications.grok,grok.com
+stack,ai-applications.perplexity,perplexity ai; perplexity.ai
+stack,ai-applications.lm-studio,lmstudio; lm studio.ai; lmstudio.ai
+stack,ai-applications.character-ai,character ai; c.ai
+stack,ai-applications.github-copilot,gh copilot
+stack,ai-applications.codex,openai codex; codex cli
+stack,ai-applications.devin-desktop,windsurf; windsurf ide
+stack,ai-applications.antigravity,google antigravity
+stack,ai-applications.muse-code,meta muse code
+stack,ai-applications.google-ai-studio,ai studio; aistudio.google.com
+stack,ai-applications.replit,replit agent
+stack,ai-applications.base44,base 44
+stack,ai-applications.manus,manus ai; manus.im
+stack,ai-applications.openclaw,open claw
+stack,ai-applications.muse,meta muse; muse by meta
+stack,applications.comfyui,comfy ui
+stack,ai-applications.midjourney,mid journey
+stack,ai-applications.nano-banana,nano banana pro
+stack,ai-applications.kling,kling ai
+stack,ai-applications.sora,openai sora
+stack,ai-applications.higgsfield,higgsfield ai
+stack,ai-applications.veo,google veo
+stack,ai-applications.suno,suno ai
+stack,ai-applications.elevenlabs,eleven labs; 11labs
+stack,ai-applications.notion,notion ai
+stack,ai-applications.gemini-notebook,notebooklm.google
+stack,ai-applications.gamma,gamma.app
+stack,ai-applications.figma,figma make
+stack,ai-applications.canva,canva ai
+stack,applications.gmail,google mail
+stack,applications.github,github.com; git hub
+stack,applications.gitlab,gitlab.com
+stack,applications.stripe,stripe.com
+stack,applications.netlify,netlify.com
+stack,applications.slack,slack.com
+stack,applications.google-drive,gdrive; drive
+stack,applications.google-sheets,gsheets; sheets
+stack,applications.linear,linear.app
+stack,applications.jira,atlassian jira
+stack,applications.airtable,airtable.com
+stack,applications.twilio,twilio.com
+stack,applications.resend,resend.com
+stack,applications.google-calendar,gcal; calendar
+stack,ai-frameworks.typesafe-jev,jev; typesafe; type safe jev
+stack,ai-frameworks.scaledown-summarize,scaledown summarization
+stack,ai-frameworks.scaledown-compress,scaledown tool compression
+stack,ai-frameworks.scaledown-extract,scaledown extraction
+stack,ai-frameworks.scaledown-classify,scaledown classifier
+stack,ai-frameworks.deep-agents,deep agents; deepagents
+stack,ai-frameworks.langsmith,lang smith; smith.langchain.com
+stack,applications.llama-cpp,llama-server; llamacpp; llama cpp; llama server
+stack,applications.mlx,mlx-lm; apple mlx
+stack,applications.letta,memgpt
+stack,applications.mem0,mem 0; mem0ai
+stack,applications.telegram,telegram bot
+stack,applications.whatsapp,whats app; whatsapp business
+stack,applications.hume,hume ai; evi
+stack,applications.langfuse,lang fuse
+stack,applications.obsidian,obsidian vault
+stack,applications.tailscale,tail scale
+stack,applications.openrouter,open router

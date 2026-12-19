@@ -37,12 +37,16 @@ describe("oldIds", () => {
     expect(successorsOf("field", "education.primary-teaching.lesson-planning")).toEqual([]);
   });
 
-  it("names only ids that are frozen today, 77 in all", () => {
+  // CL-03: 77 migration rows are readable only. In the register's lists the register decides: the Languages heading carries
+  // on there under the same id (one fewer), and its three moved Field rows are `legacy` (three more).
+  it("names only ids that are frozen today, 79 in all", () => {
     let legacy = 0;
     for (const facet of FACETS) {
       for (const id of FROZEN_IDS[facet]) if (isLegacy(facet, id)) legacy += 1;
     }
-    expect(legacy).toBe(77);
+    expect(legacy).toBe(79);
+    expect(isLegacy("stack", "languages")).toBe(false);
+    expect(isLegacy("field", "education.primary-teaching.lesson-planning")).toBe(true);
     for (const facet of FACETS) {
       for (const id of FROZEN_IDS[facet]) {
         for (const next of successorsOf(facet, id)) expect(next.id, `${facet}:${id}`).toMatch(/^[a-z0-9.-]+$/);

@@ -123,48 +123,69 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `web-app` | Web app |
 | `mobile-app` | Mobile app |
 | `browser-extension` | Browser extension |
-| `api-or-service` | API or service |
+| `api-or-service` | API or background service |
 | `script-or-tool` | Script or tool |
 | `game` | Game |
 | `chatbot-or-assistant` | Chatbot or assistant |
-| `configured-assistant` | Configured assistant |
-| `autonomous-agent` | Autonomous agent |
+| `configured-assistant` | Assistant configuration |
+| `autonomous-agent` | AI agent |
 | `multi-agent-system` | Multi-agent system |
-| `ai-feature-in-a-product` | AI feature in a product |
+| `ai-feature-in-a-product` | Product feature |
 | `mcp-server` | MCP server |
 | `automation-workflow` | Automation workflow |
-| `fine-tuned-model` | Fine-tuned model |
+| `fine-tuned-model` | Trained model |
 | `dataset` | Dataset |
 | `evaluation-suite` | Evaluation suite |
 | `document-or-report` | Document or report |
 | `presentation` | Presentation |
-| `image-set` | Image set |
+| `image-set` | Image or image collection |
 | `video` | Video |
 | `audio` | Audio |
-| `spreadsheet-or-data-model` | Spreadsheet or data model |
-| `prompt-library` | Prompt library |
+| `spreadsheet` | Spreadsheet |
+| `data-schema-or-analytical-model` | Data schema or analytical model |
+| `prompt-library` | Prompt or prompt collection |
+| `website-or-landing-page` | Website or landing page |
+| `dashboard-or-visualisation` | Dashboard or visualisation |
+| `ui-component-or-design-system` | UI component or design system |
+| `library-or-sdk` | Library or SDK |
+| `app-starter-or-template` | App starter or template |
+| `notebook` | Notebook |
+| `model-adapter` | Model adapter |
+| `quantised-model` | Quantised model |
+| `merged-model` | Merged model |
+| `media-workflow` | Media workflow |
+| `agent-skill-or-instruction-pack` | Agent skill or instruction pack |
+| `benchmark-or-evaluation-dataset` | Benchmark or evaluation dataset |
+| `3d-model-or-design-file` | 3D model or design file |
+| `hardware-or-physical-object` | Hardware or physical object |
+| `mcp-client-or-connector` | MCP client or connector |
+| `other-result` | Other result |
 
 #### Build method (`method`)
 
 | id | label |
 | --- | --- |
-| `chat-assistant` | Chat assistant |
-| `app-builder` | App builder |
-| `ai-coding-agent` | AI coding agent |
-| `automation-platform` | Automation platform |
-| `agent-framework` | Agent framework |
-| `direct-api` | Direct API |
-| `local-models` | Local models |
+| `chat-assistant` | Chat conversation |
+| `app-builder` | Prompt-to-app builder |
+| `ai-coding-agent` | AI-assisted coding |
+| `automation-platform` | Visual workflow builder |
+| `visual-node-graph` | Visual node graph |
+| `agent-framework` | Agent framework in code |
+| `direct-api` | Direct model API |
 | `notebook` | Notebook |
+| `from-a-template-or-repository` | From a template or repository |
+| `from-a-design-or-screenshot` | From a design or screenshot |
+| `training-or-evaluation-config` | Training or evaluation config |
 
 #### Autonomy (`autonomy`)
 
 | id | label |
 | --- | --- |
-| `you-do-each-step` | You do each step |
-| `ai-suggests-and-you-approve` | AI suggests and you approve |
-| `ai-acts-with-approval-gates` | AI acts with approval gates |
-| `fully-autonomous` | Fully autonomous |
+| `you-do-each-step` | You direct each step |
+| `ai-suggests-and-you-approve` | Approval before each action |
+| `ai-acts-with-approval-gates` | Approval for selected actions |
+| `fully-autonomous` | No routine approval required |
+| `mixed-controls` | Mixed controls |
 
 #### Tools and stack (`stack`)
 
@@ -178,6 +199,36 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `ai-applications.claude-code` | Claude Code |
 | `ai-applications.v0` | v0 |
 | `ai-applications.bolt` | Bolt |
+| `ai-applications.deepseek` | DeepSeek |
+| `ai-applications.grok` | Grok |
+| `ai-applications.perplexity` | Perplexity |
+| `ai-applications.lm-studio` | LM Studio |
+| `ai-applications.character-ai` | Character.AI |
+| `ai-applications.github-copilot` | GitHub Copilot |
+| `ai-applications.codex` | Codex |
+| `ai-applications.devin-desktop` | Devin Desktop |
+| `ai-applications.antigravity` | Antigravity |
+| `ai-applications.muse-code` | Muse Code |
+| `ai-applications.google-ai-studio` | Google AI Studio |
+| `ai-applications.replit` | Replit |
+| `ai-applications.base44` | Base44 |
+| `ai-applications.manus` | Manus |
+| `ai-applications.openclaw` | OpenClaw |
+| `ai-applications.hermes-agent` | Hermes Agent |
+| `ai-applications.muse` | Muse |
+| `ai-applications.midjourney` | Midjourney |
+| `ai-applications.nano-banana` | Nano Banana |
+| `ai-applications.kling` | Kling |
+| `ai-applications.sora` | Sora |
+| `ai-applications.higgsfield` | Higgsfield |
+| `ai-applications.veo` | Veo |
+| `ai-applications.suno` | Suno |
+| `ai-applications.elevenlabs` | ElevenLabs |
+| `ai-applications.notion` | Notion |
+| `ai-applications.gemini-notebook` | Gemini Notebook |
+| `ai-applications.gamma` | Gamma |
+| `ai-applications.figma` | Figma |
+| `ai-applications.canva` | Canva |
 | `models.claude` | Claude |
 | `models.gpt` | GPT |
 | `models.gemini` | Gemini |
@@ -227,6 +278,13 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `ai-frameworks.crewai` | CrewAI |
 | `ai-frameworks.ollama` | Ollama |
 | `ai-frameworks.vllm` | vLLM |
+| `ai-frameworks.typesafe-jev` | TypeSafe Jev |
+| `ai-frameworks.scaledown-summarize` | ScaleDown Summarize |
+| `ai-frameworks.scaledown-compress` | ScaleDown Compress |
+| `ai-frameworks.scaledown-extract` | ScaleDown Extract |
+| `ai-frameworks.scaledown-classify` | ScaleDown Classify |
+| `ai-frameworks.deep-agents` | LangChain Deep Agents |
+| `ai-frameworks.langsmith` | LangSmith |
 | `data-storage.postgresql` | PostgreSQL |
 | `data-storage.supabase` | Supabase |
 | `data-storage.mongodb` | MongoDB |
@@ -258,37 +316,7 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `applications.raspberry-pi` | Raspberry Pi |
 | `applications.ros-2` | ROS 2 |
 | `applications.cuda` | CUDA |
-| `ai-applications.deepseek` | DeepSeek |
-| `ai-applications.grok` | Grok |
-| `ai-applications.perplexity` | Perplexity |
-| `ai-applications.lm-studio` | LM Studio |
-| `ai-applications.character-ai` | Character.AI |
-| `ai-applications.github-copilot` | GitHub Copilot |
-| `ai-applications.codex` | Codex |
-| `ai-applications.devin-desktop` | Devin Desktop |
-| `ai-applications.antigravity` | Antigravity |
-| `ai-applications.muse-code` | Muse Code |
-| `ai-applications.google-ai-studio` | Google AI Studio |
-| `ai-applications.replit` | Replit |
-| `ai-applications.base44` | Base44 |
-| `ai-applications.manus` | Manus |
-| `ai-applications.openclaw` | OpenClaw |
-| `ai-applications.hermes-agent` | Hermes Agent |
-| `ai-applications.muse` | Muse |
 | `applications.comfyui` | ComfyUI |
-| `ai-applications.midjourney` | Midjourney |
-| `ai-applications.nano-banana` | Nano Banana |
-| `ai-applications.kling` | Kling |
-| `ai-applications.sora` | Sora |
-| `ai-applications.higgsfield` | Higgsfield |
-| `ai-applications.veo` | Veo |
-| `ai-applications.suno` | Suno |
-| `ai-applications.elevenlabs` | ElevenLabs |
-| `ai-applications.notion` | Notion |
-| `ai-applications.gemini-notebook` | Gemini Notebook |
-| `ai-applications.gamma` | Gamma |
-| `ai-applications.figma` | Figma |
-| `ai-applications.canva` | Canva |
 | `applications.gmail` | Gmail |
 | `applications.github` | GitHub |
 | `applications.gitlab` | GitLab |
@@ -303,13 +331,6 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `applications.twilio` | Twilio |
 | `applications.resend` | Resend |
 | `applications.google-calendar` | Google Calendar |
-| `ai-frameworks.typesafe-jev` | TypeSafe Jev |
-| `ai-frameworks.scaledown-summarize` | ScaleDown Summarize |
-| `ai-frameworks.scaledown-compress` | ScaleDown Compress |
-| `ai-frameworks.scaledown-extract` | ScaleDown Extract |
-| `ai-frameworks.scaledown-classify` | ScaleDown Classify |
-| `ai-frameworks.deep-agents` | LangChain Deep Agents |
-| `ai-frameworks.langsmith` | LangSmith |
 | `applications.llama-cpp` | llama.cpp |
 | `applications.mlx` | MLX |
 | `applications.letta` | Letta |
@@ -324,6 +345,56 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `applications.obsidian` | Obsidian |
 | `applications.tailscale` | Tailscale |
 | `applications.openrouter` | OpenRouter |
+| `languages.html` | HTML |
+| `languages.css` | CSS |
+| `languages.bash` | Bash |
+| `languages.powershell` | PowerShell |
+| `languages.ruby` | Ruby |
+| `languages.php` | PHP |
+| `languages.dart` | Dart |
+| `languages.lua` | Lua |
+| `application-and-game-frameworks.node-js` | Node.js |
+| `application-and-game-frameworks.vite` | Vite |
+| `application-and-game-frameworks.tailwind-css` | Tailwind CSS |
+| `application-and-game-frameworks.shadcn-ui` | shadcn/ui |
+| `application-and-game-frameworks.astro` | Astro |
+| `application-and-game-frameworks.sveltekit` | SvelteKit |
+| `application-and-game-frameworks.nuxt` | Nuxt |
+| `application-and-game-frameworks.express` | Express |
+| `application-and-game-frameworks.flask` | Flask |
+| `application-and-game-frameworks.asp-net-core` | ASP.NET Core |
+| `application-and-game-frameworks.spring-boot` | Spring Boot |
+| `model-and-pipeline-libraries.diffusers` | Diffusers |
+| `model-and-pipeline-libraries.sentence-transformers` | Sentence Transformers |
+| `model-and-pipeline-libraries.scikit-learn` | scikit-learn |
+| `model-and-pipeline-libraries.setfit` | SetFit |
+| `model-and-pipeline-libraries.timm` | timm |
+| `training-and-adaptation.peft` | PEFT |
+| `training-and-adaptation.trl` | TRL |
+| `training-and-adaptation.accelerate` | Accelerate |
+| `training-and-adaptation.bitsandbytes` | bitsandbytes |
+| `agent-orchestration.google-adk` | Google ADK |
+| `agent-orchestration.openai-agents-sdk` | OpenAI Agents SDK |
+| `agent-orchestration.smolagents` | smolagents |
+| `evaluation-and-observability.mlflow` | MLflow |
+| `evaluation-and-observability.weights-biases` | Weights & Biases |
+| `evaluation-and-observability.lighteval` | Lighteval |
+| `evaluation-and-observability.evaluate` | Evaluate |
+| `app-backends-and-identity.supabase-auth` | Supabase Auth |
+| `app-backends-and-identity.firebase` | Firebase |
+| `app-backends-and-identity.clerk` | Clerk |
+| `databases-storage-and-search.mysql` | MySQL |
+| `databases-storage-and-search.microsoft-sql-server` | Microsoft SQL Server |
+| `databases-storage-and-search.elasticsearch` | Elasticsearch |
+| `databases-storage-and-search.neo4j` | Neo4j |
+| `databases-storage-and-search.weaviate` | Weaviate |
+| `notebooks-and-demo-interfaces.jupyter` | Jupyter |
+| `notebooks-and-demo-interfaces.google-colab` | Google Colab |
+| `notebooks-and-demo-interfaces.gradio` | Gradio |
+| `notebooks-and-demo-interfaces.streamlit` | Streamlit |
+| `model-apis-gateways-and-inference-providers.hugging-face-inference-endpoints` | Hugging Face Inference Endpoints |
+| `model-apis-gateways-and-inference-providers.replicate` | Replicate |
+| `model-apis-gateways-and-inference-providers.modal` | Modal |
 <!-- end of classification ids -->
 
 ## Gaps

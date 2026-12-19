@@ -20,9 +20,12 @@ const techniques = (tree: NodeTree[]): string[] => deriveClassification(buildSte
 
 describe("the Zero-shot and Reranking values", () => {
   it("are in the taxonomy, with their alternative words", () => {
+    // CL-03: the register's plain labels; the old labels are search terms.
     const labels = TECHNIQUE_VALUES.map((value) => value.label);
-    expect(labels).toEqual(expect.arrayContaining(["Zero-shot", "Reranking"]));
-    expect(TECHNIQUE_VALUES.find((value) => value.label === "Reranking")?.synonyms).toEqual(expect.arrayContaining(["rerank"]));
+    expect(labels).toEqual(expect.arrayContaining(["Prompting without examples", "Reordering search results"]));
+    const terms = (id: string) => TECHNIQUE_VALUES.find((value) => value.id === id)?.searchTerms.map((term) => term.toLowerCase());
+    expect(terms("zero-shot")).toEqual(expect.arrayContaining(["zero-shot"]));
+    expect(terms("reranking")).toEqual(expect.arrayContaining(["reranking", "rerank"]));
   });
 });
 

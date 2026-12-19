@@ -60,6 +60,7 @@ export interface RegisterSources {
   register: string;
   migration: string;
   bridges: string;
+  oldSearchTerms: string;
 }
 
 /** The generated module's text for these three CSVs. */
@@ -67,6 +68,16 @@ export function renderRegister(sources: RegisterSources): string {
   const register = parseCsv(sources.register).filter((row) => row.shown !== "left out");
   const migration = parseCsv(sources.migration);
   const bridges = parseCsv(sources.bridges);
+  const older = new Map(parseCsv(sources.oldSearchTerms).map((row) => [`${row.list}:${row.id}`, terms(row.search_terms)]));
+  /** The register's terms, then the old ones it lacks; never the label, each once. */
+  const searchTermsOf = (row: Record<string, string>) => {
+    const out: string[] = [];
+    for (const term of [...terms(row.search_terms), ...(older.get(`${row.list}:${row.id}`) ?? [])]) {
+      const key = term.toLowerCase();
+      if (key !== row.label.toLowerCase() && !out.some((one) => one.toLowerCase() === key)) out.push(term);
+    }
+    return out;
+  };
 
   const rules: string[] = [];
   const ruleIndex = (rule: string) => {
@@ -76,7 +87,7 @@ export function renderRegister(sources: RegisterSources): string {
     return rules.length - 1;
   };
   const registerLines = register.map((row) =>
-    json([row.list, row.id, row.label, row.parent, terms(row.search_terms), row.change, terms(row.old_ids), row.shown, row.assigned, ruleIndex(row.rule), row.source, row.note]),
+    json([row.list, row.id, row.label, row.parent, searchTermsOf(row), row.change, terms(row.old_ids), row.shown, row.assigned, ruleIndex(row.rule), row.source, row.note]),
   );
   const outcomes: string[] = [];
   const outcomeIndex = (text: string) => {
@@ -103,7 +114,7 @@ export interface RegisterRow {
   label: string;
   /** The parent's id in the same list, or null for a root. */
   parent: string | null;
-  /** The specialist term, the other audit's wording, the old label. Never the label itself. */
+  /** The specialist term, the other audit's wording, the old label, then today's words the register lacks. Never the label itself. */
   searchTerms: readonly string[];
   change: "kept" | "renamed" | "regrouped" | "moved" | "split" | "added";
   /** For a split: the old ids it came from. */
@@ -183,7 +194,7 @@ const DATA = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/lib/cla
 /** The three CSVs as they are on disk. */
 export function readSources(folder = DATA): RegisterSources {
   const read = (name: string) => readFileSync(resolve(folder, `${name}.csv`), "utf8");
-  return { register: read("register"), migration: read("migration"), bridges: read("bridges") };
+  return { register: read("register"), migration: read("migration"), bridges: read("bridges"), oldSearchTerms: read("old-search-terms") };
 }
 
 export const GENERATED_PATH = resolve(DATA, "register.generated.ts");

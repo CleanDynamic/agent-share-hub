@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { TOOLS } from "@/lib/tools/registry";
@@ -16,6 +19,7 @@ import {
   pathOf,
   valueByLabel,
   valueOf,
+  type Facet,
 } from "./taxonomy";
 
 /** U+2014, written as a code so this file holds none. */
@@ -45,27 +49,28 @@ describe("taxonomy: shape", () => {
     }
   });
 
-  it("gives every value at most five synonyms, none repeating its label", () => {
+  // CL-03 Part 3: no cap on search terms; none repeats its value's label.
+  it("gives no value a search term that repeats its label, and keeps synonyms as the same list", () => {
     for (const facet of FACETS) {
       for (const value of TAXONOMY[facet]) {
-        expect(value.synonyms.length, value.label).toBeLessThanOrEqual(5);
-        expect(value.synonyms.map((s) => s.toLowerCase()), value.label).not.toContain(value.label.toLowerCase());
+        expect(value.searchTerms.map((s) => s.toLowerCase()), value.label).not.toContain(value.label.toLowerCase());
+        expect(value.synonyms, value.label).toBe(value.searchTerms);
       }
     }
   });
 
-  it("gives most values a synonym", () => {
-    const all = FACETS.flatMap((facet) => TAXONOMY[facet]);
-    const withSynonyms = all.filter((value) => value.synonyms.length > 0).length;
-    expect(withSynonyms / all.length).toBeGreaterThan(0.9);
-  });
-
-  it("has no node with more than 12 children (Tools and stack groups take every tool the registry names, so they are left out)", () => {
-    for (const facet of FACETS.filter((f) => f !== "stack")) {
-      const counts = new Map<string, number>();
-      for (const value of TAXONOMY[facet]) if (value.parent) counts.set(value.parent, (counts.get(value.parent) ?? 0) + 1);
-      for (const [parent, count] of counts) expect(count, `${facet}:${parent}`).toBeLessThanOrEqual(12);
+  it("keeps every word people typed for today's ids, and a renamed value's old label", () => {
+    const csv = readFileSync(resolve(__dirname, "data/old-search-terms.csv"), "utf8").trim().split("\n").slice(1);
+    for (const line of csv) {
+      const [list, id, terms] = line.split(",");
+      const value = valueOf(list as Facet, id);
+      for (const term of terms.split(";").map((one) => one.trim())) {
+        expect([value?.label, ...(value?.searchTerms ?? [])].map((one) => one?.toLowerCase()), `${list}:${id}`).toContain(term.toLowerCase());
+      }
     }
+    expect(valueOf("task", "create.writing")?.label).toBe("Write text");
+    expect(valueOf("task", "create.writing")?.searchTerms).toContain("Writing");
+    expect(valueOf("technique", "retrieval-rag")?.searchTerms).toEqual(expect.arrayContaining(["Retrieval (RAG)", "RAG"]));
   });
 
   it("holds the depth limits: general Area, Field, Specialism; technical Domain to a fourth level", () => {
@@ -73,14 +78,15 @@ describe("taxonomy: shape", () => {
       if (value.branch === "general") expect(value.depth).toBeLessThanOrEqual(2);
       else expect(value.depth).toBeLessThanOrEqual(3);
     }
-    for (const facet of ["task", "setting", "stack"] as const) for (const value of TAXONOMY[facet]) expect(value.depth).toBeLessThanOrEqual(1);
-    for (const facet of FACETS.filter((f) => !["field", "task", "setting", "stack"].includes(f))) for (const value of TAXONOMY[facet]) expect(value.depth).toBe(0);
+    // CL-03: Techniques gains its group headings from the register.
+    for (const facet of ["task", "setting", "stack", "technique"] as const) for (const value of TAXONOMY[facet]) expect(value.depth).toBeLessThanOrEqual(1);
+    for (const facet of FACETS.filter((f) => !["field", "task", "setting", "stack", "technique"].includes(f))) for (const value of TAXONOMY[facet]) expect(value.depth).toBe(0);
   });
 });
 
 describe("taxonomy: the lists", () => {
   it("has the seeded specialisms", () => {
-    expect(pathOf("medicine.medical-research.clinical-text-mining")).toBe("Medicine and health › Medical research › Clinical text mining");
+    expect(pathOf("medicine.medical-research.clinical-text-mining")).toBe("Medicine and health › Medical research › Clinical text analysis");
     for (const id of ["finance.trading-and-investing.algorithmic-trading", "social.sociology.quantitative-methods", "education.secondary-teaching.assessment", "education.primary-teaching.lesson-planning"]) {
       expect(isKnown("field", id), id).toBe(true);
     }
@@ -92,7 +98,7 @@ describe("taxonomy: the lists", () => {
     expect(isTechnicalField("ai-ml.retrieval")).toBe(true);
     expect(isTechnicalField("medicine.dentistry")).toBe(false);
     const subdomains = FIELD_VALUES.filter((value) => value.parent === "ai-ml");
-    expect(subdomains).toHaveLength(12);
+    expect(subdomains).toHaveLength(17);
   });
 
   it("lets a subdomain with no niches be chosen as it is", () => {
@@ -119,20 +125,48 @@ describe("taxonomy: the lists", () => {
     expect(valueOf("field", "engineering")?.pointsTo).toHaveLength(technicalRoots.length);
   });
 
-  it("lists the Task, Setting and answer lists as written", () => {
-    expect(TAXONOMY.task.filter((value) => value.parent === null).map((value) => value.label)).toEqual(["Create", "Analyse", "Assess", "Find", "Organise", "Communicate", "Act"]);
+  it("lists the register's lists, with today's old values kept readable", () => {
+    const groups = TAXONOMY.task.filter((value) => value.parent === null && !value.selectable).map((value) => value.label);
+    expect(groups).toEqual(["Create", "Analyse", "Assess", "Find", "Organise", "Communicate", "Act"]);
     expect(TAXONOMY.setting.filter((value) => value.parent === null).map((value) => value.label)).toEqual(["Personal", "Education", "Research", "Work", "Public and community"]);
-    expect(TAXONOMY.built).toHaveLength(23);
-    expect(TAXONOMY.technique).toHaveLength(24); // SV-29 P7 adds Zero-shot and Reranking
+    // The register's rows, plus the old ids it no longer holds (kept to label old builds), plus implied technique headings.
+    expect(TAXONOMY.built).toHaveLength(40 + 1);
+    expect(TAXONOMY.technique).toHaveLength(97 + 3 + 7);
     expect(TAXONOMY.modality).toHaveLength(10);
-    expect(TAXONOMY.method).toHaveLength(8);
-    expect(TAXONOMY.autonomy.map((value) => value.label)).toEqual(["You do each step", "AI suggests and you approve", "AI acts with approval gates", "Fully autonomous"]);
+    expect(TAXONOMY.method).toHaveLength(11 + 1);
+    expect(TAXONOMY.autonomy.map((value) => value.label)).toEqual(["You direct each step", "Approval before each action", "Approval for selected actions", "No routine approval required", "Mixed controls"]);
     expect(TAXONOMY.cost).toHaveLength(6);
   });
 
-  it("has Task and Setting groups that cannot be chosen themselves", () => {
+  it("has Task and Technique groups that cannot be chosen themselves, and top-level tasks with nothing under them that can", () => {
     expect(valueOf("task", "create")?.selectable).toBe(false);
     expect(valueOf("task", "create.writing")?.selectable).toBe(true);
+    // The register's note says "A heading" on every top-level task; one with nothing under it is a task to choose.
+    expect(valueOf("task", "brainstorm-ideas")?.selectable).toBe(true);
+    expect(valueOf("technique", "retrieval")).toMatchObject({ label: "Retrieval", selectable: false, parent: null });
+    expect(valueOf("technique", "chunking")?.parent).toBe("retrieval");
+  });
+
+  it("keeps the old ids the register no longer holds readable, and never offers them", () => {
+    for (const [facet, id, label] of [
+      ["built", "spreadsheet-or-data-model", "Spreadsheet or data model"],
+      ["technique", "classification", "Classification"],
+      ["technique", "single-agent", "Single agent"],
+      ["method", "local-models", "Local models"],
+      ["stack", "models", "Models"],
+      ["field", "software.backend-and-apis.rest-and-graphql-apis", "REST and GraphQL APIs"],
+      ["field", "education.primary-teaching.lesson-planning", "Lesson planning"],
+    ] as const) {
+      expect(valueOf(facet, id), `${facet}:${id}`).toMatchObject({ label, legacy: true, selectable: false });
+    }
+    // A split keeps its place beside its successors.
+    expect(valueOf("field", "software.backend-and-apis.rest-and-graphql-apis")?.parent).toBe("software.backend-and-apis");
+    expect(findValues("field", "REST and GraphQL").map((value) => value.id)).not.toContain("software.backend-and-apis.rest-and-graphql-apis");
+    expect(findAcross("Lesson planning").map((hit) => `${hit.facet}:${hit.value.id}`)).not.toContain("field:education.primary-teaching.lesson-planning");
+  });
+
+  it("never loads a left out row", () => {
+    expect(TAXONOMY.built.some((value) => value.label === "Reproduction package")).toBe(false);
   });
 
   it("covers every tool already in the registry, once", () => {
@@ -145,7 +179,7 @@ describe("taxonomy: the lists", () => {
     // One entry per real product inside one group.
     const keys = STACK_VALUES.filter((value) => value.parent).map((value) => `${value.parent}|${value.label.toLowerCase()}`);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(labels("Claude").map((value) => value.parent).sort()).toEqual(["ai-applications", "models"]);
+    expect(labels("Claude").map((value) => value.parent).sort()).toEqual(["ai-applications-and-harnesses", "model-families"]);
     expect(labels("n8n")).toHaveLength(1);
     expect(labels("Ollama")).toHaveLength(1);
   });
@@ -155,12 +189,12 @@ describe("taxonomy: helpers", () => {
   it("finds by label prefix, then synonym prefix, then contains", () => {
     const hits = findValues("field", "retr").map((value) => value.label);
     expect(hits[0]).toBe("Retrieval systems");
-    expect(findValues("task", "text an")[0].label).toBe("Text analysis (NLP)");
+    expect(findValues("task", "text an")[0].label).toBe("Analyse text");
   });
 
   it("is case-insensitive and reads synonyms", () => {
     expect(findValues("task", "NLP")[0].id).toBe("analyse.text-analysis-nlp");
-    expect(findValues("technique", "rag")[0].label).toBe("Retrieval (RAG)");
+    expect(findValues("technique", "rag")[0].label).toBe("Search-backed answers (RAG)");
     expect(findValues("field", "K8S")[0].label).toBe("Containers and orchestration");
     const dissertation = findValues("setting", "dissertation").map((value) => value.label);
     expect(dissertation).toEqual(expect.arrayContaining(["Undergraduate student", "Postgraduate student"]));

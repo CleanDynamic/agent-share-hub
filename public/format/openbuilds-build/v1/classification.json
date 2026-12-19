@@ -14,7 +14,7 @@
     },
     {
       "id": "api-or-service",
-      "label": "API or service"
+      "label": "API or background service"
     },
     {
       "id": "script-or-tool",
@@ -30,11 +30,11 @@
     },
     {
       "id": "configured-assistant",
-      "label": "Configured assistant"
+      "label": "Assistant configuration"
     },
     {
       "id": "autonomous-agent",
-      "label": "Autonomous agent"
+      "label": "AI agent"
     },
     {
       "id": "multi-agent-system",
@@ -42,7 +42,7 @@
     },
     {
       "id": "ai-feature-in-a-product",
-      "label": "AI feature in a product"
+      "label": "Product feature"
     },
     {
       "id": "mcp-server",
@@ -54,7 +54,7 @@
     },
     {
       "id": "fine-tuned-model",
-      "label": "Fine-tuned model"
+      "label": "Trained model"
     },
     {
       "id": "dataset",
@@ -74,7 +74,7 @@
     },
     {
       "id": "image-set",
-      "label": "Image set"
+      "label": "Image or image collection"
     },
     {
       "id": "video",
@@ -85,64 +85,148 @@
       "label": "Audio"
     },
     {
-      "id": "spreadsheet-or-data-model",
-      "label": "Spreadsheet or data model"
+      "id": "spreadsheet",
+      "label": "Spreadsheet"
+    },
+    {
+      "id": "data-schema-or-analytical-model",
+      "label": "Data schema or analytical model"
     },
     {
       "id": "prompt-library",
-      "label": "Prompt library"
+      "label": "Prompt or prompt collection"
+    },
+    {
+      "id": "website-or-landing-page",
+      "label": "Website or landing page"
+    },
+    {
+      "id": "dashboard-or-visualisation",
+      "label": "Dashboard or visualisation"
+    },
+    {
+      "id": "ui-component-or-design-system",
+      "label": "UI component or design system"
+    },
+    {
+      "id": "library-or-sdk",
+      "label": "Library or SDK"
+    },
+    {
+      "id": "app-starter-or-template",
+      "label": "App starter or template"
+    },
+    {
+      "id": "notebook",
+      "label": "Notebook"
+    },
+    {
+      "id": "model-adapter",
+      "label": "Model adapter"
+    },
+    {
+      "id": "quantised-model",
+      "label": "Quantised model"
+    },
+    {
+      "id": "merged-model",
+      "label": "Merged model"
+    },
+    {
+      "id": "media-workflow",
+      "label": "Media workflow"
+    },
+    {
+      "id": "agent-skill-or-instruction-pack",
+      "label": "Agent skill or instruction pack"
+    },
+    {
+      "id": "benchmark-or-evaluation-dataset",
+      "label": "Benchmark or evaluation dataset"
+    },
+    {
+      "id": "3d-model-or-design-file",
+      "label": "3D model or design file"
+    },
+    {
+      "id": "hardware-or-physical-object",
+      "label": "Hardware or physical object"
+    },
+    {
+      "id": "mcp-client-or-connector",
+      "label": "MCP client or connector"
+    },
+    {
+      "id": "other-result",
+      "label": "Other result"
     }
   ],
   "method": [
     {
       "id": "chat-assistant",
-      "label": "Chat assistant"
+      "label": "Chat conversation"
     },
     {
       "id": "app-builder",
-      "label": "App builder"
+      "label": "Prompt-to-app builder"
     },
     {
       "id": "ai-coding-agent",
-      "label": "AI coding agent"
+      "label": "AI-assisted coding"
     },
     {
       "id": "automation-platform",
-      "label": "Automation platform"
+      "label": "Visual workflow builder"
+    },
+    {
+      "id": "visual-node-graph",
+      "label": "Visual node graph"
     },
     {
       "id": "agent-framework",
-      "label": "Agent framework"
+      "label": "Agent framework in code"
     },
     {
       "id": "direct-api",
-      "label": "Direct API"
-    },
-    {
-      "id": "local-models",
-      "label": "Local models"
+      "label": "Direct model API"
     },
     {
       "id": "notebook",
       "label": "Notebook"
+    },
+    {
+      "id": "from-a-template-or-repository",
+      "label": "From a template or repository"
+    },
+    {
+      "id": "from-a-design-or-screenshot",
+      "label": "From a design or screenshot"
+    },
+    {
+      "id": "training-or-evaluation-config",
+      "label": "Training or evaluation config"
     }
   ],
   "autonomy": [
     {
       "id": "you-do-each-step",
-      "label": "You do each step"
+      "label": "You direct each step"
     },
     {
       "id": "ai-suggests-and-you-approve",
-      "label": "AI suggests and you approve"
+      "label": "Approval before each action"
     },
     {
       "id": "ai-acts-with-approval-gates",
-      "label": "AI acts with approval gates"
+      "label": "Approval for selected actions"
     },
     {
       "id": "fully-autonomous",
-      "label": "Fully autonomous"
+      "label": "No routine approval required"
+    },
+    {
+      "id": "mixed-controls",
+      "label": "Mixed controls"
     }
   ],
   "stack": [
@@ -177,6 +261,126 @@
     {
       "id": "ai-applications.bolt",
       "label": "Bolt"
+    },
+    {
+      "id": "ai-applications.deepseek",
+      "label": "DeepSeek"
+    },
+    {
+      "id": "ai-applications.grok",
+      "label": "Grok"
+    },
+    {
+      "id": "ai-applications.perplexity",
+      "label": "Perplexity"
+    },
+    {
+      "id": "ai-applications.lm-studio",
+      "label": "LM Studio"
+    },
+    {
+      "id": "ai-applications.character-ai",
+      "label": "Character.AI"
+    },
+    {
+      "id": "ai-applications.github-copilot",
+      "label": "GitHub Copilot"
+    },
+    {
+      "id": "ai-applications.codex",
+      "label": "Codex"
+    },
+    {
+      "id": "ai-applications.devin-desktop",
+      "label": "Devin Desktop"
+    },
+    {
+      "id": "ai-applications.antigravity",
+      "label": "Antigravity"
+    },
+    {
+      "id": "ai-applications.muse-code",
+      "label": "Muse Code"
+    },
+    {
+      "id": "ai-applications.google-ai-studio",
+      "label": "Google AI Studio"
+    },
+    {
+      "id": "ai-applications.replit",
+      "label": "Replit"
+    },
+    {
+      "id": "ai-applications.base44",
+      "label": "Base44"
+    },
+    {
+      "id": "ai-applications.manus",
+      "label": "Manus"
+    },
+    {
+      "id": "ai-applications.openclaw",
+      "label": "OpenClaw"
+    },
+    {
+      "id": "ai-applications.hermes-agent",
+      "label": "Hermes Agent"
+    },
+    {
+      "id": "ai-applications.muse",
+      "label": "Muse"
+    },
+    {
+      "id": "ai-applications.midjourney",
+      "label": "Midjourney"
+    },
+    {
+      "id": "ai-applications.nano-banana",
+      "label": "Nano Banana"
+    },
+    {
+      "id": "ai-applications.kling",
+      "label": "Kling"
+    },
+    {
+      "id": "ai-applications.sora",
+      "label": "Sora"
+    },
+    {
+      "id": "ai-applications.higgsfield",
+      "label": "Higgsfield"
+    },
+    {
+      "id": "ai-applications.veo",
+      "label": "Veo"
+    },
+    {
+      "id": "ai-applications.suno",
+      "label": "Suno"
+    },
+    {
+      "id": "ai-applications.elevenlabs",
+      "label": "ElevenLabs"
+    },
+    {
+      "id": "ai-applications.notion",
+      "label": "Notion"
+    },
+    {
+      "id": "ai-applications.gemini-notebook",
+      "label": "Gemini Notebook"
+    },
+    {
+      "id": "ai-applications.gamma",
+      "label": "Gamma"
+    },
+    {
+      "id": "ai-applications.figma",
+      "label": "Figma"
+    },
+    {
+      "id": "ai-applications.canva",
+      "label": "Canva"
     },
     {
       "id": "models.claude",
@@ -375,6 +579,34 @@
       "label": "vLLM"
     },
     {
+      "id": "ai-frameworks.typesafe-jev",
+      "label": "TypeSafe Jev"
+    },
+    {
+      "id": "ai-frameworks.scaledown-summarize",
+      "label": "ScaleDown Summarize"
+    },
+    {
+      "id": "ai-frameworks.scaledown-compress",
+      "label": "ScaleDown Compress"
+    },
+    {
+      "id": "ai-frameworks.scaledown-extract",
+      "label": "ScaleDown Extract"
+    },
+    {
+      "id": "ai-frameworks.scaledown-classify",
+      "label": "ScaleDown Classify"
+    },
+    {
+      "id": "ai-frameworks.deep-agents",
+      "label": "LangChain Deep Agents"
+    },
+    {
+      "id": "ai-frameworks.langsmith",
+      "label": "LangSmith"
+    },
+    {
       "id": "data-storage.postgresql",
       "label": "PostgreSQL"
     },
@@ -499,128 +731,8 @@
       "label": "CUDA"
     },
     {
-      "id": "ai-applications.deepseek",
-      "label": "DeepSeek"
-    },
-    {
-      "id": "ai-applications.grok",
-      "label": "Grok"
-    },
-    {
-      "id": "ai-applications.perplexity",
-      "label": "Perplexity"
-    },
-    {
-      "id": "ai-applications.lm-studio",
-      "label": "LM Studio"
-    },
-    {
-      "id": "ai-applications.character-ai",
-      "label": "Character.AI"
-    },
-    {
-      "id": "ai-applications.github-copilot",
-      "label": "GitHub Copilot"
-    },
-    {
-      "id": "ai-applications.codex",
-      "label": "Codex"
-    },
-    {
-      "id": "ai-applications.devin-desktop",
-      "label": "Devin Desktop"
-    },
-    {
-      "id": "ai-applications.antigravity",
-      "label": "Antigravity"
-    },
-    {
-      "id": "ai-applications.muse-code",
-      "label": "Muse Code"
-    },
-    {
-      "id": "ai-applications.google-ai-studio",
-      "label": "Google AI Studio"
-    },
-    {
-      "id": "ai-applications.replit",
-      "label": "Replit"
-    },
-    {
-      "id": "ai-applications.base44",
-      "label": "Base44"
-    },
-    {
-      "id": "ai-applications.manus",
-      "label": "Manus"
-    },
-    {
-      "id": "ai-applications.openclaw",
-      "label": "OpenClaw"
-    },
-    {
-      "id": "ai-applications.hermes-agent",
-      "label": "Hermes Agent"
-    },
-    {
-      "id": "ai-applications.muse",
-      "label": "Muse"
-    },
-    {
       "id": "applications.comfyui",
       "label": "ComfyUI"
-    },
-    {
-      "id": "ai-applications.midjourney",
-      "label": "Midjourney"
-    },
-    {
-      "id": "ai-applications.nano-banana",
-      "label": "Nano Banana"
-    },
-    {
-      "id": "ai-applications.kling",
-      "label": "Kling"
-    },
-    {
-      "id": "ai-applications.sora",
-      "label": "Sora"
-    },
-    {
-      "id": "ai-applications.higgsfield",
-      "label": "Higgsfield"
-    },
-    {
-      "id": "ai-applications.veo",
-      "label": "Veo"
-    },
-    {
-      "id": "ai-applications.suno",
-      "label": "Suno"
-    },
-    {
-      "id": "ai-applications.elevenlabs",
-      "label": "ElevenLabs"
-    },
-    {
-      "id": "ai-applications.notion",
-      "label": "Notion"
-    },
-    {
-      "id": "ai-applications.gemini-notebook",
-      "label": "Gemini Notebook"
-    },
-    {
-      "id": "ai-applications.gamma",
-      "label": "Gamma"
-    },
-    {
-      "id": "ai-applications.figma",
-      "label": "Figma"
-    },
-    {
-      "id": "ai-applications.canva",
-      "label": "Canva"
     },
     {
       "id": "applications.gmail",
@@ -679,34 +791,6 @@
       "label": "Google Calendar"
     },
     {
-      "id": "ai-frameworks.typesafe-jev",
-      "label": "TypeSafe Jev"
-    },
-    {
-      "id": "ai-frameworks.scaledown-summarize",
-      "label": "ScaleDown Summarize"
-    },
-    {
-      "id": "ai-frameworks.scaledown-compress",
-      "label": "ScaleDown Compress"
-    },
-    {
-      "id": "ai-frameworks.scaledown-extract",
-      "label": "ScaleDown Extract"
-    },
-    {
-      "id": "ai-frameworks.scaledown-classify",
-      "label": "ScaleDown Classify"
-    },
-    {
-      "id": "ai-frameworks.deep-agents",
-      "label": "LangChain Deep Agents"
-    },
-    {
-      "id": "ai-frameworks.langsmith",
-      "label": "LangSmith"
-    },
-    {
       "id": "applications.llama-cpp",
       "label": "llama.cpp"
     },
@@ -761,6 +845,206 @@
     {
       "id": "applications.openrouter",
       "label": "OpenRouter"
+    },
+    {
+      "id": "languages.html",
+      "label": "HTML"
+    },
+    {
+      "id": "languages.css",
+      "label": "CSS"
+    },
+    {
+      "id": "languages.bash",
+      "label": "Bash"
+    },
+    {
+      "id": "languages.powershell",
+      "label": "PowerShell"
+    },
+    {
+      "id": "languages.ruby",
+      "label": "Ruby"
+    },
+    {
+      "id": "languages.php",
+      "label": "PHP"
+    },
+    {
+      "id": "languages.dart",
+      "label": "Dart"
+    },
+    {
+      "id": "languages.lua",
+      "label": "Lua"
+    },
+    {
+      "id": "application-and-game-frameworks.node-js",
+      "label": "Node.js"
+    },
+    {
+      "id": "application-and-game-frameworks.vite",
+      "label": "Vite"
+    },
+    {
+      "id": "application-and-game-frameworks.tailwind-css",
+      "label": "Tailwind CSS"
+    },
+    {
+      "id": "application-and-game-frameworks.shadcn-ui",
+      "label": "shadcn/ui"
+    },
+    {
+      "id": "application-and-game-frameworks.astro",
+      "label": "Astro"
+    },
+    {
+      "id": "application-and-game-frameworks.sveltekit",
+      "label": "SvelteKit"
+    },
+    {
+      "id": "application-and-game-frameworks.nuxt",
+      "label": "Nuxt"
+    },
+    {
+      "id": "application-and-game-frameworks.express",
+      "label": "Express"
+    },
+    {
+      "id": "application-and-game-frameworks.flask",
+      "label": "Flask"
+    },
+    {
+      "id": "application-and-game-frameworks.asp-net-core",
+      "label": "ASP.NET Core"
+    },
+    {
+      "id": "application-and-game-frameworks.spring-boot",
+      "label": "Spring Boot"
+    },
+    {
+      "id": "model-and-pipeline-libraries.diffusers",
+      "label": "Diffusers"
+    },
+    {
+      "id": "model-and-pipeline-libraries.sentence-transformers",
+      "label": "Sentence Transformers"
+    },
+    {
+      "id": "model-and-pipeline-libraries.scikit-learn",
+      "label": "scikit-learn"
+    },
+    {
+      "id": "model-and-pipeline-libraries.setfit",
+      "label": "SetFit"
+    },
+    {
+      "id": "model-and-pipeline-libraries.timm",
+      "label": "timm"
+    },
+    {
+      "id": "training-and-adaptation.peft",
+      "label": "PEFT"
+    },
+    {
+      "id": "training-and-adaptation.trl",
+      "label": "TRL"
+    },
+    {
+      "id": "training-and-adaptation.accelerate",
+      "label": "Accelerate"
+    },
+    {
+      "id": "training-and-adaptation.bitsandbytes",
+      "label": "bitsandbytes"
+    },
+    {
+      "id": "agent-orchestration.google-adk",
+      "label": "Google ADK"
+    },
+    {
+      "id": "agent-orchestration.openai-agents-sdk",
+      "label": "OpenAI Agents SDK"
+    },
+    {
+      "id": "agent-orchestration.smolagents",
+      "label": "smolagents"
+    },
+    {
+      "id": "evaluation-and-observability.mlflow",
+      "label": "MLflow"
+    },
+    {
+      "id": "evaluation-and-observability.weights-biases",
+      "label": "Weights & Biases"
+    },
+    {
+      "id": "evaluation-and-observability.lighteval",
+      "label": "Lighteval"
+    },
+    {
+      "id": "evaluation-and-observability.evaluate",
+      "label": "Evaluate"
+    },
+    {
+      "id": "app-backends-and-identity.supabase-auth",
+      "label": "Supabase Auth"
+    },
+    {
+      "id": "app-backends-and-identity.firebase",
+      "label": "Firebase"
+    },
+    {
+      "id": "app-backends-and-identity.clerk",
+      "label": "Clerk"
+    },
+    {
+      "id": "databases-storage-and-search.mysql",
+      "label": "MySQL"
+    },
+    {
+      "id": "databases-storage-and-search.microsoft-sql-server",
+      "label": "Microsoft SQL Server"
+    },
+    {
+      "id": "databases-storage-and-search.elasticsearch",
+      "label": "Elasticsearch"
+    },
+    {
+      "id": "databases-storage-and-search.neo4j",
+      "label": "Neo4j"
+    },
+    {
+      "id": "databases-storage-and-search.weaviate",
+      "label": "Weaviate"
+    },
+    {
+      "id": "notebooks-and-demo-interfaces.jupyter",
+      "label": "Jupyter"
+    },
+    {
+      "id": "notebooks-and-demo-interfaces.google-colab",
+      "label": "Google Colab"
+    },
+    {
+      "id": "notebooks-and-demo-interfaces.gradio",
+      "label": "Gradio"
+    },
+    {
+      "id": "notebooks-and-demo-interfaces.streamlit",
+      "label": "Streamlit"
+    },
+    {
+      "id": "model-apis-gateways-and-inference-providers.hugging-face-inference-endpoints",
+      "label": "Hugging Face Inference Endpoints"
+    },
+    {
+      "id": "model-apis-gateways-and-inference-providers.replicate",
+      "label": "Replicate"
+    },
+    {
+      "id": "model-apis-gateways-and-inference-providers.modal",
+      "label": "Modal"
     }
   ]
 }
