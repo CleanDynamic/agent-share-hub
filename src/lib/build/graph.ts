@@ -1119,7 +1119,12 @@ export function untitledWords(step: Pick<Step, "text">): string {
  * only what is drawn changes.
  */
 export function untitledName(step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string {
-  return `Step ${step.number} · ${isUntitled(step) ? untitledWords(step) : (step.title ?? step.defaultTitle)}`;
+  return `Step ${step.number} · ${nameWordsOf(step)}`;
+}
+
+/** LC-08 (R3): what follows "Step 4 · " in a step's name: its title, or an untitled prompt's first words in quotes (Decision 4). */
+export function nameWordsOf(step: Pick<Step, "kind" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string {
+  return isUntitled(step) ? untitledWords(step) : (step.title ?? step.defaultTitle);
 }
 
 /** CA-12 P8: a file tile's facts, from its payload. */

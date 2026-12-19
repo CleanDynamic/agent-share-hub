@@ -42,12 +42,7 @@ export const TILE_COPY = {
   pastedCsv: "Pasted CSV",
   noInstructions: "No instructions yet.",
   readAll: "Read all",
-  response: "Response",
   nothingAdded: EMPTY.nothingAdded,
-  noPreview: "No preview",
-  cases: (n: number) => `${n} ${n === 1 ? "case" : "cases"}`,
-  allPassed: "all passed",
-  failing: "First failing case",
 } as const;
 
 /** 83 seconds is "1:23". */

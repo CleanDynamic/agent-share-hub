@@ -1,6 +1,6 @@
 // SW-03a P4: the attach picker lists each step, then its tiles indented; a step attaches its group, a tile attaches itself.
 //
-// The claims: `labelAttachable` names a tile inside a step "Step 2.2 · Dataset · tickets.csv", "Part of Step 2", and brings a step's
+// The claims: `labelAttachable` names a tile inside a step "Step 2.2 · Dataset · tickets.csv" beside its build (LC-08: never "Part of Step 2" beside it), and brings a step's
 // tiles with it; the picker's order is each step then its tiles, indented by the output picker's own function; a draft's step is
 // copied with its group within the size limit, a tile alone with "Part of Step 1"; and the post draws a tile as "Step 1.2".
 
@@ -45,9 +45,11 @@ describe("SW-03a P4: the picker's rows", () => {
     const labelled = await labelAttachable([work({})]);
     expect(labelled.map((one) => [one.label, one.context, one.number, one.partOf])).toEqual([
       ["Step 2 · Prompt · Sort the tickets", "Ticket router", "2", null],
-      ["Step 2.2 · Dataset · tickets.csv", "Part of Step 2", "2.2", "2"],
-      ["Step 2.3 · Code · rules.py", "Part of Step 2", "2.3", "2"],
+      ["Step 2.2 · Dataset · tickets.csv", "Ticket router", "2.2", "2"],
+      ["Step 2.3 · Code · rules.py", "Ticket router", "2.3", "2"],
     ]);
+    // LC-08 (R1): a row whose own name says its step never says the step again beside it; it stays part of it (`partOf`).
+    for (const one of labelled) expect(one.context).not.toMatch(/Part of Step/);
   });
 
   it("lists each step, then its tiles indented, with the output picker's own function", async () => {

@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import type { BuildNode } from "@/lib/build/types";
-import { stepNumberOf, stepRefOf } from "./stepNumbers";
+import { stepPhrase } from "@/lib/build/placement";
+import { stepNameOf, stepNumberOf, stepRefOf } from "./stepNumbers";
 
 const prompt = (id: string, position: number): BuildNode =>
   ({ id, build_id: "b1", parent_id: null, position, type: "prompt", title: null, note: null, payload: { text: `Prompt ${id}` }, source_ref: null, event_id: null, is_gap: false, created_at: "2026-12-01T09:00:00.000Z" }) as unknown as BuildNode;
@@ -44,5 +45,25 @@ describe("stepRefOf", () => {
     expect(stepRefOf({ notification_type: "comment", metadata: { build_id: "b1", node_id: "n1" } })).toBeNull();
     expect(stepRefOf({ notification_type: "suggestion", metadata: { build_id: "b1" } })).toBeNull();
     expect(stepRefOf({ notification_type: "suggestion", metadata: null })).toBeNull();
+  });
+});
+
+describe("stepNameOf (LC-08, R3)", () => {
+  const titled = (id: string, position: number, title: string): BuildNode => ({ ...prompt(id, position), title }) as BuildNode;
+
+  it("names a step as the List does, number and title: \"suggested an edit to Step 2 · Build the homepage\"", () => {
+    const rows = [titled("a", 1, "Brand brief"), titled("b", 2, "Build the homepage")];
+    expect(stepNameOf(rows, "b")).toBe("2 · Build the homepage");
+    expect(stepPhrase(stepNameOf(rows, "b") ?? "")).toBe("Step 2 · Build the homepage");
+  });
+
+  it("names an untitled prompt by its first words in quotes (Decision 4), as a menu or a tag does", () => {
+    const rows = [prompt("a", 1), prompt("b", 2)];
+    expect(stepPhrase(stepNameOf(rows, "b") ?? "")).toBe('Step 2 · "Prompt b"');
+  });
+
+  it("names a tile inside a step by its own number and name", () => {
+    const code = { ...prompt("c", 1), type: "code", parent_id: "a", title: "router.ts", payload: { source: "x" } } as unknown as BuildNode;
+    expect(stepPhrase(stepNameOf([titled("a", 1, "Plan"), code], "c") ?? "")).toBe("Step 1.2 · router.ts");
   });
 });

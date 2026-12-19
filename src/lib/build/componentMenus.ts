@@ -55,7 +55,6 @@ export function moveReason(kind: "tile" | "session" | "part", direction: -1 | 1,
 /** The copy the shared items use. */
 export const MENU_COPY = {
   duplicate: "Duplicate",
-  convert: "Convert to…",
   selectAllInSession: "Select all in this session",
   ungroup: "Ungroup",
   removeTile: "Remove",
@@ -162,5 +161,4 @@ export const CLEAR_COPY = {
   nothing: "The build is empty",
   options: "Build options",
   recentlyRemoved: "Recently removed…",
-  shortcuts: "Keyboard shortcuts",
 } as const;

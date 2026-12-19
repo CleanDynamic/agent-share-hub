@@ -98,7 +98,6 @@ export const MAP_CANVAS_COPY = {
   result: "Result",
   explanationOf: (name: string) => `Explanation for ${name}`,
   titleOf: (name: string) => `Title for ${name}`,
-  noteOf: (name: string) => `Note on ${name}`,
   /** MS-11: said on both ends of a two-way arrow. */
   sameTime: (other: string) => `Happens at the same time as ${other}`,
   /** MS-12: a collapsed box's line: its tile number range ("4–6", an en dash as the app's ranges) and its count. */

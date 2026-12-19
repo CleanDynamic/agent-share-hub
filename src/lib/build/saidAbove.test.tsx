@@ -75,6 +75,11 @@ describe("the dev check", () => {
     expect(saidCheckOn("?said=0")).toBe(false);
     expect(saidCheckOn("")).toBe(false);
   });
+  it("LC-08: is on in the dev build only; a build that ships reads ?said=1 as off", () => {
+    expect(saidCheckOn("?said=1", true)).toBe(true);
+    expect(saidCheckOn("?said=1", false)).toBe(false);
+    expect(saidCheckOn("?theme=dusk&said=1", false)).toBe(false);
+  });
   it("marks a repeat only when on, and never a line the screen does not repeat", () => {
     expect(saidProps({ harness: "Claude Code" }, { kind: "generatedWith", harness: "Claude Code" }, true)).toEqual({ "data-said": "generatedWith" });
     expect(saidProps({ harness: "Claude Code" }, { kind: "generatedWith", harness: "Claude Code" }, false)).toEqual({});

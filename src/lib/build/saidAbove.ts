@@ -148,9 +148,13 @@ export const SAID_RULE: Record<SaidLine["kind"], string> = {
   date: "R1",
 };
 
-/** `?said=1` on a dev page: outline every line that R1 would leave out. Read once per call, so a test can set the search first. */
-export function saidCheckOn(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
-  return /[?&]said=1(&|$)/.test(search);
+/**
+ * `?said=1` on a dev page: outline every line that R1 would leave out. Read once per call, so a test can set the search first.
+ * LC-08: the dev build only. A build that ships reads the flag as off whatever the address says, so no line it draws carries
+ * `data-said`.
+ */
+export function saidCheckOn(search: string = typeof window === "undefined" ? "" : window.location.search, dev: boolean = import.meta.env.DEV): boolean {
+  return dev && /[?&]said=1(&|$)/.test(search);
 }
 
 /**
@@ -186,7 +190,7 @@ export function useSaidAbove(): SaidAbove {
  */
 export function useSaidCheck(): void {
   useEffect(() => {
-    if (!import.meta.env.DEV || !saidCheckOn()) return;
+    if (!saidCheckOn()) return;
     const style = document.createElement("style");
     style.id = "said-check";
     style.textContent = SAID_CHECK_CSS;

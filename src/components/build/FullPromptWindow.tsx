@@ -180,7 +180,6 @@ export const FULL_PROMPT_COPY = {
   wordCount: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "word" : "words"}`,
   replyCount: (n: number) => `${n.toLocaleString("en-GB")} / ${REPLY_MAX.toLocaleString("en-GB")}`,
   markVariable: "Mark selection as a variable",
-  noVariables: "No {variables} written in this prompt yet.",
   context: "Web search, memory and project files",
 } as const;
 

@@ -129,7 +129,7 @@ import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { ManualThumb } from "./ManualThumb";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
-import { CHECK_COPY, DotLine, Quiet, ToolMark } from "./refinedPieces";
+import { DotLine, Quiet, ToolMark } from "./refinedPieces";
 import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext, WaitsLine, mentionTeam } from "@/components/build/teamLines";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { KIND_ICON } from "./phone/phoneEditorModel";
@@ -310,8 +310,6 @@ export const LIST_COPY = {
   add: "Add",
   /** CA-15 P10: the one link in a prompt tile's footer. */
   openPrompt: "Open prompt",
-  /** CA-03 P5: a check's eyebrow. */
-  check: CHECK_COPY.eyebrow,
   /** CA-03 P6. */
   remembers: (memory: string) => `Remembers ${memory}`,
   /** CA-05 P9. */
@@ -786,7 +784,6 @@ export const NEST_LIST_COPY = {
   sentWith: (number: string) => STEP_GROUP_COPY.partOf(number),
   nowSentWith: (_name: string, number: string) => `${STEP_GROUP_COPY.nowSentWith(number)}.`,
   nowOwnStep: (_name: string) => `${STEP_GROUP_COPY.nowSeparate}.`,
-  nowIn: (name: string, session: string) => `${name} is now in ${session}.`,
   copied: (name: string) => `Copied ${name} together.`,
 } as const;
 
