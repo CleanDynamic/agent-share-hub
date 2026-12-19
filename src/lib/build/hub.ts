@@ -353,3 +353,37 @@ export async function setPermission(userId: string, clientId: string, current: P
 export async function disconnectTool(clientId: string, d: HubDeps = deps()): Promise<void> {
   await d.revoke(clientId);
 }
+
+/* ── MC-09: one tool's switches, for the consent screen ── */
+
+export interface ToolPermissions {
+  /** connector_permissions answers: the switches can be stored. */
+  live: boolean;
+  permissions: Permissions;
+}
+
+/** The builder's switches for one tool: the stored row, or the defaults. `live: false` until MC-09's table answers. */
+export async function readToolPermissions(userId: string, clientId: string, d: Pick<HubDeps, "client"> = deps()): Promise<ToolPermissions> {
+  const { data, error } = await d.client
+    .from("connector_permissions")
+    .select("client_id, sources_write, drafts_write, sources_read, proposals_write")
+    .eq("user_id", userId)
+    .eq("client_id", clientId)
+    .limit(1);
+  if (error) {
+    if (isMissingTable(error)) return { live: false, permissions: DEFAULT_PERMISSIONS };
+    throw error;
+  }
+  const row = ((Array.isArray(data) ? data[0] : null) ?? {}) as Record<string, unknown>;
+  return {
+    live: true,
+    permissions: Object.fromEntries(SWITCHES.map((s) => [s.key, typeof row[s.key] === "boolean" ? (row[s.key] as boolean) : s.on])) as Permissions,
+  };
+}
+
+/** All four of one tool's switches, stored at once (the consent screen's Allow). */
+export async function saveToolPermissions(userId: string, clientId: string, permissions: Permissions, d: Pick<HubDeps, "client"> = deps()): Promise<void> {
+  const row = { user_id: userId, client_id: clientId, ...permissions, updated_at: new Date().toISOString() };
+  const { error } = await d.client.from("connector_permissions").upsert(row, { onConflict: "user_id,client_id" }).select("client_id");
+  if (error) throw error;
+}

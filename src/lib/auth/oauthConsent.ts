@@ -30,6 +30,8 @@ import { supabase } from "@/integrations/supabase/client";
 export interface AuthorizationRequest {
   /** The id the approve and deny calls are made against. */
   authorizationId: string;
+  /** MC-09: the requesting client's id, the key its switches are stored under (connector_permissions). */
+  clientId: string;
   /**
    * The requesting application's registered name.
    *
@@ -95,6 +97,7 @@ export async function readAuthorizationRequest(
     kind: "consent",
     request: {
       authorizationId: data.authorization_id,
+      clientId: data.client.id,
       applicationName: data.client.name,
       applicationUri: data.client.uri,
       // A space-separated list, per the OAuth spec. Split on any run of
