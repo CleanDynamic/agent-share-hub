@@ -29,7 +29,7 @@ import { shortAgo } from "@/pages/site/home/homeModel";
 import type { DraftListItem } from "@/lib/build/drafts";
 import type { SessionSummary } from "@/lib/build/sessions";
 
-import type { DraftsViewProps } from "./DraftsView";
+import type { DraftsViewProps, useHubParts } from "./DraftsView";
 
 /** The confirm window is DraftsView's (the one import this folder keeps from the composer); the phone page is handed it. */
 export type ConfirmDialogComponent = (props: { open: boolean; title: string; body: string; action: string; onCancel: () => void; onConfirm: () => void }) => React.ReactNode;
@@ -140,7 +140,8 @@ function SessionLine({ session, meta, drafts, onPick }: { session: SessionSummar
   );
 }
 
-export function DraftsPhone({ ConfirmDialog, now, draftsRead, sessionsRead, sessionsAnchor, drafts, sessions, moreSessions, onAddToNew, onAddToDraft, onConnect, emptyDrafts }: DraftsViewProps & { ConfirmDialog: ConfirmDialogComponent }) {
+export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDialogComponent; useHub?: typeof useHubParts }) {
+  const { ConfirmDialog, now, draftsRead, sessionsRead, sessionsAnchor, drafts, sessions, moreSessions, onAddToNew, onAddToDraft, onConnect, emptyDrafts, useHub } = props;
   const [order, setOrder] = useState<Order>("latest");
   const [filter, setFilter] = useState<Filter>("all");
   const [showAll, setShowAll] = useState(false);
@@ -171,6 +172,14 @@ export function DraftsPhone({ ConfirmDialog, now, draftsRead, sessionsRead, sess
       if (draft) onAddToDraft(session.id, draft);
     } else if (item.kind === "new") onAddToNew(session.id);
   };
+
+  /* MC-07: with the hub on, the same sections stack under the drafts, and a source's plus opens the sheet a session's did. */
+  const hub = (useHub ?? noHub)(props, {
+    renderAdd: (source) => {
+      const session = { id: source.importId ?? source.id, draftIds: [], buildId: null, targetBuildId: null, firstPrompt: source.title, createdAt: source.createdAt } as unknown as SessionSummary;
+      return <SourceAdd session={session} drafts={drafts} onPick={pick(session)} />;
+    },
+  });
 
   return (
     <div data-testid="drafts-view" data-phone="" style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, fontVariantNumeric: "tabular-nums", paddingBottom: 24 }}>
@@ -247,7 +256,18 @@ export function DraftsPhone({ ConfirmDialog, now, draftsRead, sessionsRead, sess
         ) : null}
       </section>
 
-      <section aria-label="Sessions" style={{ position: "relative" }}>
+      {hub ? (
+        <>
+          {hub.groups}
+          {hub.sources}
+          {hub.tools}
+          {hub.reads}
+          {hub.kept}
+          {hub.panels}
+        </>
+      ) : null}
+
+      {hub ? null : <section aria-label="Sessions" style={{ position: "relative" }}>
         {/* Out of the flow and over the whole section, so the page can tell when any of it shows. */}
         <span ref={sessionsAnchor} aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
         <SectionFact fact={sessionsShown ? sessionsMeta(sessions.length) : "Sessions"} />
@@ -284,9 +304,9 @@ export function DraftsPhone({ ConfirmDialog, now, draftsRead, sessionsRead, sess
             )}
           </PageState>
         )}
-      </section>
+      </section>}
 
-      {sessionsShown ? (
+      {sessionsShown && !hub ? (
         <section aria-label="Connections">
           <SectionFact fact={connectionsMeta(tools.length)} />
           <div style={{ padding: `0 ${PHONE_MARGIN}px`, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
@@ -297,6 +317,21 @@ export function DraftsPhone({ ConfirmDialog, now, draftsRead, sessionsRead, sess
         </section>
       ) : null}
     </div>
+  );
+}
+
+const noHub = () => null;
+
+/** A source's plus on a phone: the same sheet a session's opens. */
+function SourceAdd({ session, drafts, onPick }: { session: SessionSummary; drafts: readonly DraftListItem[]; onPick: (item: MenuItem) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <AddButton onClick={() => setOpen(true)} />
+      <PhoneBottomSheet open={open} onOpenChange={setOpen} title="Add to a draft">
+        <AddSheet session={session} drafts={drafts} onClose={() => setOpen(false)} onPick={onPick} />
+      </PhoneBottomSheet>
+    </>
   );
 }
 

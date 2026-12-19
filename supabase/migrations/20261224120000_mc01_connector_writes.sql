@@ -14,8 +14,8 @@
 --      published_at and creator_id, and openbuild_posts.author_id, is_hidden and answered, are covered by this: a
 --      connector token cannot update builds or posts at all. MC-06's composed drafts write through constrained
 --      SECURITY DEFINER functions, which this does not touch.
---   3. On storage.objects, the same three, except in the private imports bucket where append_chunk and finish_import
---      write the builder's own chunks.
+--   3. On storage.objects, the same three, except in the private buckets listed in connector_write_buckets: imports,
+--      where append_chunk and finish_import write the builder's own chunks, and any bucket a later migration lists.
 --   4. public.refuse_connector(), put first in the body of every SECURITY DEFINER function that a signed-in caller can
 --      run and that writes. Those functions bypass row level security, so the policies above do not reach them:
 --      set_post_answered, use_post_suggestion, use_build_suggestion, hide_work, move_post, resolve_report,
@@ -97,23 +97,50 @@ BEGIN
 END;
 $$;
 
--- 3. Storage: a connector token writes only in the private imports bucket, where the owner policies still apply.
+-- 3. Storage: a connector token writes only in the private buckets listed in connector_write_buckets, where the owner
+-- policies still apply. MC-01 lists imports; a later migration that needs another bucket adds its own row and never
+-- touches these three policies, so running this file again cannot take that bucket away, and running the later one
+-- again cannot change these. Only the policies named "MC-01 ..." are dropped here.
+CREATE TABLE IF NOT EXISTS public.connector_write_buckets (
+  bucket_id  text PRIMARY KEY,
+  added_by   text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.connector_write_buckets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.connector_write_buckets FROM anon, authenticated;
+
+INSERT INTO public.connector_write_buckets (bucket_id, added_by) VALUES ('imports', 'MC-01')
+ON CONFLICT (bucket_id) DO NOTHING;
+
+-- Read by the policies below. Definer, so the list needs no grant; it only reads.
+CREATE OR REPLACE FUNCTION public.connector_may_write_bucket(_bucket text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM public.connector_write_buckets b WHERE b.bucket_id = _bucket);
+$$;
+REVOKE ALL ON FUNCTION public.connector_may_write_bucket(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.connector_may_write_bucket(text) TO authenticated, service_role;
+
 DROP POLICY IF EXISTS "MC-01 connector tokens write only imports" ON storage.objects;
 DROP POLICY IF EXISTS "MC-01 connector tokens update only imports" ON storage.objects;
 DROP POLICY IF EXISTS "MC-01 connector tokens delete only imports" ON storage.objects;
 
 CREATE POLICY "MC-01 connector tokens write only imports" ON storage.objects
   AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK (bucket_id = 'imports' OR NOT (SELECT public.is_connector()));
+  WITH CHECK (NOT (SELECT public.is_connector()) OR public.connector_may_write_bucket(bucket_id));
 
 CREATE POLICY "MC-01 connector tokens update only imports" ON storage.objects
   AS RESTRICTIVE FOR UPDATE TO authenticated
-  USING (bucket_id = 'imports' OR NOT (SELECT public.is_connector()))
-  WITH CHECK (bucket_id = 'imports' OR NOT (SELECT public.is_connector()));
+  USING (NOT (SELECT public.is_connector()) OR public.connector_may_write_bucket(bucket_id))
+  WITH CHECK (NOT (SELECT public.is_connector()) OR public.connector_may_write_bucket(bucket_id));
 
 CREATE POLICY "MC-01 connector tokens delete only imports" ON storage.objects
   AS RESTRICTIVE FOR DELETE TO authenticated
-  USING (bucket_id = 'imports' OR NOT (SELECT public.is_connector()));
+  USING (NOT (SELECT public.is_connector()) OR public.connector_may_write_bucket(bucket_id));
 
 -- 4. Every SECURITY DEFINER function a signed-in caller can run that writes: refuse_connector() first.
 --

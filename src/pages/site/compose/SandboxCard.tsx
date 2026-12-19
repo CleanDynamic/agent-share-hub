@@ -50,8 +50,9 @@ import { type ComposeViewProps } from "./ComposeView";
 import { type ComposeDetailKey, type ComposeDetails } from "./MoreDetails";
 import { space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
-
 import { textStep } from "@/lib/theme/type";
+import { WrittenByTag } from "./ComposedPanel";
+
 /** Where the Card opens: the field a missing item names. */
 export type CardField = "cover" | "title" | "summary" | "audience";
 
@@ -89,6 +90,8 @@ export type CardProps = Pick<
 > & {
   /** CA-16: the classification, from the page. Absent: the Card shows only the title, the summary and the build details. */
   classification?: ClassificationCardData;
+  /** MC-06 follow-up: the summary is as a connected tool wrote it. "Written by <tool>" shows under it until the builder edits it. */
+  summaryWrittenBy?: { tool: string | null } | null;
 };
 
 export interface SandboxCardProps extends CardProps {
@@ -387,6 +390,9 @@ function CardBody(props: SandboxCardProps & { guard: CloseGuard }) {
                   placeholder="e.g. Answers customer questions from the help centre using keyword and vector search together"
                   onChange={(event) => setSummary(event.target.value)}
                 />
+                {props.summaryWrittenBy && summary === props.description && summary.trim() ? (
+                  <div style={{ display: "flex", marginTop: 8 }}><WrittenByTag tool={props.summaryWrittenBy.tool} /></div>
+                ) : null}
               </RefinedField>,
               { forceOpen: open("summary") },
             )}

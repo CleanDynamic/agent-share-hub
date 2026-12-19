@@ -17,6 +17,8 @@
 --   7. files: declared, uploaded only where declared, checked by size; twenty at most
 --   8. ten composed drafts a day
 --   9. MC-01's loop, run again, leaves these functions alone
+--  11. the description the tool wrote is tagged until the builder edits it
+--  10. MC-01's file, run again, keeps draft-files writable by a connector, and each file drops only its own policies
 --
 -- USAGE, on a local database only (from the repository root):
 --   supabase/tests/local/replay.sh mc06 supabase/migrations/20261227120000_mc06_composed_drafts.sql
@@ -279,5 +281,47 @@ SELECT pg_temp.check((SELECT bool_and(position('refuse_connector' IN p.prosrc) >
                      AND (SELECT bool_and(p.prosrc !~ 'PERFORM public\.refuse_connector')
                             FROM pg_proc p WHERE p.proname IN ('create_composed_draft', 'update_composed_draft', 'declare_draft_file', 'check_draft_file')),
   '9 the four connector functions name refuse_connector and do not call it, so MC-01''s loop skips them');
+
+
+-- ---------------------------------------------------------------------------
+-- 10. Running MC-01 again does not undo MC-06, and neither drops the other's policies
+-- ---------------------------------------------------------------------------
+\ir ../migrations/20261224120000_mc01_connector_writes.sql
+SELECT pg_temp.check((SELECT added_by FROM public.connector_write_buckets WHERE bucket_id = 'draft-files') = 'MC-06'
+                     AND (SELECT added_by FROM public.connector_write_buckets WHERE bucket_id = 'imports') = 'MC-01',
+  '10 after MC-01 runs again, draft-files is still listed, by MC-06');
+SELECT pg_temp.check((SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+                        AND policyname LIKE 'MC-01 connector tokens %' AND (coalesce(qual, '') || coalesce(with_check, '')) LIKE '%connector_may_write_bucket%') = 3
+                     AND (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+                            AND policyname LIKE 'Draft files: %') = 6,
+  '10 MC-01''s three storage policies read the list, and MC-06''s six are still there');
+SELECT pg_temp.become((SELECT a FROM ids), 'other-client');
+INSERT INTO got SELECT 'file2', public.declare_draft_file((SELECT (v ->> 'build_id')::uuid FROM got WHERE k = 'two'), 'table.csv', 'text/csv', 10, repeat('c', 64));
+SELECT pg_temp.check(pg_temp.touched(format('INSERT INTO storage.objects (bucket_id, name, metadata) VALUES (%L, %L, %L)', 'draft-files',
+                       (SELECT v ->> 'path' FROM got WHERE k = 'file2'), '{"size":10}')) = 1,
+  '10 ... so a connector still uploads a declared file');
+RESET ROLE;
+
+
+-- ---------------------------------------------------------------------------
+-- 11. "Written by Claude" on the description, until the builder edits it
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.two() RETURNS uuid LANGUAGE sql AS $$ SELECT (v ->> 'build_id')::uuid FROM got WHERE k = 'two' $$;
+CREATE FUNCTION pg_temp.desc_ai() RETURNS boolean LANGUAGE sql AS $$ SELECT description_ai FROM public.composed_drafts WHERE build_id = pg_temp.two() $$;
+SELECT pg_temp.become((SELECT a FROM ids), 'other-client');
+SELECT pg_temp.check(pg_temp.desc_ai(), '11 a description the tool wrote is tagged');
+SELECT public.update_composed_draft(pg_temp.two(), (SELECT revision FROM public.composed_drafts WHERE build_id = pg_temp.two()),
+  '[{"op":"set_description","value":"Works out the tax a client owes.","origin":{"source":"ai_written"}}]');
+SELECT pg_temp.check(pg_temp.desc_ai(), '11 ... and still tagged when the tool writes it again');
+SELECT pg_temp.become((SELECT a FROM ids));
+UPDATE public.builds SET title = title WHERE id = pg_temp.two();
+SELECT pg_temp.check(pg_temp.desc_ai(), '11 ... a save that leaves the description as it was keeps the tag');
+UPDATE public.builds SET outcome = 'Works out inheritance tax for my clients.' WHERE id = pg_temp.two();
+SELECT pg_temp.check(NOT pg_temp.desc_ai(), '11 ... and the builder''s edit drops it');
+SELECT pg_temp.become((SELECT a FROM ids), 'other-client');
+SELECT public.update_composed_draft(pg_temp.two(), (SELECT revision FROM public.composed_drafts WHERE build_id = pg_temp.two()),
+  '[{"op":"set_description","value":"Quoted from the session.","origin":{"source":"quoted"}}]');
+SELECT pg_temp.check(NOT pg_temp.desc_ai(), '11 a description the tool quoted is not tagged');
+RESET ROLE;
 
 ROLLBACK;

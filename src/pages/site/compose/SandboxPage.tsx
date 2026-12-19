@@ -3203,6 +3203,7 @@ function SandboxPageBody() {
         addMenu={phone ? <AddMenu phone variant="round" openRequest={addRequest} {...addHandlers} /> : <AddMenu phone={false} variant="title" {...addHandlers} />}
         noticeRoom={buildHistory.notice ? NOTICE_ROOM : undefined}
         classification={classification}
+        summaryWrittenBy={composed?.descriptionWritten ? { tool: composed.composedBy } : null}
         saveProblem={compose.saveFailure}
         loadError={compose.loadError ?? undefined}
         save={mergeSave(viewProps.save, thread.save, writesFailed ? "error" : "idle", offline ? "offline" : "idle", sessionEnded ? "paused" : "idle")}

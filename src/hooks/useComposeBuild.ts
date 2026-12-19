@@ -43,6 +43,7 @@ import type {
   NodeType,
 } from "@/lib/build";
 import { onBuildWritten } from "@/lib/build/builds";
+import { refusePrivateFiles } from "@/lib/build/draftFiles";
 import type { RebuildStored } from "@/lib/build/rebuildStored";
 import { hasTitle, NO_TITLE, refusesLiveTitle } from "@/lib/build/publish";
 import { connection, isNetworkFailure } from "@/lib/build/connection";
@@ -418,6 +419,9 @@ export function useComposeBuild(buildId: string | undefined): ComposeBuild {
     }
     // SV-07 P8: a build with no title is not published, from either composer. `current` carries what the maker has typed.
     if (!hasTitle(current.title)) throw new Error(NO_TITLE);
+    // MC-06 follow-up: Post stops while the draft still holds files a connected tool uploaded, which readers could not
+    // open. A rebuild posts through publishBuild, which asks the same.
+    if (rebuildNote === undefined) await refusePrivateFiles(id);
 
     setIsPublishing(true);
     try {

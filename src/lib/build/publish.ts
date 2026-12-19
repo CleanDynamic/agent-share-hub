@@ -6,6 +6,7 @@
 
 import { UNTITLED_TITLE, hasPlacedStep, hasTitle, publishNeeds, type PublishNeed } from "./publishCheck";
 import { getBuildHeader, updateBuild } from "./builds";
+import { refusePrivateFiles } from "./draftFiles";
 import type {
   Build,
   BuildPatch,
@@ -123,6 +124,8 @@ export async function publishBuild(build: PublishTarget): Promise<Build> {
   // SV-07 P8: a build with no title is not published, whoever asks: the title the caller holds, else the one stored.
   const title = build.title !== undefined ? build.title : (await getBuildHeader(build.id))?.title;
   if (!hasTitle(title)) throw new Error(NO_TITLE);
+  // MC-06 follow-up: files a connected tool uploaded are private to the draft; readers could not open them.
+  await refusePrivateFiles(build.id);
   const patch = publishPatch(build);
 
   // Already published, already dated: nothing to write, and an empty PATCH is

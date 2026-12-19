@@ -1,9 +1,10 @@
 -- =============================================================================
 -- MC-06 — composed drafts
 -- =============================================================================
--- Written for Miles to apply; never applied from a session. Safe to run twice. Additive: nothing is dropped but the
--- three MC-01 storage policies, which are made again at once with the new bucket beside imports. Apply after
--- 20261226120000_mc05_sources.sql: a draft's sources are import_sources ids.
+-- Written for Miles to apply; never applied from a session. Safe to run twice. Additive: the only policies dropped are
+-- this file's own, to be made again. Apply after 20261226120000_mc05_sources.sql (a draft's sources are import_sources
+-- ids) and 20261226130000_mc01_storage_buckets.sql (the list of buckets a connector may write, which this file adds
+-- draft-files to).
 --
 -- A connected tool can now write a draft, and only a draft (decision 2, design/reference/connector/README.md). MC-01
 -- refuses a connector token every INSERT, UPDATE and DELETE on every table, so a composed draft is written through
@@ -22,6 +23,8 @@
 --      draft. A stale base revision changes nothing and answers with the current one. A node the builder has changed
 --      in the composer since it was composed is not overwritten.
 --   4. public.settle_composed_rebuilt: the builder's Keep or Remove for a rebuilt prompt. Browser only.
+--      composed_drafts.description_ai: the description is as the tool wrote it. A trigger on builds clears it when the
+--      description changes by any other write, so "Written by <tool>" shows until the builder edits it (MC-03).
 --   5. Files: public.draft_files, a private bucket draft-files (20 MiB a file), public.declare_draft_file and
 --      public.check_draft_file. A connected tool uploads only to a path it declared, to its own draft. Nothing is in a
 --      public bucket.
@@ -29,8 +32,8 @@
 -- MC-01's loop (20261224120000_mc01_connector_writes.sql, part 4) puts refuse_connector() first in every SECURITY
 -- DEFINER function that writes, and may be run again. These functions exist so a connected tool can write a draft, so
 -- each body names refuse_connector in a comment: the loop leaves a body that names it alone. connector_blocked() is
--- called instead, first. Running MC-01's file again does put its storage rule back to imports alone, which stops
--- connected tools uploading draft files: run this file again after it.
+-- called instead, first. MC-01's storage policies read public.connector_write_buckets and this file only adds a row to
+-- it, so running MC-01's file again keeps draft-files, and running this one again leaves MC-01's policies alone.
 --
 -- Until this is applied, openbuilds_create_draft answers that composing is not available yet, and the composer shows
 -- what it shows today.
@@ -53,6 +56,7 @@ CREATE TABLE IF NOT EXISTS public.composed_drafts (
   gaps            JSONB       NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(gaps) = 'array'),
   rebuilt         JSONB       NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(rebuilt) = 'array'),
   ai_written      JSONB       NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(ai_written) = 'array'),
+  description_ai  BOOLEAN     NOT NULL DEFAULT false,
   skipped         JSONB       NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(skipped) = 'array'),
   secrets         JSONB       NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(secrets) = 'array'),
   classification  JSONB       NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(classification) = 'object'),
@@ -68,6 +72,7 @@ COMMENT ON TABLE public.composed_drafts IS
 COMMENT ON COLUMN public.composed_drafts.client_id IS 'The connected tool''s OAuth client_id, from the verified token. Null when the browser composed it.';
 COMMENT ON COLUMN public.composed_drafts.composed_by IS 'The connected tool by name ("Claude"), as the send named it.';
 COMMENT ON COLUMN public.composed_drafts.rebuilt IS '[{ key, node_id, settled }]: prompts the AI wrote from memory; settled is null, kept or removed (the builder''s choice).';
+COMMENT ON COLUMN public.composed_drafts.description_ai IS 'The build''s description is as the tool wrote it (ai_written). Cleared when the description changes by any other write, so the composer shows "Written by <tool>" only until the builder edits it.';
 COMMENT ON COLUMN public.composed_drafts.secrets IS 'Secrets removed before anything was kept: [{ kind, count }]. Never a value.';
 
 CREATE UNIQUE INDEX IF NOT EXISTS composed_drafts_user_key
@@ -164,20 +169,11 @@ CREATE POLICY "Draft files: only where declared, again" ON storage.objects
     SELECT 1 FROM public.draft_files f
      WHERE f.path = storage.objects.name AND f.user_id = (SELECT auth.uid()) AND f.state = 'declared'));
 
--- MC-01's storage rule, with draft-files beside imports: a connector token writes only in those two private buckets.
-DROP POLICY IF EXISTS "MC-01 connector tokens write only imports" ON storage.objects;
-DROP POLICY IF EXISTS "MC-01 connector tokens update only imports" ON storage.objects;
-DROP POLICY IF EXISTS "MC-01 connector tokens delete only imports" ON storage.objects;
-CREATE POLICY "MC-01 connector tokens write only imports" ON storage.objects
-  AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK (bucket_id IN ('imports', 'draft-files') OR NOT (SELECT public.is_connector()));
-CREATE POLICY "MC-01 connector tokens update only imports" ON storage.objects
-  AS RESTRICTIVE FOR UPDATE TO authenticated
-  USING (bucket_id IN ('imports', 'draft-files') OR NOT (SELECT public.is_connector()))
-  WITH CHECK (bucket_id IN ('imports', 'draft-files') OR NOT (SELECT public.is_connector()));
-CREATE POLICY "MC-01 connector tokens delete only imports" ON storage.objects
-  AS RESTRICTIVE FOR DELETE TO authenticated
-  USING (bucket_id IN ('imports', 'draft-files') OR NOT (SELECT public.is_connector()));
+-- A connector token may write draft-files too. MC-01's three storage policies read connector_write_buckets
+-- (MC-01, and 20261226130000_mc01_storage_buckets.sql for the live database); this migration adds its own row and
+-- leaves those policies alone, so running either file again cannot undo the other.
+INSERT INTO public.connector_write_buckets (bucket_id, added_by) VALUES ('draft-files', 'MC-06')
+ON CONFLICT (bucket_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- 3. Writing a composed draft
@@ -383,11 +379,12 @@ BEGIN
 
   INSERT INTO public.composed_drafts (
     build_id, user_id, client_id, composed_by, idempotency_key, source_ids, tools, counts, "values", gaps, rebuilt,
-    ai_written, skipped, secrets, classification)
+    ai_written, description_ai, skipped, secrets, classification)
   VALUES (
     _build, _uid, nullif((SELECT auth.jwt()) ->> 'client_id', ''), left(_composed_by, 64), _idempotency_key, _sources,
     ARRAY(SELECT DISTINCT left(v, 64) FROM jsonb_array_elements_text(coalesce(_rows -> 'made_with', '[]'::jsonb)) v),
     coalesce(_check -> 'counts', '{}'::jsonb), coalesce(_rows -> 'values', '{}'::jsonb), _gaps, _rebuilt, _written,
+    coalesce(_rows -> 'values' -> 'description' ->> 'source', '') = 'ai_written' AND coalesce(_rows ->> 'outcome', '') <> '',
     coalesce(_rows -> 'skipped', '[]'::jsonb), coalesce(_rows -> 'secrets_removed', '[]'::jsonb),
     coalesce(_check -> 'classification', '{}'::jsonb));
 
@@ -422,6 +419,7 @@ DECLARE
   _payload jsonb;
   _changed int := 0;
   _at      int := -1;
+  _desc_ai boolean := NULL;
 BEGIN
   -- Not refuse_connector(): a connected tool changes the drafts it composed (MC-06). Revoked tools are refused here.
   IF public.connector_blocked() THEN
@@ -452,6 +450,7 @@ BEGIN
     ELSIF (_p ->> 'op') = 'set_description' THEN
       UPDATE public.builds SET outcome = left(_p ->> 'value', 4000) WHERE id = _draft_id;
       _rec."values" := _rec."values" || jsonb_build_object('description', coalesce(_p -> 'origin', '{}'::jsonb));
+      _desc_ai := coalesce(_p -> 'origin' ->> 'source', '') = 'ai_written' AND coalesce(_p ->> 'value', '') <> '';
     ELSIF (_p ->> 'op') IN ('replace', 'remove') THEN
       SELECT * INTO _node FROM public.build_nodes n
        WHERE n.build_id = _draft_id AND n.source_ref -> 'composed' ->> 'key' = _p ->> 'key'
@@ -492,7 +491,9 @@ BEGIN
   END LOOP;
 
   UPDATE public.composed_drafts
-     SET revision = _rec.revision + 1, "values" = _rec."values", rebuilt = _rec.rebuilt, updated_at = now()
+     SET revision = _rec.revision + 1, "values" = _rec."values", rebuilt = _rec.rebuilt, updated_at = now(),
+         -- The description the tool set now (after the trigger below cleared the old tag), else as it stands.
+         description_ai = coalesce(_desc_ai, description_ai)
    WHERE build_id = _draft_id;
 
   RETURN jsonb_build_object('build_id', _draft_id, 'revision', _rec.revision + 1, 'stale', false, 'changed', _changed);
@@ -504,6 +505,32 @@ COMMENT ON FUNCTION public.update_composed_draft(uuid, integer, jsonb) IS
 
 REVOKE ALL ON FUNCTION public.update_composed_draft(uuid, integer, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.update_composed_draft(uuid, integer, jsonb) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4b. The description's tag goes when anything else changes the description
+-- ---------------------------------------------------------------------------
+-- MC-03: what the tool wrote says so until the builder changes it. Any change to builds.outcome clears the tag;
+-- update_composed_draft sets it again afterwards when the tool itself wrote the new description.
+CREATE OR REPLACE FUNCTION public.composed_description_edited()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.composed_drafts SET description_ai = false WHERE build_id = NEW.id AND description_ai;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.composed_description_edited() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS composed_description_edited ON public.builds;
+CREATE TRIGGER composed_description_edited
+  AFTER UPDATE OF outcome ON public.builds
+  FOR EACH ROW
+  WHEN (OLD.outcome IS DISTINCT FROM NEW.outcome)
+  EXECUTE FUNCTION public.composed_description_edited();
 
 -- ---------------------------------------------------------------------------
 -- 5. The builder's choice about a rebuilt prompt: Keep, marked rebuilt, or Remove. Browser only.

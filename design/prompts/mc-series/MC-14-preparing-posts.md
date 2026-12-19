@@ -17,6 +17,8 @@ All need `proposals:write` (except the inbox). None posts.
 
 ## Part 3: posting in the browser
 
+**Files a connected tool uploaded move here.** MC-06's `openbuilds_upload_files` keeps a draft's files in the private `draft-files` bucket (`public.draft_files`, state `checked`). Readers of a posted build cannot open them, so until this prompt Post stops with one line naming them (`refusePrivateFiles` in `src/lib/build/draftFiles.ts`, called by `publishBuild` and the composer's Post). This prompt moves each checked file into the build's own media when the builder posts (under the browser session, never the connector's token), points the build's pieces at the moved copy, and removes the private copy. Once it does, Post no longer stops for them: change `refusePrivateFiles` to stop only for files the move could not take, and say which.
+
 The review shows where it will appear, the full public text, attachments, and the label "Mostly written with AI. Reviewed and posted by @name" preselected when `model_drafted`. Posting is bound to account, proposal, revision, target, attachments and label, used once; any edit is a new revision. The CM series' `create_post` path does the posting under the browser session; MC-01 already refuses it to connector tokens.
 
 ## Part 4: tests

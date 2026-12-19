@@ -31,6 +31,7 @@ const DRAFT: ComposedDraft = {
   gaps: [{ text: "How the chart in session 4 reached the calculator", nodeId: null }, { text: "<b>not markup</b>", nodeId: null }],
   rebuilt: [{ nodeId: NODE, settled: null }],
   aiWritten: [NODE],
+  descriptionWritten: false,
   secrets: [],
 };
 

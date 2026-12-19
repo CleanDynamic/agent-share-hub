@@ -55,6 +55,12 @@ describe("MC-06 the composed record", () => {
     expect(d.secrets).toEqual([{ kind: "openai_key", count: 2 }]);
   });
 
+  it("reads the description's tag only when the row says true", () => {
+    expect(composedOf({ ...ROW, description_ai: true }).descriptionWritten).toBe(true);
+    expect(composedOf({ ...ROW, description_ai: "true" }).descriptionWritten).toBe(false);
+    expect(composedOf(ROW).descriptionWritten).toBe(false);
+  });
+
   it("is not live until the migration is applied, and null for a draft a person made", async () => {
     expect(await readComposedDraft(BUILD, fake({ data: null, error: { code: "PGRST205" } }).client)).toEqual({ live: false });
     expect(await readComposedDraft(BUILD, fake({ data: null, error: null }).client)).toEqual({ live: true, draft: null });

@@ -224,6 +224,8 @@ export function DraftsLayout({
   sourcesSection,
   sessionsSection,
   connectionsSection,
+  hubMain,
+  hubSide,
 }: {
   head: ReactNode;
   draftsSection: ReactNode;
@@ -231,17 +233,31 @@ export function DraftsLayout({
   sourcesSection?: ReactNode;
   sessionsSection: ReactNode;
   connectionsSection: ReactNode;
+  /** MC-07: the hub's main sections (builds found, sources), each a panel under the drafts in the main column. */
+  hubMain?: ReactNode[];
+  /** MC-07: the hub's side panel (connected tools, reads, kept), in place of sources, sessions and connections. */
+  hubSide?: ReactNode;
 }) {
   useColumnPanels(true);
   const phone = useIsPhone();
   const two = useMinWidth(TWO_PANELS_MIN) && !phone;
   const wide = useMinWidth(WIDE_SIDE_MIN);
-  const side = (
+  const side = hubSide ? (
+    <aside aria-label="Connected tools and reads" style={{ ...panel, ...(phone ? PHONE_PANEL : null), display: "flex", flexDirection: "column", gap: 24, alignSelf: "start" }}>
+      {hubSide}
+    </aside>
+  ) : (
     <aside aria-label="Sessions and connections" style={{ ...panel, ...(phone ? PHONE_PANEL : null), display: "flex", flexDirection: "column", gap: 24 }}>
       {sourcesSection}
       {sessionsSection}
       {connectionsSection}
     </aside>
+  );
+  const draftsPanel = (
+    <section aria-label="Drafts" style={{ ...panel, ...(phone ? PHONE_PANEL : null), paddingBottom: 24 }}>
+      {head}
+      {draftsSection}
+    </section>
   );
   return (
     <div
@@ -255,10 +271,19 @@ export function DraftsLayout({
         ...(two ? panelColumns("two", { between: !wide }) : { display: "flex", flexDirection: "column", gap: PANEL_GUTTER }),
       }}
     >
-      <section aria-label="Drafts" style={{ ...panel, ...(phone ? PHONE_PANEL : null), paddingBottom: 24 }}>
-        {head}
-        {draftsSection}
-      </section>
+      {hubMain && hubMain.length > 0 ? (
+        /* MC-07: the main column is three panels, 8 apart: the drafts, the builds found, the sources. */
+        <div style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, minWidth: 0 }}>
+          {draftsPanel}
+          {hubMain.map((section, index) => (
+            <div key={index} style={{ ...panel, ...(phone ? PHONE_PANEL : null), paddingBottom: 20 }}>
+              {section}
+            </div>
+          ))}
+        </div>
+      ) : (
+        draftsPanel
+      )}
       {side}
     </div>
   );
