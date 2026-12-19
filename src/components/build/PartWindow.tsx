@@ -32,8 +32,7 @@ import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
-import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
-import { countsLine } from "@/lib/social";
+import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
@@ -62,7 +61,7 @@ import { text, tnum } from "@/pages/site/compose/refinedStyles";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { BUTTON_PAD_SMALL_TEXT, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, SECTION_TITLE, TITLE, WindowFooter, WindowHeader, scrimAt, stepSheetStyle, windowColumn, windowPlacement, type WindowNav } from "@/pages/site/compose/modalRecipes";
-import { placeDate, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
+import { sessionWindowPlace, sessionWindowTitle, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 import { DONE, COPY_TEXT_FAILED, COPY_CODE_FAILED } from "@/lib/copy/copy";
 
 export const PART_WINDOW_COPY = {
@@ -572,19 +571,6 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
   );
 }
 
-/** CS-04 P3: the session's comment count with its facts: its steps' comments, together; nothing when there are none. */
-function SessionCommentFact({ kit, ids, sessionKey }: { kit: StepWindowKit; ids: readonly string[]; sessionKey: string }) {
-  const { rows } = useWindowComments(kit.buildId, ids, true, sessionKey);
-  const suggestions = rows.filter((row) => row.workKind === "suggestion").length;
-  const line = countsLine({ comments: rows.length - suggestions, suggestions });
-  if (!line) return null;
-  return (
-    <span data-testid="session-comment-count" style={factTag}>
-      {line}
-    </span>
-  );
-}
-
 /** SW-06 P4: the sections that come after the session's setup line, as the progression asks them after setup. */
 const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost"]);
 
@@ -604,15 +590,16 @@ function SessionSection({ section }: { section: SessionReaderSection }) {
   );
 }
 
-function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowProps & { kit?: StepWindowKit | null } }) {
+function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowProps }) {
   const key = groupKey(group);
   const tiles = props.steps.filter((step) => group.stepNumbers.includes(step.number));
   const setup = props.setupCounts?.[key];
-  const facts = [group.tool, group.model, groupKind(group) === "legacy" ? null : shortDay(group.startedAt)].filter((fact): fact is string => Boolean(fact));
+  /* LC-06 (R1): the title and place line say the harness and the date, and the footer counts the comments, so the facts say the model alone. */
+  const facts = [group.model].filter((fact): fact is string => Boolean(fact));
   const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal });
   return (
     <>
-      <Facts facts={facts}>{props.kit ? <SessionCommentFact kit={props.kit} ids={tiles.map((step) => step.id)} sessionKey={key} /> : null}</Facts>
+      <Facts facts={facts} />
       {/* SW-01 P1, SW-06 P4: every filled fact as a section of label and value, in the Session progression's order: effort, where it
           worked, approvals, then setup, then what it worked until, and time, tokens and cost. A fact not recorded is left out. */}
       {sections.filter((section) => !LATE.has(section.key) && section.key !== "note").map((section) => <SessionSection key={section.key} section={section} />)}
@@ -759,9 +746,9 @@ function PartWindowBody(props: PartWindowProps) {
     : step
       ? windowPlaceLineOf(step, props.groups)
       : group
-        ? [group.tool, groupKind(group) === "legacy" ? null : placeDate(group.startedAt)].filter(Boolean).join(" · ")
+        ? sessionWindowPlace(group)
         : "";
-  const title = step ? stepTitle(step) : group ? `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}` : result ? result.title : (setupItem?.name ?? "");
+  const title = step ? stepTitle(step) : group ? sessionWindowTitle(group) : result ? result.title : (setupItem?.name ?? "");
   /** WD-01: previous and next in List order for a step, in the build's order for a session; a built piece, a result and a setup item have none. */
   const nav: WindowNav | null = numbered
     ? (() => {
@@ -858,7 +845,7 @@ function PartWindowBody(props: PartWindowProps) {
               {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
               {edges && edges.outputs.length > 0 ? <OutputsSection stepId={(step as Step).id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> : null}
               {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
-              {group ? <SessionBody group={group} props={{ ...props, kit: readerKit }} /> : null}
+              {group ? <SessionBody group={group} props={props} /> : null}
               {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}
               {setupItem ? <SetupItemBody item={setupItem} /> : null}
               {/* WD-01: Comment moves from the footer to the conversation, as in the prompt's window. */}

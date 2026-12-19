@@ -255,7 +255,7 @@ function renderBlock(node: Loose, ctx: Ctx, key: number, inset: number, firstHea
 }
 
 /**
- * CA-07 P6: "From step 4.2 Build agent" under a grid whose pictures come from a step, linked to it through the build
+ * CA-07 P6, LC-06: "From Step 4.2 · Build agent" under a grid whose pictures come from a step, linked to it through the build
  * page's #node- address. Only on the build page (inside its PostRefsProvider), and only while the step is in the build.
  */
 export function StepLine({ step, phone, ink }: { step: unknown; phone: boolean; ink?: string }) {
