@@ -275,7 +275,7 @@ BEGIN
            CASE WHEN (src.h ->> 'ended_at') ~ '^\d{4}-\d{2}-\d{2}' THEN (src.h ->> 'ended_at')::timestamptz END AS e
       FROM src
   ),
-  overlaps AS (
+  overlapping AS (
     SELECT c.comp, count(DISTINCT x.id) AS cnt
       FROM comps c
       JOIN spans x ON x.id = ANY (c.members) AND x.s IS NOT NULL AND x.e IS NOT NULL AND x.s <= x.e
@@ -301,7 +301,7 @@ BEGIN
                FROM shared_files sf WHERE sf.comp = c.comp
              UNION ALL
              SELECT 5, jsonb_build_object('code', 'overlapping_times', 'count', o.cnt)
-               FROM overlaps o WHERE o.comp = c.comp
+               FROM overlapping o WHERE o.comp = c.comp
            ) r), '[]'::jsonb),
            'members', to_jsonb(c.members))), '[]'::jsonb)
     INTO _sugg
