@@ -33,6 +33,15 @@ describe("ConnectView on a phone", () => {
     expect(document.querySelectorAll('[data-ui="phone-module"]')).toHaveLength(3);
   });
 
+  it("MC-09: the switches under step one, three phrases under Ask your AI, and the plugin's command", () => {
+    draw();
+    expect(within(screen.getByRole("list", { name: "What it may do" })).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByRole("heading", { level: 2, name: "Ask your AI" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy “Put this on OpenBuilds.ai”" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Coding tools: add the plugin" })).toBeInTheDocument();
+    expect(screen.getByTestId("plugin-command").textContent).toBe("claude plugin install openbuilds");
+  });
+
   it("switches tool from pills", () => {
     const { onTool } = draw();
     fireEvent.click(within(screen.getByRole("group", { name: "AI tool" })).getByRole("button", { name: "Cursor" }));

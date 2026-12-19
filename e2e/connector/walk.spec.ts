@@ -96,6 +96,12 @@ test.describe("the connector walk", () => {
     test.setTimeout(120_000);
     const { page, errors } = await open(browser, "/connect");
     await expect(page.getByTestId("connect-view")).toBeVisible({ timeout: 60_000 });
+    // MC-09: the four switches under Add the connector, Ask your AI with three things to say, the plugin.
+    await expect(page.getByRole("list", { name: "What it may do" }).getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByText("It can never post, publish or read anyone else's drafts.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ask your AI" })).toBeVisible();
+    await expect(page.getByTestId("connect-phrases").getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("heading", { name: "Coding tools: add the plugin" })).toBeVisible();
     await page.waitForTimeout(800);
     await frame(page, "04-connect", true);
     expect(errors).toEqual([]);

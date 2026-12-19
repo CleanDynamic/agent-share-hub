@@ -35,8 +35,12 @@ import {
   CONNECTOR_TOOLS,
   CONNECTOR_URL,
   GUIDE_LINKS,
+  PLUGIN_INSTALL_COMMAND,
   type ConnectorTool,
 } from "@/lib/connect/connector";
+import { CONNECT_COPY } from "@/lib/connect/connectCopy";
+import { DEFAULT_PERMISSIONS } from "@/lib/build/hub";
+import { PermissionSwitches } from "@/components/connect/PermissionSwitches";
 import { copyText } from "@/lib/connect/copyText";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -227,18 +231,36 @@ const box: CSSProperties = {
   boxSizing: "border-box",
 };
 
-function ToolBox({ tool, phone, plain = false }: { tool: ConnectorTool; phone: boolean; plain?: boolean }) {
+/** MC-09: the last line before the address, ending "Then choose what it may do." (the picture's words). */
+function withChoose(lines: readonly string[]): string[] {
+  return lines.map((line, i) => (i === lines.length - 1 ? `${line.replace(/:$/, ".")} ${CONNECT_COPY.choose}` : line));
+}
+
+/** MC-09: the four switches as information, the never line, and on a signed-out visit where they are set. */
+function ConnectSwitches({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div data-testid="connect-switches" style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 8, maxWidth: 572, margin: "8px 0" }}>
+      <PermissionSwitches permissions={DEFAULT_PERMISSIONS} lines={CONNECT_COPY.switchLines} mode="show" label={CONNECT_COPY.switchesLabel} />
+      <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>{CONNECT_COPY.never}</p>
+      {signedIn ? null : <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>{CONNECT_COPY.signedOut}</p>}
+    </div>
+  );
+}
+
+function ToolBox({ tool, phone, plain = false, signedIn = false }: { tool: ConnectorTool; phone: boolean; plain?: boolean; signedIn?: boolean }) {
   const copy = TOOL_COPY[tool];
   const link = GUIDE_LINKS[tool];
   if (plain) {
-    /* The page's version: the lines in plain text, the address in a Card in mono 15 with its copy button under it. */
+    /* The page's version: the lines in plain text, then (MC-09) what it may do, then the address in a Card in mono 15
+       with its copy button under it. */
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-        {copy.before.map((line) => (
+        {withChoose(copy.before).map((line) => (
           <p key={line} style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>
             {line}
           </p>
         ))}
+        <ConnectSwitches signedIn={signedIn} />
         <code
           tabIndex={0}
           data-testid="connector-address"
@@ -542,6 +564,8 @@ export interface ConnectStepsProps {
   onDone: () => void;
   /** What the last step's primary says. */
   doneLabel: string;
+  /** MC-09: signed out, the switches say where they are set. */
+  signedIn?: boolean;
 }
 
 function NumberedStep({ ordinal, title, children }: { ordinal: number; title: string; children: ReactNode }) {
@@ -624,21 +648,21 @@ const line13: CSSProperties = { margin: 0, fontFamily: FIGTREE, fontSize: 13, li
 
 /** The page on a phone (mobile prompt 25, Part E): the tool as pills, three numbered Panel modules, the address in a Card row,
     and the main action pinned in a footer under the bottom inset. */
-function ConnectStepsPhone({ tool, onTool, onDone, doneLabel }: ConnectStepsProps) {
+function ConnectStepsPhone({ tool, onTool, onDone, doneLabel, signedIn = false }: ConnectStepsProps) {
   const copy = TOOL_COPY[tool];
   const link = GUIDE_LINKS[tool];
-  const phrase = PHRASES[0];
   const main = useCopied(copy.code);
   return (
     <div data-ui="connector-guide" style={{ color: t.text, fontFamily: FIGTREE }}>
       <PhonePills<ConnectorTool> label="AI tool" value={tool} onChange={onTool} pills={CONNECTOR_TOOLS.map((name) => ({ value: name, label: name }))} />
       <ol style={{ margin: 0, padding: 0 }}>
-        <PhoneStep ordinal={1} title={STEP_LABELS[0]}>
-          {copy.before.map((text) => (
+        <PhoneStep ordinal={1} title={CONNECT_COPY.steps[0]}>
+          {withChoose(copy.before).map((text) => (
             <p key={text} style={line15}>
               {text}
             </p>
           ))}
+          <ConnectSwitches signedIn={signedIn} />
           <div style={cardRow}>
             <code tabIndex={0} data-testid="connector-address" style={{ flex: 1, minWidth: 0, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "nowrap", overflowX: "auto", color: t.text }}>
               {copy.code}
@@ -657,26 +681,31 @@ function ConnectStepsPhone({ tool, onTool, onDone, doneLabel }: ConnectStepsProp
           ) : null}
         </PhoneStep>
 
-        <PhoneStep ordinal={2} title={STEP_LABELS[1]}>
-          <p style={line15}>{phrase.line}</p>
-          <div style={cardRow}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: "20px", color: t.text, padding: "8px 0" }}>“{phrase.say}”</span>
-            <RowCopy value={phrase.say} label={`Copy “${phrase.say}”`} />
-          </div>
-          <p style={line13}>
-            The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it.
-          </p>
+        <PhoneStep ordinal={2} title={CONNECT_COPY.steps[1]}>
+          <p style={line15}>{CONNECT_COPY.askLead}</p>
+          {CONNECT_COPY.phrases.map((say) => (
+            <div key={say} style={cardRow}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: "20px", color: t.text, padding: "8px 0" }}>“{say}”</span>
+              <RowCopy value={say} label={`Copy “${say}”`} />
+            </div>
+          ))}
+          <p style={line13}>{CONNECT_COPY.lands}</p>
         </PhoneStep>
 
-        <PhoneStep ordinal={3} title={STEP_LABELS[2]}>
-          <p style={line15}>Add a session to a draft, then pick the prompts that matter.</p>
+        <PhoneStep ordinal={3} title={CONNECT_COPY.steps[2]}>
+          <p style={line15}>{CONNECT_COPY.pluginLead}</p>
+          <div style={cardRow}>
+            <code tabIndex={0} aria-label={CONNECT_COPY.pluginLabel} data-testid="plugin-command" style={{ flex: 1, minWidth: 0, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "nowrap", overflowX: "auto", color: t.text, paddingRight: 12 }}>
+              {PLUGIN_INSTALL_COMMAND}
+            </code>
+          </div>
           <div>
             <BigButton onClick={onDone}>{doneLabel}</BigButton>
           </div>
           <p style={line13}>
-            No connector? Use the Extractor on the{" "}
+            {CONNECT_COPY.noConnector}{" "}
             <FrameLink to="/import" style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
-              Import page
+              {CONNECT_COPY.importPage}
             </FrameLink>
             .
           </p>
@@ -696,45 +725,56 @@ function ConnectStepsPhone({ tool, onTool, onDone, doneLabel }: ConnectStepsProp
   );
 }
 
-export function ConnectSteps({ tool, onTool, onDone, doneLabel }: ConnectStepsProps) {
+export function ConnectSteps({ tool, onTool, onDone, doneLabel, signedIn = false }: ConnectStepsProps) {
   const phone = useIsPhone();
-  const phrase = PHRASES[0];
-  if (phone) return <ConnectStepsPhone tool={tool} onTool={onTool} onDone={onDone} doneLabel={doneLabel} />;
+  if (phone) return <ConnectStepsPhone tool={tool} onTool={onTool} onDone={onDone} doneLabel={doneLabel} signedIn={signedIn} />;
   return (
     <ol data-ui="connector-guide" style={{ margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 24, color: t.text, fontFamily: FIGTREE }}>
-      <NumberedStep ordinal={1} title={STEP_LABELS[0]}>
+      <NumberedStep ordinal={1} title={CONNECT_COPY.steps[0]}>
         <div role="group" aria-label="AI tool" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {CONNECTOR_TOOLS.map((name) => (
             <FilterChip key={name} label={name} on={name === tool} onClick={() => onTool(name)} />
           ))}
         </div>
         <div style={{ alignSelf: "stretch" }}>
-          <ToolBox tool={tool} phone={phone} plain />
+          <ToolBox tool={tool} phone={phone} plain signedIn={signedIn} />
         </div>
       </NumberedStep>
 
-      <NumberedStep ordinal={2} title={STEP_LABELS[1]}>
-        <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>{phrase.line}</p>
-        <div style={{ alignSelf: "stretch", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", borderRadius: r.card, background: t.module }}>
-          <span style={{ fontSize: 15, lineHeight: "20px", color: t.text }}>“{phrase.say}”</span>
-          <span style={{ display: "inline-flex", flexShrink: 0 }}>
-            <CopyButton value={phrase.say} label={`Copy “${phrase.say}”`} phone={phone} />
-          </span>
-        </div>
-        <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>
-          The whole conversation is sent, word for word. Anything that looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it.
-        </p>
+      {/* MC-09: Ask your AI. Three things to say, and one line on where each lands. */}
+      <NumberedStep ordinal={2} title={CONNECT_COPY.steps[1]}>
+        <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>{CONNECT_COPY.askLead}</p>
+        <ul data-testid="connect-phrases" style={{ alignSelf: "stretch", listStyle: "none", margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 8, borderRadius: r.card, background: t.module }}>
+          {CONNECT_COPY.phrases.map((say) => (
+            <li key={say} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 6px 6px 16px", borderRadius: r.control, background: t.control }}>
+              <span style={{ fontSize: 15, lineHeight: "20px", color: t.text }}>“{say}”</span>
+              <span style={{ display: "inline-flex", flexShrink: 0 }}>
+                <CopyButton value={say} label={`Copy “${say}”`} phone={phone} />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>{CONNECT_COPY.lands}</p>
       </NumberedStep>
 
-      <NumberedStep ordinal={3} title={STEP_LABELS[2]}>
-        <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>Drag a session into a draft, then pick the prompts that matter.</p>
+      {/* MC-09: coding tools get the plugin (MC-10), which reads past sessions on the builder's computer. */}
+      <NumberedStep ordinal={3} title={CONNECT_COPY.steps[2]}>
+        <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>{CONNECT_COPY.pluginLead}</p>
+        <code
+          tabIndex={0}
+          aria-label={CONNECT_COPY.pluginLabel}
+          data-testid="plugin-command"
+          style={{ alignSelf: "stretch", boxSizing: "border-box", padding: "12px 16px", borderRadius: r.card, background: t.module, color: t.text, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "nowrap", overflowX: "auto" }}
+        >
+          {PLUGIN_INSTALL_COMMAND}
+        </code>
         <Button variant="primary" size={phone ? 44 : 32} onClick={onDone}>
           {doneLabel}
         </Button>
         <p style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>
-          No connector? Use the Extractor on the{" "}
+          {CONNECT_COPY.noConnector}{" "}
           <FrameLink to="/import" style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
-            Import page
+            {CONNECT_COPY.importPage}
           </FrameLink>
           .
         </p>
