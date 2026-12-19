@@ -233,7 +233,15 @@ SELECT pg_temp.check(pg_temp.state(format('INSERT INTO public.source_groups (use
 SELECT pg_temp.check(pg_temp.touched('DELETE FROM public.source_group_members') = 0
                      AND pg_temp.touched('UPDATE public.source_groups SET dismissed_at = now()') = 0,
   '7 ... nor remove a member or dismiss a group');
--- Since MC-08 a connected tool reads groups only with Read your Sources (sources:read on its token).
+-- Since MC-08 a connected tool reads groups only with Read your Sources (sources:read on its token, and from MC-09 the
+-- builder's switch for it, turned on here when MC-09's table is there).
+RESET ROLE;
+DO $$ BEGIN
+  IF to_regclass('public.connector_permissions') IS NOT NULL THEN
+    INSERT INTO public.connector_permissions (user_id, client_id, sources_read) SELECT a, 'claude-client', true FROM ids;
+  END IF;
+END $$;
+SET ROLE authenticated;
 SELECT set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"scope": "sources:read"}')::text, true);
 SELECT pg_temp.check((SELECT count(*) FROM public.source_groups) > 0, '7 ... with Read your Sources it can read its builder''s groups');
 RESET ROLE;

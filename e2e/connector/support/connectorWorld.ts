@@ -219,6 +219,8 @@ function hubSeed(): Record<string, unknown[]> {
     drafts_write: tool.scopes.includes("drafts:write"),
     sources_read: tool.scopes.includes("sources:read"),
     proposals_write: tool.scopes.includes("proposals:write"),
+    // MC-09 adds when the builder last changed a switch (design/audits/mc/mc-09-before.md).
+    updated_at: tool.connectedAt,
   });
   return {
     import_sources: SOURCES.map(sourceRow),
