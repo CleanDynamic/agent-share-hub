@@ -39,7 +39,7 @@ node <skill folder>/scripts/openbuilds-local.mjs bundle <harness> <session-id> [
 
 It prints where the bundle is, what it holds, and the secrets it removed as counts by kind. Tell the builder those counts. If it says redaction did not hold, **stop**: nothing was written and nothing may be sent.
 
-The bundle folder holds `manifest.json`, `entries/` (every file, secrets removed) and `sends/` (the session log cut into chunks the connector takes).
+The bundle folder holds `manifest.json`, `entries/` (every file, secrets removed) and `sends/` (what a raw send carries, cut into chunks the connector takes). When the files fit one import, `carries` in `manifest.json` is `bundle` and the sends carry every file as one bundle; otherwise it is `session_log` and the sends carry the session log alone.
 
 ## Ask before sending
 

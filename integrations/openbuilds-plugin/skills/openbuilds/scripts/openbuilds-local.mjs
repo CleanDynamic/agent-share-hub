@@ -992,6 +992,28 @@ function mediaType(path) {
   return "text/plain";
 }
 
+/**
+ * MC-11: the most entries the server unpacks from one bundle (MAX_BUNDLE_ENTRIES in
+ * supabase/functions/_shared/intake/bundle.ts; src/test/openbuildsPlugin.test.ts reads both).
+ */
+const MAX_BUNDLE_ENTRIES = 64;
+
+/**
+ * MC-11: the bundle as one document the server unpacks: the session log selected, every entry with its text.
+ * Null when it would not fit one import, or holds more entries than the server takes: then the log goes alone.
+ */
+export function bundleDocument(written, logName, madeAt) {
+  if (written.length < 2 || written.length > MAX_BUNDLE_ENTRIES) return null;
+  const doc = JSON.stringify({
+    format: "openbuilds-bundle",
+    version: 1,
+    acquisition: { method: "local-exporter", exported_at: madeAt, producer_version: `openbuilds-local.mjs ${SCRIPT_VERSION}` },
+    selected: [logName],
+    entries: written.map((w) => ({ name: w.path.replace(/^entries\//, ""), media_type: mediaType(w.path), text: w.text })),
+  });
+  return doc.length <= MAX_TOTAL_CHARS ? doc : null;
+}
+
 /** A safe relative path inside the bundle for an entry name. */
 function entryPath(name) {
   const clean = name.split("/").filter((p) => p && p !== "." && p !== "..").join("/");
@@ -1051,7 +1073,10 @@ export function bundleSession({ harness, id, out = null, withFileHistory = false
     entries.push({ path, role: src.role, chars: r.text.length, bytes: Buffer.byteLength(r.text, "utf8"), media_type: mediaType(path), sha256: sha256(r.text), findings: r.findings });
   }
 
-  const sends = planSends(logText ?? "");
+  // MC-11: a raw send carries the whole bundle when it fits one import; otherwise the log, as before.
+  const madeAt = new Date().toISOString();
+  const doc = bundleDocument(written, sources[0].name, madeAt);
+  const sends = planSends(doc ?? logText ?? "");
   const manifest = {
     format: "openbuilds-bundle",
     version: 1,
@@ -1064,7 +1089,7 @@ export function bundleSession({ harness, id, out = null, withFileHistory = false
     started: summary.started,
     ended: summary.ended,
     messages: summary.messages,
-    made_at: new Date().toISOString(),
+    made_at: madeAt,
     begin_import: {
       client: CLIENT[harness],
       source_kind: "session_log",
@@ -1074,6 +1099,7 @@ export function bundleSession({ harness, id, out = null, withFileHistory = false
     findings: orderedFindings(tally),
     entries: entries.map(({ path, role, chars, bytes, media_type, sha256: hash }) => ({ path, role, chars, bytes, media_type, sha256: hash })),
     skipped,
+    carries: doc ? "bundle" : "session_log",
     sends: sends.map((send, i) => ({
       part: i + 1,
       chars: send.chars,
@@ -1186,6 +1212,7 @@ function printBundle({ folder, manifest }) {
     found,
   ];
   if (manifest.skipped.length > 0) lines.push(`Left out: ${manifest.skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}.`);
+  lines.push(manifest.carries === "bundle" ? "The sends carry every file above, as one bundle." : "The sends carry the session log; the other files go with a composed draft.");
   lines.push(`${manifest.sends.length} send${manifest.sends.length === 1 ? "" : "s"}, ${manifest.sends.map((s) => `${s.chunks.length} chunk${s.chunks.length === 1 ? "" : "s"}`).join(" and ")}. Nothing has been sent.`);
   return lines.join("\n");
 }

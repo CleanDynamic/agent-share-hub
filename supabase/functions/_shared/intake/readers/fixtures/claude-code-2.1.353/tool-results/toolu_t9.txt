@@ -1,0 +1,3 @@
+ RUN  v3
+ ✓ test/migrate.test.ts (4)
+ Tests  4 passed

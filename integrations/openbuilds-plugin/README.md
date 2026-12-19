@@ -51,9 +51,9 @@ node openbuilds-local.mjs bundle <harness> <session-id> [--out <folder>] [--with
 
 - `manifest.json`: `format: "openbuilds-bundle"`, `version: 1`, the session's id, project and dates, the values for `openbuilds_begin_import` (`client`, `source_kind: "session_log"`, `fingerprint`, `declared_coverage`), the secrets removed as counts by kind, every entry with its role, size, media type and SHA-256, anything left out and why, and the sends;
 - `entries/`: the session log and its companions, secrets removed;
-- `sends/<n>/<nnnn>.txt`: the session log cut at line ends into chunks of at most `CHUNK_SIZE_CHARS`, in sends of at most `MAX_TOTAL_CHARS` (`supabase/functions/mcp/constants.ts`), each send one import.
+- `sends/<n>/<nnnn>.txt`: what a raw send carries, cut into chunks of at most `CHUNK_SIZE_CHARS`, in sends of at most `MAX_TOTAL_CHARS` (`supabase/functions/mcp/constants.ts`), each send one import. `carries` says which: `bundle` (MC-11), one `openbuilds-bundle` document holding the log and its companions, when they fit one import and number at most `MAX_BUNDLE_ENTRIES`; else `session_log`, the log alone, cut at line ends.
 
-Until MC-11 the server reads one string per import, so a raw send carries the session log; the companions go with a composed draft through `openbuilds_upload_files`. MC-11 lets a raw send carry the whole bundle.
+Since MC-11 the server unpacks a bundle document (`supabase/functions/_shared/intake/bundle.ts`), bounded, and its Claude Code and Codex readers read the log with its companions. When the bundle is too big for one import, the log goes alone and the companions go with a composed draft through `openbuilds_upload_files`.
 
 ### Removing secrets
 
