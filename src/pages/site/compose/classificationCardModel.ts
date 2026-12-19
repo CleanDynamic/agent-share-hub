@@ -5,8 +5,7 @@
 
 import type { GapQuestion, QuestionAction } from "@/lib/classify/derive";
 import { emptyClassification } from "@/lib/classify/facets";
-import { TAXONOMY_VERSION } from "@/lib/classify/taxonomy";
-import type { Classification, DerivedMap, DisputeMap, Entry } from "@/lib/classify/types";
+import { CLASSIFICATION_VERSION, type Classification, type DerivedMap, type DisputeMap, type Entry } from "@/lib/classify/types";
 
 export interface ClassificationDraft {
   field: Entry[];
@@ -62,8 +61,9 @@ export function applyDraft(base: Classification | null, derived: DerivedMap, dra
   const start = base ?? emptyClassification();
   return {
     ...start,
-    version: TAXONOMY_VERSION,
-    declared: { field: draft.field, task: draft.task, setting: draft.setting, data: draft.data, age: draft.age, stack: draft.stack },
+    version: CLASSIFICATION_VERSION,
+    // CL-04: the answers the Card does not edit yet are kept as they are.
+    declared: { ...start.declared, field: draft.field, task: draft.task, setting: draft.setting, data: draft.data, age: draft.age, stack: draft.stack },
     derived,
     disputes: draft.disputes,
     questions_dismissed: draft.dismissed,

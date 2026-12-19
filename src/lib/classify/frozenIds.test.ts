@@ -67,6 +67,7 @@ function fixtureClassifications(): [string, Classification][] {
       {
         ...emptyClassification(),
         declared: {
+          ...emptyClassification().declared,
           field: [{ id: "ai-ml.retrieval.hybrid-search" }, { id: "medicine.medical-research.clinical-text-mining" }, { id: "education.primary-teaching.lesson-planning" }],
           task: [{ id: "create.code", primary: true }],
           setting: [{ id: "education.lecturer" }],

@@ -42,6 +42,7 @@ import type { NodeTree } from "@/lib/build/types";
 
 import { CUSTOM_PREFIX } from "./facets";
 import type { DerivedFacet, DerivedMap } from "./types";
+import { scopeOf } from "./record";
 import { stackFor, valueByLabel, type Facet } from "./taxonomy";
 
 /** What the derivation reads of the build, beside its steps. */
@@ -201,9 +202,15 @@ class Collector {
     return this.map.get(facet)?.values.includes(value) ?? false;
   }
 
+  /** CL-04: each list says what it describes (Decision 8); each tool is `used`, as every tool here is read from a step. The shape is
+      the one `readClassification` gives a stored list, so an unchanged build is never written again. */
   result(): DerivedMap {
     const out: DerivedMap = {};
-    for (const [facet, entry] of this.map) out[facet] = { values: entry.values, from: [...entry.from] } satisfies DerivedFacet;
+    for (const [facet, entry] of this.map) {
+      const derived: DerivedFacet = { values: entry.values, from: [...entry.from], scope: scopeOf(facet) };
+      if (facet === "stack") derived.relations = Object.fromEntries(entry.values.map((value) => [value, "used" as const]));
+      out[facet] = derived;
+    }
     return out;
   }
 }

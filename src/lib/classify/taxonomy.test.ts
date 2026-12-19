@@ -27,7 +27,7 @@ const EM_DASH = String.fromCharCode(0x2014);
 
 describe("taxonomy: shape", () => {
   it("has a version", () => {
-    expect(TAXONOMY_VERSION).toBe(1);
+    expect(TAXONOMY_VERSION).toBe(2);
   });
 
   it("gives every id once per facet, in lowercase dotted slugs", () => {

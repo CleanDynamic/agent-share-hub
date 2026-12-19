@@ -29,10 +29,9 @@ describe("ReadFromBuild", () => {
     expect((document.querySelector("[data-facet='technique']") as HTMLElement).textContent).toContain("Not stated");
   });
 
-  it("offers Dispute for oversight, skill, cost and what was built only, and Source only with a tile", () => {
+  it("offers Dispute for every worked-out list (CL-04, Decision 10), and Source only with a tile", () => {
     mount(base({ derived: { built: { values: ["web-app"], from: ["n1"] }, skill: { values: ["no-coding"], from: [] } } }));
-    for (const name of ["Human oversight", "Skill needed", "Cost to use", "What was built"]) expect(screen.getByRole("button", { name: `Dispute ${name}` })).toBeTruthy();
-    for (const name of ["Techniques", "Modality", "Role of AI", "Autonomy", "Tools and stack", "Build method"]) expect(screen.queryByRole("button", { name: `Dispute ${name}` })).toBeNull();
+    for (const name of ["Human oversight", "Skill needed", "Cost to use", "What was built", "Techniques", "Modality", "Role of AI", "Autonomy", "Tools and stack", "Build method"]) expect(screen.getByRole("button", { name: `Dispute ${name}` })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Source of What was built" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Source of Skill needed" })).toBeNull();
   });

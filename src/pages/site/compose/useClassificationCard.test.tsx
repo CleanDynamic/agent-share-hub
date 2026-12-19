@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Build, NodeTree } from "@/lib/build/types";
 import { computeFacets } from "@/lib/classify/facets";
+import { emptyDeclared } from "@/lib/classify/record";
 import { resetClassificationColumns } from "@/lib/classify/storage";
 
 const updateBuild = vi.fn();
@@ -65,7 +66,7 @@ describe("useClassificationCard", () => {
     expect(patch.facets).toEqual(computeFacets(patch.classification as never));
     expect(patch.facets).toContain("cost:cost-not-stated");
     // never the maker's own choices: only what was stored there already
-    expect(patch.classification.declared).toEqual({ field: [], task: [], setting: [], data: [], age: null, stack: [] });
+    expect(patch.classification.declared).toEqual(emptyDeclared());
   });
 
   it("writes nothing for a build with nothing placed, for a reader, or before the columns exist", async () => {

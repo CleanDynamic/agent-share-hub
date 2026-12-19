@@ -7,6 +7,7 @@
 import type { DesignState } from "@/dev/useDesignTheme";
 import type { GalleryBuild, GalleryMedia } from "@/lib/build/gallery";
 import type { ThreadBlock, ThreadDoc, ThreadPostMedia } from "@/lib/build/thread";
+import { emptyDeclared } from "@/lib/classify/record";
 import type { Classification } from "@/lib/classify/types";
 import type { HomeViewProps } from "@/pages/site/home/HomeView";
 import type { HomeFeedItem, HomePerson } from "@/pages/site/home/homeModel";
@@ -95,7 +96,7 @@ const CALL_NOTES_DOC: ThreadDoc = {
 const own = (value: string) => `custom:${value}`;
 const CALL_NOTES_CLASSIFICATION: Classification = {
   version: 1,
-  declared: { field: [{ custom: "Sales" }], task: [{ custom: "Summarise calls", primary: true }], setting: [], data: [], age: null, stack: [{ custom: "Claude" }, { custom: "Notion" }] },
+  declared: { ...emptyDeclared(), field: [{ custom: "Sales" }], task: [{ custom: "Summarise calls", primary: true }], setting: [], data: [], age: null, stack: [{ custom: "Claude" }, { custom: "Notion" }] },
   derived: { built: { values: [own("Built solo")], from: [] }, role: { values: [own("Automation")], from: [] } },
   disputes: {},
   questions_dismissed: [],

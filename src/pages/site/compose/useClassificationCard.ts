@@ -19,7 +19,7 @@ import { deriveClassification } from "@/lib/classify/derive";
 import { trackWrite } from "@/lib/build/pendingWrites";
 import { computeFacets, emptyClassification, shapeFromBuilt, shownValues } from "@/lib/classify/facets";
 import { getClassification, writeClassification, type StoredClassification } from "@/lib/classify/storage";
-import { TAXONOMY_VERSION } from "@/lib/classify/taxonomy";
+import { CLASSIFICATION_VERSION } from "@/lib/classify/types";
 
 import { applyDraft, type ClassificationCardData, type ClassificationDraft, type ClassificationSaved } from "./classificationCardModel";
 
@@ -90,7 +90,7 @@ export function useClassificationCard({ buildId, build, tree, title, description
     const timer = window.setTimeout(() => {
       chain.current = chain.current.then(async () => {
         const base = queryClient.getQueryData<StoredClassification>(classificationKey(buildId))?.classification ?? emptyClassification();
-        const next = { ...base, version: TAXONOMY_VERSION, derived: derivation.derived };
+        const next = { ...base, version: CLASSIFICATION_VERSION, derived: derivation.derived };
         try {
           const result = await writeClassification(buildId, next);
           if (result.written) queryClient.setQueryData<StoredClassification>(classificationKey(buildId), { live: true, classification: next, facets: computeFacets(next) });
