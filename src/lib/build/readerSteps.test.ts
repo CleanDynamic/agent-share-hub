@@ -110,8 +110,10 @@ describe("readerSteps · B1 the bakery", () => {
     expect(steps[0].chat).toMatchObject({ kind: "new", headline: "Session 1 · ChatGPT", detail: "GPT-6 Astra · session 1 · 3 Oct" });
     expect(steps[3].chat).toMatchObject({ kind: "new", headline: "Session 4 · Claude Code", detail: "Sonnet 5.5 · session 4 · 6 Oct" });
   });
-  it("pastes in what an earlier step gave", () => {
-    expect(steps[1].pasteIns).toEqual([{ stepId: "p1", number: "1", title: "Brand brief", text: "what step 1 gave you" }]);
+  it("pastes in what an earlier step gave, naming that step as the List does (LC-08, R3)", () => {
+    expect(steps[1].pasteIns).toEqual([{ stepId: "p1", number: "1", title: "Brand brief", text: "Step 1 · Brand brief" }]);
+    // The rule, for every step: a paste-in is named "Step n · <title>", and never by what it "gave you".
+    for (const entry of steps) for (const paste of entry.pasteIns) expect(paste.text).toBe(`Step ${paste.number} · ${paste.title}`);
   });
   it("step 4 pastes in 2 and 3 and attaches CLAUDE.md with its size and download", () => {
     expect(steps[3].pasteIns.map((p) => p.number)).toEqual(["2", "3"]);
@@ -194,10 +196,11 @@ describe("readerSteps · B3 the team", () => {
   it("says Uses inside an agent or a team, never Paste in", () => {
     const [lead, researcher, writer, checker] = tm.children;
     expect(lead.uses).toEqual([]);
-    expect(researcher.uses).toEqual(["what 3.1 gives it", "Web search · tool"]);
-    expect(writer.uses).toEqual(["what 3.2 gives it × 3", "template.md", "what 3.4 sends back"]);
-    expect(checker.uses).toEqual(["what 3.3 gives it"]);
-    expect(JSON.stringify(tm)).not.toMatch(/Paste in/);
+    // LC-08 (R3): each item is named as the List names it, "Step 3.1 · Lead", never "what 3.1 gives it".
+    expect(researcher.uses).toEqual([`Step 3.1 · ${lead.title}`, "Web search · tool"]);
+    expect(writer.uses).toEqual([`Step 3.2 · ${researcher.title} × 3`, "template.md", `Sent back from Step 3.4 · ${checker.title}`]);
+    expect(checker.uses).toEqual([`Step 3.3 · ${writer.title}`]);
+    expect(JSON.stringify(tm)).not.toMatch(/Paste in|gives it|sends back|gave you/);
   });
   it("carries its runs, where it was made and when it last ran", () => {
     expect(tm.runs).toBe("On a schedule · Mondays 07:00");

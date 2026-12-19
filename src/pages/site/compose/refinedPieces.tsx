@@ -75,8 +75,5 @@ export function DotLine({ dot = t.label, children, style, testId }: { dot?: stri
 /** CA-03 P5: the words a check is shown with, in the composer and on the build page. */
 export const CHECK_COPY = {
   eyebrow: "Check · how it checked its work",
-  tested: "Test description",
-  passing: "Pass criteria",
-  failed: "Failure notes",
 } as const;
 

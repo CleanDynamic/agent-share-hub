@@ -1,3 +1,4 @@
+import { buildSteps, nameWordsOf, type Step } from "@/lib/build/graph";
 import { groupPlaces, shownNumberOf, stepGroups } from "@/lib/build/stepGroups";
 import { NODE_COLUMNS, nestNodes } from "@/lib/build/nodes";
 import { pieceLabel, sessionNumbersOf } from "@/lib/build/placement";
@@ -32,14 +33,28 @@ export function stepNumberOf(rows: readonly BuildNode[], nodeId: string): string
 }
 
 /**
- * SW-05 (README Decision 17): what a notification calls the node: its number ("4", "4.2"), or, for a piece without one, its name and
- * where it sits ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"). Null when the node is not in the build. Pure.
+ * SW-05 (README Decision 17): what a notification calls the node: its number and name ("4 · Build the homepage", "4.2 · router.ts";
+ * LC-08, R3), or, for a piece without one, its name and where it sits ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"). Null when the node is not in the build. Pure.
  */
 export function stepNameOf(rows: readonly BuildNode[], nodeId: string, making: unknown = null): string | null {
   const number = stepNumberOf(rows, nodeId);
-  if (number) return number;
   const tree = nestNodes(rows.filter((row) => row.position !== null).map((row) => ({ ...row })));
+  if (number) {
+    // LC-08 (R3): the step by its whole name, "4 · Build the homepage", as the List and its windows name it; `stepPhrase` adds "Step".
+    const step = findStep(buildSteps(tree), nodeId);
+    return step ? `${number} · ${nameWordsOf(step)}` : number;
+  }
   return pieceLabel(tree, nodeId, sessionNumbersOf(tree, making as Making | null));
+}
+
+/** A step anywhere in the List: a step, a tile inside it or sent with it. */
+function findStep(steps: readonly Step[], id: string): Step | null {
+  for (const step of steps) {
+    if (step.id === id) return step;
+    const inside = findStep([...step.children, ...(step.sentWith ?? [])], id);
+    if (inside) return inside;
+  }
+  return null;
 }
 
 /** Every step a page of notifications names, in one request: "<build id>:<node id>" to its number, or its name (SW-05). */

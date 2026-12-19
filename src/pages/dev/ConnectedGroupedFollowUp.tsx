@@ -49,10 +49,10 @@ function useSuggestion(tree: NodeTree[], making: Making) {
 /** The picker's rows for the grouped draft, as `labelAttachable` names them. */
 const pickerRows = (): LabelledWork[] => [
   { n: "g1", number: "1", label: "Step 1 · Prompt · Session 1 · Plan the ticket router", context: GROUPED_BUILD.title, partOf: null },
-  { n: "g2", number: "1.2", label: "Step 1.2 · Dataset · tickets.csv", context: "Part of Step 1", partOf: "1" },
-  { n: "g3", number: "1.3", label: "Step 1.3 · GitHub repository · owner/support-bot", context: "Part of Step 1", partOf: "1" },
+  { n: "g2", number: "1.2", label: "Step 1.2 · Dataset · tickets.csv", context: GROUPED_BUILD.title, partOf: "1" },
+  { n: "g3", number: "1.3", label: "Step 1.3 · GitHub repository · owner/support-bot", context: GROUPED_BUILD.title, partOf: "1" },
   { n: "g8", number: "2", label: "Step 2 · Prompt · Session 2 · Fix the router", context: GROUPED_BUILD.title, partOf: null },
-  { n: "g9", number: "2.2", label: "Step 2.2 · Code · Traceback", context: "Part of Step 2", partOf: "2" },
+  { n: "g9", number: "2.2", label: "Step 2.2 · Code · Traceback", context: GROUPED_BUILD.title, partOf: "2" },
 ].map((entry) => ({ size: "step", origin: "draft", buildId: GROUPED_BUILD.id, buildTitle: GROUPED_BUILD.title, nodeId: entry.n, partKey: null, sessionKey: null, title: "", makerId: "me", handle: null, label: entry.label, context: entry.context, number: entry.number, partOf: entry.partOf }));
 
 export function FollowUpPlaces({ phone, tree, making }: { phone: boolean; tree: NodeTree[]; making: Making }) {

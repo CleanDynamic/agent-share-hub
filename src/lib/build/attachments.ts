@@ -51,7 +51,6 @@ export const ATTACHMENT_COPY = {
   fromStep: (n: string) => `From Step ${n}`,
   tooMany: (max: number) => `${max} attachments max on one prompt`,
   open: (name: string) => `Open ${name}`,
-  context: "What the app added",
   sentFrom: "Sent from",
   fromName: "Name",
   webSearch: "Web search",

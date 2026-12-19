@@ -378,7 +378,10 @@ export function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; 
   const phone = useIsPhone();
   /* Facts are plain text joined by " · ": what it is, what happened to it (only when something did), where it is used,
      when it was last used. */
-  const facts = [row.type, row.state === "same" ? null : STATE_WORD[row.state], usedIn && row.usedIn ? `Used in ${row.usedIn}` : null, row.lastUsed].filter(Boolean);
+  /* LC-08 (R1): a saved build's card says its type in its foot ("App"), so the line under it starts at what happened to it. A saved
+     piece keeps its kind on the line (R2): its tile is drawn from the copy, and a copy that cannot be read draws no tile to say it. */
+  const kindDrawn = Boolean(row.card && !row.tile);
+  const facts = [kindDrawn ? null : row.type, row.state === "same" ? null : STATE_WORD[row.state], usedIn && row.usedIn ? `Used in ${row.usedIn}` : null, row.lastUsed].filter(Boolean);
   /* CS-13: a saved piece is the shared tile, a saved build the build card, each from what was saved, with the facts and the address
      of what it came from under it. The button is the tile, so the address link sits beside it, never inside it. */
   if (row.tile || row.card) {

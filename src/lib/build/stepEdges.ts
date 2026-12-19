@@ -227,3 +227,12 @@ export function proseRuns(text: string, outputs: readonly { id: string; name: st
   }
   return runs;
 }
+
+/**
+ * An output row's line: its place, then where it is used. LC-08 (R1): the step's own result sits in that step's own window, whose
+ * header already says "Step 1 · Prompt" and whose row is named "Step 1 · Homepage copy", so its line is only where it is used.
+ */
+export function outputLine(stepId: string, row: EdgeRow): string {
+  const use = row.usedIn.length > 0 ? EDGES_COPY.usedIn(stepsWords(row.usedIn)) : EDGES_COPY.madeHere;
+  return row.id === stepId ? use : `${row.place} · ${use}`;
+}

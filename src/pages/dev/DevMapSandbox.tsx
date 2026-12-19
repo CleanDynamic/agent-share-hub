@@ -15,6 +15,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useDesignTheme } from "@/dev/useDesignTheme";
+import { useSaidCheck } from "@/lib/build/saidAbove";
 import { MAP_FILE_IDENTITY, MAP_SANDBOX_NAMES, mapSandboxFixture, type MapSandboxName } from "@/dev/fixtures/mapSandbox";
 import { MAP_WIDTH } from "@/lib/build/mapGeometry";
 import { mapLayoutOf, type MapLayout } from "@/lib/build/mapLayout";
@@ -56,6 +57,7 @@ const HEADING = { fontSize: textStep.section, fontWeight: 600, lineHeight: "24px
 
 export default function DevMapSandbox() {
   const theme = useDesignTheme();
+  useSaidCheck(); // LC-08: `?said=1` outlines every line R1 would leave out, as on the other dev pages.
   const [params, setParams] = useSearchParams();
   const asked = params.get("fixture");
   const name: MapSandboxName = isName(asked) ? asked : "supportInbox";

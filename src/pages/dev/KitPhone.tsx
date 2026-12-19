@@ -23,6 +23,7 @@ import { AccountDrawer } from "@/components/shell/AccountDrawer";
 import { DockView } from "@/components/shell/Dock";
 import { NewSheet } from "@/components/shell/NewSheet";
 import { useDesignTheme } from "@/dev/useDesignTheme";
+import { useSaidCheck } from "@/lib/build/saidAbove";
 import { t } from "@/lib/theme/tokens";
 import { KitPhoneSheets } from "./KitPhoneSheets";
 import { FIGTREE } from "@/lib/theme/type";
@@ -41,6 +42,7 @@ const PILLS = [
 
 export default function KitPhone() {
   const theme = useDesignTheme();
+  useSaidCheck(); // LC-08: `?said=1` outlines every line R1 would leave out, as on the other dev pages.
   const [tab, setTab] = useState("following");
   const [pill, setPill] = useState<string | null>("all");
   const [sheet, setSheet] = useState(false);

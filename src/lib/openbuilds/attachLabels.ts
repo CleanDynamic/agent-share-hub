@@ -5,7 +5,7 @@
 //   * Another person's is credited: "@kit · Resume screener".
 
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { nestedNumberOf, outputChoiceLabel, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { nestedNumberOf, outputChoiceLabel } from "@/lib/build/stepGroups";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
@@ -116,7 +116,8 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
       return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }
     const head = number === null ? "Step" : `Step ${number} · ${kind}`;
-    return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: inner ? STEP_GROUP_COPY.partOf(inner.parent) : work.buildTitle };
+    // LC-08 (R1): a tile inside a step is named "Step 2.2 · …", indented under Step 2, so its side says the build as a step's does, not "Part of Step 2".
+    return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
   });
 }
 

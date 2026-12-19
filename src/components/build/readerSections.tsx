@@ -40,7 +40,6 @@ export const READER_SECTION_COPY = {
   variables: "Variables",
   noDescription: "No description",
   expand: "Open in the notepad",
-  response: "Response",
 } as const;
 
 export interface ReaderRow {

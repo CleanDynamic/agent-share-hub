@@ -6,7 +6,7 @@
 import { useId, type ReactNode } from "react";
 
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { EDGES_COPY, stepsWords, type EdgeRow } from "@/lib/build/stepEdges";
+import { EDGES_COPY, outputLine, stepsWords, type EdgeRow } from "@/lib/build/stepEdges";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
@@ -201,7 +201,7 @@ export function OutputsSection({ stepId, rows, phone, onOpen }: OutputsProps) {
     <section data-testid="edge-outputs" aria-labelledby={id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <Head id={id} label={EDGES_COPY.outputs} count={rows.length} />
       {rows.map((row) => (
-        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={row.usedIn.length > 0 ? onOpen : undefined} line={row.usedIn.length > 0 ? `${row.place} · ${EDGES_COPY.usedIn(stepsWords(row.usedIn))}` : `${row.place} · ${EDGES_COPY.madeHere}`} />
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={row.usedIn.length > 0 ? onOpen : undefined} line={outputLine(stepId, row)} />
       ))}
     </section>
   );

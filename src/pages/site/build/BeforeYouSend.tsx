@@ -14,7 +14,8 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
-import type { ReaderStep } from "@/lib/build/readerSteps";
+import { nameWordsOf } from "@/lib/build/graph";
+import { READER_USES_COPY, type ReaderStep } from "@/lib/build/readerSteps";
 
 export const BEFORE_YOU_SEND = "Before you send it";
 
@@ -93,7 +94,7 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow 
       {inside(entry) ? (
         inWindow ? null : entry.uses.map((use) => (
           <div key={use} data-testid="before-row" style={row}>
-            <span style={text(12, 500, t.text)}>Uses</span>
+            <span style={text(12, 500, t.text)}>{READER_USES_COPY.uses}</span>
             <span style={{ ...text(12, 400, t.text2), minWidth: 0, overflowWrap: "anywhere" }}>{use}</span>
           </div>
         ))
@@ -106,12 +107,13 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow 
                 <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, flexShrink: 0 }}>
                   <Glyph name="larr" size={16} />
                 </span>
+                {/* LC-08 (R1, R3): the line names the step ("Paste Step 2 · Homepage copy"), so its detail is the harness alone and its link only "Open". */}
                 <div style={lines}>
-                  <span style={text(12, 500, t.text)}>Paste what step {paste.number} gave you</span>
-                  <span style={text(12, 400, t.label)}>{[paste.title, tool].filter(Boolean).join(" · ")}</span>
+                  <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{READER_USES_COPY.paste(paste.text)}</span>
+                  {tool ? <span style={text(12, 400, t.label)}>{tool}</span> : null}
                 </div>
-                <LinkButton label={`Go to step ${paste.number}`} onClick={() => onSelect(paste.stepId)}>
-                  {`Step ${paste.number}`}
+                <LinkButton label={READER_USES_COPY.goTo(paste.number)} onClick={() => onSelect(paste.stepId)}>
+                  {READER_USES_COPY.open}
                 </LinkButton>
               </div>
             );
@@ -122,17 +124,17 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow 
                 <Glyph name="file" size={16} />
               </span>
               <div style={lines}>
-                <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>Attach {file.name}</span>
-                <span style={text(12, 400, t.label)}>{["File", file.size].filter(Boolean).join(" · ")}</span>
+                <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{READER_USES_COPY.attach(file.name)}</span>
+                <span style={text(12, 400, t.label)}>{[READER_USES_COPY.file, file.size].filter(Boolean).join(" · ")}</span>
               </div>
               {file.download ? (
                 <a
                   href={file.download}
                   download={file.name}
-                  aria-label={`Download ${file.name}`}
+                  aria-label={READER_USES_COPY.downloadOf(file.name)}
                   style={{ ...text(12, 500, t.text), textDecoration: "none", flexShrink: 0 }}
                 >
-                  Download
+                  {READER_USES_COPY.download}
                 </a>
               ) : null}
             </div>
@@ -172,10 +174,10 @@ export function BeforeYouSendPanel({ steps, toolOf, onSelect, phone = false }: {
           {BEFORE_YOU_SEND}
         </h2>
         <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: 16, borderRadius: PANEL_RADIUS, background: t.surface, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-          <span style={{ ...text(13, 400, t.label), lineHeight: "16px" }}>Uses</span>
+          <span style={{ ...text(13, 400, t.label), lineHeight: "16px" }}>{READER_USES_COPY.uses}</span>
           {entries.map((entry) => (
             <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ ...text(13, 500, t.text2), paddingTop: 8 }}>{`Step ${entry.step.number}`}</span>
+              <span style={{ ...text(13, 500, t.text2), paddingTop: 8 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
               <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
             </div>
           ))}
@@ -190,7 +192,7 @@ export function BeforeYouSendPanel({ steps, toolOf, onSelect, phone = false }: {
       </h2>
       {entries.map((entry) => (
         <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ ...text(13, 500, t.label), paddingTop: 4 }}>{`Step ${entry.step.number}`}</span>
+          <span style={{ ...text(13, 500, t.label), paddingTop: 4 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
           <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
         </div>
       ))}

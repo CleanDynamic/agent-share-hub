@@ -33,6 +33,7 @@ import {
   untilClause,
   sessionGroups,
   stepTitle,
+  nameWordsOf,
   resultFactsOf,
   siteNameOf,
   toolConnectionOf,
@@ -149,12 +150,33 @@ export interface ReaderSetupItem {
   variables?: { name: string; description: string }[];
 }
 
+/**
+ * LC-08 (R3): what a step takes in from another, named as the List names that step: "Step 2 · Homepage copy", never "what step 2
+ * gave you". An item inside an agent or a team is "Step 3.1 · Researcher".
+ */
+export const READER_USES_COPY = {
+  name: (number: string, words: string) => `Step ${number} · ${words}`,
+  /** A step that runs more than once side by side: "Step 3.2 · Writer × 3". */
+  taken: (name: string, times: number | null) => (times === null ? name : `${name} × ${times}`),
+  /** A later step whose output comes back to this one. */
+  sentBack: (name: string) => `Sent back from ${name}`,
+  /** The side panel's row: "Paste Step 2 · Homepage copy", as "Attach CLAUDE.md". */
+  paste: (name: string) => `Paste ${name}`,
+  attach: (name: string) => `Attach ${name}`,
+  open: "Open",
+  goTo: (number: string) => `Go to Step ${number}`,
+  download: "Download",
+  downloadOf: (name: string) => `Download ${name}`,
+  uses: "Uses",
+  file: "File",
+} as const;
+
 export interface ReaderPasteIn {
   /** The step it came from. */
   stepId: string;
   number: string;
   title: string;
-  /** "what step 1 gave you". */
+  /** LC-08 (R3): the step by its name, "Step 1 · Brand brief". */
   text: string;
 }
 
@@ -684,12 +706,12 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     if (use.kind === "output") {
       const from = context.byId.get(use.node_id);
       if (!from) continue;
-      pasteIns.push({ stepId: from.id, number: from.number, title: stepTitle(from), text: `what step ${from.number} gave you` });
+      const name = READER_USES_COPY.name(from.number, nameWordsOf(from));
+      pasteIns.push({ stepId: from.id, number: from.number, title: stepTitle(from), text: name });
       if (isTop(from)) madeIn.push(from.number);
       const later = (context.index.get(from.id) ?? -1) > here;
-      const times = from.runs?.how === "parallel" && typeof from.runs.count === "number" ? ` × ${from.runs.count}` : "";
-      const label = isTop(from) ? `step ${from.number}` : from.number;
-      uses.push(later ? `what ${label} sends back` : `what ${label} gives it${times}`);
+      const times = from.runs?.how === "parallel" && typeof from.runs.count === "number" ? from.runs.count : null;
+      uses.push(later ? READER_USES_COPY.sentBack(name) : READER_USES_COPY.taken(name, times));
     } else if (use.kind === "file") {
       const file = context.files.get(use.node_id);
       if (!file) continue;

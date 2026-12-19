@@ -24,7 +24,7 @@ import { sandboxMapProps } from "@/dev/fixtures/sandbox";
 import type { RemovedEntry } from "@/lib/build/removedLog";
 import { SUGGESTED_COLOURS } from "@/lib/theme/partColour";
 
-const KINDS = ["Link", "Image or video", "File", "Model", "Text", "Audio", "Deployed app or website", "Data table", "Sent message", "Change in an external app", "Metric", "Offline outcome"];
+const KINDS = ["Link", "Image or video", "File", "Model", "Text", "Audio", "Deployed app", "Data table", "Sent message", "Change in an external app", "Metric", "Offline outcome"];
 const PERMISSIONS = [
   { value: "read", label: "Read only" },
   { value: "write", label: "Read and write" },

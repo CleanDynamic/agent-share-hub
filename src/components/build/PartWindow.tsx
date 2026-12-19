@@ -85,7 +85,6 @@ export const PART_WINDOW_COPY = {
   calledFrom: "Calling code",
   reads: "Input",
   questions: "Questions",
-  answer: "Recorded answer",
   copyRequest: "Copy as a request",
   copyTheCode: "Copy the code",
   /** WD-00 follow-up: the result window's comment button. */

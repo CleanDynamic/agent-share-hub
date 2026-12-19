@@ -125,7 +125,6 @@ export const STEP_GROUP_COPY = {
   file: "File",
   sentWithStep: (number: string) => `Send with ${stepLabel(number)}`,
   sendSeparately: "Send separately",
-  sentTogether: "Sent together",
   nowSentWith: (number: string) => `Sent with ${stepLabel(number)}`,
   nowSeparate: "Sent separately",
 } as const;

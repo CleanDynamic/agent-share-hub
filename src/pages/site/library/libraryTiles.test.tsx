@@ -2,12 +2,15 @@
 // link to its address; a saved build whose steps changed after the save says Edited; a piece whose source is gone says so and still
 // shows what was saved.
 
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import type { LibrarySavedItem } from "@/lib/library/savedItems";
 import type { GalleryBuild } from "@/lib/build/gallery";
 
 import { STATE_WORD, savedBuildRow, savedItemRow, tileOf } from "./libraryModel";
+import { ItemRow } from "./LibraryView";
 
 const NOW = Date.parse("2026-12-03T12:00:00Z");
 
@@ -68,5 +71,21 @@ describe("saved rows", () => {
     const row = savedItemRow(item(), new Map(), NOW, new Map([["si-1", { state: "removed" as const, version: null }]]));
     expect(STATE_WORD[row.state]).toBe("No longer in the build");
     expect(JSON.stringify(row.tile?.saved)).toContain("Tailwind 4");
+  });
+});
+
+describe("LC-08 (R1): the facts line under a saved build", () => {
+  it("says the build's type once: the card's foot says it, so the line under it starts at what happened to it", () => {
+    const build = { id: "b1", slug: "bakery", title: "Bakery homepage", outcome: "A one-page site", shape: "app" } as unknown as GalleryBuild;
+    const row = savedBuildRow({ savedAt: "2026-12-01T00:00:00Z", build }, NOW, true);
+    render(
+      <MemoryRouter>
+        <ItemRow row={row} selected={false} usedIn onSelect={() => undefined} />
+      </MemoryRouter>,
+    );
+    const li = screen.getByTestId("library-row");
+    expect(within(screen.getByTestId("library-build-card")).getByText(row.type)).toBeTruthy();
+    expect(li.textContent?.split(row.type).length).toBe(2);
+    expect(li.textContent).toContain(STATE_WORD.edited);
   });
 });

@@ -5,7 +5,7 @@
  * the tiles sent with it as its `children`, in order, each with its role and its place in the group (`role`, `at`, `number`), inside
  * the existing `snapshot` jsonb: no migration. `copyOf` (`components/build/savedPiece.ts`) already reads `children`, so the same
  * List draws the group from the copy. Outputs are referenced (`outputs`: id, number, name), never copied. A group that would pass
- * the size limit keeps the instruction and names the rest (`more`: "and 3 more sent with it").
+ * the size limit keeps the instruction and counts the rest (`more`: how many attached tiles were left out).
  *
  * A snapshot made before SW-02 has no roles: it is one tile, compared with the instruction only, so the tiles SW-02's grouping put
  * with it are never changes. Pure.
@@ -59,7 +59,6 @@ export const GROUP_NODES_MAX_BYTES = 120_000;
 const bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
 
 export const GROUP_SNAPSHOT_COPY = {
-  more: (n: number) => `and ${n} more sent with it`,
   edited: (number: string) => `Step ${number} edited`,
   moved: (number: string) => `Step ${number} moved`,
   takenOut: (number: string) => `Step ${number} taken out`,

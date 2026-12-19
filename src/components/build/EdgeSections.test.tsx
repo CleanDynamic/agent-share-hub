@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { groupedBuild } from "@/dev/fixtures/grouped";
 import { sandboxListProps } from "@/dev/fixtures/sandbox";
-import { everyStep, stepEdgesOf } from "@/lib/build/stepEdges";
+import { EDGES_COPY, everyStep, outputLine, stepEdgesOf, type EdgeRow } from "@/lib/build/stepEdges";
 import type { Step } from "@/lib/build/graph";
 import { refTo } from "@/lib/build/thread";
 import { BuildList } from "@/pages/site/compose/BuildList";
@@ -120,5 +120,19 @@ describe("a window carries its tile's tabs", () => {
     expect(row.getAttribute("data-linked")).toBe("true");
     fireEvent.blur(tab);
     expect(row.getAttribute("data-linked")).toBeNull();
+  });
+});
+
+describe("LC-08 (R1): an output row in its own step's window", () => {
+  const row = (id: string, place: string, usedIn: string[]): EdgeRow => ({ key: `m-${id}`, id, name: id === "s1" ? "Step 1 · Homepage copy" : "routing-plan.md", place, note: null, order: 0, open: "s2", sent: false, usedIn, usedInIds: usedIn });
+
+  it("says only where the step's own result is used: the header and the row's name already say Step 1", () => {
+    expect(outputLine("s1", row("s1", "1 · Prompt", ["2"]))).toMatch(/^Used in Step 2/);
+    expect(outputLine("s1", row("s1", "1 · Prompt", ["2"]))).not.toContain("1 · Prompt");
+  });
+
+  it("keeps the place of a file the step makes, which nothing else in the row says (R2)", () => {
+    expect(outputLine("s1", row("f1", "File", ["2"])).startsWith("File · ")).toBe(true);
+    expect(outputLine("s1", row("f1", "File", []))).toBe(`File · ${EDGES_COPY.madeHere}`);
   });
 });
