@@ -88,4 +88,18 @@ There is no `register/README.md`; the counts are in `design/reference/classifica
 ## Differences
 
 - **Branch.** The prompt asks for `cl-03-register`; this session must work on `claude/magical-mayer-ghw9se`.
-- **Lists not in the register** (`setting`, `role`, `modality`, `data`, `oversight`, `age`, `skill`, `cost`) keep their text in `taxonomy.ts` until CL-04. Emptying them would break `FROZEN_IDS` and the Card.
+- **Lists not in the register** (`setting`, `role`, `modality`, `data`, `oversight`, `age`, `skill`, `cost`) keep their text in `taxonomy.ts` until CL-04. Emptying them would break `FROZEN_IDS` and the Card. Their old values (the age and cost bands among them) are still offered until CL-04 gives their successors; `isLegacy` reports them as the migration says.
+
+Found while doing the work:
+
+- **Search words the register dropped.** 436 of today's values lose some or all of their synonyms in `register.csv` (for example `Postgres` for PostgreSQL, `RAG` for Retrieval, `Anthropic` and `Sonnet` for Claude). Tools matching (`stackFor`), the Builds search and LG-03's logo lookup depend on them. They are kept in `src/lib/classify/data/old-search-terms.csv`, exported once from `taxonomy.ts` at `52bda25` (never retyped), and the generator adds them after the register's own terms.
+- **"A heading" on childless tasks.** The register's note says "A heading: never chosen itself." on all 25 top-level tasks, 18 of which have nothing under them (Brainstorm ideas, Plan lessons and the rest). A row is a heading only when its note says so and a value sits under it; the 18 can be chosen.
+- **Technique group headings.** Seven technique parents (`retrieval`, `training-and-adaptation` and five more) have no row. Each is a heading that is never chosen, labelled from its children's `Group: <label>` note.
+- **Postgres and Microsoft 365.** `register.csv` has no row from the registry (no `source` is `registry`), so the two tools it was meant to add are not in it. `stackValues` treats them as it does today: both are spellings of values already listed, so neither gets an entry of its own.
+- **Registry tools the register lacks** keep today's id scheme (`applications.<tool>`, `ai-frameworks.<tool>`, `ai-applications.<tool>`) under the register heading their group maps to, so an id written today stays the same.
+- **Field entry points and branch.** The register has neither. Mathematics and statistics still points to Data engineering, Scientific computing and Computer science foundations; Engineering and technology points to every technical root, now 15. A Field's branch is its root's `source`.
+- **Legacy count.** `isLegacy` names 79 of today's ids, not 77: in the register's lists the register decides, so the Languages heading carries on (the register keeps that id) and the three moved Field rows are `legacy`.
+- **Bridges.** Three relationships in `bridges.csv` are not one of the four words: `entity + role query` reads as composite, `scope disambiguation` as disambiguation, `close mapping` (MVP) as exact.
+- **The inheritance tax build.** Its prompts say "charity" in four places: two straight after "36%" (now skipped), plus "charity share" (Step 17) and a chart label (Step 20). The two-prompt rule therefore still offers Charities, second after Tax. No word in the build or the register reaches Personal finance or Analyse numbers and statistics. The test pins what the rules give, and the prompt's target is an `it.todo`.
+- **Outside `src/lib/classify`.** The build format's `classification.json` and guide (MC-04) are written from the taxonomy, so they were written again (`UPDATE_FORMAT=1`, `scripts/format-files.mjs`). The Builds filter panel leaves out legacy values; its scale sort also reads an old label.
+- **Commits.** Parts 2 and 3 are one commit: they change the same lines.
