@@ -135,6 +135,8 @@ class World {
   }
 
   rpc(fn: string, a: Record<string, unknown>): { data: unknown; error: unknown } {
+    // MC-09: the switches, read on every call that needs one; answered apart from the pipe's own calls.
+    if (fn === "connector_switches") return this.err("PGRST202");
     this.rpcs.push({ fn, args: a });
     switch (fn) {
       case "import_rate_hit":

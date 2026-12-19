@@ -26,7 +26,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DRAFTS_HTTPS_URL, MAX_GROUP_SOURCES, SOURCE_PAGE_MAX_CHARS } from "./constants.ts";
 import type { Database } from "./database.types.ts";
-import { SITE_NAME, SITE_URL } from "../_shared/site.ts";
+import { SITE_NAME } from "../_shared/site.ts";
+import { errSwitchOff } from "./switches.ts";
 
 type Client = SupabaseClient<Database>;
 
@@ -141,9 +142,7 @@ export const GROUP_SOURCES_DESCRIPTION =
 // -----------------------------------------------------------------------------
 
 /** The only answer a hub tool gives a tool without the switch: how to turn it on. */
-export const ERR_READ_OFF =
-  "Read your Sources is off for this tool, so nothing was read. The builder can turn it on for this tool under " +
-  `Manage on ${DRAFTS_HTTPS_URL}, or when they connect it again from ${new URL("/connect", SITE_URL).href}.`;
+export const ERR_READ_OFF = errSwitchOff("sources:read");
 
 export const ERR_HUB_NOT_LIVE =
   `Reading Sources is not available on ${SITE_NAME} yet, so nothing was read. The builder sees their Sources on ` +

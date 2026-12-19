@@ -23,6 +23,7 @@ import { CONNECTOR_OUTPUT_IS_DATA, DRAFTS_WRITE_SCOPE, MAX_COMPOSED_PER_DAY, MAX
 import type { Database } from "./database.types.ts";
 import { MAX_COMPOSED_CHARS, MAX_FILES_PER_DRAFT } from "../_shared/format/index.ts";
 import { SITE_NAME, SITE_URL } from "../_shared/site.ts";
+import { errSwitchOff, tokenAllows } from "./switches.ts";
 
 type Client = SupabaseClient<Database>;
 
@@ -65,18 +66,14 @@ export function composeFailure(error: unknown): { code: string | null; index: nu
   return { code, index, limit };
 }
 
-/** The switches that are On until the builder turns them off (reference README, Permissions). */
-const ON_BY_DEFAULT = new Set(["sources:write", DRAFTS_WRITE_SCOPE]);
-
 /**
- * Whether the token may do what a scope allows: compose, by default. MC-09 puts the four switches' scopes on a connected
- * tool's token. A token that carries none of them predates MC-09 and keeps each switch's default: On for sending and
- * composing, Off for reading Sources (MC-08) and preparing posts. A token that carries them must carry the one needed.
- * public.connector_may says the same in the database.
+ * The token's part of whether a connected tool may do what a scope allows: compose, by default. A token that carries
+ * the four switches' scopes must carry the one needed; since MC-09 a token that carries none of them leaves it to the
+ * builder's switch (switches.ts, which every tool checks in index.ts's guard). public.connector_may says the same in
+ * the database.
  */
 export function scopeAllows(scopes: readonly string[] | null | undefined, need: string = DRAFTS_WRITE_SCOPE): boolean {
-  const ours = (scopes ?? []).filter((s) => /^(sources|drafts|proposals|builds):/.test(s));
-  return ours.length === 0 ? ON_BY_DEFAULT.has(need) : ours.includes(need);
+  return tokenAllows(scopes, need);
 }
 
 /** The scopes a verified token carries, from its `scope` claim (space-separated, RFC 8693) or a `scopes` list. */
@@ -132,9 +129,7 @@ export const ERR_COMPOSE_NOT_LIVE =
   `Composing is not available on ${SITE_NAME} yet, so nothing was stored. Give the builder the checked document, and ` +
   "offer to send its sources raw with openbuilds_begin_import, so nothing is lost.";
 
-export const ERR_NO_SCOPE =
-  "This connection was not allowed to compose drafts. The builder can turn on Compose drafts for this tool on the " +
-  "Connect page, then connect it again. Nothing was stored.";
+export const ERR_NO_SCOPE = errSwitchOff(DRAFTS_WRITE_SCOPE);
 
 export const ERR_REVOKED = "The builder disconnected this tool. Nothing was stored; they can connect it again from the Connect page.";
 
