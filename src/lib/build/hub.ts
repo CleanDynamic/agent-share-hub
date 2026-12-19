@@ -2,7 +2,8 @@
    the sources grouped into likely builds, and every read; and the writes the hub makes (a suggestion asked for, a
    group dismissed, a tool's switches, a tool disconnected).
 
-   THE HUB IS ON WHEN public.source_groups ANSWERS (20261228120000_mc07_hub.sql, written, not applied). Until then
+   THE HUB IS ON WHEN public.source_groups AND suggest_source_groups() ANSWER (20261228120000_mc07_hub.sql, written, not
+   applied), the function with a count. Until then
    `readHub` says `live: false` and the Drafts page is today's. The tables later prompts add are read the same way:
    `public.source_reads` (MC-08) and `public.connector_permissions` (MC-09). Missing, each says so and its section is
    not drawn (reads) or shows the defaults, not changeable (switches). Nothing here invents a column those prompts name.
@@ -201,10 +202,17 @@ export async function readHub(userId: string | null, now: number = Date.now(), d
   const probe = await optional<{ id: string }>(client.from("source_groups").select("id").limit(1));
   if (probe === null) return HUB_NOT_LIVE;
 
+  /* The suggestion is MC-07's own function, so it is the second half of the probe: it answers a count. A function that
+     is not there (PostgREST PGRST202, Postgres 42883), or an answer that is not a count, is not MC-07's: the page stays
+     as it was. Any other failure is logged and the groups already stored are shown. */
   const suggested = await client.rpc("suggest_source_groups");
   if (suggested.error) {
+    const code = (suggested.error as { code?: string }).code ?? "unknown";
+    if (code === "PGRST202" || code === "42883") return HUB_NOT_LIVE;
     // eslint-disable-next-line no-console -- a deliberate, structured log: the stored groups are still shown
-    console.error("[Drafts] suggest_source_groups failed", (suggested.error as { code?: string }).code ?? "unknown");
+    console.error("[Drafts] suggest_source_groups failed", code);
+  } else if (typeof suggested.data !== "number") {
+    return HUB_NOT_LIVE;
   }
 
   const since = new Date(now - WEEK_MS).toISOString();
@@ -297,6 +305,7 @@ export async function readHub(userId: string | null, now: number = Date.now(), d
   for (const s of sources) if (s.clientId) lastSent.set(s.clientId, later(lastSent.get(s.clientId) ?? null, s.createdAt)!);
   for (const c of composed ?? []) if (c.client_id) lastSent.set(c.client_id, later(lastSent.get(c.client_id) ?? null, c.composed_at)!);
 
+  /* Newest sender first, as the hub lists them; a tool that has sent nothing after those, newest grant first. */
   const tools: HubTool[] = apps.map((app) => {
     const block = blockedAt.get(app.clientId) ?? blockedAt.get("*") ?? null;
     return {
@@ -307,7 +316,7 @@ export async function readHub(userId: string | null, now: number = Date.now(), d
       permissions: perms.get(app.clientId) ?? DEFAULT_PERMISSIONS,
       blocked: block !== null && Date.parse(block) >= Date.parse(app.grantedAt),
     };
-  });
+  }).sort((a, b) => (b.lastSentAt ?? "").localeCompare(a.lastSentAt ?? "") || b.connectedAt.localeCompare(a.connectedAt));
 
   return {
     live: true,

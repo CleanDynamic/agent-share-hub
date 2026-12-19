@@ -55,6 +55,14 @@ describe("readHub (MC-07)", () => {
     expect(calls.some((c) => c.table === "rpc")).toBe(false);
   });
 
+  it("is off when the suggestion is not MC-07's: missing, or answering something other than a count", async () => {
+    for (const answer of [{ data: null, error: { code: "PGRST202", message: "no function" } }, { data: [], error: null }]) {
+      const { client, calls } = fake({ import_sources: SOURCES }, [], answer);
+      expect(await readHub(A, NOW, deps(client))).toEqual({ live: false });
+      expect(calls.some((c) => c.table === "import_sources")).toBe(false);
+    }
+  });
+
   it("is off for nobody signed in", async () => {
     const { client, calls } = fake({});
     expect(await readHub(null, NOW, deps(client))).toEqual({ live: false });
@@ -100,12 +108,13 @@ describe("readHub (MC-07)", () => {
     // Members in time order; a member the page did not read is left out; a reason without a code is dropped.
     expect(hub.groups).toEqual([{ id: "g1", name: "iht-desk", origin: "suggested", reasons: [{ code: "same_repo", value: "iht-desk", count: 2 }], sourceIds: ["s1", "s2"] }]);
 
+    // Newest sender first; a tool that has sent nothing comes after.
     expect(hub.tools.map((t) => [t.name, t.lastSentAt, t.blocked])).toEqual([
-      ["Claude Code", "2026-12-17T16:00:00Z", false],
       ["Claude", "2026-12-18T14:06:00Z", false],
+      ["Claude Code", "2026-12-17T16:00:00Z", false],
       ["Cursor", null, true],
     ]);
-    expect(hub.tools[0].permissions).toEqual(DEFAULT_PERMISSIONS);
+    expect(hub.tools[1].permissions).toEqual(DEFAULT_PERMISSIONS);
     expect(hub.readsLive).toBe(false);
     expect(hub.permissionsLive).toBe(false);
   });

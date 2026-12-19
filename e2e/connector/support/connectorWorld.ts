@@ -5,10 +5,12 @@
 // `servePictures` serves the iht build's pictures, and `signIn` signs in as the iht build's builder (Amara, `MEMBER`). The iht build
 // is the Map visualiser fixture (`seedFor("iht")`), as a draft (`draftSeed("iht")`) or as published.
 //
-// TODAY'S TABLES ONLY. The hub's own tables (Sources, groups, connected tools, reads) are written by MC-05, MC-07 and MC-08 and
-// are not invented here. Until they are, the world keeps the hub as plain data (`CONNECTOR_WORLD`) for later prompts to serve from
-// their own tables, and serves the one part today's pages can already read: each source as an `import_sessions` row, which Drafts
-// lists under Sessions. `import_sessions.client` admits six values (`claude`, `claude-code`, `chatgpt`, `cursor`, `web`,
+// THE HUB'S TABLES, AS THEIR PROMPTS NAME THEM. Each source is an `import_sessions` row (today's table) and, since MC-07, an
+// `import_sources` row (MC-05) in a `source_groups` group (MC-07); the connected tools are the auth server's grants
+// (`/auth/v1/user/oauth/grants`); `suggest_source_groups` answers a count, as MC-07's function does. The reads and the switches
+// are served in the shapes MC-08 and MC-09 name (`source_reads`, `connector_permissions`), so the hub's frames show what the
+// pictures show; the page reads each only when it answers. `composed_drafts` (MC-06) is not served here: the composer's frame
+// is MC-06's. `import_sessions.client` admits six values (`claude`, `claude-code`, `chatgpt`, `cursor`, `web`,
 // `unknown`), so a source from Codex, n8n or Lovable is stored as `unknown`, as the live table would store it. The fake answers
 // whole rows, so the columns Drafts selects by JSON path (`first_prompt`, `user_turns`, `assistant_turns`) are on the row itself.
 //
@@ -123,6 +125,30 @@ const READS: readonly SampleRead[] = [
   { tool: "Claude Code", at: "2026-12-18T11:40:00Z", what: "1 source", about: "Fix the residence band taper" },
 ];
 
+/** Each connected tool's OAuth client id, as the grants and the rows carry it. */
+const CLIENT_IDS: Record<ToolName, string> = {
+  "Claude Code": "0c000000-0000-4000-8000-00000000c1a0",
+  Claude: "0c000000-0000-4000-8000-00000000c1a1",
+  Cursor: "0c000000-0000-4000-8000-00000000c1a2",
+  Codex: "0c000000-0000-4000-8000-00000000c1a3",
+  ChatGPT: "",
+  n8n: "",
+  Lovable: "",
+};
+
+const GROUP_IDS: Record<GroupKey, string> = {
+  iht: "6c000000-0000-4000-8000-0000000000a1",
+  invoices: "6c000000-0000-4000-8000-0000000000a2",
+  dance: "6c000000-0000-4000-8000-0000000000a3",
+};
+
+/** The reasons each group's suggestion stored (MC-07's codes). */
+const GROUP_REASONS: Record<GroupKey, unknown[]> = {
+  iht: [{ code: "same_repo", value: "iht-desk", count: 4 }, { code: "shared_files", count: 4 }],
+  invoices: [{ code: "shared_files", count: 1 }],
+  dance: [{ code: "same_repo", value: "dance-studio", count: 2 }],
+};
+
 /** The composed iht draft's right panel (`05-proposed-composed-draft.jpg`). */
 const COMPOSED = {
   buildId: IHT.id,
@@ -144,10 +170,77 @@ export const CONNECTOR_WORLD = {
   composed: COMPOSED,
 } as const;
 
+const KIND: Record<Arrival, string | null> = { "Session file": "session_log", Export: "export_file", Connector: null, File: null, "Code download": null };
+const REPOS = new Set(["iht-desk", "dance-studio", "portfolio"]);
+
+/** One source as MC-05's `import_sources` row. Metadata only, as the table holds. */
+function sourceRow(source: SampleSource) {
+  return {
+    id: source.id,
+    user_id: MEMBER.id,
+    client_id: CLIENT_IDS[source.tool] || null,
+    tool: source.tool,
+    title: source.title,
+    source_kind: KIND[source.arrival],
+    project_hints: REPOS.has(source.project) ? { repo: source.project } : { project: source.project },
+    known_losses: source.tool === "Cursor" && source.group === "iht" ? ["turns_short_of_declared"] : [],
+    revision: 1,
+    created_at: source.sentAt,
+    updated_at: source.sentAt,
+    deleted_at: null,
+  };
+}
+
+/** One read in the shape MC-08 names, at `at`, of `sources` (by title) or of the group list. */
+function readRow(tool: ToolName, at: string, titles: string[], group: GroupKey | null) {
+  return {
+    user_id: MEMBER.id,
+    client_id: CLIENT_IDS[tool],
+    tool,
+    source_ids: titles.map((title) => SOURCES.find((s) => s.title === title)!.id),
+    group_id: group ? GROUP_IDS[group] : null,
+    at,
+  };
+}
+
+/** The hub's rows: sources, groups and their members, the reads of this week, the switches. */
+function hubSeed(): Record<string, unknown[]> {
+  const perms = (tool: SampleTool) => ({
+    user_id: MEMBER.id,
+    client_id: CLIENT_IDS[tool.name],
+    sources_write: tool.scopes.includes("sources:write"),
+    drafts_write: tool.scopes.includes("drafts:write"),
+    sources_read: tool.scopes.includes("sources:read"),
+    proposals_write: tool.scopes.includes("proposals:write"),
+  });
+  return {
+    import_sources: SOURCES.map(sourceRow),
+    source_groups: GROUPS.map((g, i) => ({ id: GROUP_IDS[g.key], user_id: MEMBER.id, name: g.name, origin: "suggested", reasons: GROUP_REASONS[g.key], dismissed_at: null, updated_at: `2026-12-18T1${4 - i}:00:00Z` })),
+    source_group_members: SOURCES.filter((s) => s.group).map((s) => ({ group_id: GROUP_IDS[s.group as GroupKey], source_id: s.id, user_id: MEMBER.id })),
+    source_reads: [
+      readRow("Claude", "2026-12-18T14:02:00Z", ["Build the IHT calculator engine", "Fix the residence band taper", "Gift timeline chart"], "iht"),
+      readRow("Claude Code", "2026-12-18T11:40:00Z", ["Fix the residence band taper"], null),
+      readRow("Claude", "2026-12-16T09:12:00Z", ["Invoice fields to extract"], null),
+      readRow("Claude", "2026-12-15T10:20:00Z", [], null),
+      readRow("Claude", "2026-12-14T16:05:00Z", ["Rules notes"], null),
+    ],
+    connector_permissions: TOOLS.map(perms),
+    blocked_grants: [],
+  };
+}
+
+/** The auth server's grants for the four connected tools (what `supabase.auth.oauth.listGrants()` answers). */
+export const CONNECTOR_GRANTS = TOOLS.map((tool) => ({
+  client: { id: CLIENT_IDS[tool.name], name: tool.name, uri: null },
+  scopes: ["openid"],
+  granted_at: tool.connectedAt,
+}));
+
 /** One source as today's `import_sessions` row: `parsed` while it waits, `claimed` once it is in the iht draft. */
 function sessionRow(source: SampleSource) {
   return {
     id: source.id,
+    source_id: source.id,
     user_id: MEMBER.id,
     client: source.client,
     model: null,
@@ -169,13 +262,17 @@ function sessionRow(source: SampleSource) {
 /** The rows the fake database is seeded with: the iht build as a draft (or published, for `/b2`), and every source as a session. */
 export function connectorSeed(build: "draft" | "published" = "draft"): Record<string, unknown[]> {
   const seed = build === "draft" ? draftSeed("iht") : seedFor("iht");
-  return { ...seed, import_sessions: SOURCES.map(sessionRow) };
+  return { ...seed, import_sessions: SOURCES.map(sessionRow), ...hubSeed() };
 }
 
 /** The fake backend with the sample hub, the iht pictures, and the builder signed in. Call before the first `goto`. */
 export async function installConnectorWorld(page: Page, options: { build?: "draft" | "published" } = {}): Promise<FakeDb> {
-  const db = await installFakeDb(page, connectorSeed(options.build ?? "draft"));
+  const db = await installFakeDb(page, connectorSeed(options.build ?? "draft"), { rpcs: { suggest_source_groups: GROUPS.length } });
   await servePictures(page);
   await signIn(page);
+  // Registered last, so it answers before the sign-in's own auth routes.
+  await page.route(/\/auth\/v1\/user\/oauth\/grants/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(CONNECTOR_GRANTS) }),
+  );
   return db;
 }
