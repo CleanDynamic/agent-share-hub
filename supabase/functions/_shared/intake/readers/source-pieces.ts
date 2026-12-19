@@ -55,7 +55,8 @@ export interface Scrubbed<T> {
 /**
  * Removes credential values from decoded JSON. Keys, numbers, booleans and the
  * shape are kept, so the file still imports; every removed value becomes the
- * redaction marker and is counted.
+ * redaction marker and is counted, as is every marker the send's own
+ * redaction left before the reader ran.
  */
 export function scrubCredentials<T>(value: T): Scrubbed<T> {
   const findings = new Map<string, number>();
@@ -64,6 +65,8 @@ export function scrubCredentials<T>(value: T): Scrubbed<T> {
 
   const walk = (v: unknown, key: string | null, path: string[]): unknown => {
     if (typeof v === "string") {
+      // Removed already, by the send's own redaction before any reader ran: still removed from this piece.
+      for (const m of v.matchAll(/\[REDACTED:([a-z_]+)\]/g)) count(m[1]);
       if (key !== null && v.trim() !== "" && SECRET_KEY.test(norm(key)) && !isReference(v)) {
         count("credential_value");
         removed.push({ path, name: key, kind: "credential_value" });

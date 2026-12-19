@@ -367,8 +367,8 @@ export function parseGeminiCli(file: IntakeFile, options: ParseOptions): { envel
     reading.recognition.push(`${reduced.history.length} operations applied in order; ${draft.stepCount} prompts and ${draft.nodes.length} pieces inside them are what they leave.`);
     if (branches.length > 0) reading.recognition.push(`${branches.length} ${branches.length === 1 ? "rewind is" : "rewinds are"} kept as ${branches.length === 1 ? "a branch" : "branches"}, offered in review.`);
     if (derived > 0) reading.recognition.push("The session's summary and memory notes were written by the harness and are not read as prompts.");
-    if (notes > 0) reading.recognition.push(`${notes} info, warning or error notices were the harness's, not the person's.`);
-    if (otherTools > 0) reading.recognition.push(`${otherTools} other tool calls stay in the source.`);
+    if (notes > 0) reading.recognition.push(`${notes} info, warning or error ${notes === 1 ? "notice was" : "notices were"} the harness's, not the person's.`);
+    if (otherTools > 0) reading.recognition.push(`${otherTools} other tool ${otherTools === 1 ? "call stays" : "calls stay"} in the source.`);
     if (meta.kind === "subagent") reading.grouping_doubts.push("This file is a subagent's session, not the main one.");
   }
 

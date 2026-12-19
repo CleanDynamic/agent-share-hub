@@ -37,6 +37,7 @@ const bundleFrom = (dir: string, selected: string, media = (_n: string) => null 
 });
 const lossesOf = (result: ReaderResult): Record<string, number> =>
   Object.fromEntries((result.reading?.known_losses ?? []).map((l) => [l.code, l.count]));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a payload's keys are read by name in the expectations
 const payload = (n: { payload: Record<string, unknown> }) => n.payload as Record<string, any>;
 const route = (file: IntakeFile) => intakeRegistry().route(file)?.reader.id ?? null;
 
@@ -308,7 +309,7 @@ describe("MC-12 Part 3: the n8n reader", () => {
     expect(all).not.toContain("Issue 142"); // pinned execution data is never carried
     expect(lossesOf(r).pinned_data_not_carried).toBe(1);
     const kinds = Object.fromEntries((payload(file).completeness.secrets_removed as { kind: string; count: number }[]).map((f) => [f.kind, f.count]));
-    expect(kinds.authentication_header).toBe(1);
+    expect(kinds).toEqual({ slack_token: 1, authentication_header: 1 });
     // The token inside the body was found by the send's own redaction before the reader ran; read raw, the reader finds it too.
     const raw = n8nReader.parse(intakeFile(withKeys(text("n8n-1.x-send-issue.json"))), OPTIONS);
     expect(JSON.stringify(raw.envelope)).not.toContain(INLINE_TOKEN);

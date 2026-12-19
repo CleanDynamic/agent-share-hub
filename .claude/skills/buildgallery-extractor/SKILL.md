@@ -708,6 +708,13 @@ builder who takes the obvious path lands there and needs to be told what
 happened and what to do instead. It is the outcome behind the **Unparseable
 content** error wording above.
 
+MC-12 gives `source_only` a second reading. A source that is not a session (a
+notebook, an n8n workflow, a ComfyUI graph) returns `source_only` **with the
+pieces it filled**, and is kept as a source, its proposal marked
+`read_as: "source_only"`. Only a `source_only` that filled nothing (a
+source-code download) is refused with that wording (`filledSource` in
+`_shared/intake/reader.ts`).
+
 ### Registration order
 
 1. Write `readers/<yours>.ts` exporting an `IntakeReader`, a `READER_VERSION`
@@ -715,8 +722,11 @@ content** error wording above.
 2. Import it in `readers/index.ts` and add it to `INTAKE_READERS`.
 
 ```ts
-export const INTAKE_READERS = [lovableReader, claudeReader, yourReader, transcriptReader];
+export const INTAKE_READERS = [lovableReader, claudeReader, /* … */ yourReader, transcriptReader];
 ```
+
+Registered today, in order: Lovable, Claude.ai, ChatGPT, Claude Code, Codex,
+Gemini CLI, notebook, n8n, ComfyUI, and the transcript fallback.
 
 **Order matters. Readers with a schema come first; `transcriptReader` is
 last**, because it is the fallback. The sort is stable, so equal bids go to the

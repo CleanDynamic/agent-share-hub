@@ -58,6 +58,7 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const joined = (v: unknown): string => (typeof v === "string" ? v : arr(v).filter((x): x is string => typeof x === "string").join(""));
 
 // deno-lint-ignore no-control-regex
+// eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
 
 const LANGUAGE: Record<string, string> = { python: "python", python3: "python", sql: "sql", javascript: "js", typescript: "ts", bash: "bash", sh: "bash" };

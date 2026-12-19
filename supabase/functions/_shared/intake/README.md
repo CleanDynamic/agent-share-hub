@@ -295,3 +295,35 @@ Recorded rather than fixed, because NS-P20a was not allowed to edit
   `readers/pieces.ts`: a step per message the person sent; commands, plans and
   code inside it. `holdUnregistered` keeps `command` and `text` nodes out of a
   proposal until the node registry holds them.
+
+---
+
+## More readers (MC-12)
+
+- **`readers/chatgpt.ts`.** ChatGPT's account export. Conversations are found by
+  content in every bundle entry, so numbered files are read whatever they are
+  called. The session is the path walked back from `current_node` by `parent`
+  and reversed; `children` is never read; a missing pointer, a cycle or a path
+  past `MAX_DEPTH` stops the walk, counted. Every other leaf is a branch
+  (`envelope.branches`: an edit, a regeneration, or an alternative when no
+  `current_node` is marked and the latest leaf was read, inferred). Attachments
+  are items, with a hash only when the bundle holds their bytes.
+- **`readers/gemini-cli.ts`.** `reduceGeminiSession` applies a session file's
+  operations exactly as gemini-cli v0.64.0's loader does: messages by id,
+  `$set` (a `messages` array is a checkpoint), `$patch` (`id`, `updates`,
+  `removeIds`, `orderIds`), `$rewindTo`. What a rewind removed is a branch;
+  every operation is listed in `envelope.source_history` (ids and names, no
+  text); `summary` and `memoryScratchpad` are never prompts.
+- **`readers/notebook.ts`, `readers/n8n.ts`, `readers/comfyui.ts`.** Sources that
+  are not conversations. Each returns **`source_only` with what it filled**:
+  a notebook's code cells as code prompts with their outputs inside them; an
+  n8n or ComfyUI graph as a File (`document`) with the tile rule's `workflow`,
+  on the session (Producing step not recorded). `readers/source-pieces.ts`
+  holds what they share: `scrubCredentials` (credential values, tokens and
+  authentication headers removed and counted, keys and shape kept), the File,
+  and the envelope with no turns.
+
+`source_only` now has two readings, told apart by `filledSource(result)` in
+`reader.ts`: a source-code download fills nothing and is still refused as the
+wrong file; a source that filled pieces is kept, and `finish_import` marks its
+proposal `read_as: "source_only"` (`readAs`).

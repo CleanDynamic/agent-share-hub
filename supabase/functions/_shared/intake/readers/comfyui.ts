@@ -157,12 +157,16 @@ function balancedJson(text: string, start: number): string | null {
 /** The chunks from a PNG's text when its bytes are not available: keyword, NUL, then the JSON. */
 export function pngTextChunksFromText(text: string): PngText {
   const chunks = new Map<string, string>();
+  // deno-lint-ignore no-control-regex
+  // eslint-disable-next-line no-control-regex
   for (const m of text.matchAll(/(?:tEXt|iTXt)(workflow|prompt)\u0000/g)) {
     const open = text.indexOf("{", (m.index ?? 0) + m[0].length);
     if (open < 0 || open - ((m.index ?? 0) + m[0].length) > 8) continue;
     const json = balancedJson(text, open);
     if (json && !chunks.has(m[1])) chunks.set(m[1], json);
   }
+  // deno-lint-ignore no-control-regex
+  // eslint-disable-next-line no-control-regex
   return { chunks, compressed: (text.match(/zTXt(workflow|prompt)\u0000/g) ?? []).length };
 }
 
