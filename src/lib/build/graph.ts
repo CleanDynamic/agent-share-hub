@@ -3605,6 +3605,24 @@ export function resultOpenWord(facts: ResultFacts): string {
   return "Open";
 }
 
+/** Words as the eye compares them: no scheme, no "www.", no slash at the end, case and runs of white space ignored. */
+const addressWords = (value: string): string =>
+  value.trim().replace(/\s+/g, " ").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+
+/**
+ * LC-06 (R1): whether a result's title is the result itself: its address (host, or host and path), its file's name, its table's or
+ * its audio's name. Then the title says it once, and the body under it leaves that name out. A title the maker wrote in other words
+ * names something else, and the body keeps the address or name (R2).
+ */
+export function resultTitleSaysIt(title: string | null | undefined, facts: ResultFacts): boolean {
+  const said = addressWords(title ?? "");
+  if (!said) return false;
+  const link = facts.link ?? (facts.detail?.kind === "deployed" ? facts.detail.link : null);
+  if (link && [link.host, `${link.host}${link.path}`, link.url].some((each) => addressWords(each) === said)) return true;
+  const name = facts.detail?.kind === "table" || facts.detail?.kind === "audio" ? facts.detail.name : !facts.detail && facts.file ? facts.file.name : null;
+  return Boolean(name && addressWords(name) === said);
+}
+
 /** One line for what a result holds, for the rows that name it: never "text". */
 export function resultHoldsWord(facts: ResultFacts): string {
   if (facts.detail) {
