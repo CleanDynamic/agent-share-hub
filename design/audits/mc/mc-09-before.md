@@ -35,3 +35,54 @@ Branch `claude/confident-mendel-bjulyr` (the session's branch stands in for `mc-
 - Part 1c: the consent screen: the four switches and the never line; saved before Allow -> verified by: vitest on `OAuthConsent`.
 - Part 2: the page: `CONNECT_COPY`, the switches under Add the connector, Ask your AI, Coding tools: add the plugin, on desktop and phone -> verified by: vitest on `ConnectView` and `connectorGuide`.
 - Part 3: tests and the walk frame read beside `04-proposed-connect.jpg` -> verified by: `e2e/connector/walk.spec.ts`, lint, tsc.
+
+## After the work
+
+### Done
+
+- `connector_permissions` with the four switches and `updated_at`, owner-only; a connected tool can neither read nor write it. `connector_switch_on`, `connector_switches`, `connector_may` with the switch, and triggers that refuse a tool's send and compose writes when its switch is off.
+- Every tool behind its switch, checked on each call in `guard` (`supabase/functions/mcp/switches.ts`): the token first, then the switch read fresh. A refusal names the switch and says where to turn it on.
+- The no-scope refusal and its step-up challenge, built and tested, behind `MCP_REQUIRE_SCOPES`.
+- The consent screen lists the four switches and the never line; the choice is stored for that client before Allow.
+- `/connect`: the switches under Add the connector, Ask your AI, Coding tools: add the plugin, on desktop and phone. Words in `CONNECT_COPY` (`src/lib/connect/connectCopy.ts`).
+- Manage's switches turn on by themselves once the table answers (MC-07 already read it); Manage and the consent screen share one switch row (`src/components/connect/PermissionSwitches.tsx`).
+
+### Differences from the prompt
+
+- Branch `claude/confident-mendel-bjulyr`, not `mc-09-connect`.
+- The token-with-no-scopes refusal is off until `MCP_REQUIRE_SCOPES=1` (see the table above). With it off, such a token gets exactly the builder's switches, never blanket rights.
+- The switches sit before the address, as the picture has them, not after it as the prompt says.
+- On /connect the switches are information for everyone. They are set on the consent screen (added here) and on Manage.
+- `CONNECT_COPY` is new: there was none. The dialog's stepper (`ConnectorGuide`) is unchanged.
+- The phrases say "OpenBuilds.ai" (`SITE_NAME`, UX-14), not "OpenBuilds" as in the picture.
+- The plugin's command is the picture's `claude plugin install openbuilds` (`PLUGIN_INSTALL_COMMAND`). MC-10 has to confirm it.
+- The "on" toggle uses the site's `--action` token, not the picture's green (the token wins, reference README).
+- Database write checks are triggers on `import_sessions`, `import_chunks`, `composed_drafts` and `draft_files`, not edits to MC-02's and MC-06's functions.
+- MC-07's and MC-08's SQL tests now turn the switch on where they read with `sources:read`, and use a token with the other scopes where they meant "without Read your Sources". They pass with and without MC-09's table.
+
+### Questions
+
+1. **Does Supabase's OAuth server put `sources:write` (and the rest) on an access token?** Its documentation covers OpenID scopes only, and the walk's grants carry `openid`. If it does not, setting `MCP_REQUIRE_SCOPES` locks every tool out for good, even after a reconnect. Please check one real token before setting it. Until then the switches do the work.
+2. The plugin's install command is shown before MC-10 exists. Running it today fails. Hide step 3 until MC-10 merges?
+3. The picture draws the switches on /connect as working toggles. Here they are information, because /connect has no tool to set them for. Is the consent screen the right place to set them?
+
+### Dead code seen
+
+- None new. `index.ts` keeps three lint findings it already had (`PipeAction` unused, two `require-await`).
+
+### Migrations written
+
+- `supabase/migrations/20261230120000_mc09_connect.sql`. Written, not applied. Apply after MC-08's.
+
+### Checks run
+
+- Deno, `supabase/functions/mcp/`: 291 passed, 0 failed (269 before; the new tests are in `switches.test.ts` and `connect.test.ts`).
+- SQL, on a replayed local database with MC-09 applied twice: `mc09-connect.sql` 27 ok. `mc02` 70, `mc05` 46, `mc06` 43, `mc07` 31 and `mc08` 44 ok. MC-07 and MC-08 also pass without MC-09's table. `mc01` check 8 fails as before (`can_read_item`, `can_read_item_body`), not this prompt's.
+- vitest: the full run fails the same 19 tests as main at `347c9eb`, and nothing new. Consent, Connect, Drafts and hub tests pass.
+- `npx tsc -p tsconfig.app.json --noEmit` is clean. eslint on the changed files: no errors (one old warning in `ConnectorDialog.tsx`).
+- `e2e/connector/walk.spec.ts`: 5 passed.
+
+### Pictures
+
+- `design/audits/mc/mc-09/04-connect-beside-picture.png`: `04-proposed-connect.jpg` on the left, the frame on the right.
+- `design/audits/mc/mc-09/04-connect.png` and `03-manage-tool.png`: the frames.
